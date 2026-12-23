@@ -132,7 +132,7 @@ def press_tub(t):
     p.prism(chamfer_rect(1.24, 1.24, 0.33), 0.22, 0.36, "gun", m=SWAP, wear=0.6)
     for k in range(4):
         S = side(k)
-        p.frame_prism([(-0.36, 0.3), (0.36, 0.3), (0.36, 1.62), (-0.36, 1.62)], [(-0.24, 0.48), (0.24, 0.48), (0.24, 1.46), (-0.24, 1.46)], 0.56, 0.62, "primer",
+        p.frame_prism([(-0.36, 0.3), (0.36, 0.3), (0.36, 1.62), (-0.36, 1.62)], [(-0.24, 0.48), (0.24, 0.48), (0.24, 1.46), (-0.24, 1.46)], 0.56, 0.627, "primer",
                       m=S, bev=0.01, wear=0.5)
         for x in (-0.08, 0.08):
             p.box((x, 0.97, 0.59), (0.05, 1.0, 0.04), "gun", m=S, bev=0, d=1, wear=0.7)
@@ -140,8 +140,8 @@ def press_tub(t):
         p.rivets([(S @ V(x, y, 0.62), S.to_3x3() @ V(0, 0, 1)) for x in (-0.3, 0.3) for y in (0.4, 0.97, 1.54)], 0.036, 0.03, "steel", 5)
         C = Matrix.Rotation(math.radians(45 + 90 * k), 4, 'Y')
         p.box((0, 0.96, 0.67), (0.42, 1.32, 0.06), "primer", m=C, bev=0.01, wear=0.5)
-        p.box((0, 0.96, 0.705), (0.16, 1.32, 0.04), "red_dark", m=C, bev=0, d=1, wear=0.6)
-        p.box((0, 0.09, 0.7), (0.4, 0.18, 0.12), "red", m=C, bev=0.02, wear=0.6)
+        p.box((0, 0.96, 0.705), (0.16, 1.3, 0.04), "red_dark", m=C, bev=0, d=1, wear=0.6)
+        p.box((0, 0.0925, 0.7), (0.4, 0.175, 0.12), "red", m=C, bev=0.02, wear=0.6)
     p.frame_prism(chamfer_rect(1.4, 1.4, 0.4), chamfer_rect(1.1, 1.1, 0.31), 1.58, 1.72, "red", m=SWAP, bev=0.015, wear=0.6)
     # press: two screws, cross head, platen
     for e in (-1, 1):
@@ -223,7 +223,7 @@ def magnetic_bin(t):
         F = rframe(45 + 90 * k, 0, 0)
         p.box((0.79, 1.21, 0), (0.1, 1.56, 0.17), "red", m=F, bev=0.015, wear=0.55)
         for y in (0.42, 2.0):
-            p.box((0.755, y, 0), (0.17, 0.14, 0.17), "steel", m=F, bev=0, wear=0.8)
+            p.box((0.753, y, 0), (0.166, 0.14, 0.18), "steel", m=F, bev=0, wear=0.8)
         p.rivets([(F @ V(0.84, y, 0), F.to_3x3() @ V(1, 0, 0)) for y in (0.75, 1.21, 1.67)], 0.04, 0.012, "steel", 6)
         G = rframe(90 * k + 12, 0, 0)
         p.sweep([G @ V(0.76, 0.24, 0), G @ V(0.81, 0.4, 0.02), G @ V(0.74, 0.56, 0.03)], circle(0.028, 4), "rubber", d=1)
@@ -245,14 +245,15 @@ def ore_hopper(t):
         C = Matrix.Rotation(math.radians(45 + 90 * k), 4, 'Y')
         S = side(k)
         p.box((0, 1.12, w * 1.414 + 0.02), (0.15, 2.06, 0.09), "red", m=C, bev=0.012, wear=0.55)
-        p.box((0, 0.07, w * 1.414 + 0.02), (0.28, 0.14, 0.16), "red_dark", m=C, bev=0.015, wear=0.6)
+        p.box((0, 0.076, w * 1.414 + 0.02), (0.28, 0.144, 0.16), "red_dark", m=C, bev=0.015, wear=0.6)
         # wall with a high window behind slats
-        p.frame_prism([(-w, 0.84), (w, 0.84), (w, 2.12), (-w, 2.12)], [(-0.36, 1.0), (0.36, 1.0), (0.36, 1.96), (-0.36, 1.96)], w - 0.05, w, "copper", m=S, bev=0, wear=0.4)
+        v = w - 0.05 * (k % 2)              # every other wall ends at the inner face of its neighbours
+        p.frame_prism([(-v, 0.84), (v, 0.84), (v, 2.12), (-v, 2.12)], [(-0.36, 1.0), (0.36, 1.0), (0.36, 1.96), (-0.36, 1.96)], w - 0.05, w, "copper", m=S, bev=0, wear=0.4)
         for y in (1.24, 1.48, 1.72):
             p.box((0, y, w - 0.015), (0.76, 0.055, 0.05), "gun", m=S, rot=(24, 0, 0), bev=0, d=1, wear=0.6)
         for x in (-0.44, 0.44):
             p.rivets([(S @ V(x, y, w), S.to_3x3() @ V(0, 0, 1)) for y in (0.94, 1.2, 1.48, 1.76, 2.02)], 0.036, 0.032, "steel", 5)
-        p.box((0, 2.1, w + 0.02), (1.0, 0.1, 0.06), "red", m=S, bev=0, wear=0.55)
+        p.box((0, 2.095, w + 0.02), (1.0, 0.1, 0.06), "red", m=S, bev=0, wear=0.55)
         p.box((0, 0.88, w + 0.02), (1.0, 0.1, 0.06), "red", m=S, bev=0, wear=0.55)
         if k:
             p.beam(S @ V(-0.5, 0.18, w - 0.02), S @ V(0.5, 0.8, w - 0.02), 0.05, 0.05, "gun", bev=0, d=1, wear=0.6)
@@ -286,7 +287,7 @@ def prism_box(t):
     p.prism(h0, 0.29, 0.44, "gun", m=SWAP, bev=0.012, wear=0.5)
     p.frame_prism(h0, hexagon(0.62), 2.0, 2.14, "gun", m=SWAP, bev=0.012, wear=0.5)
     p.frame_prism(hexagon(0.75), hexagon(0.66), 1.18, 1.25, "gun_light", m=SWAP, wear=0.5, d=1)
-    p.add(K.geo_sweep([(0, 2.13, 0), (0, 2.2, 0), (0, SHOULDER, 0)], hexagon(1.0), up=(0, 0, 1), scales=[(R, R), (R, R), (0.44, 0.44)]), None, "blue", 0, 0, 0.4)
+    p.add(K.geo_sweep([(0, 2.13, 0), (0, 2.2, 0), (0, SHOULDER, 0)], hexagon(1.0), up=(0, 0, 1), scales=[(R - 0.012, R - 0.012), (R - 0.012, R - 0.012), (0.44, 0.44)]), None, "blue", 0, 0, 0.4)
     ap = 0.866                                     # apothem of the unit hexagon
     for k in range(6):
         a = 60 * k + 30                             # corners at polar 90 + 60 k
@@ -331,7 +332,7 @@ def glass_sphere(t):
                         (1, [V(e * 0.795, cy, 0), V(e * 0.795, 1.95, 0), V(e * 0.62, 2.24, 0), V(e * 0.3, 2.39, 0)])):
             p.sweep(K.bezier(*pts, (6, 4, 3)[K.CUR_LOD]), chamfer_rect(0.07, 0.16, 0.02), "red", up=(0, 0, 1), wear=0.55)
         p.rod(V(e * 0.7, cy, 0), V(e * 0.842, cy, 0), 0.085, "steel", n=12, wear=0.7)
-        p.rod(V(e * 0.7, cy, 0), V(e * 0.75, cy, 0), 0.13, "brass", n=12, d=1)
+        p.rod(V(e * 0.706, cy, 0), V(e * 0.75, cy, 0), 0.13, "brass", n=12, d=1)
         # drain with valve wheel, front and back
         p.sweep([V(0, 0.5, e * 0.18), V(0, 0.5, e * 0.46), V(0, 0.42, e * 0.56), V(0, 0.2, e * 0.57)], circle(0.05, 8), "steel", up=(1, 0, 0), d=0, wear=0.4)
         p.rod(V(0, 0.5, e * 0.34), V(0, 0.5, e * 0.4), 0.085, "red", n=10, d=1)
@@ -440,7 +441,7 @@ def gold_vault(t):
     for k in range(4):
         S = side(k)
         C = Matrix.Rotation(math.radians(45 + 90 * k), 4, 'Y')
-        p.box((0, 1.2, 0.71), (0.2, 1.6, 0.14), "gun", m=C, bev=0.02, wear=0.5)
+        p.box((0, 1.2, 0.71), (0.2, 1.58, 0.14), "gun", m=C, bev=0.02, wear=0.5)
         p.box((0, 1.2, 0.795), (0.1, 1.5, 0.03), "brass", m=C, bev=0, d=1, wear=0.3)
         for y in (0.3, 2.1):
             p.box((0, y, 0.74), (0.22, 0.2, 0.14), "red_dark", m=C, bev=0.015, wear=0.5)
@@ -520,7 +521,7 @@ def stasis_ring(t):
     for y, r in ((0.45, 0.36), (2.05, 0.32)):
         p.lathe([(0, y - 0.03), (r, y - 0.03), (r, y + 0.03), (0, y + 0.03)], "gun_light", n=20)
         p.lathe([(r - 0.12, y - 0.042), (r - 0.05, y - 0.042), (r - 0.05, y + 0.042), (r - 0.12, y + 0.042)], "cyan", n=20, closed=True, d=0)
-    around(p, 0.755, 0.08, 9, 0.05, 0.03, 20, "steel", 6)
+    around(p, 0.742, 0.08, 9, 0.05, 0.043, 20, "steel", 6)
     for k in range(3):
         a = 120 * k + 60
         F = rframe(a, 0, 0)
@@ -528,7 +529,7 @@ def stasis_ring(t):
         n = len(pts) - 1
         p.sweep(pts, chamfer_rect(0.15, 0.09, 0.025), "violet", up=polar(1, a), wear=0.35, scales=[(1.35 - 0.7 * math.sin(math.pi * i / n), 1.2 - 0.3 * math.sin(math.pi * i / n)) for i in range(n + 1)])
         p.sweep([q + polar(0.045, a) for q in (pts[2:-2] if n > 6 else pts[1:-1])], [(-0.02, -0.012), (0.02, -0.012), (0.02, 0.012), (-0.02, 0.012)], "cyan_soft", up=polar(1, a), d=1)
-        p.box((0.62, 0.14, 0), (0.24, 0.2, 0.26), "graphite", m=F, bev=0.02, wear=0.5)
+        p.box((0.635, 0.14, 0), (0.27, 0.2, 0.26), "graphite", m=F, bev=0.02, wear=0.5)
     # stasis rings: one level with segments, two tilted
     c = V(0, 1.25, 0)
     for tilt, turn, r, col, q in ((0, 0, 0.7, "gun_light", 0.045), (24, 0, 0.62, "brass", 0.028), (-24, 60, 0.62, "brass", 0.028)):
@@ -557,7 +558,7 @@ def core_field(t):
         p.add(K.geo_lathe([(0.77, 0.08), (0.795, 0.08), (0.795, 0.18), (0.77, 0.18)], 2, True, 30 * k, 30 * k + 15), None, "hazard", 0, 1, 0.3)
     for k in range(12):
         p.box(tuple(polar(0.6, 30 * k + 15, 0.4)), (0.02, 0.13, 0.14), "gun_light", rot=(0, 30 * k + 15, 0), bev=0, d=1, wear=0.5)
-        p.box(tuple(polar(0.6, 30 * k + 15, 2.04)), (0.02, 0.12, 0.12), "gun_light", rot=(0, 30 * k + 15, 0), bev=0, d=1, wear=0.5)
+        p.box(tuple(polar(0.6, 30 * k + 15, 2.04)), (0.02, 0.11, 0.12), "gun_light", rot=(0, 30 * k + 15, 0), bev=0, d=1, wear=0.5)
     for k in range(6):
         a = 60 * k + 30
         F = rframe(a, 0, 0)

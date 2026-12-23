@@ -1,6 +1,6 @@
 {
  "name": "BucketWheelDrill",
- "description": "Schaufelradbagger: Raupenunterwagen mit Kotfluegeln, Pratzen und Kabeltrommel, drehbarer Oberbau mit Maschinenhaus, Kabine, Gegengewicht, Mast mit Ausguck und Abspannung, Abwurfausleger, Kastenausleger mit Band und Spannbock, geschlossenes Schaufelrad mit zehn Schaufeln. Pivot = Boden unter der Drehachse.",
+ "description": "Schaufelradbagger: vier lenkbare Raupen an Spinnenarmen, Pratzen, Kabeltrommel; drehbarer Oberbau mit Abspannturm, offenem Bunker, Maschinen- und Schalthaus, begehbarer Kabine, Gegenausleger mit Ballast und Abwurfausleger; Gitterausleger mit Band, Spannbock und Hubzylindern, offenes Speichenrad mit zwoelf Schaufeln in der Gabel. Pivot = Boden unter der Drehachse.",
  "fbx": "Assets/_Game/Art/Models/Machines/BucketWheelDrill.fbx",
  "module": "f04_schaufelrad",
  "parts": {
@@ -12,13 +12,41 @@
    ],
    "parent": null
   },
-  "Kettenrad_L": {
+  "Raupe_L": {
    "pivot": [
-    -3.4,
-    1.2086,
-    -5.13
+    -3.55,
+    2.3,
+    3.7
    ],
    "parent": "Unterwagen",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10.0,
+    "max": 10.0,
+    "unit": "deg",
+    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 10.0,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Kettenrad_L": {
+   "pivot": [
+    -3.55,
+    0.7875,
+    1.54
+   ],
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -28,25 +56,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 177,
+    "max": 250,
     "unit": "deg/s",
-    "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
+    "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 177,
+      "amount": 250,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 52,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Leitrad_L": {
    "pivot": [
-    -3.4,
-    1.2086,
-    5.13
+    -3.55,
+    0.7875,
+    5.86
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -56,25 +89,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 177,
+    "max": 250,
     "unit": "deg/s",
-    "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
+    "hint": "idler, link centres run on r 0.69 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 177,
+      "amount": 250,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 52,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_L0": {
    "pivot": [
-    -3.4,
-    0.68,
-    -3.8
+    -3.55,
+    0.53,
+    2.5
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -84,25 +122,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_L1": {
    "pivot": [
-    -3.4,
-    0.68,
-    -2.28
+    -3.55,
+    0.53,
+    3.28
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -112,25 +155,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_L2": {
    "pivot": [
-    -3.4,
-    0.68,
-    -0.76
+    -3.55,
+    0.53,
+    4.12
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -140,25 +188,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_L3": {
    "pivot": [
-    -3.4,
-    0.68,
-    0.76
+    -3.55,
+    0.53,
+    4.9
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -168,81 +221,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
-     }
-    ]
-   }
-  },
-  "Laufrad_L4": {
-   "pivot": [
-    -3.4,
-    0.68,
-    2.28
-   ],
-   "parent": "Unterwagen",
-   "motion": {
-    "kind": "spin",
-    "axis": [
-     1.0,
-     0.0,
-     0.0
-    ],
-    "rest": 0,
-    "min": 0,
-    "max": 391,
-    "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-    "drive": [
+     },
      {
       "move": "Spin",
-      "amount": 391,
-      "signal": "Speed"
-     }
-    ]
-   }
-  },
-  "Laufrad_L5": {
-   "pivot": [
-    -3.4,
-    0.68,
-    3.8
-   ],
-   "parent": "Unterwagen",
-   "motion": {
-    "kind": "spin",
-    "axis": [
-     1.0,
-     0.0,
-     0.0
-    ],
-    "rest": 0,
-    "min": 0,
-    "max": 391,
-    "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-    "drive": [
-     {
-      "move": "Spin",
-      "amount": 391,
-      "signal": "Speed"
+      "amount": 99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Stuetzrolle_L0": {
    "pivot": [
-    -3.4,
-    1.9772,
-    -2.0
+    -3.55,
+    1.2501,
+    2.85
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -252,25 +254,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 859,
+    "max": 1146,
     "unit": "deg/s",
-    "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
+    "hint": "carrier roller under the upper run",
     "drive": [
      {
       "move": "Spin",
-      "amount": 859,
+      "amount": 1146,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 237,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Stuetzrolle_L1": {
    "pivot": [
-    -3.4,
-    1.9772,
-    2.0
+    -3.55,
+    1.2501,
+    4.55
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -280,25 +287,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 859,
+    "max": 1146,
     "unit": "deg/s",
-    "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
+    "hint": "carrier roller under the upper run",
     "drive": [
      {
       "move": "Spin",
-      "amount": 859,
+      "amount": 1146,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 237,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "KetteUnten_L": {
    "pivot": [
-    -3.4,
-    0.12,
-    -5.13
+    -3.55,
+    0.1,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "slide",
     "axis": [
@@ -307,20 +319,20 @@
      1.0
     ],
     "rest": 0,
-    "min": -0.38,
-    "max": 0.38,
+    "min": -0.36,
+    "max": 0.36,
     "unit": "m",
-    "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
     "drive": []
    }
   },
   "KetteOben_L": {
    "pivot": [
-    -3.4,
-    2.2972,
-    -5.13
+    -3.55,
+    1.4751,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "slide",
     "axis": [
@@ -329,20 +341,20 @@
      1.0
     ],
     "rest": 0,
-    "min": -0.38,
-    "max": 0.38,
+    "min": -0.36,
+    "max": 0.36,
     "unit": "m",
-    "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
     "drive": []
    }
   },
   "KetteVorn_L": {
    "pivot": [
-    -3.4,
-    1.2086,
-    5.13
+    -3.55,
+    0.7875,
+    5.86
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "turn",
     "axis": [
@@ -352,19 +364,19 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 20.0,
+    "max": 30.0,
     "unit": "deg",
-    "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
     "drive": []
    }
   },
   "KetteHinten_L": {
    "pivot": [
-    -3.4,
-    1.2086,
-    -5.13
+    -3.55,
+    0.7875,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "motion": {
     "kind": "turn",
     "axis": [
@@ -374,19 +386,47 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 20.0,
+    "max": 30.0,
     "unit": "deg",
-    "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
     "drive": []
+   }
+  },
+  "Raupe_R": {
+   "pivot": [
+    3.55,
+    2.3,
+    3.7
+   ],
+   "parent": "Unterwagen",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10.0,
+    "max": 10.0,
+    "unit": "deg",
+    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 10.0,
+      "signal": "Pivot"
+     }
+    ]
    }
   },
   "Kettenrad_R": {
    "pivot": [
-    3.4,
-    1.2086,
-    -5.13
+    3.55,
+    0.7875,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -396,25 +436,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 177,
+    "max": 250,
     "unit": "deg/s",
-    "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
+    "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 177,
+      "amount": 250,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -52,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Leitrad_R": {
    "pivot": [
-    3.4,
-    1.2086,
-    5.13
+    3.55,
+    0.7875,
+    5.86
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -424,25 +469,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 177,
+    "max": 250,
     "unit": "deg/s",
-    "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
+    "hint": "idler, link centres run on r 0.69 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 177,
+      "amount": 250,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -52,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_R0": {
    "pivot": [
-    3.4,
-    0.68,
-    -3.8
+    3.55,
+    0.53,
+    2.5
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -452,25 +502,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_R1": {
    "pivot": [
-    3.4,
-    0.68,
-    -2.28
+    3.55,
+    0.53,
+    3.28
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -480,25 +535,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_R2": {
    "pivot": [
-    3.4,
-    0.68,
-    -0.76
+    3.55,
+    0.53,
+    4.12
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -508,25 +568,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Laufrad_R3": {
    "pivot": [
-    3.4,
-    0.68,
-    0.76
+    3.55,
+    0.53,
+    4.9
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -536,81 +601,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 391,
+    "max": 477,
     "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+    "hint": "road wheel r 0.36 m, + rolls forward",
     "drive": [
      {
       "move": "Spin",
-      "amount": 391,
+      "amount": 477,
       "signal": "Speed"
-     }
-    ]
-   }
-  },
-  "Laufrad_R4": {
-   "pivot": [
-    3.4,
-    0.68,
-    2.28
-   ],
-   "parent": "Unterwagen",
-   "motion": {
-    "kind": "spin",
-    "axis": [
-     1.0,
-     0.0,
-     0.0
-    ],
-    "rest": 0,
-    "min": 0,
-    "max": 391,
-    "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-    "drive": [
+     },
      {
       "move": "Spin",
-      "amount": 391,
-      "signal": "Speed"
-     }
-    ]
-   }
-  },
-  "Laufrad_R5": {
-   "pivot": [
-    3.4,
-    0.68,
-    3.8
-   ],
-   "parent": "Unterwagen",
-   "motion": {
-    "kind": "spin",
-    "axis": [
-     1.0,
-     0.0,
-     0.0
-    ],
-    "rest": 0,
-    "min": 0,
-    "max": 391,
-    "unit": "deg/s",
-    "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-    "drive": [
-     {
-      "move": "Spin",
-      "amount": 391,
-      "signal": "Speed"
+      "amount": -99,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Stuetzrolle_R0": {
    "pivot": [
-    3.4,
-    1.9772,
-    -2.0
+    3.55,
+    1.2501,
+    2.85
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -620,25 +634,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 859,
+    "max": 1146,
     "unit": "deg/s",
-    "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
+    "hint": "carrier roller under the upper run",
     "drive": [
      {
       "move": "Spin",
-      "amount": 859,
+      "amount": 1146,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -237,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "Stuetzrolle_R1": {
    "pivot": [
-    3.4,
-    1.9772,
-    2.0
+    3.55,
+    1.2501,
+    4.55
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "spin",
     "axis": [
@@ -648,25 +667,30 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 859,
+    "max": 1146,
     "unit": "deg/s",
-    "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
+    "hint": "carrier roller under the upper run",
     "drive": [
      {
       "move": "Spin",
-      "amount": 859,
+      "amount": 1146,
       "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -237,
+      "signal": "Pivot"
      }
     ]
    }
   },
   "KetteUnten_R": {
    "pivot": [
-    3.4,
-    0.12,
-    -5.13
+    3.55,
+    0.1,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "slide",
     "axis": [
@@ -675,20 +699,20 @@
      1.0
     ],
     "rest": 0,
-    "min": -0.38,
-    "max": 0.38,
+    "min": -0.36,
+    "max": 0.36,
     "unit": "m",
-    "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
     "drive": []
    }
   },
   "KetteOben_R": {
    "pivot": [
-    3.4,
-    2.2972,
-    -5.13
+    3.55,
+    1.4751,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "slide",
     "axis": [
@@ -697,20 +721,20 @@
      1.0
     ],
     "rest": 0,
-    "min": -0.38,
-    "max": 0.38,
+    "min": -0.36,
+    "max": 0.36,
     "unit": "m",
-    "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
     "drive": []
    }
   },
   "KetteVorn_R": {
    "pivot": [
-    3.4,
-    1.2086,
-    5.13
+    3.55,
+    0.7875,
+    5.86
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "turn",
     "axis": [
@@ -720,19 +744,19 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 20.0,
+    "max": 30.0,
     "unit": "deg",
-    "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
     "drive": []
    }
   },
   "KetteHinten_R": {
    "pivot": [
-    3.4,
-    1.2086,
-    -5.13
+    3.55,
+    0.7875,
+    1.54
    ],
-   "parent": "Unterwagen",
+   "parent": "Raupe_R",
    "motion": {
     "kind": "turn",
     "axis": [
@@ -742,9 +766,769 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 20.0,
+    "max": 30.0,
     "unit": "deg",
-    "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+    "drive": []
+   }
+  },
+  "Raupe_HL": {
+   "pivot": [
+    -3.55,
+    2.3,
+    -3.7
+   ],
+   "parent": "Unterwagen",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10.0,
+    "max": 10.0,
+    "unit": "deg",
+    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -10.0,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Kettenrad_HL": {
+   "pivot": [
+    -3.55,
+    0.7875,
+    -5.86
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 250,
+    "unit": "deg/s",
+    "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 250,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 52,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Leitrad_HL": {
+   "pivot": [
+    -3.55,
+    0.7875,
+    -1.54
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 250,
+    "unit": "deg/s",
+    "hint": "idler, link centres run on r 0.69 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 250,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 52,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HL0": {
+   "pivot": [
+    -3.55,
+    0.53,
+    -4.9
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HL1": {
+   "pivot": [
+    -3.55,
+    0.53,
+    -4.12
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HL2": {
+   "pivot": [
+    -3.55,
+    0.53,
+    -3.28
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HL3": {
+   "pivot": [
+    -3.55,
+    0.53,
+    -2.5
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_HL0": {
+   "pivot": [
+    -3.55,
+    1.2501,
+    -4.55
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1146,
+    "unit": "deg/s",
+    "hint": "carrier roller under the upper run",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1146,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 237,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_HL1": {
+   "pivot": [
+    -3.55,
+    1.2501,
+    -2.85
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1146,
+    "unit": "deg/s",
+    "hint": "carrier roller under the upper run",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1146,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": 237,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "KetteUnten_HL": {
+   "pivot": [
+    -3.55,
+    0.1,
+    -5.86
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.36,
+    "max": 0.36,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+    "drive": []
+   }
+  },
+  "KetteOben_HL": {
+   "pivot": [
+    -3.55,
+    1.4751,
+    -5.86
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.36,
+    "max": 0.36,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+    "drive": []
+   }
+  },
+  "KetteVorn_HL": {
+   "pivot": [
+    -3.55,
+    0.7875,
+    -1.54
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+    "drive": []
+   }
+  },
+  "KetteHinten_HL": {
+   "pivot": [
+    -3.55,
+    0.7875,
+    -5.86
+   ],
+   "parent": "Raupe_HL",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+    "drive": []
+   }
+  },
+  "Raupe_HR": {
+   "pivot": [
+    3.55,
+    2.3,
+    -3.7
+   ],
+   "parent": "Unterwagen",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10.0,
+    "max": 10.0,
+    "unit": "deg",
+    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -10.0,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Kettenrad_HR": {
+   "pivot": [
+    3.55,
+    0.7875,
+    -5.86
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 250,
+    "unit": "deg/s",
+    "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 250,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -52,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Leitrad_HR": {
+   "pivot": [
+    3.55,
+    0.7875,
+    -1.54
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 250,
+    "unit": "deg/s",
+    "hint": "idler, link centres run on r 0.69 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 250,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -52,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HR0": {
+   "pivot": [
+    3.55,
+    0.53,
+    -4.9
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HR1": {
+   "pivot": [
+    3.55,
+    0.53,
+    -4.12
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HR2": {
+   "pivot": [
+    3.55,
+    0.53,
+    -3.28
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Laufrad_HR3": {
+   "pivot": [
+    3.55,
+    0.53,
+    -2.5
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 477,
+    "unit": "deg/s",
+    "hint": "road wheel r 0.36 m, + rolls forward",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 477,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -99,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_HR0": {
+   "pivot": [
+    3.55,
+    1.2501,
+    -4.55
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1146,
+    "unit": "deg/s",
+    "hint": "carrier roller under the upper run",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1146,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -237,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_HR1": {
+   "pivot": [
+    3.55,
+    1.2501,
+    -2.85
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1146,
+    "unit": "deg/s",
+    "hint": "carrier roller under the upper run",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1146,
+      "signal": "Speed"
+     },
+     {
+      "move": "Spin",
+      "amount": -237,
+      "signal": "Pivot"
+     }
+    ]
+   }
+  },
+  "KetteUnten_HR": {
+   "pivot": [
+    3.55,
+    0.1,
+    -5.86
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.36,
+    "max": 0.36,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+    "drive": []
+   }
+  },
+  "KetteOben_HR": {
+   "pivot": [
+    3.55,
+    1.4751,
+    -5.86
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.36,
+    "max": 0.36,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+    "drive": []
+   }
+  },
+  "KetteVorn_HR": {
+   "pivot": [
+    3.55,
+    0.7875,
+    -1.54
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+    "drive": []
+   }
+  },
+  "KetteHinten_HR": {
+   "pivot": [
+    3.55,
+    0.7875,
+    -5.86
+   ],
+   "parent": "Raupe_HR",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
     "drive": []
    }
   },
@@ -752,7 +1536,7 @@
    "pivot": [
     -1.55,
     0.62,
-    6.8
+    7.25
    ],
    "parent": "Unterwagen",
    "motion": {
@@ -766,7 +1550,7 @@
     "min": -0.56,
     "max": 0,
     "unit": "m",
-    "hint": "outrigger jack: the foot presses down onto the ground while digging",
+    "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
     "drive": [
      {
       "move": "Slide",
@@ -780,7 +1564,7 @@
    "pivot": [
     1.55,
     0.62,
-    6.8
+    7.25
    ],
    "parent": "Unterwagen",
    "motion": {
@@ -794,7 +1578,7 @@
     "min": -0.56,
     "max": 0,
     "unit": "m",
-    "hint": "outrigger jack: the foot presses down onto the ground while digging",
+    "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
     "drive": [
      {
       "move": "Slide",
@@ -808,7 +1592,7 @@
    "pivot": [
     -1.55,
     0.62,
-    -6.8
+    -6.95
    ],
    "parent": "Unterwagen",
    "motion": {
@@ -822,7 +1606,7 @@
     "min": -0.56,
     "max": 0,
     "unit": "m",
-    "hint": "outrigger jack: the foot presses down onto the ground while digging",
+    "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
     "drive": [
      {
       "move": "Slide",
@@ -836,7 +1620,7 @@
    "pivot": [
     1.55,
     0.62,
-    -6.8
+    -6.95
    ],
    "parent": "Unterwagen",
    "motion": {
@@ -850,7 +1634,7 @@
     "min": -0.56,
     "max": 0,
     "unit": "m",
-    "hint": "outrigger jack: the foot presses down onto the ground while digging",
+    "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
     "drive": [
      {
       "move": "Slide",
@@ -864,7 +1648,7 @@
    "pivot": [
     0.0,
     1.62,
-    -7.55
+    -7.72
    ],
    "parent": "Unterwagen",
    "motion": {
@@ -911,8 +1695,64 @@
     "min": -50,
     "max": 50,
     "unit": "deg",
-    "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table rows",
+    "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table row",
     "drive": []
+   }
+  },
+  "Schwenkritzel0": {
+   "pivot": [
+    -1.02,
+    3.14,
+    3.1
+   ],
+   "parent": "Oberbau",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -120,
+    "max": 120,
+    "unit": "deg/s",
+    "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 110,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Schwenkritzel1": {
+   "pivot": [
+    1.02,
+    3.14,
+    3.1
+   ],
+   "parent": "Oberbau",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -120,
+    "max": 120,
+    "unit": "deg/s",
+    "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 110,
+      "signal": "Dig"
+     }
+    ]
    }
   },
   "Rumpf": {
@@ -923,11 +1763,285 @@
    ],
    "parent": "Oberbau"
   },
+  "Lamelle0": {
+   "pivot": [
+    -4.055,
+    6.32,
+    -3.665
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -60,
+    "max": 0,
+    "unit": "deg",
+    "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -45,
+      "signal": "Dig"
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Lamelle1": {
+   "pivot": [
+    -4.055,
+    5.975,
+    -3.665
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -60,
+    "max": 0,
+    "unit": "deg",
+    "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -45,
+      "signal": "Dig"
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Lamelle2": {
+   "pivot": [
+    -4.055,
+    5.63,
+    -3.665
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -60,
+    "max": 0,
+    "unit": "deg",
+    "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -45,
+      "signal": "Dig"
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Lamelle3": {
+   "pivot": [
+    -4.055,
+    5.285,
+    -3.665
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -60,
+    "max": 0,
+    "unit": "deg",
+    "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -45,
+      "signal": "Dig"
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Lamelle4": {
+   "pivot": [
+    -4.055,
+    4.94,
+    -3.665
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -60,
+    "max": 0,
+    "unit": "deg",
+    "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -45,
+      "signal": "Dig"
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Lamelle5": {
+   "pivot": [
+    -4.055,
+    4.595,
+    -3.665
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -60,
+    "max": 0,
+    "unit": "deg",
+    "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -45,
+      "signal": "Dig"
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Auspuffklappe0": {
+   "pivot": [
+    -3.6,
+    9.19,
+    -4.31
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -62,
+    "max": 0,
+    "unit": "deg",
+    "hint": "rain cap of the exhaust: opens when the engine runs, flutters under load",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -28,
+      "signal": "Ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": -22,
+      "signal": "Dig"
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Auspuffklappe1": {
+   "pivot": [
+    -2.98,
+    9.19,
+    -4.31
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -62,
+    "max": 0,
+    "unit": "deg",
+    "hint": "rain cap of the exhaust: opens when the engine runs, flutters under load",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -28,
+      "signal": "Ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": -22,
+      "signal": "Dig"
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
   "Luefter0": {
    "pivot": [
-    -1.75,
-    8.62,
-    -4.3
+    -3.265,
+    6.7,
+    -1.3
    ],
    "parent": "Rumpf",
    "motion": {
@@ -941,7 +2055,7 @@
     "min": -600,
     "max": 600,
     "unit": "deg/s",
-    "hint": "roof fan of the machine house",
+    "hint": "cooler fan: idles, runs up with the rider and again while digging",
     "drive": [
      {
       "move": "Spin",
@@ -963,9 +2077,9 @@
   },
   "Luefter1": {
    "pivot": [
-    1.75,
-    8.62,
-    -4.3
+    -3.265,
+    6.7,
+    -2.55
    ],
    "parent": "Rumpf",
    "motion": {
@@ -979,7 +2093,7 @@
     "min": -600,
     "max": 600,
     "unit": "deg/s",
-    "hint": "roof fan of the machine house",
+    "hint": "cooler fan: idles, runs up with the rider and again while digging",
     "drive": [
      {
       "move": "Spin",
@@ -1001,9 +2115,9 @@
   },
   "Luefter2": {
    "pivot": [
-    0.0,
-    8.62,
-    -2.05
+    3.24,
+    6.36,
+    -3.8
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1017,7 +2131,7 @@
     "min": -600,
     "max": 600,
     "unit": "deg/s",
-    "hint": "roof fan of the machine house",
+    "hint": "cooler fan: idles, runs up with the rider and again while digging",
     "drive": [
      {
       "move": "Spin",
@@ -1037,209 +2151,123 @@
     ]
    }
   },
-  "Lamelle0": {
+  "Fuellung": {
    "pivot": [
-    -3.66,
-    6.34,
-    -3.55
+    0,
+    4.4,
+    -0.9
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
      0.0,
-     0.0,
-     1.0
+     1.0,
+     0.0
     ],
     "rest": 0,
-    "min": -55,
-    "max": 0,
-    "unit": "deg",
-    "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+    "min": 0,
+    "max": 1.0,
+    "unit": "m",
+    "hint": "ore in the bunker: rises from the last remains to the brim with the load of the hold",
     "drive": [
      {
-      "move": "Turn",
-      "amount": -45,
-      "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -15,
-      "signal": "Ridden"
+      "move": "Slide",
+      "amount": 1.0,
+      "signal": "Load"
      }
     ]
    }
   },
-  "Lamelle1": {
+  "Fuellzeiger": {
    "pivot": [
-    -3.66,
-    6.02,
-    -3.55
+    0.94,
+    4.85,
+    -3.02
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
      0.0,
-     0.0,
-     1.0
+     1.0,
+     0.0
     ],
     "rest": 0,
-    "min": -55,
-    "max": 0,
-    "unit": "deg",
-    "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+    "min": 0,
+    "max": 1.2,
+    "unit": "m",
+    "hint": "needle of the load gauge on the rear wall of the bunker",
     "drive": [
      {
-      "move": "Turn",
-      "amount": -45,
-      "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -15,
-      "signal": "Ridden"
+      "move": "Slide",
+      "amount": 1.2,
+      "signal": "Load"
      }
     ]
    }
   },
-  "Lamelle2": {
+  "Bunkerschieber": {
    "pivot": [
-    -3.66,
-    5.7,
-    -3.55
+    0,
+    4.55,
+    -2.95
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
      0.0,
-     0.0,
-     1.0
+     1.0,
+     0.0
     ],
     "rest": 0,
-    "min": -55,
-    "max": 0,
-    "unit": "deg",
-    "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+    "min": 0,
+    "max": 0.62,
+    "unit": "m",
+    "hint": "outlet gate of the bunker: opens while unloading",
     "drive": [
      {
-      "move": "Turn",
-      "amount": -45,
-      "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -15,
-      "signal": "Ridden"
+      "move": "Slide",
+      "amount": 0.62,
+      "signal": "Unload"
      }
     ]
    }
   },
-  "Lamelle3": {
+  "Ruettelschurre": {
    "pivot": [
-    -3.66,
-    5.38,
-    -3.55
+    0.0,
+    5.6,
+    1.95
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
      0.0,
      0.0,
      1.0
     ],
     "rest": 0,
-    "min": -55,
-    "max": 0,
-    "unit": "deg",
-    "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+    "min": -0.02,
+    "max": 0.02,
+    "unit": "m",
+    "hint": "vibrating chute under the head of the boom belt: shakes the ore into the bunker while digging",
     "drive": [
      {
-      "move": "Turn",
-      "amount": -45,
+      "move": "Bob",
+      "amount": 0.018,
       "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -15,
-      "signal": "Ridden"
-     }
-    ]
-   }
-  },
-  "Lamelle4": {
-   "pivot": [
-    -3.66,
-    5.06,
-    -3.55
-   ],
-   "parent": "Rumpf",
-   "motion": {
-    "kind": "turn",
-    "axis": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "rest": 0,
-    "min": -55,
-    "max": 0,
-    "unit": "deg",
-    "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
-    "drive": [
-     {
-      "move": "Turn",
-      "amount": -45,
-      "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -15,
-      "signal": "Ridden"
-     }
-    ]
-   }
-  },
-  "Lamelle5": {
-   "pivot": [
-    -3.66,
-    4.74,
-    -3.55
-   ],
-   "parent": "Rumpf",
-   "motion": {
-    "kind": "turn",
-    "axis": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "rest": 0,
-    "min": -55,
-    "max": 0,
-    "unit": "deg",
-    "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
-    "drive": [
-     {
-      "move": "Turn",
-      "amount": -45,
-      "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -15,
-      "signal": "Ridden"
      }
     ]
    }
   },
   "Kabinentuer": {
    "pivot": [
-    5.535,
-    6.42,
-    0.3
+    4.03,
+    6.43,
+    -0.205
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1253,7 +2281,7 @@
     "min": 0,
     "max": 85,
     "unit": "deg",
-    "hint": "cab door (hinge at its rear edge), + swings it open: open while parked",
+    "hint": "cab door in the rear wall (hinge at its inner edge), + swings it out over the landing: open while parked",
     "drive": [
      {
       "move": "Turn",
@@ -1265,27 +2293,83 @@
   },
   "Wischer": {
    "pivot": [
-    3.88,
-    6.9,
-    2.99
+    4.58,
+    6.6605,
+    2.639
    ],
    "parent": "Rumpf",
    "motion": {
     "kind": "turn",
     "axis": [
      0.0,
-     0.1392,
-     0.9903
+     -0.2502,
+     0.9682
     ],
     "rest": 0,
-    "min": -60,
-    "max": 60,
+    "min": -40,
+    "max": 40,
     "unit": "deg",
-    "hint": "windscreen wiper, axis = normal of the glass: sweeps while digging",
+    "hint": "windscreen wiper, axis = normal of the leaning glass: sweeps while digging",
     "drive": [
      {
       "move": "Sway",
-      "amount": 55,
+      "amount": 38,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Suchscheinwerfer0": {
+   "pivot": [
+    3.94,
+    8.8,
+    2.95
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22,
+    "max": 22,
+    "unit": "deg",
+    "hint": "work light on the cab roof: sweeps slowly over the cut while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 16,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Suchscheinwerfer1": {
+   "pivot": [
+    5.22,
+    8.8,
+    2.95
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22,
+    "max": 22,
+    "unit": "deg",
+    "hint": "work light on the cab roof: sweeps slowly over the cut while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 16,
       "signal": "Dig"
      }
     ]
@@ -1293,9 +2377,9 @@
   },
   "Abwurfausleger": {
    "pivot": [
-    -3.56,
-    6.7,
-    -5.1
+    0.0,
+    4.45,
+    -4.15
    ],
    "parent": "Oberbau",
    "motion": {
@@ -1306,65 +2390,93 @@
      0.0
     ],
     "rest": 0,
-    "min": -14,
-    "max": 14,
+    "min": -24,
+    "max": 24,
     "unit": "deg",
-    "hint": "discharge boom: swings to and fro while digging",
+    "hint": "discharge boom: swings out over the tail while unloading",
     "drive": [
      {
+      "move": "Turn",
+      "amount": 20,
+      "signal": "Unload"
+     },
+     {
       "move": "Sway",
-      "amount": 12,
-      "signal": "Dig"
+      "amount": 3,
+      "signal": "Unload"
+     }
+    ]
+   }
+  },
+  "Bandtrommel2": {
+   "pivot": [
+    0.0,
+    4.5,
+    -8.2
+   ],
+   "parent": "Abwurfausleger",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -400,
+    "max": 0,
+    "unit": "deg/s",
+    "hint": "head drum of the discharge belt",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -300,
+      "signal": "Unload"
      }
     ]
    }
   },
   "Abwurfrutsche": {
    "pivot": [
-    -5.37,
-    6.25,
-    -5.1
+    0.0,
+    4.62,
+    -8.52
    ],
    "parent": "Abwurfausleger",
    "motion": {
     "kind": "turn",
     "axis": [
+     1.0,
      0.0,
-     0.0,
-     1.0
+     0.0
     ],
     "rest": 0,
-    "min": -20,
-    "max": 20,
+    "min": -12,
+    "max": 12,
     "unit": "deg",
-    "hint": "chute at the end of the discharge boom: rocks while digging",
+    "hint": "chute at the end of the discharge boom: rocks while the ore pours out",
     "drive": [
      {
       "move": "Sway",
-      "amount": 10,
-      "signal": "Dig"
-     },
-     {
-      "move": "Turn",
-      "amount": -6,
-      "signal": "Dig"
+      "amount": 8,
+      "signal": "Unload"
      }
     ]
    }
   },
   "Statusleuchte": {
    "pivot": [
-    0.55,
-    14.37,
-    -1.95
+    -0.85,
+    14.5,
+    -1.0
    ],
    "parent": "Rumpf"
   },
   "Radar": {
    "pivot": [
     0.0,
-    14.37,
-    -2.25
+    14.56,
+    -1.0
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1378,7 +2490,7 @@
     "min": 0,
     "max": 120,
     "unit": "deg/s",
-    "hint": "radar bar on the mast",
+    "hint": "radar bar on the tower head",
     "drive": [
      {
       "move": "Spin",
@@ -1395,9 +2507,9 @@
   },
   "Antenne0": {
    "pivot": [
-    -0.55,
-    14.35,
-    -2.55
+    1.2,
+    14.33,
+    -1.55
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1411,7 +2523,7 @@
     "min": -15,
     "max": 15,
     "unit": "deg",
-    "hint": "whip aerial on the mast",
+    "hint": "whip aerial on the tower head",
     "drive": [
      {
       "move": "Sway",
@@ -1433,9 +2545,9 @@
   },
   "Warnleuchte0": {
    "pivot": [
-    -0.55,
-    14.318,
-    -1.95
+    0.85,
+    14.332,
+    -1.0
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1466,9 +2578,9 @@
   },
   "Warnleuchte1": {
    "pivot": [
-    4.03,
-    8.644,
-    2.05
+    5.2,
+    8.775,
+    0.3
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1499,9 +2611,9 @@
   },
   "Warnleuchte2": {
    "pivot": [
-    -2.3,
-    6.998,
-    -8.05
+    -2.25,
+    7.419,
+    -8.25
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1548,15 +2660,37 @@
     "min": -30,
     "max": 30,
     "unit": "deg",
-    "hint": "moved by code (BucketWheelRig: luff about the hinge, - raises the wheel); no table rows",
+    "hint": "moved by code (BucketWheelRig: luff about the hinge, - raises the wheel); no table row",
+    "drive": []
+   }
+  },
+  "Foerdergurt": {
+   "pivot": [
+    0.0,
+    6.5685,
+    3.4435
+   ],
+   "parent": "Ausleger",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     -0.0614,
+     0.9981
+    ],
+    "rest": 0,
+    "min": -0.62,
+    "max": 0,
+    "unit": "m",
+    "hint": "cleats and ore on the boom belt (pitch 0.62 m), no table row; a code scroll modulo one pitch towards the hinge closes seamlessly",
     "drive": []
    }
   },
   "Bandtrommel0": {
    "pivot": [
     0.0,
-    6.9555,
-    3.7478
+    6.3189,
+    3.4281
    ],
    "parent": "Ausleger",
    "motion": {
@@ -1570,7 +2704,7 @@
     "min": -400,
     "max": 0,
     "unit": "deg/s",
-    "hint": "conveyor drum of the boom belt (runs towards the house)",
+    "hint": "drum of the boom belt (runs towards the bunker)",
     "drive": [
      {
       "move": "Spin",
@@ -1588,8 +2722,8 @@
   "Bandtrommel1": {
    "pivot": [
     0.0,
-    6.5685,
-    10.0359
+    5.9178,
+    9.9458
    ],
    "parent": "Ausleger",
    "motion": {
@@ -1603,7 +2737,7 @@
     "min": -400,
     "max": 0,
     "unit": "deg/s",
-    "hint": "conveyor drum of the boom belt (runs towards the house)",
+    "hint": "drum of the boom belt (runs towards the bunker)",
     "drive": [
      {
       "move": "Spin",
@@ -1636,7 +2770,7 @@
     "min": 0,
     "max": 400,
     "unit": "deg/s",
-    "hint": "coupling of the wheel gearbox (fast while the wheel turns)",
+    "hint": "coupling of the wheel gearbox: fast while the wheel turns",
     "drive": [
      {
       "move": "Spin",
@@ -1648,9 +2782,9 @@
   },
   "Warnleuchte3": {
    "pivot": [
-    1.8,
-    6.8363,
-    15.5309
+    -1.62,
+    6.7542,
+    12.0962
    ],
    "parent": "Ausleger",
    "motion": {
@@ -1679,6 +2813,94 @@
     ]
    }
   },
+  "Hubzylinder_L": {
+   "pivot": [
+    -0.95,
+    13.4,
+    -0.2
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -2.6,
+    "max": 8.0,
+    "unit": "deg",
+    "hint": "luffing cylinder, barrel on the tower head: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+    "drive": []
+   }
+  },
+  "Hubstange_L": {
+   "pivot": [
+    -0.95,
+    8.9732,
+    6.7775
+   ],
+   "parent": "Ausleger",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22.0,
+    "max": 27.4,
+    "unit": "deg",
+    "hint": "luffing cylinder, piston rod on the king frame of the boom: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+    "drive": []
+   }
+  },
+  "Hubzylinder_R": {
+   "pivot": [
+    0.95,
+    13.4,
+    -0.2
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -2.6,
+    "max": 8.0,
+    "unit": "deg",
+    "hint": "luffing cylinder, barrel on the tower head: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+    "drive": []
+   }
+  },
+  "Hubstange_R": {
+   "pivot": [
+    0.95,
+    8.9732,
+    6.7775
+   ],
+   "parent": "Ausleger",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22.0,
+    "max": 27.4,
+    "unit": "deg",
+    "hint": "luffing cylinder, piston rod on the king frame of the boom: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+    "drive": []
+   }
+  },
   "Schaufelrad": {
    "pivot": [
     0.0,
@@ -1697,7 +2919,7 @@
     "min": 0,
     "max": 40,
     "unit": "deg/s",
-    "hint": "moved by code (BucketWheelRig: 40 deg/s about x while digging or slewing); buckets open towards +spin; no table rows",
+    "hint": "moved by code (BucketWheelRig: 40 deg/s about x while digging or slewing); buckets open towards the turn; no table row",
     "drive": []
    }
   },
@@ -1713,8 +2935,8 @@
   "Zusatzbunker": {
    "pivot": [
     0,
-    6.9,
-    -7.15
+    6.5,
+    -0.9
    ],
    "parent": "Rumpf",
    "stage": 2
@@ -1730,18 +2952,18 @@
   },
   "Strahlwerfer": {
    "pivot": [
-    -2.1,
-    8.5,
-    0.4
+    -3.265,
+    6.55,
+    -0.18
    ],
    "parent": "Rumpf",
    "stage": 4
   },
   "Strahlspule": {
    "pivot": [
-    -2.1,
-    9.85,
-    0.45
+    -3.265,
+    8.47,
+    -1.02
    ],
    "parent": "Strahlwerfer",
    "stage": 4,
@@ -1749,19 +2971,24 @@
     "kind": "spin",
     "axis": [
      0.0,
-     0.0,
-     1.0
+     0.8,
+     -0.6
     ],
     "rest": 0,
     "min": 0,
     "max": 360,
     "unit": "deg/s",
-    "hint": "coils of the discharge beam (stage 4)",
+    "hint": "coil round the core of the transfer beam (stage 4)",
     "drive": [
      {
       "move": "Spin",
       "amount": 260,
       "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 260,
+      "signal": "Unload"
      },
      {
       "move": "Spin",
@@ -1799,33 +3026,60 @@
   }
  },
  "size": [
-  11.52,
-  14.95,
-  29.821
+  10.93,
+  15.8,
+  30.149
  ],
  "lo": [
-  -5.695,
+  -4.88,
   0.0,
-  -8.963
+  -9.029
  ],
  "hi": [
-  5.825,
-  14.95,
-  20.859
+  6.05,
+  15.8,
+  21.12
  ],
  "triangles": [
-  85020,
-  34291,
-  7370
+  85523,
+  29687,
+  6661
  ],
  "moving": [
   {
-   "name": "Kettenrad_L",
+   "name": "Raupe_L",
    "parent": "Unterwagen",
    "pivot": [
-    -3.4,
-    1.2086,
-    -5.13
+    -3.55,
+    2.3,
+    3.7
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10.0,
+   "max": 10.0,
+   "unit": "deg",
+   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 10.0,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Kettenrad_L",
+   "parent": "Raupe_L",
+   "pivot": [
+    -3.55,
+    0.7875,
+    1.54
    ],
    "kind": "spin",
    "axis": [
@@ -1835,24 +3089,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 177,
+   "max": 250,
    "unit": "deg/s",
-   "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
+   "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
    "drive": [
     {
      "move": "Spin",
-     "amount": 177,
+     "amount": 250,
      "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 52,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Leitrad_L",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    1.2086,
-    5.13
+    -3.55,
+    0.7875,
+    5.86
    ],
    "kind": "spin",
    "axis": [
@@ -1862,24 +3121,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 177,
+   "max": 250,
    "unit": "deg/s",
-   "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
+   "hint": "idler, link centres run on r 0.69 m, + rolls forward",
    "drive": [
     {
      "move": "Spin",
-     "amount": 177,
+     "amount": 250,
      "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 52,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Laufrad_L0",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    0.68,
-    -3.8
+    -3.55,
+    0.53,
+    2.5
    ],
    "kind": "spin",
    "axis": [
@@ -1889,24 +3153,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 391,
+   "max": 477,
    "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+   "hint": "road wheel r 0.36 m, + rolls forward",
    "drive": [
     {
      "move": "Spin",
-     "amount": 391,
+     "amount": 477,
      "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Laufrad_L1",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    0.68,
-    -2.28
+    -3.55,
+    0.53,
+    3.28
    ],
    "kind": "spin",
    "axis": [
@@ -1916,24 +3185,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 391,
+   "max": 477,
    "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+   "hint": "road wheel r 0.36 m, + rolls forward",
    "drive": [
     {
      "move": "Spin",
-     "amount": 391,
+     "amount": 477,
      "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Laufrad_L2",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    0.68,
-    -0.76
+    -3.55,
+    0.53,
+    4.12
    ],
    "kind": "spin",
    "axis": [
@@ -1943,24 +3217,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 391,
+   "max": 477,
    "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+   "hint": "road wheel r 0.36 m, + rolls forward",
    "drive": [
     {
      "move": "Spin",
-     "amount": 391,
+     "amount": 477,
      "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Laufrad_L3",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    0.68,
-    0.76
+    -3.55,
+    0.53,
+    4.9
    ],
    "kind": "spin",
    "axis": [
@@ -1970,78 +3249,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 391,
+   "max": 477,
    "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
+   "hint": "road wheel r 0.36 m, + rolls forward",
    "drive": [
     {
      "move": "Spin",
-     "amount": 391,
+     "amount": 477,
      "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_L4",
-   "parent": "Unterwagen",
-   "pivot": [
-    -3.4,
-    0.68,
-    2.28
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
+    },
     {
      "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_L5",
-   "parent": "Unterwagen",
-   "pivot": [
-    -3.4,
-    0.68,
-    3.8
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
+     "amount": 99,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Stuetzrolle_L0",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    1.9772,
-    -2.0
+    -3.55,
+    1.2501,
+    2.85
    ],
    "kind": "spin",
    "axis": [
@@ -2051,24 +3281,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 859,
+   "max": 1146,
    "unit": "deg/s",
-   "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
+   "hint": "carrier roller under the upper run",
    "drive": [
     {
      "move": "Spin",
-     "amount": 859,
+     "amount": 1146,
      "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 237,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "Stuetzrolle_L1",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    1.9772,
-    2.0
+    -3.55,
+    1.2501,
+    4.55
    ],
    "kind": "spin",
    "axis": [
@@ -2078,294 +3313,29 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 859,
+   "max": 1146,
    "unit": "deg/s",
-   "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
+   "hint": "carrier roller under the upper run",
    "drive": [
     {
      "move": "Spin",
-     "amount": 859,
+     "amount": 1146,
      "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Kettenrad_R",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    1.2086,
-    -5.13
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 177,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
-   "drive": [
+    },
     {
      "move": "Spin",
-     "amount": 177,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Leitrad_R",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    1.2086,
-    5.13
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 177,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.97 m, + rolls forward; 177 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 177,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_R0",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    0.68,
-    -3.8
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_R1",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    0.68,
-    -2.28
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_R2",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    0.68,
-    -0.76
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_R3",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    0.68,
-    0.76
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_R4",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    0.68,
-    2.28
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Laufrad_R5",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    0.68,
-    3.8
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 391,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.44 m, + rolls forward; 391 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 391,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Stuetzrolle_R0",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    1.9772,
-    -2.0
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 859,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 859,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Stuetzrolle_R1",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    1.9772,
-    2.0
-   ],
-   "kind": "spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 859,
-   "unit": "deg/s",
-   "hint": "track wheel r 0.20 m, + rolls forward; 859 deg/s = 3 m/s at Speed 1",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 859,
-     "signal": "Speed"
+     "amount": 237,
+     "signal": "Pivot"
     }
    ]
   },
   {
    "name": "KetteUnten_L",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    0.12,
-    -5.13
+    -3.55,
+    0.1,
+    1.54
    ],
    "kind": "slide",
    "axis": [
@@ -2374,19 +3344,19 @@
     1.0
    ],
    "rest": 0,
-   "min": -0.38,
-   "max": 0.38,
+   "min": -0.36,
+   "max": 0.36,
    "unit": "m",
-   "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
    "drive": []
   },
   {
    "name": "KetteOben_L",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    2.2972,
-    -5.13
+    -3.55,
+    1.4751,
+    1.54
    ],
    "kind": "slide",
    "axis": [
@@ -2395,19 +3365,19 @@
     1.0
    ],
    "rest": 0,
-   "min": -0.38,
-   "max": 0.38,
+   "min": -0.36,
+   "max": 0.36,
    "unit": "m",
-   "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
    "drive": []
   },
   {
    "name": "KetteVorn_L",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    1.2086,
-    5.13
+    -3.55,
+    0.7875,
+    5.86
    ],
    "kind": "turn",
    "axis": [
@@ -2417,18 +3387,18 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 20.0,
+   "max": 30.0,
    "unit": "deg",
-   "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
    "drive": []
   },
   {
    "name": "KetteHinten_L",
-   "parent": "Unterwagen",
+   "parent": "Raupe_L",
    "pivot": [
-    -3.4,
-    1.2086,
-    -5.13
+    -3.55,
+    0.7875,
+    1.54
    ],
    "kind": "turn",
    "axis": [
@@ -2438,102 +3408,18 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 20.0,
+   "max": 30.0,
    "unit": "deg",
-   "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
    "drive": []
   },
   {
-   "name": "KetteUnten_R",
+   "name": "Raupe_R",
    "parent": "Unterwagen",
    "pivot": [
-    3.4,
-    0.12,
-    -5.13
-   ],
-   "kind": "slide",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "rest": 0,
-   "min": -0.38,
-   "max": 0.38,
-   "unit": "m",
-   "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
-   "drive": []
-  },
-  {
-   "name": "KetteOben_R",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    2.2972,
-    -5.13
-   ],
-   "kind": "slide",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "rest": 0,
-   "min": -0.38,
-   "max": 0.38,
-   "unit": "m",
-   "hint": "straight run of links (pitch 0.3800 m), no table row; a code scroll modulo one pitch would run seamlessly",
-   "drive": []
-  },
-  {
-   "name": "KetteVorn_R",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    1.2086,
-    5.13
-   ],
-   "kind": "turn",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 20.0,
-   "unit": "deg",
-   "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
-   "drive": []
-  },
-  {
-   "name": "KetteHinten_R",
-   "parent": "Unterwagen",
-   "pivot": [
-    3.4,
-    1.2086,
-    -5.13
-   ],
-   "kind": "turn",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 20.0,
-   "unit": "deg",
-   "hint": "half round of 9 links round the wheel centre, no table row; repeats every 20.0 deg",
-   "drive": []
-  },
-  {
-   "name": "Oberbau",
-   "parent": "Unterwagen",
-   "pivot": [
-    0.0,
-    3.05,
-    0.0
+    3.55,
+    2.3,
+    3.7
    ],
    "kind": "turn",
    "axis": [
@@ -2542,40 +3428,25 @@
     0.0
    ],
    "rest": 0,
-   "min": -50,
-   "max": 50,
+   "min": -10.0,
+   "max": 10.0,
    "unit": "deg",
-   "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table rows",
-   "drive": []
+   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 10.0,
+     "signal": "Pivot"
+    }
+   ]
   },
   {
-   "name": "Ausleger",
-   "parent": "Oberbau",
+   "name": "Kettenrad_R",
+   "parent": "Raupe_R",
    "pivot": [
-    0.0,
-    6.2,
-    3.0
-   ],
-   "kind": "turn",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": -30,
-   "max": 30,
-   "unit": "deg",
-   "hint": "moved by code (BucketWheelRig: luff about the hinge, - raises the wheel); no table rows",
-   "drive": []
-  },
-  {
-   "name": "Schaufelrad",
-   "parent": "Ausleger",
-   "pivot": [
-    0.0,
-    5.4,
-    16.0
+    3.55,
+    0.7875,
+    1.54
    ],
    "kind": "spin",
    "axis": [
@@ -2585,9 +3456,1062 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 40,
+   "max": 250,
    "unit": "deg/s",
-   "hint": "moved by code (BucketWheelRig: 40 deg/s about x while digging or slewing); buckets open towards +spin; no table rows",
+   "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -52,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Leitrad_R",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.7875,
+    5.86
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 250,
+   "unit": "deg/s",
+   "hint": "idler, link centres run on r 0.69 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -52,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R0",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.53,
+    2.5
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R1",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.53,
+    3.28
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R2",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.53,
+    4.12
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R3",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.53,
+    4.9
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_R0",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    1.2501,
+    2.85
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1146,
+   "unit": "deg/s",
+   "hint": "carrier roller under the upper run",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1146,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -237,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_R1",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    1.2501,
+    4.55
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1146,
+   "unit": "deg/s",
+   "hint": "carrier roller under the upper run",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1146,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -237,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "KetteUnten_R",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.1,
+    1.54
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.36,
+   "max": 0.36,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+   "drive": []
+  },
+  {
+   "name": "KetteOben_R",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    1.4751,
+    1.54
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.36,
+   "max": 0.36,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+   "drive": []
+  },
+  {
+   "name": "KetteVorn_R",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.7875,
+    5.86
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+   "drive": []
+  },
+  {
+   "name": "KetteHinten_R",
+   "parent": "Raupe_R",
+   "pivot": [
+    3.55,
+    0.7875,
+    1.54
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+   "drive": []
+  },
+  {
+   "name": "Raupe_HL",
+   "parent": "Unterwagen",
+   "pivot": [
+    -3.55,
+    2.3,
+    -3.7
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10.0,
+   "max": 10.0,
+   "unit": "deg",
+   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -10.0,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Kettenrad_HL",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.7875,
+    -5.86
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 250,
+   "unit": "deg/s",
+   "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 52,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Leitrad_HL",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.7875,
+    -1.54
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 250,
+   "unit": "deg/s",
+   "hint": "idler, link centres run on r 0.69 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 52,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HL0",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.53,
+    -4.9
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HL1",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.53,
+    -4.12
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HL2",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.53,
+    -3.28
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HL3",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.53,
+    -2.5
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_HL0",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    1.2501,
+    -4.55
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1146,
+   "unit": "deg/s",
+   "hint": "carrier roller under the upper run",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1146,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 237,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_HL1",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    1.2501,
+    -2.85
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1146,
+   "unit": "deg/s",
+   "hint": "carrier roller under the upper run",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1146,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": 237,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "KetteUnten_HL",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.1,
+    -5.86
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.36,
+   "max": 0.36,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+   "drive": []
+  },
+  {
+   "name": "KetteOben_HL",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    1.4751,
+    -5.86
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.36,
+   "max": 0.36,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+   "drive": []
+  },
+  {
+   "name": "KetteVorn_HL",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.7875,
+    -1.54
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+   "drive": []
+  },
+  {
+   "name": "KetteHinten_HL",
+   "parent": "Raupe_HL",
+   "pivot": [
+    -3.55,
+    0.7875,
+    -5.86
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+   "drive": []
+  },
+  {
+   "name": "Raupe_HR",
+   "parent": "Unterwagen",
+   "pivot": [
+    3.55,
+    2.3,
+    -3.7
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10.0,
+   "max": 10.0,
+   "unit": "deg",
+   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -10.0,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Kettenrad_HR",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.7875,
+    -5.86
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 250,
+   "unit": "deg/s",
+   "hint": "drive sprocket, link centres run on r 0.69 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -52,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Leitrad_HR",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.7875,
+    -1.54
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 250,
+   "unit": "deg/s",
+   "hint": "idler, link centres run on r 0.69 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -52,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HR0",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.53,
+    -4.9
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HR1",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.53,
+    -4.12
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HR2",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.53,
+    -3.28
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_HR3",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.53,
+    -2.5
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 477,
+   "unit": "deg/s",
+   "hint": "road wheel r 0.36 m, + rolls forward",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 477,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -99,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_HR0",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    1.2501,
+    -4.55
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1146,
+   "unit": "deg/s",
+   "hint": "carrier roller under the upper run",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1146,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -237,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_HR1",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    1.2501,
+    -2.85
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1146,
+   "unit": "deg/s",
+   "hint": "carrier roller under the upper run",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1146,
+     "signal": "Speed"
+    },
+    {
+     "move": "Spin",
+     "amount": -237,
+     "signal": "Pivot"
+    }
+   ]
+  },
+  {
+   "name": "KetteUnten_HR",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.1,
+    -5.86
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.36,
+   "max": 0.36,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+   "drive": []
+  },
+  {
+   "name": "KetteOben_HR",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    1.4751,
+    -5.86
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.36,
+   "max": 0.36,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.36 m), no table row; a code scroll modulo one pitch closes seamlessly (lower run: - = forward drive, upper run: +)",
+   "drive": []
+  },
+  {
+   "name": "KetteVorn_HR",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.7875,
+    -1.54
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
+   "drive": []
+  },
+  {
+   "name": "KetteHinten_HR",
+   "parent": "Raupe_HR",
+   "pivot": [
+    3.55,
+    0.7875,
+    -5.86
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "half round of 6 links round the wheel centre, no table row; repeats every 30 deg, + = forward drive",
    "drive": []
   },
   {
@@ -2596,7 +4520,7 @@
    "pivot": [
     -1.55,
     0.62,
-    6.8
+    7.25
    ],
    "kind": "slide",
    "axis": [
@@ -2608,7 +4532,7 @@
    "min": -0.56,
    "max": 0,
    "unit": "m",
-   "hint": "outrigger jack: the foot presses down onto the ground while digging",
+   "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
    "drive": [
     {
      "move": "Slide",
@@ -2623,7 +4547,7 @@
    "pivot": [
     1.55,
     0.62,
-    6.8
+    7.25
    ],
    "kind": "slide",
    "axis": [
@@ -2635,7 +4559,7 @@
    "min": -0.56,
    "max": 0,
    "unit": "m",
-   "hint": "outrigger jack: the foot presses down onto the ground while digging",
+   "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
    "drive": [
     {
      "move": "Slide",
@@ -2650,7 +4574,7 @@
    "pivot": [
     -1.55,
     0.62,
-    -6.8
+    -6.95
    ],
    "kind": "slide",
    "axis": [
@@ -2662,7 +4586,7 @@
    "min": -0.56,
    "max": 0,
    "unit": "m",
-   "hint": "outrigger jack: the foot presses down onto the ground while digging",
+   "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
    "drive": [
     {
      "move": "Slide",
@@ -2677,7 +4601,7 @@
    "pivot": [
     1.55,
     0.62,
-    -6.8
+    -6.95
    ],
    "kind": "slide",
    "axis": [
@@ -2689,7 +4613,7 @@
    "min": -0.56,
    "max": 0,
    "unit": "m",
-   "hint": "outrigger jack: the foot presses down onto the ground while digging",
+   "hint": "jack: the pad presses down onto the ground while digging (1 cm above y 0, never below)",
    "drive": [
     {
      "move": "Slide",
@@ -2704,7 +4628,7 @@
    "pivot": [
     0.0,
     1.62,
-    -7.55
+    -7.72
    ],
    "kind": "spin",
    "axis": [
@@ -2731,12 +4655,353 @@
    ]
   },
   {
+   "name": "Oberbau",
+   "parent": "Unterwagen",
+   "pivot": [
+    0.0,
+    3.05,
+    0.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -50,
+   "max": 50,
+   "unit": "deg",
+   "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table row",
+   "drive": []
+  },
+  {
+   "name": "Schwenkritzel0",
+   "parent": "Oberbau",
+   "pivot": [
+    -1.02,
+    3.14,
+    3.1
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -120,
+   "max": 120,
+   "unit": "deg/s",
+   "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 110,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Schwenkritzel1",
+   "parent": "Oberbau",
+   "pivot": [
+    1.02,
+    3.14,
+    3.1
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -120,
+   "max": 120,
+   "unit": "deg/s",
+   "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 110,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle0",
+   "parent": "Rumpf",
+   "pivot": [
+    -4.055,
+    6.32,
+    -3.665
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -60,
+   "max": 0,
+   "unit": "deg",
+   "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -45,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle1",
+   "parent": "Rumpf",
+   "pivot": [
+    -4.055,
+    5.975,
+    -3.665
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -60,
+   "max": 0,
+   "unit": "deg",
+   "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -45,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle2",
+   "parent": "Rumpf",
+   "pivot": [
+    -4.055,
+    5.63,
+    -3.665
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -60,
+   "max": 0,
+   "unit": "deg",
+   "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -45,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle3",
+   "parent": "Rumpf",
+   "pivot": [
+    -4.055,
+    5.285,
+    -3.665
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -60,
+   "max": 0,
+   "unit": "deg",
+   "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -45,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle4",
+   "parent": "Rumpf",
+   "pivot": [
+    -4.055,
+    4.94,
+    -3.665
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -60,
+   "max": 0,
+   "unit": "deg",
+   "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -45,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle5",
+   "parent": "Rumpf",
+   "pivot": [
+    -4.055,
+    4.595,
+    -3.665
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -60,
+   "max": 0,
+   "unit": "deg",
+   "hint": "louvre of the engine house, - opens (lower edge out): wide while digging, a gap while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -45,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Auspuffklappe0",
+   "parent": "Rumpf",
+   "pivot": [
+    -3.6,
+    9.19,
+    -4.31
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -62,
+   "max": 0,
+   "unit": "deg",
+   "hint": "rain cap of the exhaust: opens when the engine runs, flutters under load",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -28,
+     "signal": "Ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": -22,
+     "signal": "Dig"
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Auspuffklappe1",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.98,
+    9.19,
+    -4.31
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -62,
+   "max": 0,
+   "unit": "deg",
+   "hint": "rain cap of the exhaust: opens when the engine runs, flutters under load",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -28,
+     "signal": "Ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": -22,
+     "signal": "Dig"
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
    "name": "Luefter0",
    "parent": "Rumpf",
    "pivot": [
-    -1.75,
-    8.62,
-    -4.3
+    -3.265,
+    6.7,
+    -1.3
    ],
    "kind": "spin",
    "axis": [
@@ -2748,7 +5013,7 @@
    "min": -600,
    "max": 600,
    "unit": "deg/s",
-   "hint": "roof fan of the machine house",
+   "hint": "cooler fan: idles, runs up with the rider and again while digging",
    "drive": [
     {
      "move": "Spin",
@@ -2771,9 +5036,9 @@
    "name": "Luefter1",
    "parent": "Rumpf",
    "pivot": [
-    1.75,
-    8.62,
-    -4.3
+    -3.265,
+    6.7,
+    -2.55
    ],
    "kind": "spin",
    "axis": [
@@ -2785,7 +5050,7 @@
    "min": -600,
    "max": 600,
    "unit": "deg/s",
-   "hint": "roof fan of the machine house",
+   "hint": "cooler fan: idles, runs up with the rider and again while digging",
    "drive": [
     {
      "move": "Spin",
@@ -2808,9 +5073,9 @@
    "name": "Luefter2",
    "parent": "Rumpf",
    "pivot": [
-    0.0,
-    8.62,
-    -2.05
+    3.24,
+    6.36,
+    -3.8
    ],
    "kind": "spin",
    "axis": [
@@ -2822,7 +5087,7 @@
    "min": -600,
    "max": 600,
    "unit": "deg/s",
-   "hint": "roof fan of the machine house",
+   "hint": "cooler fan: idles, runs up with the rider and again while digging",
    "drive": [
     {
      "move": "Spin",
@@ -2842,194 +5107,110 @@
    ]
   },
   {
-   "name": "Lamelle0",
+   "name": "Fuellung",
    "parent": "Rumpf",
    "pivot": [
-    -3.66,
-    6.34,
-    -3.55
+    0,
+    4.4,
+    -0.9
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
     0.0,
-    0.0,
-    1.0
+    1.0,
+    0.0
    ],
    "rest": 0,
-   "min": -55,
-   "max": 0,
-   "unit": "deg",
-   "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+   "min": 0,
+   "max": 1.0,
+   "unit": "m",
+   "hint": "ore in the bunker: rises from the last remains to the brim with the load of the hold",
    "drive": [
     {
-     "move": "Turn",
-     "amount": -45,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -15,
-     "signal": "Ridden"
+     "move": "Slide",
+     "amount": 1.0,
+     "signal": "Load"
     }
    ]
   },
   {
-   "name": "Lamelle1",
+   "name": "Fuellzeiger",
    "parent": "Rumpf",
    "pivot": [
-    -3.66,
-    6.02,
-    -3.55
+    0.94,
+    4.85,
+    -3.02
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
     0.0,
-    0.0,
-    1.0
+    1.0,
+    0.0
    ],
    "rest": 0,
-   "min": -55,
-   "max": 0,
-   "unit": "deg",
-   "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+   "min": 0,
+   "max": 1.2,
+   "unit": "m",
+   "hint": "needle of the load gauge on the rear wall of the bunker",
    "drive": [
     {
-     "move": "Turn",
-     "amount": -45,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -15,
-     "signal": "Ridden"
+     "move": "Slide",
+     "amount": 1.2,
+     "signal": "Load"
     }
    ]
   },
   {
-   "name": "Lamelle2",
+   "name": "Bunkerschieber",
    "parent": "Rumpf",
    "pivot": [
-    -3.66,
-    5.7,
-    -3.55
+    0,
+    4.55,
+    -2.95
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
     0.0,
-    0.0,
-    1.0
+    1.0,
+    0.0
    ],
    "rest": 0,
-   "min": -55,
-   "max": 0,
-   "unit": "deg",
-   "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+   "min": 0,
+   "max": 0.62,
+   "unit": "m",
+   "hint": "outlet gate of the bunker: opens while unloading",
    "drive": [
     {
-     "move": "Turn",
-     "amount": -45,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -15,
-     "signal": "Ridden"
+     "move": "Slide",
+     "amount": 0.62,
+     "signal": "Unload"
     }
    ]
   },
   {
-   "name": "Lamelle3",
+   "name": "Ruettelschurre",
    "parent": "Rumpf",
    "pivot": [
-    -3.66,
-    5.38,
-    -3.55
+    0.0,
+    5.6,
+    1.95
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
     0.0,
     0.0,
     1.0
    ],
    "rest": 0,
-   "min": -55,
-   "max": 0,
-   "unit": "deg",
-   "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
+   "min": -0.02,
+   "max": 0.02,
+   "unit": "m",
+   "hint": "vibrating chute under the head of the boom belt: shakes the ore into the bunker while digging",
    "drive": [
     {
-     "move": "Turn",
-     "amount": -45,
+     "move": "Bob",
+     "amount": 0.018,
      "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -15,
-     "signal": "Ridden"
-    }
-   ]
-  },
-  {
-   "name": "Lamelle4",
-   "parent": "Rumpf",
-   "pivot": [
-    -3.66,
-    5.06,
-    -3.55
-   ],
-   "kind": "turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "rest": 0,
-   "min": -55,
-   "max": 0,
-   "unit": "deg",
-   "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
-   "drive": [
-    {
-     "move": "Turn",
-     "amount": -45,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -15,
-     "signal": "Ridden"
-    }
-   ]
-  },
-  {
-   "name": "Lamelle5",
-   "parent": "Rumpf",
-   "pivot": [
-    -3.66,
-    4.74,
-    -3.55
-   ],
-   "kind": "turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "rest": 0,
-   "min": -55,
-   "max": 0,
-   "unit": "deg",
-   "hint": "louvre on the left flank, - opens (lower edge out): while digging (table: 'Lamelle*', delay 0.1)",
-   "drive": [
-    {
-     "move": "Turn",
-     "amount": -45,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -15,
-     "signal": "Ridden"
     }
    ]
   },
@@ -3037,9 +5218,9 @@
    "name": "Kabinentuer",
    "parent": "Rumpf",
    "pivot": [
-    5.535,
-    6.42,
-    0.3
+    4.03,
+    6.43,
+    -0.205
    ],
    "kind": "turn",
    "axis": [
@@ -3051,7 +5232,7 @@
    "min": 0,
    "max": 85,
    "unit": "deg",
-   "hint": "cab door (hinge at its rear edge), + swings it open: open while parked",
+   "hint": "cab door in the rear wall (hinge at its inner edge), + swings it out over the landing: open while parked",
    "drive": [
     {
      "move": "Turn",
@@ -3064,26 +5245,235 @@
    "name": "Wischer",
    "parent": "Rumpf",
    "pivot": [
-    3.88,
-    6.9,
-    2.99
+    4.58,
+    6.6605,
+    2.639
    ],
    "kind": "turn",
    "axis": [
     0.0,
-    0.1392,
-    0.9903
+    -0.2502,
+    0.9682
    ],
    "rest": 0,
-   "min": -60,
-   "max": 60,
+   "min": -40,
+   "max": 40,
    "unit": "deg",
-   "hint": "windscreen wiper, axis = normal of the glass: sweeps while digging",
+   "hint": "windscreen wiper, axis = normal of the leaning glass: sweeps while digging",
    "drive": [
     {
      "move": "Sway",
-     "amount": 55,
+     "amount": 38,
      "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Suchscheinwerfer0",
+   "parent": "Rumpf",
+   "pivot": [
+    3.94,
+    8.8,
+    2.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22,
+   "max": 22,
+   "unit": "deg",
+   "hint": "work light on the cab roof: sweeps slowly over the cut while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 16,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Suchscheinwerfer1",
+   "parent": "Rumpf",
+   "pivot": [
+    5.22,
+    8.8,
+    2.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22,
+   "max": 22,
+   "unit": "deg",
+   "hint": "work light on the cab roof: sweeps slowly over the cut while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 16,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Abwurfausleger",
+   "parent": "Oberbau",
+   "pivot": [
+    0.0,
+    4.45,
+    -4.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -24,
+   "max": 24,
+   "unit": "deg",
+   "hint": "discharge boom: swings out over the tail while unloading",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 20,
+     "signal": "Unload"
+    },
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Unload"
+    }
+   ]
+  },
+  {
+   "name": "Bandtrommel2",
+   "parent": "Abwurfausleger",
+   "pivot": [
+    0.0,
+    4.5,
+    -8.2
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -400,
+   "max": 0,
+   "unit": "deg/s",
+   "hint": "head drum of the discharge belt",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -300,
+     "signal": "Unload"
+    }
+   ]
+  },
+  {
+   "name": "Abwurfrutsche",
+   "parent": "Abwurfausleger",
+   "pivot": [
+    0.0,
+    4.62,
+    -8.52
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 12,
+   "unit": "deg",
+   "hint": "chute at the end of the discharge boom: rocks while the ore pours out",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Unload"
+    }
+   ]
+  },
+  {
+   "name": "Radar",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    14.56,
+    -1.0
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 120,
+   "unit": "deg/s",
+   "hint": "radar bar on the tower head",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 45,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 45,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Antenne0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.2,
+    14.33,
+    -1.55
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "whip aerial on the tower head",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Always"
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig"
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed"
     }
    ]
   },
@@ -3091,9 +5481,9 @@
    "name": "Warnleuchte0",
    "parent": "Rumpf",
    "pivot": [
-    -0.55,
-    14.318,
-    -1.95
+    0.85,
+    14.332,
+    -1.0
    ],
    "kind": "spin",
    "axis": [
@@ -3123,9 +5513,9 @@
    "name": "Warnleuchte1",
    "parent": "Rumpf",
    "pivot": [
-    4.03,
-    8.644,
-    2.05
+    5.2,
+    8.775,
+    0.3
    ],
    "kind": "spin",
    "axis": [
@@ -3155,9 +5545,9 @@
    "name": "Warnleuchte2",
    "parent": "Rumpf",
    "pivot": [
-    -2.3,
-    6.998,
-    -8.05
+    -2.25,
+    7.419,
+    -8.25
    ],
    "kind": "spin",
    "axis": [
@@ -3184,172 +5574,54 @@
    ]
   },
   {
-   "name": "Warnleuchte3",
-   "parent": "Ausleger",
-   "pivot": [
-    1.8,
-    6.8363,
-    15.5309
-   ],
-   "kind": "spin",
-   "axis": [
-    0.0,
-    1.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 540,
-   "unit": "deg/s",
-   "hint": "rotating beacon",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 400,
-     "signal": "Dig"
-    },
-    {
-     "move": "Spin",
-     "amount": 140,
-     "signal": "Ridden"
-    }
-   ]
-  },
-  {
-   "name": "Radar",
-   "parent": "Rumpf",
-   "pivot": [
-    0.0,
-    14.37,
-    -2.25
-   ],
-   "kind": "spin",
-   "axis": [
-    0.0,
-    1.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": 0,
-   "max": 120,
-   "unit": "deg/s",
-   "hint": "radar bar on the mast",
-   "drive": [
-    {
-     "move": "Spin",
-     "amount": 45,
-     "signal": "Always"
-    },
-    {
-     "move": "Spin",
-     "amount": 45,
-     "signal": "Ridden"
-    }
-   ]
-  },
-  {
-   "name": "Antenne0",
-   "parent": "Rumpf",
-   "pivot": [
-    -0.55,
-    14.35,
-    -2.55
-   ],
-   "kind": "turn",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "rest": 0,
-   "min": -15,
-   "max": 15,
-   "unit": "deg",
-   "hint": "whip aerial on the mast",
-   "drive": [
-    {
-     "move": "Sway",
-     "amount": 3,
-     "signal": "Always"
-    },
-    {
-     "move": "Sway",
-     "amount": 6,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -8,
-     "signal": "Speed"
-    }
-   ]
-  },
-  {
-   "name": "Abwurfausleger",
+   "name": "Ausleger",
    "parent": "Oberbau",
    "pivot": [
-    -3.56,
-    6.7,
-    -5.1
+    0.0,
+    6.2,
+    3.0
    ],
    "kind": "turn",
    "axis": [
-    0.0,
     1.0,
+    0.0,
     0.0
    ],
    "rest": 0,
-   "min": -14,
-   "max": 14,
+   "min": -30,
+   "max": 30,
    "unit": "deg",
-   "hint": "discharge boom: swings to and fro while digging",
-   "drive": [
-    {
-     "move": "Sway",
-     "amount": 12,
-     "signal": "Dig"
-    }
-   ]
+   "hint": "moved by code (BucketWheelRig: luff about the hinge, - raises the wheel); no table row",
+   "drive": []
   },
   {
-   "name": "Abwurfrutsche",
-   "parent": "Abwurfausleger",
+   "name": "Foerdergurt",
+   "parent": "Ausleger",
    "pivot": [
-    -5.37,
-    6.25,
-    -5.1
+    0.0,
+    6.5685,
+    3.4435
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
     0.0,
-    0.0,
-    1.0
+    -0.0614,
+    0.9981
    ],
    "rest": 0,
-   "min": -20,
-   "max": 20,
-   "unit": "deg",
-   "hint": "chute at the end of the discharge boom: rocks while digging",
-   "drive": [
-    {
-     "move": "Sway",
-     "amount": 10,
-     "signal": "Dig"
-    },
-    {
-     "move": "Turn",
-     "amount": -6,
-     "signal": "Dig"
-    }
-   ]
+   "min": -0.62,
+   "max": 0,
+   "unit": "m",
+   "hint": "cleats and ore on the boom belt (pitch 0.62 m), no table row; a code scroll modulo one pitch towards the hinge closes seamlessly",
+   "drive": []
   },
   {
    "name": "Bandtrommel0",
    "parent": "Ausleger",
    "pivot": [
     0.0,
-    6.9555,
-    3.7478
+    6.3189,
+    3.4281
    ],
    "kind": "spin",
    "axis": [
@@ -3361,7 +5633,7 @@
    "min": -400,
    "max": 0,
    "unit": "deg/s",
-   "hint": "conveyor drum of the boom belt (runs towards the house)",
+   "hint": "drum of the boom belt (runs towards the bunker)",
    "drive": [
     {
      "move": "Spin",
@@ -3380,8 +5652,8 @@
    "parent": "Ausleger",
    "pivot": [
     0.0,
-    6.5685,
-    10.0359
+    5.9178,
+    9.9458
    ],
    "kind": "spin",
    "axis": [
@@ -3393,7 +5665,7 @@
    "min": -400,
    "max": 0,
    "unit": "deg/s",
-   "hint": "conveyor drum of the boom belt (runs towards the house)",
+   "hint": "drum of the boom belt (runs towards the bunker)",
    "drive": [
     {
      "move": "Spin",
@@ -3425,7 +5697,7 @@
    "min": 0,
    "max": 400,
    "unit": "deg/s",
-   "hint": "coupling of the wheel gearbox (fast while the wheel turns)",
+   "hint": "coupling of the wheel gearbox: fast while the wheel turns",
    "drive": [
     {
      "move": "Spin",
@@ -3435,29 +5707,171 @@
    ]
   },
   {
-   "name": "Strahlspule",
-   "parent": "Strahlwerfer",
+   "name": "Warnleuchte3",
+   "parent": "Ausleger",
    "pivot": [
-    -2.1,
-    9.85,
-    0.45
+    -1.62,
+    6.7542,
+    12.0962
    ],
    "kind": "spin",
    "axis": [
     0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 540,
+   "unit": "deg/s",
+   "hint": "rotating beacon",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 400,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 140,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Hubzylinder_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.95,
+    13.4,
+    -0.2
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
     0.0,
-    1.0
+    0.0
+   ],
+   "rest": 0,
+   "min": -2.6,
+   "max": 8.0,
+   "unit": "deg",
+   "hint": "luffing cylinder, barrel on the tower head: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+   "drive": []
+  },
+  {
+   "name": "Hubstange_L",
+   "parent": "Ausleger",
+   "pivot": [
+    -0.95,
+    8.9732,
+    6.7775
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22.0,
+   "max": 27.4,
+   "unit": "deg",
+   "hint": "luffing cylinder, piston rod on the king frame of the boom: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+   "drive": []
+  },
+  {
+   "name": "Hubzylinder_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.95,
+    13.4,
+    -0.2
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -2.6,
+   "max": 8.0,
+   "unit": "deg",
+   "hint": "luffing cylinder, barrel on the tower head: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+   "drive": []
+  },
+  {
+   "name": "Hubstange_R",
+   "parent": "Ausleger",
+   "pivot": [
+    0.95,
+    8.9732,
+    6.7775
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22.0,
+   "max": 27.4,
+   "unit": "deg",
+   "hint": "luffing cylinder, piston rod on the king frame of the boom: no table row; code turns barrel and rod about x so that they point at each other's pivot (RIG aim)",
+   "drive": []
+  },
+  {
+   "name": "Schaufelrad",
+   "parent": "Ausleger",
+   "pivot": [
+    0.0,
+    5.4,
+    16.0
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 40,
+   "unit": "deg/s",
+   "hint": "moved by code (BucketWheelRig: 40 deg/s about x while digging or slewing); buckets open towards the turn; no table row",
+   "drive": []
+  },
+  {
+   "name": "Strahlspule",
+   "parent": "Strahlwerfer",
+   "pivot": [
+    -3.265,
+    8.47,
+    -1.02
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.8,
+    -0.6
    ],
    "rest": 0,
    "min": 0,
    "max": 360,
    "unit": "deg/s",
-   "hint": "coils of the discharge beam (stage 4)",
+   "hint": "coil round the core of the transfer beam (stage 4)",
    "drive": [
     {
      "move": "Spin",
      "amount": 260,
      "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 260,
+     "signal": "Unload"
     },
     {
      "move": "Spin",
@@ -3487,20 +5901,22 @@
   "driveSpeed": 3.0,
   "slewPivot": [
    0.0,
-   3.049999952316284,
+   3.05,
    0.0
   ],
   "boomHinge": [
    0.0,
-   6.199999809265137,
+   6.2,
    3.0
   ],
   "hub": [
    0.0,
-   5.400000095367432,
+   5.4,
    16.0
   ],
-  "wheelRadius": 4.23,
+  "wheelRadius": 4.83,
+  "wheelRadiusStage3": 5.3,
+  "buckets": 12,
   "seat": [
    4.58,
    6.4,
@@ -3511,6 +5927,51 @@
    12.5,
    -3.0
   ],
-  "jackDrop": 0.56
- }
+  "jackDrop": 0.56,
+  "bunkerFill": 1.0,
+  "aim": [
+   {
+    "barrel": "Hubzylinder_L",
+    "rod": "Hubstange_L",
+    "axis": [
+     1,
+     0,
+     0
+    ]
+   },
+   {
+    "barrel": "Hubzylinder_R",
+    "rod": "Hubstange_R",
+    "axis": [
+     1,
+     0,
+     0
+    ]
+   }
+  ],
+  "tracks": {
+   "pitch": 0.36,
+   "halfRoundDegrees": 30.0,
+   "units": [
+    "L",
+    "R",
+    "HL",
+    "HR"
+   ]
+  },
+  "belt": {
+   "part": "Foerdergurt",
+   "pitch": 0.62,
+   "axis": [
+    0.0,
+    -0.0614,
+    0.9981
+   ],
+   "direction": -1,
+   "signal": "Dig"
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "267fee9ddd4ff57f5a094f7b3d3f8e75875be5915060a7bb9118aad9dd960ff3"
 }

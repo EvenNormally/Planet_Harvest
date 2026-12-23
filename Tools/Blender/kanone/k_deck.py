@@ -73,7 +73,7 @@ def build_platform(m):
             n=n, closed=True, bev=0.03)
     # stiffener rings under the slab (visible from below)
     for r in (9.6, 12.2):
-        p.lathe([(r - 0.12, 2.3), (r + 0.12, 2.3), (r + 0.12, 2.62), (r - 0.12, 2.62)], "graphite", n=n, closed=True, d=1)
+        p.lathe([(r - 0.12, 2.3), (r + 0.12, 2.3), (r + 0.12, 2.64), (r - 0.12, 2.64)], "graphite", n=n, closed=True, d=1)
     # radial girders: tapering webs with cut-outs between flanges (blue flanges, graphite webs, red stiffeners)
     for k in range(24):
         a = 7.5 + 15 * k
@@ -82,10 +82,10 @@ def build_platform(m):
         for (r0, r1) in bays:
             def bot(r):
                 return 0.55 + (r - 7.6) / (14.4 - 7.6) * (1.35 - 0.55)
-            outline = [(r0, bot(r0)), (r1, bot(r1)), (r1, 2.62), (r0, 2.62)]
+            outline = [(r0 + 0.004, bot(r0 + 0.004)), (r1 - 0.004, bot(r1 - 0.004)), (r1 - 0.004, 2.63), (r0 + 0.004, 2.63)]
             hole = [(r0 + 0.32, bot(r0) + 0.28), (r1 - 0.32, bot(r1 - 0.32) + 0.28), (r1 - 0.32, 2.34), (r0 + 0.32, 2.34)]
             p.frame_prism(outline, hole, -0.12, 0.12, "graphite", m=F, bev=0.0)
-            p.box((r1, (bot(r1) + 2.65) / 2, 0), (0.12, 2.65 - bot(r1), 0.5), "red", m=F, bev=0.02, d=1, wear=0.3)
+            p.box((r1, (bot(r1) + 0.03 + 2.65) / 2, 0), (0.12, 2.62 - bot(r1), 0.5), "red", m=F, bev=0.02, d=1, wear=0.3)
         p.beam(F @ Vector((7.6, 0.5, 0)), F @ Vector((14.4, 1.3, 0)), 0.56, 0.12, "gun", up=(0, 1, 0), bev=0.02)
     # outer rim beam: graphite body, blue fascia with a light groove, red protective edge on the walking level
     p.lathe([(16.25, 1.45), (16.8, 1.45), (17.15, 1.8), (17.15, 2.62), (16.25, 2.62)], "graphite", n=n, closed=True, bev=0.03)
@@ -117,14 +117,16 @@ def build_platform(m):
             p.lathe(prof, col, n=n, closed=True, a0=a0 + gap / 2, a1=a1 - gap / 2, wear=walk_wear(mid, (r0 + rr1) / 2))
     # zone dividers: flush brushed-steel strips with recessed cyan guide lights
     for r in (9.44, 12.36, 14.95):
-        p.add(K.geo_lathe([(r + 0.04, W - 0.004), (r - 0.04, W - 0.004)], K.seg(n), caps=False), None, "steel_dark", d=1,
+        p.add(K.geo_lathe([(r + 0.04, W - 0.06), (r + 0.04, W - 0.008), (r - 0.04, W - 0.008), (r - 0.04, W - 0.06)], K.seg(n), caps=False), None, "steel_dark", d=1,
               outward=lambda q: K.B((0, 1, 0)))
+    # (coarse levels: strip and light sag differently, so the light only rests on the strip there)
+    hw, low = (0.022, 0.012) if K.CUR_LOD == 0 else (0.03, 0.0078)
     for r in (12.36, 14.95):
         for i in range(72):
             a = i * 5
             if Lo.in_ramp(a + 2.5, 0.4, r):
                 continue
-            p.lathe([(r - 0.03, W - 0.01), (r + 0.03, W - 0.01), (r + 0.03, W - 0.002), (r - 0.03, W - 0.002)], "cyan",
+            p.lathe([(r - hw, W - low), (r + hw, W - low), (r + hw, W - 0.003), (r - hw, W - 0.003)], "cyan",
                     n=n, closed=True, a0=a + 1.0, a1=a + 3.6, d=1)
     # ramp entrances: hazard thresholds and arrows
     for o in Lo.RAMPS:
@@ -164,7 +166,7 @@ def build_slot_markings(m):
             s.box((0, 0.02, e * hd), (2 * (hw - c) - (0.16 if c == 0 else 0), 0.05, 0.16), "gun", m=F, bev=0.012, wear=0.8)
             for f in (-1, 1):
                 if c:
-                    s.box((e * (hw - c / 2), 0.021, f * (hd - c / 2)), (c * 1.414, 0.05, 0.16), "hazard", rot=(0, e * f * 45, 0), m=F, bev=0, wear=0.6)
+                    s.box((e * (hw - c / 2), 0.026, f * (hd - c / 2)), (c * 1.414, 0.05, 0.16), "hazard", rot=(0, e * f * 45, 0), m=F, bev=0, wear=0.6)
                 s.bolt(F @ Vector((e * hw, 0.045, f * (hd - c))), (0, 1, 0), r=0.045, h=0.02, d=2)
         if i >= len(slots):
             continue
@@ -189,7 +191,7 @@ def build_railing(m):
         p.sweep(K.arc_points(r, a0, a1, W + 0.62, steps), circle(0.026, 4), "steel", d=1)
         p.sweep(K.arc_points(r, a0, a1, W + 0.32, steps), circle(0.022, 4), "steel", d=2)
         p.lathe([(r - 0.025, W - 0.01), (r + 0.025, W - 0.01), (r + 0.025, W + 0.15), (r - 0.025, W + 0.15)], "graphite", n=96, closed=True,
-                a0=a0, a1=a1, d=1)
+                a0=a0 + 0.15, a1=a1 - 0.15, d=1)
         # posts every ~2.2 m, heavier red end posts at the openings
         count = max(1, int(round((a1 - a0) / 7.5)))
         for k in range(count + 1):
@@ -197,7 +199,7 @@ def build_railing(m):
             end = k in (0, count)
             F = rframe(a, r, W)
             if end:
-                p.box((0, 0.58, 0), (0.2, 1.16, 0.2), "red", m=F, bev=0.03, wear=0.5)
+                p.box((0, 0.585, 0), (0.2, 1.15, 0.2), "red", m=F, bev=0.03, wear=0.5)
                 p.box((0, 1.19, 0), (0.26, 0.06, 0.26), "graphite", m=F, bev=0.015, d=1)
             else:
                 p.prism(chamfer_rect(0.09, 0.07, 0.02), 0.04, 1.08, "blue", m=F @ SWAP_YZ, d=0, wear=0.2)
@@ -252,9 +254,7 @@ def build_ports(m):
         sphere = [(0, -0.3)] + [(0.3 * math.cos(math.radians(t)), 0.3 * math.sin(math.radians(t))) for t in range(-60, 90, 30)] \
             + [(0, 0.3)]
         light.lathe(sphere, "cyan", pos=tuple(centre), n=10)
-        for k in range(3):
-            q = centre + out * (0.12 + 0.1 * k)
-            light.cyl(tuple(q), 0.05, 0.08, "cyan", n=6, rot=(90, a, 0), d=2)
+        light.cyl(tuple(centre + out * 0.32), 0.05, 0.08, "cyan", n=6, rot=(90, a, 0), d=2)
 
 
 # ------------------------------------------------------------------ water connection (v5.1)
@@ -313,15 +313,20 @@ def build_water_port(m):
     path = [polar(r, a, low), polar(7.0, a, low)] + K.arc_points(7.0, a, Lo.WATER_RISER_ANGLE, low, 10)[1:]
     pipe.sweep(path, circle(0.16, 10), "steel", up=(0, 1, 0), wear=0.2)
     ra = Lo.WATER_RISER_ANGLE
-    rise = [polar(7.0, ra, low), polar(6.62, ra, low + 0.4), polar(6.62, ra, 7.5), polar(5.78, ra, 8.5),
-            polar(5.78, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)]
+    rise = [polar(7.0, ra, low), polar(6.62, ra, low + 0.4), polar(6.62, ra, 7.5), polar(Lo.RISER_PIPE_R, ra, 8.5),
+            polar(Lo.RISER_PIPE_R, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)]
     pipe.sweep(rise, circle(0.16, 10), "steel", up=(1, 0, 0), wear=0.2)
-    for y in [Lo.DECK + 0.9 + 1.6 * k for k in range(3)] + [Lo.BASE_TOP + 1.5 + 2.4 * k for k in range(6)]:
-        rr = 6.62 if y < Lo.BASE_TOP else 5.78
+    for y in [Lo.DECK + 0.9 + 1.6 * k for k in range(3)] + list(Lo.RISER_CLAMPS):
+        rr = 6.62 if y < Lo.BASE_TOP else Lo.RISER_PIPE_R
         pipe.cyl(tuple(polar(rr, ra, y)), 0.2, 0.12, "water", n=10, d=1)
-        pipe.box(tuple(polar((rr + (5.6 if y < Lo.BASE_TOP else 4.75)) / 2, ra, y + 0.06)),
-                 (abs(rr - (5.6 if y < Lo.BASE_TOP else 4.75)) + 0.1, 0.08, 0.16), "graphite", rot=(0, ra, 0), d=1)
-    top = polar(5.78, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)
+        if y > Lo.BASE_TOP:
+            continue                       # beside the barrel, which recoils: its shoes are k_barrel.pipe_shoes
+        pipe.box(tuple(polar((rr + 5.6) / 2, ra, y + 0.06)), (rr - 5.6 + 0.1, 0.08, 0.16), "graphite", rot=(0, ra, 0), d=1)
+        # strut from the clamp to the breech (x of a turned box runs along the wall, z away from it)
+        pipe.box(tuple(polar((rr + 5.6) / 2, ra, y + 0.045)), (0.12, 0.14, rr - 5.6 + 0.1), "graphite", rot=(0, ra, 0), d=1)
+    # saddle on the collar of the breech: from here up the riser stands on its own beside the barrel
+    pipe.box(tuple(polar(5.76, ra, 9.9)), (1.5303, 0.14, 0.16), "graphite", rot=(0, ra, 0), d=1)
+    top = polar(Lo.RISER_PIPE_R, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)
     pipe.cyl(tuple(top), 0.26, 0.3, "red", n=12, bev=0.02)
     pipe.cyl(tuple(top + Vector((0, 0.3, 0))), 0.2, 0.04, "cyan", n=12, d=1)
 
@@ -332,7 +337,7 @@ def build_resource_dock(m):
     c = polar(Lo.RING_C, a, 0)
     d = m.part("SE_ResourceDock", "DOCK", (c.x, D, c.z), {"ph_role": "intake hopper on the deck ring: drop target"})
     F = Matrix.Translation(Vector((c.x, W, c.z))) @ Matrix.Rotation(math.radians(a), 4, 'Y')
-    d.box((0, 0.78, 0), (2.4, 1.56, 2.4), "graphite", m=F, bev=0.06, segments=2, wear=0.3)
+    d.box((0, 0.785, 0), (2.4, 1.55, 2.4), "graphite", m=F, bev=0.06, segments=2, wear=0.3)
     d.box((0, 0.1, 0), (2.5, 0.2, 2.5), "graphite_dark", m=F, bev=0.03, wear=0.6)
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -385,15 +390,17 @@ def build_legs(m):
         sl.cyl(tuple(F @ Vector((0, -0.62, 0))), 0.14, 0.86, "steel", n=10, rot=(90, a, 0), bev=0.01)
         for s in (-1, 1):
             sl.cyl(tuple(F @ Vector((0, -0.62, s * 0.43))), 0.2, 0.06, "graphite", n=10, rot=(90, a, 0), d=1)
-        sl.lathe([(0, -0.88), (0.3, -0.88), (0.3, -0.62), (0.24, -0.4), (0, -0.4)], "graphite", pos=tuple(top), n=10, bev=0.01)
+        sl.lathe([(0, -0.93), (0.27, -0.93), (0.27, -0.62), (0.22, -0.4), (0, -0.4)], "graphite", pos=tuple(top), n=10, bev=0.01)
         # sleeve housing with chamfers, locking collar with bolts, wiper seal
-        sl.lathe([(0.4, -1.86), (0.5, -1.86), (0.56, -1.78), (0.56, -0.98), (0.5, -0.9), (0.3, -0.86), (0.3, -1.86)], "blue",
+        sl.lathe([(0.4, -1.86), (0.5, -1.86), (0.56, -1.78), (0.56, -0.98), (0.5, -0.9), (0.24, -0.9), (0.3, -0.96), (0.3, -1.86)], "blue",
                  pos=tuple(top), n=10, closed=True, bev=0.01, wear=0.25)
         sl.lathe([(0.5, -1.62), (0.62, -1.6), (0.64, -1.55), (0.64, -1.4), (0.62, -1.36), (0.5, -1.34)], "red",
                  pos=tuple(top), n=10, closed=True, wear=0.5)
         for k in range(3):
-            q = top + polar(0.645, a + 30 + 120 * k, -1.48)
-            sl.bolt(q, polar(1, a + 30 + 120 * k), r=0.04, h=0.04, d=2)
+            # on the flat of the ten-sided collar, not on its circle
+            t = a + 30 + 120 * k
+            off = t % 36 - 18
+            sl.bolt(top + polar(0.64 * math.cos(math.radians(18)) / math.cos(math.radians(off)), t, -1.48), polar(1, t - off), r=0.04, h=0.04, d=2)
         sl.lathe([(0.39, -1.92), (0.47, -1.92), (0.47, -1.84), (0.39, -1.84)], "rubber", pos=tuple(top), n=10, closed=True, d=1)
         sl.box(tuple(top + polar(0.57, a, -1.2)), (0.12, 0.5, 0.03), "cyan", rot=(0, a, 0), bev=0, d=1)
         inner_top = Lo.LEG_TOP_Y - 1.8
@@ -466,13 +473,13 @@ def build_details(m):
         dt.box((11.62, 0.0, 0), (0.66, 0.04, 0.62), "gun", m=rframe(a, 0, W), bev=0, wear=0.8)
     for a in (62, 118, 160, 200, 298):
         F = rframe(a, 0, W)
-        dt.box((8.8, -0.003, 0), (4.2, 0.034, 0.62), "gun", m=F, bev=0, wear=0.8)
+        dt.box((8.8, -0.004, 0), (4.2, 0.031, 0.62), "gun", m=F, bev=0, wear=0.8)
         for k in range(9):
             dt.box((7.0 + 0.44 * k, 0.018, 0), (0.05, 0.014, 0.5), "steel_dark", m=F, bev=0, d=1, wear=0.9)
     bc = m.part("SE_Beacons", "DETAIL", (0, D, 0), {"ph_anim": "blink emission"})
     for a in (37.5, 142.5, 217.5, 322.5):             # in the gaps between the plots
         x, _, z = polar(Lo.RAIL_R - 0.42, a, 0)
-        bc.cyl((x, W + 0.6, z), 0.11, 1.2, "graphite", n=10, d=0)
+        bc.cyl((x, W + 0.605, z), 0.11, 1.19, "graphite", n=10, d=0)
         bc.cyl((x, W + 0.04, z), 0.22, 0.08, "graphite", n=10, d=1)
         bc.cyl((x, W + 1.36, z), 0.24, 0.34, "warn", n=12)
         bc.cyl((x, W + 1.56, z), 0.27, 0.06, "graphite", n=12, d=1)
@@ -481,7 +488,7 @@ def build_details(m):
             bc.rod((q.x, W + 1.18, q.z), (q.x, W + 1.55, q.z), 0.015, "steel", n=4, d=2)
     for y, r in ((Lo.BASE_TOP + 2 * Lo.SEG_H, 5.24), (Lo.MUZZLE_Y - 0.72, Lo.MUZZLE_R)):
         for a in (30, 150, 210, 330):
-            bc.box(polar(r + 0.06, a, y), (0.36, 0.4, 0.2), "graphite", rot=(0, a, 0), bev=0.02, d=1)
+            bc.box(polar(r - 0.06, a, y), (0.36, 0.4, 0.44), "graphite", rot=(0, a, 0), bev=0.02, d=1)
             bc.cyl(tuple(polar(r + 0.16, a, y)), 0.13, 0.22, "warn", n=10, rot=(90, a, 0))
     return dt
 
@@ -511,10 +518,13 @@ def _deck(p, Lz, drop=0.0, lantern=True, cleats=False):
                 [(-0.15, 0.0), (0.12, 0.0), (0.12, 0.16), (0.06, 0.22), (-0.15, 0.22)] if s > 0 else
                 [(-0.12, 0.0), (0.15, 0.0), (0.15, 0.22), (-0.06, 0.22), (-0.12, 0.16)], "red", up=(0, 1, 0), wear=0.5)
         # side girder: I-profile (blue flanges + graphite web as one section)
+        # the girder of the pitched ramp is a little slimmer: it reaches into the module before it and between its own gussets
+        t = 0.006 if drop else 0.0
         ib = [(-0.3, -1.65), (0.3, -1.65), (0.3, -1.53), (0.07, -1.53), (0.07, -0.33), (0.3, -0.33), (0.3, -0.2),
               (-0.3, -0.2), (-0.3, -0.33), (-0.07, -0.33), (-0.07, -1.53), (-0.3, -1.53)]
+        ib = [(math.copysign(abs(x) - t, x), y) for x, y in ib]
         p.sweep([P(3.12 * s, 0, 0.008), P(3.12 * s, 0, Lz - 0.008)], ib, "gun", up=(0, 1, 0), bev=0.0)
-        p.sweep([P(3.12 * s, 0, 0.02), P(3.12 * s, 0, Lz - 0.02)], [(-0.075, -1.5), (0.075, -1.5), (0.075, -0.36), (-0.075, -0.36)],
+        p.sweep([P(3.12 * s, 0, 0.02), P(3.12 * s, 0, Lz - 0.02)], [(-0.075 + t, -1.5), (0.075 - t, -1.5), (0.075 - t, -0.36), (-0.075 + t, -0.36)],
                 "graphite", up=(0, 1, 0), d=1)
         for f in (0.25, 0.75):
             p.beam(P(3.21 * s, -0.95, Lz * f - 0.7), P(3.21 * s, -0.95, Lz * f + 0.7), 0.04, 0.2, "cyan", bev=0, d=1)
@@ -539,7 +549,7 @@ def _deck(p, Lz, drop=0.0, lantern=True, cleats=False):
             p.rod(a, b, 0.1, "steel_dark", n=8, d=1)
     for i in range(max(2, int(round(Lz / 2.0))) + 1):
         z = 0.6 + (Lz - 1.2) * i / max(2, int(round(Lz / 2.0)))
-        p.beam(P(-2.85, -0.62, z), P(2.85, -0.62, z), 0.22, 0.42, "graphite", bev=0.02, d=0)
+        p.beam(P(-2.85, -0.5875, z), P(2.85, -0.5875, z), 0.22, 0.485, "graphite", bev=0.02, d=0)
         p.beam(P(-2.6, -2.5, z), P(2.6, -2.5, z), 0.22, 0.22, "graphite", bev=0.02, d=1)
     if lantern:
         z = Lz / 2
@@ -586,7 +596,7 @@ def build_bridge_module(m, kind, prefix, yaw):
         p.props.update(ph_length=Lz, ph_note="clamps onto the platform rim at local z<0; hinge at z=+%.1f" % Lz)
         _deck(p, Lz, lantern=False)
         # rim clamp: graphite saddle with red jaws and bolts
-        p.box((0, -1.25, -0.55), (6.6, 2.1, 1.5), "graphite", bev=0.06, segments=2)
+        p.box((0, -1.26, -0.55), (6.6, 2.08, 1.5), "graphite", bev=0.06, segments=2)
         for s in (-1, 1):
             p.box((2.55 * s, -1.05, -1.35), (0.9, 1.6, 1.3), "red", bev=0.06, wear=0.4)
             for y in (-0.6, -1.5):

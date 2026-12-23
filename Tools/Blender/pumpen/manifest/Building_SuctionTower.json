@@ -1,6 +1,6 @@
 {
  "name": "Building_SuctionTower",
- "description": "Saugturm 6 x 6 m: Gitterturm im Ringschacht mit schwenkbarem Ausleger, Seiltrommel und Seilrollen, dreiteiliges Teleskop-Saugrohr mit drehendem Saugkopf, Serviceaufzug und Leiter; Maschinenhaus mit offener Vierzylinder-Maschine, Schwungrad und Fliehkraftregler auf dem Dach, Tank mit Schauglas und Pegelschwimmer, Turbine, Kuehler mit Luefter und Klappen, Pult, Ventile und Anzeigen.",
+ "description": "Saugturm 6 x 6 m: konischer Rohrgitterturm im Ringschacht mit Drehkran, Schwanenhals und vierstufigem Saugrohr samt drehendem Saugkorb, Aufzug, Leiter und Wartungsbuehne; offener Maschinenstand mit Schwungrad, Kurbelwelle, vier Zylindern und grossen Anzeigen am Portal, Windkessel, Tagestank mit Sichtfenster ueber die ganze Hoehe, Vorpumpenturbine, Kuehler mit zwei Lueftern, Pult, Ventilstrecke und Auslass.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_SuctionTower.fbx",
  "module": "g09_saugturm",
  "parts": {
@@ -16,7 +16,7 @@
    "pivot": [
     0.22,
     0.8,
-    -0.53
+    -0.48
    ],
    "parent": "Rumpf"
   },
@@ -28,26 +28,18 @@
    ],
    "parent": "Rumpf"
   },
-  "Seiltrommel": {
-   "pivot": [
-    0.0,
-    9.77,
-    -0.9
-   ],
-   "parent": "Ausleger"
-  },
   "Fuehrungsrolle0": {
    "pivot": [
-    0.3,
-    8.83,
+    0.295,
+    6.6,
     -2.7
    ],
    "parent": "Ausleger"
   },
   "Fuehrungsrolle1": {
    "pivot": [
-    -0.3,
-    8.83,
+    -0.295,
+    6.6,
     -2.7
    ],
    "parent": "Ausleger"
@@ -55,32 +47,56 @@
   "Fuehrungsrolle2": {
    "pivot": [
     0.0,
-    8.83,
-    -2.4
+    6.6,
+    -2.405
    ],
    "parent": "Ausleger"
   },
   "Fuehrungsrolle3": {
    "pivot": [
     0.0,
-    8.83,
-    -3.0
+    6.6,
+    -2.995
+   ],
+   "parent": "Ausleger"
+  },
+  "Seiltrommel": {
+   "pivot": [
+    0.0,
+    9.545,
+    -0.95
+   ],
+   "parent": "Ausleger"
+  },
+  "Seilrolle0": {
+   "pivot": [
+    -0.2,
+    9.95,
+    -1.4
+   ],
+   "parent": "Ausleger"
+  },
+  "Seilrolle1": {
+   "pivot": [
+    0.2,
+    9.95,
+    -1.4
    ],
    "parent": "Ausleger"
   },
   "Warnleuchte": {
    "pivot": [
     0.0,
-    10.22,
+    10.145,
     -1.4
    ],
    "parent": "Ausleger"
   },
   "Windmesser": {
    "pivot": [
-    0.22,
-    9.9,
-    -0.75
+    0.26,
+    9.761,
+    -0.76
    ],
    "parent": "Ausleger"
   },
@@ -116,227 +132,243 @@
    ],
    "parent": "Saugrohr2"
   },
-  "Zeiger0": {
-   "pivot": [
-    -2.0,
-    1.25,
-    2.39
-   ],
-   "parent": "Rumpf"
-  },
-  "Zeiger1": {
-   "pivot": [
-    -1.2,
-    1.25,
-    2.39
-   ],
-   "parent": "Rumpf"
-  },
-  "Zeiger2": {
-   "pivot": [
-    -1.6,
-    1.25,
-    2.39
-   ],
-   "parent": "Rumpf"
-  },
-  "Stufe1": {
-   "pivot": [
-    -1.75,
-    2.45,
-    2.36
-   ],
-   "parent": "Rumpf"
-  },
-  "Stufe2": {
-   "pivot": [
-    -1.45,
-    2.45,
-    2.36
-   ],
-   "parent": "Rumpf"
-  },
   "Tuer": {
    "pivot": [
-    0.45,
-    1.15,
-    2.35
+    -2.088,
+    1.34,
+    2.298
    ],
    "parent": "Rumpf"
   },
   "Dachluefter": {
    "pivot": [
-    -2.45,
-    3.01,
-    1.75
+    -2.42,
+    3.516,
+    1.78
+   ],
+   "parent": "Rumpf"
+  },
+  "Abgasklappe": {
+   "pivot": [
+    -2.355,
+    4.905,
+    0.86
    ],
    "parent": "Rumpf"
   },
   "Kipphebel0": {
    "pivot": [
-    -2.0,
-    5.275,
-    0.85
+    -1.16,
+    3.12,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Kipphebel1": {
    "pivot": [
-    -1.4,
-    5.275,
-    0.85
+    -0.66,
+    3.12,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Kipphebel2": {
    "pivot": [
-    -0.8,
-    5.275,
-    0.85
+    -0.16,
+    3.12,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Kipphebel3": {
    "pivot": [
-    -0.2,
-    5.275,
-    0.85
+    0.34,
+    3.12,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Kolben0": {
    "pivot": [
-    -2.0,
-    4.24,
-    0.85
+    -1.16,
+    2.2,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Pleuel0": {
    "pivot": [
-    -2.0,
-    4.24,
-    0.85
+    -1.16,
+    2.2,
+    1.3
    ],
    "parent": "Kolben0"
   },
   "Kolben1": {
    "pivot": [
-    -1.4,
-    3.88,
-    0.85
+    -0.66,
+    1.84,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Pleuel1": {
    "pivot": [
-    -1.4,
-    3.88,
-    0.85
+    -0.66,
+    1.84,
+    1.3
    ],
    "parent": "Kolben1"
   },
   "Kolben2": {
    "pivot": [
-    -0.8,
-    4.24,
-    0.85
+    -0.16,
+    2.2,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Pleuel2": {
    "pivot": [
-    -0.8,
-    4.24,
-    0.85
+    -0.16,
+    2.2,
+    1.3
    ],
    "parent": "Kolben2"
   },
   "Kolben3": {
    "pivot": [
-    -0.2,
-    3.88,
-    0.85
+    0.34,
+    1.84,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Pleuel3": {
    "pivot": [
-    -0.2,
-    3.88,
-    0.85
+    0.34,
+    1.84,
+    1.3
    ],
    "parent": "Kolben3"
   },
   "Schwungrad0": {
    "pivot": [
-    0.86,
-    3.36,
-    0.85
-   ],
-   "parent": "Rumpf"
-  },
-  "Durchflussrad": {
-   "pivot": [
-    -0.5,
-    4.84,
-    1.42
+    -1.68,
+    1.32,
+    1.3
    ],
    "parent": "Rumpf"
   },
   "Regler": {
    "pivot": [
-    0.3,
-    5.08,
+    0.8,
+    1.626,
     1.3
    ],
    "parent": "Rumpf"
   },
   "Reglerarm0": {
    "pivot": [
-    0.208,
-    5.39,
+    0.722,
+    1.925,
     1.3
    ],
    "parent": "Regler"
   },
   "Reglerarm1": {
    "pivot": [
-    0.392,
-    5.39,
+    0.878,
+    1.925,
     1.3
    ],
    "parent": "Regler"
   },
+  "Zeiger0": {
+   "pivot": [
+    -1.5,
+    3.49,
+    2.33
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger1": {
+   "pivot": [
+    -1.0,
+    3.49,
+    2.33
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger2": {
+   "pivot": [
+    -0.55,
+    3.49,
+    2.33
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -0.16,
+    3.49,
+    2.33
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    0.13,
+    3.49,
+    2.33
+   ],
+   "parent": "Rumpf"
+  },
+  "Rueckschlagklappe": {
+   "pivot": [
+    0.788,
+    3.88,
+    1.06
+   ],
+   "parent": "Rumpf"
+  },
+  "Durchflussrad": {
+   "pivot": [
+    1.44,
+    3.88,
+    1.648
+   ],
+   "parent": "Rumpf"
+  },
   "Fuellstand": {
    "pivot": [
     1.95,
-    0.82,
-    2.46
+    0.9,
+    2.335
    ],
    "parent": "Rumpf"
   },
   "Pegelschwimmer": {
    "pivot": [
-    2.15,
+    2.195,
     0.9,
-    2.38
+    2.37
    ],
    "parent": "Rumpf"
   },
-  "Fahrhebel": {
+  "Auslassrad": {
    "pivot": [
-    1.254,
-    1.2535,
-    2.5444
+    2.66,
+    1.5132,
+    2.66
    ],
    "parent": "Rumpf"
   },
-  "Schirm": {
+  "Auslassklappe": {
    "pivot": [
-    0.95,
-    1.37,
-    2.3
+    2.93,
+    1.345,
+    2.66
    ],
    "parent": "Rumpf"
   },
@@ -350,32 +382,48 @@
   },
   "Ventilrad0": {
    "pivot": [
-    -1.6,
+    -1.08,
     0.62,
-    2.75
+    2.7673
    ],
    "parent": "Rumpf"
   },
   "Ventilrad1": {
    "pivot": [
-    -0.75,
+    -0.36,
     0.62,
-    2.75
+    2.7673
    ],
    "parent": "Rumpf"
   },
   "Schauglas": {
    "pivot": [
-    -1.18,
+    -0.72,
     0.62,
-    2.618
+    2.638
+   ],
+   "parent": "Rumpf"
+  },
+  "Fahrhebel": {
+   "pivot": [
+    1.235,
+    1.0216,
+    2.528
+   ],
+   "parent": "Rumpf"
+  },
+  "Schirm": {
+   "pivot": [
+    0.95,
+    1.26,
+    2.43
    ],
    "parent": "Rumpf"
   },
   "Turbine0": {
    "pivot": [
-    2.4,
-    1.44,
+    2.36,
+    1.43,
     -1.5
    ],
    "parent": "Rumpf"
@@ -415,16 +463,16 @@
   "Kuehlluefter0": {
    "pivot": [
     -2.4,
-    1.495,
-    -1.95
+    1.565,
+    -1.96
    ],
    "parent": "Rumpf"
   },
   "Kuehlluefter1": {
    "pivot": [
     -2.4,
-    1.495,
-    -1.05
+    1.565,
+    -1.04
    ],
    "parent": "Rumpf"
   }
@@ -456,24 +504,24 @@
   }
  },
  "size": [
-  5.97,
-  10.5,
-  6.024
+  5.9,
+  10.393,
+  5.996
  ],
  "lo": [
   -2.95,
   0.0,
-  -3.057
+  -3.034
  ],
  "hi": [
-  3.02,
-  10.5,
-  2.967
+  2.95,
+  10.393,
+  2.962
  ],
  "triangles": [
-  52088,
-  22210,
-  6536
+  64787,
+  21304,
+  4404
  ],
  "footprint": [
   6.0,
@@ -487,7 +535,7 @@
    "pivot": [
     0.22,
     0.8,
-    -0.53
+    -0.48
    ],
    "move": "Slide",
    "axis": [
@@ -503,15 +551,99 @@
     0.0,
     6.4
    ],
-   "animation": "service lift runs up the tower while the pump works"
+   "animation": "service lift climbs to the gallery while the pump works"
+  },
+  {
+   "name": "Fuehrungsrolle0",
+   "parent": "Ausleger",
+   "pivot": [
+    0.295,
+    6.6,
+    -2.7
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 260,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "guide roller below the guide tube turns while the suction string moves"
+  },
+  {
+   "name": "Fuehrungsrolle1",
+   "parent": "Ausleger",
+   "pivot": [
+    -0.295,
+    6.6,
+    -2.7
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -260,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "guide roller below the guide tube turns while the suction string moves"
+  },
+  {
+   "name": "Fuehrungsrolle2",
+   "parent": "Ausleger",
+   "pivot": [
+    0.0,
+    6.6,
+    -2.405
+   ],
+   "move": "Spin",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 260,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "guide roller below the guide tube turns while the suction string moves"
+  },
+  {
+   "name": "Fuehrungsrolle3",
+   "parent": "Ausleger",
+   "pivot": [
+    0.0,
+    6.6,
+    -2.995
+   ],
+   "move": "Spin",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -260,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "guide roller below the guide tube turns while the suction string moves"
   },
   {
    "name": "Seiltrommel",
    "parent": "Ausleger",
    "pivot": [
     0.0,
-    9.77,
-    -0.9
+    9.545,
+    -0.95
    ],
    "move": "Spin",
    "axis": [
@@ -524,57 +656,15 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "cable drum on the counter jib turns with the telescope"
+   "animation": "hoist drum on the counter jib turns with the suction string"
   },
   {
-   "name": "Fuehrungsrolle0",
+   "name": "Seilrolle0",
    "parent": "Ausleger",
    "pivot": [
-    0.3,
-    8.83,
-    -2.7
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": 260,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "guide roller under the telescope sleeve turns while the pipe moves"
-  },
-  {
-   "name": "Fuehrungsrolle1",
-   "parent": "Ausleger",
-   "pivot": [
-    -0.3,
-    8.83,
-    -2.7
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": -260,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "guide roller under the telescope sleeve turns while the pipe moves"
-  },
-  {
-   "name": "Fuehrungsrolle2",
-   "parent": "Ausleger",
-   "pivot": [
-    0.0,
-    8.83,
-    -2.4
+    -0.2,
+    9.95,
+    -1.4
    ],
    "move": "Spin",
    "axis": [
@@ -582,20 +672,20 @@
     0,
     0
    ],
-   "amount": 260,
+   "amount": 300,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "guide roller under the telescope sleeve turns while the pipe moves"
+   "animation": "rope sheave on the head axle turns with the hoist drum"
   },
   {
-   "name": "Fuehrungsrolle3",
+   "name": "Seilrolle1",
    "parent": "Ausleger",
    "pivot": [
-    0.0,
-    8.83,
-    -3.0
+    0.2,
+    9.95,
+    -1.4
    ],
    "move": "Spin",
    "axis": [
@@ -603,20 +693,20 @@
     0,
     0
    ],
-   "amount": -260,
+   "amount": 300,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "guide roller under the telescope sleeve turns while the pipe moves"
+   "animation": "rope sheave on the head axle turns with the hoist drum"
   },
   {
    "name": "Windmesser",
    "parent": "Ausleger",
    "pivot": [
-    0.22,
-    9.9,
-    -0.75
+    0.26,
+    9.761,
+    -0.76
    ],
    "move": "Spin",
    "axis": [
@@ -635,9 +725,9 @@
    "name": "Tuer",
    "parent": "Rumpf",
    "pivot": [
-    0.45,
-    1.15,
-    2.35
+    -2.088,
+    1.34,
+    2.298
    ],
    "move": "Turn",
    "axis": [
@@ -653,15 +743,15 @@
     0.0,
     100
    ],
-   "animation": "house door swings open when somebody comes close"
+   "animation": "cabin door swings open when somebody comes close"
   },
   {
    "name": "Dachluefter",
    "parent": "Rumpf",
    "pivot": [
-    -2.45,
-    3.01,
-    1.75
+    -2.42,
+    3.516,
+    1.78
    ],
    "move": "Spin",
    "axis": [
@@ -674,15 +764,39 @@
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "roof ventilator of the machine house"
+   "animation": "roof ventilator turns in the wind"
+  },
+  {
+   "name": "Abgasklappe",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.355,
+    4.905,
+    0.86
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -62,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -62,
+    0.0
+   ],
+   "animation": "rain flap of the exhaust stack is blown open while the engine runs"
   },
   {
    "name": "Kipphebel0",
    "parent": "Rumpf",
    "pivot": [
-    -2.0,
-    5.275,
-    0.85
+    -1.16,
+    3.12,
+    1.3
    ],
    "move": "Turn",
    "axis": [
@@ -698,15 +812,15 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "valve rocker on the cylinder head nods with the stroke"
   },
   {
    "name": "Kipphebel1",
    "parent": "Rumpf",
    "pivot": [
-    -1.4,
-    5.275,
-    0.85
+    -0.66,
+    3.12,
+    1.3
    ],
    "move": "Turn",
    "axis": [
@@ -722,15 +836,15 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "valve rocker on the cylinder head nods with the stroke"
   },
   {
    "name": "Kipphebel2",
    "parent": "Rumpf",
    "pivot": [
-    -0.8,
-    5.275,
-    0.85
+    -0.16,
+    3.12,
+    1.3
    ],
    "move": "Turn",
    "axis": [
@@ -746,15 +860,15 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "valve rocker on the cylinder head nods with the stroke"
   },
   {
    "name": "Kipphebel3",
    "parent": "Rumpf",
    "pivot": [
-    -0.2,
-    5.275,
-    0.85
+    0.34,
+    3.12,
+    1.3
    ],
    "move": "Turn",
    "axis": [
@@ -770,15 +884,39 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "valve rocker on the cylinder head nods with the stroke"
+  },
+  {
+   "name": "Rueckschlagklappe",
+   "parent": "Rumpf",
+   "pivot": [
+    0.788,
+    3.88,
+    1.06
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -38,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -38,
+    0.0
+   ],
+   "animation": "weighted lever of the check valve is lifted by the flow"
   },
   {
    "name": "Durchflussrad",
    "parent": "Rumpf",
    "pivot": [
-    -0.5,
-    4.84,
-    1.42
+    1.44,
+    3.88,
+    1.648
    ],
    "move": "Spin",
    "axis": [
@@ -791,15 +929,15 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "sight flow indicator: the paddle wheel turns with the water"
+   "animation": "flow eye in the discharge line: the paddle wheel turns with the water"
   },
   {
    "name": "Pegelschwimmer",
    "parent": "Rumpf",
    "pivot": [
-    2.15,
+    2.195,
     0.9,
-    2.38
+    2.37
    ],
    "move": "Slide",
    "axis": [
@@ -815,15 +953,84 @@
     0.0,
     1.95
    ],
-   "animation": "float marker beside the sight glass rises with the fill"
+   "animation": "marker on the rail beside the sight window rides at the water level"
+  },
+  {
+   "name": "Auslassrad",
+   "parent": "Rumpf",
+   "pivot": [
+    2.66,
+    1.5132,
+    2.66
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 300,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    300
+   ],
+   "animation": "outlet valve opens while water flows out"
+  },
+  {
+   "name": "Auslassklappe",
+   "parent": "Rumpf",
+   "pivot": [
+    2.93,
+    1.345,
+    2.66
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 58,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    58
+   ],
+   "animation": "outlet flap swings up while water flows out"
+  },
+  {
+   "name": "Schauglas",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.72,
+    0.62,
+    2.638
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 420,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "flow eye in the test line: the paddle wheel turns with the water"
   },
   {
    "name": "Fahrhebel",
    "parent": "Rumpf",
    "pivot": [
-    1.254,
-    1.2535,
-    2.5444
+    1.235,
+    1.0216,
+    2.528
    ],
    "move": "Turn",
    "axis": [
@@ -846,8 +1053,8 @@
    "parent": "Rumpf",
    "pivot": [
     0.95,
-    1.37,
-    2.3
+    1.26,
+    2.43
    ],
    "move": "Turn",
    "axis": [
@@ -863,28 +1070,7 @@
     -14,
     0.0
    ],
-   "animation": "screen over the desk folds up when the pump has power"
-  },
-  {
-   "name": "Schauglas",
-   "parent": "Rumpf",
-   "pivot": [
-    -1.18,
-    0.62,
-    2.618
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": 420,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "sight flow indicator: the paddle wheel turns with the water"
+   "animation": "monitor over the desk folds up when the pump has power"
   },
   {
    "name": "Kuehlklappe0",
@@ -1095,12 +1281,12 @@
   "COL_Box_Auslass": {
    "centre": [
     2.65,
-    0.75,
+    0.92,
     2.55
    ],
    "size": [
     0.6,
-    1.0,
+    1.36,
     0.6
    ]
   },
@@ -1118,26 +1304,26 @@
   },
   "COL_Box_Ventile": {
    "centre": [
-    -1.3,
+    -0.72,
     0.62,
-    2.6
+    2.5
    ],
    "size": [
-    2.3,
+    1.7,
     0.75,
-    0.5
+    0.6
    ]
   },
   "COL_Box_Turbine": {
    "centre": [
     2.4,
     1.0,
-    -1.15
+    -0.75
    ],
    "size": [
     1.2,
     1.7,
-    2.1
+    2.9
    ]
   },
   "COL_Box_Leitung": {
@@ -1189,9 +1375,6 @@
   "Saugrohr1",
   "Saugrohr2",
   "Saugkopf",
-  "Zeiger0",
-  "Zeiger1",
-  "Zeiger2",
   "Kolben0",
   "Pleuel0",
   "Kolben1",
@@ -1204,11 +1387,17 @@
   "Regler",
   "Reglerarm0",
   "Reglerarm1",
+  "Zeiger0",
+  "Zeiger1",
+  "Zeiger2",
   "Fuellstand",
   "Ventilrad0",
   "Ventilrad1",
   "Turbine0",
   "Kuehlluefter0",
   "Kuehlluefter1"
- ]
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "ec838cd553fd60c1a94e03916fc87ad91cd3ff222ca1ed7b859c057b8b72dc53"
 }

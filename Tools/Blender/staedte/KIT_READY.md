@@ -11,7 +11,8 @@ Bauen (headless, von überall; etwa 5 bis 15 s je Modell mit Render):
 | --- | --- |
 | `--render` | `out/<Model>.png`: links Vorderseite freigelegt (Ruhelage), rechts Rückseite mit Verschüttungsebene `bury` und ausgespieltem Reveal; orange Kapsel = Spieler 2,2 m |
 | `--draft` | kleiner und schneller (zum Iterieren) |
-| `--no-export` | weder FBX noch Manifest, Vertragsfehler werden nur gemeldet |
+| `--no-export` | weder FBX noch Manifest, Vertragsfehler werden nur gemeldet; die Maße landen in `out/manifest_trial/` |
+| `--audit=DIR` | Mesh-Prüfung je Modell (`../common/README.md`) samt Weg des Reveal-Teils. Offene Funde sperren den Export, außer das Modell steht in `AUDIT_OPEN` (`build_staedte.py`, Reste der Bereinigung vom 23.12.2026) |
 | `--lods` | `out/<Model>_lods.png`, LOD0 bis LOD2 nebeneinander |
 | `--view=ex,ey,ez,tx,ty,tz` | freier Blick (Auge, Ziel) nach `out/<Model>_view.png`, z. B. in den Innenraum |
 | `--backfaces` | sichtbare Rückseiten magenta (das Spiel zeichnet sie nicht). Auch deckungsgleiche Flächen werden magenta (Flimmern im Spiel): 1 bis 2 cm versetzen. Gewollt doppelseitige Flächen (`both=True`) dürfen magenta sein |
@@ -21,6 +22,12 @@ Bauen (headless, von überall; etwa 5 bis 15 s je Modell mit Render):
 Ausgabe: `Assets/_Game/Art/Models/Coast/<Model>.fbx`, `manifest/<Model>.json`, `out/` (nicht versioniert). Bei Vertragsfehlern
 wird nicht exportiert (Rückgabewert 1). **Nur eigene Module anfassen** (`schleuse.py`, `hochstadt.py`, `wildnis.py`); eigene
 Helfer in das eigene Modul schreiben, nicht in `st_kit.py`. Immer nur die eigenen Modelle bauen.
+
+**Manifeste sind eingefroren:** Aus ihnen ist die Welt gebacken. Nach jedem Bau `python3 manifest_frozen.py [Modell …]` (nach
+`--no-export` mit `--dir out/manifest_trial`): vergleicht mit `HEAD`, nur Dreieckszahlen dürfen abweichen, sonst Rückgabewert 1.
+
+Sauberes Mesh: nur geschlossene Körper. Dünne Bretter und Tuch mit `p.sheet`, Plattenschalen mit `K.shell_grid`, Mauern und Böden
+mit `K.rows_shell`; Teile, die sich an einer Ecke treffen, mit `K._step(m)` um Millimeter versetzen, nie zwei Flächen in eine Ebene legen.
 
 ## Ein Modell
 

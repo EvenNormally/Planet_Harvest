@@ -4,15 +4,17 @@
             [--render DIR] [--only tag,tag] [--no-export] [--install] [--audit DIR] [--audit-shots] [--no-bake] [--no-cull]
 
 --out DIR     writes DIR/<Name>.fbx, DIR/blend/<Name>.blend and DIR/manifest/<Name>.json
---install     copies the FBX over Assets/_Game/Art/Models/<CATEGORY>/<Name>.fbx (its .meta stays) and the manifest and
-              the .blend to Tools/Blender/fahrzeuge. Close Unity or expect an import.
+--install     after a clean export: copies the FBX over Assets/_Game/Art/Models/<CATEGORY>/<Name>.fbx (its .meta stays) and
+              the manifest and the .blend to Tools/Blender/fahrzeuge. Close Unity or expect an import.
+--force       exports in spite of contract violations or audit findings (never installable)
 --render DIR  pictures of the module's SHOTS; --only limits them to some tags
 --audit DIR   geometry audit (fahrzeug_audit.py): DIR/<Name>_audit.json and a table on the console. --audit-shots adds
-              close-ups of the largest findings with the faces in question in red.
+              close-ups of the largest findings with the faces in question in red. Every export is audited (without --audit
+              the report goes to OUT/audit): open findings block it, the exit code is 1.
 --no-bake     skips the occlusion bake (much faster; only together with --no-export)
 --no-cull     keeps the faces buried inside other bodies (to compare triangle counts)
 
-A vehicle module provides (AUDIT_ALLOW is optional, see fahrzeug_audit.py):
+A vehicle module provides (AUDIT_ALLOW, AUDIT_GROUPS and RIDER_CLEAR are optional, see fahrzeug_audit.py):
     NAME, CATEGORY, DESCRIPTION, SIZE   FBX name, folder below Art/Models, text, largest extent in metres
     OLD_SIZE                            (x, y, z) of the model it replaces, None for a new one
     PARTS, ANCHORS                      names the game or the code contract needs
@@ -21,16 +23,17 @@ A vehicle module provides (AUDIT_ALLOW is optional, see fahrzeug_audit.py):
     SHOTS                               ((tag, dict(pose, stage, level, dummy, camera arguments of fahrzeug_kit.shoot)), ...)
     CLEAR                               ((pose tag, part, (other parts)), ...) pairs that must not touch in that pose
     RIG (optional)                      numbers for the game, copied into the manifest
+    BUDGET (optional)                   (lod0, lod1, lod2) most triangles; level 1 <= 35 %, level 2 <= 8 % of level 0
 """
 import importlib
 import os
-import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import fahrzeug_kit as V  # noqa: E402
+import kit_install  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
@@ -55,6 +58,7 @@ if export and "--no-bake" in argv:
     sys.exit("[fahrzeuge] --no-bake only together with --no-export")
 V.CULL = "--no-cull" not in argv
 taken = {out, render_dir, only, audit_dir}
+failed = False
 
 for name in [a for a in argv if not a.startswith("--") and a not in taken]:
     mod = importlib.import_module(name)
@@ -79,9 +83,10 @@ for name in [a for a in argv if not a.startswith("--") and a not in taken]:
         print("[fahrzeuge] CONTRACT", p)
     if not problems:
         print("[fahrzeuge] contract ok")
-    if audit_dir:
+    report = None
+    if audit_dir or export:
         import fahrzeug_audit
-        fahrzeug_audit.run(v, mod, audit_dir, shots="--audit-shots" in argv)
+        report = fahrzeug_audit.run(v, mod, audit_dir or os.path.join(out, "audit"), shots="--audit-shots" in argv)
         v.pose()
         v.show_level(0)
     if render_dir:
@@ -98,16 +103,21 @@ for name in [a for a in argv if not a.startswith("--") and a not in taken]:
         v.pose()
         v.show_level(0)
     if export:
-        if problems and "--force" not in argv:
-            print("[fahrzeuge] not exported: fix the contract first")
-            continue
+        if problems or report["defects"]:
+            failed = True
+            if problems:
+                print("[fahrzeuge] not exported: fix the contract first" if "--force" not in argv else "[fahrzeuge] contract violated")
+            if report["defects"]:
+                print(f"[fahrzeuge] {'not exported: ' if '--force' not in argv else ''}{report['defects']} open audit findings, fix them or document an exception in AUDIT_ALLOW")
+            if "--force" not in argv:
+                continue
         fbx = v.write(name, out, {"rig": getattr(mod, "RIG", {})})
+        kit_install.stamp(os.path.join(out, "manifest", v.name + ".json"), fbx, problems, report)
         print("[fahrzeuge] exported", fbx)
         if "--install" in argv:
-            target = os.path.join(V.R.PROJECT, "Assets", "_Game", "Art", "Models", mod.CATEGORY, v.name + ".fbx")
-            shutil.copyfile(fbx, target)
-            os.makedirs(os.path.join(HERE, "manifest"), exist_ok=True)
-            shutil.copyfile(os.path.join(out, "manifest", v.name + ".json"), os.path.join(HERE, "manifest", v.name + ".json"))
-            os.makedirs(os.path.join(HERE, "blend"), exist_ok=True)
-            shutil.copyfile(os.path.join(out, "blend", v.name + ".blend"), os.path.join(HERE, "blend", v.name + ".blend"))
-            print("[fahrzeuge] installed", target)
+            error = kit_install.install("fahrzeuge", name, out, os.path.join(HERE, "manifest"), os.path.join(HERE, "blend"))
+            if error:
+                failed = True
+                print("[fahrzeuge] not installed:", error)
+if failed:
+    sys.exit(1)

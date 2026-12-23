@@ -1,6 +1,6 @@
 {
  "name": "Building_Silo",
- "description": "Materialsilo 4 x 4 m, 9 m hoch, fuer EIN Material: gepanzerte Trommel auf vier Beinen mit Auslauftrichter, Zellenrad und Schneckengehaeuse zu den Auslaessen A (+x, Port_Out) und B (-x, ab Stufe 2), Einlauftrichter oben (Port_In) mit Ruehrwerk und Strahlring, Teleskop-Fuellstand und Zeiger vorn, Leiter mit Korb, Luke, Warnleuchte, Luefter. Bewegte Teile siehe moving.",
+ "description": "Materialsilo 4 x 4 m, 9 m hoch, fuer EIN Material: sechzehnseitige Stahltrommel in vier Saeulen, darunter offen der Trichter mit Zellenrad und Strahltunnel zu den Auslaessen A (+x, Port_Out) und B (-x, ab Stufe 2); vorn eine 5 m hohe Fuellanzeige aus 16 Leuchtwalzen mit Zeiger und Gegengewicht, oben der Einlass mit vier Blaettern (Port_In), Leiter mit Korb. Bewegte Teile siehe moving.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Silo.fbx",
  "module": "g16_silo",
  "parts": {
@@ -14,9 +14,9 @@
   },
   "Ruettler": {
    "pivot": [
-    -0.8122,
-    2.02,
-    0.8122
+    0.3745,
+    1.9348,
+    0.9042
    ],
    "parent": "Unterbau"
   },
@@ -31,23 +31,31 @@
   "Zellenrad": {
    "pivot": [
     0,
-    1.32,
+    1.33,
     0
    ],
    "parent": "Auslass"
   },
-  "Antrieb": {
+  "Foerderstrahl0": {
    "pivot": [
-    0.42,
+    0.9,
     1.0,
-    0.66
+    0
    ],
    "parent": "Auslass"
   },
   "Linse0": {
    "pivot": [
-    2.0,
+    1.81,
     1.0,
+    0.0
+   ],
+   "parent": "Auslass"
+  },
+  "Auslassschieber0": {
+   "pivot": [
+    1.87,
+    0.74,
     0.0
    ],
    "parent": "Auslass"
@@ -60,51 +68,195 @@
    ],
    "parent": null
   },
-  "Pegel0_0": {
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "parent": "Silo"
-  },
-  "Pegel0_1": {
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "parent": "Pegel0_0"
-  },
-  "Pegel0_2": {
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "parent": "Pegel0_1"
-  },
-  "Pegel0_3": {
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "parent": "Pegel0_2"
-  },
   "Zeiger": {
    "pivot": [
-    0.84,
-    4.45,
-    1.4549
+    0.5801,
+    3.16,
+    -1.4006
    ],
    "parent": "Silo"
   },
-  "Wartungsluke": {
+  "Walze0": {
    "pivot": [
-    -0.5912,
-    3.15,
-    -1.5639
+    0.0,
+    3.0,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze1": {
+   "pivot": [
+    0.0,
+    3.3,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze2": {
+   "pivot": [
+    0.0,
+    3.6,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze3": {
+   "pivot": [
+    0.0,
+    3.9,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze4": {
+   "pivot": [
+    0.0,
+    4.2,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze5": {
+   "pivot": [
+    0.0,
+    4.5,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze6": {
+   "pivot": [
+    0.0,
+    4.8,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze7": {
+   "pivot": [
+    0.0,
+    5.1,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze8": {
+   "pivot": [
+    0.0,
+    5.4,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze9": {
+   "pivot": [
+    0.0,
+    5.7,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze10": {
+   "pivot": [
+    0.0,
+    6.0,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze11": {
+   "pivot": [
+    0.0,
+    6.3,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze12": {
+   "pivot": [
+    0.0,
+    6.6,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze13": {
+   "pivot": [
+    0.0,
+    6.9,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze14": {
+   "pivot": [
+    0.0,
+    7.2,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Walze15": {
+   "pivot": [
+    0.0,
+    7.5,
+    1.54
+   ],
+   "parent": "Silo"
+  },
+  "Schwimmer": {
+   "pivot": [
+    -0.31,
+    2.98,
+    1.48
+   ],
+   "parent": "Silo"
+  },
+  "Gegengewicht": {
+   "pivot": [
+    0.31,
+    7.5,
+    1.48
+   ],
+   "parent": "Silo"
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.74,
+    8.57,
+    0.62
+   ],
+   "parent": "Silo"
+  },
+  "Entlueftung0": {
+   "pivot": [
+    -0.74,
+    8.76,
+    0.62
+   ],
+   "parent": "Silo"
+  },
+  "Luefter1": {
+   "pivot": [
+    0.74,
+    8.57,
+    0.62
+   ],
+   "parent": "Silo"
+  },
+  "Entlueftung1": {
+   "pivot": [
+    0.74,
+    8.76,
+    0.62
+   ],
+   "parent": "Silo"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    0.86,
+    8.47,
+    -0.42
    ],
    "parent": "Silo"
   },
@@ -116,75 +268,83 @@
    ],
    "parent": "Silo"
   },
-  "Einlassrotor": {
+  "Einlassblatt0": {
    "pivot": [
-    0,
-    8.586,
-    0
+    0.0,
+    8.5,
+    0.435
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt1": {
+   "pivot": [
+    0.435,
+    8.5,
+    0.0
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt2": {
+   "pivot": [
+    0.0,
+    8.5,
+    -0.435
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt3": {
+   "pivot": [
+    -0.435,
+    8.5,
+    0.0
    ],
    "parent": "Trichter"
   },
   "Strahlring": {
    "pivot": [
     0,
-    8.8956,
+    8.415,
     0
    ],
    "parent": "Trichter"
   },
-  "Warnleuchte": {
+  "Pult": {
    "pivot": [
-    0.7536,
-    8.47,
-    0.5277
-   ],
-   "parent": "Silo"
-  },
-  "Luefter0": {
-   "pivot": [
-    -0.7967,
-    8.47,
-    0.46
-   ],
-   "parent": "Silo"
-  },
-  "Luefter1": {
-   "pivot": [
-    0.7536,
-    8.47,
-    -0.5277
-   ],
-   "parent": "Silo"
-  },
-  "Hologramm": {
-   "pivot": [
-    -0.31,
-    1.23,
-    1.64
+    0,
+    0,
+    0
    ],
    "parent": "Unterbau"
   },
+  "Pultklappe": {
+   "pivot": [
+    0.0,
+    1.375,
+    1.6
+   ],
+   "parent": "Pult"
+  },
   "Stufe1": {
    "pivot": [
-    -0.3,
-    1.98,
-    1.235
+    0.3,
+    2.23,
+    1.14
    ],
    "parent": "Unterbau"
   },
   "Stufe2": {
    "pivot": [
     0.0,
-    1.98,
-    1.235
+    2.23,
+    1.14
    ],
    "parent": "Unterbau"
   },
   "Stufe3": {
    "pivot": [
-    0.3,
-    1.98,
-    1.235
+    -0.3,
+    2.23,
+    1.14
    ],
    "parent": "Unterbau"
   },
@@ -196,6 +356,14 @@
    ],
    "parent": "Unterbau"
   },
+  "Schaltschranktuer": {
+   "pivot": [
+    1.7854,
+    0.5,
+    -1.5238
+   ],
+   "parent": "Unterbau"
+  },
   "AuslassB": {
    "pivot": [
     -1.54,
@@ -204,10 +372,26 @@
    ],
    "parent": "Stufe2"
   },
+  "Foerderstrahl1": {
+   "pivot": [
+    -0.9,
+    1.0,
+    0
+   ],
+   "parent": "AuslassB"
+  },
   "Linse1": {
    "pivot": [
-    -2.0,
+    -1.81,
     1.0,
+    0.0
+   ],
+   "parent": "AuslassB"
+  },
+  "Auslassschieber1": {
+   "pivot": [
+    -1.87,
+    0.74,
     0.0
    ],
    "parent": "AuslassB"
@@ -236,7 +420,7 @@
     1.05,
     2.02
    ],
-   "parent": "Unterbau"
+   "parent": "Pult"
   },
   "Port_Out_B": {
    "point": [
@@ -248,24 +432,24 @@
   }
  },
  "size": [
-  4.02,
-  8.977,
-  4.012
+  3.96,
+  8.84,
+  3.973
  ],
  "lo": [
-  -2.01,
+  -1.98,
   0.0,
-  -2.032
+  -1.997
  ],
  "hi": [
-  2.01,
-  8.977,
-  1.98
+  1.98,
+  8.84,
+  1.976
  ],
  "triangles": [
-  48514,
-  12194,
-  1242
+  39580,
+  12324,
+  2840
  ],
  "footprint": [
   4.0,
@@ -277,29 +461,30 @@
    "name": "Ruettler",
    "parent": "Unterbau",
    "pivot": [
-    -0.8122,
-    2.02,
-    0.8122
+    0.3745,
+    1.9348,
+    0.9042
    ],
    "move": "Spin",
    "axis": [
-    -0.7071067811865475,
-    0.0,
-    0.7071067811865476
+    0.2329,
+    -0.7935,
+    0.5623
    ],
    "amount": 360,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "unbalanced vibrator on the hopper cone shakes material loose while the outlets work"
+   "animation": "unbalanced shaker loosens material in the cone while the silo works",
+   "ease": 1
   },
   {
    "name": "Zellenrad",
    "parent": "Auslass",
    "pivot": [
     0,
-    1.32,
+    1.33,
     0
    ],
    "move": "Spin",
@@ -313,34 +498,36 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "cellular wheel under the hopper cone feeds the screws while an outlet works"
+   "animation": "cellular wheel portions the material into the beam tunnel",
+   "ease": 1
   },
   {
-   "name": "Antrieb",
+   "name": "Foerderstrahl0",
    "parent": "Auslass",
    "pivot": [
-    0.42,
+    0.9,
     1.0,
-    0.66
+    0
    ],
    "move": "Spin",
    "axis": [
+    1,
     0,
-    0,
-    1
+    0
    ],
-   "amount": 420,
+   "amount": 200,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "cooling fan of the screw drive turns while an outlet works"
+   "animation": "lumps whirl in the beam to outlet A while material leaves",
+   "ease": 1
   },
   {
    "name": "Linse0",
    "parent": "Auslass",
    "pivot": [
-    2.0,
+    1.81,
     1.0,
     0.0
    ],
@@ -355,15 +542,16 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "lens ring of outlet A turns while it hands out"
+   "animation": "lens ring of outlet A turns while material leaves",
+   "ease": 1
   },
   {
-   "name": "Pegel0_0",
-   "parent": "Silo",
+   "name": "Auslassschieber0",
+   "parent": "Auslass",
    "pivot": [
-    0.0,
-    3.7,
-    1.5725
+    1.87,
+    0.74,
+    0.0
    ],
    "move": "Slide",
    "axis": [
@@ -371,119 +559,778 @@
     1,
     0
    ],
-   "amount": 0.95,
+   "amount": 0.53,
    "unit": "m",
-   "signal": "fill",
+   "signal": "working",
    "rest": 0.0,
    "range": [
     0.0,
-    0.95
+    0.53
    ],
-   "animation": "fill gauge segment 1 of 4: rises 0.95 m at full fill (the column is nested, the segments add up)"
-  },
-  {
-   "name": "Pegel0_1",
-   "parent": "Pegel0_0",
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "move": "Slide",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 0.95,
-   "unit": "m",
-   "signal": "fill",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    0.95
-   ],
-   "animation": "fill gauge segment 2 of 4: rises 0.95 m at full fill (the column is nested, the segments add up)"
-  },
-  {
-   "name": "Pegel0_2",
-   "parent": "Pegel0_1",
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "move": "Slide",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 0.95,
-   "unit": "m",
-   "signal": "fill",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    0.95
-   ],
-   "animation": "fill gauge segment 3 of 4: rises 0.95 m at full fill (the column is nested, the segments add up)"
-  },
-  {
-   "name": "Pegel0_3",
-   "parent": "Pegel0_2",
-   "pivot": [
-    0.0,
-    3.7,
-    1.5725
-   ],
-   "move": "Slide",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 0.95,
-   "unit": "m",
-   "signal": "fill",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    0.95
-   ],
-   "animation": "fill gauge segment 4 of 4: rises 0.95 m at full fill (the column is nested, the segments add up)"
+   "animation": "shutter of outlet A: down = closed, slides up behind the sign",
+   "ease": 3
   },
   {
    "name": "Zeiger",
    "parent": "Silo",
    "pivot": [
-    0.84,
-    4.45,
-    1.4549
+    0.5801,
+    3.16,
+    -1.4006
    ],
    "move": "Turn",
    "axis": [
-    0.5,
+    0.3827,
     0.0,
-    0.8660253882408142
+    -0.9239
    ],
-   "amount": -240,
+   "amount": 240,
    "unit": "deg",
    "signal": "fill",
    "rest": 0.0,
    "range": [
-    -240,
-    0.0
+    0.0,
+    240
    ],
-   "animation": "fill dial needle: empty = up left, full = right"
+   "animation": "dial at the back: from empty over the top to full",
+   "ease": 3
   },
   {
-   "name": "Wartungsluke",
+   "name": "Walze0",
    "parent": "Silo",
    "pivot": [
-    -0.5912,
-    3.15,
-    -1.5639
+    0.0,
+    3.0,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze1",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    3.3,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze2",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    3.6,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze3",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    3.9,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze4",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    4.2,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze5",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    4.5,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze6",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    4.8,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze7",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    5.1,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze8",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    5.4,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze9",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    5.7,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze10",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    6.0,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze11",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    6.3,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze12",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    6.6,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze13",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    6.9,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze14",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    7.2,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Walze15",
+   "parent": "Silo",
+   "pivot": [
+    0.0,
+    7.5,
+    1.54
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    180
+   ],
+   "animation": "gauge roller: turns its lit half outwards, one after the other from the bottom to the top (delay 1)",
+   "ease": 3,
+   "delay": 1.0
+  },
+  {
+   "name": "Schwimmer",
+   "parent": "Silo",
+   "pivot": [
+    -0.31,
+    2.98,
+    1.48
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 4.5,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    4.5
+   ],
+   "animation": "pointer carriage: stands beside the highest lit roller",
+   "ease": 3
+  },
+  {
+   "name": "Gegengewicht",
+   "parent": "Silo",
+   "pivot": [
+    0.31,
+    7.5,
+    1.48
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -4.5,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    -4.5,
+    0.0
+   ],
+   "animation": "counterweight of the pointer sinks while the silo fills",
+   "ease": 3
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Silo",
+   "pivot": [
+    -0.74,
+    8.57,
+    0.62
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -300,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "exhaust fan in the vent stack",
+   "ease": 1
+  },
+  {
+   "name": "Entlueftung0",
+   "parent": "Silo",
+   "pivot": [
+    -0.74,
+    8.76,
+    0.62
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.09,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.09
+   ],
+   "animation": "lid of the vent stack lifts while air streams out",
+   "ease": 3
+  },
+  {
+   "name": "Luefter1",
+   "parent": "Silo",
+   "pivot": [
+    0.74,
+    8.57,
+    0.62
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 300,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "exhaust fan in the vent stack",
+   "ease": 1
+  },
+  {
+   "name": "Entlueftung1",
+   "parent": "Silo",
+   "pivot": [
+    0.74,
+    8.76,
+    0.62
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.09,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.09
+   ],
+   "animation": "lid of the vent stack lifts while air streams out",
+   "ease": 3
+  },
+  {
+   "name": "Warnleuchte",
+   "parent": "Silo",
+   "pivot": [
+    0.86,
+    8.47,
+    -0.42
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon reflector turns while the building works",
+   "ease": 2
+  },
+  {
+   "name": "Einlassblatt0",
+   "parent": "Trichter",
+   "pivot": [
+    0.0,
+    8.5,
+    0.435
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "petal of the intake crown stands up while material arrives",
+   "ease": 3
+  },
+  {
+   "name": "Einlassblatt1",
+   "parent": "Trichter",
+   "pivot": [
+    0.435,
+    8.5,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "petal of the intake crown stands up while material arrives",
+   "ease": 3
+  },
+  {
+   "name": "Einlassblatt2",
+   "parent": "Trichter",
+   "pivot": [
+    0.0,
+    8.5,
+    -0.435
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "petal of the intake crown stands up while material arrives",
+   "ease": 3
+  },
+  {
+   "name": "Einlassblatt3",
+   "parent": "Trichter",
+   "pivot": [
+    -0.435,
+    8.5,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "petal of the intake crown stands up while material arrives",
+   "ease": 3
+  },
+  {
+   "name": "Strahlring",
+   "parent": "Trichter",
+   "pivot": [
+    0,
+    8.415,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 40,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "catcher ring for the beam turns round the intake",
+   "ease": 1
+  },
+  {
+   "name": "Pultklappe",
+   "parent": "Pult",
+   "pivot": [
+    0.0,
+    1.375,
+    1.6
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -98,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    -98,
+    0.0
+   ],
+   "animation": "cover of the console swings up for a player nearby and shows the read-out",
+   "ease": 4
+  },
+  {
+   "name": "Schaltschranktuer",
+   "parent": "Unterbau",
+   "pivot": [
+    1.7854,
+    0.5,
+    -1.5238
    ],
    "move": "Turn",
    "axis": [
@@ -499,139 +1346,36 @@
     -100,
     0.0
    ],
-   "animation": "maintenance hatch on the back swings open on its side hinge"
+   "animation": "door of the switch cabinet swings open for a player nearby",
+   "ease": 3
   },
   {
-   "name": "Einlassrotor",
-   "parent": "Trichter",
+   "name": "Foerderstrahl1",
+   "parent": "AuslassB",
    "pivot": [
-    0,
-    8.586,
+    -0.9,
+    1.0,
     0
    ],
    "move": "Spin",
    "axis": [
+    -1,
     0,
-    1,
     0
    ],
-   "amount": 90,
+   "amount": 200,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "agitator in the intake funnel turns while material arrives"
-  },
-  {
-   "name": "Strahlring",
-   "parent": "Trichter",
-   "pivot": [
-    0,
-    8.8956,
-    0
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 40,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "beam catcher ring on the funnel rim turns while powered"
-  },
-  {
-   "name": "Warnleuchte",
-   "parent": "Silo",
-   "pivot": [
-    0.7536,
-    8.47,
-    0.5277
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 220,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "warning beacon reflector turns while the silo works"
-  },
-  {
-   "name": "Luefter0",
-   "parent": "Silo",
-   "pivot": [
-    -0.7967,
-    8.47,
-    0.46
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -280,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "vent fan in the roof deck"
-  },
-  {
-   "name": "Luefter1",
-   "parent": "Silo",
-   "pivot": [
-    0.7536,
-    8.47,
-    -0.5277
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 280,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "vent fan in the roof deck"
-  },
-  {
-   "name": "Hologramm",
-   "parent": "Unterbau",
-   "pivot": [
-    -0.31,
-    1.23,
-    1.64
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 30,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "the silo turns as a hologram over the desk"
+   "animation": "lumps whirl in the beam to outlet B while material leaves",
+   "ease": 1
   },
   {
    "name": "Linse1",
    "parent": "AuslassB",
    "pivot": [
-    -2.0,
+    -1.81,
     1.0,
     0.0
    ],
@@ -646,7 +1390,33 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "lens ring of outlet B turns while it hands out (outlet B comes with level 2)"
+   "animation": "lens ring of outlet B turns while material leaves",
+   "ease": 1
+  },
+  {
+   "name": "Auslassschieber1",
+   "parent": "AuslassB",
+   "pivot": [
+    -1.87,
+    0.74,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.53,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.53
+   ],
+   "animation": "shutter of outlet B: down = closed, slides up behind the sign",
+   "ease": 3
   }
  ],
  "colliders": {
@@ -734,6 +1504,18 @@
     0.56
    ]
   },
+  "COL_Box_Pultdeckel": {
+   "centre": [
+    0.0,
+    1.3,
+    1.6
+   ],
+   "size": [
+    0.86,
+    0.24,
+    0.14
+   ]
+  },
   "COL_Box_Lampe": {
    "centre": [
     -1.62,
@@ -770,5 +1552,8 @@
     0.46
    ]
   }
- }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "e3c72743596ff9fc141bb8cd257fc522844529c63da2e7db764e12b93e919edd"
 }

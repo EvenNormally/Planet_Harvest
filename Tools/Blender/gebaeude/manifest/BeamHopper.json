@@ -1,6 +1,6 @@
 {
  "name": "BeamHopper",
- "description": "Strahltrichter (auch Saugmast): Fuss 1,8 m, Strahlkern bei 1,25 m (BeamNetwork.HopperHeight). Trommel mit Bandleuchte, Schauglas mit Fuellmarke, Einlassschale mit sechs Blaettern und Kennring, Wirbelrad im Schlund, Strahlring mit Klauen.",
+ "description": "Strahltrichter / Sammeltrichter (auch Saugmast): Fuss 1,8 m, Strahlkern bei 1,25 m (BeamNetwork.HopperHeight). Achteckiger Trichter auf vier Beinen, Irisblende im Schlund, Wirbelscheibe und Wirbelring darunter, Bandleuchte, Kennring, Fuellstandsuhr, Kardanring mit Strahlkopf.",
  "fbx": "Assets/_Game/Art/Models/BeamHopper.fbx",
  "module": "s02_strahltrichter",
  "parts": {
@@ -12,30 +12,6 @@
    ],
    "parent": null
   },
-  "Statusleuchte": {
-   "pivot": [
-    0,
-    0.47,
-    0
-   ],
-   "parent": "Trichter"
-  },
-  "Fuellmarke": {
-   "pivot": [
-    0,
-    0.24,
-    0.742
-   ],
-   "parent": "Trichter"
-  },
-  "Antenne": {
-   "pivot": [
-    -0.7518,
-    0.2,
-    0.2736
-   ],
-   "parent": "Trichter"
-  },
   "Kennring": {
    "pivot": [
     0,
@@ -44,58 +20,82 @@
    ],
    "parent": "Trichter"
   },
-  "Einlassblatt0": {
+  "Statusleuchte": {
    "pivot": [
-    0.8,
-    1.035,
+    0,
+    0.69,
+    0
+   ],
+   "parent": "Trichter"
+  },
+  "Irisblatt0": {
+   "pivot": [
+    0.292,
+    0.4155,
     0.0
    ],
    "parent": "Trichter"
   },
-  "Einlassblatt1": {
+  "Irisblatt1": {
    "pivot": [
-    0.4,
-    1.035,
-    0.6928
+    0.2065,
+    0.4247,
+    0.2065
    ],
    "parent": "Trichter"
   },
-  "Einlassblatt2": {
+  "Irisblatt2": {
    "pivot": [
-    -0.4,
-    1.035,
-    0.6928
+    0.0,
+    0.4339,
+    0.292
    ],
    "parent": "Trichter"
   },
-  "Einlassblatt3": {
+  "Irisblatt3": {
    "pivot": [
-    -0.8,
-    1.035,
+    -0.2065,
+    0.4431,
+    0.2065
+   ],
+   "parent": "Trichter"
+  },
+  "Irisblatt4": {
+   "pivot": [
+    -0.292,
+    0.4523,
     0.0
    ],
    "parent": "Trichter"
   },
-  "Einlassblatt4": {
+  "Irisblatt5": {
    "pivot": [
-    -0.4,
-    1.035,
-    -0.6928
+    -0.2065,
+    0.4615,
+    -0.2065
    ],
    "parent": "Trichter"
   },
-  "Einlassblatt5": {
+  "Irisblatt6": {
    "pivot": [
-    0.4,
-    1.035,
-    -0.6928
+    -0.0,
+    0.4707,
+    -0.292
+   ],
+   "parent": "Trichter"
+  },
+  "Irisblatt7": {
+   "pivot": [
+    0.2065,
+    0.4799,
+    -0.2065
    ],
    "parent": "Trichter"
   },
   "Wirbel": {
    "pivot": [
     0,
-    0.705,
+    0.35,
     0
    ],
    "parent": "Trichter"
@@ -103,10 +103,82 @@
   "Ring": {
    "pivot": [
     0,
-    1.06,
+    0.225,
     0
    ],
    "parent": "Trichter"
+  },
+  "Fuellzeiger": {
+   "pivot": [
+    0.0,
+    0.438,
+    0.52
+   ],
+   "parent": "Trichter"
+  },
+  "Klopfer0": {
+   "pivot": [
+    -0.723,
+    0.7813,
+    0.0
+   ],
+   "parent": "Trichter"
+  },
+  "Klopfer1": {
+   "pivot": [
+    0.723,
+    0.7813,
+    0.0
+   ],
+   "parent": "Trichter"
+  },
+  "Schwenkring": {
+   "pivot": [
+    0.0,
+    1.25,
+    0.0
+   ],
+   "parent": "Trichter"
+  },
+  "Strahlkopf": {
+   "pivot": [
+    0.0,
+    1.25,
+    0.0
+   ],
+   "parent": "Schwenkring"
+  },
+  "Fokusring0": {
+   "pivot": [
+    0.0,
+    1.25,
+    0.166
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fangklaue0": {
+   "pivot": [
+    0.194,
+    1.362,
+    -0.06
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fangklaue1": {
+   "pivot": [
+    -0.194,
+    1.362,
+    -0.06
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fangklaue2": {
+   "pivot": [
+    -0.0,
+    1.026,
+    -0.06
+   ],
+   "parent": "Strahlkopf"
   },
   "Strahlkern": {
    "pivot": [
@@ -114,7 +186,7 @@
     1.25,
     0.0
    ],
-   "parent": "Trichter"
+   "parent": "Strahlkopf"
   }
  },
  "anchors": {
@@ -128,24 +200,24 @@
   }
  },
  "size": [
-  1.888,
-  1.456,
-  1.796
+  1.724,
+  1.538,
+  1.759
  ],
  "lo": [
-  -0.944,
+  -0.862,
   0.0,
-  -0.898
+  -0.914
  ],
  "hi": [
-  0.944,
-  1.456,
-  0.898
+  0.862,
+  1.538,
+  0.845
  ],
  "triangles": [
-  15696,
-  4480,
-  958
+  14085,
+  3848,
+  1024
  ],
  "footprint": [
   1.8,
@@ -154,220 +226,227 @@
  "height": 1.6,
  "moving": [
   {
-   "name": "Fuellmarke",
+   "name": "Irisblatt0",
    "parent": "Trichter",
    "pivot": [
-    0,
-    0.24,
-    0.742
+    0.292,
+    0.4155,
+    0.0
    ],
-   "move": "Slide",
+   "move": "Turn",
    "axis": [
     0.0,
     1.0,
     0.0
    ],
-   "amount": 0.15,
-   "unit": "m",
-   "signal": "fill",
-   "rig_signal": "R.Fill",
+   "amount": 54,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    0.15
+    54
    ],
-   "animation": "fill marker rises in the sight glass with the hopper store",
-   "drive": "new MoveSpec(\"Fuellmarke\", Move.Slide, Y, 0.15f, R.Fill)"
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt0\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
   },
   {
-   "name": "Antenne",
+   "name": "Irisblatt1",
    "parent": "Trichter",
    "pivot": [
-    -0.7518,
-    0.2,
-    0.2736
+    0.2065,
+    0.4247,
+    0.2065
    ],
-   "move": "Sway",
+   "move": "Turn",
    "axis": [
     0.0,
-    0.0,
-    1.0
+    1.0,
+    0.0
    ],
-   "amount": 6,
+   "amount": 54,
    "unit": "deg",
-   "signal": "always",
-   "rig_signal": "R.Always",
+   "signal": "working",
+   "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
-    -6,
-    6
+    0.0,
+    54
    ],
-   "animation": "whip antenna sways a little",
-   "drive": "new MoveSpec(\"Antenne\", Move.Sway, Z, 6f, R.Always, rate: 0.4f)",
-   "rate": 0.4
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt1\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
   },
   {
-   "name": "Einlassblatt0",
+   "name": "Irisblatt2",
    "parent": "Trichter",
    "pivot": [
-    0.8,
-    1.035,
+    0.0,
+    0.4339,
+    0.292
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 54,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    54
+   ],
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt2\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Irisblatt3",
+   "parent": "Trichter",
+   "pivot": [
+    -0.2065,
+    0.4431,
+    0.2065
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 54,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    54
+   ],
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt3\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Irisblatt4",
+   "parent": "Trichter",
+   "pivot": [
+    -0.292,
+    0.4523,
     0.0
    ],
    "move": "Turn",
    "axis": [
     0.0,
-    0.0,
-    -1.0
-   ],
-   "amount": 30,
-   "unit": "deg",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    30
-   ],
-   "animation": "intake petal opens outwards while the hopper draws cargo",
-   "drive": "new MoveSpec(\"Einlassblatt0\", Move.Turn, -Z, 30f, R.Work)"
-  },
-  {
-   "name": "Einlassblatt1",
-   "parent": "Trichter",
-   "pivot": [
-    0.4,
-    1.035,
-    0.6928
-   ],
-   "move": "Turn",
-   "axis": [
-    0.86603,
-    0.0,
-    -0.5
-   ],
-   "amount": 30,
-   "unit": "deg",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    30
-   ],
-   "animation": "intake petal opens outwards while the hopper draws cargo",
-   "drive": "new MoveSpec(\"Einlassblatt1\", Move.Turn, new Vector3(0.866f, 0f, -0.5f), 30f, R.Work)"
-  },
-  {
-   "name": "Einlassblatt2",
-   "parent": "Trichter",
-   "pivot": [
-    -0.4,
-    1.035,
-    0.6928
-   ],
-   "move": "Turn",
-   "axis": [
-    0.86603,
-    0.0,
-    0.5
-   ],
-   "amount": 30,
-   "unit": "deg",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    30
-   ],
-   "animation": "intake petal opens outwards while the hopper draws cargo",
-   "drive": "new MoveSpec(\"Einlassblatt2\", Move.Turn, new Vector3(0.866f, 0f, 0.5f), 30f, R.Work)"
-  },
-  {
-   "name": "Einlassblatt3",
-   "parent": "Trichter",
-   "pivot": [
-    -0.8,
-    1.035,
+    1.0,
     0.0
    ],
-   "move": "Turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "amount": 30,
+   "amount": 54,
    "unit": "deg",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    30
+    54
    ],
-   "animation": "intake petal opens outwards while the hopper draws cargo",
-   "drive": "new MoveSpec(\"Einlassblatt3\", Move.Turn, Z, 30f, R.Work)"
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt4\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
   },
   {
-   "name": "Einlassblatt4",
+   "name": "Irisblatt5",
    "parent": "Trichter",
    "pivot": [
-    -0.4,
-    1.035,
-    -0.6928
+    -0.2065,
+    0.4615,
+    -0.2065
    ],
    "move": "Turn",
    "axis": [
-    -0.86603,
     0.0,
-    0.5
+    1.0,
+    0.0
    ],
-   "amount": 30,
+   "amount": 54,
    "unit": "deg",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    30
+    54
    ],
-   "animation": "intake petal opens outwards while the hopper draws cargo",
-   "drive": "new MoveSpec(\"Einlassblatt4\", Move.Turn, new Vector3(-0.866f, 0f, 0.5f), 30f, R.Work)"
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt5\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
   },
   {
-   "name": "Einlassblatt5",
+   "name": "Irisblatt6",
    "parent": "Trichter",
    "pivot": [
-    0.4,
-    1.035,
-    -0.6928
+    -0.0,
+    0.4707,
+    -0.292
    ],
    "move": "Turn",
    "axis": [
-    -0.86603,
     0.0,
-    -0.5
+    1.0,
+    0.0
    ],
-   "amount": 30,
+   "amount": 54,
    "unit": "deg",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    30
+    54
    ],
-   "animation": "intake petal opens outwards while the hopper draws cargo",
-   "drive": "new MoveSpec(\"Einlassblatt5\", Move.Turn, new Vector3(-0.866f, 0f, -0.5f), 30f, R.Work)"
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt6\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Irisblatt7",
+   "parent": "Trichter",
+   "pivot": [
+    0.2065,
+    0.4799,
+    -0.2065
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 54,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    54
+   ],
+   "animation": "iris blade swings aside: the throat swallows the lumps",
+   "drive": "new MoveSpec(\"Irisblatt7\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+   "ease": 3
   },
   {
    "name": "Wirbel",
    "parent": "Trichter",
    "pivot": [
     0,
-    0.705,
+    0.35,
     0
    ],
    "move": "Spin",
@@ -382,54 +461,202 @@
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": null,
-   "animation": "impeller in the throat swirls the packets in",
+   "animation": "vortex disc below the iris draws the lumps down",
    "drive": "new MoveSpec(\"Wirbel\", Move.Spin, Y, 300f, R.Work)"
   },
   {
-   "name": "Ring",
-   "parent": "Trichter",
-   "pivot": [
-    0,
-    1.06,
-    0
-   ],
-   "move": "Spin",
-   "axis": [
-    0.0,
-    1.0,
-    0.0
-   ],
-   "amount": 90,
-   "unit": "deg/s",
-   "signal": "always",
-   "rig_signal": "R.Always",
-   "rest": 0.0,
-   "range": null,
-   "animation": "emitter ring with claws; BeamNetwork turns it today (Rings)",
-   "drive": "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)"
-  },
-  {
-   "name": "Strahlkern",
+   "name": "Fuellzeiger",
    "parent": "Trichter",
    "pivot": [
     0.0,
-    1.25,
-    0.0
+    0.438,
+    0.52
    ],
-   "move": "Swell",
+   "move": "Turn",
    "axis": [
-    1.0,
-    1.0,
+    0.0,
+    0.0,
     1.0
    ],
-   "amount": 0.55,
-   "unit": "share",
+   "amount": 240,
+   "unit": "deg",
+   "signal": "fill",
+   "rig_signal": "R.Fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    240
+   ],
+   "animation": "needle of the fill dial: 0 = empty (lower left), 240 degrees = full (lower right, orange marks)",
+   "drive": "new MoveSpec(\"Fuellzeiger\", Move.Turn, Z, 240f, R.Fill)"
+  },
+  {
+   "name": "Klopfer0",
+   "parent": "Trichter",
+   "pivot": [
+    -0.723,
+    0.7813,
+    0.0
+   ],
+   "move": "Bob",
+   "axis": [
+    -0.64118,
+    -0.76739,
+    0.0
+   ],
+   "amount": 0.01,
+   "unit": "m",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
-   "range": null,
-   "animation": "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)",
-   "drive": "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+   "range": [
+    -0.01,
+    0.01
+   ],
+   "animation": "knocker shakes the material loose while cargo runs",
+   "drive": "new MoveSpec(\"Klopfer0\", Move.Bob, new Vector3(-0.6412f, -0.7674f, 0f), 0.01f, R.Work, ease: 6f, rate: 5f, delay: 0.5f)",
+   "ease": 6,
+   "rate": 5,
+   "delay": 0.5
+  },
+  {
+   "name": "Klopfer1",
+   "parent": "Trichter",
+   "pivot": [
+    0.723,
+    0.7813,
+    0.0
+   ],
+   "move": "Bob",
+   "axis": [
+    0.64118,
+    -0.76739,
+    0.0
+   ],
+   "amount": 0.01,
+   "unit": "m",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -0.01,
+    0.01
+   ],
+   "animation": "knocker shakes the material loose while cargo runs",
+   "drive": "new MoveSpec(\"Klopfer1\", Move.Bob, new Vector3(0.6412f, -0.7674f, 0f), 0.01f, R.Work, ease: 6f, rate: 5f, delay: 0.5f)",
+   "ease": 6,
+   "rate": 5,
+   "delay": 0.5
+  },
+  {
+   "name": "Fokusring0",
+   "parent": "Strahlkopf",
+   "pivot": [
+    0.0,
+    1.25,
+    0.166
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.008,
+   "unit": "m",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -0.008,
+    0.008
+   ],
+   "animation": "focus ring pumps along the guide rods while cargo runs, a wave from the core outwards",
+   "drive": "new MoveSpec(\"Fokusring0\", Move.Bob, Z, 0.008f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+   "ease": 3,
+   "rate": 1.6,
+   "delay": -0.28
+  },
+  {
+   "name": "Fangklaue0",
+   "parent": "Strahlkopf",
+   "pivot": [
+    0.194,
+    1.362,
+    -0.06
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    -0.86603,
+    0.0
+   ],
+   "amount": 34,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    34
+   ],
+   "animation": "catch claw opens for the cargo arriving from the last mast",
+   "drive": "new MoveSpec(\"Fangklaue0\", Move.Turn, new Vector3(0.5f, -0.866f, 0f), 34f, R.Work, ease: 5f)",
+   "ease": 5
+  },
+  {
+   "name": "Fangklaue1",
+   "parent": "Strahlkopf",
+   "pivot": [
+    -0.194,
+    1.362,
+    -0.06
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    0.86603,
+    0.0
+   ],
+   "amount": 34,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    34
+   ],
+   "animation": "catch claw opens for the cargo arriving from the last mast",
+   "drive": "new MoveSpec(\"Fangklaue1\", Move.Turn, new Vector3(0.5f, 0.866f, 0f), 34f, R.Work, ease: 5f)",
+   "ease": 5
+  },
+  {
+   "name": "Fangklaue2",
+   "parent": "Strahlkopf",
+   "pivot": [
+    -0.0,
+    1.026,
+    -0.06
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 34,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    34
+   ],
+   "animation": "catch claw opens for the cargo arriving from the last mast",
+   "drive": "new MoveSpec(\"Fangklaue2\", Move.Turn, -X, 34f, R.Work, ease: 5f)",
+   "ease": 5
   }
  ],
  "device": {
@@ -442,25 +669,34 @@
    "swing": "R.Reach"
   },
   "code_names": {
-   "Strahlkern": "BeamNetwork.BuildProps (Cores: scale; Orb(0) = foot + 1.25 m)",
-   "Ring": "BeamNetwork.BuildProps (Rings: Rotate y)",
-   "Statusleuchte": "BeamNetwork.Render (line.Status tint)",
-   "Trichter": "old body name",
-   "Kennring": "new: tint for Saugmast (water) vs material hopper"
+   "Strahlkern": "BeamNetworkViews.SpawnLook/Animate (Core: scale; Orb(0) = foot + 1.25 m)",
+   "Ring": "BeamNetworkViews (Ring: Rotate y 90 deg/s)",
+   "Statusleuchte": "BeamNetworkViews.RefreshLook (tint, all levels)",
+   "Kennring": "BeamNetworkViews.SpawnLook (tint water blue / amber)",
+   "Schwenkring": "new: yaw towards the next node (local y, 0 = +z)",
+   "Strahlkopf": "new: pitch towards the next node (local x, positive = down)"
   },
-  "replaces": "BeamHopper.fbx of BlenderExports v2: Trichter, Strahlkern, Statusleuchte under the root BeamHopper"
+  "replaces": "BeamHopper.fbx of ENTSCHEIDUNGEN #249"
  },
  "drive": [
-  "new MoveSpec(\"Fuellmarke\", Move.Slide, Y, 0.15f, R.Fill)",
-  "new MoveSpec(\"Antenne\", Move.Sway, Z, 6f, R.Always, rate: 0.4f)",
-  "new MoveSpec(\"Einlassblatt0\", Move.Turn, -Z, 30f, R.Work)",
-  "new MoveSpec(\"Einlassblatt1\", Move.Turn, new Vector3(0.866f, 0f, -0.5f), 30f, R.Work)",
-  "new MoveSpec(\"Einlassblatt2\", Move.Turn, new Vector3(0.866f, 0f, 0.5f), 30f, R.Work)",
-  "new MoveSpec(\"Einlassblatt3\", Move.Turn, Z, 30f, R.Work)",
-  "new MoveSpec(\"Einlassblatt4\", Move.Turn, new Vector3(-0.866f, 0f, 0.5f), 30f, R.Work)",
-  "new MoveSpec(\"Einlassblatt5\", Move.Turn, new Vector3(-0.866f, 0f, -0.5f), 30f, R.Work)",
+  "new MoveSpec(\"Irisblatt0\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt1\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt2\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt3\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt4\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt5\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt6\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Irisblatt7\", Move.Turn, Y, 54f, R.Work, ease: 3f)",
   "new MoveSpec(\"Wirbel\", Move.Spin, Y, 300f, R.Work)",
-  "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)",
-  "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
- ]
+  "new MoveSpec(\"Fuellzeiger\", Move.Turn, Z, 240f, R.Fill)",
+  "new MoveSpec(\"Klopfer0\", Move.Bob, new Vector3(-0.6412f, -0.7674f, 0f), 0.01f, R.Work, ease: 6f, rate: 5f, delay: 0.5f)",
+  "new MoveSpec(\"Klopfer1\", Move.Bob, new Vector3(0.6412f, -0.7674f, 0f), 0.01f, R.Work, ease: 6f, rate: 5f, delay: 0.5f)",
+  "new MoveSpec(\"Fokusring0\", Move.Bob, Z, 0.008f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+  "new MoveSpec(\"Fangklaue0\", Move.Turn, new Vector3(0.5f, -0.866f, 0f), 34f, R.Work, ease: 5f)",
+  "new MoveSpec(\"Fangklaue1\", Move.Turn, new Vector3(0.5f, 0.866f, 0f), 34f, R.Work, ease: 5f)",
+  "new MoveSpec(\"Fangklaue2\", Move.Turn, -X, 34f, R.Work, ease: 5f)"
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "3b736fd718d191fa055c1c98ee035c094b18d4f6c2f00ee51834071bd12612f8"
 }

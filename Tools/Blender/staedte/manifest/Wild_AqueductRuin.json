@@ -6,7 +6,7 @@
   "bury": 4.6,
   "site": true,
   "interior": [],
-  "tris": [11983, 3278, 1064],
+  "tris": [12188, 3662, 992],
   "extra_tris": {"reveal": 308, "lines": 468},
   "colliders": 7,
   "reveal": {"part": "Wild_AqueductRuin_Reveal", "kind": "rise", "amount": 1.2, "axis": [0, 1, 0], "pivot": [0.0, 8.95, 0.0]}

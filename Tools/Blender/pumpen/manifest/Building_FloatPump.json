@@ -1,6 +1,6 @@
 {
  "name": "Building_FloatPump",
- "description": "Schwimmpumpe 6 x 6 m: Pumpfloss auf zwei Pontons mit Strahlrudern, Turbinensaeule mit drehendem Saugkorb unter Wasser und Laeufer unter einer Lamellenhaube, offene Dreizylinder-Maschine mit Schwungrad und Fliehkraftregler, liegender Tank mit Schauglas und Auslassventil, Schlauchtrommel mit Fuehrung, vier klappbare Stelzen, Strahl-Emitter mit Ringen, Warnleuchte mit Radar, Pult und Anzeigetafel.",
+ "description": "Schwimmpumpe 6 x 6 m: Arbeitsfloss auf zwei Stahlpontons mit Strahlrudern und Reifenfendern, Gitterturm ueber der Turbinensaeule mit Leitschaufeln und Saugkorb, offene Dreizylinder-Maschine zwischen Gussrahmen, Kastentank mit Sichtfenstern, Schlauchtrommel mit Fuehrung, vier klappbare Stelzen, Davit mit Anker, Einstiegstreppe und Klappgangway, Strahl-Emitter, Warnmast mit Radar, Pult.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_FloatPump.fbx",
  "module": "g08_schwimmpumpe",
  "parts": {
@@ -12,235 +12,11 @@
    ],
    "parent": null
   },
-  "Propeller0": {
+  "Gangway": {
    "pivot": [
-    -2.15,
-    0.6,
-    -2.86
-   ],
-   "parent": "Rumpf"
-  },
-  "Propeller1": {
-   "pivot": [
-    2.15,
-    0.6,
-    -2.86
-   ],
-   "parent": "Rumpf"
-  },
-  "Saugkorb": {
-   "pivot": [
-    0.0,
-    0.25,
-    -0.45
-   ],
-   "parent": "Rumpf"
-  },
-  "Lamelle0": {
-   "pivot": [
-    0.5976,
-    1.93,
-    -0.105
-   ],
-   "parent": "Rumpf"
-  },
-  "Lamelle1": {
-   "pivot": [
-    0.0,
-    1.93,
-    0.24
-   ],
-   "parent": "Rumpf"
-  },
-  "Lamelle2": {
-   "pivot": [
-    -0.5976,
-    1.93,
-    -0.105
-   ],
-   "parent": "Rumpf"
-  },
-  "Lamelle3": {
-   "pivot": [
-    -0.5976,
-    1.93,
-    -0.795
-   ],
-   "parent": "Rumpf"
-  },
-  "Lamelle4": {
-   "pivot": [
-    -0.0,
-    1.93,
-    -1.14
-   ],
-   "parent": "Rumpf"
-  },
-  "Lamelle5": {
-   "pivot": [
-    0.5976,
-    1.93,
-    -0.795
-   ],
-   "parent": "Rumpf"
-  },
-  "Turbine0": {
-   "pivot": [
-    0.0,
-    2.61,
-    -0.45
-   ],
-   "parent": "Rumpf"
-  },
-  "Kipphebel0": {
-   "pivot": [
-    -2.0,
-    3.465,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Kipphebel1": {
-   "pivot": [
-    -1.5,
-    3.465,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Kipphebel2": {
-   "pivot": [
-    -1.0,
-    3.465,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Kolben0": {
-   "pivot": [
-    -2.0,
-    2.51,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Pleuel0": {
-   "pivot": [
-    -2.0,
-    2.51,
-    0.95
-   ],
-   "parent": "Kolben0"
-  },
-  "Kolben1": {
-   "pivot": [
-    -1.5,
-    2.23,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Pleuel1": {
-   "pivot": [
-    -1.5,
-    2.23,
-    0.95
-   ],
-   "parent": "Kolben1"
-  },
-  "Kolben2": {
-   "pivot": [
-    -1.0,
-    2.51,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Pleuel2": {
-   "pivot": [
-    -1.0,
-    2.51,
-    0.95
-   ],
-   "parent": "Kolben2"
-  },
-  "Schwungrad0": {
-   "pivot": [
-    -0.45,
-    1.77,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Durchflussrad": {
-   "pivot": [
-    -0.3,
-    3.08,
-    1.509
-   ],
-   "parent": "Rumpf"
-  },
-  "Regler": {
-   "pivot": [
-    0.25,
-    3.3,
-    1.4
-   ],
-   "parent": "Rumpf"
-  },
-  "Reglerarm0": {
-   "pivot": [
-    0.158,
-    3.56,
-    1.4
-   ],
-   "parent": "Regler"
-  },
-  "Reglerarm1": {
-   "pivot": [
-    0.342,
-    3.56,
-    1.4
-   ],
-   "parent": "Regler"
-  },
-  "Fuellstand": {
-   "pivot": [
-    1.12,
-    1.57,
-    0.97
-   ],
-   "parent": "Rumpf"
-  },
-  "Pegelschwimmer": {
-   "pivot": [
-    1.27,
-    1.62,
-    0.93
-   ],
-   "parent": "Rumpf"
-  },
-  "Ventilrad0": {
-   "pivot": [
-    1.85,
-    2.02,
-    0.95
-   ],
-   "parent": "Rumpf"
-  },
-  "Schlauchtrommel": {
-   "pivot": [
-    -0.15,
-    2.0,
-    -2.0
-   ],
-   "parent": "Rumpf"
-  },
-  "Schlauchfuehrung": {
-   "pivot": [
-    -0.15,
-    1.62,
-    -1.42
+    1.82,
+    1.36,
+    2.58
    ],
    "parent": "Rumpf"
   },
@@ -276,35 +52,267 @@
    ],
    "parent": "Rumpf"
   },
-  "Emitter": {
+  "Propeller0": {
    "pivot": [
     -2.15,
-    3.05,
-    1.85
+    0.3,
+    -2.86
    ],
    "parent": "Rumpf"
   },
-  "Emitterring0": {
+  "Propeller1": {
    "pivot": [
-    -2.15,
-    3.29,
-    1.85
+    2.15,
+    0.3,
+    -2.86
    ],
-   "parent": "Emitter"
+   "parent": "Rumpf"
   },
-  "Emitterring1": {
+  "Davit": {
    "pivot": [
-    -2.15,
-    3.17,
-    1.85
+    -1.95,
+    2.62,
+    -2.12
    ],
-   "parent": "Emitter"
+   "parent": "Rumpf"
+  },
+  "Haken": {
+   "pivot": [
+    -1.95,
+    2.56,
+    -2.86
+   ],
+   "parent": "Davit"
+  },
+  "Saugkorb": {
+   "pivot": [
+    0.0,
+    0.25,
+    -0.45
+   ],
+   "parent": "Rumpf"
+  },
+  "Lamelle0": {
+   "pivot": [
+    0.407,
+    1.88,
+    -0.215
+   ],
+   "parent": "Rumpf"
+  },
+  "Lamelle1": {
+   "pivot": [
+    0.0,
+    1.88,
+    0.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Lamelle2": {
+   "pivot": [
+    -0.407,
+    1.88,
+    -0.215
+   ],
+   "parent": "Rumpf"
+  },
+  "Lamelle3": {
+   "pivot": [
+    -0.407,
+    1.88,
+    -0.685
+   ],
+   "parent": "Rumpf"
+  },
+  "Lamelle4": {
+   "pivot": [
+    -0.0,
+    1.88,
+    -0.92
+   ],
+   "parent": "Rumpf"
+  },
+  "Lamelle5": {
+   "pivot": [
+    0.407,
+    1.88,
+    -0.685
+   ],
+   "parent": "Rumpf"
+  },
+  "Turbine0": {
+   "pivot": [
+    0.0,
+    2.61,
+    -0.45
+   ],
+   "parent": "Rumpf"
   },
   "Windmesser": {
    "pivot": [
-    -1.83,
-    2.58,
-    2.1
+    0.43,
+    3.656,
+    -0.88
+   ],
+   "parent": "Rumpf"
+  },
+  "Kolben0": {
+   "pivot": [
+    -1.8,
+    2.51,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel0": {
+   "pivot": [
+    -1.8,
+    2.51,
+    0.95
+   ],
+   "parent": "Kolben0"
+  },
+  "Kolben1": {
+   "pivot": [
+    -1.3,
+    2.23,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel1": {
+   "pivot": [
+    -1.3,
+    2.23,
+    0.95
+   ],
+   "parent": "Kolben1"
+  },
+  "Kolben2": {
+   "pivot": [
+    -0.8,
+    2.51,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel2": {
+   "pivot": [
+    -0.8,
+    2.51,
+    0.95
+   ],
+   "parent": "Kolben2"
+  },
+  "Schwungrad0": {
+   "pivot": [
+    -2.29,
+    1.77,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Kipphebel0": {
+   "pivot": [
+    -1.8,
+    3.4,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Kipphebel1": {
+   "pivot": [
+    -1.3,
+    3.4,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Kipphebel2": {
+   "pivot": [
+    -0.8,
+    3.4,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Durchflussrad": {
+   "pivot": [
+    0.06,
+    2.95,
+    0.352
+   ],
+   "parent": "Rumpf"
+  },
+  "Regler": {
+   "pivot": [
+    -2.27,
+    2.899,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Reglerarm0": {
+   "pivot": [
+    -2.336,
+    3.159,
+    0.95
+   ],
+   "parent": "Regler"
+  },
+  "Reglerarm1": {
+   "pivot": [
+    -2.204,
+    3.159,
+    0.95
+   ],
+   "parent": "Regler"
+  },
+  "Fuellstand": {
+   "pivot": [
+    1.52,
+    1.525,
+    -0.69
+   ],
+   "parent": "Rumpf"
+  },
+  "Pegelschwimmer": {
+   "pivot": [
+    1.16,
+    1.66,
+    0.595
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad0": {
+   "pivot": [
+    2.22,
+    1.8,
+    1.808
+   ],
+   "parent": "Rumpf"
+  },
+  "Schlauchtrommel": {
+   "pivot": [
+    -0.15,
+    2.0,
+    -2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Schlauchfuehrung": {
+   "pivot": [
+    -0.15,
+    1.62,
+    -2.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Schrankluefter": {
+   "pivot": [
+    -1.597,
+    1.68,
+    -1.37
    ],
    "parent": "Rumpf"
   },
@@ -319,24 +327,72 @@
   "Radar": {
    "pivot": [
     2.25,
-    3.43,
+    3.402,
     -2.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Emitter": {
+   "pivot": [
+    -2.15,
+    3.05,
+    1.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Emitterring0": {
+   "pivot": [
+    -2.15,
+    3.36,
+    1.85
+   ],
+   "parent": "Emitter"
+  },
+  "Emitterring1": {
+   "pivot": [
+    -2.15,
+    3.265,
+    1.85
+   ],
+   "parent": "Emitter"
+  },
+  "Zeiger0": {
+   "pivot": [
+    0.68,
+    2.7,
+    0.722
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger1": {
+   "pivot": [
+    0.535,
+    2.3,
+    0.722
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger2": {
+   "pivot": [
+    0.825,
+    2.3,
+    0.722
    ],
    "parent": "Rumpf"
   },
   "Fahrhebel": {
    "pivot": [
-    0.342,
-    2.5535,
-    1.9444
+    0.3354,
+    2.4198,
+    1.9061
    ],
    "parent": "Rumpf"
   },
   "Schirm": {
    "pivot": [
     0.0,
-    2.67,
-    1.7
+    2.55,
+    1.68
    ],
    "parent": "Rumpf"
   },
@@ -356,30 +412,6 @@
    ],
    "parent": "Rumpf"
   },
-  "Zeiger0": {
-   "pivot": [
-    0.05,
-    2.02,
-    0.65
-   ],
-   "parent": "Rumpf"
-  },
-  "Zeiger1": {
-   "pivot": [
-    0.3,
-    2.02,
-    0.65
-   ],
-   "parent": "Rumpf"
-  },
-  "Zeiger2": {
-   "pivot": [
-    0.55,
-    2.02,
-    0.65
-   ],
-   "parent": "Rumpf"
-  },
   "Statuslampe": {
    "pivot": [
     2.3,
@@ -391,40 +423,16 @@
   "Wartungsluke": {
    "pivot": [
     1.05,
-    1.375,
-    1.55
+    1.38,
+    1.18
    ],
    "parent": "Rumpf"
-  },
-  "Schrankluefter": {
-   "pivot": [
-    -1.59,
-    1.71,
-    -1.05
-   ],
-   "parent": "Rumpf"
-  },
-  "Davit": {
-   "pivot": [
-    -1.95,
-    2.69,
-    -2.12
-   ],
-   "parent": "Rumpf"
-  },
-  "Haken": {
-   "pivot": [
-    -1.25,
-    2.63,
-    -2.12
-   ],
-   "parent": "Davit"
   }
  },
  "anchors": {
   "Saugpunkt": {
    "point": [
-    0.0,
+    0,
     0.1,
     -0.45
    ],
@@ -456,24 +464,24 @@
   }
  },
  "size": [
-  5.718,
-  3.721,
-  5.748
+  5.863,
+  3.711,
+  6.024
  ],
  "lo": [
-  -2.798,
-  -0.021,
-  -2.95
+  -2.878,
+  0.0,
+  -2.98
  ],
  "hi": [
-  2.92,
-  3.7,
-  2.798
+  2.985,
+  3.711,
+  3.044
  ],
  "triangles": [
-  42352,
-  17346,
-  4096
+  51348,
+  15566,
+  3788
  ],
  "footprint": [
   6.0,
@@ -482,11 +490,35 @@
  "height": 3.8,
  "moving": [
   {
+   "name": "Gangway",
+   "parent": "Rumpf",
+   "pivot": [
+    1.82,
+    1.36,
+    2.58
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 82,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    82
+   ],
+   "animation": "gangway folds out over the water when somebody comes near, upright otherwise"
+  },
+  {
    "name": "Propeller0",
    "parent": "Rumpf",
    "pivot": [
     -2.15,
-    0.6,
+    0.3,
     -2.86
    ],
    "move": "Spin",
@@ -500,14 +532,14 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "thruster propeller keeps the raft on station"
+   "animation": "thruster holds the raft in place while it pumps"
   },
   {
    "name": "Propeller1",
    "parent": "Rumpf",
    "pivot": [
     2.15,
-    0.6,
+    0.3,
     -2.86
    ],
    "move": "Spin",
@@ -521,7 +553,55 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "thruster propeller keeps the raft on station"
+   "animation": "thruster holds the raft in place while it pumps"
+  },
+  {
+   "name": "Davit",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.95,
+    2.62,
+    -2.12
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 25,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -25,
+    25
+   ],
+   "animation": "davit swings slowly with the anchor"
+  },
+  {
+   "name": "Haken",
+   "parent": "Davit",
+   "pivot": [
+    -1.95,
+    2.56,
+    -2.86
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -0.25,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.25,
+    0.0
+   ],
+   "animation": "the anchor is let down while the raft pumps"
   },
   {
    "name": "Saugkorb",
@@ -542,15 +622,15 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "strainer basket under the raft turns while it sucks"
+   "animation": "strainer basket turns and sheds weeds"
   },
   {
    "name": "Lamelle0",
    "parent": "Rumpf",
    "pivot": [
-    0.5976,
-    1.93,
-    -0.105
+    0.407,
+    1.88,
+    -0.215
    ],
    "move": "Turn",
    "axis": [
@@ -566,15 +646,15 @@
     0.0,
     55
    ],
-   "animation": "louvre blade of the turbine column opens while it pumps"
+   "animation": "guide vane of the turbine opens while the pump runs"
   },
   {
    "name": "Lamelle1",
    "parent": "Rumpf",
    "pivot": [
     0.0,
-    1.93,
-    0.24
+    1.88,
+    0.02
    ],
    "move": "Turn",
    "axis": [
@@ -590,15 +670,15 @@
     0.0,
     55
    ],
-   "animation": "louvre blade of the turbine column opens while it pumps"
+   "animation": "guide vane of the turbine opens while the pump runs"
   },
   {
    "name": "Lamelle2",
    "parent": "Rumpf",
    "pivot": [
-    -0.5976,
-    1.93,
-    -0.105
+    -0.407,
+    1.88,
+    -0.215
    ],
    "move": "Turn",
    "axis": [
@@ -614,15 +694,15 @@
     0.0,
     55
    ],
-   "animation": "louvre blade of the turbine column opens while it pumps"
+   "animation": "guide vane of the turbine opens while the pump runs"
   },
   {
    "name": "Lamelle3",
    "parent": "Rumpf",
    "pivot": [
-    -0.5976,
-    1.93,
-    -0.795
+    -0.407,
+    1.88,
+    -0.685
    ],
    "move": "Turn",
    "axis": [
@@ -638,15 +718,15 @@
     0.0,
     55
    ],
-   "animation": "louvre blade of the turbine column opens while it pumps"
+   "animation": "guide vane of the turbine opens while the pump runs"
   },
   {
    "name": "Lamelle4",
    "parent": "Rumpf",
    "pivot": [
     -0.0,
-    1.93,
-    -1.14
+    1.88,
+    -0.92
    ],
    "move": "Turn",
    "axis": [
@@ -662,15 +742,15 @@
     0.0,
     55
    ],
-   "animation": "louvre blade of the turbine column opens while it pumps"
+   "animation": "guide vane of the turbine opens while the pump runs"
   },
   {
    "name": "Lamelle5",
    "parent": "Rumpf",
    "pivot": [
-    0.5976,
-    1.93,
-    -0.795
+    0.407,
+    1.88,
+    -0.685
    ],
    "move": "Turn",
    "axis": [
@@ -686,14 +766,35 @@
     0.0,
     55
    ],
-   "animation": "louvre blade of the turbine column opens while it pumps"
+   "animation": "guide vane of the turbine opens while the pump runs"
+  },
+  {
+   "name": "Windmesser",
+   "parent": "Rumpf",
+   "pivot": [
+    0.43,
+    3.656,
+    -0.88
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 300,
+   "unit": "deg/s",
+   "signal": "always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "wind gauge on the tower"
   },
   {
    "name": "Kipphebel0",
    "parent": "Rumpf",
    "pivot": [
-    -2.0,
-    3.465,
+    -1.8,
+    3.4,
     0.95
    ],
    "move": "Turn",
@@ -710,14 +811,14 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "change-over lever of the valve block rocks and works its spindle"
   },
   {
    "name": "Kipphebel1",
    "parent": "Rumpf",
    "pivot": [
-    -1.5,
-    3.465,
+    -1.3,
+    3.4,
     0.95
    ],
    "move": "Turn",
@@ -734,14 +835,14 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "change-over lever of the valve block rocks and works its spindle"
   },
   {
    "name": "Kipphebel2",
    "parent": "Rumpf",
    "pivot": [
-    -1.0,
-    3.465,
+    -0.8,
+    3.4,
     0.95
    ],
    "move": "Turn",
@@ -758,15 +859,15 @@
     -9,
     9
    ],
-   "animation": "rocker arm on the cylinder head nods with the stroke"
+   "animation": "change-over lever of the valve block rocks and works its spindle"
   },
   {
    "name": "Durchflussrad",
    "parent": "Rumpf",
    "pivot": [
-    -0.3,
-    3.08,
-    1.509
+    0.06,
+    2.95,
+    0.352
    ],
    "move": "Spin",
    "axis": [
@@ -785,9 +886,9 @@
    "name": "Pegelschwimmer",
    "parent": "Rumpf",
    "pivot": [
-    1.27,
-    1.62,
-    0.93
+    1.16,
+    1.66,
+    0.595
    ],
    "move": "Slide",
    "axis": [
@@ -803,7 +904,7 @@
     0.0,
     0.82
    ],
-   "animation": "float marker beside the sight glass rises with the fill"
+   "animation": "pointer on the staff rises with the water in the tank"
   },
   {
    "name": "Schlauchfuehrung",
@@ -811,7 +912,7 @@
    "pivot": [
     -0.15,
     1.62,
-    -1.42
+    -2.6
    ],
    "move": "Slide",
    "axis": [
@@ -827,77 +928,35 @@
     -0.28,
     0.28
    ],
-   "animation": "level wind carriage runs to and fro across the drum"
+   "animation": "hose guide runs to and fro and lays the hose on the reel"
   },
   {
-   "name": "Emitterring0",
-   "parent": "Emitter",
+   "name": "Schrankluefter",
+   "parent": "Rumpf",
    "pivot": [
-    -2.15,
-    3.29,
-    1.85
+    -1.597,
+    1.68,
+    -1.37
    ],
    "move": "Spin",
    "axis": [
-    0,
     1,
+    0,
     0
    ],
-   "amount": 90,
+   "amount": -300,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "outer emitter ring turns while the raft has power"
-  },
-  {
-   "name": "Emitterring1",
-   "parent": "Emitter",
-   "pivot": [
-    -2.15,
-    3.17,
-    1.85
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -200,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "lower emitter ring turns the other way while it pumps"
-  },
-  {
-   "name": "Windmesser",
-   "parent": "Rumpf",
-   "pivot": [
-    -1.83,
-    2.58,
-    2.1
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 300,
-   "unit": "deg/s",
-   "signal": "always",
-   "rest": 0.0,
-   "range": null,
-   "animation": "anemometer cups turn in the wind"
+   "animation": "fan of the switch cabinet runs while there is power"
   },
   {
    "name": "Radar",
    "parent": "Rumpf",
    "pivot": [
     2.25,
-    3.43,
+    3.402,
     -2.05
    ],
    "move": "Spin",
@@ -911,15 +970,57 @@
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "radar bar on the beacon mast keeps turning"
+   "animation": "radar scans the shore"
+  },
+  {
+   "name": "Emitterring0",
+   "parent": "Emitter",
+   "pivot": [
+    -2.15,
+    3.36,
+    1.85
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "ring of the beam emitter turns"
+  },
+  {
+   "name": "Emitterring1",
+   "parent": "Emitter",
+   "pivot": [
+    -2.15,
+    3.265,
+    1.85
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -200,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "ring of the beam emitter turns"
   },
   {
    "name": "Fahrhebel",
    "parent": "Rumpf",
    "pivot": [
-    0.342,
-    2.5535,
-    1.9444
+    0.3354,
+    2.4198,
+    1.9061
    ],
    "move": "Turn",
    "axis": [
@@ -935,15 +1036,15 @@
     0.0,
     26
    ],
-   "animation": "throttle lever on the desk leans forward while the pump runs"
+   "animation": "throttle lever on the desk is pushed over while the pump runs"
   },
   {
    "name": "Schirm",
    "parent": "Rumpf",
    "pivot": [
     0.0,
-    2.67,
-    1.7
+    2.55,
+    1.68
    ],
    "move": "Turn",
    "axis": [
@@ -959,15 +1060,15 @@
     -14,
     0.0
    ],
-   "animation": "screen over the desk folds up when the pump has power"
+   "animation": "screen over the desk leans back into view when the pump has power"
   },
   {
    "name": "Wartungsluke",
    "parent": "Rumpf",
    "pivot": [
     1.05,
-    1.375,
-    1.55
+    1.38,
+    1.18
    ],
    "move": "Turn",
    "axis": [
@@ -983,76 +1084,7 @@
     -100,
     0.0
    ],
-   "animation": "maintenance hatch in the deck opens when somebody comes close"
-  },
-  {
-   "name": "Schrankluefter",
-   "parent": "Rumpf",
-   "pivot": [
-    -1.59,
-    1.71,
-    -1.05
-   ],
-   "move": "Spin",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "amount": -300,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "cooling fan in the cabinet door"
-  },
-  {
-   "name": "Davit",
-   "parent": "Rumpf",
-   "pivot": [
-    -1.95,
-    2.69,
-    -2.12
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 25,
-   "unit": "deg",
-   "signal": "swing",
-   "rest": 0.0,
-   "range": [
-    -25,
-    25
-   ],
-   "animation": "davit crane swings its hook to and fro"
-  },
-  {
-   "name": "Haken",
-   "parent": "Davit",
-   "pivot": [
-    -1.25,
-    2.63,
-    -2.12
-   ],
-   "move": "Slide",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -0.25,
-   "unit": "m",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -0.25,
-    0.0
-   ],
-   "animation": "crane hook lowers on its rope while the raft works"
+   "animation": "deck hatch opens when somebody comes near"
   }
  ],
  "colliders": {
@@ -1066,54 +1098,6 @@
     5.3,
     0.46,
     5.0
-   ]
-  },
-  "COL_Box_Lager0": {
-   "centre": [
-    -1.15,
-    1.27,
-    2.55
-   ],
-   "size": [
-    0.4,
-    0.34,
-    0.4
-   ]
-  },
-  "COL_Box_Lager1": {
-   "centre": [
-    1.15,
-    1.27,
-    2.55
-   ],
-   "size": [
-    0.4,
-    0.34,
-    0.4
-   ]
-  },
-  "COL_Box_Lager2": {
-   "centre": [
-    -1.15,
-    1.27,
-    -2.55
-   ],
-   "size": [
-    0.4,
-    0.34,
-    0.4
-   ]
-  },
-  "COL_Box_Lager3": {
-   "centre": [
-    1.15,
-    1.27,
-    -2.55
-   ],
-   "size": [
-    0.4,
-    0.34,
-    0.4
    ]
   },
   "COL_Box_PontonL": {
@@ -1190,14 +1174,14 @@
   },
   "COL_Box_Auslass": {
    "centre": [
-    2.2,
+    2.28,
     1.85,
-    1.2
+    1.26
    ],
    "size": [
-    1.2,
+    1.36,
     0.8,
-    0.9
+    1.02
    ]
   },
   "COL_Box_Trommel": {
@@ -1380,11 +1364,71 @@
     2.6
    ]
   },
+  "COL_Box_Lager0": {
+   "centre": [
+    -1.15,
+    1.27,
+    2.55
+   ],
+   "size": [
+    0.4,
+    0.34,
+    0.4
+   ]
+  },
+  "COL_Box_Lager1": {
+   "centre": [
+    1.15,
+    1.27,
+    2.55
+   ],
+   "size": [
+    0.4,
+    0.34,
+    0.4
+   ]
+  },
+  "COL_Box_Lager2": {
+   "centre": [
+    -1.15,
+    1.27,
+    -2.55
+   ],
+   "size": [
+    0.4,
+    0.34,
+    0.4
+   ]
+  },
+  "COL_Box_Lager3": {
+   "centre": [
+    1.15,
+    1.27,
+    -2.55
+   ],
+   "size": [
+    0.4,
+    0.34,
+    0.4
+   ]
+  },
   "COL_Box_PollerLH": {
    "centre": [
     -2.3,
     1.47,
     -2.12
+   ],
+   "size": [
+    0.26,
+    0.28,
+    0.22
+   ]
+  },
+  "COL_Box_PollerRH": {
+   "centre": [
+    1.9,
+    1.47,
+    -2.14
    ],
    "size": [
     0.26,
@@ -1404,11 +1448,11 @@
     0.22
    ]
   },
-  "COL_Box_PollerRH": {
+  "COL_Box_PollerRV": {
    "centre": [
-    2.3,
+    2.34,
     1.47,
-    -2.12
+    1.78
    ],
    "size": [
     0.26,
@@ -1416,16 +1460,76 @@
     0.22
    ]
   },
-  "COL_Box_PollerRV": {
+  "COL_Box_Einstieg0": {
    "centre": [
-    2.3,
-    1.47,
-    2.12
+    0.0,
+    0.95,
+    2.56
    ],
    "size": [
+    0.86,
+    0.2,
+    0.19
+   ]
+  },
+  "COL_Box_Einstieg1": {
+   "centre": [
+    0.0,
+    0.65,
+    2.75
+   ],
+   "size": [
+    0.86,
+    0.2,
+    0.19
+   ]
+  },
+  "COL_Box_Einstieg2": {
+   "centre": [
+    0.0,
+    0.35,
+    2.94
+   ],
+   "size": [
+    0.86,
+    0.2,
+    0.19
+   ]
+  },
+  "COL_Box_Gangway": {
+   "centre": [
+    1.82,
+    1.29,
+    2.55
+   ],
+   "size": [
+    0.74,
     0.26,
-    0.28,
-    0.22
+    0.24
+   ]
+  },
+  "COL_Box_EinstiegL": {
+   "centre": [
+    -0.45,
+    1.2,
+    2.75
+   ],
+   "size": [
+    0.05,
+    1.8,
+    0.5
+   ]
+  },
+  "COL_Box_EinstiegR": {
+   "centre": [
+    0.45,
+    1.2,
+    2.75
+   ],
+   "size": [
+    0.05,
+    1.8,
+    0.5
    ]
   }
  },
@@ -1434,6 +1538,10 @@
   "rod": 0.6
  },
  "pump_rig": [
+  "Stelze0",
+  "Stelze1",
+  "Stelze2",
+  "Stelze3",
   "Turbine0",
   "Kolben0",
   "Pleuel0",
@@ -1448,13 +1556,12 @@
   "Fuellstand",
   "Ventilrad0",
   "Schlauchtrommel",
-  "Stelze0",
-  "Stelze1",
-  "Stelze2",
-  "Stelze3",
   "Warnleuchte",
   "Zeiger0",
   "Zeiger1",
   "Zeiger2"
- ]
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "1078f6160c627abb0e669a33ee6f6b14af127042bf001b70826da109f64ed823"
 }

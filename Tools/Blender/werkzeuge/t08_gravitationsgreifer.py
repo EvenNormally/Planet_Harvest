@@ -1,566 +1,460 @@
-"""08 Gravitationsgreifer (AlienGravityGrapple), redesign after Docs/Art/ART_BIBLE.md "Alien-Tech", accent violet.
+"""08 Gravitationsgreifer (AlienTool_GravityGrapple), new design "Die gefangene Masse", accent violet.
 
-An open claw: four pearl talons grow out of a scaled seed pod, bulge outwards and close in front of a gravity field.
-Every talon is a chain of three floating shell segments; nothing but glowing crystal joints sits in the gaps, so the
-light of a lift can run from the tips back to the grip. Between the talons four pearl crescents hover on a broken
-ring, each pierced by a crystal that points at the field. The field itself is a vortex: a bright core, spiral arms
-and a few caught shards. The pod ends in a dish with a lens (the palm of the claw), the dark grip hangs below its tail.
+IDEA    Gravity needs a mass that moves. The tool carries one: a heavy bead of light hangs free in the middle of three rings that
+        turn inside each other like a gimbal, every ring with two mass beads of its own. Spin the rings up and the space in front of
+        the tool bends towards it. Nothing hides this: the rings run in an open cage of four thin arches, and the player looks from
+        behind through the cage at the bead and past it into a calyx of five leaves, the hand of the tool.
+SHAPE   One stroke like a brush line: grip, neck, eye ring (Okular) towards the player, cage, hub, calyx. The outline is a globe with a
+        flower in front of it, not a gun. Three concentric globes keep the rings apart (every ring stays between its two radii
+        whatever its angle), so nothing can collide while they whirl.
+STUFF   Deep violet mother-of-pearl for cage and leaf ribs, pale lilac leaves, champagne rings, night-dark grip, violet light.
 
-Unity space, metres, +Z = working direction (field axis), pivot = centre of the grip.
+MOTION  (input -> part)
+  held       rings drift in opposite directions, the leaves breathe one after the other, light seeps from the eye to the hub
+  mark       (loading, 0.8 s) rings whirl up until the beads draw circles; the bead in the middle swells; the counterweight climbs over
+             the crest from the player to the hub and shows the load; the leaves spread towards the rock
+  shot       (the hit) the five leaves and their claws snap into a fist round a whirl of light, the plug in small; while the
+             rock flies in, the fist opens again, the whirl is reeled into the hub and the counterweight rolls home
+  charge     (0 after the hit, 1 when ready again) the mass gives its light away: small and dark after the hit, then it fills up again
 
-Moving parts (names, pivots and axes are a contract with Assets/_Game/Player/ToolRigs.cs):
-  Feld              gravity vortex, pivot on the ring axis: slow spin, contracts and whirls on a lift
-  Welle             glowing hoop at the claw mouth: on a lift it runs back into the palm and shrinks
-  Strebenkristall_1/2/3, Kern
-                    crystal joints (tips -> pod) and the pod lights: glow pulses that travel from the tips to the grip
-  Ringkristalle     the four hovering crystals: drained by a lift, recharge over the cooldown
-Everything else is the static Gehaeuse.
+`mark` falls exactly as fast as `shot` rises, so parts that hold their place in both (counterweight, ring speed) pass from one to the
+other without a jump.
+
+PARTS   Gehaeuse (static) · Kardan_A > Kardan_B > Kardan_C, the nested rings, each with Perlen_A/B/C (light of its beads) · Masse ·
+        Blatt_1..5 > Kralle_1..5 leaves and claws · Gegengewicht on the crest · Fangwirbel, the caught whirl · Ader_1/2/3 light from
+        the eye to the hub.
+Unity space, metres, +Z = working direction, origin = middle of the grip.
 """
 import math
 
 from mathutils import Matrix, Vector
 
 import werkzeug_kit as K
+from t08_formen import (Detail, curve, even, frame_m, geo_ball, geo_band, geo_inlay, geo_limb, geo_shard, geo_shell, geo_torus, hump, lin,
+                        look_m, pick, play)
 
 NAME = "AlienTool_GravityGrapple"
 CATEGORY = "AlienTech"
 GAME_MODEL = "AlienGravityGrapple"
 
 # ---- contract with the kit (KIT_READY.md)
-OLD_SIZE = (0.364, 0.377, 0.508)
+OLD_SIZE = (0.312, 0.392, 0.560)     # this design; the one before was 0.364 x 0.377 x 0.508
 SLOTS_MAX = 4
-BUDGET = (25000, 8000, 2000)
+BUDGET = (35000, 8000, 2000)
 
-# pearl shells, one dark grip tone, one accent (AlienToolFx.Accent: 0.70, 0.50, 1.00) in three depths
 K.PALETTE.update({
-    "gg_perl": ((0.86, 0.83, 0.95), K.ALIEN),
-    "gg_perl_tief": ((0.60, 0.54, 0.78), K.ALIEN),
-    "gg_schale": ((0.27, 0.22, 0.45), K.ALIEN),
-    "gg_nacht": ((0.12, 0.11, 0.19), K.JOINT),
-    "glow_violet_mitte": ((0.48, 0.22, 0.95), K.CRYSTAL),
-    "glow_violet_hell": ((0.58, 0.35, 1.00), K.CRYSTAL),
-    "glow_violet_tief": ((0.27, 0.10, 0.62), K.CRYSTAL),
+    "gg_blatt": ((0.86, 0.80, 0.97), K.ALIEN),
+    "gg_blatt_tief": ((0.63, 0.53, 0.85), K.ALIEN),
+    "gg_bogen": ((0.33, 0.24, 0.56), K.ALIEN),
+    "gg_ring": ((0.95, 0.86, 0.78), K.ALIEN),
+    "gg_nacht": ((0.11, 0.09, 0.17), K.JOINT),
+    "glow_violet_hell": ((0.70, 0.50, 1.00), K.CRYSTAL),
+    "glow_violet_mitte": ((0.52, 0.27, 0.97), K.CRYSTAL),
+    "glow_violet_tief": ((0.34, 0.13, 0.74), K.CRYSTAL),
 })
 
-AY = 0.078                 # height of the field axis above the grip centre
-RING_Z = 0.451             # centre plane of field and ring crystals
-RC = Vector((0.0, AY, RING_Z))
-WAVE_Z = 0.469             # rest plane of the hoop
-WAVE_R = 0.1165
-PIVOTS = {"Ringkristalle": tuple(RC), "Feld": tuple(RC), "Welle": (0.0, AY, WAVE_Z), "Kern": (0.0, AY, 0.10),
-          "Strebenkristall_1": (0.0, AY, 0.37), "Strebenkristall_2": (0.0, AY, 0.30), "Strebenkristall_3": (0.0, AY, 0.20)}
+# ---- the globe
+AY, CZ = 0.118, 0.155               # centre of the rings
+C = Vector((0.0, AY, CZ))
+R_CAGE = 0.116                      # middle line of the arches
+R_A, R_B, R_C = 0.0920, 0.0745, 0.0575
+X = Vector((1, 0, 0))
+TILT_A, TILT_B, TILT_C = (math.radians(a) for a in (52.0, 38.0, 35.0))
+A_X, A_Y = X, Vector((0, math.cos(TILT_A), math.sin(TILT_A)))
+A_Z = A_X.cross(A_Y)
+B_X, B_Y = A_Y, (A_X * math.cos(TILT_B) + A_Z * math.sin(TILT_B)).normalized()
+B_Z = B_X.cross(B_Y)
+C_X, C_Y = B_Y, (B_X * math.cos(TILT_C) + B_Z * math.sin(TILT_C)).normalized()
+C_Z = C_X.cross(C_Y)
 
-# field motion (the game uses the same values through RIG below)
-IDLE_SPIN = 45.0           # deg/s, one full turn per 8 s idle loop
-WORK_SPIN = 300.0
-FIELD_SQUEEZE = 0.30       # field scale at the height of a lift
-WAVE_BACK = 0.22           # how far the hoop runs back towards the grip (m)
-WAVE_SQUEEZE = 0.28
-SHOT_RISE, SHOT_FALL = 0.30, 1.10
+# ---- the calyx: (distance from the axis, z) of joints and lines
+LEAVES = tuple(90.0 + 72.0 * i for i in range(5))
+HUB_Z, HUB_R = CZ + 0.0985, 0.060
+P0 = (0.0735, 0.2635)               # joint of a leaf at the hub
+P1 = (0.1550, 0.4030)               # joint of the claw at the end of the leaf
+LEAF = even([(0.0790, 0.2725), (0.0955, 0.2900), (0.1255, 0.3200), (0.1468, 0.3570), (0.1542, 0.3945)])
+CLAW = even([(0.1552, 0.4115), (0.1540, 0.4360), (0.1468, 0.4640), (0.1315, 0.4940), (0.1120, 0.5160)])
+
+
+def around(theta, r, z, s=0.0):
+    """Point at distance r from the axis in the half plane theta (radians), s to the side."""
+    return Vector((r * math.cos(theta) - s * math.sin(theta), AY + r * math.sin(theta) + s * math.cos(theta), z))
+
+
+def tangent(theta_deg):
+    """Joint axis of a leaf: a positive angle (Unity AngleAxis) opens the calyx."""
+    a = math.radians(theta_deg)
+    return [round(-math.sin(a), 5), round(math.cos(a), 5), 0.0]
+
+
+PIVOTS = {}
+for _i, _a in enumerate(LEAVES):
+    PIVOTS[f"Blatt_{_i + 1}"] = tuple(around(math.radians(_a), *P0))
+    PIVOTS[f"Kralle_{_i + 1}"] = tuple(around(math.radians(_a), *P1))
 
 # ---- game data (manifest -> gen_tool_rigs.py -> Assets/_Game/Player/ToolRigs.cs)
-# One lift every 2.0 s at most (held key repeats): every channel follows the single-use envelope `shot`, the ring
-# crystals follow the recharge (`charge`, 0 right after a lift, full again after the cooldown).
-PROFILE = {"shot_rise": SHOT_RISE, "shot_fall": SHOT_FALL}
+PROFILE = {"spin_up": 0.14, "spin_down": 0.9, "hold": 0.25, "shot_rise": 0.14, "shot_fall": 0.95, "mark_rise": 0.8, "mark_fall": 0.14}
 HAND = {"scale": 0.80}
+RECHARGE = 1.0                      # HandToolCatalog: Repeat of the grapple, for the preview take
+
+SPREAD, SPREAD_CLAW = 13.0, 15.0    # degrees, loading
+FIST, FIST_CLAW = -19.0, -16.0      # degrees, the hit
+CLIMB = 104.0                       # degrees the counterweight travels over the crest
+REEL = 0.132                        # metres the whirl stands in front of the hub at the hit
+RIG = []
+for _part, _axis, _idle, _load, _hit in (("Kardan_A", A_X, 30, 460, 640), ("Kardan_B", B_X, -30, -680, -900), ("Kardan_C", C_X, 60, 980, 1300)):
+    _axis = [round(c, 5) for c in _axis]
+    RIG += [{"part": _part, "kind": "spin", "by": "mark", "axis": _axis, "idle": _idle, "work": _load},
+            {"part": _part, "kind": "spin", "by": "shot", "axis": _axis, "idle": 0, "work": _hit}]
+for _i, _n in enumerate("ABC"):
+    RIG.append({"part": f"Perlen_{_n}", "kind": "glow", "by": "drive", "idle": 1.9, "work": 4.2, "pulse_idle": 0.5, "pulse_work": 0.0,
+                "hz_idle": 0.25, "hz_work": 0.25, "phase": round(_i / 3, 5)})
+RIG += [
+    {"part": "Masse", "kind": "scale", "by": "charge", "axis": [1, 1, 1], "idle": 0.62, "work": 1.0},
+    {"part": "Masse", "kind": "scale", "by": "mark", "axis": [1, 1, 1], "idle": 1.0, "work": 1.18},
+    {"part": "Masse", "kind": "glow", "by": "charge", "idle": 0.5, "work": 3.0, "pulse_idle": 0.0, "pulse_work": 0.5, "hz_idle": 0.5, "hz_work": 0.5},
+]
+for _i, _a in enumerate(LEAVES):
+    _t, _ph = tangent(_a), round(_i / 5, 5)
+    RIG += [{"part": f"Blatt_{_i + 1}", "kind": "swing", "by": "mark", "axis": _t, "idle": 0.0, "work": SPREAD, "pulse_idle": 1.3, "pulse_work": 0.4,
+             "hz_idle": 0.25, "hz_work": 5.0, "phase": _ph},
+            {"part": f"Blatt_{_i + 1}", "kind": "swing", "by": "shot", "axis": _t, "idle": 0.0, "work": FIST},
+            {"part": f"Kralle_{_i + 1}", "kind": "swing", "by": "mark", "axis": _t, "idle": 0.0, "work": SPREAD_CLAW, "pulse_idle": 2.2, "pulse_work": 0.0,
+             "hz_idle": 0.25, "hz_work": 0.25, "phase": round(_ph - 0.12, 5)},
+            {"part": f"Kralle_{_i + 1}", "kind": "swing", "by": "shot", "axis": _t, "idle": 0.0, "work": FIST_CLAW}]
+RIG += [
+    # over the crest from the player to the hub: a positive turn about +X (Unity) tips the top forward
+    {"part": "Gegengewicht", "kind": "swing", "by": "mark", "axis": [1, 0, 0], "idle": 0.0, "work": CLIMB, "pulse_idle": 1.5, "pulse_work": 0.0,
+     "hz_idle": 0.25, "hz_work": 0.25},
+    {"part": "Gegengewicht", "kind": "swing", "by": "shot", "axis": [1, 0, 0], "idle": 0.0, "work": CLIMB},
+    {"part": "Fangwirbel", "kind": "slide", "by": "shot", "axis": [0, 0, 1], "idle": 0.0, "work": REEL},
+    {"part": "Fangwirbel", "kind": "spin", "by": "shot", "axis": [0, 0, 1], "idle": 60, "work": 900},
+    {"part": "Fangwirbel", "kind": "scale", "by": "shot", "axis": [1, 1, 1], "idle": 0.0, "work": 1.0},
+    {"part": "Fangwirbel", "kind": "glow", "by": "shot", "idle": 2.0, "work": 4.0},
+]
+for _i in range(3):                 # light runs from the eye over the arches into the joints of the leaves
+    RIG.append({"part": f"Ader_{_i + 1}", "kind": "glow", "by": "mark", "idle": 1.6, "work": 3.0, "pulse_idle": 0.7, "pulse_work": 1.4,
+                "hz_idle": 0.25, "hz_work": 3.0, "phase": round(-0.2 * _i, 5)})
+
+IDLE_FRAMES, AIM_FRAMES, AFTER_FRAMES = 288, 20, 34     # 12 s idle: whole turns of all rings, three breaths
+STRIKE = 1 + IDLE_FRAMES + AIM_FRAMES
+AUDIT_GROUPS = (
+    {"name": "Laden und Schuss", "poses": tuple({"frame": f} for f in (1, 40, 80, 296, 300, 304, STRIKE, STRIKE + 1, STRIKE + 2, STRIKE + 3,
+                                                                       STRIKE + 5, STRIKE + 8, STRIKE + 12, STRIKE + 16, STRIKE + 20, STRIKE + 25))},
+)
+
 # review cameras (tag, yaw, pitch)
 VIEWS = (("1_vorne-schraeg", 142.0, 16.0), ("2_seite", 90.0, 2.0), ("3_hinten-oben", 24.0, 26.0))
-SHOTS = (("einsatz", dict(yaw=142, pitch=16, frame=198)),)
-_WAVE = {"kind": "glow", "by": "shot", "idle": 1.4, "work": 2.6, "pulse_idle": 0.35, "pulse_work": 1.3,
-         "hz_idle": 0.25, "hz_work": 1.4}
-RIG = [
-    {"part": "Feld", "kind": "spin", "by": "shot", "axis": [0, 0, 1], "idle": IDLE_SPIN, "work": WORK_SPIN},
-    {"part": "Feld", "kind": "scale", "by": "shot", "axis": [1, 1, 1], "idle": 1.0, "work": FIELD_SQUEEZE},
-    {"part": "Feld", "kind": "glow", "by": "shot", "idle": 1.8, "work": 3.6, "pulse_idle": 0.4, "pulse_work": 0.2,
-     "hz_idle": 0.25, "hz_work": 0.25},
-    {"part": "Welle", "kind": "slide", "by": "shot", "axis": [0, 0, 1], "idle": 0.0, "work": -WAVE_BACK},
-    {"part": "Welle", "kind": "scale", "by": "shot", "axis": [1, 1, 1], "idle": 1.0, "work": WAVE_SQUEEZE},
-    {"part": "Welle", "kind": "glow", "by": "shot", "idle": 1.8, "work": 4.0, "pulse_idle": 0.3, "pulse_work": 0.0,
-     "hz_idle": 0.25, "hz_work": 0.25},
-    dict(_WAVE, part="Strebenkristall_1", phase=0.0),
-    dict(_WAVE, part="Strebenkristall_2", phase=-0.12),
-    dict(_WAVE, part="Strebenkristall_3", phase=-0.24),
-    dict(_WAVE, part="Kern", phase=-0.36),
-    {"part": "Ringkristalle", "kind": "glow", "by": "charge", "idle": 0.7, "work": 2.4},
-]
+SHOTS = (("oben", dict(yaw=0, pitch=80, frame=1)), ("vorne", dict(yaw=180, pitch=4, frame=1)), ("hinten", dict(yaw=2, pitch=10, frame=1)),
+         ("laden", dict(yaw=40, pitch=22, frame=STRIKE - 1)), ("schuss", dict(yaw=142, pitch=16, frame=STRIKE + 3)),
+         ("schuss_hinten", dict(yaw=24, pitch=26, frame=STRIKE + 3)), ("einholen", dict(yaw=60, pitch=14, frame=STRIKE + 13)))
 
 
-# ------------------------------------------------------------------ geometry helpers (Unity space, shared with t09)
-class Detail:
-    """Segment counts per level of detail: seg(n) for full detail n, never below `low`."""
-    lod = 0
-    FACTOR = (1.0, 0.54, 0.26)
-
-    @classmethod
-    def seg(cls, n, low=3):
-        return max(low, int(round(n * cls.FACTOR[cls.lod])))
+# ------------------------------------------------------------------ cage: eye ring, four arches, hub
+def meridian(phi, side, r=R_CAGE):
+    """Point on the globe: phi from the front pole (rad) to the back, side = direction away from the axis."""
+    return C + Vector((0, 0, 1)) * (r * math.cos(phi)) + side * (r * math.sin(phi))
 
 
-seg = Detail.seg
+ARCHES = (Vector((0, 1, 0)), Vector((1, 0, 0)), Vector((-1, 0, 0)))
+OKULAR_Z, OKULAR_R = CZ - 0.1125, 0.0285
+PHI0, PHI1 = math.radians(33.0), math.radians(165.0)
 
 
-def frame_m(origin, x, y, z):
-    m = Matrix((Vector(x).normalized(), Vector(y).normalized(), Vector(z).normalized())).transposed().to_4x4()
-    m.translation = Vector(origin)
-    return m
+def cage(body, light):
+    for k, side in enumerate(ARCHES):
+        crest = k == 0
+
+        def path(t, side=side):
+            return meridian(lin(PHI0, PHI1, t), side)
+
+        def out(t):
+            return Vector(path(t)) - C
+        # the crest is a rail of even width for the counterweight, the side arches swell at the ring's bearings
+        half = (lambda t: 0.0092) if crest else (lambda t: 0.0072 + 0.0050 * hump(t, 1.6))
+        high = (lambda t: 0.0058) if crest else (lambda t: 0.0048 + 0.0012 * hump(t))
+        body.add(geo_limb(path, out, half, high, rows=pick(24, 11, 7), n=pick(12, 6, 4), e0=0.02, e1=0.02, box=2.5), None, "gg_bogen")
+        a, b = (0.06, 0.93) if crest else (0.05, 0.40)
+        spans = ((a, b),) if crest else ((a, b), (0.62, 0.95))
+        for u0, u1 in spans if Detail.lod < 2 else ():
+            def line(t, s, h):
+                u = lin(u0, u1, t)
+                o = out(u).normalized()
+                return path(u) + o * (high(u) + h) + o.cross(path(min(1.0, u + 0.01)) - path(max(0.0, u - 0.01))).normalized() * s
+            light.add(geo_inlay(line, lambda t: 0.0008 + 0.0016 * hump(t, 0.6), pick(16, 7, 4)), None, "glow_violet_mitte")
+    # lower arch: from the hub under the globe to the neck, it also guards the fingers
+    under = even([meridian(math.radians(a), Vector((0, -1, 0))) for a in (33, 50, 70, 90, 108)] +
+                 [Vector((0, 0.0230, 0.0830)), Vector((0, 0.0420, 0.0540)), Vector((0, 0.0640, 0.0300))])
+    body.add(geo_limb(lambda t: curve(under, t), lambda t: Vector(curve(under, t)) - C, lambda t: 0.0058 + 0.0030 * hump(t), lambda t: 0.0050,
+                      rows=pick(24, 11, 6), n=pick(12, 6, 4), e0=0.02, e1=0.02, box=2.4), None, "gg_bogen")
+    # bearings of the outer ring: a shell with a drop of light
+    for s in (-1, 1):
+        m = look_m(C + X * (s * R_CAGE), X * s, (0, 0, 1))
+        body.lathe(m, [(0.0, -0.0095), (0.0065, -0.0095), (0.0100, -0.0070), (0.0135, 0.0010), (0.0128, 0.0070), (0.0100, 0.0105), (0.0076, 0.0100),
+                       (0.0060, 0.0075), (0.0, 0.0070)], "gg_blatt_tief", n=pick(20, 20, 16))
+        light.add(geo_ball(0.0062, pick(14, 8, 5), pick(8, 4, 3), (1, 1, 0.8)), m @ Matrix.Translation((0, 0, 0.0080)), "glow_violet_hell")
+    # hub: the ring that carries the calyx, waisted between the joints
+    hub = Matrix.Translation((0, AY, HUB_Z)) @ Matrix.Rotation(math.pi / 2, 4, 'Z')
+    body.add(geo_band(HUB_R, lambda a: 0.0062 + 0.0018 * math.cos(5 * a), lambda a: 0.0068 + 0.0012 * math.cos(5 * a), pick(45, 25, 15), pick(10, 5, 4), 2.5), hub,
+             "gg_blatt_tief")
+    if Detail.lod < 1:
+        # electrodes: five thorns between the leaves bend from the hub to one point in front of the mass
+        for a in LEAVES:
+            th = math.radians(a + 36.0)
+            line = [(0.0, around(th, 0.0580, HUB_Z + 0.0020)), (0.5, around(th, 0.0400, HUB_Z + 0.0110)), (1.0, around(th, 0.0215, HUB_Z + 0.0270))]
+            body.add(geo_limb(lambda t: curve(line, t), lambda t: around(th, 1, 0) - around(th, 0, 0) + Vector((0, 0, 1)),
+                              lambda t: 0.0044 * (1 - t) ** 0.7 + 0.0008, lambda t: 0.0036 * (1 - t) ** 0.7 + 0.0007, rows=pick(8, 5, 3), n=pick(8, 4, 4),
+                              e0=0.04, e1=0.04), None, "gg_ring")
 
 
-def curve(table, x):
-    """Catmull-Rom style interpolation through (x, value) or (x, Vector) samples, x ascending, clamped ends."""
-    if x <= table[0][0]:
-        return table[0][1]
-    if x >= table[-1][0]:
-        return table[-1][1]
-    i = max(k for k in range(len(table) - 1) if table[k][0] <= x)
-
-    def slope(k):
-        a, b = max(0, k - 1), min(len(table) - 1, k + 1)
-        return (table[b][1] - table[a][1]) * (1.0 / (table[b][0] - table[a][0]))
-
-    h = table[i + 1][0] - table[i][0]
-    s = (x - table[i][0]) / h
-    return (table[i][1] * (2 * s ** 3 - 3 * s ** 2 + 1) + slope(i) * (h * (s ** 3 - 2 * s ** 2 + s)) +
-            table[i + 1][1] * (3 * s ** 2 - 2 * s ** 3) + slope(i + 1) * (h * (s ** 3 - s ** 2)))
-
-
-def spow(c, n):
-    """Superellipse component: n = 2 circle, larger = boxier."""
-    return math.copysign(abs(c) ** (2.0 / n), c)
+def okular(body, light):
+    """The eye towards the player: one looks through it at the mass."""
+    m = Matrix.Translation((0, AY, OKULAR_Z))
+    body.add(geo_band(OKULAR_R, lambda a: 0.0070, lambda a: 0.0078, pick(40, 20, 10), pick(10, 6, 4), 2.4), m, "gg_blatt_tief")
+    light.add(geo_torus(OKULAR_R - 0.0066, 0.0016, 0.0022, pick(40, 20, 10), pick(6, 4, 4)), m, "glow_violet_hell")
+    if Detail.lod < 1:
+        # shells lie round the rim like lashes
+        for i in range(pick(8, 4, 0)):
+            a = math.radians(22.5 + 45 * i * pick(1, 2, 1))
+            o = Vector((math.cos(a), math.sin(a), 0))
+            side = Vector((-o.y, o.x, 0))
+            base = Vector((0, AY, OKULAR_Z - 0.0062)) + o * OKULAR_R
+            body.add(geo_limb(lambda t: base + side * (0.0105 * (2 * t - 1)) + o * (0.0018 - 0.0022 * (2 * t - 1) ** 2), lambda t: Vector((0, 0, -1)),
+                              lambda t: 0.0006 + 0.0042 * hump(0.04 + 0.92 * t, 0.7), lambda t: 0.0030, lambda t: 0.0024, rows=pick(8, 5, 3), n=pick(8, 4, 4),
+                              e0=0.05, e1=0.05), None, "gg_blatt")
 
 
-def round_steps(count, e0, e1):
-    """Parameters 0..1, denser inside the rounded ends (e0, e1 = share of the length each end takes)."""
-    far = Detail.lod == 2
-    ends = 1 if far else max(2, count // 3)
-    mid = max(1, count - 2 * ends) if not far else 1 if count < 5 else 2 if count < 9 else 5
-    out = [e0 * (1 - math.cos(math.pi / 2 * i / ends)) for i in range(ends)]
-    out += [e0 + (1 - e0 - e1) * i / mid for i in range(mid)]
-    out += [1 - e1 * (1 - math.sin(math.pi / 2 * i / ends)) for i in range(ends + 1)]
-    return out
+# ------------------------------------------------------------------ gimbal
+def pin(part, axis, r0, r1, radius, color):
+    """Bearing pins on both ends of an axis, from the ring outwards."""
+    for s in (-1, 1):
+        part.lathe(look_m(C, axis * s, C_Z), [(0.0, r0), (radius * 1.2, r0), (radius * 1.2, r0 + 0.35 * (r1 - r0)), (radius, r0 + 0.6 * (r1 - r0)),
+                                              (radius, r1), (0.0, r1)], color, n=12)
 
 
-def end_round(t, e0, e1):
-    """Radius factor of the rounded ends: 0 at the tips, 1 in between."""
-    if t < e0:
-        return math.sqrt(max(0.0, 1 - (1 - t / e0) ** 2))
-    if t > 1 - e1:
-        return math.sqrt(max(0.0, 1 - (1 - (1 - t) / e1) ** 2))
-    return 1.0
-
-
-def geo_limb(path, up, half, high, low=None, rows=12, n=12, e0=0.12, e1=0.12, box=2.4, keel=0.0):
-    """Closed pebble-ended body along path(t), t in [0, 1]. up(t) is its outside direction, half(t) the half width
-    across, high(t) / low(t) the height above / below the path. `keel` pinches the outside into a soft ridge."""
-    low = low or high
-    verts, faces, rings = [], [], []
-    ts = round_steps(rows, e0, e1)
-    for i, t in enumerate(ts):
-        p = Vector(path(t))
-        if i in (0, len(ts) - 1):
-            verts.append(tuple(p))
-            rings.append([len(verts) - 1])
-            continue
-        d = (Vector(path(min(1.0, t + 0.004))) - Vector(path(max(0.0, t - 0.004)))).normalized()
-        o = Vector(up(t))
-        o = (o - d * o.dot(d)).normalized()
-        s = d.cross(o)
-        f = end_round(t, e0, e1)
-        ring = []
-        for k in range(n):
-            a = 2 * math.pi * k / n
-            c, q = spow(math.cos(a), box), spow(math.sin(a), box)
-            h = (high(t) if q > 0 else low(t)) * q
-            if q > 0 and keel:
-                h *= 1 - keel * abs(math.cos(a))
-            verts.append(tuple(p + s * (half(t) * f * c) + o * (h * f)))
-            ring.append(len(verts) - 1)
-        rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
-        if len(a) == 1:
-            faces += [(a[0], b[(k + 1) % n], b[k]) for k in range(n)]
-        elif len(b) == 1:
-            faces += [(a[k], a[(k + 1) % n], b[0]) for k in range(n)]
-        else:
-            faces += [(a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]) for k in range(n)]
-    return verts, faces
-
-
-def geo_petal(surf, width, thick, rows=10, n=12, e0=0.3, e1=0.3, box=2.6):
-    """Pillow-shaped plate lying on a surface: surf(t, s) -> (point, normal) with s the distance across, width(t) the
-    half width, thick(t) the thickness above the surface (a third of it sinks in). Rounded rim all round."""
-    verts, faces, rings = [], [], []
-    ts = round_steps(rows, e0, e1)
-    for i, t in enumerate(ts):
-        if i in (0, len(ts) - 1):
-            verts.append(tuple(surf(t, 0.0)[0]))
-            rings.append([len(verts) - 1])
-            continue
-        f = end_round(t, e0, e1)
-        ring = []
-        for k in range(n):
-            a = 2 * math.pi * k / n
-            p, o = surf(t, width(t) * f * spow(math.cos(a), box))
-            q = spow(math.sin(a), 2.0)
-            verts.append(tuple(Vector(p) + Vector(o) * (thick(t) * (q if q > 0 else q * 0.35) * min(1.0, f * 1.3))))
-            ring.append(len(verts) - 1)
-        rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
-        if len(a) == 1:
-            faces += [(a[0], b[(k + 1) % n], b[k]) for k in range(n)]
-        elif len(b) == 1:
-            faces += [(a[k], a[(k + 1) % n], b[0]) for k in range(n)]
-        else:
-            faces += [(a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]) for k in range(n)]
-    return verts, faces
-
-
-def geo_shard(front, back, radius, n=6, flat=1.0, waist=0.22, twist=0.0):
-    """Cut crystal along local Z: a long point at +front, a shorter one at -back, a prism girdle of `waist` times the
-    length in between. `flat` squeezes local Y."""
-    span = front + back
-    verts, faces = [(0, 0, front), (0, 0, -back)], []
-    for z, r, turn in ((waist * span / 2, radius * 0.94, twist), (-waist * span / 2, radius, 0.0)):
-        for k in range(n):
-            a = 2 * math.pi * (k + 0.5) / n + turn
-            verts.append((r * math.cos(a), r * math.sin(a) * flat, z))
-    for k in range(n):
-        k1 = (k + 1) % n
-        a, b, c, d = 2 + k, 2 + k1, 2 + n + k, 2 + n + k1
-        faces += [(0, a, b), (a, c, d, b), (1, d, c)]
-    return verts, faces
-
-
-def geo_torus(r0, rx, rz, n=40, m=8, box=2.0):
-    prof = [(r0 + rx * spow(math.cos(2 * math.pi * k / m), box), rz * spow(math.sin(2 * math.pi * k / m), box))
-            for k in range(m)]
-    return K.geo_lathe_z(prof, n, closed=True)
-
-
-def geo_ball(radius, n=20, m=10):
-    prof = [(radius * math.sin(math.pi * k / m), -radius * math.cos(math.pi * k / m)) for k in range(m + 1)]
-    prof[0], prof[-1] = (0.0, -radius), (0.0, radius)
-    return K.geo_lathe_z(prof, n)
-
-
-def lin(a, b, t):
-    return a + (b - a) * t
-
-
-# ------------------------------------------------------------------ pod: a seed of overlapping pearl scales
-POD = [(-0.036, 0.0100), (-0.020, 0.0290), (0.005, 0.0430), (0.040, 0.0540), (0.080, 0.0590), (0.120, 0.0550),
-       (0.155, 0.0460), (0.190, 0.0400)]
-
-
-def pod_r(z):
-    return curve(POD, z)
-
-
-def pod_surf(z, phi, lift=0.0):
-    r = pod_r(z) + lift
-    n = Vector((math.cos(phi), math.sin(phi), 0.0))
-    slope = (pod_r(z + 0.002) - pod_r(z - 0.002)) / 0.004
-    return Vector((0, AY, z)) + n * r, (n - Vector((0, 0, slope))).normalized()
-
-
-def scale_row(part, color, phis, z0, z1, half, flare, thick, shape=0.0):
-    """One whorl of scales: rooted under the previous whorl at z0, the free front end at z1 lifts off by `flare`."""
-    for phi in phis:
-        def surf(t, s, phi=phi):
-            z = lin(z0, z1, t)
-            lift = 0.0015 + flare * t ** 2.2
-            return pod_surf(z, phi + s / (pod_r(z) + lift), lift)
-
-        def width(t):
-            return half * (0.80 + 0.35 * math.sin(math.pi * min(1.0, t * 1.05))) * (1 - shape * t ** 3)
-        part.add(geo_petal(surf, width, lambda t: thick * (1 - 0.25 * t), seg(13, 5), seg(16, 5), 0.35, 0.5), None,
-                 color)
-
-
-def pod(body, kern):
-    m = Matrix.Translation((0, AY, 0))
-    prof = [(0.0, -0.037)] + [(pod_r(z), z) for z in (-0.035, -0.029, -0.020, -0.008, 0.010, 0.035, 0.060, 0.085,
-                                                       0.110, 0.135, 0.160, 0.180)]
-    if Detail.lod == 2:
-        prof = [(0.0, -0.037), (0.027, -0.022), (0.052, 0.035), (0.059, 0.085), (0.046, 0.155), (0.040, 0.180)]
-    body.lathe(m, prof + [(0.0, 0.180)], "gg_schale", n=32)
-    quarter = [math.radians(a) for a in (45, 135, 225, 315)]
-    cross = [math.radians(a) for a in (90, 0, 180, 270)]
-    # the front whorl continues into the talons, the middle one covers the gaps, the tail whorl closes the seed
-    scale_row(body, "gg_perl", quarter, 0.075, 0.186, 0.0330, 0.0150, 0.0085, 0.35)
-    scale_row(body, "gg_perl_tief", cross[:3], 0.020, 0.138, 0.0310, 0.0110, 0.0080, 0.30)
-    scale_row(body, "gg_perl", quarter[:2], -0.034, 0.078, 0.0330, 0.0120, 0.0085, 0.25)
-    # palm: a dish that looks at the field, with the lens the hoop runs into
-    body.lathe(m, [(0.030, 0.166), (0.046, 0.170), (0.0545, 0.184), (0.0560, 0.197), (0.0520, 0.202), (0.0470, 0.198),
-                   (0.0400, 0.188), (0.024, 0.182), (0.0, 0.181)], "gg_perl", n=36)
-    body.lathe(m, [(0.0, 0.1835), (0.024, 0.1845), (0.0390, 0.1900), (0.0430, 0.1960), (0.0440, 0.1920),
-                   (0.030, 0.178), (0.0, 0.176)], "gg_nacht", n=32)
-    kern.lathe(m, [(0.0, 0.2080), (0.0110, 0.2060), (0.0200, 0.1990), (0.0240, 0.1890), (0.0220, 0.1820),
-                   (0.0, 0.1800)], "glow_violet_hell", n=24)
-    # tail light towards the player: a crystal in a pearl calyx
-    tail = frame_m((0, AY, -0.0330), (1, 0, 0), (0, -1, 0), (0, 0, -1))
-    body.add(geo_torus(0.0150, 0.0062, 0.0075, seg(24, 8), seg(8, 4)), tail, "gg_perl_tief")
-    kern.add(geo_shard(0.0125, 0.0100, 0.0125, 6), tail, "glow_violet_hell")
+def ring(part, beads, fx, fy, R, rad, axi, bead, at, size):
+    """One ring in the plane fx-fy: broad at its bearings, slim where the beads sit; every bead of light is held by two collars."""
+    m = frame_m(C, fx, fy, fx.cross(fy))
+    part.add(geo_band(R, lambda a: rad, lambda a: axi * (0.70 + 0.30 * math.cos(4 * a)), pick(size, 24, 14), pick(10, 6, 4), 2.6),
+             m, "gg_ring")
     if Detail.lod < 2:
-        # light seams that shine out from under the free edges of the whorls
-        for phi in quarter:
-            for z, half in ((0.147, 0.30),):
-                ring_seam(kern, phi + math.pi / 4, z, half)
-        for phi in cross[:1]:
-            ring_seam(kern, phi, 0.146, 0.46)
+        # a dark band on the outer face gives the turning ring something to read
+        for q in range(pick(4, 2, 0)):
+            a0 = math.pi / 2 * q
+
+            def band(t, s, h):
+                w = a0 + lin(-0.44, 0.44, t)
+                return Vector(((R + rad + h) * math.cos(w), (R + rad + h) * math.sin(w), s))
+            part.add(geo_inlay(band, lambda t: axi * (0.12 + 0.40 * hump(t, 0.8)), pick(12, 5, 3), 0.0010, 0.0016), m, "gg_bogen")
+    for s in at:
+        p = Vector((R * math.cos(s), R * math.sin(s), 0))
+        t = Vector((-math.sin(s), math.cos(s), 0))
+        beads.add(geo_ball(bead, pick(14, 8, 5), pick(9, 5, 3)), m @ look_m(p, t, (0, 0, 1)), "glow_violet_hell")
+        if Detail.lod < 1:
+            for d in (-1, 1):
+                part.add(geo_torus(bead * 0.66, 0.0018, 0.0020, 16, 6), m @ look_m(p + t * (d * bead * 0.80), t, (0, 0, 1)), "gg_bogen")
 
 
-def ring_seam(kern, phi, z, half):
-    def path(t):
-        return pod_surf(z - 0.010 * math.cos((t - 0.5) * math.pi), phi + half * (2 * t - 1), 0.0010)[0]
-
-    kern.add(geo_limb(path, lambda t: pod_surf(z, phi + half * (2 * t - 1))[1], lambda t: 0.0032, lambda t: 0.0030,
-                      rows=seg(10, 5), n=6, e0=0.4, e1=0.4), None, "glow_violet_mitte")
-
-
-# ------------------------------------------------------------------ talons: three floating segments, crystal joints
-TALON = [(0.00, Vector((0.054, 0.168))), (0.16, Vector((0.100, 0.208))), (0.34, Vector((0.152, 0.266))),
-         (0.52, Vector((0.182, 0.336))), (0.68, Vector((0.186, 0.398))), (0.84, Vector((0.168, 0.454))),
-         (1.00, Vector((0.112, 0.500)))]
-TALON_ANGLES = (45.0, 135.0, 225.0, 315.0)
-SEGMENTS = ((0.095, 0.348), (0.420, 0.655), (0.725, 1.000))
-JOINTS = (0.690, 0.384, 0.070)       # Strebenkristall_1 (at the tip segment) .. _3 (at the pod)
-
-
-def talon_pt(u, theta):
-    p = curve(TALON, u)
-    return Vector((p.x * math.cos(theta), AY + p.x * math.sin(theta), p.y))
-
-
-def talon_out(u, theta):
-    a, b = curve(TALON, max(0.0, u - 0.01)), curve(TALON, min(1.0, u + 0.01))
-    d = (b - a).normalized()
-    # rotate the tangent (r, z) by 90 degrees: away from the field axis
-    return Vector((d.y * math.cos(theta), d.y * math.sin(theta), -d.x))
-
-
-def talon(body, crystals, theta):
-    for i, (u0, u1) in enumerate(SEGMENTS):
-        tip = i == 2
-
-        def path(t, a=u0, b=u1):
-            return talon_pt(lin(a, b, t), theta)
-
-        def out(t, a=u0, b=u1):
-            return talon_out(lin(a, b, t), theta)
-
-        # plates like armour: broad and high at the pod side, drawn out to a point that reaches over the next joint
-        size = (1.12, 1.0, 0.92)[i]
-        point = 0.0012 if tip else 0.0052
-
-        def half(t):
-            return size * 0.0245 * (1 - t) ** (0.80 if tip else 0.50) * (0.80 + 0.45 * t) + point
-
-        def high(t):
-            return size * 0.0165 * (1 - t) ** 0.55 * (0.72 + 0.55 * t) + point * 0.8
-        ends = (0.22, 0.02 if tip else 0.05)
-        # pearl shell outside, the darker flesh of the claw peeks out on the inside
-        body.add(geo_limb(path, out, half, high, lambda t, h=high: h(t) * 0.42, seg(15, 6), seg(16, 6), ends[0],
-                          ends[1], 2.1, 0.42), None, "gg_perl")
-        if Detail.lod < 2:
-            body.add(geo_limb(lambda t: path(0.05 + 0.88 * t) - out(0.05 + 0.88 * t).normalized() * 0.0035, out,
-                              lambda t: half(0.05 + 0.88 * t) * 0.72, lambda t: 0.002,
-                              lambda t: high(0.05 + 0.88 * t) * 0.80, seg(10, 4), seg(10, 4), 0.2,
-                              0.2 if not tip else 0.03, 2.0), None, "gg_schale")
-            # light vein in the ridge of the shell, part of the joint in front of it so the pulse runs through
-            def ridge(t, p=path, o=out, h=high):
-                s = lin(0.22, 0.80, t)
-                return p(s) + o(s).normalized() * (h(s) * 0.99)
-            crystals[2 - i].add(geo_limb(ridge, out, lambda t: 0.0006 + 0.0034 * math.sin(math.pi * t), lambda t: 0.0016,
-                                         rows=seg(10, 5), n=6, e0=0.3, e1=0.3), None, "glow_violet_mitte")
-    for k, u in enumerate(JOINTS):
-        d = (talon_pt(u + 0.01, theta) - talon_pt(u - 0.01, theta)).normalized()
-        o = talon_out(u, theta)
-        length, r = ((0.054, 0.0125), (0.058, 0.0145), (0.046, 0.0150))[k]
-        crystals[k].add(geo_shard(length * 0.55, length * 0.55, r, 6 if Detail.lod < 2 else 4, 0.86, 0.16), frame_m(
-            talon_pt(u, theta), d.cross(o) * -1, o, d), "glow_violet_hell")
-
-
-# ------------------------------------------------------------------ hovering crescents with the ring crystals
-def crescent(body, gems, theta):
-    span = math.radians(27.0)
-    r0 = 0.1520
-
-    def path(t):
-        a = theta + span * (2 * t - 1)
-        r = r0 + 0.004 * (2 * t - 1) ** 2
-        return Vector((r * math.cos(a), AY + r * math.sin(a), RING_Z - 0.010 * (2 * t - 1) ** 2))
-
-    def out(t):
-        a = theta + span * (2 * t - 1)
-        return Vector((math.cos(a), math.sin(a), 0))
-
-    def swell(t):
-        return max(0.0, math.sin(math.pi * t)) ** 0.75
-
-    body.add(geo_limb(path, out, lambda t: 0.0022 + 0.0165 * swell(t), lambda t: 0.0018 + 0.0072 * swell(t),
-                      lambda t: 0.0014 + 0.0050 * swell(t), seg(18, 7), seg(14, 6), 0.06, 0.06, 2.2, 0.2), None,
-             "gg_perl")
-    n = out(0.5)
-    base = RC + n * r0
-    side = Vector((-n.y, n.x, 0))
+def gimbal(t, body):
+    a = t.part("Kardan_A", tuple(C))
+    pa = t.part("Perlen_A", tuple(C), parent=a)
+    b = t.part("Kardan_B", tuple(C), parent=a)
+    pb = t.part("Perlen_B", tuple(C), parent=b)
+    c = t.part("Kardan_C", tuple(C), parent=b)
+    pc = t.part("Perlen_C", tuple(C), parent=c)
+    masse = t.part("Masse", tuple(C))
+    q = math.pi / 4
+    ring(a, pa, A_X, A_Y, R_A, 0.0027, 0.0112, 0.0086, (q, q + math.pi), 60)
+    pin(a, A_X, R_A, R_CAGE - 0.0060, 0.0036, "gg_bogen")
+    ring(b, pb, B_X, B_Y, R_B, 0.0025, 0.0098, 0.0076, (-q, math.pi - q), 54)
+    pin(b, B_X, R_B, R_A - 0.0020, 0.0030, "gg_bogen")
+    ring(c, pc, C_X, C_Y, R_C, 0.0023, 0.0084, 0.0066, (q, q + math.pi), 48)
+    pin(c, C_X, R_C, R_B - 0.0018, 0.0028, "gg_bogen")
     if Detail.lod < 2:
-        collar = frame_m(base + n * 0.0062, side, (0, 0, 1), n) @ Matrix.Diagonal((1.0, 1.0, 1.0, 1.0))
-        body.add(geo_torus(0.0125, 0.0036, 0.0042, seg(20, 8), seg(8, 4)), collar, "gg_perl_tief")
-    gems.add(geo_shard(0.0300, 0.0260, 0.0115, 6, 1.0, 0.20), frame_m(base, side, (0, 0, 1), n), "glow_violet_hell")
+        # two thorns of the inner ring point at the mass, that is where it takes hold of it
+        for s in (-1, 1):
+            c.lathe(look_m(C + C_Y * (s * R_C), C_Y * -s, C_Z), [(0.0, 0.0), (0.0040, 0.0), (0.0034, 0.0060), (0.0016, 0.0130), (0.0006, 0.0170), (0.0, 0.0174)],
+                    "gg_bogen", n=12)
+    masse.add(geo_ball(0.0270, pick(26, 14, 7), pick(14, 8, 4)), Matrix.Translation(C), "glow_violet_hell")
+    if Detail.lod < 2:
+        # currents on its skin: three deep bands wind round the bead
+        for k in range(3):
+            def swirl(v, s, h, k=k):
+                def on(v):
+                    z = lin(-0.86, 0.86, v)
+                    w, q = 2 * math.pi * (k / 3 + 0.62 * v), math.sqrt(1 - z * z)
+                    return Vector((q * math.cos(w), z, q * math.sin(w)))
+                n = on(v)
+                return C + (n * 0.0270 + n.cross(on(v + 0.01) - on(v - 0.01)).normalized() * s).normalized() * (0.0270 + h)
+            masse.add(geo_inlay(swirl, lambda v: 0.0010 + 0.0042 * hump(v, 0.8), pick(18, 8, 5), pick(0.0011, 0.0020, 0.0020), pick(0.0016, 0.0026, 0.0026)), None, "glow_violet_tief")
 
 
-# ------------------------------------------------------------------ the gravity field
-def field(feld, welle):
-    core = Matrix.Translation(RC)
-    feld.add(geo_ball(0.0330, seg(24, 8), seg(12, 5)), core, "glow_violet_hell")
-    arms = 5
-    for k in range(arms):
-        a0 = 2 * math.pi * k / arms
-        reach = (0.108, 0.092, 0.104, 0.088, 0.098)[k]
+# ------------------------------------------------------------------ calyx
+def leaf(blatt, joints, theta):
+    out3 = around(theta, 1, 0) - around(theta, 0, 0)
 
-        def path(t, a0=a0, reach=reach):
-            r = lin(0.0300, reach, t)
-            a = a0 + 2.35 * t ** 0.8
-            return RC + Vector((r * math.cos(a), r * math.sin(a), 0.020 * (t - 0.35) * t))
+    def at(v, s=0.0, lift=0.0):
+        """Place on the leaf: v along it, s metres to the side, lift outwards."""
+        p, d = curve(LEAF, v), curve(LEAF, min(1.0, v + 0.01)) - curve(LEAF, max(0.0, v - 0.01))
+        d = d.normalized()
+        n = Vector((d.y, -d.x))
+        q = p + n * (lift - 8.0 * s * s)
+        return around(theta, q.x, q.y, s), n
 
-        feld.add(geo_limb(path, lambda t: Vector((0, 0, 1)), lambda t: 0.0105 * (1 - t) ** 0.7 + 0.0008,
-                          lambda t: 0.0042 * (1 - t) ** 0.5 + 0.0006, rows=seg(22, 8), n=seg(8, 4), e0=0.05, e1=0.03,
-                          box=2.0), None, "glow_violet_mitte" if k % 2 == 0 else "glow_violet_tief")
-    # caught shards drifting between the arms
-    for ang, r, z, size in ((20, 0.074, 0.022, 0.0085), (118, 0.088, -0.018, 0.0070), (196, 0.066, 0.026, 0.0065),
-                            (265, 0.084, 0.012, 0.0090), (322, 0.070, -0.026, 0.0070)):
-        a = math.radians(ang)
-        pos = RC + Vector((r * math.cos(a), r * math.sin(a), z))
-        axis = Vector((math.cos(a * 3 + 1), math.sin(a * 2), 0.7))
-        feld.add(geo_shard(size * 1.3, size * 0.9, size * 0.62, 5, 0.9, 0.25), K.axis_frame(pos, axis), "glow_violet_hell")
-    # the hoop swells between the crescents and thins out below the talons
-    n, m = seg(64, 16), seg(8, 4)
-    verts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        r = 0.0024 + 0.0028 * abs(math.cos(2 * a)) ** 1.5
-        for k in range(m):
-            b = 2 * math.pi * k / m
-            q = WAVE_R + r * math.cos(b)
-            verts.append((q * math.cos(a), q * math.sin(a), r * math.sin(b)))
-    faces = [(i * m + k, (i + 1) % n * m + k, (i + 1) % n * m + (k + 1) % m, i * m + (k + 1) % m)
-             for i in range(n) for k in range(m)]
-    welle.add((verts, faces), Matrix.Translation((0, AY, WAVE_Z)), "glow_violet_mitte")
+    def wide(v):
+        return 0.0090 + 0.0385 * math.sin(math.pi * min(1.0, 0.05 + 0.82 * v)) ** 1.1
+
+    def out(v):
+        n = at(v)[1]
+        return out3 * n.x + Vector((0, 0, n.y))
+
+    flutes = 0.0 if Detail.lod == 2 else 0.0016
+
+    def skin(u, v):
+        x = 2 * u - 1
+        s = x * wide(v)
+        v2 = v + lin(0.045, 0.085, v) * (1 - 2 * v) * abs(x) ** 2.2                # rounded shoulders at both ends
+        return at(v2, s, flutes * math.cos(5 * math.pi * x) * hump(v, 0.6) * (0.35 + 0.65 * abs(x)))[0]
+    blatt.add(geo_shell(skin, pick(18, 6, 2), pick(12, 5, 4), lambda u, v: 0.0036 + 0.0012 * hump(v)), None, "gg_blatt")
+    # rib on the back, light in its ridge
+    if Detail.lod < 2:
+        blatt.add(geo_limb(lambda v: at(lin(0.03, 0.965, v), 0, 0.0033)[0], lambda v: out(lin(0.03, 0.965, v)), lambda v: 0.0064 - 0.0020 * v, lambda v: 0.0064 - 0.0018 * v,
+                       lambda v: 0.0030, rows=pick(14, 7, 4), n=pick(10, 5, 3), e0=0.05, e1=0.05, keel=0.35), None, "gg_bogen")
+    if Detail.lod < 2:
+        if Detail.lod < 1:
+            blatt.add(geo_inlay(lambda t, s, h: at(lin(0.10, 0.90, t), s, 0.0097 - 0.0018 * lin(0.10, 0.90, t) + h)[0], lambda v: 0.0007 + 0.0011 * hump(v, 0.6),
+                            pick(10, 6, 4), 0.0008, 0.0026), None, "glow_violet_mitte")
+        # inner side: a dark tongue towards the mass, the face the rock sees
+        blatt.add(geo_inlay(lambda t, s, h: at(lin(0.12, 0.90, t), s, -0.0022 - flutes - h)[0], lambda v: 0.0020 + 0.0095 * hump(v ** 0.8, 0.8), pick(11, 6, 4),
+                            0.0012, 0.0014), None, "gg_blatt_tief")
+    # joints: a drop of light at the hub (fixed) and one that carries the claw
+    d = Vector((LEAF[1][1].x - P0[0], LEAF[1][1].y - P0[1])).normalized()
+    axis = out3 * d.x + Vector((0, 0, d.y))
+    joints.add(geo_ball(pick(0.0062, 0.0072, 0.0068), pick(14, 7, 4), pick(8, 4, 3)), look_m(around(theta, *P0), axis), "glow_violet_hell")
+    blatt.add(geo_ball(0.0058, pick(14, 7, 4), pick(8, 4, 3)), look_m(around(theta, *P1), axis), "glow_violet_hell")
+
+
+def claw(kralle, theta):
+    out3 = around(theta, 1, 0) - around(theta, 0, 0)
+
+    def at(v, lift=0.0):
+        p, d = curve(CLAW, v), (curve(CLAW, min(1.0, v + 0.01)) - curve(CLAW, max(0.0, v - 0.01))).normalized()
+        n = Vector((d.y, -d.x))
+        q = p + n * lift
+        return around(theta, q.x, q.y), out3 * n.x + Vector((0, 0, n.y))
+
+    def half(v):
+        return 0.0012 + 0.0158 * (1 - v) ** 0.85
+
+    def high(v):
+        return 0.0010 + 0.0086 * (1 - v) ** 0.8
+    kralle.add(geo_limb(lambda v: at(v)[0], lambda v: at(v)[1], half, high, lambda v: high(v) * 0.62, rows=pick(14, 6, 4), n=pick(12, 6, 4), e0=0.10, e1=0.012,
+                        box=2.1, keel=0.45), None, "gg_blatt")
+    if Detail.lod < 1:
+        # cutting edge of light on the inside
+        kralle.add(geo_inlay(lambda t, s, h: at(lin(0.12, 0.86, t), -high(lin(0.12, 0.86, t)) * 0.62 - h)[0] + Vector(tangent(math.degrees(theta))) * s,
+                             lambda v: half(lin(0.12, 0.86, v)) * 0.26, pick(9, 5, 4), 0.0009, 0.0015), None, "glow_violet_mitte")
+
+
+# ------------------------------------------------------------------ what travels: counterweight and whirl
+WEIGHT_PHI = math.radians(156.0)
+
+
+def counterweight(part):
+    """A bead that rides the crest: dark halves round a belt of light, two feet reach round the rail."""
+    n = (meridian(WEIGHT_PHI, ARCHES[0]) - C).normalized()
+    t = Vector((0, n.z, -n.y))                      # along the rail
+    m = frame_m(C + n * (R_CAGE + 0.0166), X, n, t)
+    part.add(geo_ball(1.0, pick(20, 10, 6), pick(12, 6, 4), (0.0115, 0.0085, 0.0150)), m, "gg_blatt_tief")
+    part.add(geo_inlay(lambda v, s, h: m @ Vector(((0.0115 + h) * math.cos(math.pi * v), (0.0085 + h) * math.sin(math.pi * v), s)), lambda v: 0.0026,
+                       pick(14, 8, 5), 0.0011, 0.0022), None, "glow_violet_hell")
+    if Detail.lod < 2:
+        for s in (-1, 1):
+            foot = [(0.0, Vector((s * 0.0085, -0.0020, 0))), (0.45, Vector((s * 0.0130, -0.0085, 0))), (1.0, Vector((s * 0.0128, -0.0170, 0)))]
+            part.add(geo_limb(lambda v: m @ curve(foot, v), lambda v: X * s, lambda v: 0.0052 * (1 - 0.55 * v), lambda v: 0.0018, rows=pick(8, 4, 3), n=pick(8, 4, 4),
+                              e0=0.06, e1=0.12), None, "gg_blatt_tief")
+
+
+WHIRL = Vector((0, AY, 0.3180))
+
+
+def whirl(part):
+    """The plug in small: arms of light wind round a globe with a hard bright core."""
+    part.add(geo_shard(0.0315, 0.0315, 0.0125, 6, 1.0, 0.16, 0.4), Matrix.Translation(WHIRL), "glow_violet_hell")
+    for k in range(pick(5, 5, 3)):
+        def path(v, k=k):
+            h = lin(-0.997, 0.997, v)
+            w = 2 * math.pi * (k / pick(5, 5, 3) + 0.55 * v)
+            r = math.sqrt(1 - h * h) * 0.0300
+            return WHIRL + Vector((r * math.cos(w), r * math.sin(w), 0.0320 * h))
+        part.add(geo_limb(path, lambda v: path(v) - WHIRL, lambda v: 0.0005 + 0.0048 * hump(v, 0.8), lambda v: 0.0005 + 0.0016 * hump(v), rows=pick(16, 6, 4),
+                          n=pick(6, 4, 3), e0=0.02, e1=0.02), None, "glow_violet_mitte" if k % 2 else "glow_violet_hell")
 
 
 # ------------------------------------------------------------------ grip
-HANDLE = [(0.0, Vector((0, 0.0600, 0.0170))), (0.35, Vector((0, 0.0140, 0.0030))), (0.70, Vector((0, -0.0420, -0.0070))),
-        (1.0, Vector((0, -0.0900, -0.0170)))]
+HANDLE = even([(0, 0.0960, 0.0385), (0, 0.0740, 0.0300), (0, 0.0480, 0.0165), (0, 0.0120, 0.0040), (0, -0.0350, -0.0075), (0, -0.0800, -0.0215)])
 
 
-def grip(body, kern):
+def grip(body, light):
     def path(t):
         return curve(HANDLE, t)
 
     def back(t):
-        return Vector((0, 0.12, -1))
+        return Vector((0, 0.24, -1)).normalized()
 
-    def wave(t):               # soft finger swells
-        return 1 + 0.035 * math.cos(2 * math.pi * 4 * (t - 0.10))
+    def swell(t):                   # slim neck, full in the hand
+        return 0.50 + 0.50 * min(1.0, max(0.0, (t - 0.05) / 0.32)) ** 0.8 + 0.05 * math.sin(math.pi * t)
 
-    def swell(t):
-        return 1.0 + 0.10 * math.sin(math.pi * t) + 0.10 * max(0.0, 0.25 - t) * 4
-
-    body.add(geo_limb(path, back, lambda t: 0.0245 * swell(t), lambda t: 0.0250 * swell(t),
-                      lambda t: 0.0265 * swell(t) * wave(t), seg(30, 8), seg(20, 8), 0.05, 0.12, 2.3), None, "gg_nacht")
-    # pearl scales run down the back of the grip like a spine
-    for i, (t0, t1) in enumerate(((0.10, 0.44), (0.36, 0.69), (0.61, 0.97))):
-        def surf(t, s, a=t0, b=t1, i=i):
-            u = lin(a, b, t)
-            c = path(u)
-            w = 0.0245 * swell(u) + 0.0012
-            d = 0.0250 * swell(u) + 0.0012 + 0.0040 * t ** 2
-            ang = s / d
-            n = Vector((math.sin(ang), 0.12 * math.cos(ang), -math.cos(ang)))
-            return c + Vector((math.sin(ang) * w, 0, -math.cos(ang) * d)), n.normalized()
-        body.add(geo_petal(surf, lambda t: 0.0200 * (1 - 0.35 * t), lambda t: 0.0050, seg(10, 5), seg(12, 6), 0.4, 0.5),
-                 None, "gg_perl" if i != 1 else "gg_perl_tief")
-    # butt: a pearl cup holding a crystal
-    end = path(0.97)
-    d = (path(1.0) - path(0.94)).normalized()
-    cup = frame_m(end, (1, 0, 0), d.cross(Vector((1, 0, 0))), d) @ Matrix.Diagonal((1.0, 1.08, 1.0, 1.0))
-    body.lathe(cup, [(0.0, -0.010), (0.0225, -0.012), (0.0285, -0.006), (0.0290, 0.001), (0.0245, 0.0085),
-                     (0.0150, 0.0115), (0.0, 0.0115)], "gg_perl", n=24)
-    kern.add(geo_shard(0.0110, 0.010, 0.0105, 6), frame_m(end + d * 0.0110, (1, 0, 0), d.cross(Vector((1, 0, 0))), d),
-             "glow_violet_mitte")
-    # guard: a free fang from the belly of the pod, its point hovers in front of the grip
-    fang = [(0.0, Vector((0, 0.0250, 0.1080))), (0.35, Vector((0, -0.0080, 0.1010))), (0.7, Vector((0, -0.0420, 0.0820))),
-            (1.0, Vector((0, -0.0680, 0.0520)))]
-    body.add(geo_limb(lambda t: curve(fang, t), lambda t: Vector((0, -0.4, 1)),
-                      lambda t: 0.0130 * (1 - t) ** 0.7 + 0.0030, lambda t: 0.0085 * (1 - t) ** 0.6 + 0.0025,
-                      rows=seg(16, 6), n=seg(12, 6), e0=0.05, e1=0.08), None, "gg_perl")
+    def fingers(t):
+        return 1 + 0.045 * math.cos(2 * math.pi * 4 * (t - 0.13)) * min(1.0, max(0.0, (t - 0.3) * 6))
+    body.add(geo_limb(path, back, lambda t: 0.0205 * swell(t), lambda t: 0.0215 * swell(t), lambda t: 0.0235 * swell(t) * fingers(t), rows=pick(28, 10, 6),
+                      n=pick(18, 8, 6), e0=0.03, e1=0.08, box=2.3), None, "gg_nacht")
+    # vertebrae of shell run down the back of the hand line, each hovers a hair above the grip
+    for i, (t0, t1) in enumerate(((0.10, 0.30), (0.32, 0.50), (0.52, 0.71), (0.73, 0.93))[:pick(4, 4, 2)]):
+        def plate(u, v, a=t0, b=t1):
+            x = 2 * u - 1
+            t = lin(a, b, v + 0.10 * (1 - 2 * v) * x * x)
+            w = x * 0.95 * (0.78 + 0.22 * hump(v))
+            r = swell(t)
+            lift = 0.0034 + 0.0014 * v
+            return path(t) + X * (math.sin(w) * (0.0205 * r + lift)) + back(t) * (math.cos(w) * (0.0215 * r + lift))
+        body.add(geo_shell(plate, pick(10, 4, 2), pick(6, 3, 2), 0.0032), None, "gg_blatt" if i % 2 == 0 else "gg_blatt_tief")
+    # butt: the idea in small, a bead caught in a ring
+    end = path(1.0)
+    d = (path(1.0) - path(0.96)).normalized()
+    ring_c = end + d * 0.0125
+    m = frame_m(ring_c, d, X.cross(d) * -1, X)
+    body.add(geo_band(0.0145, lambda a: 0.0042, lambda a: 0.0062 + 0.0010 * math.cos(a), pick(24, 12, 7), pick(8, 5, 3), 2.4), m, "gg_blatt_tief")
+    light.add(geo_ball(0.0078, pick(14, 7, 5), pick(8, 4, 3)), m, "glow_violet_hell")
 
 
 # ------------------------------------------------------------------ build / animate
 def shape(t):
     Detail.lod = t.lod
     body = t.part("Gehaeuse")
-    ring_gems = t.part("Ringkristalle", tuple(RC))
-    feld = t.part("Feld", tuple(RC))
-    welle = t.part("Welle", (0.0, AY, WAVE_Z))
-    crystals = [t.part("Strebenkristall_%d" % (i + 1), (0.0, AY, z)) for i, z in enumerate((0.37, 0.30, 0.20))]
-    kern = t.part("Kern", (0.0, AY, 0.10))
-    pod(body, kern)
-    for a in TALON_ANGLES:
-        talon(body, crystals, math.radians(a))
-    for a in (0.0, 90.0, 180.0, 270.0):
-        crescent(body, ring_gems, math.radians(a))
-    field(feld, welle)
-    grip(body, kern)
+    ader = [t.part(f"Ader_{i + 1}", p) for i, p in enumerate(((0, AY, OKULAR_Z), tuple(C), (0, AY, HUB_Z)))]
+    cage(body, ader[1])
+    okular(body, ader[0])
+    grip(body, ader[0])
+    gimbal(t, body)
+    for i, a in enumerate(LEAVES):
+        th = math.radians(a)
+        blatt = t.part(f"Blatt_{i + 1}", PIVOTS[f"Blatt_{i + 1}"])
+        kralle = t.part(f"Kralle_{i + 1}", PIVOTS[f"Kralle_{i + 1}"], parent=blatt)
+        leaf(blatt, ader[2], th)
+        claw(kralle, th)
+    counterweight(t.part("Gegengewicht", tuple(C)))
+    whirl(t.part("Fangwirbel", tuple(WHIRL)))
 
 
 def build():
-    t = K.Tool(NAME, CATEGORY, "Gravitationsgreifer (Alien) v4: offene Klaue aus vier Krallen mit je drei schwebenden "
-                               "Perlmuttsegmenten und Kristallgelenken, vier schwebende Sicheln mit Ringkristallen, "
-                               "Schwerefeld als Wirbel mit Kern. Pivot = Griffmitte, +Z = Feldachse.")
+    t = K.Tool(NAME, CATEGORY, "Gravitationsgreifer (Alien) v5: gefangene Masse in drei ineinander drehenden Ringen, offener Kaefig aus vier Boegen, "
+                               "Kelch aus fuenf Blaettern mit Krallen, Gegengewicht auf dem Scheitel. Pivot = Griffmitte, +Z = Feldachse.")
     t.build_levels(shape, BUDGET)
     animate(t)
     return t
 
 
-def shot_weight(time):
-    """Same envelope as Player/ToolRig.cs (smoothstep rise and fall)."""
-    def ease(x):
-        return x * x * (3 - 2 * x)
-    if time < SHOT_RISE:
-        return ease(time / SHOT_RISE)
-    return ease(min(1.0, max(0.0, 1 - (time - SHOT_RISE) / SHOT_FALL)))
-
-
-IDLE_FRAMES = 192          # 8 s: exactly one turn at 45 deg/s
-USE_FRAMES = 36            # 1.5 s: rise 0.3 s, fall 1.1 s, rest
-
-
 def animate(t):
-    """Idle 0-192 (field turns once, loops), Einsatz 192-228 (field contracts and whirls, the hoop runs back)."""
-    fps = K.FPS
-    for f in range(IDLE_FRAMES + 1):
-        # the kit's B() is a mirror: key_angle(theta) becomes AngleAxis(-theta) in Unity, so the take keys the
-        # negated RIG angle to turn the same way as the game
-        t.key_angle("Feld", f, (0, 0, 1), -IDLE_SPIN * f / fps)
-        if f in (0, IDLE_FRAMES):
-            t.key_scale("Feld", f, 1.0)
-    for f in (0, IDLE_FRAMES):
-        t.key_offset("Welle", f, (0, 0, 0))
-        t.key_scale("Welle", f, 1.0)
-    angle = IDLE_SPIN * IDLE_FRAMES / fps
-    prev_w = 0.0
-    for i in range(1, USE_FRAMES + 1):
-        f = IDLE_FRAMES + i
-        w = shot_weight(i / fps)
-        # trapezoid integral of the spin speed, like the game's integration over the frame
-        angle += (IDLE_SPIN + (WORK_SPIN - IDLE_SPIN) * (prev_w + w) / 2) / fps
-        prev_w = w
-        t.key_angle("Feld", f, (0, 0, 1), -angle)
-        t.key_scale("Feld", f, 1 + (FIELD_SQUEEZE - 1) * w)
-        t.key_offset("Welle", f, (0, 0, -WAVE_BACK * w))
-        t.key_scale("Welle", f, 1 + (WAVE_SQUEEZE - 1) * w)
-    t.section("Idle", 0, True)
-    t.section("Einsatz", IDLE_FRAMES, False)
-    t.end(IDLE_FRAMES + USE_FRAMES)
+    play(t, RIG, PROFILE, RECHARGE, IDLE_FRAMES, AIM_FRAMES, AFTER_FRAMES, effects=("Fangwirbel",))
     t.name_actions("Gravitationsgreifer")

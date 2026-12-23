@@ -6,8 +6,8 @@
   "bury": 7.0,
   "site": true,
   "interior": [[0, 3.6, 0, 6.0, 6.8, 6.0]],
-  "tris": [15997, 4058, 1296],
-  "extra_tris": {"reveal": 2234, "lines": 330},
+  "tris": [15950, 4402, 1294],
+  "extra_tris": {"reveal": 2298, "lines": 330},
   "colliders": 8,
   "reveal": {"part": "High_Observatory_Reveal", "kind": "turn", "amount": 140, "axis": [0, 1, 0], "pivot": [0.0, 7.5, 0.0]}
 }

@@ -1,0 +1,8623 @@
+{
+ "asset": "OrbitalCannon_v1",
+ "space": "Unity metres: x right, y up, z forward (main ramp); angle 0 = +z, 90 = +x",
+ "arm": {
+  "plane_angle": 270.0,
+  "outward": [
+   -1.0,
+   0.0,
+   -0.0
+  ],
+  "turret": [
+   -8.2,
+   12.75,
+   -0.0
+  ],
+  "shoulder": [
+   -8.2,
+   13.7,
+   -0.0
+  ],
+  "elbow": [
+   -13.1859,
+   17.0377,
+   -0.0
+  ],
+  "wrist": [
+   -11.8,
+   11.2,
+   -0.0
+  ],
+  "tip": [
+   -11.8,
+   9.9,
+   -0.0
+  ],
+  "upper_length": 6.0,
+  "fore_length": 6.0,
+  "head_length": 1.3
+ },
+ "travel_max": 71.1,
+ "muzzle_y": 84.0,
+ "bore_radius": 4.0,
+ "ring_rail": {
+  "radius": 6.95,
+  "top": 10.15,
+  "underside": 9.05,
+  "gear_radius": 7.62,
+  "guide_radius": 6.4,
+  "guide_y": [
+   11.88,
+   12.52
+  ],
+  "switch_angle": 270.0,
+  "wheel_radius": 0.21,
+  "pinion_radius": 0.4
+ },
+ "bays": [
+  {
+   "name": "SE_Bay_01",
+   "angle": 333.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    -6.1743,
+    3.4,
+    12.1177
+   ],
+   "kind": "PressTub",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_02",
+   "angle": 27.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    6.1743,
+    3.4,
+    12.1177
+   ],
+   "kind": "Barrel",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_03",
+   "angle": 312.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    -10.1068,
+    3.4,
+    9.1002
+   ],
+   "kind": "MagneticBin",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_04",
+   "angle": 48.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    10.1068,
+    3.4,
+    9.1002
+   ],
+   "kind": "OreHopper",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_05",
+   "angle": 291.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    -12.6967,
+    3.4,
+    4.8738
+   ],
+   "kind": "PrismBox",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_06",
+   "angle": 69.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    12.6967,
+    3.4,
+    4.8738
+   ],
+   "kind": "GlassSphere",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_07",
+   "angle": 249.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    -12.6967,
+    3.4,
+    -4.8738
+   ],
+   "kind": "OrganicTank",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_08",
+   "angle": 111.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    12.6967,
+    3.4,
+    -4.8738
+   ],
+   "kind": "GlowPrism",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_09",
+   "angle": 228.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    -10.1068,
+    3.4,
+    -9.1002
+   ],
+   "kind": "GoldVault",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_10",
+   "angle": 132.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    10.1068,
+    3.4,
+    -9.1002
+   ],
+   "kind": "HeavyDuty",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_11",
+   "angle": 207.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    -6.1743,
+    3.4,
+    -12.1177
+   ],
+   "kind": "StasisRing",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  },
+  {
+   "name": "SE_Bay_12",
+   "angle": 153.0,
+   "radius": 13.6,
+   "y": 3.4,
+   "point": [
+    6.1743,
+    3.4,
+    -12.1177
+   ],
+   "kind": "CoreField",
+   "reach": {
+    "1.0": 0.673,
+    "1.75": 0.548
+   }
+  }
+ ],
+ "capsules": [
+  {
+   "name": "SE_Capsule_PressTub",
+   "height": 3.0,
+   "radius": 0.84,
+   "parts": [
+    "SE_Capsule_PressTub",
+    "SE_Capsule_PressTub_Fill",
+    "SE_Capsule_PressTub_Lamp"
+   ],
+   "fill_floor": 0.364,
+   "fill_height": 1.2
+  },
+  {
+   "name": "SE_Capsule_Barrel",
+   "height": 3.0,
+   "radius": 0.848,
+   "parts": [
+    "SE_Capsule_Barrel",
+    "SE_Capsule_Barrel_Fill",
+    "SE_Capsule_Barrel_Glass",
+    "SE_Capsule_Barrel_Lamp"
+   ],
+   "fill_floor": 0.264,
+   "fill_height": 1.9
+  },
+  {
+   "name": "SE_Capsule_MagneticBin",
+   "height": 3.0,
+   "radius": 0.848,
+   "parts": [
+    "SE_Capsule_MagneticBin",
+    "SE_Capsule_MagneticBin_Fill",
+    "SE_Capsule_MagneticBin_Lamp"
+   ],
+   "fill_floor": 0.324,
+   "fill_height": 1.76
+  },
+  {
+   "name": "SE_Capsule_OreHopper",
+   "height": 3.0,
+   "radius": 0.845,
+   "parts": [
+    "SE_Capsule_OreHopper",
+    "SE_Capsule_OreHopper_Fill",
+    "SE_Capsule_OreHopper_Lamp"
+   ],
+   "fill_floor": 0.9,
+   "fill_height": 1.18
+  },
+  {
+   "name": "SE_Capsule_PrismBox",
+   "height": 3.0,
+   "radius": 0.808,
+   "parts": [
+    "SE_Capsule_PrismBox",
+    "SE_Capsule_PrismBox_Fill",
+    "SE_Capsule_PrismBox_Glass",
+    "SE_Capsule_PrismBox_Lamp"
+   ],
+   "fill_floor": 0.444,
+   "fill_height": 1.5
+  },
+  {
+   "name": "SE_Capsule_GlassSphere",
+   "height": 3.0,
+   "radius": 0.846,
+   "parts": [
+    "SE_Capsule_GlassSphere",
+    "SE_Capsule_GlassSphere_Fill",
+    "SE_Capsule_GlassSphere_Glass",
+    "SE_Capsule_GlassSphere_Lamp"
+   ],
+   "fill_floor": 1.0,
+   "fill_height": 0.88
+  },
+  {
+   "name": "SE_Capsule_OrganicTank",
+   "height": 3.0,
+   "radius": 0.803,
+   "parts": [
+    "SE_Capsule_OrganicTank",
+    "SE_Capsule_OrganicTank_Fill",
+    "SE_Capsule_OrganicTank_Glass",
+    "SE_Capsule_OrganicTank_Lamp"
+   ],
+   "fill_floor": 0.404,
+   "fill_height": 1.52
+  },
+  {
+   "name": "SE_Capsule_GlowPrism",
+   "height": 3.0,
+   "radius": 0.832,
+   "parts": [
+    "SE_Capsule_GlowPrism",
+    "SE_Capsule_GlowPrism_Fill",
+    "SE_Capsule_GlowPrism_Glass",
+    "SE_Capsule_GlowPrism_Lamp"
+   ],
+   "fill_floor": 0.424,
+   "fill_height": 1.66
+  },
+  {
+   "name": "SE_Capsule_GoldVault",
+   "height": 3.0,
+   "radius": 0.816,
+   "parts": [
+    "SE_Capsule_GoldVault",
+    "SE_Capsule_GoldVault_Fill",
+    "SE_Capsule_GoldVault_Glass",
+    "SE_Capsule_GoldVault_Lamp"
+   ],
+   "fill_floor": 0.424,
+   "fill_height": 1.54
+  },
+  {
+   "name": "SE_Capsule_HeavyDuty",
+   "height": 3.0,
+   "radius": 0.837,
+   "parts": [
+    "SE_Capsule_HeavyDuty",
+    "SE_Capsule_HeavyDuty_Fill",
+    "SE_Capsule_HeavyDuty_Glass",
+    "SE_Capsule_HeavyDuty_Lamp"
+   ],
+   "fill_floor": 0.464,
+   "fill_height": 1.42
+  },
+  {
+   "name": "SE_Capsule_StasisRing",
+   "height": 3.0,
+   "radius": 0.834,
+   "parts": [
+    "SE_Capsule_StasisRing",
+    "SE_Capsule_StasisRing_Fill",
+    "SE_Capsule_StasisRing_Glass",
+    "SE_Capsule_StasisRing_Lamp"
+   ],
+   "fill_floor": 0.56,
+   "fill_height": 1.38
+  },
+  {
+   "name": "SE_Capsule_CoreField",
+   "height": 3.0,
+   "radius": 0.843,
+   "parts": [
+    "SE_Capsule_CoreField",
+    "SE_Capsule_CoreField_Fill",
+    "SE_Capsule_CoreField_Glass",
+    "SE_Capsule_CoreField_Lamp"
+   ],
+   "fill_floor": 0.464,
+   "fill_height": 1.5
+  }
+ ],
+ "capsule_contract": {
+  "height": 3.0,
+  "max_radius": 0.85,
+  "neck_radius": 0.35,
+  "largest_scale": 1.75
+ },
+ "console": {
+  "angle": 330.0,
+  "radius": 9.0,
+  "lever_axis": [
+   0.866,
+   0.0,
+   0.5
+  ]
+ },
+ "objects": {
+  "COL_Bay_01": {
+   "pivot": [
+    -6.1743,
+    3.2,
+    12.1177
+   ],
+   "min": [
+    -7.674,
+    3.0,
+    10.618
+   ],
+   "max": [
+    -4.674,
+    3.4,
+    13.618
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_01"
+   }
+  },
+  "COL_Bay_02": {
+   "pivot": [
+    6.1743,
+    3.2,
+    12.1177
+   ],
+   "min": [
+    4.674,
+    3.0,
+    10.618
+   ],
+   "max": [
+    7.674,
+    3.4,
+    13.618
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_02"
+   }
+  },
+  "COL_Bay_03": {
+   "pivot": [
+    -10.1068,
+    3.2,
+    9.1002
+   ],
+   "min": [
+    -11.607,
+    3.0,
+    7.6
+   ],
+   "max": [
+    -8.607,
+    3.4,
+    10.6
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_03"
+   }
+  },
+  "COL_Bay_04": {
+   "pivot": [
+    10.1068,
+    3.2,
+    9.1002
+   ],
+   "min": [
+    8.607,
+    3.0,
+    7.6
+   ],
+   "max": [
+    11.607,
+    3.4,
+    10.6
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_04"
+   }
+  },
+  "COL_Bay_05": {
+   "pivot": [
+    -12.6967,
+    3.2,
+    4.8738
+   ],
+   "min": [
+    -14.197,
+    3.0,
+    3.374
+   ],
+   "max": [
+    -11.197,
+    3.4,
+    6.374
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_05"
+   }
+  },
+  "COL_Bay_06": {
+   "pivot": [
+    12.6967,
+    3.2,
+    4.8738
+   ],
+   "min": [
+    11.197,
+    3.0,
+    3.374
+   ],
+   "max": [
+    14.197,
+    3.4,
+    6.374
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_06"
+   }
+  },
+  "COL_Bay_07": {
+   "pivot": [
+    -12.6967,
+    3.2,
+    -4.8738
+   ],
+   "min": [
+    -14.197,
+    3.0,
+    -6.374
+   ],
+   "max": [
+    -11.197,
+    3.4,
+    -3.374
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_07"
+   }
+  },
+  "COL_Bay_08": {
+   "pivot": [
+    12.6967,
+    3.2,
+    -4.8738
+   ],
+   "min": [
+    11.197,
+    3.0,
+    -6.374
+   ],
+   "max": [
+    14.197,
+    3.4,
+    -3.374
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_08"
+   }
+  },
+  "COL_Bay_09": {
+   "pivot": [
+    -10.1068,
+    3.2,
+    -9.1002
+   ],
+   "min": [
+    -11.607,
+    3.0,
+    -10.6
+   ],
+   "max": [
+    -8.607,
+    3.4,
+    -7.6
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_09"
+   }
+  },
+  "COL_Bay_10": {
+   "pivot": [
+    10.1068,
+    3.2,
+    -9.1002
+   ],
+   "min": [
+    8.607,
+    3.0,
+    -10.6
+   ],
+   "max": [
+    11.607,
+    3.4,
+    -7.6
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_10"
+   }
+  },
+  "COL_Bay_11": {
+   "pivot": [
+    -6.1743,
+    3.2,
+    -12.1177
+   ],
+   "min": [
+    -7.674,
+    3.0,
+    -13.618
+   ],
+   "max": [
+    -4.674,
+    3.4,
+    -10.618
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_11"
+   }
+  },
+  "COL_Bay_12": {
+   "pivot": [
+    6.1743,
+    3.2,
+    -12.1177
+   ],
+   "min": [
+    4.674,
+    3.0,
+    -13.618
+   ],
+   "max": [
+    7.674,
+    3.4,
+    -10.618
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bay_12"
+   }
+  },
+  "COL_BridgeB_Connector": {
+   "pivot": [
+    0.0,
+    2.7,
+    -19.3
+   ],
+   "min": [
+    -3.2,
+    2.4,
+    -21.3
+   ],
+   "max": [
+    3.2,
+    3.0,
+    -17.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_BridgeB_Connector"
+   }
+  },
+  "COL_BridgeB_Rail_L": {
+   "pivot": [
+    3.12,
+    3.6,
+    -25.3
+   ],
+   "min": [
+    3.02,
+    3.0,
+    -31.3
+   ],
+   "max": [
+    3.22,
+    4.2,
+    -19.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_BridgeB_Straight"
+   }
+  },
+  "COL_BridgeB_Rail_R": {
+   "pivot": [
+    -3.12,
+    3.6,
+    -25.3
+   ],
+   "min": [
+    -3.22,
+    3.0,
+    -31.3
+   ],
+   "max": [
+    -3.02,
+    4.2,
+    -19.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_BridgeB_Straight"
+   }
+  },
+  "COL_BridgeB_Ramp": {
+   "pivot": [
+    0.0,
+    1.2,
+    -34.3
+   ],
+   "min": [
+    -3.2,
+    -0.587,
+    -39.386
+   ],
+   "max": [
+    3.2,
+    2.987,
+    -29.214
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_BridgeB_Ramp"
+   }
+  },
+  "COL_BridgeB_Straight": {
+   "pivot": [
+    0.0,
+    2.7,
+    -25.3
+   ],
+   "min": [
+    -3.2,
+    2.4,
+    -29.3
+   ],
+   "max": [
+    3.2,
+    3.0,
+    -21.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_BridgeB_Straight"
+   }
+  },
+  "COL_Bridge_Connector": {
+   "pivot": [
+    -0.0,
+    2.7,
+    19.3
+   ],
+   "min": [
+    -3.2,
+    2.4,
+    17.3
+   ],
+   "max": [
+    3.2,
+    3.0,
+    21.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bridge_Connector"
+   }
+  },
+  "COL_Bridge_Rail_L": {
+   "pivot": [
+    -3.12,
+    3.6,
+    25.3
+   ],
+   "min": [
+    -3.22,
+    3.0,
+    19.3
+   ],
+   "max": [
+    -3.02,
+    4.2,
+    31.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bridge_Straight"
+   }
+  },
+  "COL_Bridge_Rail_R": {
+   "pivot": [
+    3.12,
+    3.6,
+    25.3
+   ],
+   "min": [
+    3.02,
+    3.0,
+    19.3
+   ],
+   "max": [
+    3.22,
+    4.2,
+    31.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bridge_Straight"
+   }
+  },
+  "COL_Bridge_Ramp": {
+   "pivot": [
+    -0.0,
+    1.2,
+    34.3
+   ],
+   "min": [
+    -3.2,
+    -0.587,
+    29.214
+   ],
+   "max": [
+    3.2,
+    2.987,
+    39.386
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bridge_Ramp"
+   }
+  },
+  "COL_Bridge_Straight": {
+   "pivot": [
+    -0.0,
+    2.7,
+    25.3
+   ],
+   "min": [
+    -3.2,
+    2.4,
+    21.3
+   ],
+   "max": [
+    3.2,
+    3.0,
+    29.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Bridge_Straight"
+   }
+  },
+  "COL_Buyer": {
+   "pivot": [
+    5.7321,
+    5.5,
+    -2.0863
+   ],
+   "min": [
+    4.745,
+    4.4,
+    -3.342
+   ],
+   "max": [
+    6.719,
+    6.6,
+    -0.83
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Buyer"
+   }
+  },
+  "COL_Cabin_Floor": {
+   "pivot": [
+    -8.1,
+    10.65,
+    -0.0
+   ],
+   "min": [
+    -9.4,
+    8.75,
+    -1.0
+   ],
+   "max": [
+    -6.8,
+    12.55,
+    1.0
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Cabin"
+   }
+  },
+  "COL_CoreAnchor_Keepout": {
+   "pivot": [
+    -0.0,
+    -15.3,
+    -0.0
+   ],
+   "min": [
+    -3.0,
+    -31.0,
+    -3.0
+   ],
+   "max": [
+    3.0,
+    0.4,
+    3.0
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_keepout": true,
+    "ph_note": "narrow anchor pillar: terrain inside stays; sinks with the platform"
+   }
+  },
+  "COL_FireConsole": {
+   "pivot": [
+    -4.51,
+    3.67,
+    7.8115
+   ],
+   "min": [
+    -5.639,
+    3.02,
+    6.857
+   ],
+   "max": [
+    -3.381,
+    4.32,
+    8.766
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_FireConsole"
+   }
+  },
+  "COL_Platform_Deck": {
+   "pivot": [
+    -0.0,
+    1.8,
+    -0.0
+   ],
+   "min": [
+    -17.5,
+    0.6,
+    -17.5
+   ],
+   "max": [
+    17.5,
+    3.0,
+    17.5
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Port_01": {
+   "pivot": [
+    -8.4215,
+    5.6,
+    16.5282
+   ],
+   "min": [
+    -9.45,
+    4.3,
+    15.674
+   ],
+   "max": [
+    -7.393,
+    6.9,
+    17.382
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_01",
+    "ph_port": 1
+   }
+  },
+  "COL_Port_02": {
+   "pivot": [
+    8.4215,
+    5.6,
+    16.5282
+   ],
+   "min": [
+    7.393,
+    4.3,
+    15.674
+   ],
+   "max": [
+    9.45,
+    6.9,
+    17.382
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_02",
+    "ph_port": 2
+   }
+  },
+  "COL_Port_03": {
+   "pivot": [
+    -13.7853,
+    5.6,
+    12.4124
+   ],
+   "min": [
+    -14.759,
+    4.3,
+    11.409
+   ],
+   "max": [
+    -12.812,
+    6.9,
+    13.416
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_03",
+    "ph_port": 3
+   }
+  },
+  "COL_Port_04": {
+   "pivot": [
+    13.7853,
+    5.6,
+    12.4124
+   ],
+   "min": [
+    12.812,
+    4.3,
+    11.409
+   ],
+   "max": [
+    14.759,
+    6.9,
+    13.416
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_04",
+    "ph_port": 4
+   }
+  },
+  "COL_Port_05": {
+   "pivot": [
+    -17.3179,
+    5.6,
+    6.6477
+   ],
+   "min": [
+    -18.107,
+    4.3,
+    5.628
+   ],
+   "max": [
+    -16.529,
+    6.9,
+    7.667
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_05",
+    "ph_port": 5
+   }
+  },
+  "COL_Port_06": {
+   "pivot": [
+    17.3179,
+    5.6,
+    6.6477
+   ],
+   "min": [
+    16.529,
+    4.3,
+    5.628
+   ],
+   "max": [
+    18.107,
+    6.9,
+    7.667
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_06",
+    "ph_port": 6
+   }
+  },
+  "COL_Port_07": {
+   "pivot": [
+    -17.3179,
+    5.6,
+    -6.6477
+   ],
+   "min": [
+    -18.107,
+    4.3,
+    -7.667
+   ],
+   "max": [
+    -16.529,
+    6.9,
+    -5.628
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_07",
+    "ph_port": 7
+   }
+  },
+  "COL_Port_08": {
+   "pivot": [
+    17.3179,
+    5.6,
+    -6.6477
+   ],
+   "min": [
+    16.529,
+    4.3,
+    -7.667
+   ],
+   "max": [
+    18.107,
+    6.9,
+    -5.628
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_08",
+    "ph_port": 8
+   }
+  },
+  "COL_Port_09": {
+   "pivot": [
+    -13.7853,
+    5.6,
+    -12.4124
+   ],
+   "min": [
+    -14.759,
+    4.3,
+    -13.416
+   ],
+   "max": [
+    -12.812,
+    6.9,
+    -11.409
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_09",
+    "ph_port": 9
+   }
+  },
+  "COL_Port_10": {
+   "pivot": [
+    13.7853,
+    5.6,
+    -12.4124
+   ],
+   "min": [
+    12.812,
+    4.3,
+    -13.416
+   ],
+   "max": [
+    14.759,
+    6.9,
+    -11.409
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_10",
+    "ph_port": 10
+   }
+  },
+  "COL_Port_11": {
+   "pivot": [
+    -8.4215,
+    5.6,
+    -16.5282
+   ],
+   "min": [
+    -9.45,
+    4.3,
+    -17.382
+   ],
+   "max": [
+    -7.393,
+    6.9,
+    -15.674
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_11",
+    "ph_port": 11
+   }
+  },
+  "COL_Port_12": {
+   "pivot": [
+    8.4215,
+    5.6,
+    -16.5282
+   ],
+   "min": [
+    7.393,
+    4.3,
+    -17.382
+   ],
+   "max": [
+    9.45,
+    6.9,
+    -15.674
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_Port_12",
+    "ph_port": 12
+   }
+  },
+  "COL_Railing_02": {
+   "pivot": [
+    5.5352,
+    3.6,
+    16.3061
+   ],
+   "min": [
+    4.413,
+    3.0,
+    15.841
+   ],
+   "max": [
+    6.657,
+    4.2,
+    16.771
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_03": {
+   "pivot": [
+    7.6162,
+    3.6,
+    15.4441
+   ],
+   "min": [
+    6.539,
+    3.0,
+    14.845
+   ],
+   "max": [
+    8.693,
+    4.2,
+    16.043
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_04": {
+   "pivot": [
+    9.5669,
+    3.6,
+    14.3179
+   ],
+   "min": [
+    8.554,
+    3.0,
+    13.595
+   ],
+   "max": [
+    10.58,
+    4.2,
+    15.041
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_05": {
+   "pivot": [
+    11.3539,
+    3.6,
+    12.9467
+   ],
+   "min": [
+    10.422,
+    3.0,
+    12.112
+   ],
+   "max": [
+    12.285,
+    4.2,
+    13.781
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_06": {
+   "pivot": [
+    12.9467,
+    3.6,
+    11.3539
+   ],
+   "min": [
+    12.112,
+    3.0,
+    10.422
+   ],
+   "max": [
+    13.781,
+    4.2,
+    12.285
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_07": {
+   "pivot": [
+    14.3179,
+    3.6,
+    9.5669
+   ],
+   "min": [
+    13.595,
+    3.0,
+    8.554
+   ],
+   "max": [
+    15.041,
+    4.2,
+    10.58
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_08": {
+   "pivot": [
+    15.4441,
+    3.6,
+    7.6162
+   ],
+   "min": [
+    14.845,
+    3.0,
+    6.539
+   ],
+   "max": [
+    16.043,
+    4.2,
+    8.693
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_09": {
+   "pivot": [
+    16.3061,
+    3.6,
+    5.5352
+   ],
+   "min": [
+    15.841,
+    3.0,
+    4.413
+   ],
+   "max": [
+    16.771,
+    4.2,
+    6.657
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_10": {
+   "pivot": [
+    16.8891,
+    3.6,
+    3.3595
+   ],
+   "min": [
+    16.566,
+    3.0,
+    2.211
+   ],
+   "max": [
+    17.212,
+    4.2,
+    4.508
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_13": {
+   "pivot": [
+    16.8891,
+    3.6,
+    -3.3595
+   ],
+   "min": [
+    16.566,
+    3.0,
+    -4.508
+   ],
+   "max": [
+    17.212,
+    4.2,
+    -2.211
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_14": {
+   "pivot": [
+    16.3061,
+    3.6,
+    -5.5352
+   ],
+   "min": [
+    15.841,
+    3.0,
+    -6.657
+   ],
+   "max": [
+    16.771,
+    4.2,
+    -4.413
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_15": {
+   "pivot": [
+    15.4441,
+    3.6,
+    -7.6162
+   ],
+   "min": [
+    14.845,
+    3.0,
+    -8.693
+   ],
+   "max": [
+    16.043,
+    4.2,
+    -6.539
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_16": {
+   "pivot": [
+    14.3179,
+    3.6,
+    -9.5669
+   ],
+   "min": [
+    13.595,
+    3.0,
+    -10.58
+   ],
+   "max": [
+    15.041,
+    4.2,
+    -8.554
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_17": {
+   "pivot": [
+    12.9467,
+    3.6,
+    -11.3539
+   ],
+   "min": [
+    12.112,
+    3.0,
+    -12.285
+   ],
+   "max": [
+    13.781,
+    4.2,
+    -10.422
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_18": {
+   "pivot": [
+    11.3539,
+    3.6,
+    -12.9467
+   ],
+   "min": [
+    10.422,
+    3.0,
+    -13.781
+   ],
+   "max": [
+    12.285,
+    4.2,
+    -12.112
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_19": {
+   "pivot": [
+    9.5669,
+    3.6,
+    -14.3179
+   ],
+   "min": [
+    8.554,
+    3.0,
+    -15.041
+   ],
+   "max": [
+    10.58,
+    4.2,
+    -13.595
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_20": {
+   "pivot": [
+    7.6162,
+    3.6,
+    -15.4441
+   ],
+   "min": [
+    6.539,
+    3.0,
+    -16.043
+   ],
+   "max": [
+    8.693,
+    4.2,
+    -14.845
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_21": {
+   "pivot": [
+    5.5352,
+    3.6,
+    -16.3061
+   ],
+   "min": [
+    4.413,
+    3.0,
+    -16.771
+   ],
+   "max": [
+    6.657,
+    4.2,
+    -15.841
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_26": {
+   "pivot": [
+    -5.5352,
+    3.6,
+    -16.3061
+   ],
+   "min": [
+    -6.657,
+    3.0,
+    -16.771
+   ],
+   "max": [
+    -4.413,
+    4.2,
+    -15.841
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_27": {
+   "pivot": [
+    -7.6162,
+    3.6,
+    -15.4441
+   ],
+   "min": [
+    -8.693,
+    3.0,
+    -16.043
+   ],
+   "max": [
+    -6.539,
+    4.2,
+    -14.845
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_28": {
+   "pivot": [
+    -9.5669,
+    3.6,
+    -14.3179
+   ],
+   "min": [
+    -10.58,
+    3.0,
+    -15.041
+   ],
+   "max": [
+    -8.554,
+    4.2,
+    -13.595
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_29": {
+   "pivot": [
+    -11.3539,
+    3.6,
+    -12.9467
+   ],
+   "min": [
+    -12.285,
+    3.0,
+    -13.781
+   ],
+   "max": [
+    -10.422,
+    4.2,
+    -12.112
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_30": {
+   "pivot": [
+    -12.9467,
+    3.6,
+    -11.3539
+   ],
+   "min": [
+    -13.781,
+    3.0,
+    -12.285
+   ],
+   "max": [
+    -12.112,
+    4.2,
+    -10.422
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_31": {
+   "pivot": [
+    -14.3179,
+    3.6,
+    -9.5669
+   ],
+   "min": [
+    -15.041,
+    3.0,
+    -10.58
+   ],
+   "max": [
+    -13.595,
+    4.2,
+    -8.554
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_32": {
+   "pivot": [
+    -15.4441,
+    3.6,
+    -7.6162
+   ],
+   "min": [
+    -16.043,
+    3.0,
+    -8.693
+   ],
+   "max": [
+    -14.845,
+    4.2,
+    -6.539
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_33": {
+   "pivot": [
+    -16.3061,
+    3.6,
+    -5.5352
+   ],
+   "min": [
+    -16.771,
+    3.0,
+    -6.657
+   ],
+   "max": [
+    -15.841,
+    4.2,
+    -4.413
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_34": {
+   "pivot": [
+    -16.8891,
+    3.6,
+    -3.3595
+   ],
+   "min": [
+    -17.212,
+    3.0,
+    -4.508
+   ],
+   "max": [
+    -16.566,
+    4.2,
+    -2.211
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_35": {
+   "pivot": [
+    -17.1831,
+    3.6,
+    -1.1262
+   ],
+   "min": [
+    -17.358,
+    3.0,
+    -2.282
+   ],
+   "max": [
+    -17.008,
+    4.2,
+    0.029
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_36": {
+   "pivot": [
+    -17.1831,
+    3.6,
+    1.1262
+   ],
+   "min": [
+    -17.358,
+    3.0,
+    -0.029
+   ],
+   "max": [
+    -17.008,
+    4.2,
+    2.282
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_37": {
+   "pivot": [
+    -16.8891,
+    3.6,
+    3.3595
+   ],
+   "min": [
+    -17.212,
+    3.0,
+    2.211
+   ],
+   "max": [
+    -16.566,
+    4.2,
+    4.508
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_38": {
+   "pivot": [
+    -16.3061,
+    3.6,
+    5.5352
+   ],
+   "min": [
+    -16.771,
+    3.0,
+    4.413
+   ],
+   "max": [
+    -15.841,
+    4.2,
+    6.657
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_39": {
+   "pivot": [
+    -15.4441,
+    3.6,
+    7.6162
+   ],
+   "min": [
+    -16.043,
+    3.0,
+    6.539
+   ],
+   "max": [
+    -14.845,
+    4.2,
+    8.693
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_40": {
+   "pivot": [
+    -14.3179,
+    3.6,
+    9.5669
+   ],
+   "min": [
+    -15.041,
+    3.0,
+    8.554
+   ],
+   "max": [
+    -13.595,
+    4.2,
+    10.58
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_41": {
+   "pivot": [
+    -12.9467,
+    3.6,
+    11.3539
+   ],
+   "min": [
+    -13.781,
+    3.0,
+    10.422
+   ],
+   "max": [
+    -12.112,
+    4.2,
+    12.285
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_42": {
+   "pivot": [
+    -11.3539,
+    3.6,
+    12.9467
+   ],
+   "min": [
+    -12.285,
+    3.0,
+    12.112
+   ],
+   "max": [
+    -10.422,
+    4.2,
+    13.781
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_43": {
+   "pivot": [
+    -9.5669,
+    3.6,
+    14.3179
+   ],
+   "min": [
+    -10.58,
+    3.0,
+    13.595
+   ],
+   "max": [
+    -8.554,
+    4.2,
+    15.041
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_44": {
+   "pivot": [
+    -7.6162,
+    3.6,
+    15.4441
+   ],
+   "min": [
+    -8.693,
+    3.0,
+    14.845
+   ],
+   "max": [
+    -6.539,
+    4.2,
+    16.043
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Railing_45": {
+   "pivot": [
+    -5.5352,
+    3.6,
+    16.3061
+   ],
+   "min": [
+    -6.657,
+    3.0,
+    15.841
+   ],
+   "max": [
+    -4.413,
+    4.2,
+    16.771
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_ResourceHopper": {
+   "pivot": [
+    13.6,
+    4.8,
+    0.0
+   ],
+   "min": [
+    12.1,
+    3.0,
+    -1.5
+   ],
+   "max": [
+    15.1,
+    6.6,
+    1.5
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_01": {
+   "pivot": [
+    -0.0,
+    9.575,
+    6.9
+   ],
+   "min": [
+    -1.516,
+    9.0,
+    6.22
+   ],
+   "max": [
+    1.516,
+    10.15,
+    7.58
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_02": {
+   "pivot": [
+    2.6405,
+    9.575,
+    6.3748
+   ],
+   "min": [
+    0.98,
+    9.0,
+    5.166
+   ],
+   "max": [
+    4.301,
+    10.15,
+    7.583
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_03": {
+   "pivot": [
+    4.879,
+    9.575,
+    4.879
+   ],
+   "min": [
+    3.326,
+    9.0,
+    3.326
+   ],
+   "max": [
+    6.432,
+    10.15,
+    6.432
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_04": {
+   "pivot": [
+    6.3748,
+    9.575,
+    2.6405
+   ],
+   "min": [
+    5.166,
+    9.0,
+    0.98
+   ],
+   "max": [
+    7.583,
+    10.15,
+    4.301
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_05": {
+   "pivot": [
+    6.9,
+    9.575,
+    0.0
+   ],
+   "min": [
+    6.22,
+    9.0,
+    -1.516
+   ],
+   "max": [
+    7.58,
+    10.15,
+    1.516
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_06": {
+   "pivot": [
+    6.3748,
+    9.575,
+    -2.6405
+   ],
+   "min": [
+    5.166,
+    9.0,
+    -4.301
+   ],
+   "max": [
+    7.583,
+    10.15,
+    -0.98
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_07": {
+   "pivot": [
+    4.879,
+    9.575,
+    -4.879
+   ],
+   "min": [
+    3.326,
+    9.0,
+    -6.432
+   ],
+   "max": [
+    6.432,
+    10.15,
+    -3.326
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_08": {
+   "pivot": [
+    2.6405,
+    9.575,
+    -6.3748
+   ],
+   "min": [
+    0.98,
+    9.0,
+    -7.583
+   ],
+   "max": [
+    4.301,
+    10.15,
+    -5.166
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_09": {
+   "pivot": [
+    0.0,
+    9.575,
+    -6.9
+   ],
+   "min": [
+    -1.516,
+    9.0,
+    -7.58
+   ],
+   "max": [
+    1.516,
+    10.15,
+    -6.22
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_10": {
+   "pivot": [
+    -2.6405,
+    9.575,
+    -6.3748
+   ],
+   "min": [
+    -4.301,
+    9.0,
+    -7.583
+   ],
+   "max": [
+    -0.98,
+    10.15,
+    -5.166
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_11": {
+   "pivot": [
+    -4.879,
+    9.575,
+    -4.879
+   ],
+   "min": [
+    -6.432,
+    9.0,
+    -6.432
+   ],
+   "max": [
+    -3.326,
+    10.15,
+    -3.326
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_12": {
+   "pivot": [
+    -6.3748,
+    9.575,
+    -2.6405
+   ],
+   "min": [
+    -7.583,
+    9.0,
+    -4.301
+   ],
+   "max": [
+    -5.166,
+    10.15,
+    -0.98
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_13": {
+   "pivot": [
+    -6.9,
+    9.575,
+    -0.0
+   ],
+   "min": [
+    -7.58,
+    9.0,
+    -1.516
+   ],
+   "max": [
+    -6.22,
+    10.15,
+    1.516
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_14": {
+   "pivot": [
+    -6.3748,
+    9.575,
+    2.6405
+   ],
+   "min": [
+    -7.583,
+    9.0,
+    0.98
+   ],
+   "max": [
+    -5.166,
+    10.15,
+    4.301
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_15": {
+   "pivot": [
+    -4.879,
+    9.575,
+    4.879
+   ],
+   "min": [
+    -6.432,
+    9.0,
+    3.326
+   ],
+   "max": [
+    -3.326,
+    10.15,
+    6.432
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Ring_Rail_16": {
+   "pivot": [
+    -2.6405,
+    9.575,
+    6.3748
+   ],
+   "min": [
+    -4.301,
+    9.0,
+    5.166
+   ],
+   "max": [
+    -0.98,
+    10.15,
+    7.583
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Arch_L": {
+   "pivot": [
+    20.5,
+    4.35,
+    2.35
+   ],
+   "min": [
+    19.85,
+    3.05,
+    1.7
+   ],
+   "max": [
+    21.15,
+    5.65,
+    3.0
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Arch_R": {
+   "pivot": [
+    20.9,
+    4.35,
+    -2.35
+   ],
+   "min": [
+    20.25,
+    3.05,
+    -3.0
+   ],
+   "max": [
+    21.55,
+    5.65,
+    -1.7
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Deck": {
+   "pivot": [
+    20.7,
+    2.7,
+    0.0
+   ],
+   "min": [
+    17.15,
+    2.4,
+    -3.55
+   ],
+   "max": [
+    24.25,
+    3.0,
+    3.55
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Neck": {
+   "pivot": [
+    17.6,
+    2.7,
+    0.0
+   ],
+   "min": [
+    16.9,
+    2.4,
+    -2.1
+   ],
+   "max": [
+    18.3,
+    3.0,
+    2.1
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_01": {
+   "pivot": [
+    18.9365,
+    3.65,
+    -2.661
+   ],
+   "min": [
+    18.014,
+    3.05,
+    -3.319
+   ],
+   "max": [
+    19.859,
+    4.25,
+    -2.003
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_02": {
+   "pivot": [
+    20.7982,
+    3.65,
+    -3.1908
+   ],
+   "min": [
+    19.755,
+    3.05,
+    -3.323
+   ],
+   "max": [
+    21.841,
+    4.25,
+    -3.059
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_03": {
+   "pivot": [
+    22.6237,
+    3.65,
+    -2.5476
+   ],
+   "min": [
+    21.733,
+    3.05,
+    -3.254
+   ],
+   "max": [
+    23.514,
+    4.25,
+    -1.841
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_04": {
+   "pivot": [
+    23.7421,
+    3.65,
+    -0.9678
+   ],
+   "min": [
+    23.331,
+    3.05,
+    -1.99
+   ],
+   "max": [
+    24.153,
+    4.25,
+    0.054
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_05": {
+   "pivot": [
+    23.7421,
+    3.65,
+    0.9678
+   ],
+   "min": [
+    23.331,
+    3.05,
+    -0.054
+   ],
+   "max": [
+    24.153,
+    4.25,
+    1.99
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_06": {
+   "pivot": [
+    22.6237,
+    3.65,
+    2.5476
+   ],
+   "min": [
+    21.733,
+    3.05,
+    1.841
+   ],
+   "max": [
+    23.514,
+    4.25,
+    3.254
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_07": {
+   "pivot": [
+    20.7982,
+    3.65,
+    3.1908
+   ],
+   "min": [
+    19.755,
+    3.05,
+    3.059
+   ],
+   "max": [
+    21.841,
+    4.25,
+    3.323
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_08": {
+   "pivot": [
+    18.9365,
+    3.65,
+    2.661
+   ],
+   "min": [
+    18.014,
+    3.05,
+    2.003
+   ],
+   "max": [
+    19.859,
+    4.25,
+    3.319
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_09": {
+   "pivot": [
+    17.5916,
+    3.65,
+    -2.0923
+   ],
+   "min": [
+    17.042,
+    3.05,
+    -2.201
+   ],
+   "max": [
+    18.141,
+    4.25,
+    -1.984
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Rail_10": {
+   "pivot": [
+    17.5916,
+    3.65,
+    2.0923
+   ],
+   "min": [
+    17.042,
+    3.05,
+    1.984
+   ],
+   "max": [
+    18.141,
+    4.25,
+    2.201
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Teleporter_Terminal": {
+   "pivot": [
+    18.35,
+    3.7,
+    1.72
+   ],
+   "min": [
+    18.0,
+    3.05,
+    1.37
+   ],
+   "max": [
+    18.7,
+    4.35,
+    2.07
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Base_0": {
+   "pivot": [
+    -0.0,
+    6.5,
+    5.45
+   ],
+   "min": [
+    -2.95,
+    3.0,
+    4.15
+   ],
+   "max": [
+    2.95,
+    10.0,
+    6.75
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Base_1": {
+   "pivot": [
+    -0.0,
+    6.5,
+    -0.0
+   ],
+   "min": [
+    -6.1,
+    3.0,
+    -6.1
+   ],
+   "max": [
+    6.1,
+    10.0,
+    6.1
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Base_2": {
+   "pivot": [
+    -0.0,
+    6.5,
+    -5.3
+   ],
+   "min": [
+    -1.2,
+    3.0,
+    -6.25
+   ],
+   "max": [
+    1.2,
+    10.0,
+    -4.35
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Foot_01": {
+   "pivot": [
+    5.6631,
+    4.0,
+    4.1145
+   ],
+   "min": [
+    4.659,
+    3.0,
+    3.232
+   ],
+   "max": [
+    6.667,
+    5.0,
+    4.996
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Foot_02": {
+   "pivot": [
+    5.0354,
+    4.0,
+    -4.8626
+   ],
+   "min": [
+    4.074,
+    3.0,
+    -5.81
+   ],
+   "max": [
+    5.997,
+    5.0,
+    -3.915
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Foot_03": {
+   "pivot": [
+    1.2155,
+    4.0,
+    -6.8937
+   ],
+   "min": [
+    0.657,
+    3.0,
+    -7.899
+   ],
+   "max": [
+    1.774,
+    5.0,
+    -5.889
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Foot_04": {
+   "pivot": [
+    -1.2155,
+    4.0,
+    -6.8937
+   ],
+   "min": [
+    -1.774,
+    3.0,
+    -7.899
+   ],
+   "max": [
+    -0.657,
+    5.0,
+    -5.889
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Foot_05": {
+   "pivot": [
+    -6.0622,
+    4.0,
+    -3.5
+   ],
+   "min": [
+    -7.085,
+    3.0,
+    -4.321
+   ],
+   "max": [
+    -5.039,
+    5.0,
+    -2.679
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Foot_06": {
+   "pivot": [
+    -6.0622,
+    4.0,
+    3.5
+   ],
+   "min": [
+    -7.085,
+    3.0,
+    2.679
+   ],
+   "max": [
+    -5.039,
+    5.0,
+    4.321
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_Tower_Shaft": {
+   "pivot": [
+    -0.0,
+    47.0,
+    -0.0
+   ],
+   "min": [
+    -5.3,
+    10.0,
+    -5.3
+   ],
+   "max": [
+    5.3,
+    84.0,
+    5.3
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "COL_WaterPort": {
+   "pivot": [
+    6.3445,
+    5.6,
+    17.4313
+   ],
+   "min": [
+    5.328,
+    4.3,
+    16.654
+   ],
+   "max": [
+    7.361,
+    6.9,
+    18.209
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true,
+    "ph_follows": "SE_WaterPort"
+   }
+  },
+  "COL_WaterRiser": {
+   "pivot": [
+    6.138,
+    6.5,
+    2.4799
+   ],
+   "min": [
+    5.813,
+    3.0,
+    2.154
+   ],
+   "max": [
+    6.463,
+    10.0,
+    2.805
+   ],
+   "slots": [],
+   "props": {
+    "ph_collider": true
+   }
+  },
+  "SE_Arm_Claw_01": {
+   "pivot": [
+    -12.36,
+    10.36,
+    -0.0
+   ],
+   "min": [
+    -12.705,
+    9.541,
+    -0.23
+   ],
+   "max": [
+    -12.155,
+    10.459,
+    0.23
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Arm_Wrist",
+    "ph_slot_angle": 270.0,
+    "ph_role": "claw at 270 deg, closed; opens by swinging its tip away from the head axis"
+   }
+  },
+  "SE_Arm_Claw_02": {
+   "pivot": [
+    -11.52,
+    10.36,
+    0.485
+   ],
+   "min": [
+    -11.757,
+    9.541,
+    0.247
+   ],
+   "max": [
+    -11.235,
+    10.459,
+    0.849
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Arm_Wrist",
+    "ph_slot_angle": 30.0,
+    "ph_role": "claw at 30 deg, closed; opens by swinging its tip away from the head axis"
+   }
+  },
+  "SE_Arm_Claw_03": {
+   "pivot": [
+    -11.52,
+    10.36,
+    -0.485
+   ],
+   "min": [
+    -11.757,
+    9.541,
+    -0.849
+   ],
+   "max": [
+    -11.235,
+    10.459,
+    -0.247
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Arm_Wrist",
+    "ph_slot_angle": 150.0,
+    "ph_role": "claw at 150 deg, closed; opens by swinging its tip away from the head axis"
+   }
+  },
+  "SE_Arm_Fore": {
+   "pivot": [
+    -13.1859,
+    17.0377,
+    -0.0
+   ],
+   "min": [
+    -13.605,
+    10.842,
+    -0.62
+   ],
+   "max": [
+    -11.441,
+    17.456,
+    0.62
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Arm_Upper",
+    "ph_length": 6.0,
+    "ph_role": "forearm; pivot = elbow, turns around the tangential axis"
+   }
+  },
+  "SE_Arm_Tip": {
+   "pivot": [
+    -11.8,
+    9.9,
+    -0.0
+   ],
+   "empty": true,
+   "props": {
+    "ph_follows": "SE_Arm_Wrist",
+    "ph_role": "grip point = top edge of the capsule neck"
+   }
+  },
+  "SE_Arm_Turret": {
+   "pivot": [
+    -8.2,
+    12.75,
+    -0.0
+   ],
+   "min": [
+    -9.16,
+    12.75,
+    -0.96
+   ],
+   "max": [
+    -7.15,
+    14.153,
+    0.96
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Cabin",
+    "ph_role": "slewing ring of the arm; yaw around local Y"
+   }
+  },
+  "SE_Arm_Upper": {
+   "pivot": [
+    -8.2,
+    13.7,
+    -0.0
+   ],
+   "min": [
+    -13.544,
+    13.23,
+    -0.7
+   ],
+   "max": [
+    -7.73,
+    17.397,
+    0.7
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Arm_Turret",
+    "ph_length": 6.0,
+    "ph_role": "upper arm; pivot = shoulder, turns around the tangential axis"
+   }
+  },
+  "SE_Arm_Wrist": {
+   "pivot": [
+    -11.8,
+    11.2,
+    -0.0
+   ],
+   "min": [
+    -12.5,
+    9.92,
+    -0.696
+   ],
+   "max": [
+    -11.294,
+    11.52,
+    0.696
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Arm_Fore",
+    "ph_length": 1.3,
+    "ph_role": "wrist and gripper head; keep it vertical by counter-rotation"
+   }
+  },
+  "SE_Bay_01": {
+   "pivot": [
+    -6.1743,
+    3.4,
+    12.1177
+   ],
+   "min": [
+    -7.99,
+    3.01,
+    10.302
+   ],
+   "max": [
+    -4.359,
+    4.11,
+    13.933
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": -27.0,
+    "ph_slot": 1,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 1 on plot 1: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_02": {
+   "pivot": [
+    6.1743,
+    3.4,
+    12.1177
+   ],
+   "min": [
+    4.359,
+    3.01,
+    10.302
+   ],
+   "max": [
+    7.99,
+    4.11,
+    13.933
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 27.0,
+    "ph_slot": 2,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 2 on plot 2: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_03": {
+   "pivot": [
+    -10.1068,
+    3.4,
+    9.1002
+   ],
+   "min": [
+    -11.972,
+    3.01,
+    7.235
+   ],
+   "max": [
+    -8.241,
+    4.11,
+    10.965
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": -48.0,
+    "ph_slot": 3,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 3 on plot 3: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_04": {
+   "pivot": [
+    10.1068,
+    3.4,
+    9.1002
+   ],
+   "min": [
+    8.241,
+    3.01,
+    7.235
+   ],
+   "max": [
+    11.972,
+    4.11,
+    10.965
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 48.0,
+    "ph_slot": 4,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 4 on plot 4: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_05": {
+   "pivot": [
+    -12.6967,
+    3.4,
+    4.8738
+   ],
+   "min": [
+    -14.538,
+    3.01,
+    3.114
+   ],
+   "max": [
+    -10.936,
+    4.11,
+    6.634
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": -69.0,
+    "ph_slot": 5,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 5 on plot 5: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_06": {
+   "pivot": [
+    12.6967,
+    3.4,
+    4.8738
+   ],
+   "min": [
+    10.936,
+    3.01,
+    3.114
+   ],
+   "max": [
+    14.538,
+    4.11,
+    6.634
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 69.0,
+    "ph_slot": 6,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 6 on plot 6: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_07": {
+   "pivot": [
+    -12.6967,
+    3.4,
+    -4.8738
+   ],
+   "min": [
+    -14.538,
+    3.01,
+    -6.634
+   ],
+   "max": [
+    -10.936,
+    4.11,
+    -3.114
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": -111.0,
+    "ph_slot": 7,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 7 on plot 7: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_08": {
+   "pivot": [
+    12.6967,
+    3.4,
+    -4.8738
+   ],
+   "min": [
+    10.936,
+    3.01,
+    -6.634
+   ],
+   "max": [
+    14.538,
+    4.11,
+    -3.114
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 111.0,
+    "ph_slot": 8,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 8 on plot 8: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_09": {
+   "pivot": [
+    -10.1068,
+    3.4,
+    -9.1002
+   ],
+   "min": [
+    -11.972,
+    3.01,
+    -10.965
+   ],
+   "max": [
+    -8.241,
+    4.11,
+    -7.235
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": -132.0,
+    "ph_slot": 9,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 9 on plot 9: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_10": {
+   "pivot": [
+    10.1068,
+    3.4,
+    -9.1002
+   ],
+   "min": [
+    8.241,
+    3.01,
+    -10.965
+   ],
+   "max": [
+    11.972,
+    4.11,
+    -7.235
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 132.0,
+    "ph_slot": 10,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 10 on plot 10: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_11": {
+   "pivot": [
+    -6.1743,
+    3.4,
+    -12.1177
+   ],
+   "min": [
+    -7.99,
+    3.01,
+    -13.933
+   ],
+   "max": [
+    -4.359,
+    4.11,
+    -10.302
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": -153.0,
+    "ph_slot": 11,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 11 on plot 11: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Bay_12": {
+   "pivot": [
+    6.1743,
+    3.4,
+    -12.1177
+   ],
+   "min": [
+    4.359,
+    3.01,
+    -13.933
+   ],
+   "max": [
+    7.99,
+    4.11,
+    -10.302
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 153.0,
+    "ph_slot": 12,
+    "ph_ring_radius": 13.6,
+    "ph_role": "cradle 12 on plot 12: pivot = container foot; ph_slot_angle = direction around the barrel"
+   }
+  },
+  "SE_Beacons": {
+   "pivot": [
+    -0.0,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -10.497,
+    3.05,
+    -13.598
+   ],
+   "max": [
+    10.497,
+    83.48,
+    13.598
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_anim": "blink emission"
+   }
+  },
+  "SE_BridgeB_Connector": {
+   "pivot": [
+    0.0,
+    3.0,
+    -17.3
+   ],
+   "min": [
+    -3.42,
+    -1.55,
+    -21.74
+   ],
+   "max": [
+    3.42,
+    4.89,
+    2.036
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "connector",
+    "ph_ramp": 2,
+    "ph_length": 4.0,
+    "ph_note": "clamps onto the platform rim at local z<0; hinge at z=+4.0"
+   }
+  },
+  "SE_BridgeB_Ramp": {
+   "pivot": [
+    0.0,
+    3.0,
+    -29.3
+   ],
+   "min": [
+    -3.42,
+    -2.483,
+    -40.6
+   ],
+   "max": [
+    3.42,
+    4.91,
+    -28.834
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "ramp",
+    "ph_ramp": 2,
+    "ph_length": 10.0,
+    "ph_drop": 3.0
+   }
+  },
+  "SE_BridgeB_Straight": {
+   "pivot": [
+    0.0,
+    3.0,
+    -21.3
+   ],
+   "min": [
+    -3.42,
+    0.33,
+    -29.74
+   ],
+   "max": [
+    3.42,
+    6.41,
+    -20.895
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "straight",
+    "ph_ramp": 2,
+    "ph_length": 8.0,
+    "ph_note": "hinge joints at both ends allow +-20 deg pitch to follow the planet curvature"
+   }
+  },
+  "SE_BridgeB_Support": {
+   "pivot": [
+    0.0,
+    3.0,
+    -29.3
+   ],
+   "min": [
+    -4.45,
+    -5.4,
+    -30.25
+   ],
+   "max": [
+    4.45,
+    1.3,
+    -28.35
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "support",
+    "ph_ramp": 2,
+    "ph_leg": 4.5,
+    "ph_note": "sits under a hinge joint; scaled along local -y to reach the ground"
+   }
+  },
+  "SE_Bridge_Connector": {
+   "pivot": [
+    -0.0,
+    3.0,
+    17.3
+   ],
+   "min": [
+    -3.42,
+    -1.55,
+    -2.036
+   ],
+   "max": [
+    3.42,
+    4.89,
+    21.74
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "connector",
+    "ph_ramp": 1,
+    "ph_length": 4.0,
+    "ph_note": "clamps onto the platform rim at local z<0; hinge at z=+4.0"
+   }
+  },
+  "SE_Bridge_Ramp": {
+   "pivot": [
+    -0.0,
+    3.0,
+    29.3
+   ],
+   "min": [
+    -3.42,
+    -2.483,
+    28.834
+   ],
+   "max": [
+    3.42,
+    4.91,
+    40.6
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "ramp",
+    "ph_ramp": 1,
+    "ph_length": 10.0,
+    "ph_drop": 3.0
+   }
+  },
+  "SE_Bridge_Straight": {
+   "pivot": [
+    -0.0,
+    3.0,
+    21.3
+   ],
+   "min": [
+    -3.42,
+    0.33,
+    20.895
+   ],
+   "max": [
+    3.42,
+    6.41,
+    29.74
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "straight",
+    "ph_ramp": 1,
+    "ph_length": 8.0,
+    "ph_note": "hinge joints at both ends allow +-20 deg pitch to follow the planet curvature"
+   }
+  },
+  "SE_Bridge_Support": {
+   "pivot": [
+    -0.0,
+    3.0,
+    29.3
+   ],
+   "min": [
+    -4.45,
+    -5.4,
+    28.35
+   ],
+   "max": [
+    4.45,
+    1.3,
+    30.25
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_module": "support",
+    "ph_ramp": 1,
+    "ph_leg": 4.5,
+    "ph_note": "sits under a hinge joint; scaled along local -y to reach the ground"
+   }
+  },
+  "SE_Buyer": {
+   "pivot": [
+    6.3429,
+    5.5,
+    -2.3086
+   ],
+   "min": [
+    4.272,
+    4.2,
+    -4.498
+   ],
+   "max": [
+    7.06,
+    25.075,
+    -0.955
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "buyer hatch: material thrown in is sold at once; pivot = hatch centre outside, +z outward"
+   }
+  },
+  "SE_Cabin": {
+   "pivot": [
+    -6.4,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -9.28,
+    8.689,
+    -2.415
+   ],
+   "max": [
+    -6.245,
+    12.85,
+    2.415
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_anim": "circle around the barrel axis on the ring rail; translate along local Y on the vertical rail",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 71.1,
+    "ph_slot_angle": 270.0,
+    "ph_ring_radius": 6.95,
+    "ph_role": "carriage of the loading arm, modelled at the switch (ph_slot_angle = its azimuth there), standing on the ring rail"
+   }
+  },
+  "SE_Cabin_Pinion": {
+   "pivot": [
+    -6.85,
+    11.5,
+    -0.0
+   ],
+   "min": [
+    -7.276,
+    11.07,
+    -0.24
+   ],
+   "max": [
+    -6.424,
+    11.93,
+    0.24
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Cabin",
+    "ph_length": 0.4,
+    "ph_role": "drive pinion on the rack, pitch radius 0.40 m; optional spin around the tangential axis"
+   }
+  },
+  "SE_Cabin_RingPinion_01": {
+   "pivot": [
+    -7.9225,
+    9.58,
+    -1.4826
+   ],
+   "min": [
+    -8.348,
+    9.3,
+    -1.913
+   ],
+   "max": [
+    -7.497,
+    9.86,
+    -1.053
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Cabin",
+    "ph_length": 0.4,
+    "ph_role": "drive pinion on the gear rim of the ring rail, pitch radius 0.40 m; optional spin around local Y"
+   }
+  },
+  "SE_Cabin_RingPinion_02": {
+   "pivot": [
+    -7.9225,
+    9.58,
+    1.4826
+   ],
+   "min": [
+    -8.348,
+    9.3,
+    1.053
+   ],
+   "max": [
+    -7.497,
+    9.86,
+    1.913
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Cabin",
+    "ph_length": 0.4,
+    "ph_role": "drive pinion on the gear rim of the ring rail, pitch radius 0.40 m; optional spin around local Y"
+   }
+  },
+  "SE_Capsule_Barrel": {
+   "pivot": [
+    6.1743,
+    3.4,
+    12.1177
+   ],
+   "min": [
+    5.367,
+    3.4,
+    11.311
+   ],
+   "max": [
+    6.981,
+    6.4,
+    12.948
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: riveted stave barrel (stone); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_Barrel_Fill": {
+   "pivot": [
+    6.1743,
+    3.664,
+    12.1177
+   ],
+   "min": [
+    5.594,
+    3.664,
+    11.538
+   ],
+   "max": [
+    6.754,
+    5.564,
+    12.698
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_Barrel",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.9,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_Barrel_Glass": {
+   "pivot": [
+    6.1743,
+    3.66,
+    12.1177
+   ],
+   "min": [
+    5.477,
+    3.67,
+    11.421
+   ],
+   "max": [
+    6.871,
+    5.59,
+    12.815
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_Barrel",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_Barrel_Lamp": {
+   "pivot": [
+    6.1743,
+    5.83,
+    12.1177
+   ],
+   "min": [
+    5.614,
+    5.8,
+    11.558
+   ],
+   "max": [
+    6.734,
+    5.86,
+    12.678
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_Barrel",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_CoreField": {
+   "pivot": [
+    6.1743,
+    3.4,
+    -12.1177
+   ],
+   "min": [
+    5.334,
+    3.4,
+    -12.913
+   ],
+   "max": [
+    7.014,
+    6.4,
+    -11.323
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: containment cage (core material); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_CoreField_Fill": {
+   "pivot": [
+    6.1743,
+    3.864,
+    -12.1177
+   ],
+   "min": [
+    5.754,
+    3.864,
+    -12.538
+   ],
+   "max": [
+    6.594,
+    5.364,
+    -11.698
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_CoreField",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.5,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_CoreField_Glass": {
+   "pivot": [
+    6.1743,
+    3.86,
+    -12.1177
+   ],
+   "min": [
+    5.684,
+    3.87,
+    -12.608
+   ],
+   "max": [
+    6.664,
+    5.37,
+    -11.628
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_CoreField",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_CoreField_Lamp": {
+   "pivot": [
+    6.1743,
+    5.76,
+    -12.1177
+   ],
+   "min": [
+    5.574,
+    5.735,
+    -12.718
+   ],
+   "max": [
+    6.774,
+    5.785,
+    -11.518
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_CoreField",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_GlassSphere": {
+   "pivot": [
+    12.6967,
+    3.4,
+    4.8738
+   ],
+   "min": [
+    11.855,
+    3.4,
+    4.083
+   ],
+   "max": [
+    13.539,
+    6.4,
+    5.665
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: glass sphere in a gimbal (water); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_GlassSphere_Fill": {
+   "pivot": [
+    12.6967,
+    4.4,
+    4.8738
+   ],
+   "min": [
+    12.162,
+    4.4,
+    4.339
+   ],
+   "max": [
+    13.232,
+    5.28,
+    5.409
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GlassSphere",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 0.88,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_GlassSphere_Glass": {
+   "pivot": [
+    12.6967,
+    4.42,
+    4.8738
+   ],
+   "min": [
+    11.997,
+    4.429,
+    4.174
+   ],
+   "max": [
+    13.396,
+    5.438,
+    5.573
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GlassSphere",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_GlassSphere_Lamp": {
+   "pivot": [
+    12.6967,
+    3.625,
+    4.8738
+   ],
+   "min": [
+    12.017,
+    3.6,
+    4.194
+   ],
+   "max": [
+    13.377,
+    3.65,
+    5.554
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GlassSphere",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_GlowPrism": {
+   "pivot": [
+    12.6967,
+    3.4,
+    -4.8738
+   ],
+   "min": [
+    11.892,
+    3.4,
+    -5.624
+   ],
+   "max": [
+    13.527,
+    6.4,
+    -4.124
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: glowing prism lantern (crystal); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_GlowPrism_Fill": {
+   "pivot": [
+    12.6967,
+    3.824,
+    -4.8738
+   ],
+   "min": [
+    12.362,
+    3.824,
+    -5.243
+   ],
+   "max": [
+    13.077,
+    5.484,
+    -4.51
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GlowPrism",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.66,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_GlowPrism_Glass": {
+   "pivot": [
+    12.6967,
+    3.82,
+    -4.8738
+   ],
+   "min": [
+    11.987,
+    3.82,
+    -5.489
+   ],
+   "max": [
+    13.407,
+    5.56,
+    -4.259
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GlowPrism",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_GlowPrism_Lamp": {
+   "pivot": [
+    12.6967,
+    5.83,
+    -4.8738
+   ],
+   "min": [
+    12.157,
+    5.805,
+    -5.414
+   ],
+   "max": [
+    13.237,
+    5.855,
+    -4.334
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GlowPrism",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_GoldVault": {
+   "pivot": [
+    -10.1068,
+    3.4,
+    -9.1002
+   ],
+   "min": [
+    -10.747,
+    3.4,
+    -9.74
+   ],
+   "max": [
+    -9.467,
+    6.4,
+    -8.303
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: safe with wheel lock (gold); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_GoldVault_Fill": {
+   "pivot": [
+    -10.1068,
+    3.824,
+    -9.1002
+   ],
+   "min": [
+    -10.547,
+    3.824,
+    -9.54
+   ],
+   "max": [
+    -9.667,
+    5.364,
+    -8.66
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GoldVault",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.54,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_GoldVault_Glass": {
+   "pivot": [
+    -10.1068,
+    3.82,
+    -9.1002
+   ],
+   "min": [
+    -10.588,
+    3.83,
+    -9.581
+   ],
+   "max": [
+    -9.626,
+    5.37,
+    -8.619
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GoldVault",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_GoldVault_Lamp": {
+   "pivot": [
+    -10.1068,
+    5.875,
+    -9.1002
+   ],
+   "min": [
+    -10.607,
+    5.843,
+    -9.6
+   ],
+   "max": [
+    -9.607,
+    5.908,
+    -8.6
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_GoldVault",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_HeavyDuty": {
+   "pivot": [
+    10.1068,
+    3.4,
+    -9.1002
+   ],
+   "min": [
+    9.272,
+    3.4,
+    -9.935
+   ],
+   "max": [
+    10.942,
+    6.4,
+    -8.265
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: armoured canister (titanium); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_HeavyDuty_Fill": {
+   "pivot": [
+    10.1068,
+    3.864,
+    -9.1002
+   ],
+   "min": [
+    9.567,
+    3.864,
+    -9.64
+   ],
+   "max": [
+    10.647,
+    5.284,
+    -8.56
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_HeavyDuty",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.42,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_HeavyDuty_Glass": {
+   "pivot": [
+    10.1068,
+    3.86,
+    -9.1002
+   ],
+   "min": [
+    9.507,
+    3.86,
+    -9.7
+   ],
+   "max": [
+    10.707,
+    5.3,
+    -8.5
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_HeavyDuty",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_HeavyDuty_Lamp": {
+   "pivot": [
+    10.1068,
+    5.795,
+    -9.1002
+   ],
+   "min": [
+    9.537,
+    5.765,
+    -9.67
+   ],
+   "max": [
+    10.677,
+    5.825,
+    -8.53
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_HeavyDuty",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_MagneticBin": {
+   "pivot": [
+    -10.1068,
+    3.4,
+    9.1002
+   ],
+   "min": [
+    -10.931,
+    3.4,
+    8.274
+   ],
+   "max": [
+    -9.282,
+    6.4,
+    9.939
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: magnetic basket with coils (iron); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_MagneticBin_Fill": {
+   "pivot": [
+    -10.1068,
+    3.724,
+    9.1002
+   ],
+   "min": [
+    -10.692,
+    3.724,
+    8.515
+   ],
+   "max": [
+    -9.522,
+    5.484,
+    9.685
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_MagneticBin",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.76,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_MagneticBin_Lamp": {
+   "pivot": [
+    -10.1068,
+    5.83,
+    9.1002
+   ],
+   "min": [
+    -10.667,
+    5.8,
+    8.54
+   ],
+   "max": [
+    -9.547,
+    5.86,
+    9.66
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_MagneticBin",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_OreHopper": {
+   "pivot": [
+    10.1068,
+    3.4,
+    9.1002
+   ],
+   "min": [
+    9.428,
+    3.4,
+    8.421
+   ],
+   "max": [
+    10.786,
+    6.4,
+    9.8
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: ore bunker with chute (copper); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_OreHopper_Fill": {
+   "pivot": [
+    10.1068,
+    4.3,
+    9.1002
+   ],
+   "min": [
+    9.647,
+    4.3,
+    8.64
+   ],
+   "max": [
+    10.567,
+    5.48,
+    9.56
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_OreHopper",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.18,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_OreHopper_Lamp": {
+   "pivot": [
+    10.1068,
+    5.88,
+    9.1002
+   ],
+   "min": [
+    9.557,
+    5.85,
+    8.55
+   ],
+   "max": [
+    10.657,
+    5.91,
+    9.65
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_OreHopper",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_OrganicTank": {
+   "pivot": [
+    -12.6967,
+    3.4,
+    -4.8738
+   ],
+   "min": [
+    -13.483,
+    3.4,
+    -5.667
+   ],
+   "max": [
+    -11.903,
+    6.4,
+    -4.093
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: fermenter with hoses and breathers (biomass); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_OrganicTank_Fill": {
+   "pivot": [
+    -12.6967,
+    3.804,
+    -4.8738
+   ],
+   "min": [
+    -13.242,
+    3.804,
+    -5.419
+   ],
+   "max": [
+    -12.152,
+    5.324,
+    -4.329
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_OrganicTank",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.52,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_OrganicTank_Glass": {
+   "pivot": [
+    -12.6967,
+    3.8,
+    -4.8738
+   ],
+   "min": [
+    -13.282,
+    3.9,
+    -5.459
+   ],
+   "max": [
+    -12.112,
+    5.32,
+    -4.289
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_OrganicTank",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_OrganicTank_Lamp": {
+   "pivot": [
+    -12.6967,
+    5.8,
+    -4.8738
+   ],
+   "min": [
+    -13.267,
+    5.77,
+    -5.444
+   ],
+   "max": [
+    -12.127,
+    5.83,
+    -4.304
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_OrganicTank",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_PressTub": {
+   "pivot": [
+    -6.1743,
+    3.4,
+    12.1177
+   ],
+   "min": [
+    -7.004,
+    3.4,
+    11.418
+   ],
+   "max": [
+    -5.344,
+    6.4,
+    12.818
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: press tub with spindles (soil); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_PressTub_Fill": {
+   "pivot": [
+    -6.1743,
+    3.764,
+    12.1177
+   ],
+   "min": [
+    -6.719,
+    3.764,
+    11.573
+   ],
+   "max": [
+    -5.629,
+    4.964,
+    12.663
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_PressTub",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.2,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_PressTub_Lamp": {
+   "pivot": [
+    -6.1743,
+    5.9,
+    12.1177
+   ],
+   "min": [
+    -6.714,
+    5.87,
+    11.578
+   ],
+   "max": [
+    -5.634,
+    5.93,
+    12.658
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_PressTub",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_PrismBox": {
+   "pivot": [
+    -12.6967,
+    3.4,
+    4.8738
+   ],
+   "min": [
+    -13.502,
+    3.4,
+    4.14
+   ],
+   "max": [
+    -11.892,
+    6.4,
+    5.622
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: faceted crystal case (quartz); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_PrismBox_Fill": {
+   "pivot": [
+    -12.6967,
+    3.844,
+    4.8738
+   ],
+   "min": [
+    -13.196,
+    3.844,
+    4.335
+   ],
+   "max": [
+    -12.179,
+    5.344,
+    5.395
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_PrismBox",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.5,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_PrismBox_Glass": {
+   "pivot": [
+    -12.6967,
+    3.84,
+    4.8738
+   ],
+   "min": [
+    -13.387,
+    3.85,
+    4.276
+   ],
+   "max": [
+    -12.007,
+    5.39,
+    5.471
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_PrismBox",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_PrismBox_Lamp": {
+   "pivot": [
+    -12.6967,
+    5.87,
+    4.8738
+   ],
+   "min": [
+    -13.247,
+    5.84,
+    4.324
+   ],
+   "max": [
+    -12.147,
+    5.9,
+    5.424
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_PrismBox",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Capsule_StasisRing": {
+   "pivot": [
+    -6.1743,
+    3.4,
+    -12.1177
+   ],
+   "min": [
+    -6.948,
+    3.4,
+    -12.952
+   ],
+   "max": [
+    -5.4,
+    6.4,
+    -11.334
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 3.0,
+    "ph_slot_angle": 0.0,
+    "ph_ring_radius": 0.85,
+    "ph_role": "container template: stasis rings with a floating core (alien alloy); cloned, scaled and tinted by the game; front = local +z"
+   }
+  },
+  "SE_Capsule_StasisRing_Fill": {
+   "pivot": [
+    -6.1743,
+    3.96,
+    -12.1177
+   ],
+   "min": [
+    -6.484,
+    3.96,
+    -12.428
+   ],
+   "max": [
+    -5.864,
+    5.34,
+    -11.808
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_StasisRing",
+    "ph_tint": true,
+    "ph_lit": true,
+    "ph_length": 1.38,
+    "ph_role": "content: white loose material, tinted; pivot on its floor, scale local y with the fill level"
+   }
+  },
+  "SE_Capsule_StasisRing_Glass": {
+   "pivot": [
+    -6.1743,
+    3.9,
+    -12.1177
+   ],
+   "min": [
+    -6.644,
+    3.9,
+    -12.588
+   ],
+   "max": [
+    -5.704,
+    5.4,
+    -11.648
+   ],
+   "slots": [
+    "SE_Field"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_StasisRing",
+    "ph_role": "clear shell (see-through slot SE_Field)"
+   }
+  },
+  "SE_Capsule_StasisRing_Lamp": {
+   "pivot": [
+    -6.1743,
+    3.67,
+    -12.1177
+   ],
+   "min": [
+    -6.774,
+    3.645,
+    -12.718
+   ],
+   "max": [
+    -5.574,
+    3.695,
+    -11.518
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Capsule_StasisRing",
+    "ph_role": "status ring (emissive slot SE_Glow, colour set in Unity)"
+   }
+  },
+  "SE_Chamber_Light_01": {
+   "pivot": [
+    -1.65,
+    8.66,
+    6.27
+   ],
+   "min": [
+    -1.933,
+    8.37,
+    6.26
+   ],
+   "max": [
+    -1.367,
+    8.95,
+    6.619
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Base",
+    "ph_role": "chamber lamp 1: lit when the chamber is loaded (emission set in Unity)"
+   }
+  },
+  "SE_Chamber_Light_02": {
+   "pivot": [
+    -0.55,
+    8.66,
+    6.27
+   ],
+   "min": [
+    -0.833,
+    8.37,
+    6.26
+   ],
+   "max": [
+    -0.267,
+    8.95,
+    6.619
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Base",
+    "ph_role": "chamber lamp 2: lit when the chamber is loaded (emission set in Unity)"
+   }
+  },
+  "SE_Chamber_Light_03": {
+   "pivot": [
+    0.55,
+    8.66,
+    6.27
+   ],
+   "min": [
+    0.267,
+    8.37,
+    6.26
+   ],
+   "max": [
+    0.833,
+    8.95,
+    6.619
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Base",
+    "ph_role": "chamber lamp 3: lit when the chamber is loaded (emission set in Unity)"
+   }
+  },
+  "SE_Chamber_Light_04": {
+   "pivot": [
+    1.65,
+    8.66,
+    6.27
+   ],
+   "min": [
+    1.367,
+    8.37,
+    6.26
+   ],
+   "max": [
+    1.933,
+    8.95,
+    6.619
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Base",
+    "ph_role": "chamber lamp 4: lit when the chamber is loaded (emission set in Unity)"
+   }
+  },
+  "SE_CoreAnchor": {
+   "pivot": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "min": [
+    -2.83,
+    -31.0,
+    -2.8
+   ],
+   "max": [
+    2.83,
+    0.5,
+    2.8
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_non_minable": true,
+    "ph_role": "core anchor pillar: terrain inside COL_CoreAnchor_Keepout stays"
+   }
+  },
+  "SE_Details": {
+   "pivot": [
+    -0.0,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -11.72,
+    3.03,
+    -11.321
+   ],
+   "max": [
+    11.62,
+    3.086,
+    12.06
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {}
+  },
+  "SE_FireConsole": {
+   "pivot": [
+    -4.5,
+    3.05,
+    7.7942
+   ],
+   "min": [
+    -6.237,
+    3.039,
+    5.669
+   ],
+   "max": [
+    -2.863,
+    5.186,
+    9.458
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot_angle": 330.0,
+    "ph_role": "fire console; the player stands outside and looks over it at the barrel"
+   }
+  },
+  "SE_FireConsole_Light": {
+   "pivot": [
+    -4.9435,
+    4.94,
+    7.1225
+   ],
+   "min": [
+    -5.094,
+    4.938,
+    6.972
+   ],
+   "max": [
+    -4.794,
+    5.19,
+    7.272
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_FireConsole",
+    "ph_role": "ready lamp (emission set in Unity)"
+   }
+  },
+  "SE_FireLever": {
+   "pivot": [
+    -4.1063,
+    4.11,
+    7.9523
+   ],
+   "min": [
+    -4.253,
+    3.99,
+    7.595
+   ],
+   "max": [
+    -3.784,
+    4.87,
+    8.106
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_FireConsole",
+    "ph_role": "fire lever, rests 18 deg towards the barrel; pull = turn around the console's tangential axis towards the player"
+   }
+  },
+  "SE_Leg_01": {
+   "pivot": [
+    3.9599,
+    0.45,
+    14.7787
+   ],
+   "min": [
+    3.15,
+    -1.47,
+    13.969
+   ],
+   "max": [
+    4.77,
+    0.45,
+    15.589
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 1,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_01_Foot": {
+   "pivot": [
+    3.9599,
+    -1.6,
+    14.7787
+   ],
+   "min": [
+    2.96,
+    -1.605,
+    13.779
+   ],
+   "max": [
+    4.96,
+    -0.92,
+    15.779
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_01_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_01_Inner": {
+   "pivot": [
+    3.9599,
+    -1.35,
+    14.7787
+   ],
+   "min": [
+    3.599,
+    -1.6,
+    14.399
+   ],
+   "max": [
+    4.321,
+    -1.35,
+    15.159
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_01",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_02": {
+   "pivot": [
+    10.8187,
+    0.45,
+    10.8187
+   ],
+   "min": [
+    10.055,
+    -1.47,
+    10.055
+   ],
+   "max": [
+    11.582,
+    0.45,
+    11.582
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 2,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_02_Foot": {
+   "pivot": [
+    10.8187,
+    -1.6,
+    10.8187
+   ],
+   "min": [
+    9.819,
+    -1.605,
+    9.819
+   ],
+   "max": [
+    11.819,
+    -0.92,
+    11.819
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_02_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_02_Inner": {
+   "pivot": [
+    10.8187,
+    -1.35,
+    10.8187
+   ],
+   "min": [
+    10.457,
+    -1.6,
+    10.439
+   ],
+   "max": [
+    11.18,
+    -1.35,
+    11.199
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_02",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_03": {
+   "pivot": [
+    14.7787,
+    0.45,
+    3.9599
+   ],
+   "min": [
+    13.969,
+    -1.47,
+    3.15
+   ],
+   "max": [
+    15.589,
+    0.45,
+    4.77
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 3,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_03_Foot": {
+   "pivot": [
+    14.7787,
+    -1.6,
+    3.9599
+   ],
+   "min": [
+    13.779,
+    -1.605,
+    2.96
+   ],
+   "max": [
+    15.779,
+    -0.92,
+    4.96
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_03_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_03_Inner": {
+   "pivot": [
+    14.7787,
+    -1.35,
+    3.9599
+   ],
+   "min": [
+    14.417,
+    -1.6,
+    3.58
+   ],
+   "max": [
+    15.14,
+    -1.35,
+    4.34
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_03",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_04": {
+   "pivot": [
+    14.7787,
+    0.45,
+    -3.9599
+   ],
+   "min": [
+    13.969,
+    -1.47,
+    -4.77
+   ],
+   "max": [
+    15.589,
+    0.45,
+    -3.15
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 4,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_04_Foot": {
+   "pivot": [
+    14.7787,
+    -1.6,
+    -3.9599
+   ],
+   "min": [
+    13.779,
+    -1.605,
+    -4.96
+   ],
+   "max": [
+    15.779,
+    -0.92,
+    -2.96
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_04_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_04_Inner": {
+   "pivot": [
+    14.7787,
+    -1.35,
+    -3.9599
+   ],
+   "min": [
+    14.417,
+    -1.6,
+    -4.34
+   ],
+   "max": [
+    15.14,
+    -1.35,
+    -3.58
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_04",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_05": {
+   "pivot": [
+    10.8187,
+    0.45,
+    -10.8187
+   ],
+   "min": [
+    10.055,
+    -1.47,
+    -11.582
+   ],
+   "max": [
+    11.582,
+    0.45,
+    -10.055
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 5,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_05_Foot": {
+   "pivot": [
+    10.8187,
+    -1.6,
+    -10.8187
+   ],
+   "min": [
+    9.819,
+    -1.605,
+    -11.819
+   ],
+   "max": [
+    11.819,
+    -0.92,
+    -9.819
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_05_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_05_Inner": {
+   "pivot": [
+    10.8187,
+    -1.35,
+    -10.8187
+   ],
+   "min": [
+    10.457,
+    -1.6,
+    -11.199
+   ],
+   "max": [
+    11.18,
+    -1.35,
+    -10.439
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_05",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_06": {
+   "pivot": [
+    3.9599,
+    0.45,
+    -14.7787
+   ],
+   "min": [
+    3.15,
+    -1.47,
+    -15.589
+   ],
+   "max": [
+    4.77,
+    0.45,
+    -13.969
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 6,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_06_Foot": {
+   "pivot": [
+    3.9599,
+    -1.6,
+    -14.7787
+   ],
+   "min": [
+    2.96,
+    -1.605,
+    -15.779
+   ],
+   "max": [
+    4.96,
+    -0.92,
+    -13.779
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_06_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_06_Inner": {
+   "pivot": [
+    3.9599,
+    -1.35,
+    -14.7787
+   ],
+   "min": [
+    3.599,
+    -1.6,
+    -15.159
+   ],
+   "max": [
+    4.321,
+    -1.35,
+    -14.399
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_06",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_07": {
+   "pivot": [
+    -3.9599,
+    0.45,
+    -14.7787
+   ],
+   "min": [
+    -4.77,
+    -1.47,
+    -15.589
+   ],
+   "max": [
+    -3.15,
+    0.45,
+    -13.969
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 7,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_07_Foot": {
+   "pivot": [
+    -3.9599,
+    -1.6,
+    -14.7787
+   ],
+   "min": [
+    -4.96,
+    -1.605,
+    -15.779
+   ],
+   "max": [
+    -2.96,
+    -0.92,
+    -13.779
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_07_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_07_Inner": {
+   "pivot": [
+    -3.9599,
+    -1.35,
+    -14.7787
+   ],
+   "min": [
+    -4.321,
+    -1.6,
+    -15.159
+   ],
+   "max": [
+    -3.599,
+    -1.35,
+    -14.399
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_07",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_08": {
+   "pivot": [
+    -10.8187,
+    0.45,
+    -10.8187
+   ],
+   "min": [
+    -11.582,
+    -1.47,
+    -11.582
+   ],
+   "max": [
+    -10.055,
+    0.45,
+    -10.055
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 8,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_08_Foot": {
+   "pivot": [
+    -10.8187,
+    -1.6,
+    -10.8187
+   ],
+   "min": [
+    -11.819,
+    -1.605,
+    -11.819
+   ],
+   "max": [
+    -9.819,
+    -0.92,
+    -9.819
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_08_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_08_Inner": {
+   "pivot": [
+    -10.8187,
+    -1.35,
+    -10.8187
+   ],
+   "min": [
+    -11.18,
+    -1.6,
+    -11.199
+   ],
+   "max": [
+    -10.457,
+    -1.35,
+    -10.439
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_08",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_09": {
+   "pivot": [
+    -14.7787,
+    0.45,
+    -3.9599
+   ],
+   "min": [
+    -15.589,
+    -1.47,
+    -4.77
+   ],
+   "max": [
+    -13.969,
+    0.45,
+    -3.15
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 9,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_09_Foot": {
+   "pivot": [
+    -14.7787,
+    -1.6,
+    -3.9599
+   ],
+   "min": [
+    -15.779,
+    -1.605,
+    -4.96
+   ],
+   "max": [
+    -13.779,
+    -0.92,
+    -2.96
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_09_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_09_Inner": {
+   "pivot": [
+    -14.7787,
+    -1.35,
+    -3.9599
+   ],
+   "min": [
+    -15.14,
+    -1.6,
+    -4.34
+   ],
+   "max": [
+    -14.417,
+    -1.35,
+    -3.58
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_09",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_10": {
+   "pivot": [
+    -14.7787,
+    0.45,
+    3.9599
+   ],
+   "min": [
+    -15.589,
+    -1.47,
+    3.15
+   ],
+   "max": [
+    -13.969,
+    0.45,
+    4.77
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 10,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_10_Foot": {
+   "pivot": [
+    -14.7787,
+    -1.6,
+    3.9599
+   ],
+   "min": [
+    -15.779,
+    -1.605,
+    2.96
+   ],
+   "max": [
+    -13.779,
+    -0.92,
+    4.96
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_10_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_10_Inner": {
+   "pivot": [
+    -14.7787,
+    -1.35,
+    3.9599
+   ],
+   "min": [
+    -15.14,
+    -1.6,
+    3.58
+   ],
+   "max": [
+    -14.417,
+    -1.35,
+    4.34
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_10",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_11": {
+   "pivot": [
+    -10.8187,
+    0.45,
+    10.8187
+   ],
+   "min": [
+    -11.582,
+    -1.47,
+    10.055
+   ],
+   "max": [
+    -10.055,
+    0.45,
+    11.582
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 11,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_11_Foot": {
+   "pivot": [
+    -10.8187,
+    -1.6,
+    10.8187
+   ],
+   "min": [
+    -11.819,
+    -1.605,
+    9.819
+   ],
+   "max": [
+    -9.819,
+    -0.92,
+    11.819
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_11_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_11_Inner": {
+   "pivot": [
+    -10.8187,
+    -1.35,
+    10.8187
+   ],
+   "min": [
+    -11.18,
+    -1.6,
+    10.439
+   ],
+   "max": [
+    -10.457,
+    -1.35,
+    11.199
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_11",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Leg_12": {
+   "pivot": [
+    -3.9599,
+    0.45,
+    14.7787
+   ],
+   "min": [
+    -4.77,
+    -1.47,
+    13.969
+   ],
+   "max": [
+    -3.15,
+    0.45,
+    15.589
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_leg": 12,
+    "ph_role": "telescopic leg sleeve"
+   }
+  },
+  "SE_Leg_12_Foot": {
+   "pivot": [
+    -3.9599,
+    -1.6,
+    14.7787
+   ],
+   "min": [
+    -4.96,
+    -1.605,
+    13.779
+   ],
+   "max": [
+    -2.96,
+    -0.92,
+    15.779
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_12_Inner",
+    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
+   }
+  },
+  "SE_Leg_12_Inner": {
+   "pivot": [
+    -3.9599,
+    -1.35,
+    14.7787
+   ],
+   "min": [
+    -4.321,
+    -1.6,
+    14.399
+   ],
+   "max": [
+    -3.599,
+    -1.35,
+    15.159
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Leg_12",
+    "ph_telescope": true,
+    "ph_length": 0.25,
+    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
+   }
+  },
+  "SE_Platform": {
+   "pivot": [
+    -0.0,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -17.509,
+    0.4,
+    -17.46
+   ],
+   "max": [
+    17.46,
+    3.11,
+    17.46
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "walkable deck, top at local y=0.05",
+    "ph_platform_radius": 17.5,
+    "ph_ring_radius": 13.6,
+    "ph_tower_foot": 6.25
+   }
+  },
+  "SE_Platform_Railing": {
+   "pivot": [
+    -0.0,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -17.315,
+    3.04,
+    -17.083
+   ],
+   "max": [
+    17.253,
+    4.27,
+    17.083
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {}
+  },
+  "SE_Port_01": {
+   "pivot": [
+    -8.4215,
+    5.2,
+    16.5282
+   ],
+   "min": [
+    -8.722,
+    1.7,
+    15.336
+   ],
+   "max": [
+    -7.583,
+    4.59,
+    16.828
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 1,
+    "ph_slot": 1,
+    "ph_role": "beam receiver of container plot 1; local +z points away from the tower"
+   }
+  },
+  "SE_Port_01_Light": {
+   "pivot": [
+    -8.4215,
+    5.2,
+    16.5282
+   ],
+   "min": [
+    -8.707,
+    4.9,
+    16.228
+   ],
+   "max": [
+    -8.136,
+    5.5,
+    16.869
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_01",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_01_Ring": {
+   "pivot": [
+    -8.4215,
+    5.2,
+    16.5282
+   ],
+   "min": [
+    -9.05,
+    4.495,
+    16.143
+   ],
+   "max": [
+    -7.793,
+    5.905,
+    16.914
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_01",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_01_Sign": {
+   "pivot": [
+    -8.4215,
+    6.45,
+    16.5282
+   ],
+   "min": [
+    -9.215,
+    5.75,
+    16.075
+   ],
+   "max": [
+    -7.623,
+    6.83,
+    16.972
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_01",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_02": {
+   "pivot": [
+    8.4215,
+    5.2,
+    16.5282
+   ],
+   "min": [
+    7.583,
+    1.7,
+    15.336
+   ],
+   "max": [
+    8.722,
+    4.59,
+    16.828
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 2,
+    "ph_slot": 2,
+    "ph_role": "beam receiver of container plot 2; local +z points away from the tower"
+   }
+  },
+  "SE_Port_02_Light": {
+   "pivot": [
+    8.4215,
+    5.2,
+    16.5282
+   ],
+   "min": [
+    8.136,
+    4.9,
+    16.228
+   ],
+   "max": [
+    8.707,
+    5.5,
+    16.869
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_02",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_02_Ring": {
+   "pivot": [
+    8.4215,
+    5.2,
+    16.5282
+   ],
+   "min": [
+    7.793,
+    4.495,
+    16.143
+   ],
+   "max": [
+    9.05,
+    5.905,
+    16.914
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_02",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_02_Sign": {
+   "pivot": [
+    8.4215,
+    6.45,
+    16.5282
+   ],
+   "min": [
+    7.623,
+    5.75,
+    16.075
+   ],
+   "max": [
+    9.215,
+    6.83,
+    16.972
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_02",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_03": {
+   "pivot": [
+    -13.7853,
+    5.2,
+    12.4124
+   ],
+   "min": [
+    -14.085,
+    1.7,
+    11.376
+   ],
+   "max": [
+    -12.689,
+    4.59,
+    12.712
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 3,
+    "ph_slot": 3,
+    "ph_role": "beam receiver of container plot 3; local +z points away from the tower"
+   }
+  },
+  "SE_Port_03_Light": {
+   "pivot": [
+    -13.7853,
+    5.2,
+    12.4124
+   ],
+   "min": [
+    -14.082,
+    4.9,
+    12.112
+   ],
+   "max": [
+    -13.5,
+    5.5,
+    12.712
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_03",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_03_Ring": {
+   "pivot": [
+    -13.7853,
+    5.2,
+    12.4124
+   ],
+   "min": [
+    -14.29,
+    4.495,
+    11.867
+   ],
+   "max": [
+    -13.281,
+    5.905,
+    12.958
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_03",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_03_Sign": {
+   "pivot": [
+    -13.7853,
+    6.45,
+    12.4124
+   ],
+   "min": [
+    -14.405,
+    5.75,
+    11.726
+   ],
+   "max": [
+    -13.158,
+    6.83,
+    13.092
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_03",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_04": {
+   "pivot": [
+    13.7853,
+    5.2,
+    12.4124
+   ],
+   "min": [
+    12.689,
+    1.7,
+    11.376
+   ],
+   "max": [
+    14.085,
+    4.59,
+    12.712
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 4,
+    "ph_slot": 4,
+    "ph_role": "beam receiver of container plot 4; local +z points away from the tower"
+   }
+  },
+  "SE_Port_04_Light": {
+   "pivot": [
+    13.7853,
+    5.2,
+    12.4124
+   ],
+   "min": [
+    13.5,
+    4.9,
+    12.112
+   ],
+   "max": [
+    14.082,
+    5.5,
+    12.712
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_04",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_04_Ring": {
+   "pivot": [
+    13.7853,
+    5.2,
+    12.4124
+   ],
+   "min": [
+    13.281,
+    4.495,
+    11.867
+   ],
+   "max": [
+    14.29,
+    5.905,
+    12.958
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_04",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_04_Sign": {
+   "pivot": [
+    13.7853,
+    6.45,
+    12.4124
+   ],
+   "min": [
+    13.158,
+    5.75,
+    11.726
+   ],
+   "max": [
+    14.405,
+    6.83,
+    13.092
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_04",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_05": {
+   "pivot": [
+    -17.3179,
+    5.2,
+    6.6477
+   ],
+   "min": [
+    -17.618,
+    1.7,
+    5.905
+   ],
+   "max": [
+    -16.11,
+    4.59,
+    6.948
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 5,
+    "ph_slot": 5,
+    "ph_role": "beam receiver of container plot 5; local +z points away from the tower"
+   }
+  },
+  "SE_Port_05_Light": {
+   "pivot": [
+    -17.3179,
+    5.2,
+    6.6477
+   ],
+   "min": [
+    -17.67,
+    4.9,
+    6.348
+   ],
+   "max": [
+    -17.033,
+    5.5,
+    6.948
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_05",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_05_Ring": {
+   "pivot": [
+    -17.3179,
+    5.2,
+    6.6477
+   ],
+   "min": [
+    -17.652,
+    4.495,
+    5.99
+   ],
+   "max": [
+    -16.984,
+    5.905,
+    7.306
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_05",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_05_Sign": {
+   "pivot": [
+    -17.3179,
+    6.45,
+    6.6477
+   ],
+   "min": [
+    -17.682,
+    5.75,
+    5.82
+   ],
+   "max": [
+    -16.944,
+    6.83,
+    7.472
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_05",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_06": {
+   "pivot": [
+    17.3179,
+    5.2,
+    6.6477
+   ],
+   "min": [
+    16.11,
+    1.7,
+    5.905
+   ],
+   "max": [
+    17.618,
+    4.59,
+    6.948
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 6,
+    "ph_slot": 6,
+    "ph_role": "beam receiver of container plot 6; local +z points away from the tower"
+   }
+  },
+  "SE_Port_06_Light": {
+   "pivot": [
+    17.3179,
+    5.2,
+    6.6477
+   ],
+   "min": [
+    17.033,
+    4.9,
+    6.348
+   ],
+   "max": [
+    17.67,
+    5.5,
+    6.948
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_06",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_06_Ring": {
+   "pivot": [
+    17.3179,
+    5.2,
+    6.6477
+   ],
+   "min": [
+    16.984,
+    4.495,
+    5.99
+   ],
+   "max": [
+    17.652,
+    5.905,
+    7.306
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_06",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_06_Sign": {
+   "pivot": [
+    17.3179,
+    6.45,
+    6.6477
+   ],
+   "min": [
+    16.944,
+    5.75,
+    5.82
+   ],
+   "max": [
+    17.682,
+    6.83,
+    7.472
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_06",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_07": {
+   "pivot": [
+    -17.3179,
+    5.2,
+    -6.6477
+   ],
+   "min": [
+    -17.618,
+    1.7,
+    -6.948
+   ],
+   "max": [
+    -16.11,
+    4.59,
+    -5.905
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 7,
+    "ph_slot": 7,
+    "ph_role": "beam receiver of container plot 7; local +z points away from the tower"
+   }
+  },
+  "SE_Port_07_Light": {
+   "pivot": [
+    -17.3179,
+    5.2,
+    -6.6477
+   ],
+   "min": [
+    -17.67,
+    4.9,
+    -6.948
+   ],
+   "max": [
+    -17.033,
+    5.5,
+    -6.348
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_07",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_07_Ring": {
+   "pivot": [
+    -17.3179,
+    5.2,
+    -6.6477
+   ],
+   "min": [
+    -17.652,
+    4.495,
+    -7.306
+   ],
+   "max": [
+    -16.984,
+    5.905,
+    -5.99
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_07",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_07_Sign": {
+   "pivot": [
+    -17.3179,
+    6.45,
+    -6.6477
+   ],
+   "min": [
+    -17.682,
+    5.75,
+    -7.472
+   ],
+   "max": [
+    -16.944,
+    6.83,
+    -5.82
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_07",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_08": {
+   "pivot": [
+    17.3179,
+    5.2,
+    -6.6477
+   ],
+   "min": [
+    16.11,
+    1.7,
+    -6.948
+   ],
+   "max": [
+    17.618,
+    4.59,
+    -5.905
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 8,
+    "ph_slot": 8,
+    "ph_role": "beam receiver of container plot 8; local +z points away from the tower"
+   }
+  },
+  "SE_Port_08_Light": {
+   "pivot": [
+    17.3179,
+    5.2,
+    -6.6477
+   ],
+   "min": [
+    17.033,
+    4.9,
+    -6.948
+   ],
+   "max": [
+    17.67,
+    5.5,
+    -6.348
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_08",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_08_Ring": {
+   "pivot": [
+    17.3179,
+    5.2,
+    -6.6477
+   ],
+   "min": [
+    16.984,
+    4.495,
+    -7.306
+   ],
+   "max": [
+    17.652,
+    5.905,
+    -5.99
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_08",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_08_Sign": {
+   "pivot": [
+    17.3179,
+    6.45,
+    -6.6477
+   ],
+   "min": [
+    16.944,
+    5.75,
+    -7.472
+   ],
+   "max": [
+    17.682,
+    6.83,
+    -5.82
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_08",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_09": {
+   "pivot": [
+    -13.7853,
+    5.2,
+    -12.4124
+   ],
+   "min": [
+    -14.085,
+    1.7,
+    -12.712
+   ],
+   "max": [
+    -12.689,
+    4.59,
+    -11.376
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 9,
+    "ph_slot": 9,
+    "ph_role": "beam receiver of container plot 9; local +z points away from the tower"
+   }
+  },
+  "SE_Port_09_Light": {
+   "pivot": [
+    -13.7853,
+    5.2,
+    -12.4124
+   ],
+   "min": [
+    -14.082,
+    4.9,
+    -12.712
+   ],
+   "max": [
+    -13.5,
+    5.5,
+    -12.112
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_09",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_09_Ring": {
+   "pivot": [
+    -13.7853,
+    5.2,
+    -12.4124
+   ],
+   "min": [
+    -14.29,
+    4.495,
+    -12.958
+   ],
+   "max": [
+    -13.281,
+    5.905,
+    -11.867
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_09",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_09_Sign": {
+   "pivot": [
+    -13.7853,
+    6.45,
+    -12.4124
+   ],
+   "min": [
+    -14.405,
+    5.75,
+    -13.092
+   ],
+   "max": [
+    -13.158,
+    6.83,
+    -11.726
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_09",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_10": {
+   "pivot": [
+    13.7853,
+    5.2,
+    -12.4124
+   ],
+   "min": [
+    12.689,
+    1.7,
+    -12.712
+   ],
+   "max": [
+    14.085,
+    4.59,
+    -11.376
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 10,
+    "ph_slot": 10,
+    "ph_role": "beam receiver of container plot 10; local +z points away from the tower"
+   }
+  },
+  "SE_Port_10_Light": {
+   "pivot": [
+    13.7853,
+    5.2,
+    -12.4124
+   ],
+   "min": [
+    13.5,
+    4.9,
+    -12.712
+   ],
+   "max": [
+    14.082,
+    5.5,
+    -12.112
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_10",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_10_Ring": {
+   "pivot": [
+    13.7853,
+    5.2,
+    -12.4124
+   ],
+   "min": [
+    13.281,
+    4.495,
+    -12.958
+   ],
+   "max": [
+    14.29,
+    5.905,
+    -11.867
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_10",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_10_Sign": {
+   "pivot": [
+    13.7853,
+    6.45,
+    -12.4124
+   ],
+   "min": [
+    13.158,
+    5.75,
+    -13.092
+   ],
+   "max": [
+    14.405,
+    6.83,
+    -11.726
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_10",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_11": {
+   "pivot": [
+    -8.4215,
+    5.2,
+    -16.5282
+   ],
+   "min": [
+    -8.722,
+    1.7,
+    -16.828
+   ],
+   "max": [
+    -7.583,
+    4.59,
+    -15.336
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 11,
+    "ph_slot": 11,
+    "ph_role": "beam receiver of container plot 11; local +z points away from the tower"
+   }
+  },
+  "SE_Port_11_Light": {
+   "pivot": [
+    -8.4215,
+    5.2,
+    -16.5282
+   ],
+   "min": [
+    -8.707,
+    4.9,
+    -16.869
+   ],
+   "max": [
+    -8.136,
+    5.5,
+    -16.228
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_11",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_11_Ring": {
+   "pivot": [
+    -8.4215,
+    5.2,
+    -16.5282
+   ],
+   "min": [
+    -9.05,
+    4.495,
+    -16.914
+   ],
+   "max": [
+    -7.793,
+    5.905,
+    -16.143
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_11",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_11_Sign": {
+   "pivot": [
+    -8.4215,
+    6.45,
+    -16.5282
+   ],
+   "min": [
+    -9.215,
+    5.75,
+    -16.972
+   ],
+   "max": [
+    -7.623,
+    6.83,
+    -16.075
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_11",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Port_12": {
+   "pivot": [
+    8.4215,
+    5.2,
+    -16.5282
+   ],
+   "min": [
+    7.583,
+    1.7,
+    -16.828
+   ],
+   "max": [
+    8.722,
+    4.59,
+    -15.336
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_port": 12,
+    "ph_slot": 12,
+    "ph_role": "beam receiver of container plot 12; local +z points away from the tower"
+   }
+  },
+  "SE_Port_12_Light": {
+   "pivot": [
+    8.4215,
+    5.2,
+    -16.5282
+   ],
+   "min": [
+    8.136,
+    4.9,
+    -16.869
+   ],
+   "max": [
+    8.707,
+    5.5,
+    -16.228
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_12",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_Port_12_Ring": {
+   "pivot": [
+    8.4215,
+    5.2,
+    -16.5282
+   ],
+   "min": [
+    7.793,
+    4.495,
+    -16.914
+   ],
+   "max": [
+    9.05,
+    5.905,
+    -16.143
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_12",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_Port_12_Sign": {
+   "pivot": [
+    8.4215,
+    6.45,
+    -16.5282
+   ],
+   "min": [
+    7.623,
+    5.75,
+    -16.972
+   ],
+   "max": [
+    9.215,
+    6.83,
+    -16.075
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Port_12",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_Rail_01": {
+   "pivot": [
+    -6.4,
+    10.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    10.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    18.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_01",
+    "ph_role": "rail and rack along barrel segment 1"
+   }
+  },
+  "SE_Rail_02": {
+   "pivot": [
+    -6.4,
+    18.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    18.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    26.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_02",
+    "ph_role": "rail and rack along barrel segment 2"
+   }
+  },
+  "SE_Rail_03": {
+   "pivot": [
+    -6.4,
+    26.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    26.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    34.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_03",
+    "ph_role": "rail and rack along barrel segment 3"
+   }
+  },
+  "SE_Rail_04": {
+   "pivot": [
+    -6.4,
+    34.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    34.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    42.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_04",
+    "ph_role": "rail and rack along barrel segment 4"
+   }
+  },
+  "SE_Rail_05": {
+   "pivot": [
+    -6.4,
+    42.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    42.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    50.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_05",
+    "ph_role": "rail and rack along barrel segment 5"
+   }
+  },
+  "SE_Rail_06": {
+   "pivot": [
+    -6.4,
+    50.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    50.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    58.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_06",
+    "ph_role": "rail and rack along barrel segment 6"
+   }
+  },
+  "SE_Rail_07": {
+   "pivot": [
+    -6.4,
+    58.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    58.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    66.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_07",
+    "ph_role": "rail and rack along barrel segment 7"
+   }
+  },
+  "SE_Rail_08": {
+   "pivot": [
+    -6.4,
+    66.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    66.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    74.0,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Segment_08",
+    "ph_role": "rail and rack along barrel segment 8"
+   }
+  },
+  "SE_Rail_Base": {
+   "pivot": [
+    -6.4,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -7.534,
+    6.0,
+    -1.547
+   ],
+   "max": [
+    -5.5,
+    13.135,
+    1.547
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Base",
+    "ph_slot_angle": 270.0,
+    "ph_role": "switch between ring rail and vertical rail: portal, lock housing and signals"
+   }
+  },
+  "SE_Rail_Crown": {
+   "pivot": [
+    -6.4,
+    74.0,
+    -0.0
+   ],
+   "min": [
+    -6.4,
+    74.0,
+    -1.146
+   ],
+   "max": [
+    -5.19,
+    83.98,
+    1.146
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Crown",
+    "ph_role": "rail end beside the muzzle, up to y 84"
+   }
+  },
+  "SE_Recoil_01": {
+   "pivot": [
+    3.5989,
+    8.98,
+    4.7758
+   ],
+   "min": [
+    3.209,
+    4.2,
+    4.376
+   ],
+   "max": [
+    3.989,
+    8.98,
+    5.176
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 4.78,
+    "ph_role": "recoil rod, pivot at the upper end; squash local y"
+   }
+  },
+  "SE_Recoil_02": {
+   "pivot": [
+    2.99,
+    8.98,
+    -5.1788
+   ],
+   "min": [
+    2.6,
+    4.2,
+    -5.579
+   ],
+   "max": [
+    3.38,
+    8.98,
+    -4.779
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 4.78,
+    "ph_role": "recoil rod, pivot at the upper end; squash local y"
+   }
+  },
+  "SE_Recoil_03": {
+   "pivot": [
+    -2.99,
+    8.98,
+    -5.1788
+   ],
+   "min": [
+    -3.38,
+    4.2,
+    -5.579
+   ],
+   "max": [
+    -2.6,
+    8.98,
+    -4.779
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 4.78,
+    "ph_role": "recoil rod, pivot at the upper end; squash local y"
+   }
+  },
+  "SE_Recoil_04": {
+   "pivot": [
+    -3.5989,
+    8.98,
+    4.7758
+   ],
+   "min": [
+    -3.989,
+    4.2,
+    4.376
+   ],
+   "max": [
+    -3.209,
+    8.98,
+    5.176
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_length": 4.78,
+    "ph_role": "recoil rod, pivot at the upper end; squash local y"
+   }
+  },
+  "SE_ResourceDock": {
+   "pivot": [
+    13.6,
+    3.0,
+    0.0
+   ],
+   "min": [
+    11.7,
+    3.05,
+    -2.01
+   ],
+   "max": [
+    15.5,
+    6.77,
+    2.01
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "intake hopper on the deck ring: drop target"
+   }
+  },
+  "SE_Ring_Rail": {
+   "pivot": [
+    -0.0,
+    10.15,
+    -0.0
+   ],
+   "min": [
+    -7.62,
+    6.2,
+    -7.62
+   ],
+   "max": [
+    7.62,
+    12.58,
+    7.62
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Tower_Base",
+    "ph_ring_radius": 6.95,
+    "ph_slot_angle": 270.0,
+    "ph_role": "ring rail of the carriage around the breech; ph_ring_radius = crane rail, ph_slot_angle = switch to the vertical rail"
+   }
+  },
+  "SE_Slot_01": {
+   "pivot": [
+    -6.1743,
+    3.0,
+    12.1177
+   ],
+   "min": [
+    -8.314,
+    3.04,
+    10.01
+   ],
+   "max": [
+    -4.035,
+    3.38,
+    15.467
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 1,
+    "ph_slot_angle": -27.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_02": {
+   "pivot": [
+    6.1743,
+    3.0,
+    12.1177
+   ],
+   "min": [
+    4.035,
+    3.04,
+    10.01
+   ],
+   "max": [
+    8.314,
+    3.38,
+    15.467
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 2,
+    "ph_slot_angle": 27.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_03": {
+   "pivot": [
+    -10.1068,
+    3.0,
+    9.1002
+   ],
+   "min": [
+    -13.013,
+    3.04,
+    6.973
+   ],
+   "max": [
+    -8.013,
+    3.38,
+    11.772
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 3,
+    "ph_slot_angle": -48.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_04": {
+   "pivot": [
+    10.1068,
+    3.0,
+    9.1002
+   ],
+   "min": [
+    8.013,
+    3.04,
+    6.973
+   ],
+   "max": [
+    13.013,
+    3.38,
+    11.772
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 4,
+    "ph_slot_angle": 48.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_05": {
+   "pivot": [
+    -12.6967,
+    3.0,
+    4.8738
+   ],
+   "min": [
+    -16.16,
+    3.04,
+    2.77
+   ],
+   "max": [
+    -10.622,
+    3.38,
+    6.977
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 5,
+    "ph_slot_angle": -69.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_06": {
+   "pivot": [
+    12.6967,
+    3.0,
+    4.8738
+   ],
+   "min": [
+    10.622,
+    3.04,
+    2.77
+   ],
+   "max": [
+    16.16,
+    3.38,
+    6.977
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 6,
+    "ph_slot_angle": 69.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_07": {
+   "pivot": [
+    -12.6967,
+    3.0,
+    -4.8738
+   ],
+   "min": [
+    -16.16,
+    3.04,
+    -6.977
+   ],
+   "max": [
+    -10.622,
+    3.38,
+    -2.77
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 7,
+    "ph_slot_angle": -111.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_08": {
+   "pivot": [
+    12.6967,
+    3.0,
+    -4.8738
+   ],
+   "min": [
+    10.622,
+    3.04,
+    -6.977
+   ],
+   "max": [
+    16.16,
+    3.38,
+    -2.77
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 8,
+    "ph_slot_angle": 111.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_09": {
+   "pivot": [
+    -10.1068,
+    3.0,
+    -9.1002
+   ],
+   "min": [
+    -13.013,
+    3.04,
+    -11.772
+   ],
+   "max": [
+    -8.013,
+    3.38,
+    -6.973
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 9,
+    "ph_slot_angle": -132.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_10": {
+   "pivot": [
+    10.1068,
+    3.0,
+    -9.1002
+   ],
+   "min": [
+    8.013,
+    3.04,
+    -11.772
+   ],
+   "max": [
+    13.013,
+    3.38,
+    -6.973
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 10,
+    "ph_slot_angle": 132.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_11": {
+   "pivot": [
+    -6.1743,
+    3.0,
+    -12.1177
+   ],
+   "min": [
+    -8.314,
+    3.04,
+    -15.467
+   ],
+   "max": [
+    -4.035,
+    3.38,
+    -10.01
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 11,
+    "ph_slot_angle": -153.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_12": {
+   "pivot": [
+    6.1743,
+    3.0,
+    -12.1177
+   ],
+   "min": [
+    4.035,
+    3.04,
+    -15.467
+   ],
+   "max": [
+    8.314,
+    3.38,
+    -10.01
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_slot": 12,
+    "ph_slot_angle": 153.0,
+    "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"
+   }
+  },
+  "SE_Slot_Intake": {
+   "pivot": [
+    13.6,
+    3.0,
+    0.0
+   ],
+   "min": [
+    12.52,
+    3.045,
+    -1.16
+   ],
+   "max": [
+    14.68,
+    3.111,
+    1.16
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_slot": 0,
+    "ph_slot_angle": 90.0,
+    "ph_role": "intake hopper plot"
+   }
+  },
+  "SE_StatusDisplay": {
+   "pivot": [
+    -0.0,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -1.81,
+    3.05,
+    5.95
+   ],
+   "max": [
+    1.81,
+    5.2,
+    6.946
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "charge desk at the breech, emissive screen (tinted with the state)"
+   }
+  },
+  "SE_Teleporter": {
+   "pivot": [
+    20.7,
+    3.05,
+    0.0
+   ],
+   "min": [
+    16.83,
+    2.96,
+    -3.39
+   ],
+   "max": [
+    22.68,
+    7.792,
+    3.39
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "base teleporter: pivot = pad centre on the walking surface; TeleportPad sits here",
+    "ph_teleporter": true
+   }
+  },
+  "SE_Teleporter_Balcony": {
+   "pivot": [
+    20.7,
+    3.0,
+    0.0
+   ],
+   "min": [
+    5.94,
+    0.575,
+    -4.477
+   ],
+   "max": [
+    24.406,
+    4.202,
+    4.477
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "supported balcony for the base teleporter, top flush with the walking plates"
+   }
+  },
+  "SE_Teleporter_Lamp": {
+   "pivot": [
+    18.5242,
+    4.5434,
+    1.9523
+   ],
+   "min": [
+    18.434,
+    4.473,
+    1.862
+   ],
+   "max": [
+    18.614,
+    4.623,
+    2.042
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Teleporter",
+    "ph_role": "status light of the teleporter, pulsed by TeleportPad"
+   }
+  },
+  "SE_Teleporter_Ring": {
+   "pivot": [
+    20.7,
+    4.3,
+    0.0
+   ],
+   "min": [
+    19.122,
+    3.21,
+    -1.532
+   ],
+   "max": [
+    22.232,
+    5.328,
+    1.564
+   ],
+   "slots": [
+    "SE_Field",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Teleporter",
+    "ph_role": "light rings over the pad, spun and pulsed by TeleportPad (pivot on the pad axis)"
+   }
+  },
+  "SE_Tower_Base": {
+   "pivot": [
+    -0.0,
+    3.0,
+    -0.0
+   ],
+   "min": [
+    -7.331,
+    3.0,
+    -8.121
+   ],
+   "max": [
+    6.914,
+    9.99,
+    6.96
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_role": "breech of the cannon on the deck; loading door faces +z"
+   }
+  },
+  "SE_Tower_Crown": {
+   "pivot": [
+    -0.0,
+    74.0,
+    -0.0
+   ],
+   "min": [
+    -6.158,
+    73.96,
+    -6.158
+   ],
+   "max": [
+    6.158,
+    83.984,
+    6.158
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_role": "muzzle on the last built segment; hollow bore"
+   }
+  },
+  "SE_Tower_Segment_01": {
+   "pivot": [
+    -0.0,
+    10.0,
+    -0.0
+   ],
+   "min": [
+    -5.22,
+    9.96,
+    -5.423
+   ],
+   "max": [
+    5.258,
+    18.0,
+    5.884
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_segment_index": 1,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_02": {
+   "pivot": [
+    -0.0,
+    18.0,
+    -0.0
+   ],
+   "min": [
+    -5.22,
+    17.96,
+    -6.022
+   ],
+   "max": [
+    5.251,
+    26.0,
+    5.251
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_segment_index": 2,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_03": {
+   "pivot": [
+    -0.0,
+    26.0,
+    -0.0
+   ],
+   "min": [
+    -5.826,
+    25.96,
+    -6.19
+   ],
+   "max": [
+    6.232,
+    34.0,
+    6.243
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_segment_index": 3,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_04": {
+   "pivot": [
+    -0.0,
+    34.0,
+    -0.0
+   ],
+   "min": [
+    -5.22,
+    33.96,
+    -5.423
+   ],
+   "max": [
+    5.256,
+    42.0,
+    5.852
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_segment_index": 4,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_05": {
+   "pivot": [
+    -0.0,
+    42.0,
+    -0.0
+   ],
+   "min": [
+    -5.22,
+    41.96,
+    -6.022
+   ],
+   "max": [
+    5.251,
+    50.0,
+    5.852
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_segment_index": 5,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_06": {
+   "pivot": [
+    -0.0,
+    50.0,
+    -0.0
+   ],
+   "min": [
+    -5.826,
+    49.96,
+    -6.19
+   ],
+   "max": [
+    6.232,
+    58.0,
+    6.243
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_segment_index": 6,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_07": {
+   "pivot": [
+    -0.0,
+    58.0,
+    -0.0
+   ],
+   "min": [
+    -5.22,
+    57.96,
+    -6.022
+   ],
+   "max": [
+    5.251,
+    66.0,
+    5.251
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_segment_index": 7,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_Tower_Segment_08": {
+   "pivot": [
+    -0.0,
+    66.0,
+    -0.0
+   ],
+   "min": [
+    -5.22,
+    65.96,
+    -5.423
+   ],
+   "max": [
+    5.256,
+    74.0,
+    5.852
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_segment_index": 8,
+    "ph_role": "barrel segment, 8 m, stacked along +y; hidden from the top while the tower grows"
+   }
+  },
+  "SE_WaterPort": {
+   "pivot": [
+    6.3445,
+    5.2,
+    17.4313
+   ],
+   "min": [
+    5.612,
+    0.15,
+    16.203
+   ],
+   "max": [
+    7.024,
+    4.96,
+    18.111
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_water_port": true,
+    "ph_role": "receiver of every water beam; water is delivered at once (no container); local +z points away"
+   }
+  },
+  "SE_WaterPort_Light": {
+   "pivot": [
+    6.3445,
+    5.2,
+    17.4313
+   ],
+   "min": [
+    6.059,
+    4.9,
+    17.131
+   ],
+   "max": [
+    6.63,
+    5.5,
+    17.731
+   ],
+   "slots": [
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_WaterPort",
+    "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"
+   }
+  },
+  "SE_WaterPort_Ring": {
+   "pivot": [
+    6.3445,
+    5.2,
+    17.4313
+   ],
+   "min": [
+    5.682,
+    4.495,
+    17.09
+   ],
+   "max": [
+    7.04,
+    5.97,
+    17.757
+   ],
+   "slots": [
+    "SE_PortTint"
+   ],
+   "props": {
+    "ph_follows": "SE_WaterPort",
+    "ph_tint": true,
+    "ph_role": "receiver ring, white, tinted with the material colour"
+   }
+  },
+  "SE_WaterPort_Sign": {
+   "pivot": [
+    6.3445,
+    6.45,
+    17.4313
+   ],
+   "min": [
+    5.512,
+    5.75,
+    17.071
+   ],
+   "max": [
+    7.173,
+    6.83,
+    17.782
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_WaterPort",
+    "ph_role": "sign face for the material name and icon, faces outward"
+   }
+  },
+  "SE_WaterRiser": {
+   "pivot": [
+    6.4903,
+    0.2,
+    2.6222
+   ],
+   "min": [
+    2.191,
+    -0.002,
+    1.418
+   ],
+   "max": [
+    6.636,
+    25.72,
+    17.486
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_role": "water feed: under the deck from the water port to the tower, riser up the shaft"
+   }
+  }
+ }
+}

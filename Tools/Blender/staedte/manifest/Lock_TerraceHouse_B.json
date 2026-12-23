@@ -6,7 +6,7 @@
   "bury": 4.8,
   "site": true,
   "interior": [[0, 1.85, 0, 6.8, 3.4, 5.6]],
-  "tris": [11944, 4304, 1308],
+  "tris": [12350, 4718, 1444],
   "extra_tris": {"reveal": 202, "lines": 342},
   "colliders": 8,
   "reveal": {"part": "Lock_TerraceHouse_B_Reveal", "kind": "rise", "amount": 1.5, "axis": [0, 1, 0], "pivot": [-2.465, 9.3, -1.865]}

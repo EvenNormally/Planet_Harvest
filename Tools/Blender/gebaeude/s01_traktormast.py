@@ -1,207 +1,247 @@
-"""s01 Traktormast (TractorMast): the beam mast of every chain, 1 x 1 m foot, emitter at 3.2 m.
+"""s01 Traktormast (TractorMast): the beam mast of every chain, 1 x 1 m foot, beam core at 3.2 m.
 
 Drop-in for Assets/_Game/Art/Models/TractorMast.fbx. Origin = foot centre on the ground, +z = front (the yaw of the node).
-The game (Logistics/BeamNetwork.cs, Logistics/GravLift.cs, Tests/EditMode/ModelLibraryTests.cs) looks up:
-    Strahlkern     beam emitter, pivot exactly at (0, 3.2, 0) = BeamNetwork.OrbHeight; the game scales it (breathing, flash)
-    Ring           turned about its local y by the game (90 deg/s near the viewer)
-    Statusleuchte  not tinted on the mast today; white so a tint shows
-Rest pose = lens petals half open, everything else at rest. Motion: see move() calls (s_hilfe: MOTION, signals).
 
-Look: robot family (light grey armour, orange joints, graphite frame, cyan lines) around a violet emitter: three struts
-with joint drums on a round foot, a base housing with a cooling fan, a graphite column with light strips and a cable
-conduit, a band status light, a spinning coil collar, a bell head with a counter-turning focus ring and the code-driven
-emitter ring with three claws and three lens petals around the floating crystal.
+CONCEPT  A surveying instrument on a signal post: four outriggers with screw jacks, an octagonal cast housing, a square steel
+post with cladding, a coil under a lifting jacket, a flywheel, and on top a fork that carries the emitter ring around the
+beam core. Silhouette from 20 m: wide cross foot, thin post, thick coil, disc, open ring with a barrel to the front.
+Materials: cast iron and worn steel; orange = jacks, jacket band, bearing caps, emitter bezel, claw tips; cyan = working light;
+violet = beam core only.
+
+WHAT MOVES                      signal      why
+    Luefter       Spin z        power       cooling fan of the housing runs while the chain is linked
+    Signalfluegel Turn z        power       semaphore arm: hangs down = not linked, raised = linked (readable from far)
+    Spulenmantel  Slide -y      working     jacket sinks and bares the glowing coil windings: throughput
+    Fokusring0..2 Bob z         working     focus rings pump along the beam one after the other
+    Fangklaue0..2 Turn          working     catch claws on the receiving side open
+    Ring          code          -           flywheel under the fork, 90 deg/s about y (BeamNetwork)
+    Strahlkern    code          -           scaled 0.88 .. 1.67 (breathing, cargo flash)
+    Schwenkgabel  code (new)    -           yaws towards the next node of the chain, 0 = +z
+    Strahlkopf    code (new)    -           pitches towards the next node, -60 .. 60 degrees
+    Statusleuchte code (new)    -           white band lamp around the post, ready for the state tint (the mast has none today)
+States: idle/not linked = arm down, jacket up, claws shut; linked = arm up, fan on; carrying = coil bare, rings pumping, claws
+open; blocked = arm up, but jacket up and claws shut again.
+
+The game looks up Strahlkern (pivot exactly (0, 3.2, 0) = BeamNetwork.OrbHeight, also GravLift and ModelLibraryTests) and Ring.
 """
 import math
 
 from mathutils import Vector
 
+import s01_formen as F
 import s_hilfe as S
-from s_hilfe import Pen, X, Y, Z, around, at, move  # noqa: F401
+from s01_formen import Stift, X, Y, Z, at, cut_rect, move, schlicht
 
 NAME = "TractorMast"
-DESCRIPTION = ("Traktormast: Fuss 1 x 1 m, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Drei Streben mit Gelenktrommeln, Sockel mit "
-               "Luefter, Saeule mit Lichtleisten, Bandleuchte, Spule, Glockenkopf mit Fokusring, Strahlring mit Klauen und drei Blenden.")
+DESCRIPTION = ("Traktormast: Fuss 1 x 1 m, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Vier Ausleger mit Schraubfuessen, Achteckgehaeuse mit "
+               "Luefter, Stahlpfosten mit Signalfluegel und Bandleuchte, Spule unter Hubmantel, Schwungring, Schwenkgabel mit kippbarem Strahlkopf.")
 DEVICE = True
 CATEGORY = ""                       # Assets/_Game/Art/Models/TractorMast.fbx
 SIZE = 3.6
 FOOTPRINT = (1.0, 1.0)
 HEIGHT = 3.6
 LEVELS = 0
-PARTS = ("Mast", "Strahlkern", "Ring", "Statusleuchte")
+PARTS = ("Mast", "Strahlkern", "Ring", "Statusleuchte", "Schwenkgabel", "Strahlkopf")
 ANCHORS = ()
 CORE = (0.0, 3.2, 0.0)
-PIVOTS = {"Strahlkern": CORE}
+PIVOTS = {"Strahlkern": CORE, "Strahlkopf": CORE, "Schwenkgabel": (0.0, 2.66, 0.0)}
 BOUNDS = ((-0.56, 0.0, -0.56), (0.56, 3.6, 0.56))
-BUDGET = (6000, 12000)
+BUDGET = (8000, 14682)              # s_hilfe: least and most of level 0 (125 % of the old 11746)
+LEVEL_BUDGET = (14682, 5138, 1174)
 AO_REACH = 0.2
 CLEAR = (("emitter crystal", (-0.15, 3.05, -0.15), (0.15, 3.35, 0.15), ("Strahlkern",)),)
-CODE_NAMES = {"Strahlkern": "BeamNetwork.BuildProps (Cores: scale), GravLift (core.position), ModelLibraryTests (y = 3.2)",
-              "Ring": "BeamNetwork.BuildProps (Rings: Rotate y 90 deg/s)", "Statusleuchte": "kept for tinting (hopper only today)",
-              "Mast": "old body name"}
-REPLACES = "TractorMast.fbx of build_models/BlenderExports v2: Mast, Ring, Statusleuchte, Strahlkern under the root TractorMast"
+CODE_NAMES = {"Strahlkern": "BeamNetworkViews.SpawnLook/Animate (Core: scale 0.88..1.67), GravLift (core.position), ModelLibraryTests (y = 3.2)",
+              "Ring": "BeamNetworkViews.SpawnLook/Animate (Ring: Rotate y 90 deg/s)",
+              "Schwenkgabel": "new: yaw towards the next node (local y, 0 = +z)", "Strahlkopf": "new: pitch towards the next node (local x, positive = down)",
+              "Statusleuchte": "new use: tint by the state of the chain (hoppers only today)"}
+REPLACES = "TractorMast.fbx of ENTSCHEIDUNGEN #249"
 
-RING_Y, HEAD_Y = 2.9, 2.84
-STRUTS = (30.0, 150.0, 270.0)       # degrees from +x towards +z: two in front, one behind; the fan looks out between the front two
+AUDIT_MOVES = (
+    ("Ring", "spin", Y, 0, 360),
+    ("Strahlkern", "scale", (1, 1, 1), 0.88, F.FLASH),
+    ("Schwenkgabel", "spin", Y, 0, 360),
+    ("Strahlkopf", "turn", X, -60.0, 60.0),
+)
+AUDIT_GROUPS = (
+    {"name": "Zielen und foerdern", "poses": (
+        dict(name="tief", turns={"Strahlkopf": (X, 60), "Schwenkgabel": (Y, 40), "Fangklaue0": 34, "Fangklaue1": 34, "Fangklaue2": 34},
+             slides={"Fokusring0": (0, 0, 0.01), "Fokusring1": (0, 0, -0.01), "Fokusring2": (0, 0, 0.01), "Spulenmantel": (0, -0.3, 0)},
+             scales={"Strahlkern": (F.FLASH,) * 3}),
+        dict(name="hoch", turns={"Strahlkopf": (X, -60), "Schwenkgabel": (Y, 200), "Fangklaue0": 34, "Fangklaue1": 34, "Fangklaue2": 34},
+             slides={"Fokusring0": (0, 0, -0.01), "Fokusring1": (0, 0, 0.01), "Fokusring2": (0, 0, -0.01), "Spulenmantel": (0, -0.3, 0)},
+             scales={"Strahlkern": (F.FLASH,) * 3}),
+        dict(name="halb", turns={"Strahlkopf": (X, 25), "Schwenkgabel": (Y, 95), "Fangklaue0": 17, "Fangklaue1": 17, "Fangklaue2": 17, "Signalfluegel": 40},
+             slides={"Spulenmantel": (0, -0.15, 0)}),
+    )},
+)
 
 VIEWS = (
     ("vorne", (3.3, 2.5, 4.6), (0, 1.75, 0), 42, (1.05, 0, 0.75, 210)),
-    ("seite", (6.2, 1.9, 0.0), (0, 1.8, 0), 38, (0.0, 0, 1.25, 90)),
-    ("kopf", (1.05, 3.65, 1.25), (0, 3.05, 0), 40, None),
+    ("hinten", (-3.0, 2.2, -4.6), (0, 1.75, 0), 42, None),
+    ("kopf", (1.05, 3.65, 1.25), (0, 3.0, 0), 42, None),
+    ("kopfh", (-1.15, 3.35, -1.25), (0, 3.0, 0), 42, None),
     ("fuss", (1.25, 1.0, 1.45), (0, 0.42, 0), 42, None),
+    ("mitte", (0.95, 1.9, 1.5), (0, 1.75, 0), 46, None),
 )
-WORK_VIEWS = (
-    ("kopf", (1.05, 3.65, 1.25), (0, 3.05, 0), 40, None),
-    ("vorne", (3.3, 2.5, 4.6), (0, 1.75, 0), 42, (1.05, 0, 0.75, 210)),
-)
-WORK = {"power": 1, "working": 1, "fill": 0.6, "swing": 0.6}
+WORK_VIEWS = (("kopf", (1.05, 3.65, 1.25), (0, 3.0, 0), 42, None), ("vorne", (3.3, 2.5, 4.6), (0, 1.75, 0), 42, (1.05, 0, 0.75, 210)),
+              ("mitte", (0.95, 1.9, 1.5), (0, 1.75, 0), 46, None))
+WORK = {"power": 1, "working": 1}
 WORK_SECONDS = 0.35
 
 
-def foot(r, p):
-    b = Pen(p)
-    b.lathe((0, 0, 0), Y, [(0, 0), (0.5, 0), (0.5, 0.045), (0.478, 0.072), (0.44, 0.084), (0, 0.084)], "graphite", 40, lv=2)
-    b.ring((0, 0, 0), Y, 0.43, 0.47, 0.06, 0.092, "safety", 40, lv=1)
-    b.screws((0, 0.084, 0), Y, 0.385, 6, 0.016, "iron", math.radians(30))
-    # base housing with a petrol band, cooling fan port in front, service hatch at the back
-    b.lathe((0, 0, 0), Y, [(0.27, 0.08), (0.285, 0.1), (0.285, 0.4), (0.262, 0.47), (0.2, 0.53), (0.12, 0.56), (0, 0.562)], "hull", 32, lv=2)
-    b.ring((0, 0, 0), Y, 0.282, 0.296, 0.19, 0.27, "petrol", 32, lv=1)
-    b.ring((0, 0, 0), Y, 0.282, 0.292, 0.33, 0.345, "graphite", 32, lv=0)
-    b.tube((0, 0.31, 0.2), (0, 0.31, 0.318), 0.125, "graphite", 24, lv=1)
-    b.ring((0, 0.31, 0.318), Z, 0.1, 0.13, -0.01, 0.012, "safety", 24, lv=1)
-    b.lathe((0, 0.31, 0.29), Z, [(0, 0), (0.1, 0), (0.1, 0.004)], "graphite_dark", 20, lv=0)
-    for k in range(2):
-        b.box((0, 0.31, 0.336), (0.2, 0.012, 0.012), "iron", rot=(0, 0, 45 + 90 * k), bevel=0, lv=0)
-    b.lathe((0, 0.31, 0.334), Z, [(0, 0), (0.024, 0), (0.016, 0.01), (0, 0.012)], "iron", 10, lv=0)
-    fan = move(r, "Luefter", (0, 0.31, 0.3), p, "Spin", Z, 420, "power", "cooling fan of the base: runs while the chain is linked")
-    Pen(fan).fan((0, 0.31, 0.3), Z, 0.092, 5, "hull_shade", "safety", 0.03, lv=0)
-    h = b.sub(S.bone_frame((0, 0.3, -0.282), (-1, 0, 0), Y, (0, 0, -1)))
-    h.plate(S.cut_rect(-0.1, 0.1, -0.11, 0.11, 0.03), -0.01, 0.018, "graphite", 0.006, lv=1)
-    h.span((-0.06, 0.06), (0.05, 0.068), (0.015, 0.024), "glow_cyan", 0, lv=0)
-    h.span((-0.06, -0.02), (-0.07, -0.04), (0.015, 0.024), "safety", 0, lv=0)
-    h.span((0.0, 0.06), (-0.07, -0.04), (0.015, 0.024), "hazard", 0, lv=0)
-    for u in (-0.08, 0.08):
-        h.screw((u, 0.09, 0.018), Z, 0.008)
-        h.screw((u, -0.09, 0.018), Z, 0.008)
-    # side vents
+def fuss(r, p):
+    b = Stift(p)
+    b.eck((0, 0, 0), Y, [(0, 0), (0.29, 0), (0.29, 0.045), (0.265, 0.07), (0, 0.07)], "graphite", lv=2)
+    b.eck((0, 0, 0), Y, [(0, 0.05), (0.215, 0.05), (0.215, 0.40), (0.175, 0.475), (0, 0.475)], "hull_shade", lv=2)
+    b.eck((0, 0, 0), Y, schlicht(0.19, 0.232, 0.085, 0.125), "graphite_dark", lv=1, closed=True)
+    b.eck((0, 0, 0), Y, schlicht(0.19, 0.226, 0.365, 0.388), "graphite_dark", lv=0, closed=True)
+    for i, a, rad, tan in S.around(4, 45):
+        f = b.frame((0, 0, 0), rad, Y, tan)
+        # outrigger: web between two straps, sloped towards the screw jack
+        f.plate([(0.14, 0.055), (0.505, 0.055), (0.505, 0.150), (0.44, 0.165), (0.17, 0.335), (0.14, 0.335)], -0.020, 0.020, "hull_dark", 0.004, lv=2)
+        f.plate([(0.18, 0.040), (0.50, 0.040), (0.50, 0.064), (0.18, 0.064)], -0.043, 0.043, "graphite", 0.005, lv=1)
+        f.plate([(0.172, 0.320), (0.440, 0.151), (0.502, 0.137), (0.502, 0.159), (0.449, 0.171), (0.185, 0.340)], -0.043, 0.043, "graphite", 0, lv=0)
+        for u, v in ((0.24, 0.200), (0.32, 0.115)):
+            for w in (-1, 1):
+                f.screw((u, v, w * 0.020), (0, 0, w), 0.010)
+        # screw jack with its foot
+        f.tube((0.545, 0.045, 0), (0.545, 0.185, 0), 0.044, "safety", 12, chamfer=0.006, lv=2)
+        f.stab((0.545, 0.175, 0), (0.545, 0.262, 0), 0.016, "chrome", 10, lv=1)
+        f.stab((0.500, 0.250, 0), (0.590, 0.250, 0), 0.008, "graphite", 6)
+        f.lathe((0.545, 0, 0), Y, [(0, 0), (0.084, 0), (0.084, 0.022), (0.056, 0.036), (0.052, 0.052), (0, 0.052)] if b.lod < 2 else
+                [(0, 0), (0.084, 0), (0.070, 0.045), (0, 0.045)], "graphite", 16, lv=2)
+    # fan housing in front
+    c = Vector((0, 0.245, 0))
+    b.tube((0, 0.245, 0.15), (0, 0.245, 0.224), 0.092, "graphite", 24, chamfer=0.004, lv=1)
+    b.reif((0, 0.245, 0), Z, F.profil(b, 0.074, 0.100, 0.214, 0.256, 0.005, F.aussen), "hull_dark", 24, lv=1)
+    for k in range(3):
+        d = Vector((math.cos(math.pi * k / 3), math.sin(math.pi * k / 3), 0))
+        b.stab(c - d * 0.080 + Vector((0, 0, 0.2495)), c + d * 0.080 + Vector((0, 0, 0.2495)), 0.0045, "iron", 6)
+    b.tube((0, 0.245, 0.244), (0, 0.245, 0.259), 0.016, "safety", 10, chamfer=0, lv=0)
+    fan = move(r, "Luefter", (0, 0.245, 0.234), p, "Spin", Z, 420, "power", "cooling fan of the housing: runs while the chain is linked")
+    q = Stift(fan)
+    q.tube((0, 0.245, 0.227), (0, 0.245, 0.240), 0.018, "graphite_dark", 10, chamfer=0, lv=0)
+    for i, a, rad, tan in F.rund_z(5, 90):
+        f = q.sub(S.bone_frame(tuple(c + Vector((0, 0, 0.2335)) + rad * 0.041), tuple(rad), tan, Z))
+        f.box((0, 0, 0), (0.052, 0.026, 0.004), "chrome", rot=(14, 0, 0), bevel=0, lv=0)
+    # service door at the back, louvres on both sides
+    h = b.frame((0, 0.235, -0.1985), (-1, 0, 0), Y, (0, 0, -1))
+    h.plate(cut_rect(-0.066, 0.066, -0.092, 0.110, 0.018), -0.010, 0.012, "hull_dark", 0.004, lv=1)
+    for v in (-0.055, 0.070):
+        h.tube((-0.070, v - 0.016, 0.010), (-0.070, v + 0.016, 0.010), 0.008, "graphite", 8, chamfer=0, lv=0)
+    h.box((0.042, 0.005, 0.016), (0.014, 0.050, 0.014), "safety", bevel=0.003, lv=0)
+    h.span((-0.040, 0.026), (0.062, 0.074), (0.008, 0.016), "glow_cyan", 0, lv=0)
+    h.plate([(-0.030, -0.050), (0.018, -0.050), (-0.006, -0.008)], 0.008, 0.0155, "hazard", 0, lv=0)
     for s in (-1, 1):
-        v = b.sub(S.bone_frame((s * 0.283, 0.3, 0), (0, 0, s), Y, (s, 0, 0)))
-        for k in range(4):
-            v.box((0, -0.07 + k * 0.045, 0.006), (0.14, 0.014, 0.014), "graphite_dark", bevel=0, lv=0)
-    # three struts: orange joint drum on the foot, bar up to a clamp on the column
-    for i, a, rad, tan in around(3, STRUTS[0]):
-        tan = Vector(tan)
-        low, top = Vector(at(rad, 0.41, 0.13)), Vector(at(rad, 0.1, 1.06))
-        yaw = (0, -math.degrees(a), 0)
-        b.box(at(rad, 0.41, 0.1), (0.1, 0.04, 0.12), "graphite", rot=yaw, bevel=0.01, lv=1)
-        for s in (-1, 1):
-            b.box(tuple(low + tan * s * 0.05 + Vector((0, -0.005, 0))), (0.07, 0.08, 0.022), "graphite", rot=yaw, bevel=0.004, lv=1)
-        b.drum(tuple(low), tuple(tan), 0.04, 0.078, "safety", 16, 1, lv=1)
-        b.cap(tuple(low + tan * 0.039), tuple(tan), 0.026, "graphite", 0.006, 10, 3, lv=0)
-        b.cap(tuple(low - tan * 0.039), tuple(-tan), 0.026, "graphite", 0.006, 10, 3, lv=0)
-        b.tube(tuple(low), tuple(top), 0.027, "safety", 14, lv=1)
-        b.tube(tuple(low + (top - low) * 0.12), tuple(low + (top - low) * 0.3), 0.034, "graphite", 14, lv=0)
-        b.tube(tuple(top - (top - low) * 0.05), tuple(top + rad * 0.03), 0.035, "graphite", 14, lv=1)
+        v = b.frame((s * 0.1985, 0.235, 0), (0, 0, s), Y, (s, 0, 0))
+        v.plate(cut_rect(-0.062, 0.062, -0.085, 0.100, 0.014), -0.010, 0.007, "graphite_dark", 0.002, lv=1)
+        for k in range(5):
+            v.box((0, -0.058 + k * 0.033, 0.010), (0.100, 0.022, 0.006), "hull_dark", rot=(-28, 0, 0), bevel=0, lv=0)
 
 
-def column(r, p):
-    b = Pen(p)
-    b.tube((0, 0.5, 0), (0, 2.46, 0), 0.094, "graphite", 24, r1=0.078, lv=2)
-    for y, h, rr, col in ((0.56, 0.07, 0.115, "hull_dark"), (1.03, 0.1, 0.122, "hull"), (1.52, 0.05, 0.11, "safety"),
-                          (1.91, 0.04, 0.11, "graphite_dark"), (2.07, 0.04, 0.108, "graphite_dark")):
-        b.lathe((0, y, 0), Y, [(rr - 0.01, 0), (rr, 0.008), (rr, h - 0.008), (rr - 0.01, h)], col, 24, lv=1)
-    for s in (-1, 1):                     # light strips on both sides
-        for y0, y1 in ((0.66, 0.98), (1.17, 1.48), (1.6, 1.88)):
-            rr = 0.094 - 0.016 * ((y0 + y1) / 2 - 0.5) / 1.96
-            b.box((s * (rr + 0.002), (y0 + y1) / 2, 0), (0.014, y1 - y0, 0.022), "glow_cyan", bevel=0, lv=0)
-    # control box on the front: screen, two buttons, a grip
-    m = b.sub(S.bone_frame((0, 1.33, 0.085), X, Y, Z))
-    m.plate(S.cut_rect(-0.085, 0.085, -0.12, 0.12, 0.03), 0.0, 0.07, "hull", 0.012, lv=1)
-    m.plate(S.cut_rect(-0.065, 0.065, -0.02, 0.09, 0.015), 0.07, 0.078, "window", 0, lv=0)
-    m.span((-0.05, 0.05), (0.02, 0.07), (0.074, 0.082), "glow_cyan", 0, lv=0)
-    m.tube((-0.035, -0.07, 0.07), (-0.035, -0.07, 0.085), 0.014, "safety", 8, lv=0)
-    m.tube((0.0, -0.07, 0.07), (0.0, -0.07, 0.085), 0.014, "hazard", 8, lv=0)
-    m.tube((0.035, -0.07, 0.07), (0.035, -0.07, 0.085), 0.014, "glow_mint", 8, lv=0)
-    m.span((-0.07, 0.07), (-0.125, -0.105), (0.0, 0.05), "graphite", 0, lv=0)
-    # cable conduit up the back with clamps
-    b.hose([(0, 0.47, -0.23), (0, 0.6, -0.13), (0, 2.3, -0.118), (0, 2.46, -0.2), (0, 2.56, -0.2)], 0.022, "hose", 0.08, 8, lv=1)
-    for y in (0.86, 1.3, 1.74, 2.2):
-        b.box((0, y, -0.105), (0.07, 0.035, 0.05), "graphite_dark", bevel=0, lv=0)
-    # small antenna on a bracket half way up
-    rad = Vector((math.cos(math.radians(210)), 0, math.sin(math.radians(210))))
-    b.tube(at(rad, 0.08, 1.54), at(rad, 0.19, 1.54), 0.016, "graphite", 8, lv=0)
-    b.tube(at(rad, 0.19, 1.5), at(rad, 0.19, 1.58), 0.026, "safety", 10, lv=0)
-    ant = move(r, "Antenne", at(rad, 0.19, 1.58), p, "Sway", (0, 0, 1), 7, "always", "whip antenna sways a little in the wind",
-               rate=0.45)
-    q = Pen(ant)
-    q.tube(at(rad, 0.19, 1.58), at(rad, 0.19, 2.06), 0.007, "iron", 6, r1=0.004, lv=0)
-    q.ball(at(rad, 0.19, 2.07), 0.016, "safety", 8, lv=0)
+def pfosten(r, p):
+    b = Stift(p)
+    e = 0.075
+    b.plan = b.frame((0, 0, 0), X, Z, Y)
+    b.plan.plate(cut_rect(-e, e, -e, e, 0.020), 0.44, 2.03, "graphite", 0, lv=2)
+    for y, h, rr, col in ((0.468, 0.060, 0.135, "graphite_dark"), (1.235, 0.050, 0.122, "safety"), (1.690, 0.030, 0.122, "graphite_dark")):
+        k = 0.008
+        b.eck((0, y, 0), Y, [(0.055, 0), (rr - k, 0), (rr, k), (rr, h - k), (rr - k, h), (0.055, h)] if b.lod == 0 else schlicht(0.055, rr, 0, h), col, lv=1, closed=True)
+    # steel cladding, bolted on all four sides, working light in the sides
+    for n, (u, w) in enumerate(((X, Z), ((0, 0, -1), X), ((-1, 0, 0), (0, 0, -1)), (Z, (-1, 0, 0)))):
+        f = b.frame((0, 0, 0), u, Y, w)
+        for v0, v1 in ((0.545, 1.215), (1.305, 1.465)):
+            f.plate(cut_rect(-0.049, 0.049, v0, v1, 0.014), e - 0.010, e + 0.011, "hull_shade", 0.003 if v0 < 1 else 0, lv=1)
+            for u0 in (-0.036, 0.036):
+                for v in (v0 + 0.030, v1 - 0.030)[:2 if v0 < 1 else 0]:
+                    f.screw((u0, v, e + 0.011), Z, 0.007)
+        if n % 2:
+            f.plate(cut_rect(-0.016, 0.016, 0.640, 1.120, 0.010), e + 0.006, e + 0.015, "graphite_dark", 0, lv=0)
+            f.span((-0.008, 0.008), (0.655, 1.105), (e + 0.010, e + 0.019), "glow_cyan", 0, lv=1)
+    # control box in front
+    m = b.frame((0, 0.960, e + 0.008), X, Y, Z)
+    m.plate(cut_rect(-0.072, 0.072, -0.105, 0.105, 0.022), 0.0, 0.055, "hull_dark", 0.008, lv=1)
+    m.plate(cut_rect(-0.052, 0.052, 0.000, 0.078, 0.010), 0.050, 0.0615, "window", 0, lv=0)
+    for k, w in enumerate((0.070, 0.045, 0.058)):
+        m.span((-0.040, -0.040 + w), (0.014 + k * 0.020, 0.022 + k * 0.020), (0.058, 0.066), "glow_cyan", 0, lv=0)
+    for k, col in enumerate(("safety", "hazard", "graphite_dark")):
+        m.tube((-0.034 + k * 0.034, -0.042, 0.050), (-0.034 + k * 0.034, -0.042, 0.066), 0.011, col, 8, chamfer=0, lv=0)
+    m.span((-0.050, 0.050), (-0.088, -0.070), (0.050, 0.0615), "graphite", 0, lv=0)
+    # cable from the housing up the back
+    b.hose([(0.0, 0.395, -0.150), (0.0, 0.500, -0.170), (0.0, 0.600, -0.108), (0.0, 1.640, -0.108), (0.0, 1.660, -0.040)], 0.013, "hose", 0.06, 8, lv=1)
+    for y in (0.72, 1.02, 1.40, 1.60):
+        b.box((0, y, -0.098), (0.046, 0.024, 0.050), "graphite_dark", bevel=0.003, lv=0)
+    # band lamp
+    lamp = r.part("Statusleuchte", pivot=(0, 1.590, 0), parent=p)
+    Stift(lamp).eck((0, 0, 0), Y, schlicht(0.070, 0.112, 1.535, 1.645), "lamp", lv=2, closed=True)
+    for y in (1.515, 1.645):
+        b.eck((0, y, 0), Y, schlicht(0.060, 0.122, 0, 0.020), "graphite_dark", lv=0, closed=True)
 
 
-def lamp(r, p):
-    lamp = r.part("Statusleuchte", pivot=(0, 2.0, 0), parent=p)
-    Pen(lamp).lathe((0, 0, 0), Y, [(0.088, 1.948), (0.118, 1.952), (0.134, 1.97), (0.14, 2.0), (0.134, 2.03), (0.118, 2.048), (0.088, 2.052)], "lamp", 28, lv=2)
+def signal(r, p):
+    """Semaphore arm on the +x side: hangs along the post, rises when the chain is linked."""
+    b = Stift(p)
+    piv = Vector((0.172, 1.385, 0))
+    b.box((0.105, 1.385, 0), (0.100, 0.060, 0.050), "graphite", bevel=0.006, lv=1)
+    for w in (-1, 1):
+        b.box((0.166, 1.385, w * 0.026), (0.050, 0.050, 0.014), "graphite", bevel=0.003, lv=0)
+    arm = move(r, "Signalfluegel", tuple(piv), p, "Turn", Z, 82, "power", "semaphore arm rises while the chain is linked and hangs down when it is not", ease=3)
+    q = Stift(arm).frame(piv, X, Y, Z)
+    q.tube((0, 0, -0.016), (0, 0, 0.016), 0.024, "iron", 12, chamfer=0.003, lv=1)
+    q.plate([(-0.016, 0.0), (-0.016, -0.265), (0.016, -0.265), (0.016, 0.0)], -0.008, 0.008, "safety", 0.002, lv=2)
+    q.tube((0, -0.300, -0.011), (0, -0.300, 0.011), 0.058, "safety", 16, chamfer=0.003, lv=2)
+    for w in (-1, 1):
+        q.tube((0, -0.300, w * 0.008), (0, -0.300, w * 0.0155), 0.042, "white", 16, chamfer=0, lv=1)
+        q.tube((0, -0.300, w * 0.012), (0, -0.300, w * 0.0205), 0.022, "glow_cyan", 10, chamfer=0, lv=0)
 
 
-def coil(r, p):
-    c = move(r, "Spule", (0, 2.3, 0), p, "Spin", Y, 240, "working", "coil collar winds up while cargo runs through the beam")
-    q = Pen(c)
-    q.lathe((0, 0, 0), Y, [(0.08, 2.205), (0.13, 2.215), (0.135, 2.24), (0.135, 2.36), (0.13, 2.385), (0.08, 2.395)], "graphite", 24, lv=2)
-    for i, a, rad, tan in around(6, 15):
-        q.box(at(rad, 0.185, 2.3), (0.13, 0.13, 0.034), "safety", rot=(0, -math.degrees(a), 0), bevel=0.012, lv=1)
-        q.box(at(rad, 0.185, 2.3), (0.09, 0.016, 0.042), "glow_cyan", rot=(0, -math.degrees(a), 0), bevel=0, lv=0)
-    q.torus((0, 2.3, 0), Y, 0.245, 0.011, "graphite_dark", 24, 4, lv=0)
+def spule(r, p):
+    b = Stift(p)
+    b.lathe((0, 0, 0), Y, [(0, 1.990), (0.110, 1.990), (0.110, 2.016), (0.092, 2.026), (0, 2.026)], "graphite", 24, lv=1)
+    b.tube((0, 2.02, 0), (0, 2.37, 0), 0.080, "graphite_dark", 24, chamfer=0, lv=2)
+    for k in range(5):
+        b.torus((0, 2.060 + k * 0.058, 0), Y, 0.098, 0.022, "glow_cyan", 18, 6, lv=0)
+    if b.lod == 1:
+        b.reif((0, 0, 0), Y, schlicht(0.070, 0.116, 2.045, 2.310), "glow_cyan", 24, lv=1)
+    b.lathe((0, 0, 0), Y, [(0, 2.345), (0.150, 2.345), (0.172, 2.360), (0.172, 2.380), (0.110, 2.412), (0, 2.412)], "graphite", 28, lv=2)
+    b.tube((0, 2.40, 0), (0, 2.594, 0), 0.055, "iron", 16, chamfer=0, lv=2)
+    jacket = move(r, "Spulenmantel", (0, 2.180, 0), p, "Slide", Y, -0.30, "working", "coil jacket sinks and bares the glowing windings while cargo runs", ease=3)
+    q = Stift(jacket)
+    q.reif((0, 0, 0), Y, F.profil(q, 0.146, 0.166, 2.032, 2.328, 0.006, F.aussen), "hull_shade", 28, lv=2)
+    q.reif((0, 0, 0), Y, schlicht(0.156, 0.176, 2.050, 2.090), "safety", 28, lv=1)
+    q.reif((0, 0, 0), Y, schlicht(0.156, 0.174, 2.288, 2.308), "graphite_dark", 28, lv=0)
+    for i, a, rad, tan in S.around(8, 22.5):
+        f = q.frame(at(rad, 0.162, 0), tan, Y, rad)
+        f.box((0, 2.189, 0.002), (0.020, 0.180, 0.018), "graphite", bevel=0, lv=0)
+    for i, a, rad, tan in S.around(4, 45):
+        f = q.frame(at(rad, 0.135, 0), tan, Y, rad)
+        f.box((0, 2.310, 0.002), (0.026, 0.024, 0.036), "chrome", bevel=0, lv=0)
 
 
-def head(r, p):
-    b = Pen(p)
-    b.lathe((0, 0, 0), Y, [(0.078, 2.42), (0.11, 2.47), (0.18, 2.57), (0.25, 2.68), (0.292, 2.75), (0.3, 2.79), (0.28, 2.815), (0.2, 2.83),
-                           (0.07, 2.84), (0, 2.84)], "hull", 36, lv=2)
-    b.ring((0, 0, 0), Y, 0.285, 0.312, 2.745, 2.79, "safety", 36, lv=1)
-    b.ring((0, 0, 0), Y, 0.17, 0.205, 2.555, 2.585, "graphite", 28, lv=0)
-    b.ring((0, 0, 0), Y, 0.235, 0.262, 2.645, 2.67, "petrol", 28, lv=0)
-    for i, a, rad, tan in around(6, 0):
-        b.screw(at(rad, 0.295, 2.79), (0, 1, 0), 0.01)
-    # pedestal the crystal floats over
-    b.tube((0, 2.83, 0), (0, 2.97, 0), 0.05, "graphite", 16, r1=0.042, lv=1)
-    b.lathe((0, 2.96, 0), Y, [(0.04, 0), (0.085, 0.03), (0.092, 0.05), (0.07, 0.052), (0.06, 0.042), (0, 0.042)], "hull_dark", 20, lv=1)
-    b.ring((0, 2.96, 0), Y, 0.06, 0.07, 0.04, 0.054, "glow_violet", 20, lv=0)
-    # counter-turning focus ring on the bell
-    f = move(r, "Fokusring", (0, HEAD_Y, 0), p, "Spin", Y, -150, "working", "focus ring turns against the emitter ring while the beam carries cargo")
-    q = Pen(f)
-    q.ring((0, HEAD_Y, 0), Y, 0.17, 0.25, 0.0, 0.03, "graphite_dark", 36, lv=1)
-    for i, a, rad, tan in around(8, 0):
-        q.box(at(rad, 0.215, HEAD_Y + 0.034), (0.05, 0.01, 0.03), "glow_violet", rot=(0, -math.degrees(a), 0), bevel=0, lv=0)
-
-
-def emitter(r, p):
-    ring = move(r, "Ring", (0, RING_Y, 0), p, "Spin", Y, 90, "always", "emitter ring with claws and petals; BeamNetwork turns it today (Rings)")
-    q = Pen(ring)
-    q.lathe((0, 0, 0), Y, [(0.255, 2.875), (0.33, 2.876), (0.352, 2.89), (0.356, 2.915), (0.34, 2.945), (0.3, 2.952), (0.255, 2.95)], "hull", 40, lv=2)
-    q.ring((0, 0, 0), Y, 0.25, 0.262, 2.88, 2.95, "violet_dark", 40, lv=1)
-    q.ring((0, 0, 0), Y, 0.262, 0.272, 2.948, 2.958, "glow_violet", 40, lv=0)
-    for i, a, rad, tan in around(3, 90):
-        q.box(at(rad, 0.315, 2.94), (0.07, 0.06, 0.07), "graphite", rot=(0, -math.degrees(a), 0), bevel=0.01, lv=1)
-        q.claw(at(rad, 0.315, 2.96), rad, 0.47, 0.14, 0.02, "graphite", "safety", lv=1)
-    for i, a, rad, tan in around(3, 30):
-        hinge = at(rad, 0.305, 2.955)
-        q.drum(at(rad, 0.305, 2.95), tan, 0.022, 0.09, "safety", 12, 0, lv=0)
-        blade = move(r, f"Blende{i}", hinge, ring, "Turn", tan, 40, "working",
-                     "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)")
-        Pen(blade).leaf(hinge, rad, 0.4, 0.21, 10, "hull", tip="safety", glow="glow_violet", thick=0.02, bow=0.03, curl=0.07, lv=1)
-    core = move(r, "Strahlkern", CORE, p, "Swell", (1, 1, 1), 0.55, "working",
-                "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)")
-    c = Pen(core)
-    c.gem(CORE, 0.125, "glow_violet", 10, 1.35, lv=2)
-    c.ring(CORE, Y, 0.1, 0.13, -0.012, 0.012, "glow_white", 20, lv=1)
+def schwungring(r, p):
+    ring = r.part("Ring", pivot=(0, 2.500, 0), parent=p)
+    q = Stift(ring)
+    c = (0, 2.500, 0)
+    q.reif(c, Y, F.profil(q, 0.074, 0.112, -0.050, 0.050, 0.006, F.aussen), "graphite", 16, lv=1)
+    q.reif(c, Y, F.profil(q, 0.268, 0.310, -0.034, 0.034, 0.008, F.aussen), "hull_shade", 36, lv=2)
+    q.reif(c, Y, schlicht(0.300, 0.3155, -0.010, 0.010), "glow_cyan", 36, lv=0)
+    for i, a, rad, tan in S.around(6, 0):
+        f = q.frame(c, rad, Y, tan)
+        f.plate([(0.100, -0.030), (0.280, -0.016), (0.280, 0.016), (0.100, 0.030)], -0.010, 0.010, "hull_dark", 0.003, lv=2 if i % 2 == 0 else 1)
+        f = q.frame(c, *[Vector(v) for v in (S.around(6, 30)[i][2], Y, S.around(6, 30)[i][3])])
+        f.box((0.300, 0, 0), (0.044, 0.082, 0.062), "safety" if i % 2 else "graphite", bevel=0.006, lv=1)
 
 
 def build(r):
     S.setup(r, __import__(__name__))
     p = r.part("Mast")
-    foot(r, p)
-    column(r, p)
-    lamp(r, p)
-    coil(r, p)
-    head(r, p)
-    emitter(r, p)
+    fuss(r, p)
+    pfosten(r, p)
+    signal(r, p)
+    spule(r, p)
+    schwungring(r, p)
+    fork = F.schwenkgabel(r, p, CORE, 2.66, 0.415)
+    head = F.strahlkopf(r, fork, CORE, ring=(0.230, 0.300, 0.058),
+                        linsen=((0.192, 0.158, 0.212, 0.032), (0.256, 0.146, 0.200, 0.032), (0.318, 0.134, 0.188, 0.030)),
+                        maul=(0.350, 0.374, 0.180, 0.264), stangen=(0.249, 0.011), klauen=(0.268, -0.074, 0.235, 27, 34), zapfen=(0.290, 0.328, 0.040))
+    F.strahlkern(r, head, CORE, 0.112)

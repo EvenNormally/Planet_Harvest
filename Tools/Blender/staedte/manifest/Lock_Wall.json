@@ -6,7 +6,7 @@
   "bury": 2.5,
   "site": false,
   "interior": [],
-  "tris": [5188, 1416, 530],
+  "tris": [5396, 1434, 492],
   "extra_tris": {"reveal": 0, "lines": 384},
   "colliders": 3
 }

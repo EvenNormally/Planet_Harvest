@@ -6,8 +6,8 @@
   "bury": 4.0,
   "site": true,
   "interior": [[0, 2.4, 0, 4.4, 4.5, 2.2]],
-  "tris": [9890, 2830, 760],
-  "extra_tris": {"reveal": 1328, "lines": 312},
+  "tris": [9706, 3208, 704],
+  "extra_tris": {"reveal": 1208, "lines": 312},
   "colliders": 5,
   "reveal": {"part": "Lock_Gate_Reveal", "kind": "rise", "amount": 3.0, "axis": [0, 1, 0], "pivot": [0.0, 0.15, 0.0]}
 }

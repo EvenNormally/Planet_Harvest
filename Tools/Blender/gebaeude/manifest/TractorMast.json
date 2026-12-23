@@ -1,6 +1,6 @@
 {
  "name": "TractorMast",
- "description": "Traktormast: Fuss 1 x 1 m, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Drei Streben mit Gelenktrommeln, Sockel mit Luefter, Saeule mit Lichtleisten, Bandleuchte, Spule, Glockenkopf mit Fokusring, Strahlring mit Klauen und drei Blenden.",
+ "description": "Traktormast: Fuss 1 x 1 m, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Vier Ausleger mit Schraubfuessen, Achteckgehaeuse mit Luefter, Stahlpfosten mit Signalfluegel und Bandleuchte, Spule unter Hubmantel, Schwungring, Schwenkgabel mit kippbarem Strahlkopf.",
  "fbx": "Assets/_Game/Art/Models/TractorMast.fbx",
  "module": "s01_traktormast",
  "parts": {
@@ -15,39 +15,31 @@
   "Luefter": {
    "pivot": [
     0,
-    0.31,
-    0.3
-   ],
-   "parent": "Mast"
-  },
-  "Antenne": {
-   "pivot": [
-    -0.1645,
-    1.58,
-    -0.095
+    0.245,
+    0.234
    ],
    "parent": "Mast"
   },
   "Statusleuchte": {
    "pivot": [
     0,
-    2.0,
+    1.59,
     0
    ],
    "parent": "Mast"
   },
-  "Spule": {
+  "Signalfluegel": {
    "pivot": [
-    0,
-    2.3,
-    0
+    0.172,
+    1.385,
+    0.0
    ],
    "parent": "Mast"
   },
-  "Fokusring": {
+  "Spulenmantel": {
    "pivot": [
     0,
-    2.84,
+    2.18,
     0
    ],
    "parent": "Mast"
@@ -55,34 +47,74 @@
   "Ring": {
    "pivot": [
     0,
-    2.9,
+    2.5,
     0
    ],
    "parent": "Mast"
   },
-  "Blende0": {
+  "Schwenkgabel": {
    "pivot": [
-    0.2641,
-    2.955,
-    0.1525
+    0.0,
+    2.66,
+    0.0
    ],
-   "parent": "Ring"
+   "parent": "Mast"
   },
-  "Blende1": {
+  "Strahlkopf": {
    "pivot": [
-    -0.2641,
-    2.955,
-    0.1525
+    0.0,
+    3.2,
+    0.0
    ],
-   "parent": "Ring"
+   "parent": "Schwenkgabel"
   },
-  "Blende2": {
+  "Fokusring0": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.192
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fokusring1": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.256
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fokusring2": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.318
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fangklaue0": {
+   "pivot": [
+    0.2321,
+    3.334,
+    -0.074
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fangklaue1": {
+   "pivot": [
+    -0.2321,
+    3.334,
+    -0.074
+   ],
+   "parent": "Strahlkopf"
+  },
+  "Fangklaue2": {
    "pivot": [
     -0.0,
-    2.955,
-    -0.305
+    2.932,
+    -0.074
    ],
-   "parent": "Ring"
+   "parent": "Strahlkopf"
   },
   "Strahlkern": {
    "pivot": [
@@ -90,29 +122,29 @@
     3.2,
     0.0
    ],
-   "parent": "Mast"
+   "parent": "Strahlkopf"
   }
  },
  "anchors": {},
  "size": [
-  0.995,
-  3.459,
-  0.995
+  0.936,
+  3.538,
+  0.936
  ],
  "lo": [
-  -0.498,
+  -0.468,
   0.0,
-  -0.498
+  -0.468
  ],
  "hi": [
-  0.498,
-  3.459,
-  0.498
+  0.468,
+  3.538,
+  0.468
  ],
  "triangles": [
-  11746,
-  3048,
-  663
+  14443,
+  4132,
+  1088
  ],
  "footprint": [
   1.0,
@@ -125,8 +157,8 @@
    "parent": "Mast",
    "pivot": [
     0,
-    0.31,
-    0.3
+    0.245,
+    0.234
    ],
    "move": "Spin",
    "axis": [
@@ -140,164 +172,211 @@
    "rig_signal": "R.Power",
    "rest": 0.0,
    "range": null,
-   "animation": "cooling fan of the base: runs while the chain is linked",
+   "animation": "cooling fan of the housing: runs while the chain is linked",
    "drive": "new MoveSpec(\"Luefter\", Move.Spin, Z, 420f, R.Power)"
   },
   {
-   "name": "Antenne",
+   "name": "Signalfluegel",
    "parent": "Mast",
    "pivot": [
-    -0.1645,
-    1.58,
-    -0.095
+    0.172,
+    1.385,
+    0.0
    ],
-   "move": "Sway",
+   "move": "Turn",
    "axis": [
     0.0,
     0.0,
     1.0
    ],
-   "amount": 7,
+   "amount": 82,
    "unit": "deg",
-   "signal": "always",
-   "rig_signal": "R.Always",
+   "signal": "power",
+   "rig_signal": "R.Power",
    "rest": 0.0,
    "range": [
-    -7,
-    7
+    0.0,
+    82
    ],
-   "animation": "whip antenna sways a little in the wind",
-   "drive": "new MoveSpec(\"Antenne\", Move.Sway, Z, 7f, R.Always, rate: 0.45f)",
-   "rate": 0.45
+   "animation": "semaphore arm rises while the chain is linked and hangs down when it is not",
+   "drive": "new MoveSpec(\"Signalfluegel\", Move.Turn, Z, 82f, R.Power, ease: 3f)",
+   "ease": 3
   },
   {
-   "name": "Spule",
+   "name": "Spulenmantel",
    "parent": "Mast",
    "pivot": [
     0,
-    2.3,
+    2.18,
     0
    ],
-   "move": "Spin",
+   "move": "Slide",
    "axis": [
     0.0,
     1.0,
     0.0
    ],
-   "amount": 240,
-   "unit": "deg/s",
+   "amount": -0.3,
+   "unit": "m",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
-   "range": null,
-   "animation": "coil collar winds up while cargo runs through the beam",
-   "drive": "new MoveSpec(\"Spule\", Move.Spin, Y, 240f, R.Work)"
-  },
-  {
-   "name": "Fokusring",
-   "parent": "Mast",
-   "pivot": [
-    0,
-    2.84,
-    0
-   ],
-   "move": "Spin",
-   "axis": [
-    0.0,
-    1.0,
+   "range": [
+    -0.3,
     0.0
    ],
-   "amount": -150,
-   "unit": "deg/s",
+   "animation": "coil jacket sinks and bares the glowing windings while cargo runs",
+   "drive": "new MoveSpec(\"Spulenmantel\", Move.Slide, Y, -0.3f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Fokusring0",
+   "parent": "Strahlkopf",
+   "pivot": [
+    0.0,
+    3.2,
+    0.192
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.01,
+   "unit": "m",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
-   "range": null,
-   "animation": "focus ring turns against the emitter ring while the beam carries cargo",
-   "drive": "new MoveSpec(\"Fokusring\", Move.Spin, Y, -150f, R.Work)"
+   "range": [
+    -0.01,
+    0.01
+   ],
+   "animation": "focus ring pumps along the guide rods while cargo runs, a wave from the core outwards",
+   "drive": "new MoveSpec(\"Fokusring0\", Move.Bob, Z, 0.01f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+   "ease": 3,
+   "rate": 1.6,
+   "delay": -0.28
   },
   {
-   "name": "Ring",
-   "parent": "Mast",
+   "name": "Fokusring1",
+   "parent": "Strahlkopf",
    "pivot": [
-    0,
-    2.9,
-    0
+    0.0,
+    3.2,
+    0.256
    ],
-   "move": "Spin",
+   "move": "Bob",
    "axis": [
     0.0,
-    1.0,
-    0.0
+    0.0,
+    1.0
    ],
-   "amount": 90,
-   "unit": "deg/s",
-   "signal": "always",
-   "rig_signal": "R.Always",
+   "amount": 0.01,
+   "unit": "m",
+   "signal": "working",
+   "rig_signal": "R.Work",
    "rest": 0.0,
-   "range": null,
-   "animation": "emitter ring with claws and petals; BeamNetwork turns it today (Rings)",
-   "drive": "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)"
+   "range": [
+    -0.01,
+    0.01
+   ],
+   "animation": "focus ring pumps along the guide rods while cargo runs, a wave from the core outwards",
+   "drive": "new MoveSpec(\"Fokusring1\", Move.Bob, Z, 0.01f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+   "ease": 3,
+   "rate": 1.6,
+   "delay": -0.28
   },
   {
-   "name": "Blende0",
-   "parent": "Ring",
+   "name": "Fokusring2",
+   "parent": "Strahlkopf",
    "pivot": [
-    0.2641,
-    2.955,
-    0.1525
+    0.0,
+    3.2,
+    0.318
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.01,
+   "unit": "m",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -0.01,
+    0.01
+   ],
+   "animation": "focus ring pumps along the guide rods while cargo runs, a wave from the core outwards",
+   "drive": "new MoveSpec(\"Fokusring2\", Move.Bob, Z, 0.01f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+   "ease": 3,
+   "rate": 1.6,
+   "delay": -0.28
+  },
+  {
+   "name": "Fangklaue0",
+   "parent": "Strahlkopf",
+   "pivot": [
+    0.2321,
+    3.334,
+    -0.074
    ],
    "move": "Turn",
    "axis": [
     0.5,
-    0.0,
-    -0.86603
+    -0.86603,
+    0.0
    ],
-   "amount": 40,
+   "amount": 34,
    "unit": "deg",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    40
+    34
    ],
-   "animation": "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)",
-   "drive": "new MoveSpec(\"Blende0\", Move.Turn, new Vector3(0.5f, 0f, -0.866f), 40f, R.Work)"
+   "animation": "catch claw opens for the cargo arriving from the last mast",
+   "drive": "new MoveSpec(\"Fangklaue0\", Move.Turn, new Vector3(0.5f, -0.866f, 0f), 34f, R.Work, ease: 5f)",
+   "ease": 5
   },
   {
-   "name": "Blende1",
-   "parent": "Ring",
+   "name": "Fangklaue1",
+   "parent": "Strahlkopf",
    "pivot": [
-    -0.2641,
-    2.955,
-    0.1525
+    -0.2321,
+    3.334,
+    -0.074
    ],
    "move": "Turn",
    "axis": [
     0.5,
-    0.0,
-    0.86603
+    0.86603,
+    0.0
    ],
-   "amount": 40,
+   "amount": 34,
    "unit": "deg",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    40
+    34
    ],
-   "animation": "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)",
-   "drive": "new MoveSpec(\"Blende1\", Move.Turn, new Vector3(0.5f, 0f, 0.866f), 40f, R.Work)"
+   "animation": "catch claw opens for the cargo arriving from the last mast",
+   "drive": "new MoveSpec(\"Fangklaue1\", Move.Turn, new Vector3(0.5f, 0.866f, 0f), 34f, R.Work, ease: 5f)",
+   "ease": 5
   },
   {
-   "name": "Blende2",
-   "parent": "Ring",
+   "name": "Fangklaue2",
+   "parent": "Strahlkopf",
    "pivot": [
     -0.0,
-    2.955,
-    -0.305
+    2.932,
+    -0.074
    ],
    "move": "Turn",
    "axis": [
@@ -305,40 +384,18 @@
     0.0,
     0.0
    ],
-   "amount": 40,
+   "amount": 34,
    "unit": "deg",
    "signal": "working",
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
     0.0,
-    40
+    34
    ],
-   "animation": "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)",
-   "drive": "new MoveSpec(\"Blende2\", Move.Turn, -X, 40f, R.Work)"
-  },
-  {
-   "name": "Strahlkern",
-   "parent": "Mast",
-   "pivot": [
-    0.0,
-    3.2,
-    0.0
-   ],
-   "move": "Swell",
-   "axis": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "amount": 0.55,
-   "unit": "share",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": null,
-   "animation": "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)",
-   "drive": "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+   "animation": "catch claw opens for the cargo arriving from the last mast",
+   "drive": "new MoveSpec(\"Fangklaue2\", Move.Turn, -X, 34f, R.Work, ease: 5f)",
+   "ease": 5
   }
  ],
  "device": {
@@ -351,22 +408,26 @@
    "swing": "R.Reach"
   },
   "code_names": {
-   "Strahlkern": "BeamNetwork.BuildProps (Cores: scale), GravLift (core.position), ModelLibraryTests (y = 3.2)",
-   "Ring": "BeamNetwork.BuildProps (Rings: Rotate y 90 deg/s)",
-   "Statusleuchte": "kept for tinting (hopper only today)",
-   "Mast": "old body name"
+   "Strahlkern": "BeamNetworkViews.SpawnLook/Animate (Core: scale 0.88..1.67), GravLift (core.position), ModelLibraryTests (y = 3.2)",
+   "Ring": "BeamNetworkViews.SpawnLook/Animate (Ring: Rotate y 90 deg/s)",
+   "Schwenkgabel": "new: yaw towards the next node (local y, 0 = +z)",
+   "Strahlkopf": "new: pitch towards the next node (local x, positive = down)",
+   "Statusleuchte": "new use: tint by the state of the chain (hoppers only today)"
   },
-  "replaces": "TractorMast.fbx of build_models/BlenderExports v2: Mast, Ring, Statusleuchte, Strahlkern under the root TractorMast"
+  "replaces": "TractorMast.fbx of ENTSCHEIDUNGEN #249"
  },
  "drive": [
   "new MoveSpec(\"Luefter\", Move.Spin, Z, 420f, R.Power)",
-  "new MoveSpec(\"Antenne\", Move.Sway, Z, 7f, R.Always, rate: 0.45f)",
-  "new MoveSpec(\"Spule\", Move.Spin, Y, 240f, R.Work)",
-  "new MoveSpec(\"Fokusring\", Move.Spin, Y, -150f, R.Work)",
-  "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)",
-  "new MoveSpec(\"Blende0\", Move.Turn, new Vector3(0.5f, 0f, -0.866f), 40f, R.Work)",
-  "new MoveSpec(\"Blende1\", Move.Turn, new Vector3(0.5f, 0f, 0.866f), 40f, R.Work)",
-  "new MoveSpec(\"Blende2\", Move.Turn, -X, 40f, R.Work)",
-  "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
- ]
+  "new MoveSpec(\"Signalfluegel\", Move.Turn, Z, 82f, R.Power, ease: 3f)",
+  "new MoveSpec(\"Spulenmantel\", Move.Slide, Y, -0.3f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Fokusring0\", Move.Bob, Z, 0.01f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+  "new MoveSpec(\"Fokusring1\", Move.Bob, Z, 0.01f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+  "new MoveSpec(\"Fokusring2\", Move.Bob, Z, 0.01f, R.Work, ease: 3f, rate: 1.6f, delay: -0.28f)",
+  "new MoveSpec(\"Fangklaue0\", Move.Turn, new Vector3(0.5f, -0.866f, 0f), 34f, R.Work, ease: 5f)",
+  "new MoveSpec(\"Fangklaue1\", Move.Turn, new Vector3(0.5f, 0.866f, 0f), 34f, R.Work, ease: 5f)",
+  "new MoveSpec(\"Fangklaue2\", Move.Turn, -X, 34f, R.Work, ease: 5f)"
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "355a3d6f59fc3d6b3f1fa2924c5f184229d3b0063310025b032c64b83bd27985"
 }

@@ -5,15 +5,19 @@
 Rows of numbered parts that are identical except for the number (Schwebekissen0..3) become one row "Name*"; a part's
 `mirror` flag then flips every odd part (PartMotion). Single numbered parts keep their wave phase from the trailing
 number at run time, so `delay` still makes a travelling wave. `mirror` on a single part is applied here (odd number →
-negative amount). The prefix (R, B or D) is the using-alias of the rig whose signal constants the table reads.
+negative amount). Running tracks: `Scroll` (metres per link, signal WayL / WayR) and `ScrollTurn` (degrees per link) take
+`pitch`, the metres of way per link; `Roll` turns a wheel by degrees per metre of that way.
+The prefix (R, B or D) is the using-alias of the rig whose signal constants the table reads.
 """
 import json
 import re
 import sys
 
 ALIASES = {"steering": "Steer", "sprint": "Boost", "boost": "Boost", "digging": "Dig", "working": "Work",
-           "swing": "Reach", "flying": "Flying", "docked": "Docked", "loaded": "Loaded", "climb": "Climb"}
-MOVES = {"spin": "Spin", "turn": "Turn", "slide": "Slide", "sway": "Sway", "bob": "Bob", "swell": "Swell", "pulse": "Pulse"}
+           "swing": "Reach", "flying": "Flying", "docked": "Docked", "loaded": "Loaded", "climb": "Climb",
+           "wayl": "WayL", "wayr": "WayR", "digtime": "DigTime", "discharge": "Discharge", "cooldown": "Cooldown", "full": "Full"}
+MOVES = {"spin": "Spin", "turn": "Turn", "slide": "Slide", "sway": "Sway", "bob": "Bob", "swell": "Swell", "pulse": "Pulse",
+         "scroll": "Scroll", "scrollturn": "ScrollTurn", "roll": "Roll"}
 
 
 def signal(name):
@@ -21,8 +25,8 @@ def signal(name):
     return ALIASES.get(key.lower(), key[:1].upper() + key[1:])
 
 
-def num(v):
-    s = ("%.4f" % v).rstrip("0").rstrip(".")
+def num(v, digits=4):
+    s = ("%.*f" % (digits, v)).rstrip("0").rstrip(".")
     if s in ("-0", ""):
         s = "0"
     return s + ("f" if "." in s else "")
@@ -43,13 +47,15 @@ def rows(entry):
     for d in drives:
         out.append((MOVES[d["move"].lower()], tuple(round(c, 4) for c in (d.get("axis") or entry["axis"])),
                     float(d["amount"]), signal(d["signal"]), float(d.get("ease", 4)), float(d.get("rate", .5)),
-                    float(d.get("delay", 0)), bool(d.get("mirror", False)), float(d.get("phase", 0)), d.get("pace", "Time")))
+                    float(d.get("delay", 0)), bool(d.get("mirror", False)), float(d.get("phase", 0)), d.get("pace", "Time"),
+                    float(d.get("pitch", 0))))
     return out
 
 
 def line(part, r, prefix):
-    move, ax, amount, sig, ease, rate, delay, mirror, phase, pace = r
-    args = ['"%s"' % part, "Move." + move, axis(ax), num(amount), "%s.%s" % (prefix, sig)]
+    move, ax, amount, sig, ease, rate, delay, mirror, phase, pace, pitch = r
+    # The pitch of a chain needs its fifth digit: straight and bent runs count their links by it.
+    args = ['"%s"' % part, "Move." + move, axis(ax), num(amount, 5 if move == "Scroll" else 4), "%s.%s" % (prefix, sig)]
     tail = []
     if ease != 4:
         args.append(num(ease))
@@ -65,6 +71,8 @@ def line(part, r, prefix):
         tail.append("phase: " + num(phase))
     if pace != "Time":
         tail.append("pace: Pace." + pace)
+    if pitch:
+        tail.append("pitch: " + num(pitch, 5))
     return "new MoveSpec(%s)" % ", ".join(args + tail)
 
 

@@ -22,7 +22,7 @@ def _n(*v):
 
 def catmull(ctrl, step=0.45):
     """Smooth dense polyline through control points (coarser in the far LODs)."""
-    step *= (1.0, 2.0, 3.2)[cur_lod()]
+    step *= (1.0, 2.0, 4.5)[cur_lod()]
     c = [Vector(p) for p in ctrl]
     c = [c[0] * 2 - c[1]] + c + [c[-1] * 2 - c[-2]]
     out = []
@@ -43,6 +43,8 @@ def limb(part, pts, r0, r1, seed=0, n=7, color=ROOT, tint=1.0, power=0.8, far=0.
     n = max(4, n - 2 * lod) if lod else n
     pts = [Vector(p) for p in pts]
     pts = [p for i, p in enumerate(pts) if i == 0 or (p - pts[i - 1]).length > 0.03]
+    if lod == 2 and len(pts) > 3:
+        pts = pts[:-1:2] + pts[-1:]
     if len(pts) < 2:
         return
     dirs = [(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(len(pts))]
@@ -112,9 +114,9 @@ class Wrap:
         return out
 
 
-def creeper(part, W, ctrl, r0, r1, seed=0, off=None, shoots=3, color=ROOT, head=(), tail=(), n=7):
+def creeper(part, W, ctrl, r0, r1, seed=0, off=None, shoots=3, color=ROOT, head=(), tail=(), n=7, lift=0.0):
     """Strangler root over a wall: main limb (head / tail = extra points before and after) and thinner side roots that
-    leave it and run to the ground."""
+    leave it and run to the ground, `lift` further out than half their thickness (over dressed bands)."""
     ro = rng("creeper", seed)
     off = r0 * 0.45 if off is None else off
     mid = W.path(ctrl, off, seed)
@@ -128,7 +130,7 @@ def creeper(part, W, ctrl, r0, r1, seed=0, off=None, shoots=3, color=ROOT, head=
         side = ro.choice((-1, 1)) * ro.uniform(.18, .4) * (4 / W.n if W.n > 4 else 1) ** .5
         end = max(-0.2, y - ro.uniform(1.8, 4.2))
         r = (r0 + (r1 - r0) * t) * ro.uniform(.38, .6)
-        q = W.path([(s, y), (s + side * .75, y - (y - end) * .35), (s + side * .9, y - (y - end) * .7), (s + side * 1.25, end)], r * .5, seed + k, wild=.2)
+        q = W.path([(s, y), (s + side * .75, y - (y - end) * .35), (s + side * .9, y - (y - end) * .7), (s + side * 1.25, end)], r * .5 + lift, seed + k, wild=.2)
         limb(part, q, r, r * .3, seed + 9 * k, 5, color if ro.random() < .6 else "root_dark", ro.uniform(.9, 1.1))
 
 
@@ -138,7 +140,7 @@ def clump(part, pos, r, seed=0, leaves=22, color=LEAF, squash=0.75, inner="leaf"
     if lod == 2 and r < 0.6:
         return
     ro = rng("clump", seed, round(pos[0], 2), round(pos[2], 2))
-    k = r * (.78 if lod == 0 else 1.0)
+    k = r * (.86 if lod == 0 else 1.0)          # reaches the feet of the leaves
     v, f = K.geo_lathe([(0, -.8), (.75, -.45), (1.0, .1), (.7, .7), (0, 1.0)], (7, 6, 5)[lod])
     v = [tuple(c * (1 + .3 * _n(a * 2 + seed, b * 2, d * 2)) for c in (a, b, d)) for a, b, d in v]
     part.add((v, f), inner, trs(pos, (0, ro.uniform(0, 360), 0), (k, k * squash, k)), 0.72 if lod == 0 else .9, None, True)
@@ -158,12 +160,61 @@ def clump(part, pos, r, seed=0, leaves=22, color=LEAF, squash=0.75, inner="leaf"
         M = frame(P + Vector((d.x * r * .72, d.y * r * .72 * squash, d.z * r * .72)), tip.cross(z), tip, z)
         s = r * ro.uniform(.55, .85)
         w = s * .3
-        lf = [(0, 0, 0), (w, s * .45, 0), (0, s, 0), (-w, s * .45, 0), (0, s * .5, s * .16)]
-        part.add((lf, [(4, 0, 1), (4, 1, 2), (4, 2, 3), (4, 3, 0)]), color if ro.random() < .75 else MOSS, M, ro.uniform(.82, 1.18), None, True, False, True)
+        foot = M.inverted() @ (P + Vector((d.x, d.y * squash, d.z)) * r * .42)      # rooted in the lump, also where it is thin
+        lf = [tuple(foot), (w, s * .45, 0), (0, s, 0), (-w, s * .45, 0), (0, s * .5, s * .16)]
+        part.add((lf, [(4, 0, 1), (4, 1, 2), (4, 2, 3), (4, 3, 0), (3, 2, 1, 0)]), color if ro.random() < .75 else MOSS, M, ro.uniform(.82, 1.18), None, True)
 
 
-def hang(part, m, x0, x1, y, length, density=1.0, leaf=0.3, seed=0, z=0.1):
-    K.vines(part, m, x0, x1, y, length, density, z, seed, LEAF, leaf)
+def vines(part, m, x0, x1, y, length, density, z, seed, leaf, grip):
+    """K.vines for intact walls and ledges: every tendril grows out of the stone `grip` below y and bends down at once."""
+    lod = cur_lod()
+    if lod == 2:
+        return
+    ro = rng("vines", seed, round(x0, 2), round(y, 2))
+    n = max(1, int(round((x1 - x0) * 2.2 * density)))
+    for k in range(n):
+        x, ln = x0 + (x1 - x0) * (k + .15 + .7 * ro.random()) / n, length * ro.uniform(0.3, 1.0)
+        steps = max(2, int(ln / (leaf * 0.8)))
+        px, pts, zk = x, [], z + .03 * (k % 3)                  # neighbours never hang in one plane
+        for s in range(steps + 1):
+            pts.append(Vector((px, y + 0.08 - ln * s / steps, zk + ro.uniform(0, 0.05))))
+            px += ro.uniform(-0.09, 0.09)
+        for s in range(1, steps, 2):                             # every second leaf sits on the straight piece of the stem
+            pts[s] = (pts[s - 1] + pts[s + 1]) / 2
+        root = Vector((x, y - grip, -.1))
+        if lod:                                                  # a garland of long leaves, each starts in the tip of the last
+            knots = [root] + [q + Vector((.1 if j % 2 else -.1, 0, 0)) for j, q in enumerate(pts[1::3])]
+            for q, q2 in zip(knots, knots[1:]):
+                d = q2 - q
+                side = Vector((-d.y, d.x, 0)).normalized() * leaf * ro.uniform(.45, .7)
+                back = side.cross(d).normalized() * .025
+                back = back if back.z > 0 else -back
+                part.add(([q, q + d * .5 + side - back, q2 + d.normalized() * .06, q + d * .5 - side - back], [(0, 2, 1), (0, 3, 2), (0, 1, 3), (2, 3, 1)]),
+                         LEAF if ro.random() < .8 else MOSS, m, ro.uniform(.82, 1.15), None, True)
+            continue
+        stem = [root] + [q - Vector((0, 0, .012)) for q in pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else [])]
+        part.sweep(stem, K.circle(1.0, 3), "root_dark", up=(1, 0, 0), scales=[(.022 - .01 * i / (len(stem) - 1),) * 2 for i in range(len(stem))], m=m, keep=True)      # never twists
+        for s, p in enumerate(pts):
+            sz = leaf * (1.1 - 0.5 * s / steps) * ro.uniform(0.8, 1.25)
+            a = ro.uniform(0.35, 1.0) * (1 if s % 2 else -1)
+            K._leaf(part, m, p, (math.sin(a), -math.cos(a), 0.12), (math.cos(a), math.sin(a), 0), sz, LEAF if ro.random() < .8 else MOSS, ro.uniform(.82, 1.15))
+
+
+def hang(part, m, x0, x1, y, length, density=1.0, leaf=0.3, seed=0, z=0.1, grip=.12):
+    vines(part, m, x0, x1, y, length, density, z, seed, leaf, grip)
+
+
+def column(part, pos, h, r, n, broken=False, **kw):
+    """K.column with a collar whose rims are sunk into the shaft."""
+    K.column(part, pos, h, r, n, collar=False, broken=broken, **kw)
+    if not broken:
+        top = h - r * 1.3
+        part.lathe([(r * .75, top - .25), (r * 1.13, top - .2), (r * 1.13, top - .06), (r * .75, top - .04)], BRONZE, pos, n)
+
+
+def bar(part, m, x0, x1, y0, y1, z0, z1, color, t0=0.0, t1=0.0, gap=.01, ch=0.0, tint=1.0, keep=False):
+    """Beam or coping stone along x of a wall frame, its ends cut to the mitre: t0, t1 = tangent of half the turn at a corner."""
+    part.plate([(x0 - z0 * t0 + gap, z0), (x1 + z0 * t1 - gap, z0), (x1 + z1 * t1 - gap, z1), (x0 - z1 * t0 + gap, z1)], y0, y1, color, ch, tint, m, keep)
 
 
 def fern(part, pos, r=0.7, seed=0, color=LEAF, leaves=8):
@@ -172,17 +223,20 @@ def fern(part, pos, r=0.7, seed=0, color=LEAF, leaves=8):
 
 def shroom(part, pos, h, r, seed=0, color="cloth"):
     """Coral cap of the reference forest."""
+    lod = cur_lod()
+    if lod and (lod == 2 or math.hypot(2 * r, 2 * r, .16 * h + .42 * r) < .55):      # stem and cap come and go together
+        return
     ro = rng("shroom", seed, round(pos[0], 2))
     M = trs(pos, (ro.uniform(-10, 10), ro.uniform(0, 90), ro.uniform(-10, 10)))
-    part.lathe([(r * .26, 0), (r * .17, h * .5), (r * .22, h * .92)], "plaster", n=6, m=M)
-    part.lathe([(r * .3, h * .86), (r, h * .84), (r * .92, h * .98), (r * .55, h + r * .32), (0, h + r * .42)], color, n=9, m=M, tint=ro.uniform(.92, 1.12))
+    part.lathe([(r * .3, -.12), (r * .17, h * .5), (r * .22, h * .92)], "plaster", n=6, m=M, keep=True)
+    part.lathe([(r * .3, h * .86), (r, h * .84), (r * .92, h * .98), (r * .55, h + r * .32), (0, h + r * .42)], color, n=9, m=M, tint=ro.uniform(.92, 1.12), keep=True)
 
 
 def shrooms(part, pos, n, h, r, spread=0.35, seed=0, color="cloth"):
     ro = rng("shrooms", seed)
     for k in range(n):
         a = 2 * math.pi * k / n + ro.random()
-        q = ro.uniform(.45, 1.0) if k else 1.15
+        q = 1.15 - .62 * k / max(1, n - 1) + ro.uniform(-.03, .03)      # one step lower each: the caps overlap, they never graze
         shroom(part, (pos[0] + math.cos(a) * spread * (k > 0), pos[1], pos[2] + math.sin(a) * spread * (k > 0)), h * q, r * q, seed + k, color)
 
 
@@ -229,14 +283,14 @@ def flight(m, rest, a, b, width, side, seed=0):
     if cur_lod() == 0:
         for i in range(n):
             y1, z0, z1 = rise * (i + 1) / n, ln * i / n, ln * (i + 1) / n
-            p.box((0, y1 - .19, (z0 + z1) / 2 + .02), (width - ro.uniform(0, .08), .38, z1 - z0 + .05), STONE_L if ro.random() < .6 else STONE, m=F, tint=ro.uniform(.9, 1.06), keep=True)
+            p.box((0, y1 - .19, (z0 + z1) / 2 + .02), (width - .02 * (i * 2 % 5), .38, z1 - z0 + .05), STONE_L if ro.random() < .6 else STONE, m=F, tint=ro.uniform(.9, 1.06), keep=True)
     elif cur_lod() == 1:
         p.add(K.geo_prism([(0, 0), (0, -.35), (ln, rise - .35), (ln, rise)], -width / 2, width / 2), STONE_L, F @ frame((0, 0, 0), (0, 0, 1), (0, 1, 0), (-1, 0, 0)), keep=True)
     rest.add(K.geo_prism([(0, 0), (0, -.3), (ln, rise - .3), (ln, rise)], -width / 2, width / 2), STONE, F @ frame((0, 0, 0), (0, 0, 1), (0, 1, 0), (-1, 0, 0)))
 
 
 # ------------------------------------------------------------------ watchtower
-@model("Wild_Watchtower", size=(6, 6), height=14, bury=6.6, reveal=("turn", 150), interior=[(0, 4.5, 0, 3.2, 8.4, 3.2)], moss=0.95, sediment=0.5)
+@model("Wild_Watchtower", size=(6, 6), height=14, bury=6.6, reveal=("turn", 150), interior=[(0, 4.5, 0, 3.2, 8.4, 3.2)], moss=0.95, sediment=0.5, budget=13000)
 def watchtower(m):
     p, hx, h, th, lod = m.main, 2.45, 8.7, 0.5, cur_lod()
     ol, base = outline_rect(hx, hx), outline_rect(2.72, 2.72)
@@ -251,8 +305,8 @@ def watchtower(m):
     with p.warp(warp):
         F = [f for f, _ in edges_of(ol)]
         for i, (ops, top, gap) in enumerate((([door, slit(0, 4.55)], None, None), ([], top_r, breach), ([slit(.4, 3.2)], top_b, None), ([slit(.3, 3.9)], None, None))):
-            K.masonry(p, F[i], -hx, hx, 0, h, th, ops, top, seed=357 + i, skip=gap, course=.7, block=1.45)
-        K.quoins(p, ol, 0, h, seed=12, tops=[9, 9, 6.6, 9], h=.72)
+            K.masonry(p, F[i], -hx, hx, 0, h, th, ops, top, seed=(357, 358, 362, 360)[i], skip=gap, course=.7, block=1.45, moss=.45)
+        K.quoins(p, ol, -.12, h, seed=12, tops=[9, 9, 6.6, 9], h=.72)
         K.gate_frame(p, F[FRONT], door, seed=13, depth=.72, proud=.2)
         for f, o in ((FRONT, slit(0, 4.55)), (LEFT, slit(.3, 3.9)), (BACK, slit(.4, 3.2))):
             if lod < 2:
@@ -264,7 +318,7 @@ def watchtower(m):
     # corbels and gallery
     half, dy = 2.62, 9.0
     for i, (f, w) in enumerate(edges_of(outline_rect(2.16, 2.16))):
-        for x in (-1.75, -.6, .6, 1.75):
+        for x in (-1.72, -.6, .6, 1.72):
             if (i == RIGHT and x > 1) or (i == BACK and x < -1):
                 continue
             p.prism([(0, 0), (.16, 0), (.46, .3), (.46, .52), (0, .52)], -.17, .17, STONE_L if abs(x) < 1 else STONE, f @ frame((x, dy - .76, -.02), (0, 0, 1), (0, 1, 0), (-1, 0, 0)), .03)
@@ -285,26 +339,33 @@ def watchtower(m):
     eave, c = 11.35, 2.28
     for x, z in ((-c, c), (c, c), (-c, -c)):
         p.box((x, (dy + eave) / 2, z), (.46, eave - dy, .46), STONE_L, ch=.06, keep=True)
-        p.box((x, dy + .16, z), (.6, .32, .6), STONE, ch=.05)
+        p.box((x, dy + .15, z), (.6, .34, .6), STONE, ch=.05)
         p.box((x, eave - .32, z), (.62, .2, .62), BRONZE, ch=.03)
     p.box((c, dy - .1, -c + .9), (.5, .5, .5), STONE, (8, 20, 4), ch=.06)
     for a, b in (((-c, c), (c, c)), ((-c, -c), (-c, c)), ((c, c), (c, -.7)), ((-c, -c), (.6, -c))):
-        p.beam((a[0], eave - .08, a[1]), (b[0], eave - .08, b[1]), .3, .3, WOOD_D, ch=.03, keep=True)
+        y, hh = (eave - .08, .3) if lod < 2 else (eave + .1, .5)      # far away there are no rafters: the beams carry the roof
+        p.beam((a[0], y, a[1]), (b[0], y, b[1]), .3, hh, WOOD_D, ch=.03, keep=True)
     R, apex = 2.86, (0, 13.55, 0)
     corners = [(-R, eave, R), (R, eave, R), (R, eave, -R), (-R, eave, -R)]
     skips = {RIGHT: lambda u, v: u > .52 - v * .1 and v < .8, BACK: lambda u, v: u < .5 + v * .1 and v < .8}
     for i in range(4):
-        K.sheet_roof(p, corners[i], corners[(i + 1) % 4], apex, apex, 5, 5, COPPER, MOSS, .1, skip=skips.get(i), seed=30 + i, under=WOOD_D)
+        a, b = Vector(corners[i]), Vector(corners[(i + 1) % 4])       # the tip stays 6 cm wide below the finial
+        K.sheet_roof(p, a, b, Vector(apex) + (b - a) * .005, Vector(apex) - (b - a) * .005, 5, 5, COPPER, MOSS, .1,
+                     skip=skips.get(i) or ((lambda u, v: False) if lod == 0 else None), seed=30 + i, under=WOOD_D)      # near by every plate is a closed body
+        if lod == 0 and i not in skips:                               # boards below the whole slopes
+            n = (b - a).cross(Vector(apex) - a).normalized()
+            q = [a, b, Vector(apex) + (b - a) * .005, Vector(apex) - (b - a) * .005]
+            p.loft([[tuple(v - n * g) for v in q] for g in (.09, .046)], WOOD_D, keep=True)
     if lod < 2:
         for a in ((c, -c), (c, -.7), (c, .9), (-.7, -c), (.9, -c)):
-            q = Vector((a[0] * 1.12, eave - .02, a[1] * 1.12))
+            q = Vector((a[0] * 1.105, eave - .02, a[1] * 1.105))
             p.beam(q, Vector(apex).lerp(q, .06) - Vector((0, .15, 0)), .13, .17, WOOD, keep=True)
         for i in (0, 1, 3):
-            p.beam(Vector(corners[i]) + Vector((0, .07, 0)), Vector(apex) + Vector((0, .05, 0)), .2, .14, BRONZE_D, up=(corners[i][0], 3, corners[i][2]), keep=True)
+            p.beam(Vector(corners[i]) + Vector((0, .07, 0)), Vector(apex).lerp(Vector(corners[i]), .035) + Vector((0, .05, 0)), .2, .14, BRONZE_D, up=(corners[i][0], 3, corners[i][2]), keep=True)
     p.lathe([(.34, 0), (.4, .12), (.2, .24), (.1, .42), (.17, .5), (.1, .6), (0, .72)], BRONZE, (0, 13.4, 0), 8, keep=True)
     # reveal: the great spyglass sleeps across the gallery and turns its eye to the front
     piv = Vector((0, 10.35, 1.15))
-    p.lathe([(.42, 0), (.42, .12), (.2, .24), (.15, 1.0), (.24, 1.12)], BRONZE_D, (piv.x, dy, piv.z), 9, keep=True)
+    p.lathe([(.42, 0), (.42, .12), (.2, .24), (.15, 1.0), (.24, 1.105)], BRONZE_D, (piv.x, dy, piv.z), 9, keep=True)
     rv = m.reveal(piv)
     A = trs(piv, (0, -150, 0)) @ trs((0, 0, 0), (7, 0, 0))                       # +z of A = line of sight, 7 degrees down
     rv.lathe([(.27, -.24), (.3, -.1), (.12, .02)], BRONZE, piv, 9)
@@ -335,7 +396,7 @@ def watchtower(m):
         flight(m, rest, a, b, w, (0, 0, 0), 40 + i)
         if i < 4:
             o = cen(bx, bz)
-            p.box((o.x, y1 - .15, o.z), (w + .1, .3, w + .1), STONE_L, ch=.04, keep=lod < 2)
+            p.box((o.x, y1 - .157, o.z), (w + .1, .3, w + .1), STONE_L, ch=.04, keep=lod < 2)
             m.col_box((o.x, y1 - .15, o.z), (w + .1, .3, w + .1), into=rest)
     # overgrowth: a strangler sits on the broken corner and holds the tower
     creeper(p, W, [(2.02, 7.2), (1.8, 5.6), (1.45, 5.75), (1.12, 4.3), (.95, 2.9), (.78, 1.4), (.7, .15)], .3, .13, 3, shoots=3,
@@ -346,13 +407,14 @@ def watchtower(m):
     limb(p, catmull([(1.65, 10.0, -1.85), (1.3, 10.7, -2.2), (1.2, 11.1, -2.3)]), .12, .06, 5)
     clump(p, (1.95, 11.55, -2.05), .9, 1, 22)
     clump(p, (1.1, 11.2, -2.2), .55, 2, 16)
-    clump(p, (2.2, 9.6, -1.35), .5, 3, 12)
-    hang(p, F[FRONT], -2.1, -1.0, 8.6, 3.4, 1.0, .3, 4)
-    hang(p, F[LEFT], -1.6, .4, 8.6, 2.4, .7, .32, 8)
-    hang(p, F[RIGHT], -1.9, -.6, 8.5, 2.0, .7, .32, 9)
-    K.moss_edge(p, edges_of(outline_rect(half, half))[LEFT][0], -2.2, 2.2, dy + .5, -.2, .6, .4, 3)
+    clump(p, (1.95, 9.7, -1.5), .5, 3, 12)
+    with p.warp(warp):
+        hang(p, F[FRONT], -2.1, -1.0, 8.6, 3.4, 1.0, .3, 4, .26)
+        hang(p, F[LEFT], -1.6, .4, 8.6, 2.4, .7, .32, 8, .26)
+        hang(p, F[RIGHT], -1.9, -.6, 8.5, 2.0, .7, .32, 9, .26)
+    K.moss_edge(p, edges_of(outline_rect(half, half))[LEFT][0], -2.2, 2.2, dy + .475, -.2, .6, .4, 3)
     K.rubble(p, (1.0, .12, -.9), (.75, .7), 9, .5, seed=5)
-    shrooms(p, (2.55, .3, 2.0), 3, .5, .26, .2, 3)
+    shrooms(p, (2.76, .1, 1.5), 3, .5, .2, .13, 3)
     # collision: gallery, posts and roof share the last body
     p2 = 2.62
     for pos, size in (((.9, dy - .12, .85), (3.4, .24, 3.5)), ((-2.2, dy - .12, 0), (.85, .24, 5.2)), ((-.3, dy - .12, -1.75), (3.0, .24, 1.7)),
@@ -367,23 +429,25 @@ def watchtower(m):
 
 
 # ------------------------------------------------------------------ shrine
-@model("Wild_Shrine", size=(8, 8), height=7, bury=3.6, reveal=("turn", -100), interior=[(0, 2.4, 0, 3.8, 4.4, 3.8)], moss=0.95, sediment=0.55)
+@model("Wild_Shrine", size=(8, 8), height=7, bury=3.6, reveal=("turn", -100), interior=[(0, 2.4, 0, 3.8, 4.4, 3.8)], moss=0.95, sediment=0.55, budget=13000)
 def shrine(m):
     p, r, h, th = m.main, 2.85, 4.75, 0.5
     lod = cur_lod()
     ol, base = outline_ngon(r, 8), outline_rect(3.72, 3.72, .5)
     warp = K.taper(0.014)
     W = Wrap(ol, warp)
-    door = Opening(0, .16, 1.62, 2.95, .55)
+    door = Opening(0, .1, 1.62, 3.01, .55)
+    porch = Opening(0, .1, 1.90, 3.15, .57)                      # the leaf swings out in front of the door stop
     # edges: 0 front, 1 front right, 2 right, 3 back right, 4 back, 5 back left, 6 left, 7 front left
     tops = {5: lambda x: 1.9 + abs(x + .2) * 1.5}
     K.foundation(p, base, .1, seed=3)
-    K.floor_slabs(p, -3.68, 3.68, -3.68, 3.68, .15, 1.25, t=.2, seed=4, missing=.05, cut=lambda x, z: abs(x) + abs(z) > 6.9)
+    K.floor_slabs(p, -3.73, 3.73, -3.73, 3.73, .15, 1.25, t=.2, seed=4, missing=.05, cut=lambda x, z: abs(x) + abs(z) > 6.9)
     small = [Opening(0, 2.1, .62, 1.1, .24)]
     with p.warp(warp):
-        fr = K.walls(p, ol, 0, h, {0: [door], 2: small, 6: small}, tops, th, seed=8, block=1.3, course=.68)
+        fr = K.walls(p, ol, 0, h, {0: [porch], 2: small, 6: small}, tops, th, seed=8, block=1.3, course=.68)
         F = [f[0] for f in fr]
-        K.gate_frame(p, F[0], door, band=.35, proud=.24, depth=.8, seed=2)
+        K.gate_frame(p, F[0], door, band=.35, proud=-.15, depth=.41, seed=2)       # stop behind the leaf
+        K.gate_frame(p, F[0], porch, band=.31, proud=.24, depth=.44, seed=3)       # surround, 12 cm wider: room for the hinge
         for e in (2,):
             K.window(p, F[e], small[0], th, 1, .2, seed=e, dark=False)
         if lod < 2:
@@ -394,21 +458,22 @@ def shrine(m):
     # bronze dome, torn open where the strangler grew out of the room
     dy, dr, dh = h + .28, 2.62, 1.55
     torn = lambda a, v: (185 < a < 292 and v < .98 - abs(a - 238) / 150) or (52 < a < 98 and .22 < v < .72) or (330 < a < 352 and v < .5)
-    p.lathe([(dr + .16, 0), (dr + .2, .16), (dr + .05, .32)], STONE_L, (0, h + .1, 0), 16, a0=-78, a1=192, keep=True)
+    a0, a1 = (-78, 192) if lod < 2 else (-90, 180)                # far away in step with the facets of the dome
+    p.lathe([(dr - .1, 0), (dr + .16, 0), (dr + .2, .16), (dr + .05, .32)], STONE_L, (0, h + .1, 0), 16, a0=a0, a1=a1, closed=True, keep=True)
     K.dome(p, dr, dy, dh, 16, 4, BRONZE, 8, skip=torn, thick=.14)
-    p.lathe([(.5, 0), (.56, .14), (.3, .26), (.16, .42), (.26, .56), (.16, .7), (0, .78)], BRONZE_D, (0, dy + dh - .1, 0), 8, keep=True)
+    p.lathe([(.4, -.14) if lod < 2 else (.5, -.35), (.5, 0), (.56, .14), (.3, .26), (.16, .42), (.26, .56), (.16, .7), (0, .78)], BRONZE_D, (0, dy + dh - .1, 0), 8, keep=True)
     # four flying buttresses with offering bowls, the one at the back right has fallen
     cy = 3.55
     for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         x, z = 3.18 * sx, 3.18 * sz
         if (sx, sz) == (1, -1):
-            K.column(p, (x, .15, z), 1.5, .29, 8, broken=True, seed=3, base_to=DEEP)
+            column(p, (x, .19, z), 1.46, .29, 8, broken=True, seed=3, base_to=DEEP)
             continue
-        K.column(p, (x, .15, z), cy, .29, 8, seed=sx + 2 * sz, base_to=DEEP)
+        column(p, (x, .19, z), cy - .04, .29, 8, seed=sx + 2 * sz, base_to=DEEP)     # plinth clear above the paving
         p.beam((x * 1.02, cy + .32, z * 1.02), (1.86 * sx, cy + .62, 1.86 * sz), .4, .36, STONE_L, ch=.05, keep=True)
         p.lathe([(.12, 0), (.16, .1), (.42, .34), (.46, .46), (.36, .44), (0, .3)], BRONZE, (x, cy + .5, z), 9, keep=lod < 2)
     # drums and lintel of the fallen buttress
-    p.lathe([(.27, -.48), (.29, -.44), (.28, .44), (.25, .48)], STONE_L, (3.3, .42, -1.75), 8, axis=(.3, .05, 1), keep=lod < 2)
+    p.lathe([(.27, -.48), (.29, -.44), (.28, .44), (.25, .48)], STONE_L, (3.3, .385, -1.75), 8, axis=(.3, .05, 1), keep=lod < 2)
     p.lathe([(.28, -.42), (.26, .42)], STONE, (2.35, .42, -3.3), 8, axis=(1, .08, .25))
     p.box((3.42, .4, .1), (.42, .42, 1.6), STONE_L, (6, 14, 12), ch=.05)
     # reveal: bronze door with the sun over the three waves, hinge on the left
@@ -424,7 +489,7 @@ def shrine(m):
     p.box((0, .5, -1.05), (1.7, .72, .95), STONE_L, ch=.07, keep=lod < 2)
     p.box((0, .9, -1.05), (1.9, .14, 1.1), STONE, ch=.04)
     S = trs((0, .96, -1.2))
-    p.lathe([(.42, 0), (.4, .12), (.27, .8), (.3, 1.05), (.36, 1.2), (.2, 1.38), (.12, 1.46), (.12, 1.56)], STONE_L, m=S, n=9)
+    p.lathe([(.42, 0), (.4, .12), (.27, .8), (.3, 1.05), (.36, 1.2), (.2, 1.38), (.12, 1.44), (.12, 1.49)], STONE_L, m=S, n=9)
     for s in (-1, 1):
         p.beam((s * .33, 1.16, 0), (s * .34, .78, .28), .15, .15, STONE_L, m=S, keep=lod == 0)
         p.beam((s * .34, .8, .26), (s * .12, .82, .5), .13, .13, STONE_L, m=S, keep=lod == 0)
@@ -433,7 +498,7 @@ def shrine(m):
     p.torus((0, 1.78, 0), (0, 0, 1), .3, .06, BRONZE, 12, 5, m=S)
     p.lathe([(.2, -.05), (.24, 0), (.2, .05)], BRONZE_D, (0, 1.78, 0), 10, m=S, axis=(0, 0, 1))
     for x, z in ((1.4, -.35),):
-        p.lathe([(.2, 0), (.26, .3), (.16, .5), (.19, .6)], "tile_red", (x, .15, z), 8)
+        p.lathe([(.2, 0), (.26, .3), (.16, .5), (.19, .6)], "tile_red", (x, .07, z), 8)
     # strangler: stem out of the torn dome, roots down over wall, dome and platform
     D = lambda a, v, g=.1: Vector(((dr + g) * math.cos(v * math.pi / 2) * math.sin(math.radians(a)), dy + (dh + g) * math.sin(v * math.pi / 2),
                                    (dr + g) * math.cos(v * math.pi / 2) * math.cos(math.radians(a))))
@@ -444,9 +509,9 @@ def shrine(m):
     clump(p, (-.45, 6.72, -1.1), .62, 5, 20)
     clump(p, (-2.3, 6.1, -.35), .58, 6, 15)
     clump(p, (2.35, 5.3, 1.1), .42, 7, 14)
-    creeper(p, W, [(5.5, 2.6), (5.6, 1.5), (5.45, .5), (5.5, .1)], .32, .2, 11, shoots=2, head=[heart, (-1.75, 4.0, -1.5)], tail=[(-2.7, .1, -2.7), (-3.2, -.25, -3.3)])
-    creeper(p, W, [(6.2, 3.3), (6.45, 2.0), (6.3, .9), (6.5, .1)], .24, .13, 12, shoots=2, head=[heart, (-2.1, 4.5, -.9)], tail=[(-3.3, .05, .15), (-3.6, -.3, .3)])
-    creeper(p, W, [(4.75, 3.5), (4.5, 2.2), (4.62, 1.0), (4.5, .1)], .22, .12, 13, shoots=2, head=[heart, (-1.0, 4.6, -1.9)], tail=[(-.4, .05, -3.2), (-.2, -.25, -3.6)])
+    creeper(p, W, [(5.5, 2.6), (5.6, 1.5), (5.45, .5), (5.5, .17)], .32, .2, 11, off=.17, shoots=2, head=[heart, (-1.75, 4.0, -1.5)], tail=[(-2.7, .2, -2.7), (-3.2, -.25, -3.3)])
+    creeper(p, W, [(6.2, 3.3), (6.45, 2.0), (6.3, .9), (6.5, .1)], .24, .13, 12, shoots=2, head=[heart, (-2.1, 4.5, -.9)], tail=[(-3.3, .14, .15), (-3.6, -.3, .3)])
+    creeper(p, W, [(4.75, 3.5), (4.5, 2.2), (4.62, 1.0), (4.5, .2)], .22, .12, 13, off=.125, shoots=2, head=[heart, (-1.0, 4.6, -1.9)], tail=[(-.4, .14, -3.2), (-.2, -.25, -3.6)])
     limb(p, catmull([heart + Vector((0, .6, .1)), D(290, .55), D(318, .35), D(332, .06), W.at(7.35, 4.55, .3), W.at(7.45, 3.6, .1), W.at(7.7, 2.4, .1), W.at(7.62, 1.0, .1),
                      (-1.75, .15, 2.75), (-1.95, -.2, 3.4)], .38), .2, .09, 14, 6)
     limb(p, catmull([heart + Vector((.1, .7, 0)), D(230, .9), D(120, .92), D(95, .6), D(88, .3), D(86, .04), W.at(2.6, 4.5, .3), W.at(2.7, 3.4, .08), W.at(2.8, 2.0, .08), W.at(2.75, .3, .08)], .5), .19, .09, 15, 5)
@@ -482,7 +547,7 @@ def shrine(m):
 
 
 # ------------------------------------------------------------------ aqueduct
-@model("Wild_AqueductRuin", size=(14, 4), height=10, bury=4.6, reveal=("rise", 1.2), moss=0.95, sediment=0.5)
+@model("Wild_AqueductRuin", size=(14, 4), height=10, bury=4.6, reveal=("rise", 1.2), moss=0.95, sediment=0.5, budget=13000)
 def aqueduct(m):
     p, lod = m.main, cur_lod()
     hx, hz, h = 6.75, 1.4, 7.95
@@ -510,18 +575,20 @@ def aqueduct(m):
                 K.masonry(p, edges_of(po, 0, -.045)[e][0], -hz + .02, hz - .02, 0, t, .1, seed=60 + 4 * k + e, back=None, course=.7, block=1.5, recess=.03)
             for a, b in po:                                        # corner stones hide the joint between face and cheek
                 sx, sz = (1 if a > x else -1), (1 if b > 0 else -1)
-                p.box((a - sx * .05, (spring - .4 if k < 2 else 4.85) / 2, b - sz * .05), (.2, spring - .4 if k < 2 else 4.85, .2), STONE)
+                t = spring - .34 if k < 2 else 4.85                # ends inside the impost, stands proud of every dressed stone
+                p.box((a + sx * .02, t / 2, b - sz * .025), (.2, t, .2), STONE)
             if k < 2:
                 K.moulding(p, po, spring - .42, scale=.8, seed=9 + k)
         # cornice below the channel
         K.moulding(p, [(-hx, hz), (1.9, hz), (1.9, -hz), (-hx, -hz)], h - .12, scale=1.05, seed=4, skip=lambda i, x: i == RIGHT)
         # channel: bed, two side walls with coping, broken end over the gap
-        K.floor_slabs(p, -hx, 1.95, -1.05, 1.05, h + .1, 1.2, .16, STONE_D, seed=3)
+        K.floor_slabs(p, -hx + .025, 1.95, -.96, .96, h + .1, 1.2, .16, STONE_D, seed=3)
         for s in (1, -1):
             f = FF if s > 0 else BB
             x0, x1 = (-hx, 2.05) if s > 0 else (-1.6, hx)
-            K.masonry(p, f, x0, x1, h, h + .85, .42, top=(lambda x: 10 if x < 1.3 else 8.8) if s > 0 else (lambda x: 10 if -.9 < x < 4.4 or x > 5.4 else 8.8),
-                      back="stones", seed=20 + s, course=.42, block=1.0)
+            for a, b in ((x0, -.1), (.1, x1)):                     # open slot at the sluice: the plate rises between the ends
+                K.masonry(p, f @ trs((0, 0, -.01)), a, b, h, h + .85, .42, top=(lambda x: 10 if x < 1.3 else 8.8) if s > 0 else (lambda x: 10 if -.9 < x < 4.4 or x > 5.4 else 8.8),
+                          back="stones", seed=20 + s, course=.42, block=1.0)
             ro = rng("coping", s)
             x = x0
             while x < x1 - .3:
@@ -529,7 +596,10 @@ def aqueduct(m):
                 xc = x + w / 2
                 ok = xc < 1.2 if s > 0 else (-.8 < xc < 4.3 or xc > 5.6)
                 if ok:
-                    p.box((xc, h + .95, -.21), (w - .03, .22, .62), STONE_L, m=f, ch=.05, tint=ro.uniform(.92, 1.07), keep=lod < 2)
+                    tn = ro.uniform(.92, 1.07)
+                    for a, b in ((x + .015, min(x + w - .015, -.12)), (max(x + .015, .12), x + w - .015)):
+                        if b - a > .1:
+                            p.box(((a + b) / 2, h + .95, -.21), (b - a, .22, .62), STONE_L, m=f, ch=.05, tint=tn, keep=lod < 2)
                 x += w
     for k, x in enumerate((-5.68, 0, 5.68)):                      # the old water levels run round every pier
         po = [(x + a * 1.08, b * hz) for a, b in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
@@ -553,10 +623,10 @@ def aqueduct(m):
         rv.box((0, h + y, 0), (.21, .14, 2.1), BRONZE)
     rv.box((0, h + 1.7, 0), (.14, 1.0, .14), BRONZE)
     K.sun_sign(rv, trs((0, h + 2.5, 0)), .5, waves=False, glow=rv)
-    rv.box((0, h + 2.2, 0), (.1, .4, .1), BRONZE_D)
+    rv.box((0, h + 2.2, 0), (.126, .4, .122), BRONZE_D)
     # fallen piece of the second arch between the piers, still in one block
     C = trs((3.15, .55, .1), (4, 14, 24))
-    p.box((0, .1, 0), (1.75, 1.3, 2.3), STONE_D, m=C, keep=True)
+    p.box((0, .1, 0), (1.71, 1.27, 2.27) if lod < 2 else (1.75, 1.3, 2.3), STONE_D, m=C, keep=True)
     if lod < 2:
         CF = C @ frame((0, -.55, 1.16), (1, 0, 0), (0, 1, 0), (0, 0, 1))
         CB = C @ frame((0, -.55, -1.16), (-1, 0, 0), (0, 1, 0), (0, 0, -1))
@@ -566,28 +636,29 @@ def aqueduct(m):
         p.box((-.72 + k * .48, .87, 0), (.45, .3, 2.5), STONE_L, (0, 0, (k - 1.5) * -7), .05, m=C, tint=1 - .04 * (k % 2), keep=lod < 2)
     p.box((4.05, .32, 1.05), (.95, .6, .7), STONE_L, (12, 38, -14), .07, keep=lod < 2)
     p.box((1.7, .28, 1.15), (.8, .55, .6), STONE, (-8, 60, 10), .07)
-    K.rubble(p, (3.0, .05, -.95), (1.2, .6), 9, .5, seed=2)
+    K.rubble(p, (3.0, .0, -.95), (1.2, .6), 9, .5, seed=2)
     K.rubble(p, (-2.7, .03, -.5), (1.0, .7), 6, .42, seed=4, sediment=False)
     rk = rng("aq-crown")
-    for x, y, z in ((5.1, 5.4, -.6), (5.5, 5.5, .7), (2.62, 7.35, .85), (2.7, 6.75, .15), (2.6, 7.5, -.45), (2.66, 6.7, -.95), (2.55, 7.05, .7)):   # loose blocks on the broken crowns
+    for x, y, z in ((5.1, 5.4, -.6), (5.5, 5.5, .7), (2.62, 7.35, .85), (2.7, 6.88, .15), (2.6, 7.5, -.45), (2.66, 6.92, -.95), (2.55, 7.05, .7)):   # loose blocks on the broken crowns
         p.rock((x, y, z), (.85, .62, .8), STONE if rk.random() < .6 else STONE_L, (rk.uniform(-14, 14), rk.uniform(0, 90), rk.uniform(-14, 14)), 7)
     # strangler on the left pier, a hanging root curtain at the broken end
     W1 = Wrap([(-5.68 - 1.08, hz), (-5.68 + 1.08, hz), (-5.68 + 1.08, -hz), (-5.68 - 1.08, -hz)], batter)
-    creeper(p, W1, [(.35, 7.6), (.55, 6.1), (.8, 4.6), (1.1, 3.0), (1.3, 1.4), (1.25, -.1)], .3, .17, 21, shoots=3, head=[(-5.0, 8.8, -.1), (-5.6, 9.05, .9)])
-    creeper(p, W1, [(.2, 7.7), (.12, 5.9), (-.12, 4.0), (.1, 2.2), (.22, -.1)], .22, .13, 22, shoots=2, head=[(-5.2, 8.8, .1), (-6.1, 9.0, .9)])
+    creeper(p, W1, [(.35, 7.6), (.55, 6.1), (.8, 4.6), (1.13, 3.0), (1.3, 1.4), (1.25, -.1)], .3, .17, 21, off=.19, lift=.08, shoots=3, head=[(-5.0, 8.8, -.1), (-5.6, 9.05, .9)])
+    creeper(p, W1, [(.2, 7.7), (.12, 5.9), (-.12, 4.0), (.1, 2.2), (.22, -.1)], .22, .13, 22, off=.13, shoots=2, head=[(-5.2, 8.8, .1), (-6.1, 9.0, .9)])
     limb(p, catmull([(-4.6, 8.1, 0), (-5.1, 8.8, .05), (-5.35, 9.5, -.1), (-5.0, 9.95, -.25)]), .28, .12, 3)
     clump(p, (-5.0, 10.0, -.25), .78, 1, 26)
     clump(p, (-5.8, 9.4, .3), .6, 2, 18)
-    clump(p, (-4.15, 9.05, .35), .42, 3, 14)
+    clump(p, (-4.7, 9.0, .25), .42, 3, 14)
     W2 = Wrap([(-1.1, hz), (1.1, hz), (1.1, -hz), (-1.1, -hz)], batter)
-    creeper(p, W2, [(1.4, 7.0), (1.2, 5.2), (.92, 4.1), (.75, 2.4), (.85, .9), (.8, -.1)], .2, .1, 23, shoots=2, head=[(1.2, 8.35, -.2), (1.75, 7.9, -.1)])
+    creeper(p, W2, [(1.4, 7.0), (1.2, 5.2), (.9, 3.8), (.75, 2.4), (.85, .9), (.83, -.1)], .2, .1, 23, off=.15, lift=.05, shoots=2, head=[(1.2, 8.35, -.2), (1.75, 7.9, -.1)])
     for k, (x, z, y) in enumerate(((1.95, .7, 5.6), (1.8, .1, 4.8), (2.1, -.6, 5.3), (1.6, 1.0, 6.2))):
         limb(p, catmull([(1.2, h + .15, z), (x, h + .1, z), (x + .22, h - .7, z + .05), (x + .15, y, z + .1 * k - .1)], .5), .085, .03, 30 + k, 5)
     clump(p, (1.75, h + .35, -.55), .42, 5, 14)
-    hang(p, FF, -4.4, -1.4, 7.75, 2.6, .8, .3, 2, z=.14)
-    hang(p, BB, .6, 4.2, 7.75, 3.0, .7, .3, 3, z=.14)
-    hang(p, fr[LEFT][0], -1.1, .6, 7.7, 3.6, .9, .3, 5, z=.3)
-    hang(p, K.wall_frame((5.6, 0, hz * 1.09), (0, 0, 1)), -.8, .6, 5.1, 2.4, .9, .28, 6, z=.12)
+    with p.warp(batter):
+        hang(p, FF, -4.4, -1.4, 7.75, 2.6, .8, .3, 2, z=.27)
+        hang(p, BB, .6, 4.2, 7.75, 3.0, .7, .3, 3, z=.27)
+    hang(p, fr[LEFT][0], -1.1, .6, 7.7, 3.6, .9, .3, 7, z=.25)
+    hang(p, K.wall_frame((5.6, 0, hz * 1.09), (0, 0, 1)), -.8, .6, 5.1, 2.4, .9, .28, 6, z=.18)
     clump(p, (5.9, 5.75, -.3), .55, 7, 16)
     fern(p, (5.1, 5.2, .5), .55, 4)
     fern(p, (-3.7, .02, 1.25), .7, 5, TEAL)
@@ -617,7 +688,7 @@ def waystone(m):
     for (e, w), k in zip(edges_of(outline_rect(1.24, 1.24)), range(4)):
         for a, b in ((-1.24, -.3 + .2 * (k % 2)), (-.3 + .2 * (k % 2), .8)):
             p.box(((a + b) / 2, .2, -.22), (b - a - .02, .34 + ro.uniform(-.04, .04), .44), STONE_L if ro.random() < .6 else STONE, (0, ro.uniform(-2, 2), 0), .06, m=e, tint=ro.uniform(.9, 1.08), keep=True)
-    p.plate([(x * .8, z * .8) for x, z in outline_rect(1.15, 1.15, .3)][::-1], .05, .62, STONE, .08, keep=True)
+    p.plate([(x * .8, z * .8) for x, z in outline_rect(1.15, 1.15, .3)][::-1], -.06, .612, STONE, .08, keep=True)
     # slab with battered faces, laid in three heavy blocks; the upper third opens into a chamfered window
     prof = lambda y: (.84 - .045 * (y - .6), .37 - .02 * (y - .6))
 
@@ -632,14 +703,15 @@ def waystone(m):
         for t0, t1, col in ((0, .52, STONE_L if s > 0 else STONE), (.52, 1, STONE if s > 0 else STONE_L)):
             sec = lambda t, g: [(q[0], 2.93 + 1.37 * t, q[1]) for q in ((s * (.47 + g), b0 + (b1 - b0) * t - g), (s * (a0 + (a1 - a0) * t - g), b0 + (b1 - b0) * t - g),
                                                                          (s * (a0 + (a1 - a0) * t - g), -b0 - (b1 - b0) * t + g), (s * (.47 + g), -b0 - (b1 - b0) * t + g))]
-            p.loft([sec(t0, .025), sec(t0 + .03, 0), sec(t1 - .03, 0), sec(t1, .025)] if lod == 0 else [sec(t0, 0), sec(t1, 0)], col, keep=True)
+            t2 = t1 if t1 < 1 else 1.02                             # sunk into the cap; far away also into the block below, 6 mm behind its face
+            p.loft([sec(t0, .025), sec(t0 + .03, 0), sec(t1 - .03, 0), sec(t2, .025)] if lod == 0 else [sec(t0 if t0 else -.03, .006), sec(t2, .006)], col, keep=True)
         p.prism([(s * .49, 2.95), (s * .49, 3.2), (s * .25, 2.94)], -b0 + .04, b0 - .04, STONE_L, keep=lod < 2)
-        p.prism([(s * .49, 4.3), (s * .49, 4.0), (s * .2, 4.3)], -b1 + .02, b1 - .02, STONE_L, keep=lod < 2)
+        p.prism([(s * .49, 4.33), (s * .49, 4.0), (s * .2, 4.33)], -b1 + .02, b1 - .02, STONE_L, keep=lod < 2)
         for y in (2.2, 2.34, 2.48):                                # tally notches on the narrow sides
             e = prof(y)[0]
             p.box((s * e, y, 0), (.03, .06, .4 - (y - 2.2) * .5), BRONZE_D, keep=lod == 0)
     # cap stone, one shoulder knocked off
-    p.prism([(-.86, 4.28), (.86, 4.28), (.86, 4.5), (.6, 4.82), (.1, 4.98), (-.18, 4.86), (-.36, 4.9), (-.46, 4.62), (-.86, 4.55)], -.4, .4, STONE_L, None, .07, .07, keep=True)
+    p.prism([(-.86, 4.305), (.86, 4.305), (.86, 4.5), (.6, 4.82), (.1, 4.98), (-.18, 4.86), (-.36, 4.9), (-.46, 4.62), (-.86, 4.55)], -.4, .4, STONE_L, None, .07, .07, keep=True)
     p.box((0, 4.3, .42), (1.0, .1, .06), BRONZE)
     # three places of the old map on bronze plaques: lighthouse, lock gate, observatory (front and back)
     for turn in (0, 180):
@@ -666,8 +738,13 @@ def waystone(m):
     y = 2.98
     for x, z in ((.78, 0), (-.78, 0), (0, .36), (0, -.36)):
         d = Vector((x, 0, z)).normalized()
-        e = d * .98
-        p.beam((x * .9, y - .42, z * .9), (e.x, y - .1, e.z), .11, .1, BRONZE_D, keep=lod < 2)
+        e, low = d * .98, .145                                     # the ring runs 5 mm above the upper edge of the bracket
+        for _ in range(4):
+            run, up = .98 - math.hypot(x, z) * .9, .42 - low
+            low = .095 + .05 * run / math.hypot(run, up)
+        p.beam((x * .9, y - .42, z * .9), (e.x, y - low, e.z), .11, .1, BRONZE_D, keep=lod < 2)
+    p.lathe([(.1, -.06), (.085, .07), (.042, .07), (.042, .013), (0, .013)], BRONZE_D, (0, y, 0), 8)      # socket and upper bearing of the axle
+    p.lathe([(.042, 4.24), (.09, 4.25), (.1, 4.32), (.042, 4.32)], BRONZE_D, (0, 0, 0), 8, closed=True)
     rv = m.reveal((0, y, 0))
     rv.lathe([(.93, -.09), (1.08, -.09), (1.13, 0), (1.08, .09), (.93, .09), (.9, 0)], BRONZE, (0, y, 0), 20, closed=True)
     for k, a in enumerate((20, 130, 262)):
@@ -690,7 +767,7 @@ def waystone(m):
     clump(p, (-.75, 4.75, -.1), .3, 1, 14)
     fern(p, (-.95, .36, -.35), .55, 2, TEAL, 7)
     fern(p, (.95, .36, .75), .42, 3)
-    shrooms(p, (-.95, .36, .95), 3, .4, .2, .16, 8)
+    shrooms(p, (-.95, .36, .95), 3, .4, .2, .16, 9)
     K.moss_pad(p, (.45, 4.72, 0), (.75, .2, .8), 3)
     K.moss_pad(p, (-.55, 4.52, .05), (.5, .15, .8), 5)
     hang(p, K.wall_frame((0, 0, .4), (0, 0, 1)), .45, .85, 4.6, 1.5, 1.6, .2, 4, .05)
@@ -705,7 +782,7 @@ def waystone(m):
 
 
 # ------------------------------------------------------------------ signal tower
-@model("Wild_SignalTower", size=(5, 5), height=18, bury=8.2, reveal=("rise", 1.75), interior=[(0, 1.95, 0, 2.9, 3.5, 2.9)], moss=0.9, sediment=0.5)
+@model("Wild_SignalTower", size=(5, 5), height=18, bury=8.2, reveal=("rise", 1.75), interior=[(0, 1.95, 0, 2.9, 3.5, 2.9)], moss=0.9, sediment=0.5, budget=13000)
 def signal_tower(m):
     p, lod = m.main, cur_lod()
     hx, th, hb = 2.08, .5, 3.9
@@ -713,12 +790,12 @@ def signal_tower(m):
     door = Opening(0, .12, 1.62, 2.82, .52)
     w0 = K.taper(.02)
     K.foundation(p, base, .12, seed=5)
-    K.floor_slabs(p, -hx + th, hx - th, -hx + th, hx, .14, 1.1, seed=5)
+    K.floor_slabs(p, -hx + th, hx - th, -hx + th, hx, .17, 1.1, seed=5)
     p.box((0, (.13 + DEEP) / 2, 2.2), (2.0, .13 - DEEP, .5), STONE_L, keep=True)
     with p.warp(w0):
         fr = K.walls(p, ol, 0, hb, {FRONT: [door]}, None, th, seed=31, block=1.1)
         F = [f[0] for f in fr]
-        K.quoins(p, ol, 0, hb, seed=6, size=(.68, .42))
+        K.quoins(p, ol, -.12, hb, seed=8, size=(.68, .42))
         K.gate_frame(p, F[FRONT], door, band=.34, proud=.2, depth=.72, seed=4)
         K.moulding(p, ol, .12, scale=.8, seed=2, skip=lambda i, x: i == FRONT and abs(x) < 1.2)
         K.moulding(p, ol, hb - .2, scale=1.0, seed=3)
@@ -741,7 +818,7 @@ def signal_tower(m):
             for o in op:
                 if lod < 2:
                     K.gate_frame(p, f, o, .17, .1, .3, seed=i)
-                p.prism(o.outline(.08), -.36, -.3, "dark", f, back=False, keep=lod < 2)
+                p.prism(o.outline(.08), -.36, -.3, "dark", f, keep=lod < 2)
         if lod < 2:
             K.moulding(p, so, y0 - .02, scale=.85, seed=5)
         if lod < 2:
@@ -749,17 +826,24 @@ def signal_tower(m):
         # bronze hoops hold the shaft together
         for y in (7.55, 12.55):
             for i, (f, w) in enumerate(edges_of(so)):
-                p.prism([(-w / 2 - .03, y), (w / 2 + .03, y), (w / 2 + .03, y + .24), (-w / 2 - .03, y + .24)], -.05, .1, BRONZE, f, .02, keep=True, back=False)
+                p.prism([(-w / 2 - .03, y), (w / 2 + .03, y), (w / 2 + .03, y + .24), (-w / 2 - .03, y + .24)], -.05, .1, BRONZE, f @ trs((0, K._step(f), 0)), .02, keep=True)
                 if lod == 0:
                     p.lathe([(.07, 0), (.045, .05)], BRONZE_D, (0, y + .12, .1), 5, m=f, axis=(0, 0, 1))
     K.water_ring(m, so, 8.5, warp=warp, waves=range(8), wavelength=1.243, amp=.08)
     # crown: stone calyx, bronze gallery, eight claws round the signal fire
     rt = r0 * (1 - k * (top - y0))
     calyx = lambda R, y: [(x, y, z) for x, z in reversed(outline_ngon(R, 8))]
-    p.loft([calyx(rt + .02, top - .02), calyx(rt + .16, top + .12), calyx(rt + .16, top + .3), calyx(1.62, top + .85), calyx(1.72, top + .95), calyx(1.72, top + 1.2)][::1 if lod < 2 else 5], STONE_L, keep=True)
-    p.lathe([(1.5, 0), (1.9, .02), (1.98, .12), (1.9, .24), (1.55, .28)], BRONZE, (0, top + 1.12, 0), 8, a0=22.5, a1=382.5, keep=True)
-    p.lathe([(1.2, 0), (1.32, .5), (1.4, .85), (1.28, .85), (1.12, .4), (0, .3)] if lod < 2 else [(1.2, 0), (1.4, .85), (0, .8)], BRONZE_D, (0, top + 1.3, 0), 12, keep=True)
     yb = top + 1.3
+    cup = [calyx(rt + .02, top - .02), calyx(rt + .16, top + .12), calyx(rt + .16, top + .3), calyx(1.62, top + .85), calyx(1.72, top + .95), calyx(1.72, top + 1.2)]
+    oct8 = 13 if lod == 1 else 8                                   # stays an octagon in LOD 1, too: the moving part has eight sides
+    if lod < 2:                                                    # open well: the stem and the cradle of the fire sleep in it without touching it
+        p.loft([calyx(.31, yb - 1.73), calyx(.31, yb - 1.36)] + cup + [calyx(1.0, top + 1.2), calyx(.52, yb - .3), calyx(.27, yb - .34), calyx(.27, yb - 1.69)], STONE_L, keep=True)
+        p.lathe([(1.0, 0), (1.5, 0), (1.9, .02), (1.98, .12), (1.9, .24), (1.55, .28), (1.0, .28)], BRONZE, (0, top + 1.12, 0), oct8, a0=22.5, a1=382.5, closed=True, keep=True)
+        p.lathe([(1.2, 0), (1.32, .5), (1.4, .85), (1.28, .85), (1.12, .4), (.74, .16), (.45, -.12), (.45, -.36), (.62, -.36)], BRONZE_D, (0, yb, 0), 12, closed=True, keep=True)
+    else:
+        p.loft(cup[::5], STONE_L, keep=True)
+        p.lathe([(1.5, 0), (1.9, .02), (1.98, .12), (1.9, .24), (1.55, .28)], BRONZE, (0, top + 1.12, 0), 8, a0=22.5, a1=382.5, keep=True)
+        p.lathe([(1.2, 0), (1.4, .85), (0, .8)], BRONZE_D, (0, yb, 0), 12, keep=True)
     claw = [(1.62, 0), (2.1, .55), (2.32, 1.3), (2.2, 2.05), (1.75, 2.75), (1.15, 3.2), (.78, 3.5)]
     for i in range(8):
         a = math.radians(45 * i + 22.5)
@@ -790,29 +874,29 @@ def signal_tower(m):
         rv.sweep([d * r + Vector((0, oy + y, 0)) for r, y in ((.1, -.98), (.55, -.68), (.88, -.12), (.86, .3), (.74, .55))],
                  [(-.07, -.05), (.07, -.05), (.07, .05), (-.07, .05)], BRONZE, up=d, scales=[(1, 1), (1, 1), (1, 1), (.8, .8), (.3, .4)])
     rv.torus((0, oy + .02, 0), (0, 1, 0), .9, .055, BRONZE, 14, 5)
-    rv.lathe([(.22, -2.5), (.22, -1.1), (.34, -1.0), (.2, -.85)], BRONZE_D, (0, oy, 0), 8)
+    rv.lathe([(.22, -2.5), (.22, -1.1), (.34, -1.0), (.2, -.85), (.09, -.6)], BRONZE_D, (0, oy, 0), 8)
     # overgrowth: roots climb half the shaft, creepers hang from the crown
     B = Wrap(ol, w0)
-    creeper(p, W, [(3.9, 10.4), (3.2, 9.3), (2.5, 8.0), (1.8, 6.8), (1.3, 5.7), (1.05, 5.0)], .22, .2, 51, shoots=1, head=[(.55, 11.2, -.55), (.75, 10.8, -1.05)],
+    creeper(p, W, [(3.9, 10.4), (3.2, 9.3), (2.5, 8.0), (1.8, 6.8), (1.3, 5.7), (1.05, 5.0)], .22, .2, 51, off=.13, shoots=1, head=[(.55, 11.2, -.55), (.75, 10.8, -1.05)],
             tail=[B.at(.8, 4.3, .25), B.at(.86, 3.4, .12), B.at(.95, 2.2, .1), B.at(.84, 1.0, .1), B.at(.88, -.1, .12)])
     creeper(p, W, [(3.6, 10.2), (4.3, 8.8), (4.9, 7.5), (5.5, 6.2), (5.7, 5.05)], .24, .22, 52, shoots=1, head=[(.5, 11.0, -.5)],
             tail=[B.at(2.85, 4.35, .25), B.at(3.05, 3.2, .1), B.at(3.25, 2.0, .1), B.at(3.2, .9, .1), B.at(3.35, -.1, .12)])
     creeper(p, W, [(3.45, 10.0), (3.55, 8.2), (3.3, 6.6), (3.5, 5.0)], .2, .15, 53, shoots=1, head=[(.55, 10.8, -.5)],
-            tail=[B.at(2.1, 4.35, .25), B.at(2.05, 3.3, .1), B.at(2.2, 1.8, .1), B.at(2.12, -.1, .12)])
+            tail=[B.at(2.1, 4.35, .25), B.at(2.1, 3.3, .13), B.at(2.2, 1.8, .13), B.at(2.16, -.1, .12)])
     limb(p, catmull([(.4, 10.6, -.4), (.85, 11.2, -1.0), (1.25, 11.8, -1.45), (1.3, 12.3, -1.6)]), .2, .08, 54, 6)
     clump(p, (1.3, 12.2, -1.6), .62, 1, 20)
     clump(p, (1.35, 11.1, -1.15), .42, 2, 14)
     clump(p, (-1.75, 4.75, 1.3), .5, 3, 16)
     clump(p, (1.55, 4.7, -1.5), .55, 4, 16)
-    for i, s in ((7, 1), (1, 2), (5, 3)):
+    for i, s in ((7, 1), (1, 2), (5, 4)):
         f, w = edges_of(outline_ngon(1.72, 8))[i]
         hang(p, f, -w / 2 + .1, w / 2 - .1, top + 1.1, 3.4, 1.0, .32, s)
     hang(p, F[LEFT], -1.6, 1.2, hb + .1, 2.4, .8, .3, 7, z=.2)
     hang(p, F[FRONT], .95, 1.9, hb + .1, 2.6, 1.0, .3, 8, z=.2)
     K.crate(p, (-1.05, .14, -1.0), (.8, .7, .7), 12)
     K.barrel(p, (.95, .14, -1.15))
-    K.rubble(p, (1.0, .12, .2), (.45, .5), 5, .4, seed=3)
-    shrooms(p, (2.15, .1, 1.7), 3, .5, .25, .2, 4)
+    K.rubble(p, (1.0, .12, .2), (.45, .5), 5, .4, seed=5)
+    shrooms(p, (2.36, .1, 1.35), 3, .5, .2, .13, 4)
     # collision
     rest = tower_cols(m, hx, hb, door, th)
     m.col_box((0, 8.6, 0), (2.62, 9.4, 2.62))                      # shaft (closed)
@@ -825,7 +909,7 @@ def signal_tower(m):
 
 
 # ------------------------------------------------------------------ cistern
-@model("Wild_Cistern", size=(10, 10), height=4, bury=2.0, reveal=("rise", 1.35), moss=0.95, sediment=0.45)
+@model("Wild_Cistern", size=(10, 10), height=4, bury=2.0, reveal=("rise", 1.35), moss=0.95, sediment=0.45, budget=13000)
 def cistern(m):
     p, lod = m.main, cur_lod()
     base = outline_rect(4.72, 4.72, 1.75)
@@ -834,30 +918,33 @@ def cistern(m):
     K.foundation(p, base, .08, seed=4)
     K.floor_slabs(p, -4.0, 4.0, -4.0, 4.0, .12, 1.3, .16, STONE, STONE_L, seed=6, missing=.07, cut=lambda x, z: abs(x) + abs(z) > 5.9 or math.hypot(x, z) < 1.1)
     tops = {0: lambda x: 0, 3: lambda x: .5 + .28 * math.sin(x * 3 + 1), 2: lambda x: 9 if x < .35 else .95}
-    fr = K.walls(p, ol, 0, h, None, tops, th, seed=61, back="stones", course=.78, block=1.4)
+    fr = K.walls(p, ol, -.11, h, None, tops, th, seed=61, back="stones", course=.78, block=1.4)
     F = [f[0] for f in fr]
     for a, b in ((-2.75, -1.4), (1.4, 2.75)):
-        K.masonry(p, F[0], a, b, 0, h, th, seed=66, back="stones", course=.78, block=1.4)
+        K.masonry(p, F[0], a, b, -.02, h, th, seed=66, back="stones", course=.78, block=1.4)
     broken = lambda i, x: i == 3 or (i == 2 and x > .3) or (i == 0 and abs(x) < 1.5)
     # coping stones that overhang on both sides
     ro = rng("cist-coping")
+    mit = math.tan(math.pi / 8)
     for i, (f, w) in enumerate(fr):
+        if lod == 2:
+            for a, b in ((-w / 2, -1.4), (1.4, w / 2)) if i == 0 else () if i == 3 else ((-w / 2, .35 if i == 2 else w / 2),):
+                bar(p, f, a, b, h - .03, h + .21, -th - .12, .12, STONE_L, mit * (a == -w / 2), mit * (b == w / 2), keep=True)
+            continue
         n = max(1, int(round(w / 1.25)))
         for k in range(n):
             x, tn = -w / 2 + w * (k + .5) / n, ro.uniform(.92, 1.08)
             if broken(i, x):
                 continue
-            p.box((x, h + .09, -th / 2), (w / n - .02, .24, th + .24), STONE_L, (ro.uniform(-1.5, 1.5), 0, ro.uniform(-1, 1)), .06, m=f, tint=tn, keep=lod < 2)
-    if lod == 2:
-        for i, (f, w) in enumerate(fr):
-            if i not in (0, 3):
-                p.box((0, h + .09, -th / 2), (w, .24, th + .2), STONE_L, m=f, keep=True)
+            tilt = trs((x, h + .09, -th / 2), (ro.uniform(-1.5, 1.5), 0, ro.uniform(-1, 1))) @ trs((-x, 0, th / 2))
+            bar(p, f @ tilt, x - w / n / 2, x + w / n / 2, -.12, .12, -th - .12, .12, STONE_L, mit * (k == 0), mit * (k == n - 1), ch=.06, tint=tn, keep=True)
     K.moulding(p, ol, .08, scale=.75, seed=7, skip=lambda i, x: i == 0)
-    K.water_ring(m, ol, .62, spacing=.27, waves=(0, 1, 5, 6, 7, 4), skip=lambda i, x: i == 0 or broken(i, x), amp=.065, wavelength=1.3, width=.085)
+    K.water_ring(m, ol, .62, spacing=.27, waves=(0, 1, 5, 6, 7, 4), skip=lambda i, x: i in (0, 2) or broken(i, x), amp=.065, wavelength=1.3, width=.085)
+    K.water_lines(m, F[2], -fr[2][1] / 2, .35 if lod < 2 else -.05, .62, 0, .27, 0, 1.3, .085)       # right wall: only as far as it stands
     for s in (-1, 1):                                            # front cheeks beside the entrance
         a, b = sorted((s * 1.7, s * 2.75))
         K.water_lines(m, F[0], a, b, .62, 0, .27, .065, 1.3, .085)
-        p.box(((a + b) / 2, .24, .06), (b - a + .1, .3, .3), STONE_L, m=F[0], ch=.05, keep=True)
+        p.box(((a + b) / 2, .24, .06), (b - a + (.1 if lod < 2 else -.1), .3, .3), STONE_L, m=F[0], ch=.05, keep=True)
     # entrance posts with bronze caps
     for s in (-1, 1):
         p.box((s * 1.42, .95, 4.05), (.56, 1.9, .86), STONE_L, ch=.07, keep=True)
@@ -865,41 +952,45 @@ def cistern(m):
     # rotunda: columns on the corners of the wall, lintels where both neighbours still stand
     ci = [Vector((x * .925, 0, z * .925)) for x, z in ol]
     cy, ch = h + .2, 1.85
-    broke = {2: .0, 3: .75, 4: 1.15}                             # corner index -> height of the stump
+    broke = {2: .0, 3: 1.08, 4: 1.15}                            # corner index -> height of the stump
     for i, c in enumerate(ci):
         if i in broke:
             if broke[i]:
-                K.column(p, (c.x, cy if i != 3 else 1.05, c.z), broke[i], .25, 8, broken=True, seed=i)
+                column(p, (c.x, cy if i != 3 else .72, c.z), broke[i], .25, 8, broken=True, seed=i)
             continue
-        K.column(p, (c.x, cy, c.z), ch, .24, 8, seed=i)
+        column(p, (c.x, cy, c.z), ch, .24, 8, seed=i)
     for i in range(8):
         a, b = ci[i], ci[(i + 1) % 8]
         if i in broke or (i + 1) % 8 in broke:
             continue
         d = (b - a).normalized()
-        e = .16
-        lift = Vector((0, cy + ch + .17 + .025 * (i % 2), 0))
-        p.beam(a + lift - d * e, b + lift + d * e, .46 - .03 * (i % 2), .36, STONE_L if i % 2 else STONE, ch=.05, keep=True)
+        half, y = (b - a).length / 2, cy + ch
+        t0, t1 = (0 if j % 8 in broke else mit for j in (i - 1, i + 2))      # mitred over the columns, square at the open ends
+        bar(p, K.wall_frame((a + b) / 2, a + b), -half - .16 * (t0 == 0), half + .16 * (t1 == 0), y - .01, y + .375 - .025 * (i % 2 == 0), -.23, .23,
+            STONE_L if i % 2 else STONE, t0, t1, ch=.05, keep=True)
         if lod < 2:
             n = d.cross(Vector((0, 1, 0)))
             mid = (a + b) / 2 + Vector((0, cy + ch + .17, 0))
             p.beam(mid - d * .55 + n * .22, mid + d * .55 + n * .22, .06, .16, BRONZE)
     # a lintel that slid from column 1 into the basin, a second one on the floor
     p.beam((ci[1].x - .1, 2.9, ci[1].z - .25), (2.55, .32, .45), .44, .36, STONE_L, ch=.05, keep=True)
-    p.beam((2.0, .33, -3.1), (3.5, .42, -1.6), .46, .38, STONE, ch=.05, keep=lod < 2)
+    p.beam((2.0, .28, -3.1), (3.5, .36, -1.6), .46, .38, STONE, ch=.05, keep=lod < 2)
     p.lathe([(.23, -.5), (.25, -.45), (.24, .45), (.21, .5)], STONE_L, (1.0, .38, -3.0), 8, axis=(1, .03, .35), keep=lod < 2)
     p.lathe([(.23, -.4), (.25, -.36), (.24, .36), (.21, .4)], STONE, (2.9, .38, -.55), 8, axis=(.2, .06, 1))
     # well head in the middle: solid drum, bronze lid on top
     wo = outline_ngon(1.32, 8)
     wh = 1.15
     for i, (f, w) in enumerate(edges_of(wo)):
-        K.masonry(p, f, -w / 2, w / 2, 0, wh, .3, seed=70 + i, course=.55, block=1.1, back=None)
+        K.masonry(p, f, -w / 2, w / 2, -.1, wh, .3, seed=70 + i, course=.55, block=1.1, back=None)
         if i % 2 == 0 and lod < 2:                                # spouts
             p.box((0, .72, .06), (.42, .42, .14), BRONZE_D, m=f, ch=.03)
             p.lathe([(.1, 0), (.12, .3), (.15, .34), (.1, .34), (.07, .2)], BRONZE, (0, .72, .1), 7, m=f, axis=(0, -.25, 1))
-    K.moulding(p, wo, .1, scale=.6, seed=8)
-    p.lathe([(1.06, 0), (1.5, 0), (1.62, .1), (1.62, .24), (1.52, .3), (1.06, .3)], STONE_L, (0, wh - .02, 0), 8, a0=22.5, a1=382.5, closed=True, keep=True)
-    p.lathe([(1.12, 0), (0, .01)], "glow_cyan", (0, wh + .1, 0), 8, a0=22.5, a1=382.5, keep=lod < 2)
+    K.moulding(p, wo, .1, scale=.6, seed=8, inset=.03)
+    oct8 = 13 if lod == 1 else 8                                   # an octagon in LOD 1, too, like the lid
+    # the rim is hollowed after the plug of the lid and falls away below its rings; the stem stands in an open bronze socket
+    p.lathe([(1.06, 0), (1.5, 0), (1.62, .1), (1.62, .19), (1.27, .24), (1.24, .3), (1.2, .3), (1.06, .2)], STONE_L, (0, wh - .02, 0), oct8, a0=22.5, a1=382.5, closed=True, keep=True)
+    p.lathe([(1.12, -.1), (1.12, 0), (.25, .01), (.25, -.1)], "glow_cyan", (0, wh + .1, 0), oct8, a0=22.5, a1=382.5, closed=True, keep=lod < 2)
+    p.lathe([(.29, .05), (.29, 1.27), (.27, 1.3), (.216, 1.3), (.216, .14), (0, .14)], BRONZE_D, (0, 0, 0), oct8)
     ly = wh + .3
     rv = m.reveal((0, ly, 0))
     rv.lathe([(1.0, -.14), (1.2, 0), (1.5, 0), (1.54, .1), (1.46, .2), (1.12, .42), (.62, .62), (.3, .68), (0, .68)], BRONZE, (0, ly, 0), 8, a0=22.5, a1=382.5)
@@ -913,12 +1004,12 @@ def cistern(m):
     rv.lathe([(.16, 1.16), (.27, 1.22), (.16, 1.3)], "glow_amber", (0, ly, 0), 8)
     rv.lathe([(.2, -1.3), (.2, -.1), (.34, .0)], BRONZE_D, (0, ly, 0), 8)
     # overgrowth: a root like a fallen trunk comes over the wall and drinks from the well
-    limb(p, catmull([(-4.55, -.3, -1.1), (-4.5, .7, -1.0), (-4.15, 1.85, -.85), (-3.4, 1.75, -.6), (-2.6, .75, -.35), (-1.9, .8, -.2), (-1.45, 1.35, -.15), (-1.1, 1.5, -.3)]), .36, .13, 1, 8)
+    limb(p, catmull([(-4.55, -.3, -1.1), (-4.5, .7, -1.0), (-4.15, 1.85, -.85), (-3.4, 1.75, -.6), (-2.6, .75, -.35), (-2.0, .72, -.2), (-1.66, 1.0, -.2), (-1.53, 1.2, -.27)]), .36, .13, 1, 8)
     limb(p, catmull([(-3.0, 1.2, -.5), (-2.7, .5, .3), (-2.2, .3, 1.2), (-1.5, .3, 2.0), (-.6, .15, 2.5)]), .2, .07, 2, 6)
     limb(p, catmull([(-2.7, .8, -.4), (-2.5, .35, -1.2), (-1.7, .3, -2.0), (-1.5, .1, -2.9)]), .18, .07, 3, 6)
     limb(p, catmull([(-4.2, 1.85, -.9), (-4.05, 1.9, -1.9), (-3.95, 1.4, -2.5), (-4.4, .7, -2.3), (-4.55, -.1, -2.4)]), .2, .1, 4, 6)
-    limb(p, catmull([(-4.2, 1.8, -.8), (-4.35, 1.85, .2), (-4.5, 1.1, .9), (-4.6, .3, 1.0), (-4.6, -.2, 1.3)]), .18, .09, 5, 6)
-    creeper(p, Wrap(ol), [(4.5, 1.4), (4.62, .9), (4.55, .4), (4.6, -.1)], .17, .1, 61, shoots=1, head=[(-.4, .4, -3.1), (-.55, 1.5, -3.55), (-.3, 1.95, -4.05)])
+    limb(p, catmull([(-4.2, 1.8, -.8), (-4.42, 1.88, .2), (-4.58, 1.1, .9), (-4.62, .3, 1.0), (-4.6, -.2, 1.3)]), .18, .09, 5, 6)
+    creeper(p, Wrap(ol), [(4.5, 1.4), (4.62, .9), (4.55, .4), (4.6, -.1)], .17, .1, 61, off=.12, shoots=1, head=[(-.4, .4, -3.1), (-.55, 1.5, -3.55), (-.3, 1.95, -4.05)])
     clump(p, (-3.9, 2.05, -1.5), .6, 1, 22)
     clump(p, (-4.15, 1.95, .45), .42, 2, 14)
     clump(p, (3.75, 1.1, -2.7), .62, 3, 20)
@@ -928,16 +1019,17 @@ def cistern(m):
         f = K.wall_frame((a + b) / 2 + (a + b).normalized() * .24, a + b)
         w = (b - a).length
         hang(p, f, -w / 2 + .3, w / 2 - .3 - (.6 if i == 0 else 0), cy + ch + .3, 1.5, .62, .29, i)
-    fern(p, (2.2, .12, 2.5), .85, 1, TEAL, 8)
+    fern(p, (2.2, .12, 2.5), .85, 9, TEAL, 8)
     fern(p, (-2.6, .12, 2.6), .7, 2)
     fern(p, (1.7, .12, -2.3), .65, 3)
     fern(p, (-.3, .12, -2.5), .6, 4, TEAL)
-    shrooms(p, (3.35, .12, 1.4), 4, .6, .32, .32, 5)
+    shrooms(p, (3.35, .12, 1.4), 4, .6, .32, .32, 8)
     shrooms(p, (-3.3, .12, 1.3), 3, .5, .28, .25, 6, "sediment")
-    K.rubble(p, (3.1, .1, -2.7), (.8, .8), 9, .5, seed=5)
-    K.moss_edge(p, F[7], -1.0, 1.0, h + .21, -.3, .7, .3, 2)
-    K.moss_edge(p, F[1], -1.0, 1.0, h + .21, -.3, .6, .3, 3)
-    K.moss_edge(p, F[4], -1.2, 1.2, h + .21, -.3, .6, .3, 4)
+    K.rubble(p, (3.1, .1, -2.7), (.8, .8), 9, .5, seed=6)
+    out = trs((0, 0, .07))                                         # moss hangs in front of the coping, not in its face
+    K.moss_edge(p, F[7] @ out, -1.0, 1.0, h + .2, -.37, .7, .3, 2)
+    K.moss_edge(p, F[1] @ out, -1.0, 1.0, h + .2, -.37, .6, .3, 3)
+    K.moss_edge(p, F[4] @ out, -1.2, 1.2, h + .2, -.37, .6, .3, 4)
     # collision
     m.col_box((0, -1.47, 0), (9.0, 3.2, 9.0))
     zc = 4.35 - th / 2

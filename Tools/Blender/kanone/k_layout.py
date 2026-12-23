@@ -54,6 +54,8 @@ PLATE_R = 4.80             # outer face of the proud plates
 BAND_R = 5.22              # red bolt bands (their lugs reach LUG_R)
 LUG_R = 5.35
 BORE_R = 4.0
+RECOIL = 1.25              # way of barrel and vertical rail into the breech on a shot (SpaceElevatorRig.RecoilTravel):
+#                            whatever stands on the deck keeps clear of the barrel over this way
 MUZZLE_R = 6.14            # outer radius of the muzzle ring
 
 # angles around the barrel that carry something over the full height
@@ -73,6 +75,7 @@ CRANE_R, CRANE_Y = 6.95, 10.15                 # centre and top of the crane rai
 GEAR_R = 7.62                                  # tips of the gear rim
 GUIDE_Y0, GUIDE_Y1 = 11.88, 12.52              # guide ring, outer face at RAIL_FACE
 GUIDE_GAP = 11.0                               # half opening (deg) of the guide ring at the switch
+RAIL_PIT = 9.7                                 # half opening (deg) of the notch in the girder the rail foot recoils into (breech: k_barrel.build_base)
 # carriage at the bottom of its travel = on the ring
 ROLLER_Y = (10.52, 11.02, 11.97, 12.43)        # roller pairs on the vertical rails
 TURRET_R, TURRET_Y = 8.2, 12.75
@@ -104,6 +107,12 @@ KINDS = ("PressTub", "Barrel", "MagneticBin", "OreHopper", "PrismBox", "GlassSph
 CONSOLE_A, CONSOLE_R = 330.0, 9.0
 BUYER_Y = DECK + 2.5
 BUYER_R = 6.75             # outer face of the hatch
+# pipes that stand beside the barrel: they stay when it recoils, so the shoes behind them belong to the barrel and end
+# just before the pipe clamps, and the pipe of the hatch reaches into a slot of segment 2 that is longer than the recoil
+BUYER_PIPE_R, BUYER_CLAMPS = 5.72, (11.6, 14.0, 16.4, 19.2, 21.8)
+BUYER_ENTRY_Y = 23.87
+BUYER_SLOT = (23.56, 25.66)                    # between the upper bolt band and the joint flange of segment 2
+RISER_PIPE_R, RISER_CLAMPS = 5.78, tuple(BASE_TOP + 1.5 + 2.4 * k for k in range(6))
 
 
 def plane(r, y):

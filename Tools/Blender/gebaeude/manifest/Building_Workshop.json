@@ -1,6 +1,6 @@
 {
  "name": "Building_Workshop",
- "description": "Fahrzeugwerkstatt 14 x 12 m: Segmenttor 6,0 x 3,6 m in der -x-Wand, Schiebetuer 1,4 x 2,6 m vorn, Innenbucht 8 x 6 m mit Drehteller, Laufkran mit Teleskophub, zwei Schweissarme, Werkzeugkarussell, Pult mit Hologramm. Bewegte Teile siehe moving.",
+ "description": "Fahrzeugwerkstatt 14 x 12 m: Stahlhalle mit Segmenttor 6,0 x 3,6 m in der -x-Wand, Schiebetuer 1,4 x 2,6 m vorn, Innenbucht 8 x 6 m mit Drehteller, Portalkran mit Teleskophub und Greifer, Abtastring, Teilelift auf Scheren, zwei Montagearmen, Regalgreifer, Werkzeugkarussell, Pult mit Hologramm. Bewegte Teile siehe moving.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Workshop.fbx",
  "module": "g01_werkstatt",
  "parts": {
@@ -38,7 +38,7 @@
   },
   "Tor4": {
    "pivot": [
-    -6.73,
+    -6.738,
     2.896,
     -1.0
    ],
@@ -46,7 +46,7 @@
   },
   "Tor3": {
    "pivot": [
-    -6.78,
+    -6.786,
     2.192,
     -1.0
    ],
@@ -54,7 +54,7 @@
   },
   "Tor2": {
    "pivot": [
-    -6.83,
+    -6.834,
     1.488,
     -1.0
    ],
@@ -62,7 +62,7 @@
   },
   "Tor1": {
    "pivot": [
-    -6.88,
+    -6.882,
     0.784,
     -1.0
    ],
@@ -78,17 +78,17 @@
   },
   "Warnleuchte0": {
    "pivot": [
-    -6.78,
-    4.91,
-    -4.45
+    -6.8,
+    5.04,
+    -4.42
    ],
    "parent": "Halle"
   },
   "Warnleuchte1": {
    "pivot": [
-    -6.78,
-    4.91,
-    2.45
+    -6.8,
+    5.04,
+    2.42
    ],
    "parent": "Halle"
   },
@@ -96,7 +96,7 @@
    "pivot": [
     4.15,
     0.08,
-    5.87
+    5.82
    ],
    "parent": "Halle"
   },
@@ -104,15 +104,55 @@
    "pivot": [
     4.85,
     0.08,
-    5.87
+    5.82
    ],
    "parent": "Halle"
   },
   "Luefter2": {
    "pivot": [
-    6.87,
+    6.8,
     2.95,
     -3.95
+   ],
+   "parent": "Halle"
+  },
+  "Zahnrad0": {
+   "pivot": [
+    4.78,
+    3.66,
+    6.0
+   ],
+   "parent": "Halle"
+  },
+  "Zahnrad1": {
+   "pivot": [
+    4.2362,
+    3.4064,
+    6.0
+   ],
+   "parent": "Halle"
+  },
+  "Stufe1": {
+   "pivot": [
+    5.72,
+    2.035,
+    6.03
+   ],
+   "parent": "Halle"
+  },
+  "Stufe2": {
+   "pivot": [
+    5.72,
+    2.205,
+    6.03
+   ],
+   "parent": "Halle"
+  },
+  "Stufe3": {
+   "pivot": [
+    5.72,
+    2.375,
+    6.03
    ],
    "parent": "Halle"
   },
@@ -126,57 +166,57 @@
   },
   "Luefter0": {
    "pivot": [
-    2.75,
-    5.18,
-    -4.1
+    3.45,
+    5.06,
+    -4.25
    ],
    "parent": "Dach"
   },
   "Luefter1": {
    "pivot": [
-    4.75,
-    5.18,
-    -4.1
+    5.75,
+    5.06,
+    -4.25
    ],
    "parent": "Dach"
   },
   "Abgasklappe0": {
    "pivot": [
-    6.33,
-    5.345,
-    -2.4
+    -3.185,
+    5.29,
+    3.55
    ],
    "parent": "Dach"
   },
   "Abgasklappe1": {
    "pivot": [
-    6.33,
-    5.345,
-    -1.7
+    -0.735,
+    5.29,
+    3.55
    ],
    "parent": "Dach"
   },
   "Radar": {
    "pivot": [
-    2.4,
-    5.14,
-    3.3
+    5.75,
+    5.08,
+    -1.15
    ],
    "parent": "Dach"
   },
   "Antenne": {
    "pivot": [
-    5.35,
-    4.97,
-    3.3
+    3.6,
+    4.965,
+    -0.55
    ],
    "parent": "Dach"
   },
   "Antennenschuessel": {
    "pivot": [
-    5.35,
-    5.11,
-    3.3
+    3.6,
+    5.16,
+    -0.55
    ],
    "parent": "Antenne"
   },
@@ -186,23 +226,55 @@
     5.12,
     5.3
    ],
+   "parent": null
+  },
+  "Dachklappe0": {
+   "pivot": [
+    -5.255,
+    5.375,
+    0.46
+   ],
    "parent": "Dach"
   },
-  "Zahnrad0": {
+  "Dachklappe1": {
    "pivot": [
-    4.5,
-    4.36,
-    6.0
+    -5.255,
+    5.375,
+    -2.46
    ],
-   "parent": "Halle"
+   "parent": "Dach"
   },
-  "Zahnrad1": {
+  "Dachklappe2": {
    "pivot": [
-    3.4668,
-    3.8782,
-    6.0
+    -3.375,
+    5.375,
+    0.46
    ],
-   "parent": "Halle"
+   "parent": "Dach"
+  },
+  "Dachklappe3": {
+   "pivot": [
+    -3.375,
+    5.375,
+    -2.46
+   ],
+   "parent": "Dach"
+  },
+  "Dachklappe4": {
+   "pivot": [
+    -1.025,
+    5.375,
+    0.46
+   ],
+   "parent": "Dach"
+  },
+  "Dachklappe5": {
+   "pivot": [
+    -1.025,
+    5.375,
+    -2.46
+   ],
+   "parent": "Dach"
   },
   "Einrichtung": {
    "pivot": [
@@ -214,56 +286,144 @@
   },
   "Schleifscheibe": {
    "pivot": [
-    -5.85,
-    1.12,
-    -5.05
+    -4.72,
+    1.24,
+    -5.26
+   ],
+   "parent": "Einrichtung"
+  },
+  "Druckkopf": {
+   "pivot": [
+    -1.82,
+    1.5,
+    -5.3
+   ],
+   "parent": "Einrichtung"
+  },
+  "Regalgreifer": {
+   "pivot": [
+    4.6,
+    1.3,
+    -4.94
+   ],
+   "parent": "Einrichtung"
+  },
+  "Regalkorb": {
+   "pivot": [
+    4.6,
+    0.55,
+    -4.86
+   ],
+   "parent": "Regalgreifer"
+  },
+  "Werkzeugkarussell": {
+   "pivot": [
+    4.3,
+    0.41,
+    -2.6
    ],
    "parent": "Einrichtung"
   },
   "Schwungrad0": {
    "pivot": [
-    6.02,
-    1.1,
-    -3.9
+    6.025,
+    1.05,
+    -3.38
    ],
    "parent": "Einrichtung"
   },
   "Schlauchtrommel": {
    "pivot": [
-    6.42,
-    2.35,
+    6.395,
+    2.3,
     -0.75
    ],
    "parent": "Einrichtung"
   },
-  "Werkzeugkarussell": {
+  "Uhrzeiger": {
    "pivot": [
-    2.4,
-    0.24,
-    -3.0
+    6.615,
+    2.62,
+    2.9
    ],
    "parent": "Einrichtung"
+  },
+  "Warnleuchte2": {
+   "pivot": [
+    1.95,
+    4.44,
+    2.95
+   ],
+   "parent": "Dach"
+  },
+  "Abtastring": {
+   "pivot": [
+    -2.7,
+    3.7,
+    -1.0
+   ],
+   "parent": "Halle"
   },
   "Kranbruecke": {
    "pivot": [
     0.55,
-    4.02,
+    4.0,
     -1.0
    ],
-   "parent": "Einrichtung"
+   "parent": "Halle"
   },
-  "Krankatze": {
+  "Kranwelle0": {
    "pivot": [
-    0.55,
-    4.06,
+    0.17,
+    4.001,
     -1.0
    ],
    "parent": "Kranbruecke"
   },
+  "Kranwelle1": {
+   "pivot": [
+    0.93,
+    4.001,
+    -1.0
+   ],
+   "parent": "Kranbruecke"
+  },
+  "Krankatze": {
+   "pivot": [
+    0.55,
+    4.13,
+    -1.0
+   ],
+   "parent": "Kranbruecke"
+  },
+  "Seiltrommel": {
+   "pivot": [
+    0.55,
+    4.315,
+    -1.24
+   ],
+   "parent": "Krankatze"
+  },
+  "Katzwelle0": {
+   "pivot": [
+    0.55,
+    4.142,
+    -1.27
+   ],
+   "parent": "Krankatze"
+  },
+  "Katzwelle1": {
+   "pivot": [
+    0.55,
+    4.142,
+    -0.73
+   ],
+   "parent": "Krankatze"
+  },
   "Kranhub": {
    "pivot": [
     0.55,
-    4.02,
+    4.0,
     -1.0
    ],
    "parent": "Krankatze"
@@ -271,10 +431,82 @@
   "Kranhaken": {
    "pivot": [
     0.55,
-    3.95,
+    3.9,
     -1.0
    ],
    "parent": "Kranhub"
+  },
+  "Greifklaue0": {
+   "pivot": [
+    0.735,
+    3.8,
+    -1.0
+   ],
+   "parent": "Kranhaken"
+  },
+  "Greifklaue1": {
+   "pivot": [
+    0.365,
+    3.8,
+    -1.0
+   ],
+   "parent": "Kranhaken"
+  },
+  "Greifklaue2": {
+   "pivot": [
+    0.55,
+    3.8,
+    -0.815
+   ],
+   "parent": "Kranhaken"
+  },
+  "Greifklaue3": {
+   "pivot": [
+    0.55,
+    3.8,
+    -1.185
+   ],
+   "parent": "Kranhaken"
+  },
+  "Teilelift": {
+   "pivot": [
+    2.2,
+    0.08,
+    -0.4
+   ],
+   "parent": "Halle"
+  },
+  "Scherenarm0": {
+   "pivot": [
+    1.342,
+    0.03,
+    -1.6
+   ],
+   "parent": "Teilelift"
+  },
+  "Scherenarm1": {
+   "pivot": [
+    1.4,
+    0.03,
+    -1.6
+   ],
+   "parent": "Boden"
+  },
+  "Scherenarm2": {
+   "pivot": [
+    3.058,
+    0.03,
+    -1.6
+   ],
+   "parent": "Teilelift"
+  },
+  "Scherenarm3": {
+   "pivot": [
+    3.0,
+    0.03,
+    -1.6
+   ],
+   "parent": "Boden"
   },
   "Schweissarm0": {
    "pivot": [
@@ -282,7 +514,7 @@
     0.54,
     2.72
    ],
-   "parent": "Einrichtung"
+   "parent": null
   },
   "Oberarm0": {
    "pivot": [
@@ -294,16 +526,16 @@
   },
   "Unterarm0": {
    "pivot": [
-    -5.6597,
-    2.242,
+    -5.7099,
+    2.559,
     2.72
    ],
    "parent": "Oberarm0"
   },
   "Werkzeugkopf0": {
    "pivot": [
-    -4.67,
-    2.4887,
+    -4.693,
+    1.3892,
     2.72
    ],
    "parent": "Unterarm0"
@@ -314,7 +546,7 @@
     0.54,
     -4.58
    ],
-   "parent": "Einrichtung"
+   "parent": null
   },
   "Oberarm1": {
    "pivot": [
@@ -326,16 +558,16 @@
   },
   "Unterarm1": {
    "pivot": [
-    0.6597,
-    2.242,
+    0.7099,
+    2.559,
     -4.58
    ],
    "parent": "Oberarm1"
   },
   "Werkzeugkopf1": {
    "pivot": [
-    -0.33,
-    2.4887,
+    -0.307,
+    1.3892,
     -4.58
    ],
    "parent": "Unterarm1"
@@ -348,29 +580,37 @@
    ],
    "parent": null
   },
-  "Schirm": {
-   "pivot": [
-    4.5,
-    2.45,
-    0.3
-   ],
-   "parent": "Pult"
-  },
   "Hologrammring": {
    "pivot": [
     4.5,
-    1.42,
-    0.36
+    1.22,
+    0.4
    ],
    "parent": "Pult"
   },
   "Hologramm": {
    "pivot": [
     4.5,
-    1.6,
-    0.36
+    1.42,
+    0.4
    ],
    "parent": "Pult"
+  },
+  "Schirm": {
+   "pivot": [
+    4.5,
+    2.8,
+    0.1
+   ],
+   "parent": "Pult"
+  },
+  "Fortschrittsmarke": {
+   "pivot": [
+    3.8,
+    2.35,
+    0.36
+   ],
+   "parent": "Schirm"
   }
  },
  "anchors": {
@@ -408,40 +648,40 @@
   },
   "Schweissspitze0": {
    "point": [
-    -4.67,
-    2.0087,
+    -4.693,
+    0.9392,
     2.72
    ],
    "parent": "Werkzeugkopf0"
   },
   "Schweissspitze1": {
    "point": [
-    -0.33,
-    2.0087,
+    -0.307,
+    0.9392,
     -4.58
    ],
    "parent": "Werkzeugkopf1"
   }
  },
  "size": [
-  14.142,
-  5.446,
-  12.14
+  14.143,
+  5.485,
+  12.154
  ],
  "lo": [
-  -7.072,
-  -0.02,
-  -6.07
+  -7.066,
+  -0.03,
+  -6.077
  ],
  "hi": [
-  7.07,
-  5.426,
-  6.07
+  7.077,
+  5.455,
+  6.077
  ],
  "triangles": [
-  79492,
-  24136,
-  4320
+  80217,
+  25264,
+  4500
  ],
  "footprint": [
   14.0,
@@ -468,7 +708,8 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "light ring in the floor circles slowly against the turntable"
+   "animation": "light ring in the floor circles slowly round the turntable",
+   "ease": 1
   },
   {
    "name": "Drehteller",
@@ -478,24 +719,28 @@
     0.08,
     -1.0
    ],
-   "move": "Spin",
+   "move": "Turn",
    "axis": [
     0,
     1,
     0
    ],
-   "amount": 15,
-   "unit": "deg/s",
-   "signal": "working",
+   "amount": 90,
+   "unit": "deg",
+   "signal": "turn",
    "rest": 0.0,
-   "range": null,
-   "animation": "turns the vehicle under the welding arms; ease back to 0 for the exit"
+   "range": [
+    -90,
+    90
+   ],
+   "animation": "turns the vehicle under the arms (rig contract: -90..+90 degrees)",
+   "ease": 14
   },
   {
    "name": "Tor4",
    "parent": "Halle",
    "pivot": [
-    -6.73,
+    -6.738,
     2.896,
     -1.0
    ],
@@ -513,13 +758,15 @@
     0.0,
     0.72
    ],
-   "animation": "gate opens as a telescope: each slat rises 0.72 m inside the slat above it (Tor4 hangs in the hall)"
+   "animation": "gate opens as a telescope: each slat rises 0.72 m in front of the slat above it (Tor4 hangs in the hall)",
+   "ease": 3,
+   "delay": 0.2
   },
   {
    "name": "Tor3",
    "parent": "Tor4",
    "pivot": [
-    -6.78,
+    -6.786,
     2.192,
     -1.0
    ],
@@ -537,13 +784,15 @@
     0.0,
     0.72
    ],
-   "animation": "gate opens as a telescope: each slat rises 0.72 m inside the slat above it (Tor4 hangs in the hall)"
+   "animation": "gate opens as a telescope: each slat rises 0.72 m in front of the slat above it (Tor4 hangs in the hall)",
+   "ease": 3,
+   "delay": 0.2
   },
   {
    "name": "Tor2",
    "parent": "Tor3",
    "pivot": [
-    -6.83,
+    -6.834,
     1.488,
     -1.0
    ],
@@ -561,13 +810,15 @@
     0.0,
     0.72
    ],
-   "animation": "gate opens as a telescope: each slat rises 0.72 m inside the slat above it (Tor4 hangs in the hall)"
+   "animation": "gate opens as a telescope: each slat rises 0.72 m in front of the slat above it (Tor4 hangs in the hall)",
+   "ease": 3,
+   "delay": 0.2
   },
   {
    "name": "Tor1",
    "parent": "Tor2",
    "pivot": [
-    -6.88,
+    -6.882,
     0.784,
     -1.0
    ],
@@ -585,7 +836,9 @@
     0.0,
     0.72
    ],
-   "animation": "gate opens as a telescope: each slat rises 0.72 m inside the slat above it (Tor4 hangs in the hall)"
+   "animation": "gate opens as a telescope: each slat rises 0.72 m in front of the slat above it (Tor4 hangs in the hall)",
+   "ease": 3,
+   "delay": 0.2
   },
   {
    "name": "Tor0",
@@ -609,15 +862,17 @@
     0.0,
     0.72
    ],
-   "animation": "gate opens as a telescope: each slat rises 0.72 m inside the slat above it (Tor4 hangs in the hall)"
+   "animation": "gate opens as a telescope: each slat rises 0.72 m in front of the slat above it (Tor4 hangs in the hall)",
+   "ease": 3,
+   "delay": 0.2
   },
   {
    "name": "Warnleuchte0",
    "parent": "Halle",
    "pivot": [
-    -6.78,
-    4.91,
-    -4.45
+    -6.8,
+    5.04,
+    -4.42
    ],
    "move": "Spin",
    "axis": [
@@ -630,15 +885,16 @@
    "signal": "gate",
    "rest": 0.0,
    "range": null,
-   "animation": "beacon reflector turns while somebody is at the gate (or while the gate moves)"
+   "animation": "beacon turns while the gate is wanted open",
+   "ease": 3
   },
   {
    "name": "Warnleuchte1",
    "parent": "Halle",
    "pivot": [
-    -6.78,
-    4.91,
-    2.45
+    -6.8,
+    5.04,
+    2.42
    ],
    "move": "Spin",
    "axis": [
@@ -651,7 +907,8 @@
    "signal": "gate",
    "rest": 0.0,
    "range": null,
-   "animation": "beacon reflector turns while somebody is at the gate (or while the gate moves)"
+   "animation": "beacon turns while the gate is wanted open",
+   "ease": 3
   },
   {
    "name": "Tuer_L",
@@ -659,7 +916,7 @@
    "pivot": [
     4.15,
     0.08,
-    5.87
+    5.82
    ],
    "move": "Slide",
    "axis": [
@@ -675,7 +932,8 @@
     -0.67,
     0.0
    ],
-   "animation": "leaf slides into the wall when a player comes near"
+   "animation": "leaf slides into the wall when a player comes near",
+   "ease": 6
   },
   {
    "name": "Tuer_R",
@@ -683,7 +941,7 @@
    "pivot": [
     4.85,
     0.08,
-    5.87
+    5.82
    ],
    "move": "Slide",
    "axis": [
@@ -699,13 +957,14 @@
     0.0,
     0.67
    ],
-   "animation": "leaf slides into the wall when a player comes near"
+   "animation": "leaf slides into the wall when a player comes near",
+   "ease": 6
   },
   {
    "name": "Luefter2",
    "parent": "Halle",
    "pivot": [
-    6.87,
+    6.8,
     2.95,
     -3.95
    ],
@@ -720,15 +979,60 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "wall fan over the compressor runs while the arms weld"
+   "animation": "wall fan draws the welding fumes out while an order is built",
+   "ease": 1
+  },
+  {
+   "name": "Zahnrad0",
+   "parent": "Halle",
+   "pivot": [
+    4.78,
+    3.66,
+    6.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 12,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "gear above the door turns while the workshop has power",
+   "ease": 1
+  },
+  {
+   "name": "Zahnrad1",
+   "parent": "Halle",
+   "pivot": [
+    4.2362,
+    3.4064,
+    6.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -24,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "meshes with Zahnrad0: always twice its speed, opposite direction",
+   "ease": 1
   },
   {
    "name": "Luefter0",
    "parent": "Dach",
    "pivot": [
-    2.75,
-    5.18,
-    -4.1
+    3.45,
+    5.06,
+    -4.25
    ],
    "move": "Spin",
    "axis": [
@@ -741,15 +1045,16 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "roof fan; let it wind down slowly when the power goes"
+   "animation": "roof fan keeps the hall aired while there is power",
+   "ease": 1
   },
   {
    "name": "Luefter1",
    "parent": "Dach",
    "pivot": [
-    4.75,
-    5.18,
-    -4.1
+    5.75,
+    5.06,
+    -4.25
    ],
    "move": "Spin",
    "axis": [
@@ -762,15 +1067,16 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "roof fan; let it wind down slowly when the power goes"
+   "animation": "roof fan keeps the hall aired while there is power",
+   "ease": 1
   },
   {
    "name": "Abgasklappe0",
    "parent": "Dach",
    "pivot": [
-    6.33,
-    5.345,
-    -2.4
+    -3.185,
+    5.29,
+    3.55
    ],
    "move": "Turn",
    "axis": [
@@ -778,23 +1084,24 @@
     0,
     1
    ],
-   "amount": -55,
+   "amount": -12,
    "unit": "deg",
    "signal": "working",
    "rest": 0.0,
    "range": [
-    -55,
+    -12,
     0.0
    ],
-   "animation": "exhaust flap lifts while the arms weld (a small tremble suits it), falls shut afterwards"
+   "animation": "rain flap of the exhaust stack lifts with the fumes",
+   "ease": 5
   },
   {
    "name": "Abgasklappe1",
    "parent": "Dach",
    "pivot": [
-    6.33,
-    5.345,
-    -1.7
+    -0.735,
+    5.29,
+    3.55
    ],
    "move": "Turn",
    "axis": [
@@ -802,23 +1109,24 @@
     0,
     1
    ],
-   "amount": -40,
+   "amount": -12,
    "unit": "deg",
    "signal": "working",
    "rest": 0.0,
    "range": [
-    -40,
+    -12,
     0.0
    ],
-   "animation": "exhaust flap lifts while the arms weld (a small tremble suits it), falls shut afterwards"
+   "animation": "rain flap of the exhaust stack lifts with the fumes",
+   "ease": 5
   },
   {
    "name": "Radar",
    "parent": "Dach",
    "pivot": [
-    2.4,
-    5.14,
-    3.3
+    5.75,
+    5.08,
+    -1.15
    ],
    "move": "Spin",
    "axis": [
@@ -831,15 +1139,16 @@
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "search radar"
+   "animation": "radar bar sweeps the sky for returning drones and vehicles",
+   "ease": 1
   },
   {
    "name": "Antenne",
    "parent": "Dach",
    "pivot": [
-    5.35,
-    4.97,
-    3.3
+    3.6,
+    4.965,
+    -0.55
    ],
    "move": "Turn",
    "axis": [
@@ -855,15 +1164,16 @@
     -70,
     70
    ],
-   "animation": "dish looks to and fro while the workshop works"
+   "animation": "tracking dish follows the cannon and the fleet",
+   "ease": 0.7
   },
   {
    "name": "Antennenschuessel",
    "parent": "Antenne",
    "pivot": [
-    5.35,
-    5.11,
-    3.3
+    3.6,
+    5.16,
+    -0.55
    ],
    "move": "Turn",
    "axis": [
@@ -879,57 +1189,172 @@
     -14,
     14
    ],
-   "animation": "dish nods with its swing"
+   "animation": "the dish nods while it tracks",
+   "ease": 0.9
   },
   {
-   "name": "Zahnrad0",
-   "parent": "Halle",
+   "name": "Dachklappe0",
+   "parent": "Dach",
    "pivot": [
-    4.5,
-    4.36,
-    6.0
+    -5.255,
+    5.375,
+    0.46
    ],
-   "move": "Spin",
+   "move": "Turn",
    "axis": [
+    1,
     0,
-    0,
-    1
+    0
    ],
-   "amount": 12,
-   "unit": "deg/s",
-   "signal": "power",
+   "amount": -20,
+   "unit": "deg",
+   "signal": "working",
    "rest": 0.0,
-   "range": null,
-   "animation": "emblem turns while the workshop has power"
+   "range": [
+    -20,
+    0.0
+   ],
+   "animation": "glazed vent flap of the roof monitor lifts while an order is built",
+   "ease": 1.2,
+   "delay": 0.35
   },
   {
-   "name": "Zahnrad1",
-   "parent": "Halle",
+   "name": "Dachklappe1",
+   "parent": "Dach",
    "pivot": [
-    3.4668,
-    3.8782,
-    6.0
+    -5.255,
+    5.375,
+    -2.46
    ],
-   "move": "Spin",
+   "move": "Turn",
    "axis": [
+    1,
     0,
-    0,
-    1
+    0
    ],
-   "amount": -24,
-   "unit": "deg/s",
-   "signal": "power",
+   "amount": 20,
+   "unit": "deg",
+   "signal": "working",
    "rest": 0.0,
-   "range": null,
-   "animation": "meshes with Zahnrad0: always twice its speed, opposite direction"
+   "range": [
+    0.0,
+    20
+   ],
+   "animation": "glazed vent flap of the roof monitor lifts while an order is built",
+   "ease": 1.2,
+   "delay": 0.35
+  },
+  {
+   "name": "Dachklappe2",
+   "parent": "Dach",
+   "pivot": [
+    -3.375,
+    5.375,
+    0.46
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -20,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -20,
+    0.0
+   ],
+   "animation": "glazed vent flap of the roof monitor lifts while an order is built",
+   "ease": 1.2,
+   "delay": 0.35
+  },
+  {
+   "name": "Dachklappe3",
+   "parent": "Dach",
+   "pivot": [
+    -3.375,
+    5.375,
+    -2.46
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 20,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    20
+   ],
+   "animation": "glazed vent flap of the roof monitor lifts while an order is built",
+   "ease": 1.2,
+   "delay": 0.35
+  },
+  {
+   "name": "Dachklappe4",
+   "parent": "Dach",
+   "pivot": [
+    -1.025,
+    5.375,
+    0.46
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -20,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -20,
+    0.0
+   ],
+   "animation": "glazed vent flap of the roof monitor lifts while an order is built",
+   "ease": 1.2,
+   "delay": 0.35
+  },
+  {
+   "name": "Dachklappe5",
+   "parent": "Dach",
+   "pivot": [
+    -1.025,
+    5.375,
+    -2.46
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 20,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    20
+   ],
+   "animation": "glazed vent flap of the roof monitor lifts while an order is built",
+   "ease": 1.2,
+   "delay": 0.35
   },
   {
    "name": "Schleifscheibe",
    "parent": "Einrichtung",
    "pivot": [
-    -5.85,
-    1.12,
-    -5.05
+    -4.72,
+    1.24,
+    -5.26
    ],
    "move": "Spin",
    "axis": [
@@ -942,15 +1367,113 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "bench grinder runs while an order is built"
+   "animation": "grinding wheels run while parts are being built",
+   "ease": 2
+  },
+  {
+   "name": "Druckkopf",
+   "parent": "Einrichtung",
+   "pivot": [
+    -1.82,
+    1.5,
+    -5.3
+   ],
+   "move": "Slide",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 0.32,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.32,
+    0.32
+   ],
+   "animation": "print head of the bench printer runs from side to side",
+   "ease": 1.6
+  },
+  {
+   "name": "Regalgreifer",
+   "parent": "Einrichtung",
+   "pivot": [
+    4.6,
+    1.3,
+    -4.94
+   ],
+   "move": "Slide",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 0.95,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.95,
+    0.95
+   ],
+   "animation": "shelf picker drives along the shelf while the arms reach",
+   "ease": 1.4
+  },
+  {
+   "name": "Regalkorb",
+   "parent": "Regalgreifer",
+   "pivot": [
+    4.6,
+    0.55,
+    -4.86
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 1.45,
+   "unit": "m",
+   "signal": "progress",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    1.45
+   ],
+   "animation": "basket of the picker climbs to the parts the order needs next",
+   "ease": 2
+  },
+  {
+   "name": "Werkzeugkarussell",
+   "parent": "Einrichtung",
+   "pivot": [
+    4.3,
+    0.41,
+    -2.6
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 20,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "tool carousel brings the next head for the arms",
+   "ease": 1.5
   },
   {
    "name": "Schwungrad0",
    "parent": "Einrichtung",
    "pivot": [
-    6.02,
-    1.1,
-    -3.9
+    6.025,
+    1.05,
+    -3.38
    ],
    "move": "Spin",
    "axis": [
@@ -963,14 +1486,15 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "compressor flywheel"
+   "animation": "belt wheel of the compressor turns while there is power",
+   "ease": 1
   },
   {
    "name": "Schlauchtrommel",
    "parent": "Einrichtung",
    "pivot": [
-    6.42,
-    2.35,
+    6.395,
+    2.3,
     -0.75
    ],
    "move": "Turn",
@@ -987,15 +1511,38 @@
     -200,
     200
    ],
-   "animation": "hose reel unwinds and rewinds"
+   "animation": "hose reel gives and takes hose as the arms move",
+   "ease": 0.8
   },
   {
-   "name": "Werkzeugkarussell",
+   "name": "Uhrzeiger",
    "parent": "Einrichtung",
    "pivot": [
-    2.4,
-    0.24,
-    -3.0
+    6.615,
+    2.62,
+    2.9
+   ],
+   "move": "Spin",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -6,
+   "unit": "deg/s",
+   "signal": "always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "second hand of the office clock",
+   "ease": 1
+  },
+  {
+   "name": "Warnleuchte2",
+   "parent": "Dach",
+   "pivot": [
+    1.95,
+    4.44,
+    2.95
    ],
    "move": "Spin",
    "axis": [
@@ -1003,19 +1550,45 @@
     1,
     0
    ],
-   "amount": 20,
+   "amount": 180,
    "unit": "deg/s",
-   "signal": "working",
+   "signal": "gate",
    "rest": 0.0,
    "range": null,
-   "animation": "tool carousel turns while an order is built (stepping by 60 degrees looks best)"
+   "animation": "beacon turns while the gate is wanted open",
+   "ease": 3
+  },
+  {
+   "name": "Abtastring",
+   "parent": "Halle",
+   "pivot": [
+    -2.7,
+    3.7,
+    -1.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -3.3,
+   "unit": "m",
+   "signal": "scan",
+   "rest": 0.0,
+   "range": [
+    -3.3,
+    0.0
+   ],
+   "animation": "scan and paint frame sweeps down over the vehicle in the bay",
+   "ease": 14
   },
   {
    "name": "Kranbruecke",
-   "parent": "Einrichtung",
+   "parent": "Halle",
    "pivot": [
     0.55,
-    4.02,
+    4.0,
     -1.0
    ],
    "move": "Slide",
@@ -1026,20 +1599,71 @@
    ],
    "amount": -5.9,
    "unit": "m",
-   "signal": "progress",
+   "signal": "craneX",
    "rest": 0.0,
    "range": [
     -5.9,
     0.0
    ],
-   "animation": "bridge travels from its parking place over the bay towards the gate as the order advances"
+   "animation": "gantry crane carries parts from the lift into the bay",
+   "ease": 14
+  },
+  {
+   "name": "Kranwelle0",
+   "parent": "Kranbruecke",
+   "pivot": [
+    0.17,
+    4.001,
+    -1.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -3558.3694644966918,
+   "unit": "deg",
+   "signal": "craneX",
+   "rest": 0.0,
+   "range": [
+    -3558.3694644966918,
+    0.0
+   ],
+   "animation": "drive shaft and wheels roll along the runway",
+   "ease": 14
+  },
+  {
+   "name": "Kranwelle1",
+   "parent": "Kranbruecke",
+   "pivot": [
+    0.93,
+    4.001,
+    -1.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -3558.3694644966918,
+   "unit": "deg",
+   "signal": "craneX",
+   "rest": 0.0,
+   "range": [
+    -3558.3694644966918,
+    0.0
+   ],
+   "animation": "drive shaft and wheels roll along the runway",
+   "ease": 14
   },
   {
    "name": "Krankatze",
    "parent": "Kranbruecke",
    "pivot": [
     0.55,
-    4.06,
+    4.13,
     -1.0
    ],
    "move": "Slide",
@@ -1050,20 +1674,96 @@
    ],
    "amount": 1.2,
    "unit": "m",
-   "signal": "swing",
+   "signal": "craneZ",
    "rest": 0.0,
    "range": [
     -1.2,
     1.2
    ],
-   "animation": "trolley runs to and fro along the bridge (keep within +-1.2 m: its hoist stands in the lantern)"
+   "animation": "trolley runs across on the two girders",
+   "ease": 14
+  },
+  {
+   "name": "Seiltrommel",
+   "parent": "Krankatze",
+   "pivot": [
+    0.55,
+    4.315,
+    -1.24
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 900,
+   "unit": "deg",
+   "signal": "hoist",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    900
+   ],
+   "animation": "rope drum turns while the hoist runs",
+   "ease": 14
+  },
+  {
+   "name": "Katzwelle0",
+   "parent": "Krankatze",
+   "pivot": [
+    0.55,
+    4.142,
+    -1.27
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 1375.0987083139755,
+   "unit": "deg",
+   "signal": "craneZ",
+   "rest": 0.0,
+   "range": [
+    -1375.0987083139755,
+    1375.0987083139755
+   ],
+   "animation": "axle and wheels of the trolley roll on the girders",
+   "ease": 14
+  },
+  {
+   "name": "Katzwelle1",
+   "parent": "Krankatze",
+   "pivot": [
+    0.55,
+    4.142,
+    -0.73
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 1375.0987083139755,
+   "unit": "deg",
+   "signal": "craneZ",
+   "rest": 0.0,
+   "range": [
+    -1375.0987083139755,
+    1375.0987083139755
+   ],
+   "animation": "axle and wheels of the trolley roll on the girders",
+   "ease": 14
   },
   {
    "name": "Kranhub",
    "parent": "Krankatze",
    "pivot": [
     0.55,
-    4.02,
+    4.0,
     -1.0
    ],
    "move": "Slide",
@@ -1074,20 +1774,21 @@
    ],
    "amount": -1.0,
    "unit": "m",
-   "signal": "working",
+   "signal": "hoist",
    "rest": 0.0,
    "range": [
     -1.0,
     0.0
    ],
-   "animation": "first stage of the telescopic hoist comes down out of its sleeve"
+   "animation": "outer stage of the telescopic hoist",
+   "ease": 14
   },
   {
    "name": "Kranhaken",
    "parent": "Kranhub",
    "pivot": [
     0.55,
-    3.95,
+    3.9,
     -1.0
    ],
    "move": "Slide",
@@ -1098,213 +1799,291 @@
    ],
    "amount": -1.0,
    "unit": "m",
-   "signal": "working",
+   "signal": "hoist",
    "rest": 0.0,
    "range": [
     -1.0,
     0.0
    ],
-   "animation": "second stage with the hook: lowers the part onto the vehicle"
+   "animation": "inner stage with the gripper",
+   "ease": 14
   },
   {
-   "name": "Schweissarm0",
-   "parent": "Einrichtung",
+   "name": "Greifklaue0",
+   "parent": "Kranhaken",
    "pivot": [
-    -5.35,
-    0.54,
-    2.72
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 50,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    50
-   ],
-   "animation": "arm turns from its parking place towards the vehicle"
-  },
-  {
-   "name": "Oberarm0",
-   "parent": "Schweissarm0",
-   "pivot": [
-    -5.35,
-    1.0,
-    2.72
+    0.735,
+    3.8,
+    -1.0
    ],
    "move": "Turn",
    "axis": [
     0,
     0,
     1
+   ],
+   "amount": -32,
+   "unit": "deg",
+   "signal": "hoist",
+   "rest": 0.0,
+   "range": [
+    -32,
+    0.0
+   ],
+   "animation": "claw of the gripper closes round the load as the hoist goes down",
+   "ease": 14
+  },
+  {
+   "name": "Greifklaue1",
+   "parent": "Kranhaken",
+   "pivot": [
+    0.365,
+    3.8,
+    -1.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 32,
+   "unit": "deg",
+   "signal": "hoist",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    32
+   ],
+   "animation": "claw of the gripper closes round the load as the hoist goes down",
+   "ease": 14
+  },
+  {
+   "name": "Greifklaue2",
+   "parent": "Kranhaken",
+   "pivot": [
+    0.55,
+    3.8,
+    -0.815
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 32,
+   "unit": "deg",
+   "signal": "hoist",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    32
+   ],
+   "animation": "claw of the gripper closes round the load as the hoist goes down",
+   "ease": 14
+  },
+  {
+   "name": "Greifklaue3",
+   "parent": "Kranhaken",
+   "pivot": [
+    0.55,
+    3.8,
+    -1.185
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -32,
+   "unit": "deg",
+   "signal": "hoist",
+   "rest": 0.0,
+   "range": [
+    -32,
+    0.0
+   ],
+   "animation": "claw of the gripper closes round the load as the hoist goes down",
+   "ease": 14
+  },
+  {
+   "name": "Teilelift",
+   "parent": "Halle",
+   "pivot": [
+    2.2,
+    0.08,
+    -0.4
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 1.2,
+   "unit": "m",
+   "signal": "lift",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    1.2
+   ],
+   "animation": "print frame rises round the parts that grow out of the field in the floor",
+   "ease": 14
+  },
+  {
+   "name": "Scherenarm0",
+   "parent": "Teilelift",
+   "pivot": [
+    1.342,
+    0.03,
+    -1.6
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "lift",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "bar of the scissor under the print frame (one foot on the floor, one on the frame)",
+   "ease": 14
+  },
+  {
+   "name": "Scherenarm1",
+   "parent": "Boden",
+   "pivot": [
+    1.4,
+    0.03,
+    -1.6
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -30,
+   "unit": "deg",
+   "signal": "lift",
+   "rest": 0.0,
+   "range": [
+    -30,
+    0.0
+   ],
+   "animation": "bar of the scissor under the print frame (one foot on the floor, one on the frame)",
+   "ease": 14
+  },
+  {
+   "name": "Scherenarm2",
+   "parent": "Teilelift",
+   "pivot": [
+    3.058,
+    0.03,
+    -1.6
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "lift",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "bar of the scissor under the print frame (one foot on the floor, one on the frame)",
+   "ease": 14
+  },
+  {
+   "name": "Scherenarm3",
+   "parent": "Boden",
+   "pivot": [
+    3.0,
+    0.03,
+    -1.6
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -30,
+   "unit": "deg",
+   "signal": "lift",
+   "rest": 0.0,
+   "range": [
+    -30,
+    0.0
+   ],
+   "animation": "bar of the scissor under the print frame (one foot on the floor, one on the frame)",
+   "ease": 14
+  },
+  {
+   "name": "Hologrammring",
+   "parent": "Pult",
+   "pivot": [
+    4.5,
+    1.22,
+    0.4
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
    ],
    "amount": -40,
-   "unit": "deg",
-   "signal": "working",
+   "unit": "deg/s",
+   "signal": "power",
    "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "shoulder: leans the arm over the bay"
+   "range": null,
+   "animation": "ring of the hologram table",
+   "ease": 1
   },
   {
-   "name": "Unterarm0",
-   "parent": "Oberarm0",
+   "name": "Hologramm",
+   "parent": "Pult",
    "pivot": [
-    -5.6597,
-    2.242,
-    2.72
+    4.5,
+    1.42,
+    0.4
    ],
-   "move": "Turn",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": 22,
-   "unit": "deg",
-   "signal": "swing",
-   "rest": 0.0,
-   "range": [
-    -22,
-    22
-   ],
-   "animation": "elbow: sweeps the torch along the weld seam"
-  },
-  {
-   "name": "Werkzeugkopf0",
-   "parent": "Unterarm0",
-   "pivot": [
-    -4.67,
-    2.4887,
-    2.72
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": 34,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    34
-   ],
-   "animation": "wrist: brings the torch back to pointing down at the vehicle"
-  },
-  {
-   "name": "Schweissarm1",
-   "parent": "Einrichtung",
-   "pivot": [
-    0.35,
-    0.54,
-    -4.58
-   ],
-   "move": "Turn",
+   "move": "Spin",
    "axis": [
     0,
     1,
     0
    ],
-   "amount": 60,
-   "unit": "deg",
-   "signal": "working",
+   "amount": 25,
+   "unit": "deg/s",
+   "signal": "power",
    "rest": 0.0,
-   "range": [
-    0.0,
-    60
-   ],
-   "animation": "arm turns from its parking place towards the vehicle"
-  },
-  {
-   "name": "Oberarm1",
-   "parent": "Schweissarm1",
-   "pivot": [
-    0.35,
-    1.0,
-    -4.58
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": 40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    40
-   ],
-   "animation": "shoulder: leans the arm over the bay"
-  },
-  {
-   "name": "Unterarm1",
-   "parent": "Oberarm1",
-   "pivot": [
-    0.6597,
-    2.242,
-    -4.58
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": -22,
-   "unit": "deg",
-   "signal": "swing",
-   "rest": 0.0,
-   "range": [
-    -22,
-    22
-   ],
-   "animation": "elbow: sweeps the torch along the weld seam"
-  },
-  {
-   "name": "Werkzeugkopf1",
-   "parent": "Unterarm1",
-   "pivot": [
-    -0.33,
-    2.4887,
-    -4.58
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": -34,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -34,
-    0.0
-   ],
-   "animation": "wrist: brings the torch back to pointing down at the vehicle"
+   "range": null,
+   "animation": "miniature of a vehicle turns above the table",
+   "ease": 1
   },
   {
    "name": "Schirm",
    "parent": "Pult",
    "pivot": [
     4.5,
-    2.45,
-    0.3
+    2.8,
+    0.1
    ],
    "move": "Turn",
    "axis": [
@@ -1320,49 +2099,33 @@
     0.0,
     10
    ],
-   "animation": "overhead screen tilts down to greet whoever comes in"
+   "animation": "screen tilts down to whoever comes in",
+   "ease": 2
   },
   {
-   "name": "Hologrammring",
-   "parent": "Pult",
+   "name": "Fortschrittsmarke",
+   "parent": "Schirm",
    "pivot": [
-    4.5,
-    1.42,
+    3.8,
+    2.35,
     0.36
    ],
-   "move": "Spin",
+   "move": "Slide",
    "axis": [
-    0,
     1,
+    0,
     0
    ],
-   "amount": -40,
-   "unit": "deg/s",
-   "signal": "power",
+   "amount": 1.4,
+   "unit": "m",
+   "signal": "progress",
    "rest": 0.0,
-   "range": null,
-   "animation": "light ring turns against the hologram"
-  },
-  {
-   "name": "Hologramm",
-   "parent": "Pult",
-   "pivot": [
-    4.5,
-    1.6,
-    0.36
+   "range": [
+    0.0,
+    1.4
    ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 25,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "vehicle hologram turns over the console"
+   "animation": "marker runs along the bar under the screen as the order advances",
+   "ease": 3
   }
  ],
  "colliders": {
@@ -1474,6 +2237,18 @@
     12.0
    ]
   },
+  "COL_Box_Oberlicht": {
+   "centre": [
+    -2.4,
+    5.12,
+    -1.0
+   ],
+   "size": [
+    7.2,
+    0.5,
+    4.0
+   ]
+  },
   "COL_Box_Boden": {
    "centre": [
     0.0,
@@ -1486,167 +2261,263 @@
     12.0
    ]
   },
-  "COL_Box_Regal": {
+  "COL_Box_Schiene0": {
    "centre": [
-    4.6,
-    1.2,
-    -5.3
+    -6.6,
+    2.2,
+    -4.06
    ],
    "size": [
-    3.8,
+    0.14,
+    4.4,
+    0.14
+   ]
+  },
+  "COL_Box_Schiene1": {
+   "centre": [
+    -6.6,
+    2.2,
+    2.06
+   ],
+   "size": [
+    0.14,
+    4.4,
+    0.14
+   ]
+  },
+  "COL_Box_Schiene2": {
+   "centre": [
+    1.255,
+    2.2,
+    -4.06
+   ],
+   "size": [
+    0.14,
+    4.4,
+    0.14
+   ]
+  },
+  "COL_Box_Schiene3": {
+   "centre": [
+    1.255,
+    2.2,
+    2.06
+   ],
+   "size": [
+    0.14,
+    4.4,
+    0.14
+   ]
+  },
+  "COL_Box_Schrank": {
+   "centre": [
+    -5.95,
+    1.2,
+    -5.33
+   ],
+   "size": [
+    1.24,
     2.4,
-    0.7
+    0.64
    ]
   },
   "COL_Box_Werkbank": {
    "centre": [
-    6.1,
-    0.45,
-    1.6
+    -3.14,
+    0.82,
+    -5.26
+   ],
+   "size": [
+    4.24,
+    1.64,
+    0.76
+   ]
+  },
+  "COL_Box_Gasflaschen": {
+   "centre": [
+    -0.24,
+    0.8,
+    -5.42
    ],
    "size": [
     1.0,
-    0.9,
-    2.2
+    1.6,
+    0.44
+   ]
+  },
+  "COL_Box_Kisten": {
+   "centre": [
+    1.82,
+    0.42,
+    -5.28
+   ],
+   "size": [
+    0.98,
+    0.84,
+    0.66
+   ]
+  },
+  "COL_Box_Feuerloescher": {
+   "centre": [
+    1.8,
+    1.3,
+    -5.62
+   ],
+   "size": [
+    0.34,
+    0.7,
+    0.24
+   ]
+  },
+  "COL_Box_Regal": {
+   "centre": [
+    4.6,
+    1.3,
+    -5.15
+   ],
+   "size": [
+    3.76,
+    2.6,
+    0.92
+   ]
+  },
+  "COL_Box_Karussell": {
+   "centre": [
+    4.3,
+    0.95,
+    -2.6
+   ],
+   "size": [
+    1.24,
+    1.8,
+    1.24
+   ]
+  },
+  "COL_Box_Kompressor": {
+   "centre": [
+    6.26,
+    0.78,
+    -3.7
+   ],
+   "size": [
+    0.66,
+    1.56,
+    1.66
+   ]
+  },
+  "COL_Box_Schaltschrank": {
+   "centre": [
+    6.41,
+    1.04,
+    -2.0
+   ],
+   "size": [
+    0.52,
+    2.08,
+    1.0
+   ]
+  },
+  "COL_Box_Schlauch": {
+   "centre": [
+    6.42,
+    1.75,
+    -0.75
+   ],
+   "size": [
+    0.5,
+    1.7,
+    0.8
    ]
   },
   "COL_Box_Pult": {
    "centre": [
     4.5,
-    0.65,
+    0.6,
     0.5
    ],
    "size": [
-    1.9,
-    1.3,
-    0.6
-   ]
-  },
-  "COL_Box_Werkzeugwand": {
-   "centre": [
-    -2.15,
-    1.25,
-    -5.3
-   ],
-   "size": [
-    9.1,
-    2.5,
-    0.8
-   ]
-  },
-  "COL_Box_Arm0": {
-   "centre": [
-    -5.35,
-    1.0,
-    2.72
-   ],
-   "size": [
-    0.96,
-    2.0,
-    0.96
-   ]
-  },
-  "COL_Box_Arm1": {
-   "centre": [
-    0.35,
-    1.0,
-    -4.52
-   ],
-   "size": [
-    0.96,
-    2.0,
-    0.96
+    1.94,
+    1.2,
+    0.68
    ]
   },
   "COL_Box_Pultschirm": {
    "centre": [
     4.5,
-    2.15,
-    0.3
+    2.55,
+    0.25
    ],
    "size": [
-    1.9,
-    1.7,
+    1.84,
+    0.7,
     0.3
    ]
   },
-  "COL_Box_Werkbankwand": {
+  "COL_Box_Schreibtisch": {
    "centre": [
-    6.33,
-    1.45,
-    1.6
+    6.28,
+    0.68,
+    2.66
    ],
    "size": [
-    0.54,
-    1.1,
-    2.2
+    0.76,
+    1.36,
+    1.92
    ]
   },
   "COL_Box_Faesser": {
    "centre": [
-    -6.36,
-    0.5,
-    2.92
+    -6.32,
+    0.52,
+    2.95
    ],
    "size": [
-    0.66,
-    1.0,
-    1.24
+    0.62,
+    1.04,
+    1.26
    ]
   },
-  "COL_Box_Karussell": {
+  "COL_Box_Arm0": {
    "centre": [
-    2.4,
-    1.2,
-    -3.0
+    -5.24,
+    1.05,
+    2.72
    ],
    "size": [
-    1.1,
-    2.4,
-    1.1
+    1.3,
+    2.1,
+    0.76
    ]
   },
-  "COL_Box_Kompressor": {
+  "COL_Box_Arm1": {
    "centre": [
-    6.33,
-    1.1,
-    -2.9
+    0.24,
+    1.05,
+    -4.58
    ],
    "size": [
-    0.74,
-    2.2,
-    3.2
+    1.3,
+    2.1,
+    0.76
    ]
   },
-  "COL_Box_Oberlicht": {
+  "COL_Box_Lueftung": {
    "centre": [
-    -2.5,
-    5.12,
-    -1.0
+    4.6,
+    5.05,
+    -4.25
    ],
    "size": [
-    7.1,
-    0.48,
-    4.9
+    3.94,
+    0.4,
+    1.64
    ]
   },
-  "COL_Box_Dachluefter": {
+  "COL_Box_Klima": {
    "centre": [
-    3.75,
-    5.1,
-    -4.1
-   ],
-   "size": [
-    3.9,
-    0.5,
-    1.9
-   ]
-  },
-  "COL_Box_Klimageraet": {
-   "centre": [
-    2.6,
-    5.1,
-    -1.32
+    3.55,
+    5.05,
+    3.05
    ],
    "size": [
     1.8,
@@ -1654,5 +2525,8 @@
     1.2
    ]
   }
- }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "931fe9e17f267a143a4c3062c14fbf2283bd41cdd3346600c580c2e5acce41d2"
 }

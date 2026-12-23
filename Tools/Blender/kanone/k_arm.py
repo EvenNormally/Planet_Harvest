@@ -55,6 +55,7 @@ def link(p, A, B, y_axis, h0, h1, knuckle, half, fork):
         n = 3
         for k in range(n):
             x0, x1 = s0 + (s1 - s0) * k / n, s0 + (s1 - s0) * (k + 1) / n
+            x0 += 0.01 if k == 0 else 0.0                       # not flush with the ends of the chords
             o = [(x0, -h(x0)), (x1, -h(x1)), (x1, h(x1)), (x0, h(x0))]
             i = [(x0 + 0.16, -h(x0) + 0.13), (x1 - 0.16, -h(x1) + 0.13), (x1 - 0.16, h(x1) - 0.13), (x0 + 0.16, h(x0) - 0.13)]
             p.frame_prism(o, i, min(e * w, e * (w - 0.06)), max(e * w, e * (w - 0.06)), "red", m=J, wear=0.55)
@@ -64,9 +65,9 @@ def link(p, A, B, y_axis, h0, h1, knuckle, half, fork):
             nrm = J.to_3x3() @ Vector((0, 0, e))
             p.rivets([(J @ Vector((x1 - 0.08, f * (h(x1) - 0.1), e * w)), nrm) for f in (-1, 0, 1)] +
                      [(J @ Vector((x0 + 0.08, f * (h(x0) - 0.1), e * w)), nrm) for f in (-1, 1)], 0.04, 0.035, "steel", 5)
-    p.prism([(s0, -h(s0) + 0.05), (s1, -h(s1) + 0.05), (s1, h(s1) - 0.05), (s0, h(s0) - 0.05)], -0.07, 0.07, "graphite_dark", m=J)
+    p.prism([(s0 + 0.02, -h(s0) + 0.05), (s1, -h(s1) + 0.05), (s1, h(s1) - 0.05), (s0 + 0.02, h(s0) - 0.05)], -0.07, 0.07, "graphite_dark", m=J)
     # head block and fork cheeks around joint B
-    p.box((s1 + 0.12, 0, 0), (0.3, 2 * h(s1) + 0.14, 2 * fork + 0.24), "gun", m=J, bev=0.03, wear=0.5)
+    p.box((s1 + 0.12, 0, 0), (0.3, 2 * h(s1) + 0.14, 2 * fork + 0.22), "gun", m=J, bev=0.03, wear=0.5)
     for e in (-1, 1):
         a, b = sorted((e * fork, e * (fork + 0.12)))
         R = 0.36

@@ -1,6 +1,6 @@
 {
  "name": "TowDrone",
- "description": "Transportdrohne: vier Mantelrotoren auf Kardanringen, Greifer mit vier Fingern, Seilwinde mit Haken, vier Teleskop-Landebeine, Scanner-Auge, Schweissarm, Rundumlicht. Pivot = Rumpfmitte.",
+ "description": "Transportdrohne 'Fliegender Kran': vier Mantelrotoren an einseitigen Kipplagern, Seilwinde auf dem Ruecken mit Haken im Seilschacht, Greifer mit vier zweigliedrigen Fingern, Teleskop-Landebeine, Sensorkopf mit Lidern, Klapp-Schweissarm. Pivot = Rumpfmitte.",
  "fbx": "Assets/_Game/Art/Models/Transport/TowDrone.fbx",
  "module": "f08_towdrone",
  "parts": {
@@ -27,20 +27,23 @@
      0.0
     ],
     "rest": 0,
-    "min": -12,
-    "max": 22,
+    "min": -8,
+    "max": 26,
     "unit": "deg",
-    "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+    "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": 20,
-      "signal": "speed"
+      "amount": 22.0,
+      "signal": "speed",
+      "ease": 2.5
      },
      {
       "move": "Sway",
-      "amount": 2,
-      "signal": "flying"
+      "amount": 1.5,
+      "signal": "flying",
+      "rate": 0.4,
+      "phase": 0.0
      }
     ]
    }
@@ -63,7 +66,7 @@
     "min": 0,
     "max": 1800,
     "unit": "deg/s",
-    "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+    "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
     "drive": [
      {
       "move": "Spin",
@@ -98,20 +101,23 @@
      0.0
     ],
     "rest": 0,
-    "min": -12,
-    "max": 22,
+    "min": -8,
+    "max": 26,
     "unit": "deg",
-    "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+    "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": 20,
-      "signal": "speed"
+      "amount": 22.0,
+      "signal": "speed",
+      "ease": 2.5
      },
      {
       "move": "Sway",
-      "amount": 2,
-      "signal": "flying"
+      "amount": 1.5,
+      "signal": "flying",
+      "rate": 0.4,
+      "phase": 0.27
      }
     ]
    }
@@ -134,7 +140,7 @@
     "min": -1800,
     "max": 0,
     "unit": "deg/s",
-    "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+    "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
     "drive": [
      {
       "move": "Spin",
@@ -169,20 +175,23 @@
      0.0
     ],
     "rest": 0,
-    "min": -12,
-    "max": 22,
+    "min": -8,
+    "max": 26,
     "unit": "deg",
-    "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+    "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": 20,
-      "signal": "speed"
+      "amount": 22.0,
+      "signal": "speed",
+      "ease": 2.5
      },
      {
       "move": "Sway",
-      "amount": 2,
-      "signal": "flying"
+      "amount": 1.5,
+      "signal": "flying",
+      "rate": 0.4,
+      "phase": 0.54
      }
     ]
    }
@@ -205,7 +214,7 @@
     "min": 0,
     "max": 1800,
     "unit": "deg/s",
-    "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+    "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
     "drive": [
      {
       "move": "Spin",
@@ -240,20 +249,23 @@
      0.0
     ],
     "rest": 0,
-    "min": -12,
-    "max": 22,
+    "min": -8,
+    "max": 26,
     "unit": "deg",
-    "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+    "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": 20,
-      "signal": "speed"
+      "amount": 22.0,
+      "signal": "speed",
+      "ease": 2.5
      },
      {
       "move": "Sway",
-      "amount": 2,
-      "signal": "flying"
+      "amount": 1.5,
+      "signal": "flying",
+      "rate": 0.4,
+      "phase": 0.81
      }
     ]
    }
@@ -276,7 +288,7 @@
     "min": -1800,
     "max": 0,
     "unit": "deg/s",
-    "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+    "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
     "drive": [
      {
       "move": "Spin",
@@ -298,336 +310,348 @@
   },
   "Landebein0": {
    "pivot": [
-    -0.38,
-    -0.12,
-    0.3
+    -0.368,
+    -0.115,
+    0.432
    ],
    "parent": "Rumpf",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.6905,
+     0.7071,
      0.0,
-     0.7234
+     0.7071
     ],
     "rest": 0,
     "min": 0,
     "max": 65.0,
     "unit": "deg",
-    "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+    "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
     "drive": [
      {
       "move": "Turn",
       "amount": 65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Teleskop0": {
    "pivot": [
-    -0.8285,
-    -0.12,
-    0.7281
+    -0.7923,
+    -0.115,
+    0.8563
    ],
    "parent": "Landebein0",
    "motion": {
     "kind": "slide",
     "axis": [
-     -0.7234,
+     -0.7071,
      0.0,
-     0.6905
+     0.7071
     ],
     "rest": 0,
     "min": 0,
-    "max": 0.5,
+    "max": 0.525,
     "unit": "m",
-    "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+    "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.5,
-      "signal": "docked"
+      "amount": 0.525,
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landefuss0": {
    "pivot": [
-    -0.8285,
-    -0.12,
-    0.7281
+    -0.7923,
+    -0.115,
+    0.8563
    ],
    "parent": "Teleskop0",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.6905,
+     0.7071,
      0.0,
-     0.7234
+     0.7071
     ],
     "rest": 0,
     "min": -65.0,
     "max": 0,
     "unit": "deg",
-    "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+    "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
     "drive": [
      {
       "move": "Turn",
       "amount": -65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landebein1": {
    "pivot": [
-    0.38,
-    -0.12,
-    0.3
+    0.368,
+    -0.115,
+    0.432
    ],
    "parent": "Rumpf",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.6905,
+     0.7071,
      0.0,
-     -0.7234
+     -0.7071
     ],
     "rest": 0,
     "min": 0,
     "max": 65.0,
     "unit": "deg",
-    "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+    "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
     "drive": [
      {
       "move": "Turn",
       "amount": 65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Teleskop1": {
    "pivot": [
-    0.8285,
-    -0.12,
-    0.7281
+    0.7923,
+    -0.115,
+    0.8563
    ],
    "parent": "Landebein1",
    "motion": {
     "kind": "slide",
     "axis": [
-     0.7234,
+     0.7071,
      0.0,
-     0.6905
+     0.7071
     ],
     "rest": 0,
     "min": 0,
-    "max": 0.5,
+    "max": 0.525,
     "unit": "m",
-    "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+    "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.5,
-      "signal": "docked"
+      "amount": 0.525,
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landefuss1": {
    "pivot": [
-    0.8285,
-    -0.12,
-    0.7281
+    0.7923,
+    -0.115,
+    0.8563
    ],
    "parent": "Teleskop1",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.6905,
+     0.7071,
      0.0,
-     -0.7234
+     -0.7071
     ],
     "rest": 0,
     "min": -65.0,
     "max": 0,
     "unit": "deg",
-    "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+    "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
     "drive": [
      {
       "move": "Turn",
       "amount": -65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landebein2": {
    "pivot": [
-    -0.38,
-    -0.12,
-    -0.3
+    -0.368,
+    -0.115,
+    -0.432
    ],
    "parent": "Rumpf",
    "motion": {
     "kind": "turn",
     "axis": [
-     -0.6905,
+     -0.7071,
      0.0,
-     0.7234
+     0.7071
     ],
     "rest": 0,
     "min": 0,
     "max": 65.0,
     "unit": "deg",
-    "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+    "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
     "drive": [
      {
       "move": "Turn",
       "amount": 65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Teleskop2": {
    "pivot": [
-    -0.8285,
-    -0.12,
-    -0.7281
+    -0.7923,
+    -0.115,
+    -0.8563
    ],
    "parent": "Landebein2",
    "motion": {
     "kind": "slide",
     "axis": [
-     -0.7234,
+     -0.7071,
      0.0,
-     -0.6905
+     -0.7071
     ],
     "rest": 0,
     "min": 0,
-    "max": 0.5,
+    "max": 0.525,
     "unit": "m",
-    "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+    "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.5,
-      "signal": "docked"
+      "amount": 0.525,
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landefuss2": {
    "pivot": [
-    -0.8285,
-    -0.12,
-    -0.7281
+    -0.7923,
+    -0.115,
+    -0.8563
    ],
    "parent": "Teleskop2",
    "motion": {
     "kind": "turn",
     "axis": [
-     -0.6905,
+     -0.7071,
      0.0,
-     0.7234
+     0.7071
     ],
     "rest": 0,
     "min": -65.0,
     "max": 0,
     "unit": "deg",
-    "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+    "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
     "drive": [
      {
       "move": "Turn",
       "amount": -65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landebein3": {
    "pivot": [
-    0.38,
-    -0.12,
-    -0.3
+    0.368,
+    -0.115,
+    -0.432
    ],
    "parent": "Rumpf",
    "motion": {
     "kind": "turn",
     "axis": [
-     -0.6905,
+     -0.7071,
      0.0,
-     -0.7234
+     -0.7071
     ],
     "rest": 0,
     "min": 0,
     "max": 65.0,
     "unit": "deg",
-    "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+    "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
     "drive": [
      {
       "move": "Turn",
       "amount": 65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Teleskop3": {
    "pivot": [
-    0.8285,
-    -0.12,
-    -0.7281
+    0.7923,
+    -0.115,
+    -0.8563
    ],
    "parent": "Landebein3",
    "motion": {
     "kind": "slide",
     "axis": [
-     0.7234,
+     0.7071,
      0.0,
-     -0.6905
+     -0.7071
     ],
     "rest": 0,
     "min": 0,
-    "max": 0.5,
+    "max": 0.525,
     "unit": "m",
-    "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+    "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.5,
-      "signal": "docked"
+      "amount": 0.525,
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
   },
   "Landefuss3": {
    "pivot": [
-    0.8285,
-    -0.12,
-    -0.7281
+    0.7923,
+    -0.115,
+    -0.8563
    ],
    "parent": "Teleskop3",
    "motion": {
     "kind": "turn",
     "axis": [
-     -0.6905,
+     -0.7071,
      0.0,
-     -0.7234
+     -0.7071
     ],
     "rest": 0,
     "min": -65.0,
     "max": 0,
     "unit": "deg",
-    "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+    "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
     "drive": [
      {
       "move": "Turn",
       "amount": -65.0,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 3
      }
     ]
    }
@@ -647,25 +671,62 @@
      0.0
     ],
     "rest": 0,
-    "min": -10,
-    "max": 14,
+    "min": -7,
+    "max": 17.0,
     "unit": "deg",
-    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
     "drive": [
      {
       "move": "Turn",
-      "amount": 12,
-      "signal": "loaded"
+      "amount": 16.0,
+      "signal": "loaded",
+      "ease": 3
      },
      {
       "move": "Turn",
-      "amount": -8,
+      "amount": -5,
       "signal": "working"
      },
      {
+      "move": "Turn",
+      "amount": 5,
+      "signal": "docked"
+     },
+     {
       "move": "Sway",
-      "amount": 1.5,
-      "signal": "flying"
+      "amount": 0.6,
+      "signal": "flying",
+      "rate": 0.6,
+      "phase": 0.0
+     }
+    ]
+   }
+  },
+  "Greifkralle0": {
+   "pivot": [
+    0.0,
+    -0.3873,
+    0.573
+   ],
+   "parent": "Greifer0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30.0,
+      "signal": "loaded",
+      "ease": 2.2
      }
     ]
    }
@@ -685,25 +746,62 @@
      -1.0
     ],
     "rest": 0,
-    "min": -10,
-    "max": 14,
+    "min": -7,
+    "max": 17.0,
     "unit": "deg",
-    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
     "drive": [
      {
       "move": "Turn",
-      "amount": 12,
-      "signal": "loaded"
+      "amount": 16.0,
+      "signal": "loaded",
+      "ease": 3
      },
      {
       "move": "Turn",
-      "amount": -8,
+      "amount": -5,
       "signal": "working"
      },
      {
+      "move": "Turn",
+      "amount": 5,
+      "signal": "docked"
+     },
+     {
       "move": "Sway",
-      "amount": 1.5,
-      "signal": "flying"
+      "amount": 0.6,
+      "signal": "flying",
+      "rate": 0.6,
+      "phase": 0.25
+     }
+    ]
+   }
+  },
+  "Greifkralle1": {
+   "pivot": [
+    0.573,
+    -0.3873,
+    0.0
+   ],
+   "parent": "Greifer1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30.0,
+      "signal": "loaded",
+      "ease": 2.2
      }
     ]
    }
@@ -723,25 +821,62 @@
      0.0
     ],
     "rest": 0,
-    "min": -10,
-    "max": 14,
+    "min": -7,
+    "max": 17.0,
     "unit": "deg",
-    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
     "drive": [
      {
       "move": "Turn",
-      "amount": 12,
-      "signal": "loaded"
+      "amount": 16.0,
+      "signal": "loaded",
+      "ease": 3
      },
      {
       "move": "Turn",
-      "amount": -8,
+      "amount": -5,
       "signal": "working"
      },
      {
+      "move": "Turn",
+      "amount": 5,
+      "signal": "docked"
+     },
+     {
       "move": "Sway",
-      "amount": 1.5,
-      "signal": "flying"
+      "amount": 0.6,
+      "signal": "flying",
+      "rate": 0.6,
+      "phase": 0.5
+     }
+    ]
+   }
+  },
+  "Greifkralle2": {
+   "pivot": [
+    0.0,
+    -0.3873,
+    -0.573
+   ],
+   "parent": "Greifer2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30.0,
+      "signal": "loaded",
+      "ease": 2.2
      }
     ]
    }
@@ -761,25 +896,62 @@
      1.0
     ],
     "rest": 0,
-    "min": -10,
-    "max": 14,
+    "min": -7,
+    "max": 17.0,
     "unit": "deg",
-    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+    "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
     "drive": [
      {
       "move": "Turn",
-      "amount": 12,
-      "signal": "loaded"
+      "amount": 16.0,
+      "signal": "loaded",
+      "ease": 3
      },
      {
       "move": "Turn",
-      "amount": -8,
+      "amount": -5,
       "signal": "working"
      },
      {
+      "move": "Turn",
+      "amount": 5,
+      "signal": "docked"
+     },
+     {
       "move": "Sway",
-      "amount": 1.5,
-      "signal": "flying"
+      "amount": 0.6,
+      "signal": "flying",
+      "rate": 0.6,
+      "phase": 0.75
+     }
+    ]
+   }
+  },
+  "Greifkralle3": {
+   "pivot": [
+    -0.573,
+    -0.3873,
+    0.0
+   ],
+   "parent": "Greifer3",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30.0,
+      "signal": "loaded",
+      "ease": 2.2
      }
     ]
    }
@@ -787,8 +959,8 @@
   "Seiltrommel": {
    "pivot": [
     0.0,
-    -0.196,
-    -0.06
+    0.3,
+    -0.062
    ],
    "parent": "Rumpf",
    "motion": {
@@ -799,20 +971,28 @@
      0.0
     ],
     "rest": 0,
-    "min": -1200,
-    "max": 400,
+    "min": -879,
+    "max": 172,
     "unit": "deg",
-    "hint": "winch drum, turns with the cable: about 1150 deg for the full reel",
+    "hint": "winch drum, turns with the cable (radius 0.06 m), - winds up",
     "drive": [
      {
       "move": "Turn",
-      "amount": -1150,
-      "signal": "loaded"
+      "amount": -879,
+      "signal": "loaded",
+      "ease": 2
      },
      {
       "move": "Turn",
-      "amount": 390,
-      "signal": "working"
+      "amount": 172,
+      "signal": "working",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -172,
+      "signal": "docked",
+      "ease": 2
      }
     ]
    }
@@ -820,7 +1000,7 @@
   "Pendel": {
    "pivot": [
     0.0,
-    -0.252,
+    0.055,
     0.0
    ],
    "parent": "Rumpf",
@@ -832,20 +1012,44 @@
      0.0
     ],
     "rest": 0,
-    "min": -6,
-    "max": 6,
+    "min": -5,
+    "max": 5,
     "unit": "deg",
-    "hint": "swivel of cable and hook, swings in flight (a second Sway about z looks livelier)",
+    "hint": "cable and hook swing from the fairlead in the ceiling of the shaft; nearly still when the hook is up",
     "drive": [
      {
       "move": "Sway",
       "amount": 4,
-      "signal": "flying"
+      "signal": "flying",
+      "rate": 0.35
      },
      {
       "move": "Sway",
       "amount": -3,
-      "signal": "speed"
+      "signal": "loaded",
+      "rate": 0.35
+     },
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "flying",
+      "rate": 0.27,
+      "axis": [
+       0,
+       0,
+       1
+      ]
+     },
+     {
+      "move": "Sway",
+      "amount": -2,
+      "signal": "loaded",
+      "rate": 0.27,
+      "axis": [
+       0,
+       0,
+       1
+      ]
      }
     ]
    }
@@ -853,7 +1057,7 @@
   "Seil": {
    "pivot": [
     0.0,
-    -0.252,
+    0.055,
     0.0
    ],
    "parent": "Pendel",
@@ -865,20 +1069,28 @@
      0.0
     ],
     "rest": 1,
-    "min": 0.03,
-    "max": 1.33,
+    "min": 0.111,
+    "max": 1.174,
     "unit": "factor",
-    "hint": "cable, pivot = swivel; the move table scales evenly (Swell): scale = 1 - hook travel / 0.768",
+    "hint": "cable, pivot = fairlead: scale = 1 - way of the hook / 1.035; same ease as the hook",
     "drive": [
      {
       "move": "Swell",
-      "amount": -0.964,
-      "signal": "loaded"
+      "amount": -0.889,
+      "signal": "loaded",
+      "ease": 2
      },
      {
       "move": "Swell",
-      "amount": 0.326,
-      "signal": "working"
+      "amount": 0.174,
+      "signal": "working",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.174,
+      "signal": "docked",
+      "ease": 2
      }
     ]
    }
@@ -886,7 +1098,7 @@
   "Haken": {
    "pivot": [
     0.0,
-    -1.02,
+    -0.98,
     0.0
    ],
    "parent": "Pendel",
@@ -898,25 +1110,28 @@
      0.0
     ],
     "rest": 0,
-    "min": -0.25,
-    "max": 0.74,
+    "min": -0.18,
+    "max": 0.92,
     "unit": "m",
-    "hint": "hook, + reels it up under the belly when the claw carries cargo, - lowers it while working",
+    "hint": "hook, + reels it up into the shaft, - pays out cable while working; Docked + Work cancel, so it stays above the pad",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.74,
-      "signal": "loaded"
+      "amount": 0.92,
+      "signal": "loaded",
+      "ease": 2
      },
      {
       "move": "Slide",
-      "amount": -0.25,
-      "signal": "working"
+      "amount": -0.18,
+      "signal": "working",
+      "ease": 2
      },
      {
-      "move": "Bob",
-      "amount": 0.015,
-      "signal": "flying"
+      "move": "Slide",
+      "amount": 0.18,
+      "signal": "docked",
+      "ease": 2
      }
     ]
    }
@@ -925,7 +1140,7 @@
    "pivot": [
     0.0,
     0.055,
-    0.54
+    0.555
    ],
    "parent": "Rumpf",
    "motion": {
@@ -936,29 +1151,42 @@
      0.0
     ],
     "rest": 0,
-    "min": -35,
-    "max": 35,
+    "min": -34,
+    "max": 34,
     "unit": "deg",
-    "hint": "scanner eye, looks round (Sway, slow rate 0.15) and ahead when flying fast",
+    "hint": "yoke of the head: looks round slowly, ahead at speed, to the torch (+ = right) while working",
     "drive": [
      {
       "move": "Sway",
-      "amount": 30,
-      "signal": "always"
+      "amount": 28,
+      "signal": "always",
+      "rate": 0.12
+     },
+     {
+      "move": "Sway",
+      "amount": -20,
+      "signal": "speed",
+      "rate": 0.12
      },
      {
       "move": "Sway",
       "amount": -22,
-      "signal": "speed"
+      "signal": "working",
+      "rate": 0.12
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "working"
      }
     ]
    }
   },
-  "Blende0": {
+  "Sensorauge": {
    "pivot": [
     0.0,
     0.055,
-    0.54
+    0.555
    ],
    "parent": "Sensorkopf",
    "motion": {
@@ -969,19 +1197,66 @@
      0.0
     ],
     "rest": 0,
-    "min": -20,
-    "max": 60,
+    "min": -8,
+    "max": 58,
     "unit": "deg",
-    "hint": "upper shutter, + closes over the lens: half shut when docked, wide open when working",
+    "hint": "sensor block, + looks down: at the work, a little at the load",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "working",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "loaded"
+     },
+     {
+      "move": "Turn",
+      "amount": -4,
+      "signal": "docked",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "always",
+      "rate": 0.19
+     }
+    ]
+   }
+  },
+  "Blende0": {
+   "pivot": [
+    0.0,
+    0.055,
+    0.555
+   ],
+   "parent": "Sensorauge",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -18,
+    "max": 45,
+    "unit": "deg",
+    "hint": "upper eyelid, + closes: slit when docked, wide open while working",
     "drive": [
      {
       "move": "Turn",
       "amount": 45,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 5
      },
      {
       "move": "Turn",
-      "amount": -18,
+      "amount": -16,
       "signal": "working"
      }
     ]
@@ -991,9 +1266,9 @@
    "pivot": [
     0.0,
     0.055,
-    0.54
+    0.555
    ],
-   "parent": "Sensorkopf",
+   "parent": "Sensorauge",
    "motion": {
     "kind": "turn",
     "axis": [
@@ -1002,19 +1277,20 @@
      0.0
     ],
     "rest": 0,
-    "min": -60,
-    "max": 20,
+    "min": -45,
+    "max": 18,
     "unit": "deg",
-    "hint": "lower shutter, mirror image of Blende0",
+    "hint": "lower eyelid, mirror image of Blende0",
     "drive": [
      {
       "move": "Turn",
       "amount": -45,
-      "signal": "docked"
+      "signal": "docked",
+      "ease": 5
      },
      {
       "move": "Turn",
-      "amount": 18,
+      "amount": 16,
       "signal": "working"
      }
     ]
@@ -1022,9 +1298,9 @@
   },
   "Werkarm": {
    "pivot": [
-    0.165,
-    -0.112,
-    0.4
+    0.205,
+    -0.05,
+    0.415
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1036,55 +1312,113 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 55,
+    "max": 30.0,
     "unit": "deg",
-    "hint": "welding arm, + swings it down and forward for the build drones",
+    "hint": "handle of the welding arm, + tips it down",
     "drive": [
      {
       "move": "Turn",
-      "amount": 50,
-      "signal": "working"
+      "amount": 30.0,
+      "signal": "working",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Werkunterarm": {
+   "pivot": [
+    0.205,
+    -0.0239,
+    0.7139
+   ],
+   "parent": "Werkarm",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -128.0,
+    "max": 0,
+    "unit": "deg",
+    "hint": "forearm with the torch, - swings it out of the handle, forwards and down",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -128.0,
+      "signal": "working",
+      "ease": 2.5
      }
     ]
    }
   },
   "Schweissflamme": {
    "pivot": [
-    0.165,
-    -0.12,
-    0.65
+    0.205,
+    -0.11,
+    0.5006
    ],
-   "parent": "Werkarm",
+   "parent": "Werkunterarm",
    "motion": {
     "kind": "slide",
     "axis": [
      0.0,
-     0.0,
-     1.0
+     -0.3746,
+     -0.9272
     ],
     "rest": 0,
-    "min": 0,
-    "max": 0.03,
+    "min": -0.06,
+    "max": 0.06,
     "unit": "m",
-    "hint": "glowing torch flame (child of the arm): hidden in the nozzle at rest, out and larger when welding",
+    "hint": "torch flame (frame of the folded forearm): in the nozzle at rest, in front of its mouth while welding, flickers; Docked keeps it in for the courier on its pad",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.024,
-      "signal": "working"
+      "amount": 0.06,
+      "signal": "working",
+      "ease": 3
+     },
+     {
+      "move": "Slide",
+      "amount": -0.06,
+      "signal": "docked",
+      "ease": 3
      },
      {
       "move": "Swell",
-      "amount": 0.6,
-      "signal": "working"
+      "amount": 0.5,
+      "signal": "working",
+      "ease": 3
+     },
+     {
+      "move": "Swell",
+      "amount": -0.5,
+      "signal": "docked",
+      "ease": 3
+     },
+     {
+      "move": "Pulse",
+      "amount": 0.22,
+      "signal": "working",
+      "ease": 3,
+      "rate": 9
+     },
+     {
+      "move": "Pulse",
+      "amount": 0.14,
+      "signal": "working",
+      "ease": 3,
+      "rate": 14.3
      }
     ]
    }
   },
   "Kuehlklappe_L": {
    "pivot": [
-    -0.352,
-    0.05,
+    -0.257,
+    0.045,
     0.15
    ],
    "parent": "Rumpf",
@@ -1097,27 +1431,38 @@
     ],
     "rest": 0,
     "min": 0,
-    "max": 30,
+    "max": 40,
     "unit": "deg",
-    "hint": "mirror image of Kuehlklappe_R",
+    "hint": "cooling flap, opens its rear edge outwards under load, work and speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": 24,
-      "signal": "speed"
+      "amount": 16,
+      "signal": "loaded"
      },
      {
       "move": "Turn",
-      "amount": 18,
+      "amount": 14,
       "signal": "working"
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "speed"
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "speed",
+      "rate": 3
      }
     ]
    }
   },
   "Kuehlklappe_R": {
    "pivot": [
-    0.352,
-    0.05,
+    0.257,
+    0.045,
     0.15
    ],
    "parent": "Rumpf",
@@ -1129,20 +1474,31 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -40,
     "max": 0,
     "unit": "deg",
-    "hint": "cooling flap, - opens its rear edge outwards with speed and work",
+    "hint": "cooling flap, opens its rear edge outwards under load, work and speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": -24,
-      "signal": "speed"
+      "amount": -16,
+      "signal": "loaded"
      },
      {
       "move": "Turn",
-      "amount": -18,
+      "amount": -14,
       "signal": "working"
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "speed"
+     },
+     {
+      "move": "Sway",
+      "amount": -1.5,
+      "signal": "speed",
+      "rate": 3
      }
     ]
    }
@@ -1150,8 +1506,8 @@
   "Rundumlicht": {
    "pivot": [
     0.0,
-    0.292,
-    -0.3
+    0.264,
+    -0.28
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1165,17 +1521,22 @@
     "min": 0,
     "max": 540,
     "unit": "deg/s",
-    "hint": "rotating beacon, two amber lenses: flashes while flying and docking",
+    "hint": "rotating beacon with two lenses: in flight and on the pad",
     "drive": [
      {
       "move": "Spin",
-      "amount": 360,
+      "amount": 270,
       "signal": "flying"
      },
      {
       "move": "Spin",
-      "amount": 360,
+      "amount": 270,
       "signal": "docked"
+     },
+     {
+      "move": "Spin",
+      "amount": 180,
+      "signal": "loaded"
      }
     ]
    }
@@ -1183,16 +1544,16 @@
   "Statusleuchte": {
    "pivot": [
     0.0,
-    0.262,
-    0.07
+    0.276,
+    0.4
    ],
    "parent": "Rumpf"
   },
   "Antenne0": {
    "pivot": [
-    -0.15,
-    0.228,
-    -0.4
+    -0.045,
+    0.192,
+    -0.455
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1204,19 +1565,58 @@
     ],
     "rest": 0,
     "min": -18,
-    "max": 18,
+    "max": 8,
     "unit": "deg",
-    "hint": "whip aerial, - bends it back with speed, trembles a little",
+    "hint": "whip aerial, - bends it back with speed",
     "drive": [
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": -13,
       "signal": "speed"
      },
      {
       "move": "Sway",
       "amount": 3,
-      "signal": "flying"
+      "signal": "flying",
+      "rate": 1.7
+     }
+    ]
+   }
+  },
+  "Luefter0": {
+   "pivot": [
+    0.0,
+    0.03,
+    -0.544
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1500,
+    "unit": "deg/s",
+    "hint": "fan of the power cells, faster under load and work",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 240,
+      "signal": "always"
+     },
+     {
+      "move": "Spin",
+      "amount": 540,
+      "signal": "loaded"
+     },
+     {
+      "move": "Spin",
+      "amount": 540,
+      "signal": "working"
      }
     ]
    }
@@ -1231,90 +1631,98 @@
    ],
    "parent": "Rumpf"
   },
+  "Traktorpunkt": {
+   "point": [
+    0,
+    -0.23,
+    0
+   ],
+   "parent": "Rumpf"
+  },
   "Hakenpunkt": {
    "point": [
     0.0,
-    -1.16,
+    -1.158,
     0.0
    ],
    "parent": "Haken"
   },
   "Strahlpunkt": {
    "point": [
-    0.0,
+    -0.03,
     0.055,
-    0.64
+    0.647
    ],
-   "parent": "Sensorkopf"
+   "parent": "Sensorauge"
   },
   "Schweisspunkt": {
    "point": [
-    0.165,
-    -0.12,
-    0.68
+    0.205,
+    -0.128,
+    0.4561
    ],
    "parent": "Schweissflamme"
   },
   "Leuchtfeuerpunkt": {
    "point": [
     0.0,
-    0.327,
-    -0.3
+    0.299,
+    -0.28
    ],
    "parent": "Rundumlicht"
   },
   "Fusspunkt0": {
    "point": [
-    -0.8285,
-    -0.186,
-    0.7281
+    -0.7923,
+    -0.1805,
+    0.8563
    ],
    "parent": "Landefuss0"
   },
   "Fusspunkt1": {
    "point": [
-    0.8285,
-    -0.186,
-    0.7281
+    0.7923,
+    -0.1805,
+    0.8563
    ],
    "parent": "Landefuss1"
   },
   "Fusspunkt2": {
    "point": [
-    -0.8285,
-    -0.186,
-    -0.7281
+    -0.7923,
+    -0.1805,
+    -0.8563
    ],
    "parent": "Landefuss2"
   },
   "Fusspunkt3": {
    "point": [
-    0.8285,
-    -0.186,
-    -0.7281
+    0.7923,
+    -0.1805,
+    -0.8563
    ],
    "parent": "Landefuss3"
   }
  },
  "size": [
-  2.372,
-  1.766,
-  2.136
+  2.279,
+  1.688,
+  2.079
  ],
  "lo": [
-  -1.186,
-  -1.222,
-  -1.068
+  -1.14,
+  -1.182,
+  -1.04
  ],
  "hi": [
-  1.186,
-  0.544,
-  1.068
+  1.14,
+  0.506,
+  1.04
  ],
  "triangles": [
-  22040,
-  11878,
-  3275
+  27142,
+  9448,
+  2097
  ],
  "moving": [
   {
@@ -1335,7 +1743,7 @@
    "min": 0,
    "max": 1800,
    "unit": "deg/s",
-   "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+   "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
    "drive": [
     {
      "move": "Spin",
@@ -1369,20 +1777,23 @@
     0.0
    ],
    "rest": 0,
-   "min": -12,
-   "max": 22,
+   "min": -8,
+   "max": 26,
    "unit": "deg",
-   "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+   "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": 20,
-     "signal": "speed"
+     "amount": 22.0,
+     "signal": "speed",
+     "ease": 2.5
     },
     {
      "move": "Sway",
-     "amount": 2,
-     "signal": "flying"
+     "amount": 1.5,
+     "signal": "flying",
+     "rate": 0.4,
+     "phase": 0.0
     }
    ]
   },
@@ -1404,7 +1815,7 @@
    "min": -1800,
    "max": 0,
    "unit": "deg/s",
-   "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+   "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
    "drive": [
     {
      "move": "Spin",
@@ -1438,20 +1849,23 @@
     0.0
    ],
    "rest": 0,
-   "min": -12,
-   "max": 22,
+   "min": -8,
+   "max": 26,
    "unit": "deg",
-   "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+   "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": 20,
-     "signal": "speed"
+     "amount": 22.0,
+     "signal": "speed",
+     "ease": 2.5
     },
     {
      "move": "Sway",
-     "amount": 2,
-     "signal": "flying"
+     "amount": 1.5,
+     "signal": "flying",
+     "rate": 0.4,
+     "phase": 0.27
     }
    ]
   },
@@ -1473,7 +1887,7 @@
    "min": 0,
    "max": 1800,
    "unit": "deg/s",
-   "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+   "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
    "drive": [
     {
      "move": "Spin",
@@ -1507,20 +1921,23 @@
     0.0
    ],
    "rest": 0,
-   "min": -12,
-   "max": 22,
+   "min": -8,
+   "max": 26,
    "unit": "deg",
-   "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+   "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": 20,
-     "signal": "speed"
+     "amount": 22.0,
+     "signal": "speed",
+     "ease": 2.5
     },
     {
      "move": "Sway",
-     "amount": 2,
-     "signal": "flying"
+     "amount": 1.5,
+     "signal": "flying",
+     "rate": 0.4,
+     "phase": 0.54
     }
    ]
   },
@@ -1542,7 +1959,7 @@
    "min": -1800,
    "max": 0,
    "unit": "deg/s",
-   "hint": "rotor, the code spins it about local y (fleet 1440 deg/s, couriers 900 / 1800); blades pitched for +y on even, -y on odd rotors (row 'Rotor*' with mirror)",
+   "hint": "rotor, blades pitched for +y on even and -y on odd rotors",
    "drive": [
     {
      "move": "Spin",
@@ -1576,20 +1993,23 @@
     0.0
    ],
    "rest": 0,
-   "min": -12,
-   "max": 22,
+   "min": -8,
+   "max": 26,
    "unit": "deg",
-   "hint": "duct on its gimbal, + tips the front edge down: forward with speed, back a little when braking",
+   "hint": "nacelle in its tilt bearing, + tips the front edge down: forward with speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": 20,
-     "signal": "speed"
+     "amount": 22.0,
+     "signal": "speed",
+     "ease": 2.5
     },
     {
      "move": "Sway",
-     "amount": 2,
-     "signal": "flying"
+     "amount": 1.5,
+     "signal": "flying",
+     "rate": 0.4,
+     "phase": 0.81
     }
    ]
   },
@@ -1597,26 +2017,27 @@
    "name": "Landebein0",
    "parent": "Rumpf",
    "pivot": [
-    -0.38,
-    -0.12,
-    0.3
+    -0.368,
+    -0.115,
+    0.432
    ],
    "kind": "turn",
    "axis": [
-    0.6905,
+    0.7071,
     0.0,
-    0.7234
+    0.7071
    ],
    "rest": 0,
    "min": 0,
    "max": 65.0,
    "unit": "deg",
-   "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+   "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
    "drive": [
     {
      "move": "Turn",
      "amount": 65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1624,26 +2045,27 @@
    "name": "Teleskop0",
    "parent": "Landebein0",
    "pivot": [
-    -0.8285,
-    -0.12,
-    0.7281
+    -0.7923,
+    -0.115,
+    0.8563
    ],
    "kind": "slide",
    "axis": [
-    -0.7234,
+    -0.7071,
     0.0,
-    0.6905
+    0.7071
    ],
    "rest": 0,
    "min": 0,
-   "max": 0.5,
+   "max": 0.525,
    "unit": "m",
-   "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+   "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.5,
-     "signal": "docked"
+     "amount": 0.525,
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1651,26 +2073,27 @@
    "name": "Landefuss0",
    "parent": "Teleskop0",
    "pivot": [
-    -0.8285,
-    -0.12,
-    0.7281
+    -0.7923,
+    -0.115,
+    0.8563
    ],
    "kind": "turn",
    "axis": [
-    0.6905,
+    0.7071,
     0.0,
-    0.7234
+    0.7071
    ],
    "rest": 0,
    "min": -65.0,
    "max": 0,
    "unit": "deg",
-   "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+   "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
    "drive": [
     {
      "move": "Turn",
      "amount": -65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1678,26 +2101,27 @@
    "name": "Landebein1",
    "parent": "Rumpf",
    "pivot": [
-    0.38,
-    -0.12,
-    0.3
+    0.368,
+    -0.115,
+    0.432
    ],
    "kind": "turn",
    "axis": [
-    0.6905,
+    0.7071,
     0.0,
-    -0.7234
+    -0.7071
    ],
    "rest": 0,
    "min": 0,
    "max": 65.0,
    "unit": "deg",
-   "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+   "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
    "drive": [
     {
      "move": "Turn",
      "amount": 65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1705,26 +2129,27 @@
    "name": "Teleskop1",
    "parent": "Landebein1",
    "pivot": [
-    0.8285,
-    -0.12,
-    0.7281
+    0.7923,
+    -0.115,
+    0.8563
    ],
    "kind": "slide",
    "axis": [
-    0.7234,
+    0.7071,
     0.0,
-    0.6905
+    0.7071
    ],
    "rest": 0,
    "min": 0,
-   "max": 0.5,
+   "max": 0.525,
    "unit": "m",
-   "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+   "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.5,
-     "signal": "docked"
+     "amount": 0.525,
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1732,26 +2157,27 @@
    "name": "Landefuss1",
    "parent": "Teleskop1",
    "pivot": [
-    0.8285,
-    -0.12,
-    0.7281
+    0.7923,
+    -0.115,
+    0.8563
    ],
    "kind": "turn",
    "axis": [
-    0.6905,
+    0.7071,
     0.0,
-    -0.7234
+    -0.7071
    ],
    "rest": 0,
    "min": -65.0,
    "max": 0,
    "unit": "deg",
-   "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+   "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
    "drive": [
     {
      "move": "Turn",
      "amount": -65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1759,26 +2185,27 @@
    "name": "Landebein2",
    "parent": "Rumpf",
    "pivot": [
-    -0.38,
-    -0.12,
-    -0.3
+    -0.368,
+    -0.115,
+    -0.432
    ],
    "kind": "turn",
    "axis": [
-    -0.6905,
+    -0.7071,
     0.0,
-    0.7234
+    0.7071
    ],
    "rest": 0,
    "min": 0,
    "max": 65.0,
    "unit": "deg",
-   "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+   "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
    "drive": [
     {
      "move": "Turn",
      "amount": 65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1786,26 +2213,27 @@
    "name": "Teleskop2",
    "parent": "Landebein2",
    "pivot": [
-    -0.8285,
-    -0.12,
-    -0.7281
+    -0.7923,
+    -0.115,
+    -0.8563
    ],
    "kind": "slide",
    "axis": [
-    -0.7234,
+    -0.7071,
     0.0,
-    -0.6905
+    -0.7071
    ],
    "rest": 0,
    "min": 0,
-   "max": 0.5,
+   "max": 0.525,
    "unit": "m",
-   "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+   "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.5,
-     "signal": "docked"
+     "amount": 0.525,
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1813,26 +2241,27 @@
    "name": "Landefuss2",
    "parent": "Teleskop2",
    "pivot": [
-    -0.8285,
-    -0.12,
-    -0.7281
+    -0.7923,
+    -0.115,
+    -0.8563
    ],
    "kind": "turn",
    "axis": [
-    -0.6905,
+    -0.7071,
     0.0,
-    0.7234
+    0.7071
    ],
    "rest": 0,
    "min": -65.0,
    "max": 0,
    "unit": "deg",
-   "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+   "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
    "drive": [
     {
      "move": "Turn",
      "amount": -65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1840,26 +2269,27 @@
    "name": "Landebein3",
    "parent": "Rumpf",
    "pivot": [
-    0.38,
-    -0.12,
-    -0.3
+    0.368,
+    -0.115,
+    -0.432
    ],
    "kind": "turn",
    "axis": [
-    -0.6905,
+    -0.7071,
     0.0,
-    -0.7234
+    -0.7071
    ],
    "rest": 0,
    "min": 0,
    "max": 65.0,
    "unit": "deg",
-   "hint": "landing leg, 0 = folded under the arm, +65 = down with 25 deg splay; every leg has its own axis (d x -y)",
+   "hint": "landing leg, 0 = folded below the duct, + swings it down; every leg has its own axis (d x -y)",
    "drive": [
     {
      "move": "Turn",
      "amount": 65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1867,26 +2297,27 @@
    "name": "Teleskop3",
    "parent": "Landebein3",
    "pivot": [
-    0.8285,
-    -0.12,
-    -0.7281
+    0.7923,
+    -0.115,
+    -0.8563
    ],
    "kind": "slide",
    "axis": [
-    0.7234,
+    0.7071,
     0.0,
-    -0.6905
+    -0.7071
    ],
    "rest": 0,
    "min": 0,
-   "max": 0.5,
+   "max": 0.525,
    "unit": "m",
-   "hint": "inner leg, slides out along the folded leg (its parent frame) by 0.5 m: the feet reach y -1.20 when docked",
+   "hint": "inner leg, runs out along the folded leg (frame of its parent): soles at y -1.200 when docked",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.5,
-     "signal": "docked"
+     "amount": 0.525,
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1894,26 +2325,27 @@
    "name": "Landefuss3",
    "parent": "Teleskop3",
    "pivot": [
-    0.8285,
-    -0.12,
-    -0.7281
+    0.7923,
+    -0.115,
+    -0.8563
    ],
    "kind": "turn",
    "axis": [
-    -0.6905,
+    -0.7071,
     0.0,
-    -0.7234
+    -0.7071
    ],
    "rest": 0,
    "min": -65.0,
    "max": 0,
    "unit": "deg",
-   "hint": "foot pad, turns back by the leg angle so it stays level (same ease as the leg)",
+   "hint": "foot, turns back by the angle of the leg so it stays level (same ease as the leg)",
    "drive": [
     {
      "move": "Turn",
      "amount": -65.0,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 3
     }
    ]
   },
@@ -1932,25 +2364,61 @@
     0.0
    ],
    "rest": 0,
-   "min": -10,
-   "max": 14,
+   "min": -7,
+   "max": 17.0,
    "unit": "deg",
-   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
    "drive": [
     {
      "move": "Turn",
-     "amount": 12,
-     "signal": "loaded"
+     "amount": 16.0,
+     "signal": "loaded",
+     "ease": 3
     },
     {
      "move": "Turn",
-     "amount": -8,
+     "amount": -5,
      "signal": "working"
     },
     {
+     "move": "Turn",
+     "amount": 5,
+     "signal": "docked"
+    },
+    {
      "move": "Sway",
-     "amount": 1.5,
-     "signal": "flying"
+     "amount": 0.6,
+     "signal": "flying",
+     "rate": 0.6,
+     "phase": 0.0
+    }
+   ]
+  },
+  {
+   "name": "Greifkralle0",
+   "parent": "Greifer0",
+   "pivot": [
+    0.0,
+    -0.3873,
+    0.573
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30.0,
+     "signal": "loaded",
+     "ease": 2.2
     }
    ]
   },
@@ -1969,25 +2437,61 @@
     -1.0
    ],
    "rest": 0,
-   "min": -10,
-   "max": 14,
+   "min": -7,
+   "max": 17.0,
    "unit": "deg",
-   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
    "drive": [
     {
      "move": "Turn",
-     "amount": 12,
-     "signal": "loaded"
+     "amount": 16.0,
+     "signal": "loaded",
+     "ease": 3
     },
     {
      "move": "Turn",
-     "amount": -8,
+     "amount": -5,
      "signal": "working"
     },
     {
+     "move": "Turn",
+     "amount": 5,
+     "signal": "docked"
+    },
+    {
      "move": "Sway",
-     "amount": 1.5,
-     "signal": "flying"
+     "amount": 0.6,
+     "signal": "flying",
+     "rate": 0.6,
+     "phase": 0.25
+    }
+   ]
+  },
+  {
+   "name": "Greifkralle1",
+   "parent": "Greifer1",
+   "pivot": [
+    0.573,
+    -0.3873,
+    0.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30.0,
+     "signal": "loaded",
+     "ease": 2.2
     }
    ]
   },
@@ -2006,25 +2510,61 @@
     0.0
    ],
    "rest": 0,
-   "min": -10,
-   "max": 14,
+   "min": -7,
+   "max": 17.0,
    "unit": "deg",
-   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
    "drive": [
     {
      "move": "Turn",
-     "amount": 12,
-     "signal": "loaded"
+     "amount": 16.0,
+     "signal": "loaded",
+     "ease": 3
     },
     {
      "move": "Turn",
-     "amount": -8,
+     "amount": -5,
      "signal": "working"
     },
     {
+     "move": "Turn",
+     "amount": 5,
+     "signal": "docked"
+    },
+    {
      "move": "Sway",
-     "amount": 1.5,
-     "signal": "flying"
+     "amount": 0.6,
+     "signal": "flying",
+     "rate": 0.6,
+     "phase": 0.5
+    }
+   ]
+  },
+  {
+   "name": "Greifkralle2",
+   "parent": "Greifer2",
+   "pivot": [
+    0.0,
+    -0.3873,
+    -0.573
+   ],
+   "kind": "turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30.0,
+     "signal": "loaded",
+     "ease": 2.2
     }
    ]
   },
@@ -2043,25 +2583,61 @@
     1.0
    ],
    "rest": 0,
-   "min": -10,
-   "max": 14,
+   "min": -7,
+   "max": 17.0,
    "unit": "deg",
-   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes round the courier's cargo box (0.8 x 0.5 x 0.8 m at y -0.55); every finger has its own axis (y x outward)",
+   "hint": "claw finger (0 front, 1 right, 2 rear, 3 left), + closes; at full way it stands round the cargo box (0.8 x 0.5 x 0.8 m at y -0.55). Docked takes back what Work opens; the tremble stays below the 12 mm between pad and box",
    "drive": [
     {
      "move": "Turn",
-     "amount": 12,
-     "signal": "loaded"
+     "amount": 16.0,
+     "signal": "loaded",
+     "ease": 3
     },
     {
      "move": "Turn",
-     "amount": -8,
+     "amount": -5,
      "signal": "working"
     },
     {
+     "move": "Turn",
+     "amount": 5,
+     "signal": "docked"
+    },
+    {
      "move": "Sway",
-     "amount": 1.5,
-     "signal": "flying"
+     "amount": 0.6,
+     "signal": "flying",
+     "rate": 0.6,
+     "phase": 0.75
+    }
+   ]
+  },
+  {
+   "name": "Greifkralle3",
+   "parent": "Greifer3",
+   "pivot": [
+    -0.573,
+    -0.3873,
+    0.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "outer joint of the finger, + hooks the tip below the load, a little later than the finger",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30.0,
+     "signal": "loaded",
+     "ease": 2.2
     }
    ]
   },
@@ -2070,8 +2646,8 @@
    "parent": "Rumpf",
    "pivot": [
     0.0,
-    -0.196,
-    -0.06
+    0.3,
+    -0.062
    ],
    "kind": "turn",
    "axis": [
@@ -2080,20 +2656,28 @@
     0.0
    ],
    "rest": 0,
-   "min": -1200,
-   "max": 400,
+   "min": -879,
+   "max": 172,
    "unit": "deg",
-   "hint": "winch drum, turns with the cable: about 1150 deg for the full reel",
+   "hint": "winch drum, turns with the cable (radius 0.06 m), - winds up",
    "drive": [
     {
      "move": "Turn",
-     "amount": -1150,
-     "signal": "loaded"
+     "amount": -879,
+     "signal": "loaded",
+     "ease": 2
     },
     {
      "move": "Turn",
-     "amount": 390,
-     "signal": "working"
+     "amount": 172,
+     "signal": "working",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -172,
+     "signal": "docked",
+     "ease": 2
     }
    ]
   },
@@ -2102,7 +2686,7 @@
    "parent": "Rumpf",
    "pivot": [
     0.0,
-    -0.252,
+    0.055,
     0.0
    ],
    "kind": "turn",
@@ -2112,20 +2696,44 @@
     0.0
    ],
    "rest": 0,
-   "min": -6,
-   "max": 6,
+   "min": -5,
+   "max": 5,
    "unit": "deg",
-   "hint": "swivel of cable and hook, swings in flight (a second Sway about z looks livelier)",
+   "hint": "cable and hook swing from the fairlead in the ceiling of the shaft; nearly still when the hook is up",
    "drive": [
     {
      "move": "Sway",
      "amount": 4,
-     "signal": "flying"
+     "signal": "flying",
+     "rate": 0.35
     },
     {
      "move": "Sway",
      "amount": -3,
-     "signal": "speed"
+     "signal": "loaded",
+     "rate": 0.35
+    },
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "flying",
+     "rate": 0.27,
+     "axis": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "move": "Sway",
+     "amount": -2,
+     "signal": "loaded",
+     "rate": 0.27,
+     "axis": [
+      0,
+      0,
+      1
+     ]
     }
    ]
   },
@@ -2134,7 +2742,7 @@
    "parent": "Pendel",
    "pivot": [
     0.0,
-    -0.252,
+    0.055,
     0.0
    ],
    "kind": "scale",
@@ -2144,20 +2752,28 @@
     0.0
    ],
    "rest": 1,
-   "min": 0.03,
-   "max": 1.33,
+   "min": 0.111,
+   "max": 1.174,
    "unit": "factor",
-   "hint": "cable, pivot = swivel; the move table scales evenly (Swell): scale = 1 - hook travel / 0.768",
+   "hint": "cable, pivot = fairlead: scale = 1 - way of the hook / 1.035; same ease as the hook",
    "drive": [
     {
      "move": "Swell",
-     "amount": -0.964,
-     "signal": "loaded"
+     "amount": -0.889,
+     "signal": "loaded",
+     "ease": 2
     },
     {
      "move": "Swell",
-     "amount": 0.326,
-     "signal": "working"
+     "amount": 0.174,
+     "signal": "working",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.174,
+     "signal": "docked",
+     "ease": 2
     }
    ]
   },
@@ -2166,7 +2782,7 @@
    "parent": "Pendel",
    "pivot": [
     0.0,
-    -1.02,
+    -0.98,
     0.0
    ],
    "kind": "slide",
@@ -2176,25 +2792,28 @@
     0.0
    ],
    "rest": 0,
-   "min": -0.25,
-   "max": 0.74,
+   "min": -0.18,
+   "max": 0.92,
    "unit": "m",
-   "hint": "hook, + reels it up under the belly when the claw carries cargo, - lowers it while working",
+   "hint": "hook, + reels it up into the shaft, - pays out cable while working; Docked + Work cancel, so it stays above the pad",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.74,
-     "signal": "loaded"
+     "amount": 0.92,
+     "signal": "loaded",
+     "ease": 2
     },
     {
      "move": "Slide",
-     "amount": -0.25,
-     "signal": "working"
+     "amount": -0.18,
+     "signal": "working",
+     "ease": 2
     },
     {
-     "move": "Bob",
-     "amount": 0.015,
-     "signal": "flying"
+     "move": "Slide",
+     "amount": 0.18,
+     "signal": "docked",
+     "ease": 2
     }
    ]
   },
@@ -2204,7 +2823,7 @@
    "pivot": [
     0.0,
     0.055,
-    0.54
+    0.555
    ],
    "kind": "turn",
    "axis": [
@@ -2213,30 +2832,88 @@
     0.0
    ],
    "rest": 0,
-   "min": -35,
-   "max": 35,
+   "min": -34,
+   "max": 34,
    "unit": "deg",
-   "hint": "scanner eye, looks round (Sway, slow rate 0.15) and ahead when flying fast",
+   "hint": "yoke of the head: looks round slowly, ahead at speed, to the torch (+ = right) while working",
    "drive": [
     {
      "move": "Sway",
-     "amount": 30,
-     "signal": "always"
+     "amount": 28,
+     "signal": "always",
+     "rate": 0.12
+    },
+    {
+     "move": "Sway",
+     "amount": -20,
+     "signal": "speed",
+     "rate": 0.12
     },
     {
      "move": "Sway",
      "amount": -22,
-     "signal": "speed"
+     "signal": "working",
+     "rate": 0.12
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "working"
+    }
+   ]
+  },
+  {
+   "name": "Sensorauge",
+   "parent": "Sensorkopf",
+   "pivot": [
+    0.0,
+    0.055,
+    0.555
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 58,
+   "unit": "deg",
+   "hint": "sensor block, + looks down: at the work, a little at the load",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "working",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "loaded"
+    },
+    {
+     "move": "Turn",
+     "amount": -4,
+     "signal": "docked",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "always",
+     "rate": 0.19
     }
    ]
   },
   {
    "name": "Blende0",
-   "parent": "Sensorkopf",
+   "parent": "Sensorauge",
    "pivot": [
     0.0,
     0.055,
-    0.54
+    0.555
    ],
    "kind": "turn",
    "axis": [
@@ -2245,30 +2922,31 @@
     0.0
    ],
    "rest": 0,
-   "min": -20,
-   "max": 60,
+   "min": -18,
+   "max": 45,
    "unit": "deg",
-   "hint": "upper shutter, + closes over the lens: half shut when docked, wide open when working",
+   "hint": "upper eyelid, + closes: slit when docked, wide open while working",
    "drive": [
     {
      "move": "Turn",
      "amount": 45,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 5
     },
     {
      "move": "Turn",
-     "amount": -18,
+     "amount": -16,
      "signal": "working"
     }
    ]
   },
   {
    "name": "Blende1",
-   "parent": "Sensorkopf",
+   "parent": "Sensorauge",
    "pivot": [
     0.0,
     0.055,
-    0.54
+    0.555
    ],
    "kind": "turn",
    "axis": [
@@ -2277,19 +2955,20 @@
     0.0
    ],
    "rest": 0,
-   "min": -60,
-   "max": 20,
+   "min": -45,
+   "max": 18,
    "unit": "deg",
-   "hint": "lower shutter, mirror image of Blende0",
+   "hint": "lower eyelid, mirror image of Blende0",
    "drive": [
     {
      "move": "Turn",
      "amount": -45,
-     "signal": "docked"
+     "signal": "docked",
+     "ease": 5
     },
     {
      "move": "Turn",
-     "amount": 18,
+     "amount": 16,
      "signal": "working"
     }
    ]
@@ -2298,9 +2977,9 @@
    "name": "Werkarm",
    "parent": "Rumpf",
    "pivot": [
-    0.165,
-    -0.112,
-    0.4
+    0.205,
+    -0.05,
+    0.415
    ],
    "kind": "turn",
    "axis": [
@@ -2310,46 +2989,103 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 55,
+   "max": 30.0,
    "unit": "deg",
-   "hint": "welding arm, + swings it down and forward for the build drones",
+   "hint": "handle of the welding arm, + tips it down",
    "drive": [
     {
      "move": "Turn",
-     "amount": 50,
-     "signal": "working"
+     "amount": 30.0,
+     "signal": "working",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Werkunterarm",
+   "parent": "Werkarm",
+   "pivot": [
+    0.205,
+    -0.0239,
+    0.7139
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -128.0,
+   "max": 0,
+   "unit": "deg",
+   "hint": "forearm with the torch, - swings it out of the handle, forwards and down",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -128.0,
+     "signal": "working",
+     "ease": 2.5
     }
    ]
   },
   {
    "name": "Schweissflamme",
-   "parent": "Werkarm",
+   "parent": "Werkunterarm",
    "pivot": [
-    0.165,
-    -0.12,
-    0.65
+    0.205,
+    -0.11,
+    0.5006
    ],
    "kind": "slide",
    "axis": [
     0.0,
-    0.0,
-    1.0
+    -0.3746,
+    -0.9272
    ],
    "rest": 0,
-   "min": 0,
-   "max": 0.03,
+   "min": -0.06,
+   "max": 0.06,
    "unit": "m",
-   "hint": "glowing torch flame (child of the arm): hidden in the nozzle at rest, out and larger when welding",
+   "hint": "torch flame (frame of the folded forearm): in the nozzle at rest, in front of its mouth while welding, flickers; Docked keeps it in for the courier on its pad",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.024,
-     "signal": "working"
+     "amount": 0.06,
+     "signal": "working",
+     "ease": 3
+    },
+    {
+     "move": "Slide",
+     "amount": -0.06,
+     "signal": "docked",
+     "ease": 3
     },
     {
      "move": "Swell",
-     "amount": 0.6,
-     "signal": "working"
+     "amount": 0.5,
+     "signal": "working",
+     "ease": 3
+    },
+    {
+     "move": "Swell",
+     "amount": -0.5,
+     "signal": "docked",
+     "ease": 3
+    },
+    {
+     "move": "Pulse",
+     "amount": 0.22,
+     "signal": "working",
+     "ease": 3,
+     "rate": 9
+    },
+    {
+     "move": "Pulse",
+     "amount": 0.14,
+     "signal": "working",
+     "ease": 3,
+     "rate": 14.3
     }
    ]
   },
@@ -2357,8 +3093,8 @@
    "name": "Kuehlklappe_R",
    "parent": "Rumpf",
    "pivot": [
-    0.352,
-    0.05,
+    0.257,
+    0.045,
     0.15
    ],
    "kind": "turn",
@@ -2368,20 +3104,31 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -40,
    "max": 0,
    "unit": "deg",
-   "hint": "cooling flap, - opens its rear edge outwards with speed and work",
+   "hint": "cooling flap, opens its rear edge outwards under load, work and speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": -24,
-     "signal": "speed"
+     "amount": -16,
+     "signal": "loaded"
     },
     {
      "move": "Turn",
-     "amount": -18,
+     "amount": -14,
      "signal": "working"
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "speed"
+    },
+    {
+     "move": "Sway",
+     "amount": -1.5,
+     "signal": "speed",
+     "rate": 3
     }
    ]
   },
@@ -2389,8 +3136,8 @@
    "name": "Kuehlklappe_L",
    "parent": "Rumpf",
    "pivot": [
-    -0.352,
-    0.05,
+    -0.257,
+    0.045,
     0.15
    ],
    "kind": "turn",
@@ -2401,19 +3148,30 @@
    ],
    "rest": 0,
    "min": 0,
-   "max": 30,
+   "max": 40,
    "unit": "deg",
-   "hint": "mirror image of Kuehlklappe_R",
+   "hint": "cooling flap, opens its rear edge outwards under load, work and speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": 24,
-     "signal": "speed"
+     "amount": 16,
+     "signal": "loaded"
     },
     {
      "move": "Turn",
-     "amount": 18,
+     "amount": 14,
      "signal": "working"
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "speed"
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "speed",
+     "rate": 3
     }
    ]
   },
@@ -2422,8 +3180,8 @@
    "parent": "Rumpf",
    "pivot": [
     0.0,
-    0.292,
-    -0.3
+    0.264,
+    -0.28
    ],
    "kind": "spin",
    "axis": [
@@ -2435,17 +3193,59 @@
    "min": 0,
    "max": 540,
    "unit": "deg/s",
-   "hint": "rotating beacon, two amber lenses: flashes while flying and docking",
+   "hint": "rotating beacon with two lenses: in flight and on the pad",
    "drive": [
     {
      "move": "Spin",
-     "amount": 360,
+     "amount": 270,
      "signal": "flying"
     },
     {
      "move": "Spin",
-     "amount": 360,
+     "amount": 270,
      "signal": "docked"
+    },
+    {
+     "move": "Spin",
+     "amount": 180,
+     "signal": "loaded"
+    }
+   ]
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.03,
+    -0.544
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1500,
+   "unit": "deg/s",
+   "hint": "fan of the power cells, faster under load and work",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 240,
+     "signal": "always"
+    },
+    {
+     "move": "Spin",
+     "amount": 540,
+     "signal": "loaded"
+    },
+    {
+     "move": "Spin",
+     "amount": 540,
+     "signal": "working"
     }
    ]
   },
@@ -2453,9 +3253,9 @@
    "name": "Antenne0",
    "parent": "Rumpf",
    "pivot": [
-    -0.15,
-    0.228,
-    -0.4
+    -0.045,
+    0.192,
+    -0.455
    ],
    "kind": "turn",
    "axis": [
@@ -2465,19 +3265,20 @@
    ],
    "rest": 0,
    "min": -18,
-   "max": 18,
+   "max": 8,
    "unit": "deg",
-   "hint": "whip aerial, - bends it back with speed, trembles a little",
+   "hint": "whip aerial, - bends it back with speed",
    "drive": [
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": -13,
      "signal": "speed"
     },
     {
      "move": "Sway",
      "amount": 3,
-     "signal": "flying"
+     "signal": "flying",
+     "rate": 1.7
     }
    ]
   }
@@ -2517,11 +3318,21 @@
    0.5,
    0.8
   ],
-  "hookReel": 0.74,
-  "cableLength": 0.768,
+  "hookReel": 0.92,
+  "hookPayout": 0.18,
+  "cableLength": 1.035,
+  "drumRadius": 0.06,
   "legFold": 65.0,
-  "legTravel": 0.5,
+  "legTravel": 0.525,
   "footDockedY": -1.2,
-  "dockHover": 1.2
- }
+  "dockHover": 1.2,
+  "clawClose": [
+   16.0,
+   30.0
+  ],
+  "nacelleTilt": 22.0
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "3ea22f9a321a71657e3b5f458d9d48faea52130acfc52c9132ea6b2b4bdc99ff"
 }

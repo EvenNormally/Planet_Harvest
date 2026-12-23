@@ -6,8 +6,8 @@
   "bury": 5.0,
   "site": true,
   "interior": [[0, 2.6, 0, 3.8, 4.9, 3.0]],
-  "tris": [10576, 3216, 930],
-  "extra_tris": {"reveal": 676, "lines": 228},
+  "tris": [10318, 3332, 920],
+  "extra_tris": {"reveal": 568, "lines": 228},
   "colliders": 5,
   "reveal": {"part": "Lock_Portal_Reveal", "kind": "turn", "amount": -90, "axis": [0, 1, 0], "pivot": [2.04, 0.14, -0.02]}
 }

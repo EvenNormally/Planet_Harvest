@@ -1,18 +1,30 @@
 {
  "name": "AlienTool_PhaseSplitter",
- "description": "Phasen-Zerleger (Alien) v4: in schwebende Scheiben geschnittener Perlmuttkoerper, Bugkristall auf der freien Achse, drei Lamellen mit schwebenden Kristallblaettern. Pivot = Griffmitte, +Z. Lamellen pulsieren versetzt, Schnittfeld je Einsatz.",
+ "description": "Phasen-Zerleger (Alien) v5: zwei gegenphasig geschnittene Klingen, Start- und Endportal mit dem Tunnel als Lichtkaefig dazwischen, Lamellenverschluss, Iris zum Spieler. Pivot = Griffmitte, +Z = Arbeitsrichtung.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_PhaseSplitter.fbx",
  "blend": "../blend/AlienTool_PhaseSplitter.blend",
  "parts": [
   "Gehaeuse",
-  "Kern",
+  "Ader_1",
+  "Ader_2",
+  "Ader_3",
+  "Iris_1",
+  "Iris_2",
+  "Klinge_L",
+  "Phasenlicht_L",
+  "Klinge_R",
+  "Phasenlicht_R",
   "Lamelle_1",
-  "Kristall_1",
   "Lamelle_2",
-  "Kristall_2",
   "Lamelle_3",
-  "Kristall_3",
-  "Schnittfeld"
+  "Lamelle_4",
+  "Lamelle_5",
+  "Lamelle_6",
+  "Portal_Start",
+  "Portal_Ende",
+  "Tunnelfeld",
+  "Prisma",
+  "Schnittsichel"
  ],
  "clips": [
   {
@@ -24,27 +36,33 @@
   {
    "name": "Idle",
    "first": 1,
-   "last": 49,
+   "last": 193,
    "loop": true
   },
   {
+   "name": "Vorbereiten",
+   "first": 193,
+   "last": 217,
+   "loop": false
+  },
+  {
    "name": "Einsatz",
-   "first": 49,
-   "last": 109,
+   "first": 217,
+   "last": 259,
    "loop": false
   }
  ],
  "fps": 24,
  "size": [
-  0.19,
-  0.284,
-  0.552
+  0.175,
+  0.27,
+  0.553
  ],
- "triangles": 16060,
+ "triangles": 34904,
  "triangles_lod": [
-  16060,
-  6812,
-  1824
+  34904,
+  7862,
+  1696
  ],
  "slots": [
   "PH_finish",
@@ -56,48 +74,108 @@
    0,
    0
   ],
-  "Kern": [
-   0.0,
-   0.076,
-   0.2
+  "Ader_1": [
+   0,
+   0.09,
+   -0.018
+  ],
+  "Ader_2": [
+   0,
+   0.09,
+   0.23
+  ],
+  "Ader_3": [
+   0,
+   0.09,
+   0.32
+  ],
+  "Iris_1": [
+   0,
+   0.09,
+   -0.039
+  ],
+  "Iris_2": [
+   0,
+   0.09,
+   -0.035
+  ],
+  "Klinge_L": [
+   -0.0335,
+   0.09,
+   0.3
+  ],
+  "Phasenlicht_L": [
+   -0.0335,
+   0.09,
+   0.3
+  ],
+  "Klinge_R": [
+   0.0335,
+   0.09,
+   0.3
+  ],
+  "Phasenlicht_R": [
+   0.0335,
+   0.09,
+   0.3
   ],
   "Lamelle_1": [
-   0.0,
-   0.148,
-   0.262
-  ],
-  "Kristall_1": [
-   0.0,
-   0.148,
-   0.262
+   0,
+   0.112,
+   0.156
   ],
   "Lamelle_2": [
-   -0.05091,
-   0.02509,
-   0.262
-  ],
-  "Kristall_2": [
-   -0.05091,
-   0.02509,
-   0.262
+   0,
+   0.112,
+   0.191
   ],
   "Lamelle_3": [
-   0.05091,
-   0.02509,
-   0.262
+   0,
+   0.112,
+   0.226
   ],
-  "Kristall_3": [
-   0.05091,
-   0.02509,
-   0.262
+  "Lamelle_4": [
+   0,
+   0.112,
+   0.261
   ],
-  "Schnittfeld": [
+  "Lamelle_5": [
+   0,
+   0.112,
+   0.296
+  ],
+  "Lamelle_6": [
+   0,
+   0.112,
+   0.331
+  ],
+  "Portal_Start": [
+   0,
+   0.09,
+   0.126
+  ],
+  "Portal_Ende": [
+   0,
+   0.09,
+   0.134
+  ],
+  "Tunnelfeld": [
+   0,
+   0.09,
+   0.126
+  ],
+  "Prisma": [
    0.0,
-   0.076,
-   0.262
+   0.091,
+   0.386
+  ],
+  "Schnittsichel": [
+   0.0,
+   0.084,
+   0.44
   ]
  },
- "sha256": "1845ef4abe0892a2ad3fdea9d1e7a0519185827d3f0294abaa985c83a266bbfc",
+ "sha256": "197181ce585e702d03701288815daf4762ff0608cd1f8187a87b7951a2a0a2fd",
  "game_model": "AlienPhaseSplitter",
  "view_tags": [
   "1_vorne-schraeg",
@@ -105,126 +183,331 @@
   "3_hinten-oben"
  ],
  "view_yaw": [
-  136.0,
+  142.0,
   90.0,
-  28.0
+  26.0
  ],
  "view_pitch": [
-  14.0,
+  18.0,
   2.0,
-  28.0
+  30.0
  ],
  "profile": {
-  "spin_up": 0.25,
-  "spin_down": 0.6,
-  "hold": 1.9,
-  "shot_rise": 0.2,
-  "shot_fall": 1.0
+  "spin_up": 0.16,
+  "spin_down": 1.0,
+  "hold": 0.6,
+  "shot_rise": 0.16,
+  "shot_fall": 1.1,
+  "mark_rise": 0.35,
+  "mark_fall": 0.16
  },
  "hand": {
   "scale": 0.96
  },
  "rig": [
   {
-   "part": "Lamelle_1",
-   "kind": "swing",
-   "by": "drive",
+   "part": "Klinge_L",
+   "kind": "slide",
+   "by": "mark",
    "axis": [
-    -1.0,
-    0.0,
-    0.0
+    0,
+    0,
+    1
    ],
    "idle": 0.0,
-   "work": 3.0,
-   "pulse_idle": 1.4,
+   "work": 0.0131,
+   "pulse_idle": 0.0032,
    "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Klinge_L",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": -0.0131
+  },
+  {
+   "part": "Klinge_R",
+   "kind": "slide",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": 0.0131,
+   "pulse_idle": 0.0032,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Klinge_R",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": -0.0131
+  },
+  {
+   "part": "Phasenlicht_L",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.4,
+   "work": 2.4,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.8,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.0
+  },
+  {
+   "part": "Phasenlicht_R",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.4,
+   "work": 2.4,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.8,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.5
+  },
+  {
+   "part": "Lamelle_1",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 5.0,
+   "work": 46.0,
+   "pulse_idle": 5.0,
+   "pulse_work": 1.5,
+   "hz_idle": 0.25,
+   "hz_work": 2.0,
    "phase": 0.0
   },
   {
    "part": "Lamelle_2",
    "kind": "swing",
-   "by": "drive",
+   "by": "mark",
    "axis": [
-    0.70711,
-    -0.70711,
-    0.0
+    1,
+    0,
+    0
    ],
-   "idle": 0.0,
-   "work": 3.0,
-   "pulse_idle": 1.4,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.33333
+   "idle": 5.0,
+   "work": 49.6,
+   "pulse_idle": 5.0,
+   "pulse_work": 1.5,
+   "hz_idle": 0.25,
+   "hz_work": 2.0,
+   "phase": -0.16667
   },
   {
    "part": "Lamelle_3",
    "kind": "swing",
-   "by": "drive",
+   "by": "mark",
    "axis": [
-    0.70711,
-    0.70711,
-    0.0
+    1,
+    0,
+    0
+   ],
+   "idle": 5.0,
+   "work": 53.2,
+   "pulse_idle": 5.0,
+   "pulse_work": 1.5,
+   "hz_idle": 0.25,
+   "hz_work": 2.0,
+   "phase": -0.33333
+  },
+  {
+   "part": "Lamelle_4",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 5.0,
+   "work": 56.8,
+   "pulse_idle": 5.0,
+   "pulse_work": 1.5,
+   "hz_idle": 0.25,
+   "hz_work": 2.0,
+   "phase": -0.5
+  },
+  {
+   "part": "Lamelle_5",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 5.0,
+   "work": 60.4,
+   "pulse_idle": 5.0,
+   "pulse_work": 1.5,
+   "hz_idle": 0.25,
+   "hz_work": 2.0,
+   "phase": -0.66667
+  },
+  {
+   "part": "Lamelle_6",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 5.0,
+   "work": 64.0,
+   "pulse_idle": 5.0,
+   "pulse_work": 1.5,
+   "hz_idle": 0.25,
+   "hz_work": 2.0,
+   "phase": -0.83333
+  },
+  {
+   "part": "Portal_Start",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
    ],
    "idle": 0.0,
-   "work": 3.0,
-   "pulse_idle": 1.4,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.66667
+   "work": 0.255
   },
   {
-   "part": "Kristall_1",
-   "kind": "glow",
-   "by": "drive",
-   "idle": 1.7,
-   "work": 3.6,
-   "pulse_idle": 0.7,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.0
-  },
-  {
-   "part": "Kristall_2",
-   "kind": "glow",
-   "by": "drive",
-   "idle": 1.7,
-   "work": 3.6,
-   "pulse_idle": 0.7,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.33333
-  },
-  {
-   "part": "Kristall_3",
-   "kind": "glow",
-   "by": "drive",
-   "idle": 1.7,
-   "work": 3.6,
-   "pulse_idle": 0.7,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.66667
-  },
-  {
-   "part": "Kern",
-   "kind": "glow",
+   "part": "Portal_Start",
+   "kind": "swing",
    "by": "shot",
-   "idle": 1.9,
-   "work": 3.8,
-   "pulse_idle": 0.25,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": -120.0
   },
   {
-   "part": "Schnittfeld",
+   "part": "Portal_Ende",
+   "kind": "slide",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.255
+  },
+  {
+   "part": "Portal_Ende",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 60.0
+  },
+  {
+   "part": "Portal_Ende",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.255
+  },
+  {
+   "part": "Portal_Ende",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 60.0
+  },
+  {
+   "part": "Tunnelfeld",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.255
+  },
+  {
+   "part": "Tunnelfeld",
+   "kind": "spin",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0,
+   "work": 150
+  },
+  {
+   "part": "Tunnelfeld",
+   "kind": "scale",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 1.0
+  },
+  {
+   "part": "Tunnelfeld",
+   "kind": "glow",
+   "by": "mark",
+   "idle": 1.6,
+   "work": 2.8,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.8,
+   "hz_idle": 2.0,
+   "hz_work": 2.0
+  },
+  {
+   "part": "Schnittsichel",
    "kind": "scale",
    "by": "shot",
    "axis": [
@@ -233,20 +516,120 @@
     1
    ],
    "idle": 0.0,
-   "work": 1.0
+   "work": 1.45
   },
   {
-   "part": "Schnittfeld",
+   "part": "Schnittsichel",
    "kind": "glow",
    "by": "shot",
-   "idle": 3.2,
+   "idle": 2.0,
+   "work": 4.5
+  },
+  {
+   "part": "Prisma",
+   "kind": "spin",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 45,
+   "work": 720
+  },
+  {
+   "part": "Prisma",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0,
+   "work": 1200
+  },
+  {
+   "part": "Prisma",
+   "kind": "glow",
+   "by": "mark",
+   "idle": 1.8,
+   "work": 4.0,
+   "pulse_idle": 0.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Iris_1",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 1.5,
+   "work": 15.0,
+   "pulse_idle": 1.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Iris_2",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 1.5,
+   "work": 15.0,
+   "pulse_idle": 1.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Ader_1",
+   "kind": "glow",
+   "by": "mark",
+   "idle": 1.6,
    "work": 3.2,
-   "pulse_idle": 0.0,
-   "pulse_work": 0.5,
-   "hz_idle": 4.0,
-   "hz_work": 4.0
+   "pulse_idle": 0.7,
+   "pulse_work": 1.3,
+   "hz_idle": 0.25,
+   "hz_work": 2.5,
+   "phase": -0.0
+  },
+  {
+   "part": "Ader_2",
+   "kind": "glow",
+   "by": "mark",
+   "idle": 1.6,
+   "work": 3.2,
+   "pulse_idle": 0.7,
+   "pulse_work": 1.3,
+   "hz_idle": 0.25,
+   "hz_work": 2.5,
+   "phase": -0.2
+  },
+  {
+   "part": "Ader_3",
+   "kind": "glow",
+   "by": "mark",
+   "idle": 1.6,
+   "work": 3.2,
+   "pulse_idle": 0.7,
+   "pulse_work": 1.3,
+   "hz_idle": 0.25,
+   "hz_work": 2.5,
+   "phase": -0.4
   }
  ],
  "module": "t09_phasen_zerleger",
- "contract": "ok"
+ "contract": "ok",
+ "audit": "ok"
 }

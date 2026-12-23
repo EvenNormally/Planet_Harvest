@@ -1,10 +1,13 @@
-"""Plays the crystal crab like the game does and looks for trouble (Blender, headless):
+"""Plays the walking geode like the game does and looks for trouble (Blender, headless):
 
-    blender --background --factory-startup --python Tools/Blender/fahrzeuge/f06_takt.py -- [--strip DIR] [--only state,state]
+    blender --background --factory-startup --python Tools/Blender/fahrzeuge/f06_takt.py -- [--only name,name] [--strip DIR]
 
-For every state below it steps through whole cycles (f06_kristallkrabbe.play = PartMotion + WalkerLegs), counts touching face
-pairs between parts that do not belong together and compares them with the rest pose (more than rest * 1.5 + 2 = collision).
-Claws below the ground and standing claws that slide are reported too. --strip renders six pictures per state.
+f06_kristallkrabbe.Rig is PartMotion and WalkerLegs in Python: signals ease in and out, spins run on, delays shift the rows of one name.
+1. every state of STATES, settled, over whole gait cycles;
+2. SCENES: what a crew really does, one signal after the other, with everything in between: getting on, digging that starts and
+   stops, a pulse that charges in 2.5 s and is let go at full or half charge, unloading right after it.
+In every frame all pairs of parts are tested. More face pairs than at rest * 1.5 + 2 = collision. The claws may not go below the ground, a
+standing claw may not slide. --strip renders pictures of the scenes.
 """
 import os
 import sys
@@ -20,20 +23,23 @@ import f06_kristallkrabbe as M  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
-def option(name):
-    return argv[argv.index(name) + 1] if name in argv else None
+def option(name, other=None):
+    return argv[argv.index(name) + 1] if name in argv else other
 
 
-STATES = {                                                # signals, metres per second
-    "leerlauf": (dict(Ridden=1), 0), "geparkt": (dict(Parked=1), 0), "gehen": (dict(Ridden=1, Speed=1, Walk=1), 5),
-    "rueckwaerts": (dict(Ridden=1, Speed=1, Walk=-1), 5), "seitwaerts": (dict(Ridden=1, Speed=1, Shuffle=1, Strafe=1), 5),
-    "drehen": (dict(Ridden=1, Pivot=1, Steer=0.6), 2.5), "kurve": (dict(Ridden=1, Speed=1, Walk=0.7, Pivot=-0.3, Steer=-0.8), 5),
-    "sprint": (dict(Ridden=1, Speed=1, Boost=1, Walk=1), 7), "bremsen": (dict(Ridden=1, Speed=0.5, Brake=1, Walk=1), 3),
-    "graben": (dict(Ridden=1, Dig=1, Speed=0.6, Walk=1, Load=0.5), 3), "graben_seitwaerts": (dict(Ridden=1, Dig=1, Speed=0.6, Shuffle=-1, Strafe=-0.6, Load=1), 3),
-    "laden": (dict(Ridden=1, Charge=1), 0), "laden_voll": (dict(Ridden=1, Charge=1, Load=1), 0), "halb_geladen": (dict(Ridden=1, Charge=0.5, Load=0.5), 0),
-    "entladen": (dict(Ridden=1, Unload=1, Load=1), 0), "geparkt_voll": (dict(Parked=1, Load=1), 0),
+FRAMES = 16
+GROWS = {("Hinterleib", f"Vorrat{j}") for j in range(6)}     # hold crystals grow out of the skin of the abdomen: always half in it
+# scene: (seconds, metres per second, signals); a signal given as (a, b) runs from a to b during the step
+R = dict(Ridden=1)
+SCENES = {
+    "aufsteigen": ((0.6, 0, dict(Parked=1, Load=1)), (1.5, 0, dict(R, Load=1)), (1.2, 5, dict(R, Load=1, Speed=1, Walk=1)), (0.8, 0, dict(Parked=1, Load=1))),
+    "graben": ((0.4, 0, R), (2.0, 3, dict(R, Dig=1, Walk=1, Speed=0.6, Load=(0, 0.4))), (0.5, 5, dict(R, Walk=1, Speed=1, Load=0.4)), (0.5, 3, dict(R, Dig=1, Shuffle=1, Strafe=0.6, Speed=0.6, Load=0.5)), (1.0, 0, dict(Parked=1, Load=0.5))),
+    "puls_voll": ((0.3, 0, dict(R, Load=0.5)), (2.5, 0, dict(R, Charge=(0, 1), Load=0.5)), (0.6, 0, dict(R, Charge=1, Load=0.5)), (1.6, 0, dict(R, Load=1))),
+    "puls_halb": ((0.3, 5, dict(R, Speed=1, Walk=1)), (1.2, 0, dict(R, Charge=(0, 0.48))), (0.5, 0, R), (0.8, 0, dict(R, Charge=(0, 0.3))), (0.5, 3, dict(R, Dig=1, Walk=1, Speed=0.6))),
+    "graben_puls": ((1.2, 3, dict(R, Dig=1, Shuffle=-1, Strafe=-0.6, Speed=0.6, Load=1)), (2.5, 0, dict(R, Charge=(0, 1), Load=1)), (0.9, 3, dict(R, Dig=1, Walk=1, Speed=0.6, Load=1))),
+    "puls_entladen": ((2.5, 0, dict(R, Charge=(0, 1), Load=1)), (1.6, 0, dict(R, Unload=1, Load=(1, 0))), (0.8, 0, R), (0.8, 0, dict(Parked=1))),
 }
-FRAMES = 12
+STEP = 0.1
 
 
 def main():
@@ -42,24 +48,22 @@ def main():
     v.bake = False
     v.build_levels(M.build)
     names = [p.name for p in v.parts]
-    parent = {p.name: p.parent.name if p.parent else None for p in v.parts}
-
-    def related(a, b):
-        return parent[a] == b or parent[b] == a
-
-    boxes = {p.name: p.obj for p in v.parts}
+    objs = {p.name: v.obj(p.name) for p in v.parts}
+    tips = [(p, next(q for q in v.parts if q.name == owner)) for n, p, owner in v.anchors if n.startswith("Krallenpunkt")]
 
     def contacts():
-        trees = {n: v.tree(n) for n in names}
-        bounds = {}
-        for n, o in boxes.items():
+        trees, box = {}, {}
+        for n, o in objs.items():
             pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
-            bounds[n] = [(min(p[i] for p in pts), max(p[i] for p in pts)) for i in range(3)]
+            box[n] = [(min(p[i] for p in pts), max(p[i] for p in pts)) for i in range(3)]
         out = {}
         for i, a in enumerate(names):
             for b in names[i + 1:]:
-                if related(a, b) or any(bounds[a][k][0] > bounds[b][k][1] or bounds[b][k][0] > bounds[a][k][1] for k in range(3)):
+                if any(box[a][k][0] > box[b][k][1] or box[b][k][0] > box[a][k][1] for k in range(3)):
                     continue
+                for n in (a, b):
+                    if n not in trees:
+                        trees[n] = v.tree(n)
                 n = len(trees[a].overlap(trees[b]))
                 if n:
                     out[a, b] = n
@@ -68,33 +72,62 @@ def main():
     v.pose()
     rest = contacts()
     print("[takt] touching at rest", {f"{a} x {b}": n for (a, b), n in sorted(rest.items())})
-    tips = {n: (p, parent_name) for n, p, parent_name in v.anchors if n.startswith("Krallenpunkt")}
-    only, strip = option("--only"), option("--strip")
-    total = 0
-    for state, (signals, speed) in STATES.items():
+    strip, only = option("--strip"), option("--only")
+    total = [0]
+
+    class Watch:
+        def __init__(self):
+            self.hits, self.low, self.slip, self.last = {}, 0.0, 0.0, {}
+
+        def look(self, pose, tag, move=None):
+            v.pose(**pose)
+            for pair, n in contacts().items():
+                if n > rest.get(pair, 0) * 1.5 + 2 and pair not in GROWS:
+                    self.hits.setdefault(pair, []).append((tag, n))
+            for i, (p, part) in enumerate(tips):
+                w = part.obj.matrix_world @ (V.K.B(p) - V.K.B(part.pivot))
+                w = Vector((w.x, w.z, w.y))                # Unity: y up
+                self.low = min(self.low, w.y)
+                if move is not None and i in self.last and w.y < 1e-3 and self.last[i].y < 1e-3:
+                    self.slip = max(self.slip, (w - self.last[i] + move).length)
+                self.last[i] = w
+
+        def report(self, name):
+            total[0] += len(self.hits)
+            print(f"[takt] {name}: {len(self.hits)} collisions, lowest claw {self.low:.3f} m, standing claw slides {self.slip * 1000:.1f} mm per frame")
+            for (a, b), seen in sorted(self.hits.items(), key=lambda h: -max(n for _, n in h[1])):
+                print(f"[takt]    {a} x {b}: {len(seen)}x, {seen[0][0]} .. {seen[-1][0]}, up to {max(n for _, n in seen)} face pairs (rest {rest.get((a, b), 0)})")
+
+    cycle = 1 / M.STEPS
+    for state, (signals, speed) in M.STATES.items():
         if only and state not in only.split(","):
             continue
-        hits, low, slip, last = {}, 0.0, 0.0, None
-        cycle = 4 * M.STROKE
+        watch = Watch()
+        straight = speed and not signals.get("Pivot") and abs(signals.get("Walk", 0)) + abs(signals.get("Shuffle", 0)) == 1
         for f in range(FRAMES):
             way = cycle * f / FRAMES if speed else 0.0
-            time = way / speed if speed else 3.0 * f / FRAMES
-            v.pose(**M.play(time * (1 if speed == 0 else 2.7), way, **signals))
-            for pair, n in contacts().items():
-                if n > rest.get(pair, 0) * 1.5 + 2:
-                    hits.setdefault(pair, []).append((f, n))
-            for name, (p, owner) in tips.items():
-                part = next(q for q in v.parts if q.name == owner)
-                w = part.obj.matrix_world @ (V.K.B(p) - V.K.B(part.pivot))
-                low = min(low, w.z)
-            if strip and f % 2 == 0:
-                v.show_stage(3)
-                V.shoot(v, os.path.join(strip, f"{state}_{f // 2}.png"), target=(0, 1.9, 0.2), yaw=212, pitch=14, distance=15.0, size=(640, 360))
-        total += len(hits)
-        print(f"[takt] {state}: {len(hits)} collisions, lowest claw {low:.3f} m")
-        for (a, b), seen in sorted(hits.items(), key=lambda h: -max(n for _, n in h[1])):
-            print(f"[takt]    {a} x {b}: frames {[f for f, _ in seen]}, up to {max(n for _, n in seen)} face pairs (rest {rest.get((a, b), 0)})")
-    print("[takt] collisions in all states:", total)
+            move = Vector((signals.get("Shuffle", 0), 0, signals.get("Walk", 0))) * (cycle / FRAMES) if straight and signals.get("Speed", 0) else None
+            watch.look(M.play(1.37 * f / FRAMES * 3, way, **signals), f, move)
+        watch.report(state)
+    for scene, steps in SCENES.items():
+        if only and scene not in only.split(","):
+            continue
+        watch, rig, now, shot = Watch(), M.Rig(), 0.0, 0
+        first = {k: x[0] if isinstance(x, tuple) else x for k, x in steps[0][2].items()}
+        rig.step(0.0, first, settle=True)
+        for seconds, speed, signals in steps:
+            n = round(seconds / STEP)
+            for f in range(1, n + 1):
+                on = {k: x[0] + (x[1] - x[0]) * f / n if isinstance(x, tuple) else x for k, x in signals.items()}
+                for _ in range(6):
+                    rig.step(STEP / 6, on, speed * STEP / 6)
+                now += STEP
+                watch.look(rig.pose(), f"{now:.1f}s")
+                if strip and round(now / STEP) % 4 == 0:
+                    V.shoot(v, os.path.join(strip, f"{scene}_{shot:02d}.png"), target=(0, 1.9, 0.6), yaw=222, pitch=16, distance=15.5, size=(640, 360))
+                    shot += 1
+        watch.report(scene)
+    print("[takt] collisions in all states and scenes:", total[0])
 
 
 main()

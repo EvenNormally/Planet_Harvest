@@ -1,0 +1,28 @@
+{
+ "LOD0": {
+  "hygiene": 0,
+  "zfight": 8,
+  "near": 72,
+  "graze": 266,
+  "open": 48,
+  "float": 20,
+  "motion": 0,
+  "recoil": 0
+ },
+ "LOD1": {
+  "hygiene": 0,
+  "zfight": 10,
+  "near": 118,
+  "graze": 451,
+  "open": 1,
+  "float": 26
+ },
+ "LOD2": {
+  "hygiene": 0,
+  "zfight": 17,
+  "near": 80,
+  "graze": 505,
+  "open": 373,
+  "float": 77
+ }
+}

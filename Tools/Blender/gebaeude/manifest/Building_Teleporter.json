@@ -1,6 +1,6 @@
 {
  "name": "Building_Teleporter",
- "description": "Feldteleporter 4 x 4 m: runde Plattform mit Ankunftspunkt, zwei gegenlaeufige Bodenringe, Feldspiegel, zwei Ladepylone mit Kristallkern, Blenden, Spulenkaefig und Bogenemittern, Halo mit drei Kreiselringen und Fokuskristall, Pult mit Zielglobus. Bewegte Teile siehe moving.",
+ "description": "Teleporter 4 x 4 m: Plattform mit drehenden Bodenringen und Standscheibe, zwei Pylone mit Ladekammern, Klauenarme mit Kuehlschuppen und Bogenemittern, Krone mit drei absenkbaren Haloringen, Pult mit Zielkugel, Lampenmast mit Ladeanzeige.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Teleporter.fbx",
  "module": "g03_teleporter",
  "parts": {
@@ -12,10 +12,34 @@
    ],
    "parent": null
   },
+  "Leitpfeil0": {
+   "pivot": [
+    0,
+    0.14,
+    1.862
+   ],
+   "parent": "Plattform"
+  },
+  "Leitpfeil1": {
+   "pivot": [
+    0,
+    0.29,
+    1.655
+   ],
+   "parent": "Plattform"
+  },
+  "Leitpfeil2": {
+   "pivot": [
+    0,
+    0.29,
+    1.555
+   ],
+   "parent": "Plattform"
+  },
   "Bodenring0": {
    "pivot": [
     0,
-    0.22,
+    0.25,
     0
    ],
    "parent": "Plattform"
@@ -23,280 +47,376 @@
   "Bodenring1": {
    "pivot": [
     0,
-    0.22,
+    0.25,
+    0
+   ],
+   "parent": "Plattform"
+  },
+  "Blendenring": {
+   "pivot": [
+    0,
+    0.28,
     0
    ],
    "parent": "Plattform"
   },
   "Leitblech0": {
    "pivot": [
-    1.8208,
-    0.172,
-    0.4879
+    1.4755,
+    0.318,
+    0.4231
    ],
    "parent": "Plattform"
   },
   "Leitblech1": {
    "pivot": [
-    0.0,
-    0.172,
-    1.885
+    -0.6243,
+    0.318,
+    1.4023
    ],
    "parent": "Plattform"
   },
   "Leitblech2": {
    "pivot": [
-    -1.2117,
-    0.172,
-    1.444
+    -1.1759,
+    0.318,
+    0.9867
    ],
    "parent": "Plattform"
   },
   "Leitblech3": {
    "pivot": [
-    -1.8208,
-    0.172,
-    0.4879
+    -1.4894,
+    0.318,
+    0.3714
    ],
    "parent": "Plattform"
   },
   "Leitblech4": {
    "pivot": [
-    -1.2117,
-    0.172,
-    -1.444
+    -1.0854,
+    0.318,
+    -1.0854
    ],
    "parent": "Plattform"
   },
   "Leitblech5": {
    "pivot": [
     -0.0,
-    0.172,
-    -1.885
+    0.318,
+    -1.535
    ],
    "parent": "Plattform"
   },
   "Leitblech6": {
    "pivot": [
-    1.2117,
-    0.172,
-    -1.444
+    1.0854,
+    0.318,
+    -1.0854
    ],
    "parent": "Plattform"
   },
   "Arm0": {
    "pivot": [
+    -1.65,
     0,
-    0,
-    0
+    -0.45
    ],
    "parent": null
   },
   "Luefter0": {
    "pivot": [
-    -1.945,
-    1.0,
-    -0.45
-   ],
-   "parent": "Arm0"
-  },
-  "Ladekern0": {
-   "pivot": [
-    -1.6,
-    1.3,
-    -0.45
-   ],
-   "parent": "Arm0"
-  },
-  "Spule0": {
-   "pivot": [
-    -1.6,
-    1.3,
+    -1.887,
+    0.665,
     -0.45
    ],
    "parent": "Arm0"
   },
   "Blende0": {
    "pivot": [
-    -1.458,
-    1.58,
+    -1.43,
+    1.4565,
     -0.45
    ],
    "parent": "Arm0"
   },
   "Blende1": {
    "pivot": [
-    -1.458,
-    1.02,
+    -1.43,
+    1.1135,
+    -0.45
+   ],
+   "parent": "Arm0"
+  },
+  "Ladekern0": {
+   "pivot": [
+    -1.655,
+    1.285,
+    -0.45
+   ],
+   "parent": "Arm0"
+  },
+  "Spule0": {
+   "pivot": [
+    -1.655,
+    1.285,
+    -0.45
+   ],
+   "parent": "Arm0"
+  },
+  "LadestandL": {
+   "pivot": [
+    -1.655,
+    0.68,
+    -0.108
+   ],
+   "parent": "Arm0"
+  },
+  "Kuehlklappe0": {
+   "pivot": [
+    -1.7508,
+    2.3072,
+    -0.45
+   ],
+   "parent": "Arm0"
+  },
+  "Kuehlklappe1": {
+   "pivot": [
+    -1.658,
+    2.69,
+    -0.45
+   ],
+   "parent": "Arm0"
+  },
+  "Kuehlklappe2": {
+   "pivot": [
+    -1.4751,
+    3.0186,
     -0.45
    ],
    "parent": "Arm0"
   },
   "Bogenemitter0": {
    "pivot": [
-    -1.52,
-    2.55,
-    -0.68
+    -1.655,
+    2.1,
+    -0.76
    ],
    "parent": "Arm0"
   },
   "Bogenemitter1": {
    "pivot": [
-    -1.52,
-    2.55,
-    -0.22
+    -1.655,
+    2.1,
+    -0.14
    ],
    "parent": "Arm0"
   },
   "Arm1": {
    "pivot": [
+    1.65,
     0,
-    0,
-    0
+    -0.45
    ],
    "parent": null
   },
   "Luefter1": {
    "pivot": [
-    1.945,
-    1.0,
-    -0.45
-   ],
-   "parent": "Arm1"
-  },
-  "Ladekern1": {
-   "pivot": [
-    1.6,
-    1.3,
-    -0.45
-   ],
-   "parent": "Arm1"
-  },
-  "Spule1": {
-   "pivot": [
-    1.6,
-    1.3,
+    1.887,
+    0.665,
     -0.45
    ],
    "parent": "Arm1"
   },
   "Blende2": {
    "pivot": [
-    1.458,
-    1.58,
+    1.43,
+    1.4565,
     -0.45
    ],
    "parent": "Arm1"
   },
   "Blende3": {
    "pivot": [
-    1.458,
-    1.02,
+    1.43,
+    1.1135,
+    -0.45
+   ],
+   "parent": "Arm1"
+  },
+  "Ladekern1": {
+   "pivot": [
+    1.655,
+    1.285,
+    -0.45
+   ],
+   "parent": "Arm1"
+  },
+  "Spule1": {
+   "pivot": [
+    1.655,
+    1.285,
+    -0.45
+   ],
+   "parent": "Arm1"
+  },
+  "LadestandR": {
+   "pivot": [
+    1.655,
+    0.68,
+    -0.108
+   ],
+   "parent": "Arm1"
+  },
+  "Kuehlklappe3": {
+   "pivot": [
+    1.7508,
+    2.3072,
+    -0.45
+   ],
+   "parent": "Arm1"
+  },
+  "Kuehlklappe4": {
+   "pivot": [
+    1.658,
+    2.69,
+    -0.45
+   ],
+   "parent": "Arm1"
+  },
+  "Kuehlklappe5": {
+   "pivot": [
+    1.4751,
+    3.0186,
     -0.45
    ],
    "parent": "Arm1"
   },
   "Bogenemitter2": {
    "pivot": [
-    1.52,
-    2.55,
-    -0.68
+    1.655,
+    2.1,
+    -0.76
    ],
    "parent": "Arm1"
   },
   "Bogenemitter3": {
    "pivot": [
-    1.52,
-    2.55,
-    -0.22
+    1.655,
+    2.1,
+    -0.14
    ],
    "parent": "Arm1"
   },
   "Halo": {
    "pivot": [
     0,
-    0,
+    3.23,
     0
    ],
    "parent": null
   },
-  "Haloring0": {
+  "Halokranz0": {
    "pivot": [
     0,
-    3.08,
+    3.21,
     0
    ],
    "parent": "Halo"
   },
+  "Haloring0": {
+   "pivot": [
+    0,
+    3.21,
+    0
+   ],
+   "parent": "Halokranz0"
+  },
+  "Halokranz1": {
+   "pivot": [
+    0,
+    3.21,
+    0
+   ],
+   "parent": "Halokranz0"
+  },
   "Haloring1": {
    "pivot": [
     0,
-    3.08,
+    3.21,
     0
    ],
-   "parent": "Haloring0"
+   "parent": "Halokranz1"
+  },
+  "Halokranz2": {
+   "pivot": [
+    0,
+    3.21,
+    0
+   ],
+   "parent": "Halokranz1"
   },
   "Haloring2": {
    "pivot": [
     0,
-    3.08,
+    3.21,
     0
    ],
-   "parent": "Haloring1"
+   "parent": "Halokranz2"
   },
   "Fokus": {
    "pivot": [
     0,
-    3.08,
+    3.24,
     0
    ],
-   "parent": "Haloring2"
+   "parent": "Halokranz2"
   },
   "Pult": {
    "pivot": [
+    1.3,
     0,
-    0,
-    0
+    1.5
    ],
    "parent": null
   },
   "Wahlrad": {
    "pivot": [
-    1.51,
-    1.0751,
-    1.5619
+    1.485,
+    1.1037,
+    1.594
    ],
    "parent": "Pult"
   },
   "Hebel": {
    "pivot": [
-    1.745,
-    0.82,
-    1.5
+    1.115,
+    1.0897,
+    1.6036
    ],
    "parent": "Pult"
   },
   "Zielkugel": {
    "pivot": [
     1.3,
-    1.46,
-    1.3
+    1.375,
+    1.345
    ],
    "parent": "Pult"
   },
   "Zielring": {
    "pivot": [
     1.3,
-    1.46,
-    1.3
+    1.375,
+    1.345
    ],
    "parent": "Pult"
   },
   "Lampenmast": {
    "pivot": [
-    0,
-    0,
-    0
+    -1.5,
+    0.3,
+    1.5
    ],
    "parent": null
   },
@@ -307,17 +427,17 @@
     1.5
    ],
    "parent": "Lampenmast"
+  },
+  "Ladezeiger": {
+   "pivot": [
+    -1.5,
+    1.045,
+    1.62
+   ],
+   "parent": "Lampenmast"
   }
  },
  "anchors": {
-  "Bedienpult": {
-   "point": [
-    1.3,
-    0.0,
-    1.5
-   ],
-   "parent": "Pult"
-  },
   "Ankunft": {
    "point": [
     0,
@@ -325,27 +445,35 @@
     0
    ],
    "parent": "Plattform"
+  },
+  "Bedienpult": {
+   "point": [
+    1.3,
+    0,
+    1.5
+   ],
+   "parent": "Pult"
   }
  },
  "size": [
-  4.034,
-  3.28,
-  4.08
+  3.922,
+  3.56,
+  3.798
  ],
  "lo": [
-  -2.017,
+  -1.961,
   0.0,
-  -2.04
+  -1.8
  ],
  "hi": [
-  2.017,
-  3.28,
-  2.04
+  1.961,
+  3.56,
+  1.998
  ],
  "triangles": [
-  37058,
-  7066,
-  888
+  35944,
+  9276,
+  2404
  ],
  "footprint": [
   4.0,
@@ -354,18 +482,96 @@
  "height": 3.6,
  "moving": [
   {
+   "name": "Leitpfeil0",
+   "parent": "Plattform",
+   "pivot": [
+    0,
+    0.14,
+    1.862
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.009,
+   "unit": "m",
+   "signal": "always",
+   "rest": 0.0,
+   "range": [
+    -0.009,
+    0.009
+   ],
+   "animation": "running light: the arrows towards the pad come up one after the other",
+   "rate": 0.6,
+   "delay": -0.33
+  },
+  {
+   "name": "Leitpfeil1",
+   "parent": "Plattform",
+   "pivot": [
+    0,
+    0.29,
+    1.655
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.009,
+   "unit": "m",
+   "signal": "always",
+   "rest": 0.0,
+   "range": [
+    -0.009,
+    0.009
+   ],
+   "animation": "running light: the arrows towards the pad come up one after the other",
+   "rate": 0.6,
+   "delay": -0.33
+  },
+  {
+   "name": "Leitpfeil2",
+   "parent": "Plattform",
+   "pivot": [
+    0,
+    0.29,
+    1.555
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.009,
+   "unit": "m",
+   "signal": "always",
+   "rest": 0.0,
+   "range": [
+    -0.009,
+    0.009
+   ],
+   "animation": "running light: the arrows towards the pad come up one after the other",
+   "rate": 0.6,
+   "delay": -0.33
+  },
+  {
    "name": "Bodenring0",
    "parent": "Plattform",
    "pivot": [
     0,
-    0.22,
+    0.25,
     0
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 8,
    "unit": "deg/s",
@@ -379,358 +585,521 @@
    "parent": "Plattform",
    "pivot": [
     0,
-    0.22,
+    0.25,
     0
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -25,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "inner floor ring turns the other way during a transfer"
-  },
-  {
-   "name": "Leitblech0",
-   "parent": "Plattform",
-   "pivot": [
-    1.8208,
-    0.172,
-    0.4879
-   ],
-   "move": "Turn",
-   "axis": [
-    -0.25882,
     0.0,
-    0.96593
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Leitblech1",
-   "parent": "Plattform",
-   "pivot": [
-    0.0,
-    0.172,
-    1.885
-   ],
-   "move": "Turn",
-   "axis": [
-    -1.0,
-    0.0,
-    0.0
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Leitblech2",
-   "parent": "Plattform",
-   "pivot": [
-    -1.2117,
-    0.172,
-    1.444
-   ],
-   "move": "Turn",
-   "axis": [
-    -0.76604,
-    0.0,
-    -0.64279
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Leitblech3",
-   "parent": "Plattform",
-   "pivot": [
-    -1.8208,
-    0.172,
-    0.4879
-   ],
-   "move": "Turn",
-   "axis": [
-    -0.25882,
-    0.0,
-    -0.96593
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Leitblech4",
-   "parent": "Plattform",
-   "pivot": [
-    -1.2117,
-    0.172,
-    -1.444
-   ],
-   "move": "Turn",
-   "axis": [
-    0.76604,
-    0.0,
-    -0.64279
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Leitblech5",
-   "parent": "Plattform",
-   "pivot": [
-    -0.0,
-    0.172,
-    -1.885
-   ],
-   "move": "Turn",
-   "axis": [
     1.0,
-    0.0,
-    -0.0
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
     0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Leitblech6",
-   "parent": "Plattform",
-   "pivot": [
-    1.2117,
-    0.172,
-    -1.444
-   ],
-   "move": "Turn",
-   "axis": [
-    0.76604,
-    0.0,
-    0.64279
-   ],
-   "amount": -40,
-   "unit": "deg",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -40,
-    0.0
-   ],
-   "animation": "field mirror tilts up towards the pad during a transfer"
-  },
-  {
-   "name": "Luefter0",
-   "parent": "Arm0",
-   "pivot": [
-    -1.945,
-    1.0,
-    -0.45
-   ],
-   "move": "Spin",
-   "axis": [
-    -1.0,
-    0.0,
-    0.0
-   ],
-   "amount": 280,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "cooling fan of the pylon"
-  },
-  {
-   "name": "Ladekern0",
-   "parent": "Arm0",
-   "pivot": [
-    -1.6,
-    1.3,
-    -0.45
-   ],
-   "move": "Swell",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 0.15,
-   "unit": "share",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    0.15
-   ],
-   "animation": "charging crystal swells and glows while the field charges"
-  },
-  {
-   "name": "Spule0",
-   "parent": "Arm0",
-   "pivot": [
-    -1.6,
-    1.3,
-    -0.45
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
    ],
    "amount": -90,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "coil cage turns around the crystal while charging"
+   "animation": "inner floor ring races during the jump",
+   "ease": 1.5
+  },
+  {
+   "name": "Blendenring",
+   "parent": "Plattform",
+   "pivot": [
+    0,
+    0.28,
+    0
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -22.5,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    -22.5,
+    0.0
+   ],
+   "animation": "shutter ring uncovers the light under the pad when somebody steps up",
+   "ease": 2
+  },
+  {
+   "name": "Leitblech0",
+   "parent": "Plattform",
+   "pivot": [
+    1.4755,
+    0.318,
+    0.4231
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.27564,
+    0.0,
+    0.96126
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Leitblech1",
+   "parent": "Plattform",
+   "pivot": [
+    -0.6243,
+    0.318,
+    1.4023
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.91355,
+    0.0,
+    -0.40674
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Leitblech2",
+   "parent": "Plattform",
+   "pivot": [
+    -1.1759,
+    0.318,
+    0.9867
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.64279,
+    0.0,
+    -0.76604
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Leitblech3",
+   "parent": "Plattform",
+   "pivot": [
+    -1.4894,
+    0.318,
+    0.3714
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.24192,
+    0.0,
+    -0.9703
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Leitblech4",
+   "parent": "Plattform",
+   "pivot": [
+    -1.0854,
+    0.318,
+    -1.0854
+   ],
+   "move": "Turn",
+   "axis": [
+    0.70711,
+    0.0,
+    -0.70711
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Leitblech5",
+   "parent": "Plattform",
+   "pivot": [
+    -0.0,
+    0.318,
+    -1.535
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Leitblech6",
+   "parent": "Plattform",
+   "pivot": [
+    1.0854,
+    0.318,
+    -1.0854
+   ],
+   "move": "Turn",
+   "axis": [
+    0.70711,
+    0.0,
+    0.70711
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "guide plates rise around the pad and hold the field together",
+   "ease": 4
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Arm0",
+   "pivot": [
+    -1.887,
+    0.665,
+    -0.45
+   ],
+   "move": "Spin",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 280,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cools the rectifier"
   },
   {
    "name": "Blende0",
    "parent": "Arm0",
    "pivot": [
-    -1.458,
-    1.58,
+    -1.43,
+    1.4565,
     -0.45
    ],
    "move": "Slide",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": 0.5,
+   "amount": 0.325,
    "unit": "m",
-   "signal": "power",
+   "signal": "door",
    "rest": 0.0,
    "range": [
     0.0,
-    0.5
+    0.325
    ],
-   "animation": "shutter opens the view onto the charging crystal"
+   "animation": "shutters of the charge chamber open when somebody steps up",
+   "ease": 2.5
   },
   {
    "name": "Blende1",
    "parent": "Arm0",
    "pivot": [
-    -1.458,
-    1.02,
+    -1.43,
+    1.1135,
     -0.45
    ],
    "move": "Slide",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": -0.38,
+   "amount": -0.325,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    -0.325,
+    0.0
+   ],
+   "animation": "shutters of the charge chamber open when somebody steps up",
+   "ease": 2.5
+  },
+  {
+   "name": "Ladekern0",
+   "parent": "Arm0",
+   "pivot": [
+    -1.655,
+    1.285,
+    -0.45
+   ],
+   "move": "Swell",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.15,
+   "unit": "share",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.15
+   ],
+   "animation": "charge core flares up as it discharges into the jump",
+   "ease": 6
+  },
+  {
+   "name": "Spule0",
+   "parent": "Arm0",
+   "pivot": [
+    -1.655,
+    1.285,
+    -0.45
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "coil cage spins round the core while it discharges",
+   "ease": 1.5
+  },
+  {
+   "name": "LadestandL",
+   "parent": "Arm0",
+   "pivot": [
+    -1.655,
+    0.68,
+    -0.108
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.6,
    "unit": "m",
    "signal": "power",
    "rest": 0.0,
    "range": [
-    -0.38,
-    0.0
+    0.0,
+    0.6
    ],
-   "animation": "shutter opens the view onto the charging crystal"
+   "animation": "charge gauge: the light column climbs while the pylon charges and drops at the jump",
+   "ease": 0.45,
+   "drive": [
+    {
+     "move": "Slide",
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amount": 0.6,
+     "signal": "power",
+     "ease": 0.45
+    },
+    {
+     "move": "Slide",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": -0.5,
+     "signal": "working",
+     "ease": 0.8
+    }
+   ]
+  },
+  {
+   "name": "Kuehlklappe0",
+   "parent": "Arm0",
+   "pivot": [
+    -1.7508,
+    2.3072,
+    -0.45
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    28
+   ],
+   "animation": "cooling scales of the claw open after a jump and let the heat out",
+   "ease": 1.1
+  },
+  {
+   "name": "Kuehlklappe1",
+   "parent": "Arm0",
+   "pivot": [
+    -1.658,
+    2.69,
+    -0.45
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    28
+   ],
+   "animation": "cooling scales of the claw open after a jump and let the heat out",
+   "ease": 1.1
+  },
+  {
+   "name": "Kuehlklappe2",
+   "parent": "Arm0",
+   "pivot": [
+    -1.4751,
+    3.0186,
+    -0.45
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    28
+   ],
+   "animation": "cooling scales of the claw open after a jump and let the heat out",
+   "ease": 1.1
   },
   {
    "name": "Bogenemitter0",
    "parent": "Arm0",
    "pivot": [
-    -1.52,
-    2.55,
-    -0.68
+    -1.655,
+    2.1,
+    -0.76
    ],
    "move": "Turn",
    "axis": [
-    0,
-    0,
-    -1
+    0.0,
+    0.0,
+    -1.0
    ],
-   "amount": 28,
+   "amount": 48,
    "unit": "deg",
    "signal": "working",
    "rest": 0.0,
    "range": [
     0.0,
-    28
+    48
    ],
-   "animation": "arc emitter leans towards the pad during a transfer"
+   "animation": "arc emitters lean in and aim at the traveller",
+   "ease": 5
   },
   {
    "name": "Bogenemitter1",
    "parent": "Arm0",
    "pivot": [
-    -1.52,
-    2.55,
-    -0.22
+    -1.655,
+    2.1,
+    -0.14
    ],
    "move": "Turn",
    "axis": [
-    0,
-    0,
-    -1
+    0.0,
+    0.0,
+    -1.0
    ],
-   "amount": 28,
+   "amount": 48,
    "unit": "deg",
    "signal": "working",
    "rest": 0.0,
    "range": [
     0.0,
-    28
+    48
    ],
-   "animation": "arc emitter leans towards the pad during a transfer"
+   "animation": "arc emitters lean in and aim at the traveller",
+   "ease": 5
   },
   {
    "name": "Luefter1",
    "parent": "Arm1",
    "pivot": [
-    1.945,
-    1.0,
+    1.887,
+    0.665,
     -0.45
    ],
    "move": "Spin",
@@ -744,21 +1113,71 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "cooling fan of the pylon"
+   "animation": "cools the rectifier"
+  },
+  {
+   "name": "Blende2",
+   "parent": "Arm1",
+   "pivot": [
+    1.43,
+    1.4565,
+    -0.45
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.325,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.325
+   ],
+   "animation": "shutters of the charge chamber open when somebody steps up",
+   "ease": 2.5
+  },
+  {
+   "name": "Blende3",
+   "parent": "Arm1",
+   "pivot": [
+    1.43,
+    1.1135,
+    -0.45
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.325,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    -0.325,
+    0.0
+   ],
+   "animation": "shutters of the charge chamber open when somebody steps up",
+   "ease": 2.5
   },
   {
    "name": "Ladekern1",
    "parent": "Arm1",
    "pivot": [
-    1.6,
-    1.3,
+    1.655,
+    1.285,
     -0.45
    ],
    "move": "Swell",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 0.15,
    "unit": "share",
@@ -768,201 +1187,464 @@
     0.0,
     0.15
    ],
-   "animation": "charging crystal swells and glows while the field charges"
+   "animation": "charge core flares up as it discharges into the jump",
+   "ease": 6
   },
   {
    "name": "Spule1",
    "parent": "Arm1",
    "pivot": [
-    1.6,
-    1.3,
+    1.655,
+    1.285,
     -0.45
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 90,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "coil cage turns around the crystal while charging"
+   "animation": "coil cage spins round the core while it discharges",
+   "ease": 1.5
   },
   {
-   "name": "Blende2",
+   "name": "LadestandR",
    "parent": "Arm1",
    "pivot": [
-    1.458,
-    1.58,
-    -0.45
+    1.655,
+    0.68,
+    -0.108
    ],
    "move": "Slide",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": 0.5,
+   "amount": 0.6,
    "unit": "m",
    "signal": "power",
    "rest": 0.0,
    "range": [
     0.0,
-    0.5
+    0.6
    ],
-   "animation": "shutter opens the view onto the charging crystal"
+   "animation": "charge gauge: the light column climbs while the pylon charges and drops at the jump",
+   "ease": 0.45,
+   "drive": [
+    {
+     "move": "Slide",
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amount": 0.6,
+     "signal": "power",
+     "ease": 0.45
+    },
+    {
+     "move": "Slide",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": -0.5,
+     "signal": "working",
+     "ease": 0.8
+    }
+   ]
   },
   {
-   "name": "Blende3",
+   "name": "Kuehlklappe3",
    "parent": "Arm1",
    "pivot": [
-    1.458,
-    1.02,
+    1.7508,
+    2.3072,
     -0.45
    ],
-   "move": "Slide",
+   "move": "Turn",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    0.0,
+    -1.0
    ],
-   "amount": -0.38,
-   "unit": "m",
-   "signal": "power",
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
    "rest": 0.0,
    "range": [
-    -0.38,
-    0.0
+    0.0,
+    28
    ],
-   "animation": "shutter opens the view onto the charging crystal"
+   "animation": "cooling scales of the claw open after a jump and let the heat out",
+   "ease": 1.1
+  },
+  {
+   "name": "Kuehlklappe4",
+   "parent": "Arm1",
+   "pivot": [
+    1.658,
+    2.69,
+    -0.45
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    28
+   ],
+   "animation": "cooling scales of the claw open after a jump and let the heat out",
+   "ease": 1.1
+  },
+  {
+   "name": "Kuehlklappe5",
+   "parent": "Arm1",
+   "pivot": [
+    1.4751,
+    3.0186,
+    -0.45
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    28
+   ],
+   "animation": "cooling scales of the claw open after a jump and let the heat out",
+   "ease": 1.1
   },
   {
    "name": "Bogenemitter2",
    "parent": "Arm1",
    "pivot": [
-    1.52,
-    2.55,
-    -0.68
+    1.655,
+    2.1,
+    -0.76
    ],
    "move": "Turn",
    "axis": [
-    0,
-    0,
-    1
+    0.0,
+    0.0,
+    1.0
    ],
-   "amount": 28,
+   "amount": 48,
    "unit": "deg",
    "signal": "working",
    "rest": 0.0,
    "range": [
     0.0,
-    28
+    48
    ],
-   "animation": "arc emitter leans towards the pad during a transfer"
+   "animation": "arc emitters lean in and aim at the traveller",
+   "ease": 5
   },
   {
    "name": "Bogenemitter3",
    "parent": "Arm1",
    "pivot": [
-    1.52,
-    2.55,
-    -0.22
+    1.655,
+    2.1,
+    -0.14
    ],
    "move": "Turn",
    "axis": [
-    0,
-    0,
-    1
+    0.0,
+    0.0,
+    1.0
    ],
-   "amount": 28,
+   "amount": 48,
    "unit": "deg",
    "signal": "working",
    "rest": 0.0,
    "range": [
     0.0,
-    28
+    48
    ],
-   "animation": "arc emitter leans towards the pad during a transfer"
+   "animation": "arc emitters lean in and aim at the traveller",
+   "ease": 5
   },
   {
-   "name": "Haloring0",
+   "name": "Halokranz0",
    "parent": "Halo",
    "pivot": [
     0,
-    3.08,
+    3.21,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.2,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.2,
+    0.0
+   ],
+   "animation": "carriages of the halo come down over the traveller, one out of the other",
+   "ease": 3
+  },
+  {
+   "name": "Haloring0",
+   "parent": "Halokranz0",
+   "pivot": [
+    0,
+    3.21,
     0
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": 35,
+   "amount": 25,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "outer gyro ring turns in the halo while the pad has power"
+   "animation": "halo rings idle, run up when somebody steps up and race during the jump",
+   "ease": 1.2,
+   "drive": [
+    {
+     "move": "Spin",
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amount": 25,
+     "signal": "power",
+     "ease": 1.2
+    },
+    {
+     "move": "Spin",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": 60,
+     "signal": "door",
+     "ease": 0.9
+    },
+    {
+     "move": "Spin",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": 170,
+     "signal": "working",
+     "ease": 2.0
+    }
+   ]
+  },
+  {
+   "name": "Halokranz1",
+   "parent": "Halokranz0",
+   "pivot": [
+    0,
+    3.21,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.2,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.2,
+    0.0
+   ],
+   "animation": "carriages of the halo come down over the traveller, one out of the other",
+   "ease": 3
   },
   {
    "name": "Haloring1",
-   "parent": "Haloring0",
+   "parent": "Halokranz1",
    "pivot": [
     0,
-    3.08,
+    3.21,
     0
    ],
    "move": "Spin",
    "axis": [
-    1,
-    0,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": 70,
+   "amount": -30,
    "unit": "deg/s",
-   "signal": "working",
+   "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "middle gyro ring tumbles about x during a transfer"
+   "animation": "halo rings idle, run up when somebody steps up and race during the jump",
+   "ease": 1.2,
+   "drive": [
+    {
+     "move": "Spin",
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amount": -30,
+     "signal": "power",
+     "ease": 1.2
+    },
+    {
+     "move": "Spin",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": -80,
+     "signal": "door",
+     "ease": 0.9
+    },
+    {
+     "move": "Spin",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": -230,
+     "signal": "working",
+     "ease": 2.0
+    }
+   ]
+  },
+  {
+   "name": "Halokranz2",
+   "parent": "Halokranz1",
+   "pivot": [
+    0,
+    3.21,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.2,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.2,
+    0.0
+   ],
+   "animation": "carriages of the halo come down over the traveller, one out of the other",
+   "ease": 3
   },
   {
    "name": "Haloring2",
-   "parent": "Haloring1",
+   "parent": "Halokranz2",
    "pivot": [
     0,
-    3.08,
+    3.21,
     0
    ],
    "move": "Spin",
    "axis": [
-    0,
-    0,
-    1
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": -110,
+   "amount": 40,
    "unit": "deg/s",
-   "signal": "working",
+   "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "inner gyro ring spins about z during a transfer"
+   "animation": "halo rings idle, run up when somebody steps up and race during the jump",
+   "ease": 1.2,
+   "drive": [
+    {
+     "move": "Spin",
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amount": 40,
+     "signal": "power",
+     "ease": 1.2
+    },
+    {
+     "move": "Spin",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": 110,
+     "signal": "door",
+     "ease": 0.9
+    },
+    {
+     "move": "Spin",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": 320,
+     "signal": "working",
+     "ease": 2.0
+    }
+   ]
   },
   {
    "name": "Fokus",
-   "parent": "Haloring2",
+   "parent": "Halokranz2",
    "pivot": [
     0,
-    3.08,
+    3.24,
     0
    ],
    "move": "Swell",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 0.25,
    "unit": "share",
@@ -972,21 +1654,22 @@
     0.0,
     0.25
    ],
-   "animation": "focus crystal pulses while the field is working"
+   "animation": "focus crystal flares over the traveller",
+   "ease": 6
   },
   {
    "name": "Wahlrad",
    "parent": "Pult",
    "pivot": [
-    1.51,
-    1.0751,
-    1.5619
+    1.485,
+    1.1037,
+    1.594
    ],
    "move": "Turn",
    "axis": [
-    -0.0,
-    0.88658,
-    0.46257
+    0.0,
+    0.8866,
+    0.4626
    ],
    "amount": 60,
    "unit": "deg",
@@ -996,21 +1679,22 @@
     -60,
     60
    ],
-   "animation": "destination dial clicks through the teleporters"
+   "animation": "dial turns to the next destination",
+   "ease": 6
   },
   {
    "name": "Hebel",
    "parent": "Pult",
    "pivot": [
-    1.745,
-    0.82,
-    1.5
+    1.115,
+    1.0897,
+    1.6036
    ],
    "move": "Turn",
    "axis": [
-    1,
-    0,
-    0
+    1.0,
+    0.0,
+    0.0
    ],
    "amount": -40,
    "unit": "deg",
@@ -1020,49 +1704,99 @@
     -40,
     0.0
    ],
-   "animation": "transfer lever is pulled when somebody steps up"
+   "animation": "lever arms the pad when somebody steps up",
+   "ease": 4
   },
   {
    "name": "Zielkugel",
    "parent": "Pult",
    "pivot": [
     1.3,
-    1.46,
-    1.3
+    1.375,
+    1.345
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 30,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "destination globe turns above the console"
+   "animation": "globe shows the place at the other end"
   },
   {
    "name": "Zielring",
    "parent": "Pult",
    "pivot": [
     1.3,
-    1.46,
-    1.3
+    1.375,
+    1.345
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": -70,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "scan ring turns around the globe"
+   "animation": "bearing ring runs round the globe"
+  },
+  {
+   "name": "Ladezeiger",
+   "parent": "Lampenmast",
+   "pivot": [
+    -1.5,
+    1.045,
+    1.62
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 240,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    240
+   ],
+   "animation": "charge dial climbs while the pylons charge and drops at the jump",
+   "ease": 0.45,
+   "drive": [
+    {
+     "move": "Turn",
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "amount": 240,
+     "signal": "power",
+     "ease": 0.45
+    },
+    {
+     "move": "Turn",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "amount": -200,
+     "signal": "working",
+     "ease": 0.8
+    }
+   ]
   }
  ],
  "colliders": {
@@ -1076,6 +1810,18 @@
     3.5,
     0.3,
     3.5
+   ]
+  },
+  "COL_Box_Tritt": {
+   "centre": [
+    0.0,
+    0.075,
+    1.87
+   ],
+   "size": [
+    1.24,
+    0.15,
+    0.24
    ]
   },
   "COL_Box_Arm0": {
@@ -1126,5 +1872,8 @@
     0.3
    ]
   }
- }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "45aef5cd3d69980f37e04b867b55cc3d207022d53971febd72559337dc00b597"
 }

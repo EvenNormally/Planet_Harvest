@@ -1,6 +1,6 @@
 {
  "name": "Building_Survey",
- "description": "Vermessungsstation 4 x 4 m: Sockel, Kabine mit Leitstand, drehender Sensormast mit Parabolschuessel und Lidar, Bohrsonde mit Teleskoprohr und Probenkarussell, Radar, Wetterstation, Pult mit Kartenhologramm. Bewegte Teile siehe moving.",
+ "description": "Vermessungsstation 4 x 4 m: offener Stahlrahmen um einen Sondenschacht mit Emitterglocke und Endloswinde, Bohrkernlager, Messschrank mit Schreiber, Teleskopmast mit Abtastbalken und Parabolschuessel, Pult mit Blockmodell des Untergrunds.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Survey.fbx",
  "module": "g02_vermessung",
  "parts": {
@@ -12,6 +12,38 @@
    ],
    "parent": null
   },
+  "Stuetzfuss0": {
+   "pivot": [
+    -1.7,
+    0.22,
+    -1.7
+   ],
+   "parent": "Sockel"
+  },
+  "Stuetzfuss1": {
+   "pivot": [
+    1.7,
+    0.22,
+    -1.7
+   ],
+   "parent": "Sockel"
+  },
+  "Stuetzfuss2": {
+   "pivot": [
+    -1.7,
+    0.22,
+    1.7
+   ],
+   "parent": "Sockel"
+  },
+  "Stuetzfuss3": {
+   "pivot": [
+    1.7,
+    0.22,
+    1.7
+   ],
+   "parent": "Sockel"
+  },
   "Kabine": {
    "pivot": [
     0,
@@ -20,11 +52,91 @@
    ],
    "parent": null
   },
+  "Sonde0": {
+   "pivot": [
+    0.0,
+    1.39,
+    -0.5
+   ],
+   "parent": "Kabine"
+  },
+  "Sonde1": {
+   "pivot": [
+    0.0,
+    1.1,
+    -0.5
+   ],
+   "parent": "Sonde0"
+  },
+  "Impulsring0": {
+   "pivot": [
+    0.0,
+    0.7215,
+    -0.5
+   ],
+   "parent": "Sonde1"
+  },
+  "Impulsring1": {
+   "pivot": [
+    0.0,
+    0.7544,
+    -0.5
+   ],
+   "parent": "Sonde1"
+  },
+  "Impulsring2": {
+   "pivot": [
+    0.0,
+    0.7869,
+    -0.5
+   ],
+   "parent": "Sonde1"
+  },
+  "Sondenkopf": {
+   "pivot": [
+    0.0,
+    0.58,
+    -0.5
+   ],
+   "parent": "Sonde1"
+  },
+  "Sondenwinde": {
+   "pivot": [
+    -0.6,
+    1.93,
+    -0.5
+   ],
+   "parent": "Kabine"
+  },
+  "Umlenkrolle": {
+   "pivot": [
+    -0.6,
+    0.45,
+    -0.5
+   ],
+   "parent": "Kabine"
+  },
+  "Probenkarussell": {
+   "pivot": [
+    -0.95,
+    0.44,
+    0.08
+   ],
+   "parent": "Kabine"
+  },
+  "Pruefkopf": {
+   "pivot": [
+    -0.95,
+    1.02,
+    -0.11
+   ],
+   "parent": "Kabine"
+  },
   "Luefter0": {
    "pivot": [
     -0.22,
     1.42,
-    -1.5
+    -1.485
    ],
    "parent": "Kabine"
   },
@@ -32,55 +144,31 @@
    "pivot": [
     0.6,
     1.42,
-    -1.5
-   ],
-   "parent": "Kabine"
-  },
-  "Sondenwinde": {
-   "pivot": [
-    -0.55,
-    1.45,
-    -0.6
-   ],
-   "parent": "Kabine"
-  },
-  "Sonde0": {
-   "pivot": [
-    -1.0,
-    1.78,
-    -0.6
-   ],
-   "parent": "Kabine"
-  },
-  "Sonde1": {
-   "pivot": [
-    -1.0,
-    1.62,
-    -0.6
-   ],
-   "parent": "Sonde0"
-  },
-  "Sondenkopf": {
-   "pivot": [
-    -1.0,
-    0.49,
-    -0.6
-   ],
-   "parent": "Sonde1"
-  },
-  "Probenkarussell": {
-   "pivot": [
-    -0.6,
-    0.44,
-    -0.22
+    -1.485
    ],
    "parent": "Kabine"
   },
   "Klappe": {
    "pivot": [
-    1.31,
-    1.285,
-    -0.95
+    1.279,
+    1.28,
+    -0.952
+   ],
+   "parent": "Kabine"
+  },
+  "Papierwalze": {
+   "pivot": [
+    0.9,
+    1.055,
+    0.568
+   ],
+   "parent": "Kabine"
+  },
+  "Schreibstift": {
+   "pivot": [
+    0.9,
+    1.46,
+    0.552
    ],
    "parent": "Kabine"
   },
@@ -92,90 +180,114 @@
    ],
    "parent": null
   },
-  "Kamera": {
-   "pivot": [
-    0.66,
-    2.15,
-    1.2
-   ],
-   "parent": "Dach"
-  },
-  "Statuslampe": {
-   "pivot": [
-    1.35,
-    2.55,
-    0.9
-   ],
-   "parent": "Dach"
-  },
   "Radar": {
    "pivot": [
-    -0.82,
-    2.74,
-    0.2
+    -1.0,
+    2.66,
+    -0.5
    ],
    "parent": "Dach"
   },
   "Satschuessel": {
    "pivot": [
-    0.72,
-    2.48,
-    0.18
-   ],
-   "parent": "Dach"
-  },
-  "Windfahne": {
-   "pivot": [
-    0.62,
-    2.96,
-    -1.2
+    1.0,
+    2.65,
+    -0.5
    ],
    "parent": "Dach"
   },
   "Windmesser": {
    "pivot": [
     0.62,
-    3.28,
-    -1.2
+    3.0,
+    -1.29
    ],
    "parent": "Dach"
   },
-  "Peitschenantenne0": {
+  "Windfahne": {
    "pivot": [
-    1.12,
-    2.36,
-    -1.32
-   ],
-   "parent": "Dach"
-  },
-  "Peitschenantenne1": {
-   "pivot": [
-    -1.12,
-    2.36,
-    0.52
+    0.62,
+    2.8,
+    -1.29
    ],
    "parent": "Dach"
   },
   "Peilantenne": {
    "pivot": [
-    -0.95,
-    2.4,
-    -0.95
+    -0.42,
+    2.58,
+    -1.32
    ],
    "parent": "Dach"
   },
-  "Mastkranz": {
+  "Statuslampe": {
+   "pivot": [
+    1.12,
+    2.72,
+    0.52
+   ],
+   "parent": "Dach"
+  },
+  "Kamera": {
+   "pivot": [
+    0.9,
+    2.15,
+    0.86
+   ],
+   "parent": "Dach"
+  },
+  "Abtastbalken": {
    "pivot": [
     0.0,
-    2.58,
+    3.45,
     -0.5
    ],
    "parent": "Dach"
   },
+  "Mastrohr0": {
+   "pivot": [
+    0.0,
+    3.64,
+    -0.5
+   ],
+   "parent": "Dach"
+  },
+  "Mastrohr1": {
+   "pivot": [
+    0.0,
+    3.99,
+    -0.5
+   ],
+   "parent": "Mastrohr0"
+  },
+  "Mastkranz": {
+   "pivot": [
+    0.0,
+    4.1,
+    -0.5
+   ],
+   "parent": "Mastrohr1"
+  },
+  "Peitschenantenne0": {
+   "pivot": [
+    -0.12,
+    4.59,
+    -0.93
+   ],
+   "parent": "Mastkranz"
+  },
+  "Peitschenantenne1": {
+   "pivot": [
+    0.12,
+    4.59,
+    -0.93
+   ],
+   "parent": "Mastkranz"
+  },
   "Laserkopf": {
    "pivot": [
-    0.48,
-    3.49,
+    0.52,
+    4.315,
     -0.5
    ],
    "parent": "Mastkranz"
@@ -183,7 +295,7 @@
   "Schuessel": {
    "pivot": [
     0.0,
-    4.3,
+    4.6,
     -0.5
    ],
    "parent": "Mastkranz"
@@ -198,43 +310,91 @@
   },
   "Stufe1": {
    "pivot": [
-    -0.3,
-    0.95,
-    1.725
+    0.215,
+    0.67,
+    1.66
    ],
    "parent": "Pult"
   },
   "Stufe2": {
    "pivot": [
     0.0,
-    0.95,
-    1.725
+    0.67,
+    1.66
    ],
    "parent": "Pult"
   },
   "Stufe3": {
    "pivot": [
-    0.3,
-    0.95,
-    1.725
+    -0.215,
+    0.67,
+    1.66
    ],
    "parent": "Pult"
   },
   "Hologrammring": {
    "pivot": [
     0.0,
-    1.52,
-    1.235
+    1.245,
+    1.44
    ],
    "parent": "Pult"
   },
   "Hologramm": {
    "pivot": [
     0.0,
-    1.62,
-    1.235
+    1.29,
+    1.44
    ],
    "parent": "Pult"
+  },
+  "Schicht0": {
+   "pivot": [
+    0.0,
+    1.332,
+    1.44
+   ],
+   "parent": "Hologramm"
+  },
+  "Schicht1": {
+   "pivot": [
+    0.0,
+    1.382,
+    1.44
+   ],
+   "parent": "Schicht0"
+  },
+  "Schicht2": {
+   "pivot": [
+    0.0,
+    1.432,
+    1.44
+   ],
+   "parent": "Schicht1"
+  },
+  "Schicht3": {
+   "pivot": [
+    0.0,
+    1.482,
+    1.44
+   ],
+   "parent": "Schicht2"
+  },
+  "Schicht4": {
+   "pivot": [
+    0.0,
+    1.532,
+    1.44
+   ],
+   "parent": "Schicht3"
+  },
+  "Scanrahmen": {
+   "pivot": [
+    0.0,
+    1.6,
+    1.44
+   ],
+   "parent": "Hologramm"
   }
  },
  "anchors": {
@@ -248,24 +408,24 @@
   }
  },
  "size": [
-  3.64,
-  5.642,
-  3.8
+  3.725,
+  5.28,
+  3.952
  ],
  "lo": [
-  -1.82,
+  -1.862,
   0.0,
-  -1.82
+  -1.967
  ],
  "hi": [
-  1.82,
-  5.642,
-  1.98
+  1.862,
+  5.28,
+  1.985
  ],
  "triangles": [
-  35758,
-  8090,
-  802
+  33730,
+  7390,
+  1652
  ],
  "footprint": [
   4.0,
@@ -274,12 +434,357 @@
  "height": 5.7,
  "moving": [
   {
+   "name": "Stuetzfuss0",
+   "parent": "Sockel",
+   "pivot": [
+    -1.7,
+    0.22,
+    -1.7
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.065,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.0
+   ],
+   "animation": "stabiliser jack presses its foot onto the ground while the station runs",
+   "ease": 1.5
+  },
+  {
+   "name": "Stuetzfuss1",
+   "parent": "Sockel",
+   "pivot": [
+    1.7,
+    0.22,
+    -1.7
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.065,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.0
+   ],
+   "animation": "stabiliser jack presses its foot onto the ground while the station runs",
+   "ease": 1.5
+  },
+  {
+   "name": "Stuetzfuss2",
+   "parent": "Sockel",
+   "pivot": [
+    -1.7,
+    0.22,
+    1.7
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.065,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.0
+   ],
+   "animation": "stabiliser jack presses its foot onto the ground while the station runs",
+   "ease": 1.5
+  },
+  {
+   "name": "Stuetzfuss3",
+   "parent": "Sockel",
+   "pivot": [
+    1.7,
+    0.22,
+    1.7
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -0.065,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.0
+   ],
+   "animation": "stabiliser jack presses its foot onto the ground while the station runs",
+   "ease": 1.5
+  },
+  {
+   "name": "Sonde0",
+   "parent": "Kabine",
+   "pivot": [
+    0.0,
+    1.39,
+    -0.5
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.25,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.25,
+    0.25
+   ],
+   "animation": "probe carriage rides down and up its guide rods, once per sweep",
+   "ease": 3
+  },
+  {
+   "name": "Sonde1",
+   "parent": "Sonde0",
+   "pivot": [
+    0.0,
+    1.1,
+    -0.5
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.25,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.25,
+    0.25
+   ],
+   "animation": "inner stem telescopes and sets the emitter bell down on the soil",
+   "ease": 3
+  },
+  {
+   "name": "Impulsring0",
+   "parent": "Sonde1",
+   "pivot": [
+    0.0,
+    0.7215,
+    -0.5
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.013,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.013,
+    0.013
+   ],
+   "animation": "pulse ring on the bell: the wave runs outwards into the ground",
+   "rate": 1.6,
+   "delay": 0.3
+  },
+  {
+   "name": "Impulsring1",
+   "parent": "Sonde1",
+   "pivot": [
+    0.0,
+    0.7544,
+    -0.5
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.013,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.013,
+    0.013
+   ],
+   "animation": "pulse ring on the bell: the wave runs outwards into the ground",
+   "rate": 1.6,
+   "delay": 0.3
+  },
+  {
+   "name": "Impulsring2",
+   "parent": "Sonde1",
+   "pivot": [
+    0.0,
+    0.7869,
+    -0.5
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.013,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.013,
+    0.013
+   ],
+   "animation": "pulse ring on the bell: the wave runs outwards into the ground",
+   "rate": 1.6,
+   "delay": 0.3
+  },
+  {
+   "name": "Sondenkopf",
+   "parent": "Sonde1",
+   "pivot": [
+    0.0,
+    0.58,
+    -0.5
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 200,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "emitter crown under the bell spins while it radiates into the ground"
+  },
+  {
+   "name": "Sondenwinde",
+   "parent": "Kabine",
+   "pivot": [
+    -0.6,
+    1.93,
+    -0.5
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 174.68225461305587,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -174.68225461305587,
+    174.68225461305587
+   ],
+   "animation": "winch drum turns exactly as far as the rope carries the probe carriage",
+   "ease": 3
+  },
+  {
+   "name": "Umlenkrolle",
+   "parent": "Kabine",
+   "pivot": [
+    -0.6,
+    0.45,
+    -0.5
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 174.68225461305587,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -174.68225461305587,
+    174.68225461305587
+   ],
+   "animation": "return sheave of the endless probe rope",
+   "ease": 3
+  },
+  {
+   "name": "Probenkarussell",
+   "parent": "Kabine",
+   "pivot": [
+    -0.95,
+    0.44,
+    0.08
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 30,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "core samples pass under the analysing head"
+  },
+  {
+   "name": "Pruefkopf",
+   "parent": "Kabine",
+   "pivot": [
+    -0.95,
+    1.02,
+    -0.11
+   ],
+   "move": "Bob",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.035,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.035,
+    0.035
+   ],
+   "animation": "analysing head dips towards every core that passes",
+   "rate": 0.6667
+  },
+  {
    "name": "Luefter0",
    "parent": "Kabine",
    "pivot": [
     -0.22,
     1.42,
-    -1.5
+    -1.485
    ],
    "move": "Spin",
    "axis": [
@@ -292,7 +797,7 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "cooling fan of the electronics"
+   "animation": "cooling fan of the emitter's power unit"
   },
   {
    "name": "Luefter1",
@@ -300,7 +805,7 @@
    "pivot": [
     0.6,
     1.42,
-    -1.5
+    -1.485
    ],
    "move": "Spin",
    "axis": [
@@ -313,132 +818,21 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "cooling fan of the electronics"
-  },
-  {
-   "name": "Sondenwinde",
-   "parent": "Kabine",
-   "pivot": [
-    -0.55,
-    1.45,
-    -0.6
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    0,
-    1
-   ],
-   "amount": 160,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "winch pays the probe cable out while the probe lowers"
-  },
-  {
-   "name": "Sonde0",
-   "parent": "Kabine",
-   "pivot": [
-    -1.0,
-    1.78,
-    -0.6
-   ],
-   "move": "Slide",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -0.75,
-   "unit": "m",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -0.75,
-    0.0
-   ],
-   "animation": "outer probe tube runs down through the plinth while the station surveys"
-  },
-  {
-   "name": "Sonde1",
-   "parent": "Sonde0",
-   "pivot": [
-    -1.0,
-    1.62,
-    -0.6
-   ],
-   "move": "Slide",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -0.75,
-   "unit": "m",
-   "signal": "working",
-   "rest": 0.0,
-   "range": [
-    -0.75,
-    0.0
-   ],
-   "animation": "inner probe tube telescopes out of the outer one"
-  },
-  {
-   "name": "Sondenkopf",
-   "parent": "Sonde1",
-   "pivot": [
-    -1.0,
-    0.49,
-    -0.6
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 360,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "drill bit at the tip of the probe"
-  },
-  {
-   "name": "Probenkarussell",
-   "parent": "Kabine",
-   "pivot": [
-    -0.6,
-    0.44,
-    -0.22
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 30,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "core sample carousel steps on while samples come up"
+   "animation": "cooling fan of the emitter's power unit"
   },
   {
    "name": "Klappe",
    "parent": "Kabine",
    "pivot": [
-    1.31,
-    1.285,
-    -0.95
+    1.279,
+    1.28,
+    -0.952
    ],
    "move": "Turn",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 95,
    "unit": "deg",
@@ -448,66 +842,89 @@
     0.0,
     95
    ],
-   "animation": "maintenance hatch swings open when somebody comes near"
+   "animation": "maintenance hatch of the instrument racks swings open when somebody comes near",
+   "ease": 3
   },
   {
-   "name": "Kamera",
-   "parent": "Dach",
+   "name": "Papierwalze",
+   "parent": "Kabine",
    "pivot": [
-    0.66,
-    2.15,
-    1.2
+    0.9,
+    1.055,
+    0.568
    ],
-   "move": "Turn",
+   "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    1.0,
+    0.0,
+    0.0
    ],
-   "amount": 35,
-   "unit": "deg",
+   "amount": 25,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "chart paper runs over the roll of the recorder"
+  },
+  {
+   "name": "Schreibstift",
+   "parent": "Kabine",
+   "pivot": [
+    0.9,
+    1.46,
+    0.552
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.115,
+   "unit": "m",
    "signal": "swing",
    "rest": 0.0,
    "range": [
-    -35,
-    35
+    -0.115,
+    0.115
    ],
-   "animation": "camera pans over the place in front of the console"
+   "animation": "pen of the recorder swings with the sounding",
+   "ease": 6
   },
   {
    "name": "Radar",
    "parent": "Dach",
    "pivot": [
-    -0.82,
-    2.74,
-    0.2
+    -1.0,
+    2.66,
+    -0.5
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 60,
    "unit": "deg/s",
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "search radar"
+   "animation": "search radar bar"
   },
   {
    "name": "Satschuessel",
    "parent": "Dach",
    "pivot": [
-    0.72,
-    2.48,
-    0.18
+    1.0,
+    2.65,
+    -0.5
    ],
    "move": "Turn",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 50,
    "unit": "deg",
@@ -517,45 +934,22 @@
     -50,
     50
    ],
-   "animation": "small dish looks to and fro while the station surveys"
-  },
-  {
-   "name": "Windfahne",
-   "parent": "Dach",
-   "pivot": [
-    0.62,
-    2.96,
-    -1.2
-   ],
-   "move": "Turn",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 40,
-   "unit": "deg",
-   "signal": "swing",
-   "rest": 0.0,
-   "range": [
-    -40,
-    40
-   ],
-   "animation": "wind vane swings with the gusts"
+   "animation": "data link dish follows the relay to and fro",
+   "ease": 2
   },
   {
    "name": "Windmesser",
    "parent": "Dach",
    "pivot": [
     0.62,
-    3.28,
-    -1.2
+    3.0,
+    -1.29
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 240,
    "unit": "deg/s",
@@ -565,129 +959,252 @@
    "animation": "cup anemometer"
   },
   {
-   "name": "Peitschenantenne0",
+   "name": "Windfahne",
    "parent": "Dach",
    "pivot": [
-    1.12,
-    2.36,
-    -1.32
+    0.62,
+    2.8,
+    -1.29
    ],
    "move": "Sway",
    "axis": [
-    0,
-    0,
-    1
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": 4,
+   "amount": 35,
    "unit": "deg",
    "signal": "always",
    "rest": 0.0,
    "range": [
-    -4,
-    4
+    -35,
+    35
    ],
-   "animation": "whip aerial sways in the wind"
-  },
-  {
-   "name": "Peitschenantenne1",
-   "parent": "Dach",
-   "pivot": [
-    -1.12,
-    2.36,
-    0.52
-   ],
-   "move": "Sway",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "amount": 4,
-   "unit": "deg",
-   "signal": "always",
-   "rest": 0.0,
-   "range": [
-    -4,
-    4
-   ],
-   "animation": "whip aerial sways in the wind"
+   "animation": "wind vane swings with the gusts",
+   "rate": 0.07
   },
   {
    "name": "Peilantenne",
    "parent": "Dach",
    "pivot": [
-    -0.95,
-    2.4,
-    -0.95
+    -0.42,
+    2.58,
+    -1.32
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 45,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "direction finder loop turns while the station searches for deposits"
+   "animation": "direction finder loop searches for the ore bearing"
   },
   {
-   "name": "Mastkranz",
+   "name": "Kamera",
+   "parent": "Dach",
+   "pivot": [
+    0.9,
+    2.15,
+    0.86
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 35,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -35,
+    35
+   ],
+   "animation": "camera pans over the place in front of the console",
+   "ease": 2
+  },
+  {
+   "name": "Abtastbalken",
    "parent": "Dach",
    "pivot": [
     0.0,
-    2.58,
+    3.45,
     -0.5
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 24,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "scan boom sweeps two sounding pods over the ground around the station"
+  },
+  {
+   "name": "Mastrohr0",
+   "parent": "Dach",
+   "pivot": [
+    0.0,
+    3.64,
+    -0.5
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.2,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.2
+   ],
+   "animation": "lower mast stage runs out when the station starts, in when it is switched off",
+   "ease": 1.2
+  },
+  {
+   "name": "Mastrohr1",
+   "parent": "Mastrohr0",
+   "pivot": [
+    0.0,
+    3.99,
+    -0.5
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.2,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.2
+   ],
+   "animation": "upper mast stage",
+   "ease": 1.2
+  },
+  {
+   "name": "Mastkranz",
+   "parent": "Mastrohr1",
+   "pivot": [
+    0.0,
+    4.1,
+    -0.5
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 12,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "the whole sensor mast turns slowly while the station has power"
+   "animation": "mast head with the dish slews round while the station has power"
+  },
+  {
+   "name": "Peitschenantenne0",
+   "parent": "Mastkranz",
+   "pivot": [
+    -0.12,
+    4.59,
+    -0.93
+   ],
+   "move": "Sway",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 4,
+   "unit": "deg",
+   "signal": "always",
+   "rest": 0.0,
+   "range": [
+    -4,
+    4
+   ],
+   "animation": "whip aerial sways in the wind",
+   "rate": 0.45
+  },
+  {
+   "name": "Peitschenantenne1",
+   "parent": "Mastkranz",
+   "pivot": [
+    0.12,
+    4.59,
+    -0.93
+   ],
+   "move": "Sway",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 4,
+   "unit": "deg",
+   "signal": "always",
+   "rest": 0.0,
+   "range": [
+    -4,
+    4
+   ],
+   "animation": "whip aerial sways in the wind",
+   "rate": 0.45
   },
   {
    "name": "Laserkopf",
    "parent": "Mastkranz",
    "pivot": [
-    0.48,
-    3.49,
+    0.52,
+    4.315,
     -0.5
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
-   "amount": 120,
+   "amount": 150,
    "unit": "deg/s",
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "lidar drum scans the surroundings"
+   "animation": "laser drum scans the surroundings"
   },
   {
    "name": "Schuessel",
    "parent": "Mastkranz",
    "pivot": [
     0.0,
-    4.3,
+    4.6,
     -0.5
    ],
    "move": "Turn",
    "axis": [
-    1,
-    0,
-    0
+    1.0,
+    0.0,
+    0.0
    ],
    "amount": 12,
    "unit": "deg",
@@ -697,49 +1214,205 @@
     -12,
     12
    ],
-   "animation": "dish nods over its elevation axle while the station surveys"
+   "animation": "dish tracks in elevation while the station sounds",
+   "ease": 2
   },
   {
    "name": "Hologrammring",
    "parent": "Pult",
    "pivot": [
     0.0,
-    1.52,
-    1.235
+    1.245,
+    1.44
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": -40,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "light ring turns against the map hologram"
+   "animation": "compass ring turns under the block model"
   },
   {
    "name": "Hologramm",
    "parent": "Pult",
    "pivot": [
     0.0,
-    1.62,
-    1.235
+    1.29,
+    1.44
    ],
    "move": "Spin",
    "axis": [
-    0,
-    1,
-    0
+    0.0,
+    1.0,
+    0.0
    ],
    "amount": 18,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "terrain hologram with ore veins turns over the console"
+   "animation": "block model of the ground under the station turns over the console"
+  },
+  {
+   "name": "Schicht0",
+   "parent": "Hologramm",
+   "pivot": [
+    0.0,
+    1.332,
+    1.44
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.04,
+   "unit": "m",
+   "signal": "progress",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.04
+   ],
+   "animation": "layers of the block model rise one after the other as the sounding progresses",
+   "ease": 2,
+   "delay": 0.3
+  },
+  {
+   "name": "Schicht1",
+   "parent": "Schicht0",
+   "pivot": [
+    0.0,
+    1.382,
+    1.44
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.04,
+   "unit": "m",
+   "signal": "progress",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.04
+   ],
+   "animation": "layers of the block model rise one after the other as the sounding progresses",
+   "ease": 2,
+   "delay": 0.3
+  },
+  {
+   "name": "Schicht2",
+   "parent": "Schicht1",
+   "pivot": [
+    0.0,
+    1.432,
+    1.44
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.04,
+   "unit": "m",
+   "signal": "progress",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.04
+   ],
+   "animation": "layers of the block model rise one after the other as the sounding progresses",
+   "ease": 2,
+   "delay": 0.3
+  },
+  {
+   "name": "Schicht3",
+   "parent": "Schicht2",
+   "pivot": [
+    0.0,
+    1.482,
+    1.44
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.04,
+   "unit": "m",
+   "signal": "progress",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.04
+   ],
+   "animation": "layers of the block model rise one after the other as the sounding progresses",
+   "ease": 2,
+   "delay": 0.3
+  },
+  {
+   "name": "Schicht4",
+   "parent": "Schicht3",
+   "pivot": [
+    0.0,
+    1.532,
+    1.44
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.04,
+   "unit": "m",
+   "signal": "progress",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.04
+   ],
+   "animation": "layers of the block model rise one after the other as the sounding progresses",
+   "ease": 2,
+   "delay": 0.3
+  },
+  {
+   "name": "Scanrahmen",
+   "parent": "Hologramm",
+   "pivot": [
+    0.0,
+    1.6,
+    1.44
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.21,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.21,
+    0.21
+   ],
+   "animation": "scan frame travels through the block model in step with the probe",
+   "ease": 3
   }
  ],
  "colliders": {
@@ -790,6 +1463,21 @@
     1.3,
     0.6
    ]
+  },
+  "COL_Box_Tritt": {
+   "centre": [
+    0.0,
+    0.075,
+    1.89
+   ],
+   "size": [
+    1.5,
+    0.15,
+    0.2
+   ]
   }
- }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "2ff507150d01960689037587baac88a6de247ae3237114a557c50dff2af7fe58"
 }

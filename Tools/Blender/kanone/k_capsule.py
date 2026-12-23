@@ -23,14 +23,14 @@ def build_bay(m):
         p.lathe([(1.0, W - 0.04), (1.58, W - 0.04), (1.58, W + 0.14), (1.46, W + 0.3), (1.0, W + 0.3)], "graphite", pos=tuple(x), n=24, wear=0.6)
         p.lathe([(0, W + 0.28), (1.42, W + 0.28), (1.4, Lo.BAY_Y), (0, Lo.BAY_Y)], "deck_dark", pos=tuple(x), n=24, wear=0.5)
         for r in (0.88, 1.38):
-            p.add(K.geo_lathe([(r + 0.06, Lo.BAY_Y + 0.004), (r, Lo.BAY_Y + 0.004)], K.seg(24), caps=False), Matrix.Translation(x), "hazard" if r < 1.3 else "red", d=1,
+            p.add(K.geo_lathe([(r + 0.06, Lo.BAY_Y - 0.01), (r + 0.06, Lo.BAY_Y + 0.004), (r, Lo.BAY_Y + 0.004), (r, Lo.BAY_Y - 0.01)], K.seg(24), True), Matrix.Translation(x), "hazard" if r < 1.3 else "red", d=1,
                   outward=lambda q: K.B((0, 1, 0)), wear=0.7)
         p.rivets([(x + polar(1.52, t, W + 0.22), polar(0.8, t, 0.6)) for t in range(0, 360, 30)], 0.07, 0.05, "steel", 5)
         # guide horns: inner face at 1.59 m, a container at scale 1.75 needs 1.49 m
         for j in range(4):
             t = a + 45 + 90 * j
             G = Matrix.Translation(x) @ K.rframe(t, 0, 0)
-            p.prism([(1.4, W), (1.86, W), (1.86, W + 0.2), (1.74, W + 1.0), (1.67, W + 1.06), (1.61, W + 0.95), (1.61, W + 0.3), (1.4, W + 0.3)], -0.15, 0.15, "red",
+            p.prism([(1.4, W), (1.86, W), (1.86, W + 0.2), (1.74, W + 1.0), (1.67, W + 1.06), (1.61, W + 0.95), (1.61, W + 0.31), (1.4, W + 0.31)], -0.15, 0.15, "red",
                     m=G, bev=0, wear=0.6)
             p.box((1.607, W + 0.72, 0), (0.03, 0.4, 0.2), "rubber", m=G, bev=0, d=1)
             p.bolt(G @ Vector((1.786, W + 0.62, 0)), polar(0.8, t, 0.14), "steel", 0.06, 0.05)
@@ -56,7 +56,7 @@ def build_console(m):
     # tread plate with hazard edge, pedestal, sloped desk between red side frames
     p.box((0, 0.02, 0.1), (2.7, 0.06, 2.1), "gun", m=C, bev=0.015, wear=0.8)
     for k in range(9):
-        p.box((-1.2 + 0.3 * k, 0.054, 1.02), (0.3, 0.012, 0.2), "hazard" if k % 2 == 0 else "graphite_dark", m=C, bev=0, d=1, wear=0.8)
+        p.box((-1.18 + 0.295 * k, 0.054, 1.02), (0.295, 0.012, 0.2), "hazard" if k % 2 == 0 else "graphite_dark", m=C, bev=0, d=1, wear=0.8)
     p.prism([(-0.42, 0.04), (0.3, 0.04), (0.3, 0.62), (0.46, 0.78), (0.46, 0.9), (-0.42, 1.18)], -0.86, 0.86, "blue_dark", m=C @ ALONG_X, bev=0.03, wear=0.5)
     for e in (-1, 1):
         p.prism([(-0.5, 0.04), (0.38, 0.04), (0.38, 0.6), (0.54, 0.76), (0.54, 0.98), (-0.5, 1.28)], e * 0.93 - 0.07, e * 0.93 + 0.07, "red", m=C @ ALONG_X, bev=0.025, wear=0.6)

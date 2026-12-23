@@ -11,6 +11,7 @@ import st_kit as K
 
 UNITY_MODELS = os.path.join(K.PROJECT, "Assets", "_Game", "Art", "Models", "Coast")
 MANIFESTS = os.path.join(K.HERE, "manifest")
+TRIALS = os.path.join(K.OUT, "manifest_trial")
 LOD1_SHARE, LOD2_SHARE = 0.40, 0.12
 AXES = {"rise": [0, 1, 0], "turn": [0, 1, 0], "open": [0, 1, 0]}
 
@@ -136,8 +137,9 @@ def _fbx(path, objs, root):
                              bake_anim=False, path_mode='STRIP', embed_textures=False, use_custom_props=False)
 
 
-def finish(spec, lods, export=True, strict=True):
-    """Meshes, bake, contract check, FBX, manifest and .blend of one model. lods = [Model LOD0, LOD1, LOD2]."""
+def finish(spec, lods, export=True, strict=True, gate=None):
+    """Meshes, bake, contract check, FBX, manifest and .blend of one model. lods = [Model LOD0, LOD1, LOD2].
+    gate(spec, objects) -> list of error texts, asked before the export (build_staedte.py --audit)."""
     coll = bpy.data.collections.new(spec.name)
     bpy.context.scene.collection.children.link(coll)
     info, errors = check(spec, lods)
@@ -162,14 +164,19 @@ def finish(spec, lods, export=True, strict=True):
         info["extra_tris"]["lines"], len(m0.cols)), flush=True)
     for e in errors:
         print("[staedte]   CONTRACT %s: %s" % (spec.name, e), flush=True)
+    bpy.context.view_layer.update()
+    for e in gate(spec, objs) if gate else ():
+        errors.append(e)
+        print("[staedte]   AUDIT %s: %s" % (spec.name, e), flush=True)
     if errors and strict and export:
         raise ContractError(spec.name + ": " + "; ".join(errors))
     if export:
         os.makedirs(UNITY_MODELS, exist_ok=True)
-        os.makedirs(MANIFESTS, exist_ok=True)
         bpy.context.view_layer.update()
         _fbx(os.path.join(UNITY_MODELS, spec.name + ".fbx"), objs, root)
-        with open(os.path.join(MANIFESTS, spec.name + ".json"), "w", encoding="utf-8", newline="\n") as f:
-            f.write("{\n" + ",\n".join("  %s: %s" % (json.dumps(k), json.dumps(v, ensure_ascii=False)) for k, v in info.items()) + "\n}\n")
+    folder = MANIFESTS if export else TRIALS           # a trial build leaves its measurements for manifest_frozen.py --dir
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, spec.name + ".json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("{\n" + ",\n".join("  %s: %s" % (json.dumps(k), json.dumps(v, ensure_ascii=False)) for k, v in info.items()) + "\n}\n")
     os.makedirs(K.OUT, exist_ok=True)
     return info, errors, objs

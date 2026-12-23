@@ -6,7 +6,7 @@
   "bury": 2.4,
   "site": true,
   "interior": [],
-  "tris": [5510, 1358, 356],
+  "tris": [5634, 1392, 356],
   "extra_tris": {"reveal": 716, "lines": 420},
   "colliders": 3,
   "reveal": {"part": "Wild_Waystone_Reveal", "kind": "turn", "amount": 270, "axis": [0, 1, 0], "pivot": [0.0, 2.98, 0.0]}

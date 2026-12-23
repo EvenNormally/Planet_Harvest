@@ -6,7 +6,7 @@
   "bury": 9.5,
   "site": true,
   "interior": [[0, 2.7, 0, 4.2, 5.0, 4.2]],
-  "tris": [11895, 3454, 1338],
+  "tris": [12528, 3926, 1414],
   "extra_tris": {"reveal": 764, "lines": 420},
   "colliders": 8,
   "reveal": {"part": "High_Tower_Reveal", "kind": "rise", "amount": 2.3, "axis": [0, 1, 0], "pivot": [0.0, 19.2, 0.0]}

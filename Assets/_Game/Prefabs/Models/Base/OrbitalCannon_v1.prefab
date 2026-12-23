@@ -19915,8 +19915,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: -2.0766323, y: 12.658915, z: 6.830003}
-    m_Extent: {x: 2.2223418, y: 12.861084, z: 8.033772}
+    m_Center: {x: -2.0766323, y: 12.658915, z: 6.82993}
+    m_Extent: {x: 2.2223418, y: 12.861084, z: 8.033846}
 --- !u!1 &2625535506375525272
 GameObject:
   m_ObjectHideFlags: 0
@@ -21086,7 +21086,7 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000035762787, y: -1.7864151, z: -5.416938}
+    m_Center: {x: 0.00000059604645, y: -1.7864151, z: -5.416938}
     m_Extent: {x: 3.42, y: 3.6964154, z: 5.8830614}
 --- !u!1 &2766297011073474417
 GameObject:
@@ -60809,8 +60809,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: -0.6770458, y: 9.137501, z: -0.4178362}
-    m_Extent: {x: 1.3937607, y: 10.4375, z: 1.771373}
+    m_Center: {x: -0.67704535, y: 9.137501, z: -0.4178362}
+    m_Extent: {x: 1.3937602, y: 10.4375, z: 1.771373}
 --- !u!1 &7935489796468702851
 GameObject:
   m_ObjectHideFlags: 0
@@ -61766,8 +61766,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: -1.3626192, y: 7.769425, z: 0.00000011920929}
-    m_Extent: {x: 1.5173805, y: 2.0805755, z: 2.4153857}
+    m_Center: {x: -1.3626192, y: 7.769425, z: 0}
+    m_Extent: {x: 1.5173805, y: 2.0805755, z: 2.4150572}
 --- !u!1 &8105234025657003134
 GameObject:
   m_ObjectHideFlags: 0

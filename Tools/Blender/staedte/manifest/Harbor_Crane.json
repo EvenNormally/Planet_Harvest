@@ -6,8 +6,8 @@
   "bury": 5.6,
   "site": true,
   "interior": [[0, 2.2, 0, 2.9, 4.0, 2.9]],
-  "tris": [6994, 1596, 544],
-  "extra_tris": {"reveal": 1838, "lines": 204},
+  "tris": [7378, 1814, 600],
+  "extra_tris": {"reveal": 1890, "lines": 204},
   "colliders": 7,
   "reveal": {"part": "Harbor_Crane_Reveal", "kind": "turn", "amount": 165, "axis": [0, 1, 0], "pivot": [0.0, 5.1, 0.0]}
 }

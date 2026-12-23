@@ -6,7 +6,7 @@
   "bury": 6.6,
   "site": true,
   "interior": [[0, 4.5, 0, 3.2, 8.4, 3.2]],
-  "tris": [11933, 3696, 1024],
+  "tris": [12158, 3944, 1014],
   "extra_tris": {"reveal": 932, "lines": 210},
   "colliders": 7,
   "reveal": {"part": "Wild_Watchtower_Reveal", "kind": "turn", "amount": 150, "axis": [0, 1, 0], "pivot": [0.0, 10.35, 1.15]}

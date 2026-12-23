@@ -13,7 +13,10 @@ What it adds
                 drives it (see MOTION TABLE below). It goes into the manifest;
   * audits      clear_volume() keeps volumes free of geometry (bay, door, footpath), uncovered() lists solid looking shapes at
                 walking height that no collider covers;
-  * shots()     review pictures with free cameras, a 1.8 m figure for scale and the baked occlusion visible.
+  * shots()     review pictures with free cameras, a 1.8 m figure for scale and the baked occlusion visible;
+  * clean mesh  every shape is drawn into a bmesh of its own, welded, freed of faces without area and turned the right way
+                round before it joins its part (Tools/Blender/common/mesh_clean.py); every face remembers where it was drawn,
+                gebaeude_audit.py reads that.
 
 ------------------------------------------------------------------ MOTION TABLE
 Every moving part rests with identity rotation in a parent that rests with identity rotation too, so its axis is the same in
@@ -31,15 +34,19 @@ frames, mullions and a few narrow glints that read as glass.
 import json
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "pumpen")))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "common")))
 
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
+import mesh_audit  # noqa: E402
+import mesh_clean  # noqa: E402
 import pump_kit as P  # noqa: E402
 from pump_kit import K, R, axis_frame, hexc, rounded_path, trs  # noqa: E402,F401
 from r01_praezision import PLAN, Pen as RobotPen, bone_frame, outline, turned  # noqa: E402,F401
@@ -162,8 +169,12 @@ class Pen(RobotPen):
     bar = hose
 
     def screw(self, pos, axis, r=0.022, color="iron"):
-        if self.lod == 0:                   # five sided head, 15 triangles
-            self.p.add(turned([(r, -0.001), (r * 0.8, r * 0.6), (0, r * 0.6)], 5), axis_frame(self.at(pos), self.turn @ Vector(axis)), color, keep=True)
+        """Five sided head, 15 triangles; its open foot reaches half a radius (3 mm at least) into what it sits on, along the
+        same cone (like the vehicles, #319)."""
+        if self.lod == 0:
+            d = max(0.003, r * 0.5)
+            foot = r * (1 + 0.2 * (d - 0.001) / (r * 0.6 + 0.001))
+            self.p.add(turned([(foot, -d), (r * 0.8, r * 0.6), (0, r * 0.6)], 5), axis_frame(self.at(pos), self.turn @ Vector(axis)), color, keep=True)
 
     def screws(self, c, axis, circle_r, count, r=0.02, color="iron", phase=0.0):
         m = axis_frame(Vector(c), Vector(axis))
@@ -304,6 +315,18 @@ def wall_pen(part, side, half, inside=False):
 
 
 # ------------------------------------------------------------------ the building
+SRC = mesh_clean.Sources(re.compile(r"^[gs]\d\d_\w+\.py$"), re.compile(r"^(g_hilfe_\w+|s_hilfe|pump_kit)\.py$"), (RobotPen,))
+
+
+class BuildingPart(R.RobotPart):
+    """Part whose shapes are tidied one by one before they join it."""
+
+    def add(self, geo, matrix, color, bevel=0.0, angle=45.0, segments=2, keep=False):
+        with mesh_clean.Scratch(self, SRC):
+            super().add(geo, matrix, color, bevel, angle, segments, keep)
+        return self
+
+
 class Building(P.Pump):
     """One grid building. The module's build(r) declares parts, anchors, colliders and the motion list."""
 
@@ -313,6 +336,14 @@ class Building(P.Pump):
         self.motion = {}
         self.boxes = {}
         self.bright = set()
+        self.bake = True                      # False: no occlusion bake (quick audit runs, never for an export)
+
+    def part(self, name, pivot=(0, 0, 0), parent=None):
+        if isinstance(parent, str):
+            parent = next(p for p in self.parts if p.name == parent)
+        p = BuildingPart(self, name, pivot, parent)
+        self.parts.append(p)
+        return p
 
     def collider(self, name, pos, size):
         if self.lod == 0:
@@ -354,7 +385,13 @@ class Building(P.Pump):
         self.slide(shift)
 
     def build_levels(self, build):
-        super().build_levels(build)
+        plain = K.bake_surface
+        if not self.bake:
+            K.bake_surface = lambda tool, reach=0.0: None
+        try:
+            super().build_levels(build)
+        finally:
+            K.bake_surface = plain
         for o in self.collection.objects:
             if o.type == 'MESH' and o.name.split("__")[0] in self.bright:
                 col = o.data.color_attributes["Col"]
@@ -366,7 +403,8 @@ class Building(P.Pump):
         return self
 
     def write_to(self, module, out=None):
-        """FBX, .blend and manifest: into `out`, or (default) to their places in the repository."""
+        """FBX, .blend and manifest: into `out`, or (default) to their places in the repository. build_gebaeude.py always
+        names a folder and copies from there with --install (audited builds only)."""
         saved = (R.MODELS, R.HERE, P.HERE)
         category = self.category
         if out:
@@ -448,10 +486,27 @@ def check(r, mod):
             bad.append(f"{title}: {name} reaches into it at {where}")
     for name, where in r.uncovered(ignore=getattr(mod, "UNCOVERED_OK", ())).items():
         bad.append(f"{name}: no collider at {sorted(where)[:6]} ({len(where)} points)")
+    if getattr(mod, "BUDGET", None):
+        bad += mesh_audit.budget_problems(r.level_triangles(), mod.BUDGET)
     return bad
 
 
 # ------------------------------------------------------------------ review pictures
+# EEVEE needs a GPU context, which a headless Blender on macOS does not get (it ends in the Metal driver); there the
+# pictures come from Cycles on the CPU. PH_RENDER_ENGINE = BLENDER_EEVEE | CYCLES overrides the choice.
+ENGINE = os.environ.get("PH_RENDER_ENGINE") or ("CYCLES" if sys.platform == "darwin" else "BLENDER_EEVEE")
+CYCLES_SAMPLES = int(os.environ.get("PH_RENDER_SAMPLES", "24"))
+
+
+def set_engine(scene):
+    scene.render.engine = ENGINE
+    if ENGINE == 'CYCLES':
+        scene.cycles.device = 'CPU'
+        scene.cycles.samples = CYCLES_SAMPLES
+        scene.cycles.use_denoising = True
+        scene.cycles.max_bounces = 3
+
+
 def show_occlusion():
     """Multiplies the baked occlusion into the preview materials, as the Field Finish does (85 %)."""
     for mat in bpy.data.materials:
@@ -522,7 +577,7 @@ def shots(r, folder, views, size=(1280, 720), tag=""):
     cam = bpy.data.objects.new("Shot", cam_data)
     scene.collection.objects.link(cam)
     scene.camera = cam
-    scene.render.engine = 'BLENDER_EEVEE'
+    set_engine(scene)
     scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.image_settings.file_format = 'PNG'
     out = []

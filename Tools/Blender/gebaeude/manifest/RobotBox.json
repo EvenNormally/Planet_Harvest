@@ -1,6 +1,6 @@
 {
  "name": "RobotBox",
- "description": "Roboterkiste in Einheitsgroesse (Spiel skaliert mit RobotBox.Scale 1,2 / 1,7 / 2,4): Korpus 1 x 0,64 x 1 m, Deckel mit zwei Klappen, Riegel, Luefter, Fuellstandsfenster, Auslassturm mit Ring und Leuchte bei (0,32 | 1,1 | -0,32).",
+ "description": "Roboterkiste in Einheitsgroesse (Spiel skaliert mit RobotBox.Scale 1,2 / 1,7 / 2,4): Frachtkiste mit Eckbeschlaegen und Wellblech, zweimal zwei Faltdeckel, Riegel, Hubboden mit Ladung, Fuellstandsfenster, Luefter, Ladebuchse, Auslassturm mit Leuchte bei (0,32 | 1,1 | -0,32).",
  "fbx": "Assets/_Game/Art/Models/Machines/RobotBox.fbx",
  "module": "s05_roboterkiste",
  "parts": {
@@ -14,41 +14,65 @@
   },
   "Deckelklappe0": {
    "pivot": [
-    -0.455,
-    0.622,
+    -0.432,
+    0.628,
     0.15
    ],
    "parent": "Korpus"
   },
+  "Deckelblatt0": {
+   "pivot": [
+    -0.218,
+    0.6095,
+    0.15
+   ],
+   "parent": "Deckelklappe0"
+  },
   "Riegel0": {
    "pivot": [
-    -0.22,
-    0.565,
-    0.476
+    -0.33,
+    0.572,
+    0.518
    ],
    "parent": "Korpus"
   },
   "Deckelklappe1": {
    "pivot": [
-    0.455,
-    0.622,
+    0.432,
+    0.628,
     0.15
    ],
    "parent": "Korpus"
   },
+  "Deckelblatt1": {
+   "pivot": [
+    0.218,
+    0.6095,
+    0.15
+   ],
+   "parent": "Deckelklappe1"
+  },
   "Riegel1": {
    "pivot": [
-    0.22,
-    0.565,
-    0.476
+    0.33,
+    0.572,
+    0.518
+   ],
+   "parent": "Korpus"
+  },
+  "Hubboden": {
+   "pivot": [
+    0,
+    0.175,
+    0.15
    ],
    "parent": "Korpus"
   },
   "Luefter": {
    "pivot": [
-    -0.5,
+    -0.492,
     0.3,
-    0
+    -0.06
    ],
    "parent": "Korpus"
   },
@@ -63,8 +87,32 @@
   "Auslassring": {
    "pivot": [
     0.32,
-    0.97,
+    0.94,
     -0.32
+   ],
+   "parent": "Korpus"
+  },
+  "Auslassklaue0": {
+   "pivot": [
+    0.362,
+    1.003,
+    -0.2473
+   ],
+   "parent": "Korpus"
+  },
+  "Auslassklaue1": {
+   "pivot": [
+    0.236,
+    1.003,
+    -0.32
+   ],
+   "parent": "Korpus"
+  },
+  "Auslassklaue2": {
+   "pivot": [
+    0.362,
+    1.003,
+    -0.3927
    ],
    "parent": "Korpus"
   },
@@ -73,14 +121,6 @@
     0.32,
     1.1,
     -0.32
-   ],
-   "parent": "Korpus"
-  },
-  "Antenne": {
-   "pivot": [
-    -0.38,
-    0.68,
-    -0.38
    ],
    "parent": "Korpus"
   }
@@ -97,23 +137,23 @@
  },
  "size": [
   1.05,
-  1.228,
-  1.008
+  1.242,
+  1.052
  ],
  "lo": [
   -0.525,
   0.0,
-  -0.504
+  -0.525
  ],
  "hi": [
   0.525,
-  1.228,
-  0.504
+  1.242,
+  0.527
  ],
  "triangles": [
-  8008,
-  1824,
-  218
+  8898,
+  2148,
+  392
  ],
  "footprint": [
   1.04,
@@ -125,87 +165,9 @@
    "name": "Deckelklappe0",
    "parent": "Korpus",
    "pivot": [
-    -0.455,
-    0.622,
+    -0.432,
+    0.628,
     0.15
-   ],
-   "move": "Turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "amount": 72,
-   "unit": "deg",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": [
-    0.0,
-    72
-   ],
-   "animation": "lid leaf opens while the robot unloads into the box",
-   "drive": "new MoveSpec(\"Deckelklappe0\", Move.Turn, Z, 72f, R.Work)"
-  },
-  {
-   "name": "Riegel0",
-   "parent": "Korpus",
-   "pivot": [
-    -0.22,
-    0.565,
-    0.476
-   ],
-   "move": "Turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "amount": -80,
-   "unit": "deg",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": [
-    -80,
-    0.0
-   ],
-   "animation": "latch flips up before the leaf opens",
-   "drive": "new MoveSpec(\"Riegel0\", Move.Turn, Z, -80f, R.Work)"
-  },
-  {
-   "name": "Deckelklappe1",
-   "parent": "Korpus",
-   "pivot": [
-    0.455,
-    0.622,
-    0.15
-   ],
-   "move": "Turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "amount": -72,
-   "unit": "deg",
-   "signal": "working",
-   "rig_signal": "R.Work",
-   "rest": 0.0,
-   "range": [
-    -72,
-    0.0
-   ],
-   "animation": "lid leaf opens while the robot unloads into the box",
-   "drive": "new MoveSpec(\"Deckelklappe1\", Move.Turn, Z, -72f, R.Work)"
-  },
-  {
-   "name": "Riegel1",
-   "parent": "Korpus",
-   "pivot": [
-    0.22,
-    0.565,
-    0.476
    ],
    "move": "Turn",
    "axis": [
@@ -222,16 +184,179 @@
     0.0,
     80
    ],
-   "animation": "latch flips up before the leaf opens",
-   "drive": "new MoveSpec(\"Riegel1\", Move.Turn, Z, 80f, R.Work)"
+   "animation": "outer lid leaf swings up on the side wall while robot or chain work",
+   "drive": "new MoveSpec(\"Deckelklappe0\", Move.Turn, Z, 80f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Deckelblatt0",
+   "parent": "Deckelklappe0",
+   "pivot": [
+    -0.218,
+    0.6095,
+    0.15
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -150,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -150,
+    0.0
+   ],
+   "animation": "inner lid leaf folds down against the outer one: the mouth is free",
+   "drive": "new MoveSpec(\"Deckelblatt0\", Move.Turn, Z, -150f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Riegel0",
+   "parent": "Korpus",
+   "pivot": [
+    -0.33,
+    0.572,
+    0.518
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 110,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    110
+   ],
+   "animation": "clamp lets go of the lid and folds forward; same ease as the lid, so the hook also clears the leaf while closing",
+   "drive": "new MoveSpec(\"Riegel0\", Move.Turn, X, 110f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Deckelklappe1",
+   "parent": "Korpus",
+   "pivot": [
+    0.432,
+    0.628,
+    0.15
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -80,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -80,
+    0.0
+   ],
+   "animation": "outer lid leaf swings up on the side wall while robot or chain work",
+   "drive": "new MoveSpec(\"Deckelklappe1\", Move.Turn, Z, -80f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Deckelblatt1",
+   "parent": "Deckelklappe1",
+   "pivot": [
+    0.218,
+    0.6095,
+    0.15
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 150,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    150
+   ],
+   "animation": "inner lid leaf folds down against the outer one: the mouth is free",
+   "drive": "new MoveSpec(\"Deckelblatt1\", Move.Turn, Z, 150f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Riegel1",
+   "parent": "Korpus",
+   "pivot": [
+    0.33,
+    0.572,
+    0.518
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 110,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    110
+   ],
+   "animation": "clamp lets go of the lid and folds forward; same ease as the lid, so the hook also clears the leaf while closing",
+   "drive": "new MoveSpec(\"Riegel1\", Move.Turn, X, 110f, R.Work, ease: 3f)",
+   "ease": 3
+  },
+  {
+   "name": "Hubboden",
+   "parent": "Korpus",
+   "pivot": [
+    0,
+    0.175,
+    0.15
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.19,
+   "unit": "m",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.19
+   ],
+   "animation": "tray with the ore rises on the guide rods up to the mouth",
+   "drive": "new MoveSpec(\"Hubboden\", Move.Slide, Y, 0.19f, R.Work, ease: 2.5f)",
+   "ease": 2.5
   },
   {
    "name": "Luefter",
    "parent": "Korpus",
    "pivot": [
-    -0.5,
+    -0.492,
     0.3,
-    0
+    -0.06
    ],
    "move": "Spin",
    "axis": [
@@ -276,7 +401,7 @@
    "parent": "Korpus",
    "pivot": [
     0.32,
-    0.97,
+    0.94,
     -0.32
    ],
    "move": "Spin",
@@ -291,35 +416,89 @@
    "rig_signal": "R.Work",
    "rest": 0.0,
    "range": null,
-   "animation": "outlet ring spins while a chain draws from the box",
+   "animation": "coil ring of the outlet spins while a chain draws from the box",
    "drive": "new MoveSpec(\"Auslassring\", Move.Spin, Y, 220f, R.Work)"
   },
   {
-   "name": "Antenne",
+   "name": "Auslassklaue0",
    "parent": "Korpus",
    "pivot": [
-    -0.38,
-    0.68,
-    -0.38
+    0.362,
+    1.003,
+    -0.2473
    ],
-   "move": "Sway",
+   "move": "Turn",
    "axis": [
-    1.0,
+    0.86603,
     0.0,
-    0.0
+    -0.5
    ],
-   "amount": 7,
+   "amount": 32,
    "unit": "deg",
-   "signal": "always",
-   "rig_signal": "R.Always",
+   "signal": "working",
+   "rig_signal": "R.Work",
    "rest": 0.0,
    "range": [
-    -7,
-    7
+    0.0,
+    32
    ],
-   "animation": "whip antenna sways a little",
-   "drive": "new MoveSpec(\"Antenne\", Move.Sway, X, 7f, R.Always, rate: 0.5f)",
-   "rate": 0.5
+   "animation": "claw of the lamp cage opens where the beam leaves the box",
+   "drive": "new MoveSpec(\"Auslassklaue0\", Move.Turn, new Vector3(0.866f, 0f, -0.5f), 32f, R.Work, ease: 4f)",
+   "ease": 4
+  },
+  {
+   "name": "Auslassklaue1",
+   "parent": "Korpus",
+   "pivot": [
+    0.236,
+    1.003,
+    -0.32
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 32,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    32
+   ],
+   "animation": "claw of the lamp cage opens where the beam leaves the box",
+   "drive": "new MoveSpec(\"Auslassklaue1\", Move.Turn, Z, 32f, R.Work, ease: 4f)",
+   "ease": 4
+  },
+  {
+   "name": "Auslassklaue2",
+   "parent": "Korpus",
+   "pivot": [
+    0.362,
+    1.003,
+    -0.3927
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.86603,
+    0.0,
+    -0.5
+   ],
+   "amount": 32,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    32
+   ],
+   "animation": "claw of the lamp cage opens where the beam leaves the box",
+   "drive": "new MoveSpec(\"Auslassklaue2\", Move.Turn, new Vector3(-0.866f, 0f, -0.5f), 32f, R.Work, ease: 4f)",
+   "ease": 4
   }
  ],
  "device": {
@@ -332,21 +511,29 @@
    "swing": "R.Reach"
   },
   "code_names": {
-   "Leuchte": "MiningRobotFleet.BuildBox/ShowBox (unit.BoxLamp tint)",
+   "Leuchte": "MiningRobotFleet.BuildBox/ShowBox (unit.BoxLamp tint, all levels)",
    "Fuellstand": "MiningRobotFleet.ShowBox (unit.BoxFill: scale y)",
    "Auslass": "MiningRobotFleet.OutletOf (0.32, OutletHeight, -0.32) x Scale",
    "Korpus": "body (old primitive name)"
   },
-  "replaces": "no FBX before: MiningRobotFleet.BuildBox primitives (Korpus, Band, Deckel, Auslass, Leuchte, Skala, Fuellstand/Saeule)"
+  "replaces": "RobotBox.fbx of ENTSCHEIDUNGEN #252"
  },
  "drive": [
-  "new MoveSpec(\"Deckelklappe0\", Move.Turn, Z, 72f, R.Work)",
-  "new MoveSpec(\"Riegel0\", Move.Turn, Z, -80f, R.Work)",
-  "new MoveSpec(\"Deckelklappe1\", Move.Turn, Z, -72f, R.Work)",
-  "new MoveSpec(\"Riegel1\", Move.Turn, Z, 80f, R.Work)",
+  "new MoveSpec(\"Deckelklappe0\", Move.Turn, Z, 80f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Deckelblatt0\", Move.Turn, Z, -150f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Riegel0\", Move.Turn, X, 110f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Deckelklappe1\", Move.Turn, Z, -80f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Deckelblatt1\", Move.Turn, Z, 150f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Riegel1\", Move.Turn, X, 110f, R.Work, ease: 3f)",
+  "new MoveSpec(\"Hubboden\", Move.Slide, Y, 0.19f, R.Work, ease: 2.5f)",
   "new MoveSpec(\"Luefter\", Move.Spin, X, 380f, R.Power)",
   "new MoveSpec(\"Fuellstand\", Move.Stretch /* new */, Y, 1f, R.Fill)",
   "new MoveSpec(\"Auslassring\", Move.Spin, Y, 220f, R.Work)",
-  "new MoveSpec(\"Antenne\", Move.Sway, X, 7f, R.Always, rate: 0.5f)"
- ]
+  "new MoveSpec(\"Auslassklaue0\", Move.Turn, new Vector3(0.866f, 0f, -0.5f), 32f, R.Work, ease: 4f)",
+  "new MoveSpec(\"Auslassklaue1\", Move.Turn, Z, 32f, R.Work, ease: 4f)",
+  "new MoveSpec(\"Auslassklaue2\", Move.Turn, new Vector3(-0.866f, 0f, -0.5f), 32f, R.Work, ease: 4f)"
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "def40e60e8a25362a27c62fd078fdba7373de33a3d717ef03dbcc045c859452f"
 }

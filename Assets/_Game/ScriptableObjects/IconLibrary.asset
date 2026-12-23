@@ -34,6 +34,12 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 69d1e26f8da3f9549aade4ac186eca85, type: 3}
   - {fileID: 21300000, guid: a6c0bdc3ebe877644b603d31a6767c3a, type: 3}
   - {fileID: 21300000, guid: 98f5291be315ca4438e2828f3014056e, type: 3}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   scanner: {fileID: 21300000, guid: 39b24271ea4595943820741bb90caa12, type: 3}
   hopper: {fileID: 21300000, guid: 1a47c3348c921ab458c60062d1eb4341, type: 3}
   mast: {fileID: 21300000, guid: af0ac1da78be9a141a5019c7768f09ac, type: 3}

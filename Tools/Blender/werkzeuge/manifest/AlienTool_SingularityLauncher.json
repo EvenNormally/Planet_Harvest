@@ -1,50 +1,59 @@
 {
  "name": "AlienTool_SingularityLauncher",
- "description": "Singularitaets-Werfer v4: schwebende Obsidianschuppen um einen weissen Lichtkern, drei Stosszaehne halten den Ringkaefig um die schwarze Kugel, zweiter Griff im Kiel, Pivot = Griffmitte, +Z.",
+ "description": "Singularitaets-Werfer v5: Obsidiansichel um eine schwarze Kugel, drei Kreiselringe richten sich zum Wurf aus und fahren als Lauf nach vorn, Rippen mit Lichtwendel, Ladeauge am Heck, Pivot = Griffmitte, +Z.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_SingularityLauncher.fbx",
  "blend": "../blend/AlienTool_SingularityLauncher.blend",
  "parts": [
   "Gehaeuse",
-  "Ladeleuchten",
-  "Ladering",
-  "Ladering_Licht",
-  "Ring_Aussen",
-  "Ring_Mitte",
-  "Ring_Innen",
+  "Leitung",
+  "Wendel",
+  "Pupille",
+  "Horn_Oben",
+  "Horn_Unten",
+  "Rippe_1",
+  "Rippe_2",
+  "Rippe_3",
+  "Rippe_4",
+  "Reif_Aussen",
+  "Reif_Mitte",
+  "Reif_Innen",
   "Kugel",
-  "Kugel_Halo"
+  "Photonenring",
+  "Akkretion",
+  "Einfall",
+  "Stoss"
  ],
  "clips": [
   {
    "name": "Idle",
    "first": 0,
-   "last": 288,
+   "last": 192,
    "loop": true
   },
   {
    "name": "Einsatz",
-   "first": 288,
-   "last": 312,
+   "first": 192,
+   "last": 228,
    "loop": false
   },
   {
    "name": "Laden",
-   "first": 312,
-   "last": 481,
+   "first": 228,
+   "last": 392,
    "loop": false
   }
  ],
  "fps": 24,
  "size": [
-  0.305,
-  0.451,
-  0.754
+  0.293,
+  0.511,
+  0.71
  ],
- "triangles": 24844,
+ "triangles": 34908,
  "triangles_lod": [
-  24844,
-  7752,
-  1894
+  34908,
+  7802,
+  1434
  ],
  "slots": [
   "PH_finish",
@@ -56,48 +65,93 @@
    0,
    0
   ],
-  "Ladeleuchten": [
+  "Leitung": [
    0.0,
-   0.183,
-   -0.08
+   0.2,
+   0.36
   ],
-  "Ladering": [
+  "Wendel": [
    0.0,
-   0.165,
-   0.347
+   0.2,
+   0.022
   ],
-  "Ladering_Licht": [
+  "Pupille": [
    0.0,
-   0.165,
-   0.347
+   0.2,
+   -0.1008
   ],
-  "Ring_Aussen": [
+  "Horn_Oben": [
    0.0,
-   0.165,
-   0.52
+   0.36662,
+   0.32153
   ],
-  "Ring_Mitte": [
+  "Horn_Unten": [
    0.0,
-   0.165,
-   0.52
+   0.03338,
+   0.32153
   ],
-  "Ring_Innen": [
+  "Rippe_1": [
    0.0,
-   0.165,
-   0.52
+   0.2,
+   -0.046
+  ],
+  "Rippe_2": [
+   0.0,
+   0.2,
+   -0.004
+  ],
+  "Rippe_3": [
+   0.0,
+   0.2,
+   0.039
+  ],
+  "Rippe_4": [
+   0.0,
+   0.2,
+   0.083
+  ],
+  "Reif_Aussen": [
+   0.0,
+   0.2,
+   0.36
+  ],
+  "Reif_Mitte": [
+   0.0,
+   0.2,
+   0.36
+  ],
+  "Reif_Innen": [
+   0.0,
+   0.2,
+   0.36
   ],
   "Kugel": [
    0.0,
-   0.165,
-   0.52
+   0.2,
+   0.36
   ],
-  "Kugel_Halo": [
+  "Photonenring": [
    0.0,
-   0.165,
-   0.52
+   0.2,
+   0.36
+  ],
+  "Akkretion": [
+   0.0,
+   0.2,
+   0.36
+  ],
+  "Einfall": [
+   0.0,
+   0.2,
+   0.36
+  ],
+  "Stoss": [
+   0.0,
+   0.2,
+   0.36
   ]
  },
- "sha256": "775e46d305124bcbcea1a2bdbd2b9544612c710cb6276559f4eeab8b7556e599",
+ "sha256": "e6cf5ed977f50c79309ceeebd1899488dec3733de4c7088ad67c4df1fa024633",
  "game_model": "AlienSingularityLauncher",
  "view_tags": [
   "1_vorne-schraeg",
@@ -107,7 +161,7 @@
  "view_yaw": [
   130.0,
   90.0,
-  25.0
+  35.0
  ],
  "view_pitch": [
   18.0,
@@ -115,59 +169,271 @@
   25.0
  ],
  "profile": {
-  "spin_up": 0.4,
-  "spin_down": 1.0,
-  "hold": 0.3,
-  "shot_rise": 0.12,
-  "shot_fall": 0.8
+  "spin_up": 0.05,
+  "spin_down": 3.9,
+  "hold": 1.5,
+  "shot_rise": 0.16,
+  "shot_fall": 0.9
  },
  "hand": {
-  "scale": 0.567
+  "scale": 0.66,
+  "position": [
+   0,
+   0.01,
+   0
+  ],
+  "euler": [
+   0,
+   -6,
+   0
+  ]
  },
  "rig": [
   {
-   "part": "Ring_Aussen",
+   "part": "Reif_Aussen",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 13.0,
+   "pulse_idle": 30.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.125,
+   "hz_work": 0.125,
+   "phase": 0.05
+  },
+  {
+   "part": "Reif_Aussen",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -13.0
+  },
+  {
+   "part": "Reif_Aussen",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 30.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.125,
+   "hz_work": 0.125,
+   "phase": 0.3
+  },
+  {
+   "part": "Reif_Aussen",
    "kind": "spin",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 20.0,
+   "work": 2.0
+  },
+  {
+   "part": "Reif_Aussen",
+   "kind": "slide",
    "by": "shot",
    "axis": [
     0,
     0,
     1
    ],
-   "idle": 30.0,
-   "work": 0.0
+   "idle": 0.0,
+   "work": 0.05
   },
   {
-   "part": "Ring_Mitte",
+   "part": "Reif_Aussen",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.002
+  },
+  {
+   "part": "Reif_Mitte",
    "kind": "swing",
-   "by": "shot",
+   "by": "drive",
    "axis": [
     1,
     0,
     0
    ],
    "idle": 0.0,
-   "work": 90.0,
-   "pulse_idle": 55.0,
+   "work": 19.0,
+   "pulse_idle": 46.0,
    "pulse_work": 0.0,
-   "hz_idle": 0.16666666666666666,
-   "hz_work": 0.16666666666666666
+   "hz_idle": 0.1875,
+   "hz_work": 0.1875,
+   "phase": 0.4
   },
   {
-   "part": "Ring_Innen",
+   "part": "Reif_Mitte",
    "kind": "swing",
    "by": "shot",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -19.0
+  },
+  {
+   "part": "Reif_Mitte",
+   "kind": "swing",
+   "by": "drive",
    "axis": [
     0,
     1,
     0
    ],
    "idle": 0.0,
-   "work": 90.0,
-   "pulse_idle": 70.0,
+   "work": 0.0,
+   "pulse_idle": -46.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.1875,
+   "hz_work": 0.1875,
+   "phase": 0.65
+  },
+  {
+   "part": "Reif_Mitte",
+   "kind": "spin",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": -35.0,
+   "work": -3.5
+  },
+  {
+   "part": "Reif_Mitte",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.11
+  },
+  {
+   "part": "Reif_Mitte",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0035
+  },
+  {
+   "part": "Reif_Innen",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 25.0,
+   "pulse_idle": 62.0,
    "pulse_work": 0.0,
    "hz_idle": 0.25,
-   "hz_work": 0.25
+   "hz_work": 0.25,
+   "phase": 0.8
+  },
+  {
+   "part": "Reif_Innen",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -25.0
+  },
+  {
+   "part": "Reif_Innen",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 62.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.05
+  },
+  {
+   "part": "Reif_Innen",
+   "kind": "spin",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 60.0,
+   "work": 6.0
+  },
+  {
+   "part": "Reif_Innen",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.17
+  },
+  {
+   "part": "Reif_Innen",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.005
   },
   {
    "part": "Kugel",
@@ -181,12 +447,12 @@
    "idle": 0.0,
    "work": 1.0,
    "pulse_idle": 0.0,
-   "pulse_work": 0.035,
-   "hz_idle": 0.75,
-   "hz_work": 0.75
+   "pulse_work": 0.025,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
   },
   {
-   "part": "Kugel_Halo",
+   "part": "Photonenring",
    "kind": "scale",
    "by": "charge",
    "axis": [
@@ -197,56 +463,335 @@
    "idle": 0.0,
    "work": 1.0,
    "pulse_idle": 0.0,
-   "pulse_work": 0.06,
-   "hz_idle": 0.75,
-   "hz_work": 0.75
+   "pulse_work": 0.03,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
   },
   {
-   "part": "Kugel_Halo",
+   "part": "Photonenring",
    "kind": "glow",
    "by": "charge",
-   "idle": 4.0,
+   "idle": 4.5,
    "work": 2.6,
    "pulse_idle": 0.0,
-   "pulse_work": 0.5,
-   "hz_idle": 0.75,
-   "hz_work": 0.75
+   "pulse_work": 0.6,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
   },
   {
-   "part": "Ladering",
+   "part": "Akkretion",
    "kind": "spin",
    "by": "charge",
+   "axis": [
+    0.25999,
+    0.89996,
+    -0.34998
+   ],
+   "idle": 720.0,
+   "work": 90.0
+  },
+  {
+   "part": "Akkretion",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.0,
+   "work": 1.0
+  },
+  {
+   "part": "Akkretion",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 3.5,
+   "work": 1.9,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.4,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Einfall",
+   "kind": "spin",
+   "by": "charge",
+   "axis": [
+    0.25999,
+    0.89996,
+    -0.34998
+   ],
+   "idle": 540.0,
+   "work": 120.0
+  },
+  {
+   "part": "Einfall",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 2.0,
+   "work": 0.0
+  },
+  {
+   "part": "Stoss",
+   "kind": "slide",
+   "by": "shot",
    "axis": [
     0,
     0,
     1
    ],
-   "idle": 300.0,
+   "idle": 0.0,
+   "work": 0.215
+  },
+  {
+   "part": "Stoss",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -3.0,
    "work": 15.0
   },
   {
-   "part": "Ladering_Licht",
+   "part": "Horn_Oben",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 11.0
+  },
+  {
+   "part": "Horn_Oben",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 0.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Horn_Unten",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 11.0
+  },
+  {
+   "part": "Horn_Unten",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 0.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Rippe_1",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": 0.012
+  },
+  {
+   "part": "Rippe_1",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 0.001,
+   "pulse_work": 0.005,
+   "hz_idle": 0.25,
+   "hz_work": 1.1,
+   "phase": 0.0
+  },
+  {
+   "part": "Rippe_2",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": 0.011
+  },
+  {
+   "part": "Rippe_2",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 0.001,
+   "pulse_work": 0.005,
+   "hz_idle": 0.25,
+   "hz_work": 1.1,
+   "phase": 0.78
+  },
+  {
+   "part": "Rippe_3",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": 0.009
+  },
+  {
+   "part": "Rippe_3",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 0.001,
+   "pulse_work": 0.005,
+   "hz_idle": 0.25,
+   "hz_work": 1.1,
+   "phase": 0.56
+  },
+  {
+   "part": "Rippe_4",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": 0.006
+  },
+  {
+   "part": "Rippe_4",
+   "kind": "slide",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 0.001,
+   "pulse_work": 0.005,
+   "hz_idle": 0.25,
+   "hz_work": 1.1,
+   "phase": 0.34
+  },
+  {
+   "part": "Wendel",
+   "kind": "spin",
+   "by": "drive",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 60.0,
+   "work": 540.0
+  },
+  {
+   "part": "Wendel",
    "kind": "glow",
    "by": "charge",
-   "idle": 0.5,
-   "work": 2.4,
+   "idle": 1.0,
+   "work": 2.1,
    "pulse_idle": 0.4,
-   "pulse_work": 0.25,
+   "pulse_work": 0.2,
+   "hz_idle": 1.1,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Pupille",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.3,
+   "work": 1.0
+  },
+  {
+   "part": "Pupille",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 1.4,
+   "work": 2.3,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.2,
    "hz_idle": 1.6,
    "hz_work": 0.35
   },
   {
-   "part": "Ladeleuchten",
+   "part": "Leitung",
    "kind": "glow",
    "by": "charge",
-   "idle": 0.5,
-   "work": 2.4,
-   "pulse_idle": 0.4,
+   "idle": 0.4,
+   "work": 2.0,
+   "pulse_idle": 0.25,
    "pulse_work": 0.25,
-   "hz_idle": 1.6,
-   "hz_work": 0.35
+   "hz_idle": 1.1,
+   "hz_work": 0.25
   }
  ],
  "module": "t11_singularitaets_werfer",
- "contract": "ok"
+ "contract": "ok",
+ "audit": "ok"
 }
