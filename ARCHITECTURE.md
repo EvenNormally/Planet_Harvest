@@ -160,7 +160,8 @@ Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Ein
 haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
 beim ersten Abbau. Je Chunk ein Abbau-Bitset; `ChunkDeltaCodec` schreibt daraus komprimierte Deltas (Spielstand v9,
 Beitritts-Snapshot in `terrain`-Paketen zu ≤ 256 Chunks). Meshes: alle Oberflächenchunks beim Start, danach nur
-geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ab 95 m Kameraabstand ausgeblendet.
+geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ab 95 m Kameraabstand ausgeblendet, von oben erst ab bis zu 220 m
+(`FloraSight.Props`, #434).
 
 Entwicklermodus (`Core/DeveloperMode`, nur Editor, Development-Build oder `-ph-dev`): IMGUI-Panel (F12) und Flug
 ohne Kollision (`RadialPlayer.Flying`, F6). Abkürzungen setzen `DeveloperMode.Tainted`; das landet als `developer`
@@ -219,7 +220,9 @@ Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl 
   die betroffenen Kacheln nach (3 je Bild, `FarShellPlayTests.Far01`); Tunnel sieht man dort nicht.
 - Deko (Steine, Kristalle, Pflanzen in Höhlen und Seen) sucht ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
   erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt). Alles, was an der Oberfläche wächst, kommt aus
-  `Planets/Flora` (Abschnitt „Wildnis“).
+  `Planets/Flora` (Abschnitt „Wildnis“). Entfallene Stücke (#432) bleiben in den Listen als `Retired` mit 0 Versuchen stehen: Jeder
+  Eintrag zählt den Startwert weiter, ohne ihn rückte alles dahinter. `Entry.Solid` > 0 gibt großen Felsen, Kristallen und Stielen eine
+  aufrechte Kapsel „Körper“ auf Ignore Raycast (#433), außer am alten Pfad und an benannten Orten (`OnPath`).
 - **Städte und Einzelruinen** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus
   `Art/Models/Coast`, Kit `Tools/Blender/staedte`): 92 Bauwerke an ihren gebackenen Posen (lokal oben = radial) auf der Ebene
   `PhysicsLayers.Structure`, `COL_*`-Hilfskörper als Kollider. Unter 330 m Abstand entstehen sie zu zweit je Bild, eine Stadt als
@@ -258,7 +261,7 @@ Entscheidungen #386–#395.
 
 ## Wildnis: instanzierte Pflanzen und Roden (Stand 23.12.2026, Spielstand v32)
 
-Entscheidungen #396–#403.
+Entscheidungen #396–#403, Sichtgrenzen und feste Körper #433, #434, #436.
 
 - **Feld (`Planets/Flora/FloraField`, rein):** Würfelkugel mit Sektoren von rund 28 m, je Sektor 521 feste Plätze (`PlantId` = Sektor +
   Index). Art, Variante, Drehung und Größe folgen aus Weltschlüssel, Biom, Hang und Wasser, Host und Gast rechnen dasselbe. Lichtungen um
@@ -266,9 +269,21 @@ Entscheidungen #396–#403.
 - **Zustand (`FloraState`):** nur gefällte Pflanzen, ein Bitset je berührtem Sektor. Fehlt die tragende Zelle, ist die Pflanze weg, ohne
   dass es gespeichert wird.
 - **Szene (`FloraWorld`, `FloraRenderer`, `FloraFalls`):** kein GameObject je Pflanze. `Graphics.RenderMeshInstanced` in drei Stufen
-  (Bäume 35 / 80 / 160 m, Unterholz 12 / 25 / 45 m), Sektoren strömen mit einem Budget je Bild nach. Dahinter färbt `EarthTerrain.shader`
-  den Boden als Kronendach (`Canopy`). Kollision aus einem Vorrat von Kapseln im Umkreis von 12 m um die Spieler, nur für Bäume, Dornen und
-  liegende Stämme. `TryFindPlant` rechnet, ohne Physik.
+  (Bäume bis 35 / 80 m und Sichtgrenze, Unterholz bis 12 / 25 m und Sichtgrenze), Sektoren strömen mit einem Budget je Bild nach. Dahinter
+  färbt `EarthTerrain.shader` den Boden als Kronendach (`Canopy`). `TryFindPlant` rechnet, ohne Physik.
+- **Sichtgrenzen (`FloraSight`, rein):** aus der Augenhöhe über Boden bzw. mittlerer Kugel und dem Horizont: Bäume 160–300 m, Unterholz
+  45–70 m, Deko-Sektoren 95–220 m, in 5-m-Schritten. `FloraLimit` trennt die einsortierte (`Sorted`) von der gezeigten Grenze (`Shown`), die
+  gleitet und nie die größere ist. Jede Pflanze endet für sich zwischen 60 % und 100 % der Grenze; `FloraSight.Keep` und `FloraKeep`
+  (`Flora.hlsl`) müssen gleich bleiben, weil der Renderer weglässt, was der Shader schon auf null geschrumpft hat. `_Fade` je Gruppe:
+  x/y Beginn und Ende des Wachsens der letzten Pflanzen (m), z wie viel näher die ersten enden (Anteil). Global `_PH_FloraFar`: x Grenze
+  der Bäume, y des Unterholzes, z Beginn des Ausdünnens der Bäume; dort setzt auch `Canopy` ein. 0 = kein Wald, feste Werte.
+- **Feste Körper:** Vorrat von höchstens 640 Kapseln um Spieler und gemeldete Körper, getrennt von den schlankeren Zielkapseln
+  (`FloraShape.Solid` gegen `Capsule`). Bäume, Dornen und liegende Stämme im Umkreis von 12 m; großes Unterholz im Umkreis von 8 m und nur
+  für Spieler zu Fuß. `PlantInfo.Solid` ist abgeleitet und ändert nie, was wächst. Eine neue Kapsel, in der jemand steht, wartet
+  (`WaitingCapsules`).
+- **Verschwinden:** `FloraWorld.Swallow` (nur Host/Solo) nimmt die Pflanzen in der Bisskugel des Leviathan ohne Ertrag weg und lässt einen
+  Teil sichtbar fallen oder zerstieben. `FloraSector.Refresh` meldet Pflanzen, deren Boden gerade abgebaut wurde, `ShowLost` lässt sie
+  zerstieben (höchstens sechs je Bild, bis 190 m, `ShowMachineFalls`); nach Laden oder Beitritt bleibt es still (`Quiet`).
 - **Form:** `Art/Shaders/Flora.hlsl` (`FloraShape`) verformt jede Instanz nach ihrem Standort, in allen Pässen gleich; der Fuß bleibt
   stehen. Keine Kontur- und keine Tuschemaske. Meshes und Eigenschaften je Art liegen in `ScriptableObjects/FloraCatalog.asset`
   (`Editor/FloraImport` aus dem Kit `Tools/Blender/pflanzen`).
@@ -412,8 +427,20 @@ ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel`
   Einreihen im Hintergrund gesampelt. Überlauf geht mit `ExcavationScheduler.DeliverAll` in die Kapseln der Stufe, der Rest direkt in den Orbit.
   Neue große Abbauwerkzeuge nutzen ausschließlich diesen Weg, nie eine eigene Schleife über `TryMine`.
 - **Meshing/Collider:** `VoxelPlanet.Flush` verwirft ferne Änderungen ohne Meshing, baut die nächsten Chunks zuerst und
-  kocht Collider per `Physics.BakeMesh` auf Worker-Threads, während der Hauptthread den nächsten Chunk vernetzt; alle
-  Collider sind vor dem Ende des Flush zugewiesen.
+  kocht Collider per `Physics.BakeMesh` auf Worker-Threads, während der Hauptthread den nächsten Chunk vernetzt. Die
+  Collider aller sofort gezeigten Chunks sind vor dem Ende des Flush zugewiesen, die eines Schnitts wechseln mit seinen Meshes.
+- **Schnitte (`VoxelPlanet.Cut`, #435):** Der Scheduler öffnet je `ExcavationJob` einen Schnitt (`BeginCut`, `Changed(…, cut)`,
+  `EndCut`); `ApplyCells` tut es für Änderungen ab `GroupedCells` (128) Zellen, also auch beim Gast. Die betroffenen Chunks
+  behalten Mesh, Collider und Zellliste, bis alle neu vernetzt sind (`Stage`), und wechseln dann in einem Bild (`Show`).
+  Schnitte, die sich einen Chunk teilen, verschmelzen; auch eine Handänderung an einem wartenden Chunk schließt sich an. Nach
+  `CutHoldSeconds` (0,5 s, ab Grabungsende noch einmal) erscheint, was fertig ist (`CutTimeouts`). `FlushAllNow` und
+  `ApplyCells(replace)` zeigen alle Schnitte sofort, `EnsureLoaded*` die im geladenen Bereich. Abfragen: `CutsPending`,
+  `WaitsForCut`, `CutPendingIn`. Voxeldaten und Buchung ändern sich sofort, nur das Bild wartet: Bodenproben, die den
+  neuen Stand brauchen, fragen die Voxel (`TryVoxelRay`). Schrittweise Aufträge (Naniten, Roboter, Drohnen) und
+  Handwerkzeuge zeigen ohne Schnitt.
+- **Rückseiten:** `EarthTerrain.shader` zeichnet Forward, DepthOnly und DepthNormals beidseitig; Rückseiten sind dunkel und
+  unbeleuchtet (`BackFace`), damit durch eine Lücke oder aus dem Fels nie der Himmel zu sehen ist. Die Konturmaske bleibt
+  `Cull Back`. Die Fernansicht nutzt denselben Shader.
 - **Koop:** Updates mit mehr als `ExpeditionCrew.BulkCells` (256) Zellen tragen ein `ChunkDeltaCodec`-Delta im Feld
   `terrain` statt der Zellliste. `Capture(full)` ruft vorher `Excavations.CompleteAll()`.
 - **Dynamit:** `Player/Consumables` (Vorrat, Kauf, Sprengladungs-Stufe, Spielstand v15) und `Mining/DynamiteCharge`
@@ -445,6 +472,9 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Schwerkraft. Alle 0,25 s eine Kapsel: Riesenbohrer = Röhre r 4 m entlang der geneigten Fahrtrichtung (Sohle auf
   Kettenhöhe), Schaufelradbagger = liegender Zylinder r 7 m quer zur Fahrt auf einer festen Abbausohle (Kugelradius).
   Der Fahrer sitzt kinematisch auf dem Dach (`RadialPlayer.Seated`), Third-Person-Kamera; Fahrzeug ist Streaming-Fokus.
+  Liegt der Drehpunkt der Kamera im Fels, rückt er zum Rumpf (`FreePivot`, fragt die Voxel); der Abstand verkürzt sich
+  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan nimmt vor jedem Biss die Pflanzen in der Kugel weg
+  (`SwallowPlants`) und beißt erst wieder, wenn der letzte Biss zu sehen ist (`BiteShown`, höchstens 0,5 s, #435, #436).
   Koop: Gast sendet `vehicle_drive` (Achsen + Bits: 1 graben, 2/4 seitwärts), der Host simuliert; Pose, Laderaum, Modus
   und Abbauart kommen über den Snapshot.
 - **Steuerung und Abbauarten (#254, Spielstand v26):** `Vehicles/HeavyControl` (rein) legt je Typ Lenkart (Raupen,
