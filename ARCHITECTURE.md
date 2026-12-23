@@ -261,7 +261,7 @@ Entscheidungen #386–#395.
 
 ## Wildnis: instanzierte Pflanzen und Roden (Stand 23.12.2026, Spielstand v32)
 
-Entscheidungen #396–#403, Sichtgrenzen und feste Körper #433, #434, #436.
+Entscheidungen #396–#403, Sichtgrenzen und feste Körper #433, #434, #436, Detailstufen #438–#440.
 
 - **Feld (`Planets/Flora/FloraField`, rein):** Würfelkugel mit Sektoren von rund 28 m, je Sektor 521 feste Plätze (`PlantId` = Sektor +
   Index). Art, Variante, Drehung und Größe folgen aus Weltschlüssel, Biom, Hang und Wasser, Host und Gast rechnen dasselbe. Lichtungen um
@@ -271,6 +271,20 @@ Entscheidungen #396–#403, Sichtgrenzen und feste Körper #433, #434, #436.
 - **Szene (`FloraWorld`, `FloraRenderer`, `FloraFalls`):** kein GameObject je Pflanze. `Graphics.RenderMeshInstanced` in drei Stufen
   (Bäume bis 35 / 80 m und Sichtgrenze, Unterholz bis 12 / 25 m und Sichtgrenze), Sektoren strömen mit einem Budget je Bild nach. Dahinter
   färbt `EarthTerrain.shader` den Boden als Kronendach (`Canopy`). `TryFindPlant` rechnet, ohne Physik.
+- **Detailstufen (`FloraSight.Lod`, `LodSize`, `LodReach`):** Jede der sechs Varianten hat in allen drei Stufen ihr eigenes Mesh
+  (`FloraCatalog.Entry.Near`, `Middle`, `Far`); keine Stufe teilt Formen, sonst wird beim Wechsel aus der Pflanze eine andere.
+  - Unterholz übergibt nach Größe, in den Bändern 9–12 m und 20–25 m: Erst wächst die kommende Stufe in der ganzen alten, dann schrumpft
+    die alte in der ganzen neuen. Eine Kopie ist immer ganz, die verdeckte höchstens `LodMost` (0,998) groß, gegen Z-Fighting.
+  - Bäume wechseln sofort (Band 0). Ihre kleinere Kopie wäre unter der Krone als zweiter Baum zu sehen. Ein Wechsel ohne Band
+    entsteht beim Sortieren der Stapel, nicht im Shader (`_Lod` trägt dafür keinen Weg): Bewegt sich die Kamera danach noch
+    (`ViewShake`), bleibt die Pflanze in der einsortierten Stufe sichtbar.
+  - Baumschatten: bis 16 m aus dem mittleren Mesh, dahinter aus dem fernen, Wechsel sofort. Von 36 bis 42 m schrumpfen sie in den Stammfuß.
+  - Der Shader rechnet die Größe je Instanz aus `_Lod` (x/y Beginn und Ende des Wachsens, z/w des Schrumpfens in m, alles 0 = immer ganz)
+    und multipliziert sie in den Wachstumsfaktor von `_Fade`, also in allen Pässen. `FloraSight.LodSize` und `FloraLodSize`
+    (`Flora.hlsl`) müssen gleich bleiben, samt `LodLeast`/`LodMost`.
+  - `FloraRenderer` hält einen Property-Block je Stufe. Eine Pflanze in einem Band liegt in den Stapeln beider Stufen, der Bereich ist um
+    `FloraHold.EyeSlack` und einen Zentimeter weiter als im Shader (`LodReach`; ohne Band stoßen die Stufen genau an der Grenze aneinander). `DrawnPlants` und `DrawnShadows` zählen sie einmal,
+    `BlendedPlants` und `BlendedShadows` die zweite Kopie.
 - **Sichtgrenzen (`FloraSight`, rein):** aus der Augenhöhe über Boden bzw. mittlerer Kugel und dem Horizont: Bäume 160–300 m, Unterholz
   45–70 m, Deko-Sektoren 95–220 m, in 5-m-Schritten. `FloraLimit` trennt die einsortierte (`Sorted`) von der gezeigten Grenze (`Shown`), die
   gleitet und nie die größere ist. Jede Pflanze endet für sich zwischen 60 % und 100 % der Grenze; `FloraSight.Keep` und `FloraKeep`
@@ -375,8 +389,14 @@ stehen je Spieler im Spielstand (`MinerSnapshot.hotbarPins`). `FieldEquipment` h
 `ToolRig` ist reine Logik: Kanäle Spin/Swing/Slide/Scale/Glow, Quellen drive (Anlauf/Halten/Auslauf), shot
 (Einzelschlag), charge (echte Abklingzeit, läuft auch weggesteckt) und mark (Scanner-Fund). `ToolRigBinding` setzt
 die Teile eines Modells jedes Frame von ihrer Ruhepose aus (Glow per `MaterialPropertyBlock` `_Glow`). Auslöser sind
-nur `FieldEquipment.Strike()` (erfolgreicher Einsatz) und `ShowScanner(scanned, found)`; Wechsel setzt auf Ruhe
-zurück. Editor: `ToolModelImport` (Menü „Planet Harvest/Modelle/Werkzeuge aus Manifest übernehmen“) übernimmt
+nur `FieldEquipment.Strike(readyIn)` (erfolgreicher Einsatz) und `ShowScanner(scanned, found)`; Wechsel setzt auf Ruhe
+zurück. Dazu kommen gehaltene Zustände: `Prepare()` jedes Bild, solange der Greifer lädt oder ein Tunnel geplant ist
+(`ToolRig.Aim`, Quelle mark), und `ToolOut`, solange der Nanitenschwarm oder die geworfene Singularität unterwegs ist
+(`ToolRig.Busy`, hält drive). Die Peitsche hält ihre Trefferpose für die Dauer des Schnitts (`Sustain`), charge folgt der
+echten Abklingzeit der gekauften Stufe und fällt beim Einsatz weich. Gabel und Peitsche lockern sich über `mark`, solange
+Gestein in Reichweite ist (`ReachHold`, 0,25 s Nachlauf); `Spend(readyIn)` zeigt nur das Laden, wenn die Zeit ohne
+Schnitt läuft. Mitspieler sehen dasselbe über `ActAiming` und
+`ActToolOut` in der Pose (`CharacterRig.SetToolState`); `ActToolOut` setzt nur der Host. Alles reine Anzeige. Editor: `ToolModelImport` (Menü „Planet Harvest/Modelle/Werkzeuge aus Manifest übernehmen“) übernimmt
 Clips, Prefab und Animator, `ToolReviewRender` rendert die drei Referenzansichten. Kit-FBX werden im Blender-Raum
 exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
@@ -471,7 +491,9 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Voxelstrahlen (`VoxelPlanet.TryVoxelRay`, sieht frisch gegrabene Zellen sofort), ohne Boden Fall entlang der
   Schwerkraft. Alle 0,25 s eine Kapsel: Riesenbohrer = Röhre r 4 m entlang der geneigten Fahrtrichtung (Sohle auf
   Kettenhöhe), Schaufelradbagger = liegender Zylinder r 7 m quer zur Fahrt auf einer festen Abbausohle (Kugelradius).
-  Der Fahrer sitzt kinematisch auf dem Dach (`RadialPlayer.Seated`), Third-Person-Kamera; Fahrzeug ist Streaming-Fokus.
+  Der Fahrer sitzt kinematisch (`RadialPlayer.Seated`) am Anker des Modells (`BW_Seat`, `Sitzpunkt`), ohne Anker auf dem Dach;
+  Third-Person-Kamera; Fahrzeug ist Streaming-Fokus. Im Riesenbohrer kniet die Figur in der Kabine und dreht sich mit der
+  Maschine (`HeavyVehicleDriver.CabPose`, #447), die Kamera bleibt über dem Dach.
   Liegt der Drehpunkt der Kamera im Fels, rückt er zum Rumpf (`FreePivot`, fragt die Voxel); der Abstand verkürzt sich
   sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan nimmt vor jedem Biss die Pflanzen in der Kugel weg
   (`SwallowPlants`) und beißt erst wieder, wenn der letzte Biss zu sehen ist (`BiteShown`, höchstens 0,5 s, #435, #436).
@@ -658,9 +680,10 @@ Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Kons
   `BuildingMarker`), Kind `Modell` im Modellrahmen, Punkte als `Gebäude:<id>.<Punkt>`. Wer ein Gebäude aus einem
   Treffer bestimmt, sucht den Marker mit `GetComponentInParent`.
 - **Werkstatt:** `Buildings/WorkshopLayout` (rein) hält Halle, Tor, Bucht, Pult, Vorfeld und die Kandidaten der
-  Montagezone. `Vehicles/VehicleOrders` + `Vehicles/AssemblyPhases` (rein) rechnen Dauer, Phase, sichtbare Baugruppen
-  und Drohnenbahnen aus dem gespeicherten Auftragsstand; `Vehicles/AssemblyView` zeigt nur (`Montage:<Kind>`,
-  `Baudrohne`, `Montagezone`), besessen wird erst mit der Freigabe. `BuildingRegistry` liefert `BayPose`,
+  Montagezone. `Vehicles/VehicleOrders` + `Vehicles/AssemblyPhases` (rein) rechnen Dauer, Phase und Zahl der Drohnen,
+  `Vehicles/AssemblyPlan` (rein) Zeitfenster und Weg jedes Teils aus dem gespeicherten Auftragsstand; `Vehicles/AssemblyView`
+  zeigt nur (`Montage:<Kind>`, `Baudrohne`, `Montagezone`, siehe „Neue Modelle, brechender Boden und Montage“), besessen wird erst
+  mit der Freigabe. `BuildingRegistry` liefert `BayPose`,
   `BayOccupied`, `AssemblySite`/`AssemblyClear` und baut alte Werkstätten nach dem Laden um oder mit Erstattung zurück
   (`ConvertLegacyWorkshops`, #179).
 - **Vermessung und Teleporter:** `Buildings/SurveyTarget` (`SurveyTargets`, `CompassMath`) hält das eine markierte
@@ -1061,44 +1084,44 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
 
 ## Redesign der Gebäude, Fahrzeuge und Strahlgeräte (Stand 18.12.2026, Spielstand v25)
 
-- **Bausätze:** `Tools/Blender/gebaeude` (`build_gebaeude.py -- g01_werkstatt … --out <ordner>`; Gebäude `g01`–`g15`,
+- **Bausätze:** `Tools/Blender/gebaeude` (`build_gebaeude.py -- g01_werkstatt … --out <ordner>`; Gebäude `g01`–`g19`,
   Strahlgeräte `s01`–`s05`) und `Tools/Blender/fahrzeuge` (`build_fahrzeug.py -- f01_hoverbike …`), Regeln wie Roboter
   und Pumpen: Z-up, Ursprung am Fuß, Ruhelage ohne Drehung, drei Detailstufen in einer FBX, AO im Alphakanal, Manifest je
-  Modell. Ohne `--out` schreibt der Bausatz direkt nach `Assets/`. Manifeste liegen in `gebaeude/manifest`,
+  Modell. Gebaut wird immer in einen Ordner (`--out`), ins Projekt kopiert erst `--install` (#442). Manifeste liegen in `gebaeude/manifest`,
   `fahrzeuge/manifest`; die Gebäude mit `PumpRig` bzw. `LogisticsRig` behalten ihre Manifeste in `pumpen/manifest` und
   `logistics/manifest` (die Tests lesen dort `rig`). `RobotModelImport` liest alle Ordner. Dateinamen und GUIDs der
   Modelle bleiben, Grundflächen, Kollider, Anschlusspunkte und die vom Code gesuchten Teile ebenso.
 - **Bewegung nach Tabelle (#248):** `Art/PartMotion` spielt eine `MoveSpec`-Tabelle ab (Teil, Art Spin/Turn/Slide/Sway/Bob/
-  Swell, Achse, Ausschlag, Signal, Trägheit; `Name*` für nummerierte Teile mit Wellenphase), ohne Animator und ohne
+  Swell/Pulse/Scroll/ScrollTurn/Roll, Achse, Ausschlag, Signal, Trägheit; `Name*` für nummerierte Teile mit Wellenphase), ohne Animator und ohne
   Allokation je Schritt. Tabellen erzeugt `Tools/Blender/fahrzeuge/manifest_to_cs.py <manifest> --rig R|B|D` aus dem
   Manifest; Teile, die `PumpRig`/`LogisticsRig` bewegen, lässt es aus.
-  - Gebäude: `Buildings/BuildingMotions` + `BuildingRig` (Signale An, Arbeit, Tür, Tor, Fortschritt, Füllstand, Hin-und-her).
+  - Gebäude: `Buildings/BuildingMotions` + `BuildingRig` (Signale An, Arbeit, Tür, Tor, Fortschritt, Füllstand, Hin-und-her,
+    für die Werkstatt dazu `CraneX`, `CraneZ`, `Hoist`, `Scan`, `Lift`, `Turn`, `Arm0`, `Arm1`).
     `BuildingRegistry.StepRigs/MovingInput` liefert sie neben `PumpRig` und `LogisticsRig`: Arbeit aus Inhaltsänderungen
     (repliziert), Pumpleistung, Bauaufträgen (Werkstatt), Drohnenverkehr (`DroneFleet.HangarTraffic`, Hangar), Reisen
     (Teleporter), Roboterbetrieb (Depot); Tür bei Spielern in der Nähe. Nähe- und Bildstufen wie bei den Pumpen.
   - Fahrzeuge: `Vehicles/VehicleMotions` + `VehicleRig` lesen Tempo, Lenkung, Gas, Bremse, Sprint aus der Bewegung des
     Körpers (beim Gast ohne neue Netzdaten), dazu Graben bei schweren Fahrzeugen (`Leans = false`, `VehicleBay.AnimateHeavy`).
-    Der Kristall-Krabbler bekommt dazu Pulsladung, Füllstand und Entladen (`HeavyVehicleDriver.ChargeShare`, `LoadShare`,
-    `ShownDigging`/`ShownUnloading`; Gäste lesen Graben und Entladen aus dem replizierten Laderaum) und die Ganganteile `Walk`, `Shuffle`,
-    `Pivot`, `Gait`. Tabellenzeilen können ihre Welle nach dem Weg zählen (`Pace.Way`), damit der Körper im Schritt wippt.
+    Füllstand und Entladen gelten für jedes Fahrzeug mit Laderaum (`VehicleBay.HoldWatch` liest beides aus dem replizierten Laderaum),
+    `Charge`, `Discharge` und `Cooldown` für Puls und Biss, `Climb` für den Leviathan, `Walk`, `Shuffle`, `Pivot`, `Gait` für Läufer.
+    Ketten und Räder laufen nach Weg je Seite (`WayL`, `WayR`, Spurweite `Table.TrackGauge`; `Scroll`, `ScrollTurn`, `Roll`), das
+    Förderband des Baggers nach Grabzeit (`DigTime`, `VehicleMotions.BeltPitch`) (#446, #447). Tabellenzeilen können ihre Welle nach dem Weg zählen (`Pace.Way`), damit der Körper im Schritt wippt.
     Ausbaustufen blenden eigene Teile ein. Schwenken, Heben und Rad des Schaufelradbaggers bleiben bei `BucketWheelRig`.
   - Beine: `Vehicles/WalkerLegs` (#324) stellt `Bein<i>`–`Knie<i>`–`Fuss<i>` so, dass stehende Krallen (`Krallenpunkt<i>`) am Boden
     bleiben: beim Gehen, Seitwärtsgang, Drehen und Ducken. Gerade und ungerade Beine wechseln sich ab. Eingeschaltet über
     `VehicleMotions.Table.Stroke`/`StepHeight`; die Beine stehen deshalb nicht in der Tabelle.
-  - Drohne: `Drones/DroneRig` (Flug, Tempo, Steigen, Last, angedockt, Arbeit) in Abbauflotte, Kurieren und Montage.
+  - Drohne: `Drones/DroneRig` (Flug, Tempo, Steigen, Last, angedockt, Arbeit, Schweißen) in Abbauflotte, Kurieren und Montage.
+    `Weld` klappt den Schweißarm aus: beim Schweißen der Montage und beim Abbau, nie beim Kurier.
   - Strahlgeräte: `Logistics/BeamDeviceMotions` für Mast, Trichter, Schwebeknoten, Schwebetrichter (Signale verbunden,
     Fracht fließt, Trichterfüllung; nur nahe am Betrachter) und die Roboterkiste (`MiningRobotFleet.MoveBoxes`).
     `Ring` und `Strahlkern` bewegt weiter `BeamNetwork` selbst.
-- **Geometrieprüfung der Fahrzeuge (#315–#322):** `build_fahrzeug.py -- <modul> --no-export --no-bake --audit <ordner>`
-  misst jede Detailstufe (`fahrzeuge/fahrzeug_audit.py`): Sauberkeit je Teil, flimmernde und zu nahe Flächen, streifende
-  Durchdringungen, sichtbare offene Ränder, schwebende Formen, Kollisionen in Bewegung. Befunde nennen Teil, Quellzeile
-  und Ort; Ausnahmen stehen als `AUDIT_ALLOW` im Modul. Der Bausatz bereinigt jede Form einzeln und entfernt verdeckte
-  Flächen innerhalb eines Teils (`fahrzeug_kit.Scratch`, `cull_buried`). Ein Modell gilt als fertig, wenn Stufe 0 ohne
-  Befund ist und das Manifest bis auf `triangles` dem alten gleicht. `--install` kopiert FBX, Manifest und `.blend`.
+- **Geometrieprüfung:** gilt seit #441 für alle drei Kits und sperrt den Export, siehe „Neue Modelle, brechender Boden und Montage“.
 - **Tests:** `BuildingRigTests`, `VehicleRigTests`, `DroneRigTests`, `BeamDeviceMotionTests` prüfen je Modell: jede
   Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
-- **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen nur beim Schaufelradbagger und beim
-  Kristall-Krabbler am Anker (`BW_Seat`, `Sitzpunkt`), sonst weiter auf der Oberkante, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.
+  - Strahlköpfe: `Logistics/BeamHeadAim` dreht `Schwenkgabel` bzw. `Schwenkring` (Gieren, frei) und `Strahlkopf` (Neigen, ±60°) zum
+    nächsten Knoten, am letzten Mast zum Ziel, am Knotenmast zum ersten Abgang seiner Regel; ohne Ziel Ruhelage. Reine Anzeige aus den
+    Verknüpfungen; gerechnet wird nur, wenn sich etwas ändert oder ein Kopf noch dreht (`BeamNetwork.TurningHeads`).
+- **Offen:** Kleine Teile (Hologramme) fehlen in den fernen Detailstufen.
 
 ## Bodenstruktur, Bildrate und Bodenproben (Stand 22.12.2026, Spielstand v29 unverändert)
 
@@ -1127,14 +1150,13 @@ Entscheidungen #408–#431, Messung `Docs/Reports/QA-026-Modelle-Figuren-Leistun
 
 - **Alien-Werkzeuge:** Die sechs Geräte kommen aus `Tools/Blender/werkzeuge/t06…t11` mit drei Detailstufen in einem FBX
   (`<Teil>__L1`, `__L2` als Kinder des Teils; `Editor/ToolModelImport.ToolModelLevels` baut die `LODGroup`). `build_tool.py`
-  prüft den Vertrag und exportiert sonst nichts; `--install` kopiert nur den geprüften Stand. `ToolRigBinding` bewegt
+  prüft Vertrag und Netz und exportiert sonst nichts; `--install` kopiert nur den geprüften Stand. Entwürfe: #443. `ToolRigBinding` bewegt
   weiter nur `<Teil>`; der Leuchtkanal setzt `_Glow` auch an den Kindern der Detailstufen. Auch die dritte Person bekommt
   ein Rig (`CharacterRig.HoldTool`).
 - **Alien-Schale:** Materialklasse 10 (`uv1.x` = 11) hat in `Art/Shaders/FieldFinish.hlsl` einen Perlmutt-Zweig. Klasse 11
   ist abgenutzter Satinlack; Alien-Modelle dürfen sie nicht für Schalen verwenden.
-- **Fahrzeuge:** Alle sieben fahrbaren Modelle sind neu, bei gleichem Vertrag (Teile, Eltern, Drehpunkte, Anker, Maße
-  ±10 %). `VehicleMotions` änderte sich nur beim Riesenbohrer (`Bohrsegment*` drehen gemeinsam) und beim Leviathan (Ranken).
-  `VehicleBay.BuildHeavy` nutzt `Sitzpunkt`/`Kamerapunkt` für Läufer **und** Leviathan.
+- **Fahrzeuge:** `VehicleBay.BuildHeavy` nutzt den Anker `Sitzpunkt` für Läufer, Leviathan und Riesenbohrer, `Kamerapunkt`, wo das
+  Modell ihn hat (der Bohrer hat keinen). Die Modelle dieses Standes sind durch #445 und #446 ersetzt.
 - **Figuren:** Körper aus `char_specs.py`/`char_kit.py` (flache Facetten mit weichen Fasen, 25 Knochen wie bisher), Clips
   aus `char_anims.py`. Beine in Bodenclips entstehen aus Fußzielen (`char_gait.py`: Standphase, Abrollen über den Ballen,
   Zweiknochen-Lösung, als FK gebacken). Das Manifest nennt je Laufclip `speed` (m/s) und `stride`; `clipcheck.py` prüft
@@ -1162,3 +1184,54 @@ Entscheidungen #408–#431, Messung `Docs/Reports/QA-026-Modelle-Figuren-Leistun
   Chunk-Objekte wieder, Station und Hologramm ruhen ab 80 m. Vorschaukameras (Zieltextur, ohne Schatten) bekommen keine
   Konturmasken (`ShaderLookFeature.IsPreview`). Bewegte HUD-Teile liegen auf eigenen Unter-Canvas.
 - **Testwelt:** Liefernde Stationen zielen auf den Port ihrer Seite; die Zuordnung steht nur in `TestWorldLayout.Ports`.
+
+## Neue Modelle, brechender Boden und Montage (Stand 23.12.2026, Spielstand v32 unverändert)
+
+Entscheidungen #441–#462. Bodenbruch und Montagebild sind reine Anzeige: Voxeldaten, Buchung, Spielstand und Weltkennung bleiben gleich.
+
+- **Netzprüfung (`Tools/Blender/common`, #441, #442):** `mesh_audit.py` prüft Gebäude, Strahlgeräte, Fahrzeuge und Werkzeuge in allen
+  drei Stufen: Sauberkeit, flimmernde und zu nahe Flächen, streifende Durchdringungen, offene Ränder, schwebende Formen; auf Stufe 0
+  auch Kollisionen in Bewegung und den Platz der Figur. Offene Befunde sperren den Export, `--install` verlangt die Prüfsumme des
+  geprüften FBX. Ausnahmen nur als `AUDIT_ALLOW` mit Grund, Budgets als `BUDGET` je Modul (LOD1 ≤ 35 %, LOD2 ≤ 8 % bei Gebäuden und
+  Fahrzeugen). Anleitungen: `common/README.md` und `KIT_READY.md` je Kit.
+- **Vertrag der Modelle (#443–#450):** Fest sind Außenmaße, Anker und Anschlüsse, Ausbaustufen, Kollider und die Namen, die der Code
+  liest. Alle übrigen Teile gehören dem Modell und seiner Tabelle (`ToolRigs`, `VehicleMotions`, `BuildingMotions`,
+  `BeamDeviceMotions`). Alien-Technik ist frei entworfen, siehe `Docs/Art/ART_BIBLE.md`.
+- **Bodenbruch (#451, #452):**
+  - Naht: Wer Boden abbaut, öffnet `VoxelPlanet.Breaking(source)`. Zellen, die in diesem Bereich entfernt werden, gehen je Chunk in
+    `Mining/GroundBreakQueue` und werden frei, sobald das neue Mesh des Chunks gezeigt wird, bei einem Schnitt (#435) also mit ihm.
+    Laden und Beitritt öffnen keinen Bereich und bleiben ohne Effekt, bei Host und Solo auch die sinkende Plattform und
+    Entwicklergrabungen. Der Gast kann diese nicht unterscheiden: Bei ihm bricht jede Zelle eines laufenden Updates, ohne Meldung des
+    Hosts zerbröselt sie neutral, also auch unter der sinkenden Plattform. Zeigt ein Schnitt nach Zeitablauf ein älteres Mesh, warten
+    die Zellen des Chunks auf den noch fälligen Neubau.
+  - `Mining/GroundBreak` (rein) rechnet Auswahl, Bahn, Größe und Farbe der Brocken aus Zelle, Alter und Quelle (`BreakSource`: Stil, Ort,
+    Achse, Radius). `BreakStyle` nur hinten ergänzen. Aufträge nennen ihre Quelle über `IBreaksGround`/`ExcavationJob.Break`.
+  - `Mining/GroundBreakRenderer` zeichnet instanziert (`Resources/GroundBreak.shader`), ohne GameObject je Brocken und ohne Allokation je
+    Bild. Das Material `Resources/GroundBreak.mat` muss bleiben: Nur ein Material-Asset mit Instancing hält die Instancing-Varianten
+    im Player-Build (`m_InstancingStripping` = „Strip Unused“). Grenzen: `MostPieces` 1.500, je Bruch 220 (Schlund 180, Schnecke und Rad 80), `Reach` 130 m, `Capacity` 2.048 wartende Zellen.
+  - Koop: Der Host schickt im Update höchstens `MostNotes` (12) `BreakNote` (`CrewPacket.breaks`) vor den Zellen. Zellen ohne Meldung
+    zerbröseln. `HeavyVehicleDriver` liest beim Gast aus denselben Meldungen, dass ein Fahrzeug arbeitet.
+  - Ton: `ExpeditionAudio.GroundBreaks` (fünf erzeugte Klänge, Mindestabstand je Stil, eigene Tonquellen, damit ihre Tonhöhe keine
+    anderen Klänge verstimmt).
+- **Risse vor dem Bruch (#453):** `Mining/GroundBreakMarks` sammelt je Bild höchstens `Most` (8) Marken aus vorhandenem Zustand und setzt
+  sie als globale Felder für `EarthTerrain.shader`. Haftende Singularitäten zählen von jedem Spieler, Roboter teilen sich die restlichen
+  Plätze nach Nähe (`GroundBreak.NearestSlot`). `Most` und `PH_BREAK_MARKS` im Shader müssen gleich bleiben.
+- **Montage (#454–#456):**
+  - `Vehicles/AssemblyPlan` (rein) fasst Teile zu Lasten zusammen und legt je Teil Fenster, Weg und Bauart fest (`AssemblyStyle`). Alles
+    ist eine Funktion des Auftragsfortschritts, nie der lokalen Zeit; Laden, Beitritt und Gast brauchen deshalb keine eigenen Daten.
+    Ablauf: Bauplan und Abtastung bis 10 %, Fahrgestell bis 25 %, Lasten bis 80 % (`FitEnd`), Probelauf (`AssemblyTest`), Parkhaltung.
+  - `AssemblyParts` liest die Teile aus dem Modell und verbirgt Ausbaustufen, `AssemblyEffects` zeichnet Strahlen, Funken und die Masten
+    der Montagezone, `AssemblyView` stellt alles auf den Stand des Plans.
+  - `AssemblyView.Drive` liefert `BuildingRegistry.MovingInput` die Signale der Hallenmaschinen, `Buildings/WeldingArm` löst die
+    Schweißarme aus den Drehpunkten des Modells. Namen, Achsen und Wege sind der Rig-Vertrag in `Buildings/WorkshopLayout`; wer das
+    Werkstattmodell ändert, ändert beide Seiten. Wartet ein Auftrag nur, ruhen die Maschinen.
+  - Bauzeit in der Bucht `AssemblyPhases.SmallDuration`: 8 s + 1 s je 1 000 Cr, höchstens 12 s.
+  - Übergabe (#461): `VehicleBay` stellt das fertige Fahrzeug mit `VehicleRig.Settle` in die Haltung, mit der die Montage endet
+    (`PartMotion.Settle`: Teile direkt auf ihr Signal, Drehwinkel aus den Laufzeiten von `AssemblyTest.Signals`, Wellen blenden ein).
+    Wer den Probelauf ändert, ändert damit beide Seiten.
+- **Strukturen der Welt (#458, #459):** Die Manifeste der 38 Küstenmodelle sind eingefroren (`staedte/manifest_frozen.py`: nur
+  Dreieckszahlen dürfen vom eingecheckten Stand abweichen), ebenso `measure.json` der Kanone (`kanone/k_contract.py`). Die Kanone hält
+  ihren Prüfstand als Sperrklinke (`k_audit.py`, `k_audit_known.json`). Beim Rückstoß gleitet das Rohr an stehenden Anbauten vorbei;
+  die Lampen am Rohr sinken über `SpaceElevatorRig.SinkBarrelLamps` mit. `RecoilTravel` und `k_layout.RECOIL` müssen gleich bleiben.
+- **Prüfbilder (#457):** `Tests/PlayMode/ModelReviewPlayTests` nimmt Fahrzeuge, Werkzeuge, Gebäude, Strahlköpfe, Montage und Bruchstile
+  im Spiel auf, nur wenn `Temp/ph-evidence` existiert.

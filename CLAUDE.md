@@ -35,19 +35,22 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Ist der Editor offen: `Tools/Invoke-UnityPipeline.ps1 -Command <cmd>` spricht die lokale Unity-Pipeline an
   (Token aus `Library/Pipeline/.unity-pipeline-port`). Im Paketmanifest ist außerdem CoplayDev Unity MCP eingetragen.
 - CI (`.github/workflows/repository-integrity.yml`) führt nur `Validate-Repository.ps1` aus. Unity-Tests laufen ausschließlich lokal.
-- Roboter und Wassergebäude haben eigene Skript-Kits mit Manifest (`Tools/Blender/roboter`, `Tools/Blender/pumpen`:
-  `build_pump.py -- <modul>` exportiert direkt nach `Art/Models/Buildings`, Import über `RobotModelImport` + `BuildingModelImport`).
+- Gebäude (g01–g19, auch Wasser und Logistik) und Strahlgeräte (s01–s05): `… --python Tools/Blender/gebaeude/build_gebaeude.py --
+  <modul> --out DIR`, danach `python3 Tools/Blender/gebaeude/build_gebaeude.py -- <modul> --out DIR --install` (kopiert nur). Bewegungszeilen
+  aus dem Manifest: `fahrzeuge/manifest_to_cs.py`. Roboter: `Tools/Blender/roboter`. Import über `RobotModelImport` + `BuildingModelImport`.
+- **Netzprüfung (#441):** In den Kits Gebäude, Fahrzeuge und Werkzeuge sperren offene Befunde Export und `--install`; Ausnahmen nur als
+  `AUDIT_ALLOW` mit Grund im Modul. Fertige FBX: `… --python Tools/Blender/common/mesh_audit.py -- --fbx DATEI --report DIR`
+  (`Tools/Blender/common/README.md`).
 - Spielbare Figuren: `Tools/Blender/charaktere` (`build_characters.py -- Orange Blue Yellow Green` exportiert nach
   `Art/Models/Characters`; `--compare DIR` rendert neben `Docs/Art/Referenzen/Referenz_Charaktere.png`, `--clipcheck`
   prüft alle Clips auf Durchdringung, Sohle im Boden und rutschende Standfüße und ist vor jedem Export Pflicht; Beine in
   Bodenclips kommen aus Fußzielen in `char_gait.py`, nie aus Handwinkeln). Danach in Unity **Planet Harvest → Charaktere → Assets erzeugen**
   (`Editor/CharacterAssetBuilder`: Materialien, Animator, Prefabs, `CharacterCatalog`).
-- Alien-Werkzeuge: `… --python Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR` baut drei Detailstufen und prüft den
-  Vertrag (Namen, Maße, Plätze, Budget); `python3 Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR --install`
-  kopiert nur den geprüften Stand. Danach `gen_tool_rigs.py` und **Planet Harvest → Modelle → Werkzeuge aus Manifest
-  übernehmen**. Fahrzeuge: `… --python Tools/Blender/fahrzeuge/build_fahrzeug.py -- fNN_… --out DIR [--render DIR --audit DIR]
-  [--install]`, danach **Planet Harvest → Fahrzeug-Bilder backen**. Teilenamen, Drehpunkte, Anker und Maße sind Vertrag
-  (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`).
+- Alien-Werkzeuge: `… --python Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR` baut drei Detailstufen und prüft
+  Vertrag und Netz; `python3 Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR --install` kopiert nur den geprüften
+  Stand. Danach `gen_tool_rigs.py` und **Planet Harvest → Modelle → Werkzeuge aus Manifest übernehmen**. Fahrzeuge:
+  `… --python Tools/Blender/fahrzeuge/build_fahrzeug.py -- fNN_… --out DIR [--render DIR --audit DIR] [--install]`, danach **Planet Harvest → Fahrzeug-Bilder backen**. Maße (±10 %), Anker, Ausbaustufen und die Namen, die der Code
+  liest (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`), sind Vertrag.
 - Orbitalkanone: `blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export unity`
   (`build` baut LOD0–2, `export` schreibt FBX, `.blend` und `measure.json` nach `Tools/Blender/kanone/out`, `unity` kopiert die
   drei FBX nach `Art/Models/Base`). Danach in Unity **Planet Harvest → Modelle → Orbitalkanone Prefab bauen**.
@@ -59,7 +62,7 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Pflanzen: `… --python Tools/Blender/pflanzen/build_plants.py -- <Art …|all>` (`--render`, `--quick`, `--no-export`; `--forest`
   rendert ein Waldstück) exportiert nach `Art/Models/Flora`. Danach **Planet Harvest → Modelle → Flora importieren**
   (`FloraCatalog.asset`).
-- Kurzanleitungen beider Kits: `KIT_READY.md` im jeweiligen Ordner.
+- Kurzanleitungen der Kits: `KIT_READY.md` im jeweiligen Ordner.
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
   (`Editor/ModelImportTool`, `Editor/SpaceElevatorImport`, `Editor/IconBaker`) importiert.
@@ -82,6 +85,9 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
   Randvertices, begrenztes Mesh-Budget pro Frame; Großabbau erscheint als „Schnitt“ in einem Bild, #435).
   `ChunkDeltaCodec` komprimiert Abbau-Deltas für Spielstand und Netzwerk.
+- **Bodenbruch (#451–#453):** Abgebaute Zellen zerfallen in Brocken, sobald ihr Loch zu sehen ist (`Mining/GroundBreak*`, Naht
+  `VoxelPlanet.Breaking`). Nur Anzeige, instanziert, kein GameObject je Brocken; Buchung und Zeitpunkt des Abbaus bleiben. Neue
+  Abbauwege nennen ihren `BreakStyle` (nur hinten ergänzen), Gäste bekommen ihn als `BreakNote`.
 - **Materialbuchhaltung ist eine Invariante:** Jeder abgebaute Kubikmeter wird genau einmal gebucht (`DrillStroke` → Rucksack →
   Kapsel der Stufe → Laderarm und Rohr → Orbit, oder Sofortverkauf direkt als geliefert). Die Vollprüfung vergleicht
   entfernte Menge mit Rucksäcken, Kapseln, Arm, Rohr und Lieferungen.
@@ -104,6 +110,9 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
 - **Platzierung:** Alles, was auf dem Planeten steht (Elevator, Trichter, Masten, Roboter, Fahrzeuge, Deko), läuft über
   `Planets/Placement` (`PlacementService`, `PlacementCatalog`, Ghost im Baumodus `Mining/BuildPlanner`).
+- **Montage (#454–#456):** Jeder Weg folgt allein aus dem Auftragsfortschritt (`Vehicles/AssemblyPlan`, rein), nie aus der Zeit; so
+  zeigen Laden und Gast dasselbe ohne neue Daten. Kran, Arme und Drehteller der Werkstatt treibt `AssemblyView.Drive` nach dem
+  Rig-Vertrag in `Buildings/WorkshopLayout`.
 - **Wasser:** Jeder Wasserkörper hat ein Reservoir (`Logistics/WaterWorks`) und einen Pegel (`Planets/WaterLevels`,
   Kurve aus `WaterBasins`). Pumpen sind Rastergebäude (`Buildings/PumpRules`, `WaterIntake`). Die Wellen kommen aus
   `Planets/WaterWaves` und müssen in C# und `Art/Shaders/WaterWaves.hlsl` gleich bleiben. Unterwasser: `Art/UnderwaterView`
@@ -114,7 +123,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Pflanzen (#396–#403):** `Planets/Flora`, instanziert, **kein GameObject je Pflanze**; `FloraField` ist deterministisch,
   gespeichert und gesendet werden nur gefällte. `FloraSpecies` nur hinten ergänzen. Roden über `Mining/PlantCutting`; Bauen und
   Fahren räumt über `ClearPlants` ohne Ertrag. Sichtgrenzen in `FloraSight`; `Keep` dort und `FloraKeep` in `Flora.hlsl` müssen gleich
-  bleiben (#434).
+  bleiben (#434), ebenso `FloraSight.LodSize` und `FloraLodSize` (#439).
 - **Orbitalkanone (Klassen heißen weiter `EarthElevator`/`SpaceElevatorRig`):** `SpaceElevatorRig` liest alle Maße, Plätze
   (`SE_Slot_XX`), Ports (`SE_Port_XX`), Beine, Kapselplätze und den Laderarm aus dem importierten Blender-Modell; nicht hart
   codieren. Stufenregeln stehen rein in `EarthFreight` (ENTSCHEIDUNGEN #362–#375): je Anforderung eine Kapsel in Auftragsgröße,
@@ -141,8 +150,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `Resources/FieldFinishWorn.shader`), nie Figuren, Pflanzen, Wasser, Container oder Alien-Technik. Technik bekommt ihr
   Material über `ModelLibrary.Spawn` → `Art/IndustrialPalette.Finish` (Farbtabelle + Verschleiß, ENTSCHEIDUNGEN #274–#277).
   Werte liegen lokal in `shader-look.json`, nicht im Spielstand. Renderer-Eintrag nur über `Editor/ShaderLookSetup`.
-- `Assets/_Game/Resources` enthält nur Shader, die per `Resources.Load` geladen werden (dazu Schriften und das kleine
-  Werk-Preset `ShaderLook.asset`). Keine großen Daten dort ablegen.
+- `Assets/_Game/Resources` enthält nur Shader, die per `Resources.Load` geladen werden (dazu Schriften, das kleine
+  Werk-Preset `ShaderLook.asset` und `GroundBreak.mat`, das die Instanzierungs-Varianten im Build hält, #462). Keine großen Daten dort ablegen.
 - Entwicklermodus (`Core/DeveloperMode`): F12-Panel, F6-Flug, nur im Editor, in Development-Builds oder mit `-ph-dev`.
 
 ## Dokumentation und Arbeitsweise
