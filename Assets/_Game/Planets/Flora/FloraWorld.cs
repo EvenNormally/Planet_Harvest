@@ -18,6 +18,9 @@ namespace PlanetHarvest.Planets.Flora
         public const float SolidRadius = 12;
         private const int FirstColliders = 128, MostColliders = 320;
         private const float CollisionInterval = .1f, KeepSeconds = 8;
+        /// <summary>Way of a body (m) after which its trunks are looked up again, and seconds after which it is done anyway
+        /// (well below <see cref="KeepSeconds"/>, so the sectors round a resting body stay in memory).</summary>
+        private const float CollisionStep = .5f, RestInterval = 2;
         /// <summary>Plants farther from the camera than this fall unseen (metres).</summary>
         private const float ShowFalls = 90;
 
@@ -26,7 +29,11 @@ namespace PlanetHarvest.Planets.Flora
         private readonly Dictionary<int, FloraSector> loaded = new Dictionary<int, FloraSector>();
         private readonly Stack<FloraSector> spare = new Stack<FloraSector>();
         private readonly List<int> around = new List<int>(16), old = new List<int>(16);
-        private float nextCollision, nextTidy;
+        private float nextCollision, nextTidy, nextRest;
+        /// <summary>A plant or the ground below one changed since the capsules were last placed.</summary>
+        private bool disturbed = true;
+        /// <summary>The bodies and their places when the capsules were last placed.</summary>
+        private readonly List<(Transform body, Vector3 at)> placed = new List<(Transform, Vector3)>(16);
         private FloraFalls falls;
 
         public FloraState State { get; } = new FloraState();
@@ -110,7 +117,7 @@ namespace PlanetHarvest.Planets.Flora
 
         private void OnRemoved(PlantId id)
         {
-            nextCollision = 0;
+            Disturb();
             if (!loaded.TryGetValue(id.Sector, out var sector)) return;
             int at = sector.IndexOf(id.Index);
             if (at < 0) return;
@@ -118,9 +125,15 @@ namespace PlanetHarvest.Planets.Flora
             sector.Stale = true;
         }
 
-        private void OnRestored()
+        private void Disturb()
         {
             nextCollision = 0;
+            disturbed = true;
+        }
+
+        private void OnRestored()
+        {
+            Disturb();
             foreach (var sector in loaded.Values) sector.Recheck = true;
         }
 
@@ -148,7 +161,7 @@ namespace PlanetHarvest.Planets.Flora
             float height = p.magnitude;
             if (height < sector.Lowest - 3 || height > sector.Highest) return;
             sector.Recheck = true;
-            nextCollision = 0;
+            Disturb();
         }
 
         // ------------------------------------------------------------------ queries
@@ -321,16 +334,36 @@ namespace PlanetHarvest.Planets.Flora
             if (Map == null) return;
             if (Time.unscaledTime >= nextTidy) Tidy();
             if (Time.time < nextCollision) return;
+            if (!disturbed && Time.time < nextRest && BodiesRest())
+            {
+                nextCollision = Time.time + CollisionInterval;
+                return;
+            }
             RefreshColliders();
         }
+
+        /// <summary>The same bodies as at the last placing, none of them more than <see cref="CollisionStep"/> away.</summary>
+        private bool BodiesRest()
+        {
+            int n = 0;
+            foreach (var player in RadialPlayer.Active) if (player && !Rests(player.transform, n++)) return false;
+            foreach (var body in bodies) if (body && !Rests(body, n++)) return false;
+            return n == placed.Count;
+        }
+
+        private bool Rests(Transform body, int index) => index < placed.Count && ReferenceEquals(placed[index].body, body) &&
+            (placed[index].at - body.position).sqrMagnitude < CollisionStep * CollisionStep;
 
         /// <summary>Moves the capsule pool to the plants round the local bodies now (after a teleport; tests).</summary>
         public void RefreshColliders()
         {
             nextCollision = Time.time + CollisionInterval;
+            nextRest = Time.time + RestInterval;
+            disturbed = false;
+            placed.Clear();
             stamp++;
-            foreach (var player in RadialPlayer.Active) if (player) Solidify(player.transform.position);
-            foreach (var body in bodies) if (body) Solidify(body.position);
+            foreach (var player in RadialPlayer.Active) if (player) Solidify(player.transform);
+            foreach (var body in bodies) if (body) Solidify(body);
             for (int i = 0; i < pool.Count; i++)
             {
                 if (stamps[i] == stamp || !pool[i].enabled) continue;
@@ -347,8 +380,10 @@ namespace PlanetHarvest.Planets.Flora
 
         private static long Key(PlantId id, int capsule) => ((long)id.Sector << 24) | ((long)id.Index << 8) | (uint)capsule;
 
-        private void Solidify(Vector3 world)
+        private void Solidify(Transform body)
         {
+            Vector3 world = body.position;
+            placed.Add((body, world));
             Vector3 local = transform.InverseTransformPoint(world);
             if (!NearGround(local, 30)) return;
             around.Clear();

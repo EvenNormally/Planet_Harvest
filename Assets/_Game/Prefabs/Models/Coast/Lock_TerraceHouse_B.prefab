@@ -145,7 +145,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 923371336643990034}
-  - component: {fileID: 103978138653536901}
+  - component: {fileID: 3765337591014819373}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_02
   m_TagString: Untagged
@@ -168,8 +168,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &103978138653536901
-MeshCollider:
+--- !u!65 &3765337591014819373
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -186,10 +186,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 6336271913592826970, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 3.8, z: 7}
+  m_Center: {x: -3.9, y: 1.9, z: 0}
 --- !u!1 &1387214270341026842
 GameObject:
   m_ObjectHideFlags: 0
@@ -470,7 +469,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7448121840667097319}
-  - component: {fileID: 2794989878163988940}
+  - component: {fileID: 903838141209166052}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_05
   m_TagString: Untagged
@@ -493,8 +492,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2794989878163988940
-MeshCollider:
+--- !u!65 &903838141209166052
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -511,10 +510,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -719715734242193669, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.6500001, y: 3.8, z: 0.5}
+  m_Center: {x: 3.325, y: 1.9, z: 3.25}
 --- !u!1 &5723569684309548119
 GameObject:
   m_ObjectHideFlags: 0
@@ -524,7 +522,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1725200278623661513}
-  - component: {fileID: 8301880551426690037}
+  - component: {fileID: 4792771029940620744}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_04
   m_TagString: Untagged
@@ -547,8 +545,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8301880551426690037
-MeshCollider:
+--- !u!65 &4792771029940620744
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -565,10 +563,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7143791436744498490, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 4.85, y: 3.8, z: 0.5}
+  m_Center: {x: -1.7250001, y: 1.9, z: 3.25}
 --- !u!1 &5772659591106807777
 GameObject:
   m_ObjectHideFlags: 0
@@ -578,7 +575,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5101790277850682747}
-  - component: {fileID: 1848179586842903056}
+  - component: {fileID: 5640708757388461174}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_08
   m_TagString: Untagged
@@ -601,8 +598,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1848179586842903056
-MeshCollider:
+--- !u!65 &5640708757388461174
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -619,10 +616,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 2340925737154275337, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 5.59, y: 3.1999998, z: 4.84}
+  m_Center: {x: -1.2950001, y: 5.4, z: -1.02}
 --- !u!1 &6435142033437647131
 GameObject:
   m_ObjectHideFlags: 0
@@ -776,7 +772,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4284408622551519740}
-  - component: {fileID: 8082791318123105277}
+  - component: {fileID: 1962792141566011635}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_01
   m_TagString: Untagged
@@ -799,8 +795,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8082791318123105277
-MeshCollider:
+--- !u!65 &1962792141566011635
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -817,10 +813,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3917922082563820109, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 8.3, y: 3.8, z: 0.5}
+  m_Center: {x: 0, y: 1.9, z: -3.25}
 --- !u!1 &8910143086646701140
 GameObject:
   m_ObjectHideFlags: 0
@@ -830,7 +825,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 54545320694525749}
-  - component: {fileID: 7111945336676330644}
+  - component: {fileID: 8493075413398515433}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_07
   m_TagString: Untagged
@@ -853,8 +848,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7111945336676330644
-MeshCollider:
+--- !u!65 &8493075413398515433
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -871,10 +866,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 9097174632954172122, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 6.35, y: 0.4000001, z: 7}
+  m_Center: {x: -0.97500014, y: 3.6, z: 0}
 --- !u!1 &9028731271521719096
 GameObject:
   m_ObjectHideFlags: 0
@@ -884,7 +878,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6468562418442579736}
-  - component: {fileID: 8655605089459594320}
+  - component: {fileID: 1295517229876238130}
   m_Layer: 0
   m_Name: COL_Lock_TerraceHouse_B_03
   m_TagString: Untagged
@@ -907,8 +901,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5354900125233807586}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8655605089459594320
-MeshCollider:
+--- !u!65 &1295517229876238130
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -925,7 +919,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 6482677879579445486, guid: 5df1ac3cdfe5e48ab90e07a5d12ea823, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 3.8, z: 7}
+  m_Center: {x: 3.9, y: 1.9, z: 0}

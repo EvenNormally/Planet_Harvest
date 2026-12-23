@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4629622917559655045}
-  - component: {fileID: 9213599555692223138}
+  - component: {fileID: 7967904399358593197}
   m_Layer: 0
   m_Name: COL_Lock_PumpHouse_07
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4940667685808855844}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &9213599555692223138
-MeshCollider:
+--- !u!65 &7967904399358593197
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 357769581439469397, guid: d1fa40636a0554748834b1e4e67551a8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.6, y: 2.6, z: 0.8499999}
+  m_Center: {x: 2.2, y: 1.3, z: 3.845}
 --- !u!1 &1076104581814963768
 GameObject:
   m_ObjectHideFlags: 0
@@ -243,7 +242,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6269703397871105302}
-  - component: {fileID: 1754332141351189362}
+  - component: {fileID: 1647432527142581108}
   m_Layer: 0
   m_Name: COL_Lock_PumpHouse_02
   m_TagString: Untagged
@@ -266,8 +265,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4940667685808855844}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1754332141351189362
-MeshCollider:
+--- !u!65 &1647432527142581108
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -284,10 +283,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -663891223468254162, guid: d1fa40636a0554748834b1e4e67551a8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.60000014, y: 4.3, z: 6.84}
+  m_Center: {x: -4.15, y: 2.15, z: 0}
 --- !u!1 &4179767965611802902
 GameObject:
   m_ObjectHideFlags: 0
@@ -297,7 +295,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4380367981575339401}
-  - component: {fileID: 2403731145020797041}
+  - component: {fileID: 3596451813928180141}
   m_Layer: 0
   m_Name: COL_Lock_PumpHouse_05
   m_TagString: Untagged
@@ -320,8 +318,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4940667685808855844}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2403731145020797041
-MeshCollider:
+--- !u!65 &3596451813928180141
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -338,10 +336,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8311788006250744106, guid: d1fa40636a0554748834b1e4e67551a8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 5.1499996, y: 4.3, z: 0.5999999}
+  m_Center: {x: 1.8749999, y: 2.15, z: 3.12}
 --- !u!1 &4429194474801892765
 GameObject:
   m_ObjectHideFlags: 0
@@ -351,7 +348,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7143267976415334758}
-  - component: {fileID: 4402302530935038088}
+  - component: {fileID: 1623996200685902854}
   m_Layer: 0
   m_Name: COL_Lock_PumpHouse_04
   m_TagString: Untagged
@@ -374,8 +371,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4940667685808855844}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4402302530935038088
-MeshCollider:
+--- !u!65 &1623996200685902854
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -392,10 +389,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3199934178744725183, guid: d1fa40636a0554748834b1e4e67551a8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.7499998, y: 4.3, z: 0.5999999}
+  m_Center: {x: -3.5749998, y: 2.15, z: 3.12}
 --- !u!1 &4509561046440714355
 GameObject:
   m_ObjectHideFlags: 0
@@ -405,7 +401,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7017353898954714242}
-  - component: {fileID: 2091977049106617312}
+  - component: {fileID: 7066476012287889911}
   m_Layer: 0
   m_Name: COL_Lock_PumpHouse_01
   m_TagString: Untagged
@@ -428,8 +424,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4940667685808855844}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2091977049106617312
-MeshCollider:
+--- !u!65 &7066476012287889911
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -446,10 +442,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -6118662612315973627, guid: d1fa40636a0554748834b1e4e67551a8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 8.9, y: 4.3, z: 0.5999999}
+  m_Center: {x: 0, y: 2.15, z: -3.12}
 --- !u!1 &5164878527837462113
 GameObject:
   m_ObjectHideFlags: 0
@@ -738,7 +733,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5644831120662910828}
-  - component: {fileID: 4437788815245166212}
+  - component: {fileID: 4641098679891815931}
   m_Layer: 0
   m_Name: COL_Lock_PumpHouse_03
   m_TagString: Untagged
@@ -761,8 +756,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4940667685808855844}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4437788815245166212
-MeshCollider:
+--- !u!65 &4641098679891815931
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -779,10 +774,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -3204660387482785820, guid: d1fa40636a0554748834b1e4e67551a8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.60000014, y: 4.3, z: 6.84}
+  m_Center: {x: 4.15, y: 2.15, z: 0}
 --- !u!1 &8928826489617279380
 GameObject:
   m_ObjectHideFlags: 0

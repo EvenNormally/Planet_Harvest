@@ -351,7 +351,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6880081220688021099}
-  - component: {fileID: 1172372403470832805}
+  - component: {fileID: 5800428719834207862}
   m_Layer: 0
   m_Name: COL_High_Observatory_05
   m_TagString: Untagged
@@ -374,8 +374,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7318544599087633101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1172372403470832805
-MeshCollider:
+--- !u!65 &5800428719834207862
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -392,10 +392,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -4829795428986774336, guid: 33d172e12f1704179977e742ac0ec38d, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.6259022, y: 7.5, z: 0.6000004}
+  m_Center: {x: 0, y: 3.75, z: -4.6}
 --- !u!1 &4972222239158134365
 GameObject:
   m_ObjectHideFlags: 0
@@ -405,7 +404,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7926063184652420574}
-  - component: {fileID: 3336876124846366525}
+  - component: {fileID: 6053413374133842140}
   m_Layer: 0
   m_Name: COL_High_Observatory_06
   m_TagString: Untagged
@@ -428,8 +427,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7318544599087633101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3336876124846366525
-MeshCollider:
+--- !u!65 &6053413374133842140
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -446,10 +445,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 2140119832453197847, guid: 33d172e12f1704179977e742ac0ec38d, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6000004, y: 7.5, z: 2.6259022}
+  m_Center: {x: -4.6, y: 3.75, z: 0}
 --- !u!1 &5667082471343827120
 GameObject:
   m_ObjectHideFlags: 0
@@ -884,7 +882,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7680795073650495617}
-  - component: {fileID: 1390207594708676544}
+  - component: {fileID: 3280579828966276260}
   m_Layer: 0
   m_Name: COL_High_Observatory_04
   m_TagString: Untagged
@@ -907,8 +905,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7318544599087633101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1390207594708676544
-MeshCollider:
+--- !u!65 &3280579828966276260
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -925,7 +923,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 836882612110028992, guid: 33d172e12f1704179977e742ac0ec38d, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6000004, y: 7.5, z: 2.6259022}
+  m_Center: {x: 4.6, y: 3.75, z: 0}

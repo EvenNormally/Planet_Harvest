@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5637549993893613304}
-  - component: {fileID: 981469382622181988}
+  - component: {fileID: 3591509496270422216}
   m_Layer: 0
   m_Name: COL_Harbor_Workshop_03
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1456186230389374256}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &981469382622181988
-MeshCollider:
+--- !u!65 &3591509496270422216
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8355523376259042204, guid: 2ffb431434dd94f698d28ceac29e5b7f, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 9, y: 3.7, z: 0.5500002}
+  m_Center: {x: 0, y: 1.85, z: -3.225}
 --- !u!1 &2050798062139982632
 GameObject:
   m_ObjectHideFlags: 0
@@ -523,7 +522,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3901351673654698199}
-  - component: {fileID: 6420537925699131646}
+  - component: {fileID: 2750607735968911578}
   m_Layer: 0
   m_Name: COL_Harbor_Workshop_04
   m_TagString: Untagged
@@ -546,8 +545,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1456186230389374256}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6420537925699131646
-MeshCollider:
+--- !u!65 &2750607735968911578
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -564,10 +563,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -6455223138117369117, guid: 2ffb431434dd94f698d28ceac29e5b7f, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5500002, y: 3.7, z: 7}
+  m_Center: {x: -4.225, y: 1.85, z: 0}
 --- !u!1 &5098224566433306418
 GameObject:
   m_ObjectHideFlags: 0
@@ -577,7 +575,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2078975162559132577}
-  - component: {fileID: 9219331797056534887}
+  - component: {fileID: 4577244805077372323}
   m_Layer: 0
   m_Name: COL_Harbor_Workshop_02
   m_TagString: Untagged
@@ -600,8 +598,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1456186230389374256}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &9219331797056534887
-MeshCollider:
+--- !u!65 &4577244805077372323
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -618,10 +616,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -3514247627175234743, guid: 2ffb431434dd94f698d28ceac29e5b7f, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5500002, y: 3.7, z: 7}
+  m_Center: {x: 4.225, y: 1.85, z: 0}
 --- !u!1 &5592477184595181538
 GameObject:
   m_ObjectHideFlags: 0
@@ -829,7 +826,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6886061439268604468}
-  - component: {fileID: 4491364821431272130}
+  - component: {fileID: 1680405716246257786}
   m_Layer: 0
   m_Name: COL_Harbor_Workshop_06
   m_TagString: Untagged
@@ -852,8 +849,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1456186230389374256}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4491364821431272130
-MeshCollider:
+--- !u!65 &1680405716246257786
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -870,7 +867,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -1120752626622395469, guid: 2ffb431434dd94f698d28ceac29e5b7f, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.6999998, y: 6.8, z: 0.9499998}
+  m_Center: {x: 2.9, y: 3.4, z: -2.9}

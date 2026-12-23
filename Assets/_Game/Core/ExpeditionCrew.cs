@@ -73,6 +73,11 @@ namespace PlanetHarvest.Core
         /// (<see cref="Planets.Flora.PlantId"/>); empty without one. The whole set travels only with "world".
         /// </summary>
         public int[] felled;
+        /// <summary>
+        /// Host → guest ("update"): bits of the parts of <see cref="state"/> that were left out because they did not change
+        /// since the last update (<see cref="CrewSections"/>); the guest keeps its copy. 0 = everything is carried ("world").
+        /// </summary>
+        public int same;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -164,8 +169,12 @@ namespace PlanetHarvest.Core
         private float nextDroneMove;
         /// <summary>Seconds between two drone lists that only carry movement (the guest interpolates in between).</summary>
         public const float DroneMoveSeconds = .2f;
+        /// <summary>Host: which parts of the running state the guests hold; guest: its copies of them.</summary>
+        private readonly CrewSectionsSent sentSections = new CrewSectionsSent();
+        private readonly CrewSectionsHeld heldSections = new CrewSectionsHeld();
         private Material suit;
         private Rigidbody body;
+        private RadialPlayer mover;
         private float nextTick;
         /// <summary>Guest: the host's world arrived (this machine plays in the host's expedition).</summary>
         private bool ready;
@@ -315,6 +324,7 @@ namespace PlanetHarvest.Core
             }
             roster.SetHost(CrewIdentity.Id, CrewIdentity.Name);
             body = GetComponent<Rigidbody>();
+            mover = miner.GetComponent<RadialPlayer>();
             Attach(new TcpCrewTransport());
             miner.Planet.CellMined += TrackEdit;
             flora = miner.Flora ? miner.Flora.State : null;
@@ -477,6 +487,7 @@ namespace PlanetHarvest.Core
         /// <summary>Keeps the solo world for the way back and turns the shared systems into replicas of the host.</summary>
         private void BecomeGuest()
         {
+            saves.Flush();
             priorSolo = Capture(true);
             Application.runInBackground = true;
             miner.Elevator.Replica = true;
@@ -573,7 +584,7 @@ namespace PlanetHarvest.Core
                 if (member == null) return;
                 bool wasLinked = member.Ready;
                 Leave(member);
-                if (wasLinked) SaveAutomatically();
+                if (wasLinked) SaveAutomatically(true);
                 if (!Hosting) return;
                 if (ReadyGuests > 0) SetStatus("crew.hostCrew", CrewCount);
                 else Status = "crew.rejoin";
@@ -689,6 +700,8 @@ namespace PlanetHarvest.Core
             else sentBeams = -1; // The packed content builds on what was sent before, which this guest does not have.
             var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat, beamStamp = state.beamStamp, beamLayout = true };
             AttachDrones(world, true, alone);
+            // The next update carries every section again: whoever joined starts from this world, the others from the last update.
+            sentSections.Forget();
             string json = JsonUtility.ToJson(world);
             bytes += json.Length;
             LastWorldBytes = bytes;
@@ -1033,19 +1046,36 @@ namespace PlanetHarvest.Core
         {
             // An environment variable of the process, not a static field: entering play mode reloads the scripting domain
             // (static fields start over), the process environment stays. Test runs therefore stay suspended in play mode.
-            get => Environment.GetEnvironmentVariable(SuspendVariable) == "1";
-            set => Environment.SetEnvironmentVariable(SuspendVariable, value ? "1" : null);
+            // Read once per domain and kept in a field: the autosave check asks every frame.
+            get => suspended ??= Environment.GetEnvironmentVariable(SuspendVariable) == "1";
+            set
+            {
+                Environment.SetEnvironmentVariable(SuspendVariable, value ? "1" : null);
+                suspended = value;
+            }
         }
 
+        private static bool? suspended;
         private const string SuspendVariable = "PLANET_HARVEST_NO_AUTOSAVE";
 
         private bool startedSuspended;
 
         public static string AutosavePathOverride
         {
-            get => Environment.GetEnvironmentVariable(OverrideVariable);
-            set => Environment.SetEnvironmentVariable(OverrideVariable, string.IsNullOrEmpty(value) ? null : value);
+            // Kept in a field like AutosaveSuspended ("" = read, none set).
+            get
+            {
+                pathOverride ??= Environment.GetEnvironmentVariable(OverrideVariable) ?? string.Empty;
+                return pathOverride.Length == 0 ? null : pathOverride;
+            }
+            set
+            {
+                Environment.SetEnvironmentVariable(OverrideVariable, string.IsNullOrEmpty(value) ? null : value);
+                pathOverride = value ?? string.Empty;
+            }
         }
+
+        private static string pathOverride;
 
         private const string OverrideVariable = "PLANET_HARVEST_AUTOSAVE_PATH";
         public AutosavePolicy Autosave { get; } = new AutosavePolicy();
@@ -1056,15 +1086,63 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Every write to the autosave slot goes through here (interval, contract, guest left, host quits), so a test run
-        /// never touches the real file.
+        /// never touches the real file. <paramref name="background"/>: the game goes on while the file is packed and written;
+        /// only for callers that neither read the file nor need the result right away.
         /// </summary>
-        private void SaveAutomatically()
+        private void SaveAutomatically(bool background = false, bool announce = false)
         {
             if (AutosaveBlockedByTests || TestGround.Active) return;
             // Under the title screen stands an untouched world, not the slot's expedition: saving it (a Steam invite
             // accepted on the title) would put an empty state in front of the player's save.
             if (miner && miner.TitleOpen) return;
-            Save(string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride);
+            string path = string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride;
+            if (background && !IsGuest) SaveInBackground(path, announce);
+            else Save(path);
+        }
+
+        /// <summary>
+        /// Autosaves in the making. Every way that reads a save, writes one at once or leaves the scene waits for them first
+        /// (<see cref="FlushSaves"/>).
+        /// </summary>
+        private readonly SaveQueue saves = new SaveQueue();
+
+        /// <summary>Finishes every autosave that is still being written; afterwards the files are complete.</summary>
+        public void FlushSaves() => saves.Flush();
+
+        /// <summary>
+        /// Captures and checks the state now, then packs and writes it in the background. The captured state shares nothing
+        /// with the running game (every system hands out copies). The finished file is swapped in on the main thread, so
+        /// the file and the status change together.
+        /// </summary>
+        private void SaveInBackground(string path, bool announce)
+        {
+            try
+            {
+                var state = CaptureSave();
+                saves.Enqueue(path, () => ExpeditionSnapshot.WriteTemp(path, state), error =>
+                {
+                    try
+                    {
+                        if (error == null) ExpeditionSnapshot.Commit(path);
+                    }
+                    catch (Exception e) { error = e; }
+                    if (error != null) SetFailure("crew.saveFailed", error, LoadErrorText.Context.Save);
+                    else if (announce) Status = "crew.autosaved";
+                });
+                Autosave.Restart();
+            }
+            catch (Exception e) { SetFailure("crew.saveFailed", e, LoadErrorText.Context.Save); }
+        }
+
+        /// <summary>The checked state of a save.</summary>
+        private ExpeditionSnapshot CaptureSave()
+        {
+            var state = Capture(true);
+            // B-12: sticks still burning left the stock at the throw; the save keeps them in the thrower's stock.
+            AddPendingSticks(state.host, miner.Inventory);
+            foreach (var saved in state.guests) AddPendingSticks(saved, members[saved.seat].Pack);
+            state.Validate(miner.Planet, miner.Rules, true);
+            return state;
         }
 
         /// <summary>Solo and host: saves through the atomic save path when the policy says so.</summary>
@@ -1083,22 +1161,18 @@ namespace PlanetHarvest.Core
                 miner.TitleOpen || miner.Menu == Mining.FieldMenu.Cutscene || handshake,
                 Mining.DynamiteCharge.ActiveCount > 0 || Mining.SingularityCharge.ActiveCount > 0);
             if (!Autosave.Tick(Time.deltaTime, blocked)) return;
-            SaveAutomatically();
-            if (status == "crew.saved") Status = "crew.autosaved";
+            SaveAutomatically(true, true);
         }
 
         public void Save(string path)
         {
             if (IsGuest) { Status = "crew.hostSaves"; return; }
             if (RefusedOnTestGround("crew.saveFailed", path)) return;
+            // This save is written when the call returns; an older autosave must neither overtake it nor share its file.
+            saves.Flush();
             try
             {
-                var state = Capture(true);
-                // B-12: sticks still burning left the stock at the throw; the save keeps them in the thrower's stock.
-                AddPendingSticks(state.host, miner.Inventory);
-                foreach (var saved in state.guests) AddPendingSticks(saved, members[saved.seat].Pack);
-                state.Validate(miner.Planet, miner.Rules, true);
-                ExpeditionSnapshot.Write(path, state);
+                ExpeditionSnapshot.Write(path, CaptureSave());
                 Status = "crew.saved";
                 Autosave.Restart();
             }
@@ -1134,13 +1208,18 @@ namespace PlanetHarvest.Core
             saved.consumables[slot] = Math.Min(Consumables.MaxStack, saved.consumables[slot] + pending);
         }
 
-        public void Load() => Load(File.Exists(AutoPath) && (!File.Exists(SavePath) ||
-            File.GetLastWriteTimeUtc(AutoPath) > File.GetLastWriteTimeUtc(SavePath)) ? AutoPath : SavePath);
+        public void Load()
+        {
+            saves.Flush(); // before the times of the two files are compared
+            Load(File.Exists(AutoPath) && (!File.Exists(SavePath) ||
+                File.GetLastWriteTimeUtc(AutoPath) > File.GetLastWriteTimeUtc(SavePath)) ? AutoPath : SavePath);
+        }
 
         public void Load(string path)
         {
             if (IsGuest) { Status = "crew.hostLoads"; return; }
             if (RefusedOnTestGround("crew.loadFailed", path)) return;
+            saves.Flush();
             try
             {
                 var state = ExpeditionSnapshot.Read(path);
@@ -1625,6 +1704,7 @@ namespace PlanetHarvest.Core
             bool onTitle = miner && miner.TitleOpen;
             if (!onTitle && keys?.f5Key.wasPressedThisFrame == true) Save();
             if (!onTitle && keys?.f9Key.wasPressedThisFrame == true) Load();
+            saves.Poll();
             TickAutosave();
             if (sessionLost) LeaveSession();
             try
@@ -1635,6 +1715,8 @@ namespace PlanetHarvest.Core
             }
             catch (Exception e)
             {
+                // An update may have been lost on its way out: the next one carries everything.
+                sentSections.Forget();
                 if (IsGuest) link.DropPeer(CrewPeers.HostPeer);
                 if (!link.Hosting && sessionOwned)
                 {
@@ -1682,6 +1764,8 @@ namespace PlanetHarvest.Core
                 update.logisticsStats = miner.HostLogistics;
             }
             if (pendingPlants.Count > 0) update.felled = pendingPlants.ToArray();
+            // Freight, vehicles, robots, water and backpacks only when they changed.
+            update.same = sentSections.Strip(state);
             SendToLinked(update);
             pendingCells.Clear();
             pendingPlants.Clear();
@@ -1870,6 +1954,9 @@ namespace PlanetHarvest.Core
             packet.state.beamContent = packet.beamContent;
             // JSON turns the missing network into an empty one: only a packet that says so replaces it.
             if (!packet.beamLayout) packet.state.logistics = null;
+            // Sections the host left out are unchanged: the state is complete again before it is checked and applied.
+            if (full) heldSections.Clear();
+            heldSections.Fill(packet.state, full ? 0 : packet.same);
             Apply(packet.state, full, true);
             if (!full) miner.PlantsFell(packet.felled);
             // Logistics statistic of the host (#301), once a second; the guest's replica measures nothing itself.
@@ -2633,10 +2720,11 @@ namespace PlanetHarvest.Core
         /// Display flags of a pose (cosmetic, network only): a tool is out; the tool is cutting right now; swimming; riding.
         /// Bits 4-5 carry the last one-shot gesture (<see cref="Characters.Gesture"/> Interact, Deliver, Wave as 1-3), bits 6-8
         /// a counter that changes with every new gesture, so a gesture plays once on every other client even though
-        /// poses repeat ten times a second.
+        /// poses repeat ten times a second. Bit 9 says the feet have no ground (jump, fall, thrust); without it the figure
+        /// stands or walks.
         /// </summary>
         public const int ActHolding = 1, ActWorking = 2, ActSwimming = 4, ActRiding = 8,
-            ActGestureShift = 4, ActCounterShift = 6, ActMask = 0x1FF;
+            ActGestureShift = 4, ActCounterShift = 6, ActAirborne = 512, ActMask = 0x3FF;
 
         private int gestureCode, gestureCounter;
 
@@ -2657,6 +2745,8 @@ namespace PlanetHarvest.Core
             if (!miner) return act;
             if (miner.Riding != null) return act | ActRiding;
             if (miner.Swimming) act |= ActSwimming;
+            // A switched-off controller (cutscene) keeps its last value, so it counts as standing.
+            else if (mover && mover.isActiveAndEnabled && !mover.IsGrounded) act |= ActAirborne;
             var equipment = miner.Equipment;
             if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0) act |= ActHolding | (equipment.Working ? ActWorking : 0);
             return act;
@@ -2727,8 +2817,9 @@ namespace PlanetHarvest.Core
             if (!figure) return;
             var rig = figure.Rig;
             if (!rig) return;
-            rig.Observe(member.Avatar.position, member.Avatar.rotation, Time.time);
             int act = member.Act;
+            rig.SetGrounded((act & ActAirborne) == 0);
+            rig.Observe(member.Avatar.position, member.Avatar.rotation, Time.time);
             bool holding = (act & ActHolding) != 0;
             figure.HoldTool(holding ? (int)member.Tools.Active : -1);
             rig.SetUpper(!holding ? Characters.UpperAction.None
@@ -2766,11 +2857,14 @@ namespace PlanetHarvest.Core
 
         private void OnApplicationQuit()
         {
+            saves.Flush();
             if (Hosting && ReadyGuests > 0) SaveAutomatically();
         }
 
         private void OnDestroy()
         {
+            // The next scene (title, lobby) reads the slots at once.
+            saves.Flush();
             if (link != null)
             {
                 link.PeerOpened -= OnOpen;

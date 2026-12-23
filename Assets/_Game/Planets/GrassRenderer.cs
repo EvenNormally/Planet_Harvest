@@ -91,6 +91,8 @@ namespace PlanetHarvest.Planets
         {
             if (!chunks.TryGetValue(key, out var chunk)) chunks[key] = chunk = new ChunkGrass();
             chunk.Source = mesh;
+            // Once per mesh (neither the planet nor the mesh moves afterwards): Generate compares every chunk every frame.
+            chunk.Bounds = WorldBounds(mesh);
             chunk.Dirty = true;
         }
 
@@ -181,13 +183,17 @@ namespace PlanetHarvest.Planets
             foreach (var chunk in chunks.Values)
             {
                 if (!chunk.Dirty || !chunk.Source) continue;
-                chunk.Bounds = WorldBounds(chunk.Source);
                 if (chunk.Bounds.SqrDistance(eye) < (Radius + 14) * (Radius + 14)) Build(chunk);
             }
             Draw(eye);
         }
 
         private static readonly Unity.Profiling.ProfilerMarker GenerateMarker = new Unity.Profiling.ProfilerMarker("PH.Grass");
+
+        // The comparison is made once: a lambda over the eye would allocate in every frame that has work.
+        private System.Comparison<ChunkGrass> nearestFirst;
+        private Vector3 sortEye;
+        private readonly System.Diagnostics.Stopwatch clock = new System.Diagnostics.Stopwatch();
 
         private void Generate(Vector3 eye)
         {
@@ -206,15 +212,15 @@ namespace PlanetHarvest.Planets
                     continue;
                 }
                 if (!chunk.Dirty || !chunk.Source) continue;
-                chunk.Bounds = WorldBounds(chunk.Source);
                 if (chunk.Bounds.SqrDistance(eye) > reach * reach) continue;
                 work.Add(chunk);
             }
             if (work.Count == 0) return;
             // Town colliders switched on this frame (streaming, teleport) must be visible to the cover test.
             Physics.SyncTransforms();
-            work.Sort((a, b) => a.Bounds.SqrDistance(eye).CompareTo(b.Bounds.SqrDistance(eye)));
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            sortEye = eye;
+            work.Sort(nearestFirst ??= (a, b) => a.Bounds.SqrDistance(sortEye).CompareTo(b.Bounds.SqrDistance(sortEye)));
+            clock.Restart();
             foreach (var chunk in work)
             {
                 if (!chunk.Edited && clock.Elapsed.TotalMilliseconds > BudgetMs) break;
@@ -241,7 +247,6 @@ namespace PlanetHarvest.Planets
             Clumps -= Count(chunk);
             foreach (var batch in chunk.Batches) batch.Count = 0;
             if (!chunk.Source) return;
-            chunk.Bounds = WorldBounds(chunk.Source);
             var mesh = chunk.Source;
             mesh.GetVertices(vertices);
             if (vertices.Count == 0 || !mesh.HasVertexAttribute(VertexAttribute.Color)) return;

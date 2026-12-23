@@ -13,7 +13,8 @@ namespace PlanetHarvest.Editor
     /// manifest/&lt;Name&gt;.json: splits the take into its clips (Idle, Anlauf, Betrieb, Auslauf or Einsatz …), applies the
     /// model import rules, updates the prefab in place (GUIDs and references stay) and refills the tool's animator
     /// controller in place. In the player's hand the motion is driven by <see cref="Player.ToolRig"/> from the same
-    /// manifest (ToolRigs.cs); the clips serve previews and other viewers.
+    /// manifest (ToolRigs.cs); the clips serve previews and other viewers. Tools built with levels of detail (the alien
+    /// tools) get their LODGroup from <see cref="ToolModelLevels"/> with every import.
     /// </summary>
     public static class ToolModelImport
     {
@@ -38,6 +39,7 @@ namespace PlanetHarvest.Editor
         /// <summary>Clips, import rules, prefab and controller for the named tools (manifest names, e.g. "TwinRotorDrill").</summary>
         public static string Apply(params string[] names)
         {
+            ToolModelLevels.Forget();
             var tools = Load().Where(t => names.Contains(t.name)).ToList();
             var done = new List<string>();
             foreach (var tool in tools)
@@ -45,8 +47,9 @@ namespace PlanetHarvest.Editor
             var report = ModelImportTool.Refresh(done);
             foreach (var tool in tools.Where(t => done.Contains(t.fbx))) RefillController(tool);
             AssetDatabase.SaveAssets();
-            string message = $"Werkzeugimport: {done.Count}/{names.Length} Werkzeuge, {report.prefabsUpdated} Prefabs aktualisiert, " +
-                             $"{report.prefabsCreated} neu, {report.glowSlots} Leuchtslots.";
+            int leveled = done.Select(p => AssetDatabase.LoadAssetAtPath<GameObject>(p)).Count(m => m && m.GetComponent<LODGroup>());
+            string message = $"Werkzeugimport: {done.Count}/{names.Length} Werkzeuge, {leveled} mit Detailstufen, " +
+                             $"{report.prefabsUpdated} Prefabs aktualisiert, {report.prefabsCreated} neu, {report.glowSlots} Leuchtslots.";
             Debug.Log(message);
             return message;
         }
@@ -153,6 +156,47 @@ namespace PlanetHarvest.Editor
                 PrefabUtility.SaveAsPrefabAsset(root, prefab);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+    }
+
+    /// <summary>
+    /// Tools with levels of detail carry the simpler meshes as <c>&lt;Part&gt;__L1</c> and <c>__L2</c> below the moving parts, like
+    /// the robots (<see cref="RobotModelImport"/>): one LODGroup on the root of the model itself, so the FBX stays the asset the
+    /// model library refers to. The rig moves the parts, every level follows. Tools without such parts stay as they are.
+    /// </summary>
+    public sealed class ToolModelLevels : AssetPostprocessor
+    {
+        /// <summary>Share of the screen height a level is shown down to (lodBias 1). A tool in the own hand fills far more than
+        /// the first step; the lower ones serve the hands of the other players.</summary>
+        private static readonly float[] Heights = { .12f, .04f, .005f };
+        private static HashSet<string> paths;
+
+        /// <summary>The manifests are read once per domain; the menu entry reads them again.</summary>
+        public static void Forget() => paths = null;
+
+        private static bool IsTool(string path)
+        {
+            if (paths == null)
+            {
+                string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), ToolModelImport.ManifestFolder);
+                paths = new HashSet<string>(StringComparer.Ordinal);
+                if (Directory.Exists(folder)) paths.UnionWith(ToolModelImport.Load().Select(t => t.fbx.Replace('\\', '/')));
+            }
+            return paths.Contains(path.Replace('\\', '/'));
+        }
+
+        private void OnPostprocessModel(GameObject root)
+        {
+            if (!IsTool(assetPath)) return;
+            var levels = new[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                levels[renderer.name.EndsWith(RobotModelImport.FirstSuffix, StringComparison.Ordinal) ? 1
+                    : renderer.name.EndsWith(RobotModelImport.SecondSuffix, StringComparison.Ordinal) ? 2 : 0].Add(renderer);
+            if (levels.Any(l => l.Count == 0)) return;
+            var group = root.GetComponent<LODGroup>();
+            if (!group) group = root.AddComponent<LODGroup>();
+            group.SetLODs(levels.Select((l, i) => new LOD(Heights[i], l.ToArray())).ToArray());
+            group.RecalculateBounds();
         }
     }
 }

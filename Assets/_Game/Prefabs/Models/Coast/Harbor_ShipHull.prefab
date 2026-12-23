@@ -378,7 +378,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 365698220385449496}
-  - component: {fileID: 4005612947357793984}
+  - component: {fileID: 6433262717913426996}
   m_Layer: 0
   m_Name: COL_Harbor_ShipHull_03
   m_TagString: Untagged
@@ -401,8 +401,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3184059990678591184}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4005612947357793984
-MeshCollider:
+--- !u!65 &6433262717913426996
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -419,10 +419,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3215357284777582301, guid: 1ece62a17d26740e9a7b317abe38c0c8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 13.2, y: 2.7999997, z: 0.5}
+  m_Center: {x: -1.2000003, y: 2.3, z: -1.75}
 --- !u!1 &4654908452201605529
 GameObject:
   m_ObjectHideFlags: 0
@@ -432,7 +431,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 51972126947558226}
-  - component: {fileID: 5228573935815488675}
+  - component: {fileID: 304624743332223522}
   m_Layer: 0
   m_Name: COL_Harbor_ShipHull_07
   m_TagString: Untagged
@@ -455,8 +454,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3184059990678591184}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &5228573935815488675
-MeshCollider:
+--- !u!65 &304624743332223522
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -473,10 +472,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -1890768650664599846, guid: 1ece62a17d26740e9a7b317abe38c0c8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.79999995, y: 2.4, z: 0.8}
+  m_Center: {x: -0.6, y: 2.4, z: 0}
 --- !u!1 &4774584056630431448
 GameObject:
   m_ObjectHideFlags: 0
@@ -576,7 +574,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 994397815568960805}
-  - component: {fileID: 4974276635819442354}
+  - component: {fileID: 8465062128734869295}
   m_Layer: 0
   m_Name: COL_Harbor_ShipHull_02
   m_TagString: Untagged
@@ -599,8 +597,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3184059990678591184}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4974276635819442354
-MeshCollider:
+--- !u!65 &8465062128734869295
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -617,10 +615,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 1609920059960247011, guid: 1ece62a17d26740e9a7b317abe38c0c8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 13.2, y: 2.7999997, z: 0.5}
+  m_Center: {x: -1.2000003, y: 2.3, z: 1.75}
 --- !u!1 &5944287188198631224
 GameObject:
   m_ObjectHideFlags: 0
@@ -721,7 +718,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1250887928573360871}
-  - component: {fileID: 8365951286623078217}
+  - component: {fileID: 7850882516091715179}
   m_Layer: 0
   m_Name: COL_Harbor_ShipHull_05
   m_TagString: Untagged
@@ -744,8 +741,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3184059990678591184}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8365951286623078217
-MeshCollider:
+--- !u!65 &7850882516091715179
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -762,10 +759,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2106179908893553366, guid: 1ece62a17d26740e9a7b317abe38c0c8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 13.6, y: 0.5, z: 3.2}
+  m_Center: {x: -1, y: 0.85, z: 0}
 --- !u!1 &6531935988348988476
 GameObject:
   m_ObjectHideFlags: 0
@@ -775,7 +771,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2060253602943069819}
-  - component: {fileID: 2064609034552670494}
+  - component: {fileID: 1335714997289222701}
   m_Layer: 0
   m_Name: COL_Harbor_ShipHull_01
   m_TagString: Untagged
@@ -798,8 +794,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3184059990678591184}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2064609034552670494
-MeshCollider:
+--- !u!65 &1335714997289222701
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -816,10 +812,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 2869461681086250437, guid: 1ece62a17d26740e9a7b317abe38c0c8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 17, y: 3.3, z: 5.1}
+  m_Center: {x: 0, y: -1.4, z: 0}
 --- !u!1 &6790383695017346519
 GameObject:
   m_ObjectHideFlags: 0
@@ -829,7 +824,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6905158556109797723}
-  - component: {fileID: 1937594341508135679}
+  - component: {fileID: 6716029582694393396}
   m_Layer: 0
   m_Name: COL_Harbor_ShipHull_04
   m_TagString: Untagged
@@ -852,8 +847,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3184059990678591184}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1937594341508135679
-MeshCollider:
+--- !u!65 &6716029582694393396
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -870,7 +865,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2765808993426955979, guid: 1ece62a17d26740e9a7b317abe38c0c8, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.49999952, y: 3.4000003, z: 3.2}
+  m_Center: {x: -7.8999996, y: 2.6, z: 0}

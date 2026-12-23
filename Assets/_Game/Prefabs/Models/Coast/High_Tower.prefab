@@ -279,7 +279,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4141523448860408572}
-  - component: {fileID: 7909419595811287437}
+  - component: {fileID: 7542719137410712933}
   m_Layer: 0
   m_Name: COL_High_Tower_06
   m_TagString: Untagged
@@ -302,8 +302,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8534467690147547030}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7909419595811287437
-MeshCollider:
+--- !u!65 &7542719137410712933
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -320,10 +320,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -1064111216049137837, guid: be0a1d9415c7f499baff17a8db39b768, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 3.95, y: 7.5, z: 3.95}
+  m_Center: {x: 0, y: 9.65, z: 0}
 --- !u!1 &2303764800738727288
 GameObject:
   m_ObjectHideFlags: 0
@@ -532,7 +531,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3363340761151436209}
-  - component: {fileID: 6779581039390228737}
+  - component: {fileID: 5184800586856875691}
   m_Layer: 0
   m_Name: COL_High_Tower_03
   m_TagString: Untagged
@@ -555,8 +554,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8534467690147547030}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6779581039390228737
-MeshCollider:
+--- !u!65 &5184800586856875691
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -573,10 +572,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 6993178612988161104, guid: be0a1d9415c7f499baff17a8db39b768, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.75, y: 5.7, z: 5.7}
+  m_Center: {x: 2.475, y: 3.0499997, z: 0}
 --- !u!1 &6004818849548839243
 GameObject:
   m_ObjectHideFlags: 0
@@ -586,7 +584,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3657289713546923726}
-  - component: {fileID: 8123899140535270292}
+  - component: {fileID: 2273498774848091124}
   m_Layer: 0
   m_Name: COL_High_Tower_04
   m_TagString: Untagged
@@ -609,8 +607,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8534467690147547030}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8123899140535270292
-MeshCollider:
+--- !u!65 &2273498774848091124
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -627,10 +625,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4614733879805517686, guid: be0a1d9415c7f499baff17a8db39b768, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 5.7, y: 5.7, z: 0.75}
+  m_Center: {x: 0, y: 3.0499997, z: -2.475}
 --- !u!1 &6078389114613262644
 GameObject:
   m_ObjectHideFlags: 0
@@ -694,7 +691,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5584207213056785663}
-  - component: {fileID: 6712035714651621489}
+  - component: {fileID: 9218152700782286402}
   m_Layer: 0
   m_Name: COL_High_Tower_05
   m_TagString: Untagged
@@ -717,8 +714,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8534467690147547030}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6712035714651621489
-MeshCollider:
+--- !u!65 &9218152700782286402
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -735,10 +732,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -4206324592378505199, guid: be0a1d9415c7f499baff17a8db39b768, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.75, y: 5.7, z: 5.7}
+  m_Center: {x: -2.475, y: 3.0499997, z: 0}
 --- !u!1 &7637159412539397782
 GameObject:
   m_ObjectHideFlags: 0
@@ -884,7 +880,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2081817497230068824}
-  - component: {fileID: 4500803863653967831}
+  - component: {fileID: 6013094623375820340}
   m_Layer: 0
   m_Name: COL_High_Tower_01
   m_TagString: Untagged
@@ -907,8 +903,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8534467690147547030}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4500803863653967831
-MeshCollider:
+--- !u!65 &6013094623375820340
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -925,7 +921,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2890270114015257857, guid: be0a1d9415c7f499baff17a8db39b768, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 6.5, y: 3.2, z: 6.5}
+  m_Center: {x: 0, y: -1.4, z: 0}

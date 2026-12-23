@@ -207,7 +207,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8860390553114795723}
-  - component: {fileID: 1182232655507330620}
+  - component: {fileID: 4078227158881687983}
   m_Layer: 0
   m_Name: COL_Harbor_MarketHall_01
   m_TagString: Untagged
@@ -230,8 +230,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5918196545936011035}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1182232655507330620
-MeshCollider:
+--- !u!65 &4078227158881687983
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -248,10 +248,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4590535930854002426, guid: 11d4b306fe93c40cc90033d6c5b6cc9d, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 17, y: 3.2, z: 11}
+  m_Center: {x: 0, y: -1.4, z: 0}
 --- !u!1 &3694923045550354583
 GameObject:
   m_ObjectHideFlags: 0

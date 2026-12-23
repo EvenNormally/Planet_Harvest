@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9191556664869445866}
-  - component: {fileID: 3422147239031640159}
+  - component: {fileID: 1299203862904295572}
   m_Layer: 0
   m_Name: COL_High_Archive_05
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4200527910005147229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3422147239031640159
-MeshCollider:
+--- !u!65 &1299203862904295572
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7426282846288364636, guid: b5ec25468d7e54d54a4ea6e810f2bfb6, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 3.5499997, y: 4.7, z: 0.5999999}
+  m_Center: {x: -3.575, y: 2.35, z: 2.45}
 --- !u!1 &1042338276270946720
 GameObject:
   m_ObjectHideFlags: 0
@@ -63,7 +62,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7234946963382672285}
-  - component: {fileID: 9114816849513169655}
+  - component: {fileID: 3411062272308149255}
   m_Layer: 0
   m_Name: COL_High_Archive_04
   m_TagString: Untagged
@@ -86,8 +85,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4200527910005147229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &9114816849513169655
-MeshCollider:
+--- !u!65 &3411062272308149255
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -104,10 +103,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2744359531441502877, guid: b5ec25468d7e54d54a4ea6e810f2bfb6, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6000004, y: 4.7, z: 6.75}
+  m_Center: {x: 5.0499997, y: 2.35, z: -0.625}
 --- !u!1 &1162828023248119190
 GameObject:
   m_ObjectHideFlags: 0
@@ -208,7 +206,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3623703109084033702}
-  - component: {fileID: 3416489346834645518}
+  - component: {fileID: 4089894320649962990}
   m_Layer: 0
   m_Name: COL_High_Archive_01
   m_TagString: Untagged
@@ -231,8 +229,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4200527910005147229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3416489346834645518
-MeshCollider:
+--- !u!65 &4089894320649962990
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -249,10 +247,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3249772949798408501, guid: b5ec25468d7e54d54a4ea6e810f2bfb6, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 11, y: 3.16, z: 7.1000004}
+  m_Center: {x: 0, y: -1.42, z: -0.6250001}
 --- !u!1 &1907428803087991892
 GameObject:
   m_ObjectHideFlags: 0
@@ -496,7 +493,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 982643006895407891}
-  - component: {fileID: 7092816804572119778}
+  - component: {fileID: 4555997494411688356}
   m_Layer: 0
   m_Name: COL_High_Archive_02
   m_TagString: Untagged
@@ -519,8 +516,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4200527910005147229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7092816804572119778
-MeshCollider:
+--- !u!65 &4555997494411688356
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -537,10 +534,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8147581167432304145, guid: b5ec25468d7e54d54a4ea6e810f2bfb6, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 10.7, y: 4.7, z: 0.5999999}
+  m_Center: {x: 0, y: 2.35, z: -3.7}
 --- !u!1 &6905879648234261075
 GameObject:
   m_ObjectHideFlags: 0
@@ -550,7 +546,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4495110162492734235}
-  - component: {fileID: 466829926073272598}
+  - component: {fileID: 4056808561537005358}
   m_Layer: 0
   m_Name: COL_High_Archive_06
   m_TagString: Untagged
@@ -573,8 +569,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4200527910005147229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &466829926073272598
-MeshCollider:
+--- !u!65 &4056808561537005358
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -591,10 +587,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -5576183997071536922, guid: b5ec25468d7e54d54a4ea6e810f2bfb6, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 3.5499997, y: 4.7, z: 0.5999999}
+  m_Center: {x: 3.575, y: 2.35, z: 2.45}
 --- !u!1 &7173109470626000042
 GameObject:
   m_ObjectHideFlags: 0
@@ -884,7 +879,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 456082851525652629}
-  - component: {fileID: 248960118637521844}
+  - component: {fileID: 3627913851892008509}
   m_Layer: 0
   m_Name: COL_High_Archive_03
   m_TagString: Untagged
@@ -907,8 +902,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4200527910005147229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &248960118637521844
-MeshCollider:
+--- !u!65 &3627913851892008509
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -925,7 +920,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3029612401012818510, guid: b5ec25468d7e54d54a4ea6e810f2bfb6, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6000004, y: 4.7, z: 6.75}
+  m_Center: {x: -5.0499997, y: 2.35, z: -0.625}

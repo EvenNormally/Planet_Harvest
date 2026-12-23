@@ -422,13 +422,15 @@ namespace PlanetHarvest.Planets
             ShowWater();
         }
 
+        private static readonly int LocalUpId = Shader.PropertyToID("_LocalUp"), SunDirectionId = Shader.PropertyToID("_SunDirection");
+
         /// <summary>Sky up vector and the local afternoon sun for a viewer position (visual only, see PlanetAtmosphere).</summary>
         public void RefreshView(Vector3 viewPosition)
         {
             if (!sky) return;
-            sky.SetVector("_LocalUp", (viewPosition - transform.position).normalized);
+            sky.SetVector(LocalUpId, (viewPosition - transform.position).normalized);
             Vector3 toSun = PlanetAtmosphere.UpdateView(sunLight, transform, viewPosition, planet ? planet.Earth.Radius : 0);
-            sky.SetVector("_SunDirection", toSun);
+            sky.SetVector(SunDirectionId, toSun);
         }
 
         private Light sunLight;

@@ -37,7 +37,7 @@ namespace PlanetHarvest.Net
             public string Id = string.Empty, Name = string.Empty;
             public Vector3 Position;
             public Quaternion Rotation = Quaternion.identity;
-            public bool Posed;
+            public bool Posed, Airborne;
             public string Look;
             public Characters.CharacterAvatar Figure;
             public Transform Avatar;
@@ -201,6 +201,7 @@ namespace PlanetHarvest.Net
                 {
                     remote.Position = packet.position;
                     remote.Rotation = packet.rotation;
+                    remote.Airborne = packet.airborne;
                     remote.Posed = true;
                 }
                 return;
@@ -231,6 +232,7 @@ namespace PlanetHarvest.Net
                 {
                     remote.Position = entry.position;
                     remote.Rotation = entry.rotation;
+                    remote.Airborne = entry.airborne;
                     remote.Posed = true;
                 }
             }
@@ -295,6 +297,7 @@ namespace PlanetHarvest.Net
                 {
                     // the character rig smooths the 10 Hz poses itself and animates walking from them
                     remote.Avatar.SetPositionAndRotation(remote.Position, remote.Rotation);
+                    remote.Figure.Rig.SetGrounded(!remote.Airborne);
                     remote.Figure.Rig.Observe(remote.Position, remote.Rotation, now);
                 }
                 else remote.Avatar.SetPositionAndRotation(Vector3.Lerp(remote.Avatar.position, remote.Position, blend),
@@ -317,7 +320,7 @@ namespace PlanetHarvest.Net
             CrewSession.Transport.Send(CrewPeers.HostPeer, JsonUtility.ToJson(new LobbyPacket
             {
                 kind = CrewSession.PoseKind, version = ExpeditionSnapshot.CurrentVersion, id = CrewIdentity.Id, name = CrewIdentity.Name,
-                position = player.transform.position, rotation = player.transform.rotation,
+                position = player.transform.position, rotation = player.transform.rotation, airborne = !player.IsGrounded,
                 look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null
             }));
         }
@@ -335,6 +338,7 @@ namespace PlanetHarvest.Net
             {
                 peer = CrewPeers.HostPeer, id = CrewIdentity.Id, name = CrewIdentity.Name,
                 position = player ? player.transform.position : transform.position, rotation = player ? player.transform.rotation : transform.rotation,
+                airborne = player && !player.IsGrounded,
                 look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null
             };
             int index = 1;
@@ -343,7 +347,7 @@ namespace PlanetHarvest.Net
                     players[index++] = new LobbyPlayer
                     {
                         peer = remote.Peer, id = remote.Id, name = remote.Name, position = remote.Position, rotation = remote.Rotation,
-                        look = sendLook ? remote.Look : null
+                        airborne = remote.Airborne, look = sendLook ? remote.Look : null
                     };
             var packet = new LobbyPacket { kind = CrewSession.RosterKind, players = players };
             foreach (var remote in remotes)

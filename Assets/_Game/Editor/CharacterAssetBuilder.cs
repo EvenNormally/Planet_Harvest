@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using PlanetHarvest.Art;
 using PlanetHarvest.Characters;
+using PlanetHarvest.Player;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -22,7 +23,7 @@ namespace PlanetHarvest.Editor
         private static readonly string[] Keys = { "orange", "blue", "yellow", "green" };
         private static readonly Color[] Suits =
         {
-            new Color32(232, 116, 42, 255), new Color32(125, 166, 210, 255), new Color32(242, 174, 28, 255), new Color32(124, 154, 76, 255)
+            new Color32(238, 120, 31, 255), new Color32(125, 165, 200, 255), new Color32(242, 174, 28, 255), new Color32(134, 153, 84, 255)
         };
 
         private const string MaterialFolder = "Assets/_Game/Art/Materials/Characters";
@@ -31,11 +32,13 @@ namespace PlanetHarvest.Editor
         private const string DataFolder = "Assets/_Game/ScriptableObjects/Characters";
         private const string LibraryPath = "Assets/_Game/ScriptableObjects/ModelLibrary.asset";
 
-        /// <summary>Base layer states (2D locomotion blend + air + cheer) and upper-body states, by clip name.</summary>
+        /// <summary>Clips of the locomotion blend and their direction (right, ahead); each sits at its own ground speed.</summary>
         private static readonly (string clip, float x, float y)[] Locomotion =
         {
-            ("Idle", 0, 0), ("Walk", 0, 1), ("Run", 0, 2), ("WalkBack", 0, -1), ("StrafeLeft", -1, 0), ("StrafeRight", 1, 0)
+            ("Idle", 0, 0), ("Stroll", 0, 1), ("Walk", 0, 1), ("Run", 0, 1), ("WalkBack", 0, -1), ("StrafeLeft", -1, 0), ("StrafeRight", 1, 0)
         };
+        private static readonly string[] OtherClips =
+            { "JumpUp", "Fall", "Land", "Cheer", "Swim", "SwimTread", "Ride", "Hold", "Drill" };
         /// <summary>Upper-body triggers, in the order of <c>Characters.Gesture</c>.</summary>
         private static readonly string[] Gestures = { "Switch", "Interact", "Deliver", "Wave" };
         private static readonly string[] UpperBones =
@@ -48,10 +51,14 @@ namespace PlanetHarvest.Editor
             var materials = Materials();
             var models = Names.Select(n => AssetDatabase.LoadAssetAtPath<GameObject>($"{CharacterModelImport.ModelFolder}/CH_Player_{n}.fbx")).ToArray();
             if (models.Any(m => !m)) throw new FileNotFoundException("Charaktermodelle fehlen (Tools/Blender/charaktere/build_characters.py).");
-            var mask = Mask(models[0]);
-            var controller = Controller(models[0], mask);
-            var definitions = new CharacterDefinition[Names.Length];
+            // checked before the controller is taken apart: an old export without a clip changes nothing
+            foreach (var model in models)
+                foreach (var clip in Locomotion.Select(l => l.clip).Concat(OtherClips).Concat(Gestures)) Clip(model, clip);
             var manifests = CharacterModelImport.All().ToDictionary(m => m.name);
+            manifests.TryGetValue("CH_Player_" + Names[0], out var first);
+            var mask = Mask(models[0]);
+            var controller = Controller(models[0], mask, first);
+            var definitions = new CharacterDefinition[Names.Length];
             for (int i = 0; i < Names.Length; i++)
             {
                 RuntimeAnimatorController runtime = i == 0 ? controller : Override(controller, models[i], Names[i]);
@@ -59,7 +66,7 @@ namespace PlanetHarvest.Editor
                 var rect = manifests.TryGetValue("CH_Player_" + Names[i], out var manifest) && manifest.faceRect?.Length == 4
                     ? new Vector4(manifest.faceRect[0], manifest.faceRect[1], manifest.faceRect[2], manifest.faceRect[3])
                     : new Vector4(.15f, .12f, .85f, .92f);
-                SetFaceRect(prefab, rect);
+                SetRig(prefab, rect, Gait(models[i], manifest), SoleRest(models[i]));
                 definitions[i] = Definition(i, prefab, rect);
             }
             var catalog = LoadOrCreate<CharacterCatalog>($"{DataFolder}/CharacterCatalog.asset");
@@ -148,7 +155,7 @@ namespace PlanetHarvest.Editor
             AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(model)).OfType<AnimationClip>().FirstOrDefault(c => c.name == name)
             ?? throw new MissingReferenceException($"Clip {name} fehlt in {model.name}.");
 
-        private static AnimatorController Controller(GameObject model, AvatarMask mask)
+        private static AnimatorController Controller(GameObject model, AvatarMask mask, CharacterModelImport.Manifest manifest)
         {
             string path = $"{AnimationFolder}/AC_PlayerCharacter.controller";
             // rebuilt from scratch each time (states are code-defined); the asset keeps its GUID
@@ -159,6 +166,7 @@ namespace PlanetHarvest.Editor
             controller.parameters = new AnimatorControllerParameter[0];
             controller.AddParameter("Forward", AnimatorControllerParameterType.Float);
             controller.AddParameter("Side", AnimatorControllerParameterType.Float);
+            controller.AddParameter(new AnimatorControllerParameter { name = "Pace", type = AnimatorControllerParameterType.Float, defaultFloat = 1 });
             controller.AddParameter("Air", AnimatorControllerParameterType.Int);
             controller.AddParameter("Upper", AnimatorControllerParameterType.Int);
             controller.AddParameter("Cheer", AnimatorControllerParameterType.Bool);
@@ -175,9 +183,13 @@ namespace PlanetHarvest.Editor
                 useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy
             };
             AssetDatabase.AddObjectToAsset(tree, controller);
-            foreach (var (clip, x, y) in Locomotion) tree.AddChild(Clip(model, clip), new Vector2(x, y));
+            // in m/s; GaitBlend maps the real speed to a point of this tree and to the playback factor "Pace"
+            foreach (var (clip, x, y) in Locomotion)
+                tree.AddChild(Clip(model, clip), new Vector2(x, y) * CharacterModelImport.SpeedOf(manifest, clip));
             var locomotion = baseMachine.AddState("Fortbewegung");
             locomotion.motion = tree;
+            locomotion.speedParameter = "Pace";
+            locomotion.speedParameterActive = true;
             locomotion.writeDefaultValues = false;
             var jump = State(baseMachine, "JumpUp", model);
             var fall = State(baseMachine, "Fall", model);
@@ -205,9 +217,9 @@ namespace PlanetHarvest.Editor
                 hideFlags = HideFlags.HideInHierarchy
             };
             AssetDatabase.AddObjectToAsset(swimTree, controller);
-            swimTree.AddChild(Clip(model, "Swim"), -1);
+            swimTree.AddChild(Clip(model, "Swim"), -RadialPlayer.SwimSpeed);
             swimTree.AddChild(Clip(model, "SwimTread"), 0);
-            swimTree.AddChild(Clip(model, "Swim"), 1);
+            swimTree.AddChild(Clip(model, "Swim"), RadialPlayer.SwimSpeed);
             var swim = baseMachine.AddState("Schwimmen");
             swim.motion = swimTree;
             swim.writeDefaultValues = false;
@@ -321,10 +333,48 @@ namespace PlanetHarvest.Editor
             }
         }
 
-        private static void SetFaceRect(GameObject prefab, Vector4 rect)
+        /// <summary>Speeds from the manifest, lengths from the imported clips.</summary>
+        private static GaitSet Gait(GameObject model, CharacterModelImport.Manifest manifest)
+        {
+            GaitClip Of(string clip) => new GaitClip(CharacterModelImport.SpeedOf(manifest, clip), Clip(model, clip).length);
+            return new GaitSet
+            {
+                idle = Clip(model, "Idle").length, stroll = Of("Stroll"), walk = Of("Walk"), run = Of("Run"), back = Of("WalkBack"),
+                strafe = Of("StrafeRight")
+            };
+        }
+
+        /// <summary>
+        /// Height of ankle and ball above the sole, from the bind pose (the transforms of an FBX may hold the first frame
+        /// of a clip instead of the rest pose).
+        /// </summary>
+        private static Vector2 SoleRest(GameObject model)
+        {
+            var body = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name.EndsWith("LOD0", System.StringComparison.Ordinal));
+            float Height(string bone)
+            {
+                int index = System.Array.FindIndex(body.bones, b => b && b.name == bone);
+                if (index < 0) throw new MissingReferenceException($"Knochen {bone} fehlt in {model.name}.");
+                Vector3 rest = body.sharedMesh.bindposes[index].inverse.GetColumn(3);
+                return model.transform.InverseTransformPoint(body.transform.TransformPoint(rest)).y;
+            }
+            return new Vector2(Height("Foot_L"), Height("Toe_L"));
+        }
+
+        private static void SetRig(GameObject prefab, Vector4 rect, GaitSet gait, Vector2 soleRest)
         {
             var so = new SerializedObject(prefab.GetComponent<CharacterRig>());
             so.FindProperty("faceRect").vector4Value = rect;
+            so.FindProperty("soleRest").vector2Value = soleRest;
+            var set = so.FindProperty("gait");
+            set.FindPropertyRelative("idle").floatValue = gait.idle;
+            foreach (var (name, clip) in new[]
+                     { ("stroll", gait.stroll), ("walk", gait.walk), ("run", gait.run), ("back", gait.back), ("strafe", gait.strafe) })
+            {
+                var entry = set.FindPropertyRelative(name);
+                entry.FindPropertyRelative("speed").floatValue = clip.speed;
+                entry.FindPropertyRelative("seconds").floatValue = clip.seconds;
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
             PrefabUtility.SavePrefabAsset(prefab);
         }

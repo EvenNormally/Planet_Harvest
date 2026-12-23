@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4231284101595176680}
-  - component: {fileID: 8925642412589817649}
+  - component: {fileID: 5585183037554948708}
   m_Layer: 0
   m_Name: COL_High_Plaza_05
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6676276807742806259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8925642412589817649
-MeshCollider:
+--- !u!65 &5585183037554948708
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3458430324780521622, guid: 73abcaffe45464d55b6e61acd779495b, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.9379503, y: 1.8, z: 0.46000004}
+  m_Center: {x: 0, y: 0.9499999, z: -4.81}
 --- !u!1 &902444309264490231
 GameObject:
   m_ObjectHideFlags: 0

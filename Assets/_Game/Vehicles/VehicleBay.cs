@@ -1342,9 +1342,9 @@ namespace PlanetHarvest.Vehicles
             if (miner) driver.Connect(miner);
             drivers[index] = driver;
             if (model) rigs[index] = VehicleRig.Create((VehicleKind)index, root, model);
-            // A walker with a saddle: the rider sits in it. The camera orbits its anchor, which leaves the body: the view
-            // must not bob with every step.
-            if (model && spec.Dig == VehicleDig.Field && ModelLibrary.Find(model, "Sitzpunkt") is { } saddle)
+            // A walker or the leviathan with a saddle: the rider sits in it. The camera orbits its anchor, which leaves the
+            // body: the view must not bob with every step.
+            if (model && (spec.Dig == VehicleDig.Field || spec.Dig == VehicleDig.Maw) && ModelLibrary.Find(model, "Sitzpunkt") is { } saddle)
             {
                 var view = ModelLibrary.Find(model, "Kamerapunkt");
                 if (view) view.SetParent(root, true);

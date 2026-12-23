@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2013926031296549516}
-  - component: {fileID: 8991453911791493613}
+  - component: {fileID: 4913033357093044659}
   m_Layer: 0
   m_Name: COL_High_House_A_03
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 9059706575046186307}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8991453911791493613
-MeshCollider:
+--- !u!65 &4913033357093044659
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3895942694491552275, guid: 26fb2ebe371204d8780e25695cf72dc5, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5500002, y: 3.1800003, z: 6}
+  m_Center: {x: 3.2749999, y: 1.71, z: 0}
 --- !u!1 &2186911208444851871
 GameObject:
   m_ObjectHideFlags: 0
@@ -154,7 +153,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 518469773868388097}
-  - component: {fileID: 4147758968118991345}
+  - component: {fileID: 3764620280225077323}
   m_Layer: 0
   m_Name: COL_High_House_A_04
   m_TagString: Untagged
@@ -177,8 +176,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 9059706575046186307}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4147758968118991345
-MeshCollider:
+--- !u!65 &3764620280225077323
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -195,10 +194,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -9146552416122890757, guid: 26fb2ebe371204d8780e25695cf72dc5, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 7.1, y: 3.63, z: 0.5500002}
+  m_Center: {x: 0, y: 1.935, z: -2.725}
 --- !u!1 &2859462077340798966
 GameObject:
   m_ObjectHideFlags: 0
@@ -551,7 +549,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 241232368493040329}
-  - component: {fileID: 4138887980448619286}
+  - component: {fileID: 2393902439027645325}
   m_Layer: 0
   m_Name: COL_High_House_A_01
   m_TagString: Untagged
@@ -574,8 +572,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 9059706575046186307}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4138887980448619286
-MeshCollider:
+--- !u!65 &2393902439027645325
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -592,10 +590,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -1354795165243225909, guid: 26fb2ebe371204d8780e25695cf72dc5, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 7.2, y: 3.2, z: 6.7}
+  m_Center: {x: 0, y: -1.42, z: 0.1500001}
 --- !u!1 &5501513112146593867
 GameObject:
   m_ObjectHideFlags: 0
@@ -605,7 +602,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4542023356560254956}
-  - component: {fileID: 2304286920312623002}
+  - component: {fileID: 4997887063891623500}
   m_Layer: 0
   m_Name: COL_High_House_A_05
   m_TagString: Untagged
@@ -628,8 +625,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 9059706575046186307}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2304286920312623002
-MeshCollider:
+--- !u!65 &4997887063891623500
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -646,10 +643,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5990531209583586052, guid: 26fb2ebe371204d8780e25695cf72dc5, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5500002, y: 3.63, z: 6}
+  m_Center: {x: -3.2749999, y: 1.935, z: 0}
 --- !u!1 &6187459227307084184
 GameObject:
   m_ObjectHideFlags: 0

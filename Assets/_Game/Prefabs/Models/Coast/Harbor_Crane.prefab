@@ -288,7 +288,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7119457192082291340}
-  - component: {fileID: 2673271453654959187}
+  - component: {fileID: 3404112250046749550}
   m_Layer: 0
   m_Name: COL_Harbor_Crane_04
   m_TagString: Untagged
@@ -311,8 +311,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8550434353703594728}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2673271453654959187
-MeshCollider:
+--- !u!65 &3404112250046749550
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -329,10 +329,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3644612718640390776, guid: de1dc0df2334d4dca9c931568dd84f24, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.1528, y: 4.7, z: 0.5500002}
+  m_Center: {x: 0, y: 2.35, z: -2.3249998}
 --- !u!1 &3867974962685653663
 GameObject:
   m_ObjectHideFlags: 0
@@ -342,7 +341,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2918180575774689474}
-  - component: {fileID: 1944752942967754997}
+  - component: {fileID: 7022985710853559819}
   m_Layer: 0
   m_Name: COL_Harbor_Crane_03
   m_TagString: Untagged
@@ -365,8 +364,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8550434353703594728}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1944752942967754997
-MeshCollider:
+--- !u!65 &7022985710853559819
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -383,10 +382,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8824347470412921239, guid: de1dc0df2334d4dca9c931568dd84f24, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5500002, y: 4.7, z: 2.1528}
+  m_Center: {x: 2.3249998, y: 2.35, z: 0}
 --- !u!1 &4060733467328193595
 GameObject:
   m_ObjectHideFlags: 0
@@ -541,7 +539,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9186446266358098645}
-  - component: {fileID: 8415257532147930427}
+  - component: {fileID: 7779783808343849244}
   m_Layer: 0
   m_Name: COL_Harbor_Crane_05
   m_TagString: Untagged
@@ -564,8 +562,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8550434353703594728}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8415257532147930427
-MeshCollider:
+--- !u!65 &7779783808343849244
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -582,10 +580,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 1827794312739485310, guid: de1dc0df2334d4dca9c931568dd84f24, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5500002, y: 4.7, z: 2.1528}
+  m_Center: {x: -2.3249998, y: 2.35, z: 0}
 --- !u!1 &5131568617101018295
 GameObject:
   m_ObjectHideFlags: 0

@@ -664,25 +664,71 @@ namespace PlanetHarvest.Planets
             {
                 float distance = (sector.position - eye).sqrMagnitude;
                 bool show = sector.gameObject.activeSelf ? distance < far : distance < near;
+                if (sector.gameObject.activeSelf != show) sector.gameObject.SetActive(show);
                 if (show && planned.TryGetValue(sector, out var plan))
                 {
-                    // First view of a lazy sector: build its props now.
+                    // First view of a lazy sector: its props are built over the next frames. At once only when the scene
+                    // starts and where somebody arrives in the middle of it.
                     planned.Remove(sector);
-                    foreach (var p in plan)
-                        Spawn(p.entry, p.mesh, p.cell, transform.TransformPoint(p.point), transform.TransformDirection(p.up), p.i, p.seed);
-                    Planned -= plan.Count;
+                    var site = new SectorSite { Sector = sector, Plan = plan };
+                    if (!started || distance < AtOnceDistance * AtOnceDistance) Build(site, double.MaxValue);
+                    else sites.Add(site);
                 }
-                if (sector.gameObject.activeSelf != show) sector.gameObject.SetActive(show);
                 if (show) active++;
             }
+            started = true;
             ActiveSectors = active;
         }
 
-        /// <summary>Updates the sector visibility now (shots, tests).</summary>
+        /// <summary>A sector whose planned props are being built.</summary>
+        private sealed class SectorSite
+        {
+            public Transform Sector;
+            public List<(Entry entry, Mesh mesh, Vector3Int cell, Vector3 point, Vector3 up, int i, int seed)> Plan;
+            public int Next;
+        }
+
+        /// <summary>Milliseconds per frame for building the props of new sectors (at least one prop per frame).</summary>
+        public const double BuildBudgetMs = 1;
+        /// <summary>A new sector whose middle is this close (metres) stands complete at once.</summary>
+        private const float AtOnceDistance = 50;
+        private readonly List<SectorSite> sites = new List<SectorSite>(16);
+        private readonly System.Diagnostics.Stopwatch buildClock = new System.Diagnostics.Stopwatch();
+        private bool started;
+
+        /// <summary>Builds props of one sector until the clock passes the budget; true when it is complete.</summary>
+        private bool Build(SectorSite site, double budget)
+        {
+            while (site.Next < site.Plan.Count)
+            {
+                var p = site.Plan[site.Next++];
+                // Ground mined and buildings placed since the plan are respected here (Spawn).
+                Spawn(p.entry, p.mesh, p.cell, transform.TransformPoint(p.point), transform.TransformDirection(p.up), p.i, p.seed);
+                Planned--;
+                if (site.Next < site.Plan.Count && buildClock.Elapsed.TotalMilliseconds > budget) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Goes on with the sectors in the order they came into view; those out of view again wait.</summary>
+        private void BuildSites(double budget)
+        {
+            buildClock.Restart();
+            for (int s = 0; s < sites.Count;)
+            {
+                if (!sites[s].Sector.gameObject.activeSelf) { s++; continue; }
+                if (!Build(sites[s], budget)) return;
+                sites.RemoveAt(s);
+                if (buildClock.Elapsed.TotalMilliseconds > budget) return;
+            }
+        }
+
+        /// <summary>Updates the sector visibility now and completes every sector in view (shots, tests).</summary>
         public void RefreshNow()
         {
             nextSectorCheck = 0;
             UpdateSectors();
+            BuildSites(double.MaxValue);
         }
 
         private static readonly Unity.Profiling.ProfilerMarker UpdateMarker = new Unity.Profiling.ProfilerMarker("PH.Decoration");
@@ -692,6 +738,7 @@ namespace PlanetHarvest.Planets
             using var _ = UpdateMarker.Auto();
             if (pendingCover.Count > 0) ApplyCover();
             UpdateSectors();
+            if (sites.Count > 0) BuildSites(BuildBudgetMs);
             // Floating islands bob gently; three transforms, no allocation.
             for (int i = 0; i < floating.Count; i++)
                 floating[i].localPosition = floatingRest[i] + floatingRest[i].normalized * (Mathf.Sin(Time.time * .4f + i * 2.1f) * .6f);

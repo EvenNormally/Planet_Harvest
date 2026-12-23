@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7595886362855646618}
-  - component: {fileID: 8287734009423673274}
+  - component: {fileID: 5900205021321715421}
   m_Layer: 0
   m_Name: COL_Lock_Stairs_06
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2337744485254299814}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8287734009423673274
-MeshCollider:
+--- !u!65 &5900205021321715421
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 312626644693669106, guid: bed00e1b33f95430e971a3e2f8c2b1fc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.46000004, y: 3.2, z: 3.5699997}
+  m_Center: {x: 1.55, y: 1.6, z: 1.335}
 --- !u!1 &2207474139739694202
 GameObject:
   m_ObjectHideFlags: 0
@@ -387,7 +386,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1352477041361513314}
-  - component: {fileID: 4406769430501319520}
+  - component: {fileID: 1739676605520313182}
   m_Layer: 0
   m_Name: COL_Lock_Stairs_02
   m_TagString: Untagged
@@ -410,8 +409,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2337744485254299814}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4406769430501319520
-MeshCollider:
+--- !u!65 &1739676605520313182
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -428,10 +427,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7011431585220900664, guid: bed00e1b33f95430e971a3e2f8c2b1fc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.64, y: 2.45, z: 4.55}
+  m_Center: {x: 0, y: 1.225, z: -1.7249999}
 --- !u!1 &5030761029737958179
 GameObject:
   m_ObjectHideFlags: 0
@@ -441,7 +439,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2100500216019850998}
-  - component: {fileID: 700663661593735716}
+  - component: {fileID: 6419459448393353811}
   m_Layer: 0
   m_Name: COL_Lock_Stairs_03
   m_TagString: Untagged
@@ -464,8 +462,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2337744485254299814}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &700663661593735716
-MeshCollider:
+--- !u!65 &6419459448393353811
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -482,10 +480,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2608776727589671073, guid: bed00e1b33f95430e971a3e2f8c2b1fc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.64, y: 4.85, z: 0.72000027}
+  m_Center: {x: 0, y: 2.425, z: -4.36}
 --- !u!1 &5546774853959323125
 GameObject:
   m_ObjectHideFlags: 0
@@ -626,7 +623,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 340648150529866874}
-  - component: {fileID: 4558654098579054890}
+  - component: {fileID: 8554550841356511023}
   m_Layer: 0
   m_Name: COL_Lock_Stairs_07
   m_TagString: Untagged
@@ -649,8 +646,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2337744485254299814}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4558654098579054890
-MeshCollider:
+--- !u!65 &8554550841356511023
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -667,10 +664,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 1440226733061282402, guid: bed00e1b33f95430e971a3e2f8c2b1fc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.46000004, y: 5.15, z: 2.4699998}
+  m_Center: {x: 1.55, y: 2.575, z: -3.485}
 --- !u!1 &8210104195945236224
 GameObject:
   m_ObjectHideFlags: 0
@@ -680,7 +676,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5811302519081049209}
-  - component: {fileID: 872088361099901882}
+  - component: {fileID: 407538392883420343}
   m_Layer: 0
   m_Name: COL_Lock_Stairs_05
   m_TagString: Untagged
@@ -703,8 +699,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2337744485254299814}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &872088361099901882
-MeshCollider:
+--- !u!65 &407538392883420343
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -721,10 +717,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8213548043337949676, guid: bed00e1b33f95430e971a3e2f8c2b1fc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.46000004, y: 5.15, z: 2.4699998}
+  m_Center: {x: -1.55, y: 2.575, z: -3.485}
 --- !u!1 &9121936654999765260
 GameObject:
   m_ObjectHideFlags: 0
@@ -734,7 +729,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 222284599463048318}
-  - component: {fileID: 2113509152620702695}
+  - component: {fileID: 8903574333580807946}
   m_Layer: 0
   m_Name: COL_Lock_Stairs_04
   m_TagString: Untagged
@@ -757,8 +752,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2337744485254299814}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2113509152620702695
-MeshCollider:
+--- !u!65 &8903574333580807946
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -775,7 +770,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -3852484037737839091, guid: bed00e1b33f95430e971a3e2f8c2b1fc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.46000004, y: 3.2, z: 3.5699997}
+  m_Center: {x: -1.55, y: 1.6, z: 1.335}

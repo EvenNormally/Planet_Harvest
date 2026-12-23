@@ -63,7 +63,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2887686406056803976}
-  - component: {fileID: 2370821129838790527}
+  - component: {fileID: 8069083839994274305}
   m_Layer: 0
   m_Name: COL_Wild_AqueductRuin_02
   m_TagString: Untagged
@@ -86,8 +86,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6134911368001721700}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2370821129838790527
-MeshCollider:
+--- !u!65 &8069083839994274305
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -104,10 +104,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -6019126236180244058, guid: 8ec15860ccad94bd39187598f4f8c9ce, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.1599998, y: 7.96, z: 3}
+  m_Center: {x: -5.68, y: 3.9699998, z: 0}
 --- !u!1 &1499219056911840520
 GameObject:
   m_ObjectHideFlags: 0
@@ -207,7 +206,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8962024297393177238}
-  - component: {fileID: 895596297082592163}
+  - component: {fileID: 7912695045310771271}
   m_Layer: 0
   m_Name: COL_Wild_AqueductRuin_03
   m_TagString: Untagged
@@ -230,8 +229,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6134911368001721700}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &895596297082592163
-MeshCollider:
+--- !u!65 &7912695045310771271
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -248,10 +247,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 3121915415302411320, guid: 8ec15860ccad94bd39187598f4f8c9ce, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.2, y: 7.96, z: 3}
+  m_Center: {x: 0, y: 3.9699998, z: 0}
 --- !u!1 &2434287601606795196
 GameObject:
   m_ObjectHideFlags: 0
@@ -721,7 +719,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7433592417336442350}
-  - component: {fileID: 9113451786230008238}
+  - component: {fileID: 6437908405418233493}
   m_Layer: 0
   m_Name: COL_Wild_AqueductRuin_04
   m_TagString: Untagged
@@ -744,8 +742,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6134911368001721700}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &9113451786230008238
-MeshCollider:
+--- !u!65 &6437908405418233493
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -762,10 +760,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7459339133154780077, guid: 8ec15860ccad94bd39187598f4f8c9ce, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.1599998, y: 5.1, z: 3.1}
+  m_Center: {x: 5.68, y: 2.55, z: 0}
 --- !u!1 &7458517393090753630
 GameObject:
   m_ObjectHideFlags: 0
@@ -775,7 +772,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7139105981160126501}
-  - component: {fileID: 6688880256534834983}
+  - component: {fileID: 4646378675829522249}
   m_Layer: 0
   m_Name: COL_Wild_AqueductRuin_05
   m_TagString: Untagged
@@ -798,8 +795,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6134911368001721700}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6688880256534834983
-MeshCollider:
+--- !u!65 &4646378675829522249
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -816,10 +813,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 364456931990416210, guid: 8ec15860ccad94bd39187598f4f8c9ce, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 8.7, y: 1.5, z: 2.8}
+  m_Center: {x: -2.4, y: 7.2, z: 0}
 --- !u!1 &7715684046394059687
 GameObject:
   m_ObjectHideFlags: 0
@@ -829,7 +825,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4729690209856682713}
-  - component: {fileID: 3399111138938285443}
+  - component: {fileID: 4282916776637505361}
   m_Layer: 0
   m_Name: COL_Wild_AqueductRuin_01
   m_TagString: Untagged
@@ -852,8 +848,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6134911368001721700}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3399111138938285443
-MeshCollider:
+--- !u!65 &4282916776637505361
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -870,7 +866,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4476850022177948321, guid: 8ec15860ccad94bd39187598f4f8c9ce, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 13.6, y: 3.04, z: 3.44}
+  m_Center: {x: 0, y: -1.5, z: 0}

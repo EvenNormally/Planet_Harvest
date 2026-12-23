@@ -45,7 +45,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 194fe598c18644f2b8dc1ec82269d5e8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Characters.CharacterRig
-  faceRect: {x: 0.0745, y: 0.12, z: 0.9255, w: 0.92}
+  faceRect: {x: 0.102, y: 0.075, z: 0.898, w: 0.935}
+  gait:
+    idle: 10
+    stroll:
+      speed: 1.5
+      seconds: 0.9166667
+    walk:
+      speed: 4
+      seconds: 0.5833334
+    run:
+      speed: 7
+      seconds: 0.5
+    back:
+      speed: 3
+      seconds: 0.5833334
+    strafe:
+      speed: 3.5
+      seconds: 0.4166667
+  soleRest: {x: 0.17000005, y: 0.05000001}
 --- !u!1001 &7693452030740281074
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -141,11 +159,11 @@ PrefabInstance:
     - target: {fileID: 5446655507094972968, guid: b1cb911c66abe400b9d4fbc4f7bf4752, type: 3}
       propertyPath: 'm_Materials.Array.data[2]'
       value: 
-      objectReference: {fileID: 2100000, guid: 62fc6a2c24d7e4d84a55a110fa668c07, type: 2}
+      objectReference: {fileID: 2100000, guid: 0410308388fe749cfa0b6fe01f94338d, type: 2}
     - target: {fileID: 5446655507094972968, guid: b1cb911c66abe400b9d4fbc4f7bf4752, type: 3}
       propertyPath: 'm_Materials.Array.data[3]'
       value: 
-      objectReference: {fileID: 2100000, guid: 0410308388fe749cfa0b6fe01f94338d, type: 2}
+      objectReference: {fileID: 2100000, guid: 62fc6a2c24d7e4d84a55a110fa668c07, type: 2}
     - target: {fileID: 5866666021909216657, guid: b1cb911c66abe400b9d4fbc4f7bf4752, type: 3}
       propertyPath: m_Controller
       value: 

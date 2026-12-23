@@ -63,7 +63,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6010516428909005878}
-  - component: {fileID: 929158963934057988}
+  - component: {fileID: 7986746959163349647}
   m_Layer: 0
   m_Name: COL_High_Gate_03
   m_TagString: Untagged
@@ -86,8 +86,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5459843233807079486}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &929158963934057988
-MeshCollider:
+--- !u!65 &7986746959163349647
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -104,10 +104,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7522285573229521355, guid: b3c1578d168384c658b673a15f0b9b81, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.4, y: 5.4, z: 3}
+  m_Center: {x: 3.3, y: 2.7, z: 0}
 --- !u!1 &2143476086683983230
 GameObject:
   m_ObjectHideFlags: 0
@@ -117,7 +116,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 228671384831620107}
-  - component: {fileID: 6031890839131398119}
+  - component: {fileID: 1688196410984681598}
   m_Layer: 0
   m_Name: COL_High_Gate_01
   m_TagString: Untagged
@@ -140,8 +139,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5459843233807079486}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6031890839131398119
-MeshCollider:
+--- !u!65 &1688196410984681598
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -158,10 +157,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 408049362071860111, guid: b3c1578d168384c658b673a15f0b9b81, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 9.6, y: 3.15, z: 3.6}
+  m_Center: {x: 0, y: -1.45, z: 0}
 --- !u!1 &2385210400988181334
 GameObject:
   m_ObjectHideFlags: 0
@@ -262,7 +260,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7217638158108017117}
-  - component: {fileID: 8291396479672781335}
+  - component: {fileID: 8662529228892483810}
   m_Layer: 0
   m_Name: COL_High_Gate_04
   m_TagString: Untagged
@@ -285,8 +283,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5459843233807079486}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8291396479672781335
-MeshCollider:
+--- !u!65 &8662529228892483810
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -303,10 +301,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 2507942771184990643, guid: b3c1578d168384c658b673a15f0b9b81, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 4.1, y: 1.6999998, z: 2}
+  m_Center: {x: 0, y: 5.95, z: 0}
 --- !u!1 &5312607326873977443
 GameObject:
   m_ObjectHideFlags: 0
@@ -541,7 +538,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6162079343100134643}
-  - component: {fileID: 895905809956634843}
+  - component: {fileID: 7684302615855533827}
   m_Layer: 0
   m_Name: COL_High_Gate_02
   m_TagString: Untagged
@@ -564,8 +561,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5459843233807079486}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &895905809956634843
-MeshCollider:
+--- !u!65 &7684302615855533827
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -582,10 +579,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7031148640715999919, guid: b3c1578d168384c658b673a15f0b9b81, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.4, y: 7.2, z: 3}
+  m_Center: {x: -3.3, y: 3.6, z: 0}
 --- !u!1 &7680036334162938608
 GameObject:
   m_ObjectHideFlags: 0

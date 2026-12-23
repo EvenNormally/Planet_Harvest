@@ -63,7 +63,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 186065518158534714}
-  - component: {fileID: 7221262336867136637}
+  - component: {fileID: 3336491215667552753}
   m_Layer: 0
   m_Name: COL_High_Temple_03
   m_TagString: Untagged
@@ -86,8 +86,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7356434593325594008}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7221262336867136637
-MeshCollider:
+--- !u!65 &3336491215667552753
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -104,10 +104,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4796685755675235321, guid: c3f158b5990f244d9a278b27b97b2e34, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6000004, y: 5, z: 6.9}
+  m_Center: {x: 5.1499996, y: 2.6999998, z: -1.45}
 --- !u!1 &2519058177400036916
 GameObject:
   m_ObjectHideFlags: 0
@@ -396,7 +395,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8225538137959325847}
-  - component: {fileID: 1296010121674133750}
+  - component: {fileID: 3162170351307241224}
   m_Layer: 0
   m_Name: COL_High_Temple_01
   m_TagString: Untagged
@@ -419,8 +418,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7356434593325594008}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1296010121674133750
-MeshCollider:
+--- !u!65 &3162170351307241224
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -437,10 +436,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5819108481680182114, guid: c3f158b5990f244d9a278b27b97b2e34, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 15.3, y: 3.24, z: 11.6}
+  m_Center: {x: 0, y: -1.42, z: 0}
 --- !u!1 &5092106697172137609
 GameObject:
   m_ObjectHideFlags: 0
@@ -450,7 +448,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5513619348107467689}
-  - component: {fileID: 4535389563532830958}
+  - component: {fileID: 628223841389904463}
   m_Layer: 0
   m_Name: COL_High_Temple_05
   m_TagString: Untagged
@@ -473,8 +471,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7356434593325594008}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4535389563532830958
-MeshCollider:
+--- !u!65 &628223841389904463
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -491,10 +489,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -3764740606493631369, guid: c3f158b5990f244d9a278b27b97b2e34, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6000004, y: 6, z: 6.9}
+  m_Center: {x: -5.1499996, y: 3.1999998, z: -1.45}
 --- !u!1 &5200646456401228114
 GameObject:
   m_ObjectHideFlags: 0
@@ -504,7 +501,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 19554514073851987}
-  - component: {fileID: 3667254264843073981}
+  - component: {fileID: 8287180372877269819}
   m_Layer: 0
   m_Name: COL_High_Temple_04
   m_TagString: Untagged
@@ -527,8 +524,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7356434593325594008}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3667254264843073981
-MeshCollider:
+--- !u!65 &8287180372877269819
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -545,10 +542,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 587389554172979635, guid: c3f158b5990f244d9a278b27b97b2e34, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 10.9, y: 5.4000006, z: 0.6000004}
+  m_Center: {x: 0, y: 2.9, z: -4.6}
 --- !u!1 &5869390418352922801
 GameObject:
   m_ObjectHideFlags: 0

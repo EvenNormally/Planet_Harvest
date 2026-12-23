@@ -253,8 +253,9 @@ namespace PlanetHarvest.UI
             hintBox.Padding = 12;
             infoBox.gameObject.SetActive(false);
 
-            BuildCrosshair(root);
-            unloadRing = HudKit.Rect(root, "Abladen", new Vector2(.5f, .5f), Vector2.zero, new Vector2(64, 64)).gameObject.AddComponent<Image>();
+            var sight = Layer(root, "Zielanzeige");
+            BuildCrosshair(sight);
+            unloadRing = HudKit.Rect(sight, "Abladen", new Vector2(.5f, .5f), Vector2.zero, new Vector2(64, 64)).gameObject.AddComponent<Image>();
             unloadRing.color = UiKit.Orange;
             unloadRing.raycastTarget = false;
             unloadRing.sprite = UiKit.Ring;
@@ -265,10 +266,10 @@ namespace PlanetHarvest.UI
             unloadRing.gameObject.SetActive(false);
             // Thruster fuel as a thin ring around the crosshair and dash charges as pips below it; both only while
             // they are not full.
-            var thrustHost = HudKit.Rect(root, "Schub", new Vector2(.5f, .5f), Vector2.zero, new Vector2(46, 46));
+            var thrustHost = HudKit.Rect(sight, "Schub", new Vector2(.5f, .5f), Vector2.zero, new Vector2(46, 46));
             thrustRing = UiGauges.Ring(thrustHost, "Schubring", 0, 0, 46, UiKit.Cyan, 2.5f);
             thrustHost.gameObject.SetActive(false);
-            dashRow = HudKit.Rect(root, "Sprintladungen", new Vector2(.5f, .5f), new Vector2(0, -34), new Vector2(40, 6));
+            dashRow = HudKit.Rect(sight, "Sprintladungen", new Vector2(.5f, .5f), new Vector2(0, -34), new Vector2(40, 6));
             dashPips = ScreenKit.Pips(dashRow, 0, 0, MaxDashPips, 10);
             dashRow.gameObject.SetActive(false);
 
@@ -319,7 +320,7 @@ namespace PlanetHarvest.UI
             Logistics = gameObject.AddComponent<LogisticsScreen>();
             Logistics.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
-            SurveyMarker.Initialize(mining, root, compass, CompassHalfWidth);
+            SurveyMarker.Initialize(mining, Layer(root, "Zielmarken"), compass, CompassHalfWidth);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Shader = gameObject.AddComponent<ShaderPanel>();
@@ -1143,9 +1144,27 @@ namespace PlanetHarvest.UI
             }
         }
 
+        /// <summary>
+        /// Full-size layer of the HUD with a canvas of its own, for parts that move or fill frame by frame: a change
+        /// there batches only this layer again. It draws at its place among its siblings (no sorting of its own) and has no
+        /// raycaster, nothing on it can be clicked. The canvas comes after the parent, so it is a nested one from the start.
+        /// </summary>
+        private static RectTransform Layer(RectTransform root, string name)
+        {
+            var layer = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            layer.SetParent(root, false);
+            layer.gameObject.AddComponent<Canvas>();
+            layer.anchorMin = Vector2.zero;
+            layer.anchorMax = Vector2.one;
+            layer.offsetMin = layer.offsetMax = Vector2.zero;
+            return layer;
+        }
+
         private void BuildCompass(RectTransform root)
         {
             compass = HudKit.Rect(root, "Kompass", new Vector2(.5f, 1), new Vector2(0, -12), new Vector2(CompassHalfWidth * 2, 24));
+            // The marks move with every turn of the view: only this strip is batched again, not the whole canvas.
+            compass.gameObject.AddComponent<Canvas>();
             // The line runs below the letters, never through them; the notch in the middle is the view direction.
             var line = UiKit.Box(compass, 0, 23, CompassHalfWidth * 2, 2, new Color32(244, 240, 226, 130));
             line.name = "Linie";

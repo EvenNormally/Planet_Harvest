@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7702687043702727614}
-  - component: {fileID: 6982689935017933291}
+  - component: {fileID: 5359260670735632182}
   m_Layer: 0
   m_Name: COL_Wild_Cistern_04
   m_TagString: Untagged
@@ -32,8 +32,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3004368690961491709}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6982689935017933291
-MeshCollider:
+--- !u!65 &5359260670735632182
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -50,10 +50,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 7161092552378031179, guid: c848ee6ab6ea24bce9645e3efe8864aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6199999, y: 1.75, z: 3.7}
+  m_Center: {x: 4.04, y: 0.82500005, z: 0.9}
 --- !u!1 &2424633444415398560
 GameObject:
   m_ObjectHideFlags: 0
@@ -63,7 +62,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6711315183611316093}
-  - component: {fileID: 7483622267106146548}
+  - component: {fileID: 241877376391730109}
   m_Layer: 0
   m_Name: COL_Wild_Cistern_03
   m_TagString: Untagged
@@ -86,8 +85,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3004368690961491709}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7483622267106146548
-MeshCollider:
+--- !u!65 &241877376391730109
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -104,10 +103,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5363968362444693373, guid: c848ee6ab6ea24bce9645e3efe8864aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 5.5, y: 1.75, z: 0.6199999}
+  m_Center: {x: 0, y: 0.82500005, z: -4.04}
 --- !u!1 &3631776597273945795
 GameObject:
   m_ObjectHideFlags: 0
@@ -207,7 +205,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 918462611092823133}
-  - component: {fileID: 1861310255415080751}
+  - component: {fileID: 4899564670051877517}
   m_Layer: 0
   m_Name: COL_Wild_Cistern_01
   m_TagString: Untagged
@@ -230,8 +228,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3004368690961491709}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1861310255415080751
-MeshCollider:
+--- !u!65 &4899564670051877517
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -248,10 +246,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -5291066509727670552, guid: c848ee6ab6ea24bce9645e3efe8864aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 9, y: 3.2000003, z: 9}
+  m_Center: {x: 0, y: -1.47, z: 0}
 --- !u!1 &4234050084791231919
 GameObject:
   m_ObjectHideFlags: 0
@@ -261,7 +258,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4451751514566521650}
-  - component: {fileID: 3319715066294643699}
+  - component: {fileID: 4317062988097958624}
   m_Layer: 0
   m_Name: COL_Wild_Cistern_02
   m_TagString: Untagged
@@ -284,8 +281,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3004368690961491709}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3319715066294643699
-MeshCollider:
+--- !u!65 &4317062988097958624
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -302,10 +299,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5328704940454727155, guid: c848ee6ab6ea24bce9645e3efe8864aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.6199999, y: 1.75, z: 5.5}
+  m_Center: {x: -4.04, y: 0.82500005, z: 0}
 --- !u!1 &4673634473888490556
 GameObject:
   m_ObjectHideFlags: 0
@@ -315,7 +311,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1865854222585120113}
-  - component: {fileID: 4290630295409473420}
+  - component: {fileID: 2375746526175847161}
   m_Layer: 0
   m_Name: COL_Wild_Cistern_05
   m_TagString: Untagged
@@ -338,8 +334,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3004368690961491709}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4290630295409473420
-MeshCollider:
+--- !u!65 &2375746526175847161
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -356,10 +352,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -6587658271909588641, guid: c848ee6ab6ea24bce9645e3efe8864aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.7, y: 1.5, z: 2.7}
+  m_Center: {x: 0, y: 0.75, z: 0}
 --- !u!1 &5606584078159767410
 GameObject:
   m_ObjectHideFlags: 0

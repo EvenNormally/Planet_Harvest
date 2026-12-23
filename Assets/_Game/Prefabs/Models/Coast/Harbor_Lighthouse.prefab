@@ -776,7 +776,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7213025225535288353}
-  - component: {fileID: 4931281513737578437}
+  - component: {fileID: 1549361257673723293}
   m_Layer: 0
   m_Name: COL_Harbor_Lighthouse_05
   m_TagString: Untagged
@@ -799,8 +799,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 304399235848123483}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4931281513737578437
-MeshCollider:
+--- !u!65 &1549361257673723293
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -817,10 +817,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -9163908506193453190, guid: 556d156f5435d46d8b8a1ad5e719e784, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5999999, y: 5.4, z: 2.898}
+  m_Center: {x: -3.2, y: 2.7, z: 0}
 --- !u!1 &8875750792398733430
 GameObject:
   m_ObjectHideFlags: 0
@@ -830,7 +829,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1003793600069909105}
-  - component: {fileID: 7802066714773908889}
+  - component: {fileID: 410961531800410135}
   m_Layer: 0
   m_Name: COL_Harbor_Lighthouse_03
   m_TagString: Untagged
@@ -853,8 +852,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 304399235848123483}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7802066714773908889
-MeshCollider:
+--- !u!65 &410961531800410135
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -871,10 +870,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8226105193536681673, guid: 556d156f5435d46d8b8a1ad5e719e784, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5999999, y: 5.4, z: 2.898}
+  m_Center: {x: 3.2, y: 2.7, z: 0}
 --- !u!1 &8929120783715600565
 GameObject:
   m_ObjectHideFlags: 0
@@ -884,7 +882,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1000199777353096165}
-  - component: {fileID: 6821699012475656411}
+  - component: {fileID: 1086239470978287669}
   m_Layer: 0
   m_Name: COL_Harbor_Lighthouse_04
   m_TagString: Untagged
@@ -907,8 +905,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 304399235848123483}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6821699012475656411
-MeshCollider:
+--- !u!65 &1086239470978287669
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -925,7 +923,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2163905037156650545, guid: 556d156f5435d46d8b8a1ad5e719e784, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.898, y: 5.4, z: 0.5999999}
+  m_Center: {x: 0, y: 2.7, z: -3.2}

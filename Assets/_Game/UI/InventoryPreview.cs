@@ -1,5 +1,6 @@
 using PlanetHarvest.Art;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace PlanetHarvest.UI
 {
@@ -64,6 +65,10 @@ namespace PlanetHarvest.UI
             lens.nearClipPlane = .5f;
             lens.farClipPlane = 8;
             lens.targetTexture = Texture;
+            // A figure on a plate lit by one point light: no shadows, no bloom, no ink lines (ShaderLookFeature.IsPreview).
+            var data = lens.GetUniversalAdditionalCameraData();
+            data.renderShadows = false;
+            data.renderPostProcessing = false;
             lens.enabled = false;
             var light = new GameObject("Vorschaulicht").AddComponent<Light>();
             light.transform.SetParent(transform, false);

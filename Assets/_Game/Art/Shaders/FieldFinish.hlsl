@@ -222,6 +222,14 @@ half4 FieldFrag(FieldOutput i) : SV_Target
         else if (cls == 6) { m.specular = 0.85h; m.smoothness = 0.8h; }
         else if (cls == 7) { m.albedo *= 0.88h + 0.24h * FieldNoise(i.positionOS * float3(1.5, 14, 1.5)); }
         else if (cls == 8) { m.specular = 0.08h; m.smoothness = 0.4h; }
+        else if (cls == 10)
+        {
+            // Alien shell: mother-of-pearl. A thin-film tint that shifts towards grazing angles, over a glossy base.
+            half facing = saturate(dot(normalWS, SafeNormalize(GetWorldSpaceViewDir(i.positionWS))));
+            half3 film = 0.5h + 0.5h * cos(6.2832h * (half3(0, 0.33h, 0.67h) + (1 - facing) * 1.1h + grain * 0.15h));
+            m.albedo *= lerp(1.0h, 0.72h + 0.56h * film, 0.25h + 0.45h * (1 - facing));
+            m.specular = 0.7h; m.smoothness = 0.75h;
+        }
         else if (cls == 11)
         {
             // Worn satin paint (space elevator v5): chips only where the mask beats the grunge.

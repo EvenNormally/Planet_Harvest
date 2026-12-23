@@ -110,6 +110,9 @@ namespace PlanetHarvest.TestWorld
             return port > 0 && port <= Beams.PortCount ? port : 0;
         }
 
+        /// <summary>Port the chain of a plot delivers to (<see cref="TestWorldLayout.Ports"/>).</summary>
+        public int PortOf(string plot) => PortOf(TestWorldLayout.PortMaterial(plot));
+
         // ------------------------------------------------------------------ chains
 
         /// <summary>

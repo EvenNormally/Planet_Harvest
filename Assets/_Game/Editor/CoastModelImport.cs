@@ -19,7 +19,7 @@ namespace PlanetHarvest.Editor
     /// 1. "Maße aus Manifesten übernehmen" writes the measures into <see cref="StructureSpecs"/> (recompile follows),
     /// 2. "Küstenstädte importieren" builds the prefabs (finish/glow materials, one LODGroup over <c>&lt;Model&gt;</c>,
     ///    <c>__L1</c>, <c>__L2</c>; <c>_Reveal</c> and <c>_Lines</c> stay children of their own; <c>COL_*</c> become
-    ///    MeshColliders without a renderer) and fills ScriptableObjects/CoastModels.asset,
+    ///    BoxColliders where the mesh is a plain box, else MeshColliders, without a renderer) and fills ScriptableObjects/CoastModels.asset,
     /// 3. the bake (<see cref="WorldBakeTool"/>), because footprints and burial depths shape the terrain.
     /// </summary>
     public static class CoastModelImport
@@ -49,13 +49,13 @@ namespace PlanetHarvest.Editor
             var glow = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.GlowPath);
             var prefabs = new List<GameObject>();
             var notes = new List<string>();
-            int colliders = 0;
+            int colliders = 0, boxes = 0;
             foreach (var spec in StructureSpecs.All)
             {
                 string path = $"{ModelFolder}/{spec.Model}.fbx";
                 if (!File.Exists(Path.GetFullPath(path))) { notes.Add("fehlt: " + path); continue; }
                 Configure(path);
-                prefabs.Add(BuildPrefab(path, spec, finish, glow, ref colliders, notes));
+                prefabs.Add(BuildPrefab(path, spec, finish, glow, ref colliders, ref boxes, notes));
             }
             var set = AssetDatabase.LoadAssetAtPath<CoastModelSet>(SetPath);
             if (!set)
@@ -75,7 +75,7 @@ namespace PlanetHarvest.Editor
             }
             AssetDatabase.SaveAssets();
             notes.AddRange(CompareManifests());
-            return $"Küstenmodelle: {prefabs.Count} von {StructureSpecs.All.Count} Prefabs, {colliders} Kollisionskörper" +
+            return $"Küstenmodelle: {prefabs.Count} von {StructureSpecs.All.Count} Prefabs, {colliders} Kollisionskörper, davon {boxes} Quader" +
                    (notes.Count > 0 ? "\n" + string.Join("\n", notes) : "");
         }
 
@@ -127,7 +127,8 @@ namespace PlanetHarvest.Editor
             if (changed) importer.SaveAndReimport();
         }
 
-        private static GameObject BuildPrefab(string fbxPath, in StructureSpec spec, Material finish, Material glow, ref int colliders, List<string> notes)
+        private static GameObject BuildPrefab(string fbxPath, in StructureSpec spec, Material finish, Material glow, ref int colliders, ref int boxes,
+            List<string> notes)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             string name = spec.Model;
@@ -151,8 +152,15 @@ namespace PlanetHarvest.Editor
                     var go = filter.gameObject;
                     if (go.name.StartsWith("COL_", StringComparison.Ordinal))
                     {
-                        var collider = go.AddComponent<MeshCollider>();
-                        collider.sharedMesh = filter.sharedMesh;
+                        // A box needs no cooking and is the cheapest body to test against.
+                        if (IsAxisBox(filter.sharedMesh))
+                        {
+                            var box = go.AddComponent<BoxCollider>();
+                            box.center = filter.sharedMesh.bounds.center;
+                            box.size = filter.sharedMesh.bounds.size;
+                            boxes++;
+                        }
+                        else go.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
                         Object.DestroyImmediate(go.GetComponent<MeshRenderer>());
                         Object.DestroyImmediate(filter);
                         colliders++;
@@ -191,6 +199,27 @@ namespace PlanetHarvest.Editor
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{name}.prefab");
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        /// <summary>
+        /// True for a closed box along the axes of its own space: twelve triangles, every vertex on a corner of the bounds and
+        /// the whole volume filled (a ramp or a leaning block misses one of the three).
+        /// </summary>
+        private static bool IsAxisBox(Mesh mesh)
+        {
+            if (!mesh) return false;
+            const float tolerance = .002f;
+            var triangles = mesh.triangles;
+            var vertices = mesh.vertices;
+            Vector3 min = mesh.bounds.min, max = mesh.bounds.max, size = mesh.bounds.size;
+            if (triangles.Length != 36 || Mathf.Min(size.x, size.y, size.z) < tolerance * 4) return false;
+            foreach (var v in vertices)
+                for (int axis = 0; axis < 3; axis++)
+                    if (Mathf.Min(Mathf.Abs(v[axis] - min[axis]), Mathf.Abs(v[axis] - max[axis])) > tolerance) return false;
+            float volume = 0;
+            for (int i = 0; i < triangles.Length; i += 3)
+                volume += Vector3.Dot(vertices[triangles[i]] - min, Vector3.Cross(vertices[triangles[i + 1]] - min, vertices[triangles[i + 2]] - min)) / 6;
+            return Mathf.Abs(volume) > size.x * size.y * size.z * .99f;
         }
 
         // ------------------------------------------------------------------ measures

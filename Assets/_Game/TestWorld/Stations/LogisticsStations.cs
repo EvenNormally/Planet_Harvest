@@ -52,7 +52,7 @@ namespace PlanetHarvest.TestWorld.Stations
 
         internal override void OnBuild()
         {
-            Kit.Chain("Direktkette", At(0, 0), Kit.PortOf(MaterialId.Stone), 0);
+            Kit.Chain("Direktkette", At(0, 0), Kit.PortOf("41"), 0);
             Refill();
         }
 
@@ -74,7 +74,7 @@ namespace PlanetHarvest.TestWorld.Stations
         internal override void OnBuild()
         {
             // Over the hill's flank, then a bend back towards the port.
-            Kit.Chain("Lange Kette", At(6, 15), Kit.PortOf(MaterialId.Soil), 0, null, BeamTiers.MkIII, false, At(2, 2), At(-9, -10));
+            Kit.Chain("Lange Kette", At(6, 15), Kit.PortOf("42"), 0, null, BeamTiers.MkIII, false, At(2, 2), At(-9, -10));
             Refill();
         }
 
@@ -406,11 +406,12 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
-    /// <summary>46: three chains of different tiers into one merger and on to the quartz port.</summary>
+    /// <summary>46: three chains of different tiers into one merger and on to the port in front of it.</summary>
     internal sealed class MergerStation : ChainStation
     {
         private static readonly Vector2[] Hoppers = { new Vector2(-8, 3), new Vector2(0, 9), new Vector2(8, 3) };
         private static readonly int[] Tiers = { BeamTiers.MkI, BeamTiers.MkII, BeamTiers.MkIV };
+        private static readonly MaterialId Goods = TestWorldLayout.PortMaterial("46");
 
         public MergerStation() : base("46")
         {
@@ -426,7 +427,7 @@ namespace PlanetHarvest.TestWorld.Stations
             int merger = Kit.Place(BuildingKind.Merger, Place, 0, -3);
             if (merger <= 0) return;
             for (int i = 0; i < 3; i++) Kit.Chain("Eingang " + (i + 1), At(Hoppers[i].x, Hoppers[i].y), 0, merger, null, Tiers[i]);
-            Kit.ChainFrom("Ausgang", merger, 0, Kit.PortOf(MaterialId.Quartz), 0, BeamTiers.MkIII, 3);
+            Kit.ChainFrom("Ausgang", merger, 0, Kit.PortOf("46"), 0, BeamTiers.MkIII, 3);
             Refill();
         }
 
@@ -442,7 +443,7 @@ namespace PlanetHarvest.TestWorld.Stations
 
         private void Refill()
         {
-            foreach (var at in Hoppers) Feed(Line(at.x, at.y, 3), MaterialId.Quartz, 6);
+            foreach (var at in Hoppers) Feed(Line(at.x, at.y, 3), Goods, 6);
         }
 
         internal override void Collect(StationReport report)
@@ -459,7 +460,7 @@ namespace PlanetHarvest.TestWorld.Stations
             var closed = Line(Hoppers[0].x, Hoppers[0].y, 3);
             if (merger != null && closed != null && !MergerRules.InletOn(merger.Config, closed.Id))
                 report.Check("testworld.row.inletHolds", closed.Chain.Hopper.Amount + closed.Chain.Volume > 0);
-            Arrived(report, LineFrom(merger), MaterialId.Quartz);
+            Arrived(report, LineFrom(merger), Goods);
             Balance(report);
         }
     }
@@ -544,6 +545,7 @@ namespace PlanetHarvest.TestWorld.Stations
     internal sealed class BacklogStation : ChainStation
     {
         private const double Load = 90;
+        private static readonly MaterialId Goods = TestWorldLayout.PortMaterial("48");
         private double waiting;
 
         public BacklogStation() : base("48")
@@ -562,11 +564,11 @@ namespace PlanetHarvest.TestWorld.Stations
             waiting = Load;
         }
 
-        /// <summary>Gold runs off to its port.</summary>
+        /// <summary>The store runs off to the port.</summary>
         private void Open()
         {
             var merger = Find(BuildingKind.Merger);
-            if (merger != null && LineFrom(merger) == null) Kit.ChainFrom("Abfluss", merger.Id, 0, Kit.PortOf(MaterialId.Gold), 0, BeamTiers.MkIII, 3);
+            if (merger != null && LineFrom(merger) == null) Kit.ChainFrom("Abfluss", merger.Id, 0, Kit.PortOf("48"), 0, BeamTiers.MkIII, 3);
         }
 
         private void Close()
@@ -584,7 +586,7 @@ namespace PlanetHarvest.TestWorld.Stations
         internal override void OnTick(float seconds)
         {
             if (waiting <= 0) return;
-            waiting -= Metres(Feed(Line(0, 8), MaterialId.Gold, waiting));
+            waiting -= Metres(Feed(Line(0, 8), Goods, waiting));
         }
 
         internal override void Collect(StationReport report)
@@ -604,7 +606,7 @@ namespace PlanetHarvest.TestWorld.Stations
             }
             else
             {
-                report.Reach("testworld.row.arrived", Metres(Audit.Fed(MaterialId.Gold)), Metres(outlet.Chain.Delivered), material: MaterialId.Gold);
+                report.Reach("testworld.row.arrived", Metres(Audit.Fed(Goods)), Metres(outlet.Chain.Delivered), material: Goods);
                 report.Check("testworld.row.flowing", !line.Chain.Blocked, true);
             }
             Balance(report);
@@ -707,7 +709,7 @@ namespace PlanetHarvest.TestWorld.Stations
             if (sender <= 0 || receiver <= 0) return;
             if (!Kit.Upgrade(sender, 1)) Notes.Add("Sender: " + Kit.LastReason);
             Rule(CourierStart.MinLoad, 5);
-            Kit.ChainFrom("Empfänger → Kristall-Port", receiver, 0, Kit.PortOf(MaterialId.Crystal), 0, BeamTiers.MkIII, 3);
+            Kit.ChainFrom("Empfänger → Kristall-Port", receiver, 0, Kit.PortOf("4A"), 0, BeamTiers.MkIII, 3);
             Refill();
         }
 
@@ -769,7 +771,7 @@ namespace PlanetHarvest.TestWorld.Stations
                 var source = Kit.Source(floating);
                 Kit.Chain("Schwimmpumpe → Kugeltank", At(-6, -28), 0, tank, source, BeamTiers.MkIII, true);
             }
-            Kit.ChainFrom("Kugeltank → Wasser-Port", tank, 0, Kit.PortOf(MaterialId.Water), 0, BeamTiers.MkIII, 4, true);
+            Kit.ChainFrom("Kugeltank → Wasser-Port", tank, 0, Kit.PortOf("4B"), 0, BeamTiers.MkIII, 4, true);
         }
 
         /// <summary>The floating pump is aimed at the water line, not at the bed.</summary>

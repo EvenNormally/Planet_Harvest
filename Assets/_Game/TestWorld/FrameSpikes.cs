@@ -37,6 +37,7 @@ namespace PlanetHarvest.TestWorld
             ("Pflanzen laden", "PH.Flora.Stream"),
             ("Pflanzen zeichnen", "PH.Flora.Draw"),
             ("Deko", "PH.Decoration"),
+            ("Schutzzählung", "PH.CountProtected"),
             ("Stationen", "PH.TestStations"),
             ("Messung", "PH.TestMeasure")
         };

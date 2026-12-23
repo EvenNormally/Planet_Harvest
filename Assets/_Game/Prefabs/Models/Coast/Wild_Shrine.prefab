@@ -100,7 +100,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7951214586653708474}
-  - component: {fileID: 7482315971864762360}
+  - component: {fileID: 1135320026954581929}
   m_Layer: 0
   m_Name: COL_Wild_Shrine_03
   m_TagString: Untagged
@@ -123,8 +123,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8365918525818963247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7482315971864762360
-MeshCollider:
+--- !u!65 &1135320026954581929
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -141,10 +141,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2539163152672636046, guid: ad32f1b17e99c4bfd9f4380b3d7896bc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 4.75, z: 2.3}
+  m_Center: {x: -2.6, y: 2.375, z: 0}
 --- !u!1 &3131417348305475156
 GameObject:
   m_ObjectHideFlags: 0
@@ -245,7 +244,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4082876066648302174}
-  - component: {fileID: 117172497737724002}
+  - component: {fileID: 7090656914650349455}
   m_Layer: 0
   m_Name: COL_Wild_Shrine_05
   m_TagString: Untagged
@@ -268,8 +267,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8365918525818963247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &117172497737724002
-MeshCollider:
+--- !u!65 &7090656914650349455
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -286,10 +285,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -9091838568888323619, guid: ad32f1b17e99c4bfd9f4380b3d7896bc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.8, y: 0.84000003, z: 1}
+  m_Center: {x: 0, y: 0.56, z: -1.05}
 --- !u!1 &4707100427889392399
 GameObject:
   m_ObjectHideFlags: 0
@@ -299,7 +297,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5912746257813335525}
-  - component: {fileID: 2389366544627719391}
+  - component: {fileID: 9022468131656787587}
   m_Layer: 0
   m_Name: COL_Wild_Shrine_02
   m_TagString: Untagged
@@ -322,8 +320,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8365918525818963247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &2389366544627719391
-MeshCollider:
+--- !u!65 &9022468131656787587
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -340,10 +338,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5595991338869596662, guid: ad32f1b17e99c4bfd9f4380b3d7896bc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 4.75, z: 2.3}
+  m_Center: {x: 2.6, y: 2.375, z: 0}
 --- !u!1 &5363230460993069857
 GameObject:
   m_ObjectHideFlags: 0
@@ -587,7 +584,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 341114145730966074}
-  - component: {fileID: 7118477632177122313}
+  - component: {fileID: 7858390960430806189}
   m_Layer: 0
   m_Name: COL_Wild_Shrine_04
   m_TagString: Untagged
@@ -610,8 +607,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8365918525818963247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7118477632177122313
-MeshCollider:
+--- !u!65 &7858390960430806189
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -628,10 +625,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8999725580098546714, guid: ad32f1b17e99c4bfd9f4380b3d7896bc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.3, y: 4.75, z: 0.5}
+  m_Center: {x: 0, y: 2.375, z: -2.6}
 --- !u!1 &8157651945948173010
 GameObject:
   m_ObjectHideFlags: 0
@@ -776,7 +772,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3705315154124815160}
-  - component: {fileID: 7844169047153384508}
+  - component: {fileID: 6261462070798110096}
   m_Layer: 0
   m_Name: COL_Wild_Shrine_01
   m_TagString: Untagged
@@ -799,8 +795,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8365918525818963247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7844169047153384508
-MeshCollider:
+--- !u!65 &6261462070798110096
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -817,7 +813,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7363427787106680782, guid: ad32f1b17e99c4bfd9f4380b3d7896bc, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 7.44, y: 3.2200003, z: 7.44}
+  m_Center: {x: 0, y: -1.46, z: 0}

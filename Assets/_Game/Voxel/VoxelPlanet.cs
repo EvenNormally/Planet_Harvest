@@ -472,14 +472,19 @@ namespace PlanetHarvest.Voxel
             {
                 if (vertices.Count == 0) { if (Streaming) emptyKeys.Add(key); return; }
                 emptyKeys.Remove(key);
-                var chunk = new GameObject($"Chunk {key}", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-                chunk.transform.SetParent(transform, false);
-                // Placement probes hit only this layer (see Planets/Placement/GroundLayer).
-                chunk.layer = Planets.Placement.GroundLayer.Layer;
-                chunk.transform.localScale = Vector3.one * CellSize;
-                chunk.GetComponent<MeshRenderer>().sharedMaterials = terrainMaterials;
-                filter = chunk.GetComponent<MeshFilter>();
-                filter.sharedMesh = new Mesh { name = chunk.name, indexFormat = IndexFormat.UInt32 };
+                filter = TakeSpare();
+                if (!filter)
+                {
+                    // One name for all: the object serves many keys, one after the other.
+                    var chunk = new GameObject("Chunk", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                    chunk.transform.SetParent(transform, false);
+                    // Placement probes hit only this layer (see Planets/Placement/GroundLayer).
+                    chunk.layer = Planets.Placement.GroundLayer.Layer;
+                    chunk.transform.localScale = Vector3.one * CellSize;
+                    chunk.GetComponent<MeshRenderer>().sharedMaterials = terrainMaterials;
+                    filter = chunk.GetComponent<MeshFilter>();
+                    filter.sharedMesh = new Mesh { name = "Chunk", indexFormat = IndexFormat.UInt32 };
+                }
                 chunks.Add(key, filter);
             }
             Mesh mesh = filter.sharedMesh;
@@ -503,7 +508,11 @@ namespace PlanetHarvest.Voxel
             ChunkMeshed?.Invoke(key, mesh);
             if (owners.Count == 0) return;
             if (deferColliders)
+            {
                 bakes.Add((collider, mesh, new ColliderBake { Mesh = mesh.GetEntityId(), Options = collider.cookingOptions }.Schedule()));
+                // Without this the workers may only start when the main thread waits in AssignBakedColliders.
+                JobHandle.ScheduleBatchedJobs();
+            }
             else collider.sharedMesh = mesh;
         }
 
@@ -696,6 +705,34 @@ namespace PlanetHarvest.Voxel
             }
         }
 
+        /// <summary>The same for several points close together in one walk: every key that one of them alone would find.</summary>
+        private void CollectKeys(List<Vector3> points, float radius, List<Vector3Int> keys)
+        {
+            if (points.Count == 1) { CollectKeys(points[0], radius, keys); return; }
+            int size = Data.CellsPerChunk;
+            Vector3 low = points[0], high = points[0];
+            for (int i = 1; i < points.Count; i++) { low = Vector3.Min(low, points[i]); high = Vector3.Max(high, points[i]); }
+            Vector3Int lo = Vector3Int.FloorToInt((low - Vector3.one * radius) / size);
+            Vector3Int hi = Vector3Int.FloorToInt((high + Vector3.one * radius) / size);
+            float reach = radius + size * .87f, half = size * .5f;
+            for (int x = lo.x; x <= hi.x; x++)
+            for (int y = lo.y; y <= hi.y; y++)
+            for (int z = lo.z; z <= hi.z; z++)
+            {
+                var key = new Vector3Int(x, y, z);
+                Vector3 centre = ((Vector3)key + Vector3.one * .5f) * size;
+                bool wanted = false;
+                for (int i = 0; i < points.Count && !wanted; i++)
+                {
+                    Vector3 d = centre - points[i];
+                    // Inside the reach, and the chunk touches the box round the point (as in the walk for one point).
+                    wanted = d.sqrMagnitude <= reach * reach && Mathf.Abs(d.x) <= radius + half && Mathf.Abs(d.y) <= radius + half
+                        && Mathf.Abs(d.z) <= radius + half;
+                }
+                if (wanted && (Data.MayHoldSurface(key) || editedKeys.Contains(key))) keys.Add(key);
+            }
+        }
+
         private bool InRange(Vector3Int key, float radius)
         {
             Vector3 centre = ((Vector3)key + Vector3.one * .5f) * Data.CellsPerChunk;
@@ -747,26 +784,67 @@ namespace PlanetHarvest.Voxel
             if (Time.unscaledTime >= nextStreamingCheck || jumped)
             {
                 nextStreamingCheck = Time.unscaledTime + .25f;
-                lastFocus.Clear();
-                lastFocus.AddRange(focusLocal);
                 using (StreamingMarker.Auto())
                 {
-                    RefreshPending();
-                    // Unload only while a player is on the planet (not during loading, menus or a station visit).
-                    if (playerFocus) UnloadFar();
+                    // Standing still with everything meshed, the list would come out empty again: what is wanted depends
+                    // only on the focus points (edits in range are rebuilt by Flush).
+                    if (jumped || pending.Count > 0 || !FocusRests())
+                    {
+                        lastFocus.Clear();
+                        lastFocus.AddRange(focusLocal);
+                        RefreshPending();
+                        nextUnload = 0;
+                    }
+                    // Unload only while a player is on the planet (not during loading, menus or a station visit). At rest
+                    // only what probes meshed or sampled far away can become due.
+                    if (playerFocus && (held.Count > 0 || chunks.Count != unloadedAt || Time.unscaledTime >= nextUnload))
+                    {
+                        UnloadFar();
+                        unloadedAt = chunks.Count;
+                        nextUnload = Time.unscaledTime + RestUnloadInterval;
+                    }
                 }
             }
             using (PendingMarker.Auto()) BuildPending();
         }
 
+        /// <summary>Way of a focus (m) below which the streaming check has nothing new to find, and seconds between two
+        /// searches for far chunks and samples while every focus rests.</summary>
+        private const float FocusStep = .5f, RestUnloadInterval = 1;
+        private float nextUnload;
+        private int unloadedAt = -1;
+
+        private bool FocusRests()
+        {
+            if (lastFocus.Count != focusLocal.Count) return false;
+            for (int i = 0; i < focusLocal.Count; i++)
+                if ((focusLocal[i] - lastFocus[i]).sqrMagnitude > FocusStep * FocusStep) return false;
+            return true;
+        }
+
+        /// <summary>Focus points closer together than this share one walk over the chunk keys (camera and player).</summary>
+        private const float SharedFocus = 8;
+        private readonly List<Vector3> focusGroup = new List<Vector3>(8);
+        private readonly List<bool> focusTaken = new List<bool>(8);
+
         private void RefreshPending()
         {
             pending.Clear();
             pendingSet.Clear();
-            foreach (var focus in focusLocal)
+            focusTaken.Clear();
+            for (int f = 0; f < focusLocal.Count; f++) focusTaken.Add(false);
+            for (int f = 0; f < focusLocal.Count; f++)
             {
+                if (focusTaken[f]) continue;
+                focusGroup.Clear();
+                for (int g = f; g < focusLocal.Count; g++)
+                {
+                    if (focusTaken[g] || (focusLocal[g] - focusLocal[f]).sqrMagnitude > SharedFocus * SharedFocus) continue;
+                    focusTaken[g] = true;
+                    focusGroup.Add(focusLocal[g]);
+                }
                 scratchKeys.Clear();
-                CollectKeys(focus, MeshRadius, scratchKeys);
+                CollectKeys(focusGroup, MeshRadius, scratchKeys);
                 foreach (var key in scratchKeys)
                 {
                     if (chunks.ContainsKey(key) || emptyKeys.Contains(key) || !pendingSet.Add(key)) continue;
@@ -868,9 +946,35 @@ namespace PlanetHarvest.Voxel
             ChunkUnloaded?.Invoke(key);
             if (!filter) return;
             var collider = filter.GetComponent<MeshCollider>();
+            if (spare.Count < MostSpare && collider && filter.sharedMesh)
+            {
+                // Without its shape and inactive: nothing meets it, and its mesh holds no data until it serves again.
+                collider.sharedMesh = null;
+                filter.sharedMesh.Clear();
+                if (triangleCells.TryGetValue(collider, out var owners)) owners.Clear();
+                filter.gameObject.SetActive(false);
+                spare.Push(filter);
+                return;
+            }
             if (collider) triangleCells.Remove(collider);
             if (filter.sharedMesh) Destroy(filter.sharedMesh);
             Destroy(filter.gameObject);
+        }
+
+        /// <summary>Unloaded chunk objects with their mesh, kept for the next chunks (walking swaps a few all the time).</summary>
+        private const int MostSpare = 96;
+        private readonly Stack<MeshFilter> spare = new Stack<MeshFilter>(MostSpare);
+
+        private MeshFilter TakeSpare()
+        {
+            while (spare.Count > 0)
+            {
+                var filter = spare.Pop();
+                if (!filter || !filter.sharedMesh) continue;
+                filter.gameObject.SetActive(true);
+                return filter;
+            }
+            return null;
         }
 
         /// <summary>
@@ -924,6 +1028,8 @@ namespace PlanetHarvest.Voxel
             if (Earth != null)
                 for (int i = 3; i < terrainMaterials.Length; i++) Destroy(terrainMaterials[i]);
             foreach (var filter in chunks.Values)
+                if (filter != null && filter.sharedMesh != null) Destroy(filter.sharedMesh);
+            foreach (var filter in spare)
                 if (filter != null && filter.sharedMesh != null) Destroy(filter.sharedMesh);
         }
     }

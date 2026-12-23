@@ -27,6 +27,9 @@ namespace PlanetHarvest.Editor
             public string name;
             public int frames;
             public bool loop;
+            /// <summary>Ground speed at which the standing foot does not slide (m/s) and metres per cycle; 0 = no locomotion
+            /// or an older manifest.</summary>
+            public float speed, stride;
         }
 
         [Serializable]
@@ -36,6 +39,21 @@ namespace PlanetHarvest.Editor
             public string fbx;
             public float[] faceRect;
             public ClipEntry[] clips;
+        }
+
+        /// <summary>Clips that move over ground and their agreed speeds (KIT_READY.md), for manifests without the key.</summary>
+        private static readonly (string clip, float speed)[] Speeds =
+        {
+            ("Stroll", 1.5f), ("Walk", 4), ("Run", 7), ("WalkBack", 3), ("StrafeLeft", 3.5f), ("StrafeRight", 3.5f)
+        };
+
+        /// <summary>Ground speed of a locomotion clip: manifest, else the agreed speed; 0 for every other clip.</summary>
+        public static float SpeedOf(Manifest manifest, string clip)
+        {
+            var entry = manifest?.clips?.FirstOrDefault(c => c.name == clip);
+            if (entry != null && entry.speed > 0) return entry.speed;
+            foreach (var (name, speed) in Speeds) if (name == clip) return speed;
+            return 0;
         }
 
         public static bool IsCharacterModel(string path) =>
@@ -98,7 +116,7 @@ namespace PlanetHarvest.Editor
                 {
                     name = name, takeName = take.name,
                     firstFrame = take.startTime * take.sampleRate, lastFrame = take.stopTime * take.sampleRate,
-                    loopTime = entry?.loop ?? false, loopPose = false, lockRootRotation = true, lockRootHeightY = false,
+                    loopTime = entry?.loop ?? SpeedOf(null, name) > 0, loopPose = false, lockRootRotation = true, lockRootHeightY = false,
                     keepOriginalOrientation = true, keepOriginalPositionY = true, keepOriginalPositionXZ = true
                 });
             }

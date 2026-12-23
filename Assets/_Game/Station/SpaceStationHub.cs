@@ -32,7 +32,7 @@ namespace PlanetHarvest.Station
         private Rigidbody body;
         private Vector3 axisA, axisB, normal;
         private Material finish;
-        private Transform ring, harvester;
+        private Transform ring, harvester, saucerRing;
         private TextMeshPro board, bankScreen, scrapballSign, sorterSign;
         private int signLanguage = -1, signKeys = -1;
         private Animator[] crew = new Animator[0];
@@ -40,6 +40,7 @@ namespace PlanetHarvest.Station
         private int seenArrivals = -1;
         private string news = string.Empty;
         private float newsUntil, nextBoard;
+        private string shownBoard;
         public StationGravity Gravity { get; private set; }
         public TeleportPad Pad { get; private set; }
         public UpgradeBank Bank { get; private set; }
@@ -279,6 +280,7 @@ namespace PlanetHarvest.Station
             harvester.name = "Orbital-Ernter (Ausblick)";
             harvester.localPosition = new Vector3(-26, -6, -6);
             harvester.localScale = Vector3.one * 1.4f;
+            saucerRing = harvester.Find("Ring");
         }
 
         private void Update()
@@ -287,9 +289,11 @@ namespace PlanetHarvest.Station
             if (harvester)
             {
                 harvester.localPosition = new Vector3(-26, -6 + Mathf.Sin(Time.time * .5f) * .8f, -6);
-                var saucerRing = harvester.Find("Ring");
                 if (saucerRing) saucerRing.localRotation = Quaternion.Euler(0, Time.time * 30, 0);
             }
+            // The hologram samples the whole planet again every few seconds while somebody mines: only where it can be seen.
+            bool watched = Watched;
+            if (Hologram && Hologram.enabled != watched) Hologram.enabled = watched;
             if (freight == null) return;
             if (cheeredContracts < 0) cheeredContracts = freight.CompletedContracts;
             if (freight.CompletedContracts > cheeredContracts)
@@ -305,7 +309,23 @@ namespace PlanetHarvest.Station
                 CargoArrived?.Invoke(freight.LastArrival.material);
             }
             seenArrivals = freight.Arrivals;
-            if (Time.unscaledTime >= nextBoard) RefreshBoard();
+            if (Time.unscaledTime >= nextBoard && watched) RefreshBoard();
+        }
+
+        /// <summary>Metres from the camera within which hologram, board and signs are kept up to date.</summary>
+        private const float ReadingDistance = 80;
+
+        /// <summary>
+        /// The camera is close enough to read the board. The orbit itself never rests: the station is seen from the ground
+        /// and its deck must be there the moment somebody arrives.
+        /// </summary>
+        private bool Watched
+        {
+            get
+            {
+                var view = Camera.main;
+                return view && (view.transform.position - transform.position).sqrMagnitude < ReadingDistance * ReadingDistance;
+            }
         }
 
         public void Announce(string message)
@@ -344,15 +364,17 @@ namespace PlanetHarvest.Station
                     shown++;
                 }
             if (Time.unscaledTime < newsUntil) text.Append($"\n<color=#80E5BE>{news}</color>");
-            board.text = text.ToString();
+            string written = text.ToString();
+            if (written != shownBoard) board.text = shownBoard = written;
             var view = Camera.main;
             if (view) board.transform.rotation = Quaternion.LookRotation(board.transform.position - view.transform.position, transform.up);
         }
 
         private void LateUpdate()
         {
+            if (!board || !Watched) return;
             var view = Camera.main;
-            if (board && view) board.transform.rotation = Quaternion.LookRotation(board.transform.position - view.transform.position, transform.up);
+            board.transform.rotation = Quaternion.LookRotation(board.transform.position - view.transform.position, transform.up);
         }
 
         private void OnDestroy()

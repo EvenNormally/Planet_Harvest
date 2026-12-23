@@ -369,7 +369,7 @@ namespace PlanetHarvest.Tests
             {
                 var prefab = set.Find(model);
                 Assert.IsNotNull(prefab, "prefab for " + model);
-                Assert.Greater(prefab.GetComponentsInChildren<MeshCollider>(true).Length, 0, model + " is solid");
+                Assert.Greater(prefab.GetComponentsInChildren<Collider>(true).Length, 0, model + " is solid");
                 StructureSpecs.TryGet(model, out var spec);
                 if (spec.IsSite) Assert.IsNotNull(Art.ModelLibrary.Find(prefab.transform, model + "_Reveal"), model + " has its moving part");
             }

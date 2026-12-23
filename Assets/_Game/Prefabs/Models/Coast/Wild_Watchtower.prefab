@@ -99,7 +99,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9085325018182709433}
-  - component: {fileID: 7358960846897582780}
+  - component: {fileID: 527037158925500218}
   m_Layer: 0
   m_Name: COL_Wild_Watchtower_01
   m_TagString: Untagged
@@ -122,8 +122,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3847777909221853445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7358960846897582780
-MeshCollider:
+--- !u!65 &527037158925500218
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -140,10 +140,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 7694582612479684093, guid: 1646abb27ea9d42d7ab55d659d5581ca, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 8.7, z: 4.9}
+  m_Center: {x: -2.2, y: 4.35, z: 0}
 --- !u!1 &3806270885938202011
 GameObject:
   m_ObjectHideFlags: 0
@@ -207,7 +206,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4844977720749360950}
-  - component: {fileID: 8701242476912487252}
+  - component: {fileID: 4167831417938199122}
   m_Layer: 0
   m_Name: COL_Wild_Watchtower_07
   m_TagString: Untagged
@@ -230,8 +229,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3847777909221853445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &8701242476912487252
-MeshCollider:
+--- !u!65 &4167831417938199122
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -248,10 +247,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -1529567353961751543, guid: 1646abb27ea9d42d7ab55d659d5581ca, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 5.44, y: 3.1999998, z: 5.44}
+  m_Center: {x: 0, y: -1.46, z: 0}
 --- !u!1 &5137229149371246600
 GameObject:
   m_ObjectHideFlags: 0
@@ -261,7 +259,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6751746831802993128}
-  - component: {fileID: 4430857676434481243}
+  - component: {fileID: 3395149719811424526}
   m_Layer: 0
   m_Name: COL_Wild_Watchtower_04
   m_TagString: Untagged
@@ -284,8 +282,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3847777909221853445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4430857676434481243
-MeshCollider:
+--- !u!65 &3395149719811424526
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -302,10 +300,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2816208390892847402, guid: 1646abb27ea9d42d7ab55d659d5581ca, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.625, y: 8.7, z: 0.5}
+  m_Center: {x: -1.6375, y: 4.35, z: 2.2}
 --- !u!1 &5289149111439380154
 GameObject:
   m_ObjectHideFlags: 0
@@ -315,7 +312,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1986573171582372730}
-  - component: {fileID: 5425903581938759234}
+  - component: {fileID: 8083520343786102843}
   m_Layer: 0
   m_Name: COL_Wild_Watchtower_02
   m_TagString: Untagged
@@ -338,8 +335,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3847777909221853445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &5425903581938759234
-MeshCollider:
+--- !u!65 &8083520343786102843
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -356,10 +353,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 6212874701265018124, guid: 1646abb27ea9d42d7ab55d659d5581ca, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 8.7, z: 4.9}
+  m_Center: {x: 2.2, y: 4.35, z: 0}
 --- !u!1 &6398864854241320665
 GameObject:
   m_ObjectHideFlags: 0
@@ -775,7 +771,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 459195866643733018}
-  - component: {fileID: 6817941312688926465}
+  - component: {fileID: 2746001231364730052}
   m_Layer: 0
   m_Name: COL_Wild_Watchtower_03
   m_TagString: Untagged
@@ -798,8 +794,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3847777909221853445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &6817941312688926465
-MeshCollider:
+--- !u!65 &2746001231364730052
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -816,10 +812,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5221981137387350236, guid: 1646abb27ea9d42d7ab55d659d5581ca, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 4.9, y: 8.7, z: 0.5}
+  m_Center: {x: 0, y: 4.35, z: -2.2}
 --- !u!1 &8928930110373661692
 GameObject:
   m_ObjectHideFlags: 0
@@ -829,7 +824,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7835239684148366158}
-  - component: {fileID: 7178003290293487378}
+  - component: {fileID: 7552490232302495112}
   m_Layer: 0
   m_Name: COL_Wild_Watchtower_05
   m_TagString: Untagged
@@ -852,8 +847,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3847777909221853445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &7178003290293487378
-MeshCollider:
+--- !u!65 &7552490232302495112
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -870,7 +865,6 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 909275417659287060, guid: 1646abb27ea9d42d7ab55d659d5581ca, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 1.625, y: 8.7, z: 0.5}
+  m_Center: {x: 1.6375, y: 4.35, z: 2.2}

@@ -136,7 +136,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 497547181202315773}
-  - component: {fileID: 4269005198368921457}
+  - component: {fileID: 1165558186450720939}
   m_Layer: 0
   m_Name: COL_Lock_Wall_02
   m_TagString: Untagged
@@ -159,8 +159,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6705456279457503895}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &4269005198368921457
-MeshCollider:
+--- !u!65 &1165558186450720939
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -177,10 +177,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8821825361828252239, guid: 56a62806fa3b7482793f31a13e3a72aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 0.8000002, y: 4.55, z: 1.7}
+  m_Center: {x: 5.6, y: 2.275, z: -0.13}
 --- !u!1 &2480079600393463424
 GameObject:
   m_ObjectHideFlags: 0
@@ -190,7 +189,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7149478656469067580}
-  - component: {fileID: 1916300831880918401}
+  - component: {fileID: 3384874474941931450}
   m_Layer: 0
   m_Name: COL_Lock_Wall_03
   m_TagString: Untagged
@@ -213,8 +212,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6705456279457503895}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1916300831880918401
-MeshCollider:
+--- !u!65 &3384874474941931450
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -231,10 +230,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 6015797897636753647, guid: 56a62806fa3b7482793f31a13e3a72aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 2.5999997, y: 3, z: 1.8}
+  m_Center: {x: 3.9, y: 1.5, z: -0.07999998}
 --- !u!1 &4355206453353604868
 GameObject:
   m_ObjectHideFlags: 0
@@ -334,7 +332,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1015726212269898787}
-  - component: {fileID: 3772636756681425174}
+  - component: {fileID: 692569029366248304}
   m_Layer: 0
   m_Name: COL_Lock_Wall_01
   m_TagString: Untagged
@@ -357,8 +355,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6705456279457503895}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &3772636756681425174
-MeshCollider:
+--- !u!65 &692569029366248304
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -375,10 +373,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4994430897620634337, guid: 56a62806fa3b7482793f31a13e3a72aa, type: 3}
+  serializedVersion: 3
+  m_Size: {x: 8.6, y: 4.55, z: 1.7}
+  m_Center: {x: -1.6999999, y: 2.275, z: -0.13}
 --- !u!1 &7933611166905419960
 GameObject:
   m_ObjectHideFlags: 0

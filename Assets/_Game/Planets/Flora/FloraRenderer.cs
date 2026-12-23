@@ -7,8 +7,9 @@ namespace PlanetHarvest.Planets.Flora
 {
     /// <summary>
     /// Draws the vegetation round the camera with <see cref="Graphics.RenderMeshInstanced"/>: sectors stream in within a time
-    /// budget, every frame the sectors in the picture are sorted into three levels of detail and copied into one array per
-    /// mesh. Whole sectors are copied as blocks, only those on a limit are split plant by plant. Shadows come from the
+    /// budget, the sectors in the picture are sorted into three levels of detail and copied into one array per mesh. The
+    /// arrays stay as they are until the eye, the view or a sector changes (<see cref="FloraHold"/>). Whole sectors are
+    /// copied as blocks, only those on a limit are split plant by plant. Shadows come from the
     /// simpler meshes and only close by. Beyond <see cref="TreeFar"/> the ground colour carries the forest. No allocation
     /// per frame once the arrays have grown.
     /// </summary>
@@ -35,6 +36,24 @@ namespace PlanetHarvest.Planets.Flora
             public Mesh Mesh;
             public Matrix4x4[] Poses = new Matrix4x4[64];
             public int Count;
+            /// <summary>World box round everything the instances draw (own shape, wind and lean included).</summary>
+            public Vector3 Low, High;
+            /// <summary>Size of the mesh for that box: lowest and highest point, reach beside the axis (unscaled metres).</summary>
+            public float Bottom, Top, Side;
+
+            public void Clear()
+            {
+                Count = 0;
+                Low = Vector3.positiveInfinity;
+                High = Vector3.negativeInfinity;
+            }
+
+            public void Include(Vector3 point, float radius)
+            {
+                var reach = new Vector3(radius, radius, radius);
+                Low = Vector3.Min(Low, point - reach);
+                High = Vector3.Max(High, point + reach);
+            }
         }
 
         private FloraWorld world;
@@ -43,7 +62,14 @@ namespace PlanetHarvest.Planets.Flora
         private Material material;
         private FloraCatalog.Entry[] entries;
         private readonly Batch[] batches = new Batch[FloraField.SpeciesCount * Slots];
-        private readonly List<int> used = new List<int>(256);
+        /// <summary>Filled batches: what is seen, and what only casts shadows (independent of the view direction).</summary>
+        private readonly List<int> usedSeen = new List<int>(256), usedShadow = new List<int>(128);
+        /// <summary>Sectors the batches were sorted from, and those of them that contributed.</summary>
+        private readonly List<FloraSector> sortedFrom = new List<FloraSector>(256), drawn = new List<FloraSector>(256);
+        private bool sorted;
+        private Vector3 sortedEye;
+        private Quaternion sortedTurn;
+        private Matrix4x4 sortedLens;
         private readonly int[] shapes = new int[FloraField.SpeciesCount * 3];
         private readonly float[] farScale = new float[FloraField.SpeciesCount * FloraField.Variants];
         private readonly List<int> pending = new List<int>(256);
@@ -194,10 +220,43 @@ namespace PlanetHarvest.Planets.Flora
 
         private void Draw(Vector3 eye, Camera camera)
         {
-            for (int i = 0; i < used.Count; i++) batches[used[i]].Count = 0;
-            used.Clear();
+            // A drawing without a camera (shots) takes everything round the eye and leaves nothing for the next frame.
+            bool here = sorted && camera && FloraHold.EyeHolds(sortedEye, eye) && SectorsUnchanged();
+            if (!here || !FloraHold.TurnHolds(sortedTurn, camera.transform.rotation) || camera.projectionMatrix != sortedLens)
+                Gather(here ? sortedEye : eye, camera, !here);
+            sorted = camera;
             DrawnPlants = DrawnShadows = DrawCalls = 0;
-            if (camera) GeometryUtility.CalculateFrustumPlanes(camera, sight);
+            Flush(usedSeen, camera);
+            Flush(usedShadow, camera);
+        }
+
+        /// <summary>The same sectors are loaded, and in none that is drawn a plant fell or came back.</summary>
+        private bool SectorsUnchanged()
+        {
+            if (near.Count != sortedFrom.Count) return false;
+            for (int i = 0; i < near.Count; i++) if (!ReferenceEquals(near[i], sortedFrom[i])) return false;
+            for (int i = 0; i < drawn.Count; i++) if (drawn[i].Recheck || drawn[i].Stale) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Sorts the sectors into the batches. <paramref name="shadows"/> false: only the view turned, the eye is the one of
+        /// the last sorting and the shadow batches stay.
+        /// </summary>
+        private void Gather(Vector3 eye, Camera camera, bool shadows)
+        {
+            Clear(usedSeen);
+            if (shadows) Clear(usedShadow);
+            sortedFrom.Clear();
+            sortedFrom.AddRange(near);
+            drawn.Clear();
+            sortedEye = eye;
+            if (camera)
+            {
+                sortedTurn = camera.transform.rotation;
+                sortedLens = camera.projectionMatrix;
+                GeometryUtility.CalculateFrustumPlanes(camera, sight);
+            }
             for (int i = 0; i < near.Count; i++)
             {
                 var sector = near[i];
@@ -205,20 +264,26 @@ namespace PlanetHarvest.Planets.Flora
                 Vector3 to = sector.Centre - eye;
                 float distance = to.magnitude, least = Mathf.Max(0, distance - sector.FootReach), most = distance + sector.FootReach;
                 if (least > TreeFar) continue;
-                bool shaded = least < ShadowFar, seen = !camera || Sees(sector.Centre, sector.Reach);
+                bool shaded = least < ShadowFar, seen = !camera || Sees(sector.Centre, sector.Reach + FloraHold.EdgeSlack(distance + sector.Reach));
                 if (!seen && !shaded) continue;
                 if (sector.Recheck) sector.Refresh(planet, world.State);
                 if (sector.Stale) sector.Build(planet.transform, farScale);
+                drawn.Add(sector);
                 for (int r = 0; r < sector.Runs.Count; r++)
                 {
                     var run = sector.Runs[r];
                     bool tree = r < sector.TreeRuns;
                     if (!tree && (least > UnderFar || !seen)) break;
                     if (seen) Sort(sector, run, tree, eye, least, most);
-                    if (tree && shaded) Shade(sector, run, eye);
+                    if (tree && shaded && shadows) Shade(sector, run, eye);
                 }
             }
-            Flush(eye, camera);
+        }
+
+        private void Clear(List<int> used)
+        {
+            for (int i = 0; i < used.Count; i++) batches[used[i]].Clear();
+            used.Clear();
         }
 
         /// <summary>A sphere is at least partly between the four side planes of the picture.</summary>
@@ -243,6 +308,8 @@ namespace PlanetHarvest.Planets.Flora
                 Grow(whole, run.Count);
                 System.Array.Copy(level == 2 ? sector.Far : sector.Near, run.Start, whole.Poses, whole.Count, run.Count);
                 whole.Count += run.Count;
+                // The crowns of a sector lie within its reach; the own shape adds up to an eighth, wind and lean a little.
+                whole.Include(sector.Centre, sector.Reach * 1.15f + 3);
                 return;
             }
             Batch a = null, b = null, c = null;
@@ -277,6 +344,12 @@ namespace PlanetHarvest.Planets.Flora
             if (batch == null) return;
             Grow(batch, 1);
             batch.Poses[batch.Count++] = poses[index];
+            ref readonly var pose = ref poses[index];
+            var foot = new Vector3(pose.m03, pose.m13, pose.m23);
+            var axis = new Vector3(pose.m01, pose.m11, pose.m21);
+            float side = batch.Side * axis.magnitude + 1;
+            batch.Include(foot + axis * batch.Bottom, side);
+            batch.Include(foot + axis * batch.Top, side);
         }
 
         private static void Grow(Batch batch, int more)
@@ -295,14 +368,23 @@ namespace PlanetHarvest.Planets.Flora
             {
                 var source = entries[species]?.MeshOf(shape, mesh);
                 if (!source) return null;
-                batches[key] = batch = new Batch { Mesh = source };
+                // Room for the own shape of every instance (Flora.hlsl): an eighth taller, a quarter wider, leaning over by
+                // up to a quarter of the height.
+                Bounds body = source.bounds;
+                float wide = Mathf.Max(Mathf.Max(Mathf.Abs(body.min.x), Mathf.Abs(body.max.x)), Mathf.Max(Mathf.Abs(body.min.z), Mathf.Abs(body.max.z)));
+                float top = Mathf.Max(0, body.max.y) * 1.15f;
+                batches[key] = batch = new Batch
+                {
+                    Mesh = source, Bottom = Mathf.Min(0, body.min.y) * 1.15f, Top = top, Side = wide * 1.8f + top * .27f + .4f,
+                };
+                batch.Clear();
             }
             // Every caller adds at least one instance right away, so an empty batch is not listed yet.
-            if (batch.Count == 0) used.Add(key);
+            if (batch.Count == 0) (level < ShadowLevel ? usedSeen : usedShadow).Add(key);
             return batch;
         }
 
-        private void Flush(Vector3 eye, Camera camera)
+        private void Flush(List<int> used, Camera camera)
         {
             for (int u = 0; u < used.Count; u++)
             {
@@ -310,14 +392,15 @@ namespace PlanetHarvest.Planets.Flora
                 var batch = batches[key];
                 if (batch.Count == 0) continue;
                 bool tree = FloraSector.IsTree(species), shadow = level >= ShadowLevel;
-                float range = shadow ? ShadowFar : tree ? level == 0 ? TreeNear : level == 1 ? TreeMiddle : TreeFar
-                    : level == 0 ? UnderNear : level == 1 ? UnderMiddle : UnderFar;
+                var bounds = new Bounds();
+                bounds.SetMinMax(batch.Low, batch.High);
                 var parameters = new RenderParams(material)
                 {
                     matProps = tree ? treeBlock : underBlock,
                     shadowCastingMode = shadow ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off,
                     receiveShadows = true,
-                    worldBounds = new Bounds(eye, Vector3.one * (2 * range + 40)),
+                    // The box of the instances, not of the eye: Unity drops the batch from every shadow cascade it does not reach.
+                    worldBounds = bounds,
                     camera = camera,
                 };
                 for (int part = 0; part < batch.Mesh.subMeshCount; part++)

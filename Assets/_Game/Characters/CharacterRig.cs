@@ -19,14 +19,15 @@ namespace PlanetHarvest.Characters
     /// the pixel face, the backpack contents, the held tool and the animator. Everything per player goes through
     /// MaterialPropertyBlocks on the shared materials, and only when it changed (face revision, pack revision, tool).
     /// Motion comes from the poses it observes (<see cref="Observe"/>), so it needs no extra network data and works in
-    /// any frame (planet or station-local).
+    /// any frame (planet or station-local). Locomotion plays at the real speed (<see cref="GaitBlend"/>), the feet follow
+    /// the ground (<see cref="FootPlanting"/>) and the held tool moves like the first-person one. Runs after everything
+    /// that places a miner in LateUpdate (ExpeditionCrew 0, TitleShow 210).
     /// </summary>
+    [DefaultExecutionOrder(300)]
     public sealed class CharacterRig : MonoBehaviour
     {
         public const string VisorShader = "Planet Harvest/Character Pixel Face";
         public const string PackShader = "Planet Harvest/Character Pack";
-        /// <summary>Walking speed that plays Walk at 1:1, running speed that plays Run (RadialPlayer: 4 m/s, sprint × 1.75).</summary>
-        public const float WalkSpeed = 4, RunSpeed = 7;
 
         private static readonly int FaceTexId = Shader.PropertyToID("_FaceTex");
         private static readonly int FaceSizeId = Shader.PropertyToID("_FaceSize");
@@ -35,6 +36,7 @@ namespace PlanetHarvest.Characters
         private static readonly int LumpColorsId = Shader.PropertyToID("_LumpColors");
         private static readonly int ForwardId = Animator.StringToHash("Forward");
         private static readonly int SideId = Animator.StringToHash("Side");
+        private static readonly int PaceId = Animator.StringToHash("Pace");
         private static readonly int AirId = Animator.StringToHash("Air");
         private static readonly int UpperId = Animator.StringToHash("Upper");
         private static readonly int CheerId = Animator.StringToHash("Cheer");
@@ -46,6 +48,10 @@ namespace PlanetHarvest.Characters
         };
 
         [SerializeField] private Vector4 faceRect = new Vector4(.1485f, .12f, .8515f, .92f);
+        [Tooltip("Tempo und Dauer der Laufclips (Blender-Manifest, Editor/CharacterAssetBuilder).")]
+        [SerializeField] private GaitSet gait = GaitSet.Contract;
+        [Tooltip("Höhe von Knöchel und Fußballen über der Sohle in der Ruhepose (Meter).")]
+        [SerializeField] private Vector2 soleRest = new Vector2(.17f, .05f);
 
         private Animator animator;
         private Renderer[] bodies;
@@ -65,6 +71,12 @@ namespace PlanetHarvest.Characters
         private int heldTool = -1;
         private ModelLibrary toolLibrary;
         private Material toolFinish;
+        // inner motion of the held tools (null: model without a rig)
+        private ToolRig[] toolRigs;
+        private ToolRigBinding[] toolBindings;
+        private float[] toolHidden;
+        private float toolClock, nextStrike;
+        private UpperAction upper;
 
         // observed motion (frame of the poses: planet or station-local)
         private Vector3 lastPosition, velocity;
@@ -73,8 +85,16 @@ namespace PlanetHarvest.Characters
         private Vector3 lagOffset;
         private Quaternion shownRotation = Quaternion.identity;
         private bool shownRotationSet;
-        private float forward, side;
+        /// <summary>Wanted and shown speed along the body's forward and right (m/s).</summary>
+        private float forward, side, shownForward, shownSide;
+        private float usualSpeed;
         private int air;
+        private BodyMode mode;
+        private bool driven, contactKnown, contact;
+
+        private FootPlanting feet;
+        private Renderer nearest;
+        private bool plantFeet = true, plantAlways;
 
         public Transform ToolSocket { get; private set; }
         public Transform HelmetSocket { get; private set; }
@@ -84,6 +104,15 @@ namespace PlanetHarvest.Characters
         public PackDisplay Pack => pack;
         public Vector4 FaceRect => faceRect;
         public Texture2D FaceTexture => faceTexture;
+        public GaitSet Gait => gait;
+        /// <summary>Height of ankle and ball above the sole in the rest pose.</summary>
+        public Vector2 SoleRest => soleRest;
+        /// <summary>How far the feet follow the ground right now (0 = clip only, 1 = fully).</summary>
+        public float FootWeight => feet != null ? feet.Weight : 0;
+        /// <summary>Inner motion of the tool in the hand; null for an empty hand or a model without a rig.</summary>
+        public ToolRig HeldRig => toolRigs != null && heldTool >= 0 && heldTool < toolRigs.Length ? toolRigs[heldTool] : null;
+        /// <summary>Time step of the animator (the title and the character screen run while the game time stands still).</summary>
+        private float FrameTime => animator && animator.updateMode == AnimatorUpdateMode.UnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
 
         private void Awake() => Setup();
 
@@ -108,6 +137,7 @@ namespace PlanetHarvest.Characters
             packSlot = new int[bodies.Length];
             for (int i = 0; i < bodies.Length; i++)
             {
+                if (bodies[i].name.EndsWith("LOD0", System.StringComparison.Ordinal)) nearest = bodies[i];
                 visorSlot[i] = packSlot[i] = -1;
                 var materials = bodies[i].sharedMaterials;
                 for (int m = 0; m < materials.Length; m++)
@@ -128,6 +158,8 @@ namespace PlanetHarvest.Characters
             faceTexture.Apply(false, false);
             PushFace();
             SetPack(null, 1);
+            if (!gait.Valid) gait = GaitSet.Contract;
+            if (animator && Application.isPlaying) feet = new FootPlanting(model, soleRest.x, soleRest.y);
             if (animator)
             {
                 animator.applyRootMotion = false;
@@ -200,7 +232,17 @@ namespace PlanetHarvest.Characters
             Setup();
             if (tool == heldTool || !ToolSocket) return;
             if (tools == null) tools = new GameObject[MiningTools.Count];
-            if (heldTool >= 0 && heldTool < tools.Length && tools[heldTool]) tools[heldTool].SetActive(false);
+            if (toolRigs == null)
+            {
+                toolRigs = new ToolRig[tools.Length];
+                toolBindings = new ToolRigBinding[tools.Length];
+                toolHidden = new float[tools.Length];
+            }
+            if (heldTool >= 0 && heldTool < tools.Length && tools[heldTool])
+            {
+                tools[heldTool].SetActive(false);
+                toolHidden[heldTool] = toolClock;
+            }
             heldTool = tool;
             if (tool < 0 || tool >= tools.Length) return;
             if (!tools[tool])
@@ -220,16 +262,51 @@ namespace PlanetHarvest.Characters
                 holder.transform.localRotation = Quaternion.Euler(rig != null ? rig.HandEuler : Vector3.zero);
                 foreach (var r in holder.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 tools[tool] = holder;
+                if (instance && rig != null)
+                {
+                    // as in the first person (FieldEquipment): the idle pose hides the effect parts of the model
+                    toolRigs[tool] = new ToolRig(rig) { Recharge = MiningTools.Spec((MiningTool)tool).RepeatSeconds };
+                    toolBindings[tool] = new ToolRigBinding(rig, instance);
+                }
             }
             tools[tool].SetActive(true);
+            nextStrike = toolClock;
+            if (toolRigs[tool] == null) return;
+            toolRigs[tool].Reset(toolClock - toolHidden[tool]);
+            toolBindings[tool].Apply(toolRigs[tool]);
         }
 
         /// <summary>First-person hand tools are sized for the camera; on the body they are a little smaller.</summary>
         public const float HandToolScale = .9f;
 
+        /// <summary>
+        /// Moves the parts of the held tool. Poses only say "working", so uses are struck at the tool's own pace for as
+        /// long as the miner works.
+        /// </summary>
+        private void MoveTool(float dt)
+        {
+            toolClock += dt;
+            var rig = HeldRig;
+            if (rig == null || dt <= 0) return;
+            if (upper == UpperAction.Drill && toolClock >= nextStrike)
+            {
+                rig.Strike();
+                nextStrike = toolClock + Mathf.Max(.05f, rig.Recharge);
+            }
+            rig.Step(dt);
+            if (Seen()) toolBindings[heldTool].Apply(rig);
+        }
+
+        private bool Seen()
+        {
+            for (int i = 0; i < bodies.Length; i++) if (bodies[i].isVisible) return true;
+            return false;
+        }
+
         public void SetUpper(UpperAction action)
         {
             Setup();
+            upper = action;
             if (animator && animator.isActiveAndEnabled) animator.SetInteger(UpperId, (int)action);
         }
 
@@ -240,10 +317,11 @@ namespace PlanetHarvest.Characters
         }
 
         /// <summary>Swimming and riding replace the walk cycle (swimming strokes follow the forward speed).</summary>
-        public void SetMode(BodyMode mode)
+        public void SetMode(BodyMode newMode)
         {
             Setup();
-            if (animator && animator.isActiveAndEnabled) animator.SetInteger(ModeId, (int)mode);
+            mode = newMode;
+            if (animator && animator.isActiveAndEnabled) animator.SetInteger(ModeId, (int)newMode);
         }
 
         public void SetCheer(bool cheer)
@@ -252,14 +330,46 @@ namespace PlanetHarvest.Characters
             if (animator && animator.isActiveAndEnabled) animator.SetBool(CheerId, cheer);
         }
 
-        /// <summary>Drives locomotion directly (preview, title show): metres per second along the body's forward and right.</summary>
+        /// <summary>
+        /// Drives locomotion directly: metres per second along the body's forward and right. One call is enough, the
+        /// figure eases into it over the next frames.
+        /// </summary>
         public void SetMotion(float forwardSpeed, float sideSpeed, int airState = 0)
         {
             Setup();
-            forward = Normalized(forwardSpeed);
-            side = Normalized(sideSpeed);
+            driven = true;
+            forward = forwardSpeed;
+            side = sideSpeed;
             air = airState;
-            PushMotion();
+        }
+
+        /// <summary>Same without easing: the figure walks at this speed from now on (title show).</summary>
+        public void SetMotionNow(float forwardSpeed, float sideSpeed, int airState = 0)
+        {
+            SetMotion(forwardSpeed, sideSpeed, airState);
+            shownForward = forwardSpeed;
+            shownSide = sideSpeed;
+            PushMotion(0);
+        }
+
+        /// <summary>
+        /// Ground contact of the next <see cref="Observe"/> as the player's own body reports it. Without it
+        /// (poses that do not tell) the rig guesses from the speed (<see cref="GaitBlend.LooksAirborne"/>).
+        /// </summary>
+        public void SetGrounded(bool onGround)
+        {
+            contactKnown = true;
+            contact = onGround;
+        }
+
+        /// <summary>
+        /// Feet on the real ground (default: only close to the camera, LOD0). <paramref name="always"/> plants them at any
+        /// distance; off for figures on a preview stage.
+        /// </summary>
+        public void PlantFeet(bool on, bool always = false)
+        {
+            plantFeet = on;
+            plantAlways = always;
         }
 
         /// <summary>
@@ -270,7 +380,8 @@ namespace PlanetHarvest.Characters
         public void Observe(Vector3 position, Quaternion rotation, float now)
         {
             Setup();
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            driven = false;
+            float dt = Mathf.Max(FrameTime, 1e-4f);
             if (!observed)
             {
                 observed = true;
@@ -298,15 +409,10 @@ namespace PlanetHarvest.Characters
             else if (now - lastChange > interval * 2.5f) velocity = Vector3.MoveTowards(velocity, Vector3.zero, 30 * dt);
 
             var local = Quaternion.Inverse(rotation) * velocity;
-            float vertical = local.y;
-            forward = Mathf.Lerp(forward, Normalized(local.z), 1 - Mathf.Exp(-dt * 10));
-            side = Mathf.Lerp(side, Normalized(local.x), 1 - Mathf.Exp(-dt * 10));
-            // air state from vertical speed: rising → JumpUp, falling for a moment → Fall, otherwise grounded (→ Land)
-            if (vertical > 1.6f) { airborne += dt; grounded = 0; }
-            else if (vertical < -2.2f) { airborne += dt; grounded = 0; }
-            else { grounded += dt; if (grounded > .12f) airborne = 0; }
-            air = airborne <= 0 ? 0 : vertical > 0 ? 1 : airborne > .12f ? 2 : air;
-            PushMotion();
+            forward = Mathf.Lerp(forward, local.z, 1 - Mathf.Exp(-dt * 10));
+            side = Mathf.Lerp(side, local.x, 1 - Mathf.Exp(-dt * 10));
+            ObserveAir(local.y, Mathf.Sqrt(local.x * local.x + local.z * local.z), dt);
+            PushMotion(dt);
 
             // visual smoothing of the model below the root (the root itself stays on the network pose)
             float decay = Mathf.Clamp01(dt / Mathf.Max(interval, .05f));
@@ -321,21 +427,53 @@ namespace PlanetHarvest.Characters
             }
         }
 
-        private void PushMotion()
+        /// <summary>Air state: rising → JumpUp (1), falling for a moment → Fall (2), otherwise on the ground (0, → Land).</summary>
+        private void ObserveAir(float vertical, float level, float dt)
         {
+            float usual = usualSpeed;
+            usualSpeed = Mathf.Lerp(usualSpeed, Mathf.Sqrt(vertical * vertical + level * level), 1 - Mathf.Exp(-dt * 4));
+            if (contactKnown)
+            {
+                airborne = contact ? 0 : airborne + dt;
+                // a stride over a bump leaves the ground for a pose without being a jump or a fall
+                bool sure = airborne > .12f;
+                air = contact ? 0 : vertical > 1 && (sure || GaitBlend.LooksAirborne(vertical, level, usual)) ? 1 : sure ? 2 : air;
+                return;
+            }
+            // once in the air the plain threshold decides, but not for ever: a long climb is a slope after all
+            bool off = airborne > 0 && airborne < 1.2f ? GaitBlend.PastWalking(vertical) : GaitBlend.LooksAirborne(vertical, level, usual);
+            if (off) { airborne += dt; grounded = 0; }
+            else { grounded += dt; if (grounded > .12f) airborne = 0; }
+            air = airborne <= 0 ? 0 : vertical > 0 ? 1 : airborne > .12f ? 2 : air;
+        }
+
+        /// <summary>Eases the shown speed to the wanted one (0 = keep it) and hands it to the animator.</summary>
+        private void PushMotion(float dt)
+        {
+            float ease = 1 - Mathf.Exp(-dt / .08f);
+            shownForward = Mathf.Lerp(shownForward, forward, ease);
+            shownSide = Mathf.Lerp(shownSide, side, ease);
             if (!animator || !animator.isActiveAndEnabled) return;
-            animator.SetFloat(ForwardId, forward, .08f, Time.deltaTime);
-            animator.SetFloat(SideId, side, .08f, Time.deltaTime);
+            // the swim tree takes the plain speed, its strokes have no footing to match
+            var state = mode == BodyMode.Ground ? GaitBlend.Evaluate(shownForward, shownSide, gait) : new GaitState(shownForward, shownSide, 1);
+            animator.SetFloat(ForwardId, state.Forward);
+            animator.SetFloat(SideId, state.Side);
+            animator.SetFloat(PaceId, state.Pace);
             animator.SetInteger(AirId, air);
         }
 
-        /// <summary>Speed in m/s → blend value: 1 = walk, 2 = run.</summary>
-        public static float Normalized(float speed)
+        private void Update()
         {
-            float s = Mathf.Abs(speed);
-            float v = s <= WalkSpeed ? s / WalkSpeed : 1 + Mathf.Min(1, (s - WalkSpeed) / (RunSpeed - WalkSpeed));
-            if (s < .25f) v = 0;
-            return Mathf.Sign(speed) * v;
+            // before the animator writes this frame's pose
+            feet?.Restore();
+            if (driven) PushMotion(FrameTime);
+        }
+
+        private void LateUpdate()
+        {
+            float dt = FrameTime;
+            feet?.Apply(plantFeet && air == 0 && mode == BodyMode.Ground && (plantAlways || nearest && nearest.isVisible), dt);
+            MoveTool(dt);
         }
 
         private void OnDestroy()

@@ -107,6 +107,18 @@ namespace PlanetHarvest.Logistics
         /// <summary>Glow slots of each barrel segment (gallery lamps): they answer to the climbing charge.</summary>
         private readonly List<List<(Renderer renderer, int slot)>> segmentGlow = new List<List<(Renderer, int)>>();
         private bool segmentsLit;
+        /// <summary>Values the glow parts show: a property block is only written again when its value changed (NaN = write).</summary>
+        private float shownBeacon = float.NaN, shownReady = float.NaN;
+        private Color shownStatus = Unshown;
+        private readonly float[] shownChamber = { float.NaN, float.NaN, float.NaN, float.NaN };
+        private static readonly Color Unshown = new Color(float.NaN, 0, 0, 0);
+
+        private void ForgetShown()
+        {
+            shownBeacon = shownReady = float.NaN;
+            shownStatus = Unshown;
+            for (int i = 0; i < shownChamber.Length; i++) shownChamber[i] = float.NaN;
+        }
         private readonly List<(MeshFilter filter, Mesh full)> beacons = new List<(MeshFilter, Mesh)>();
         private readonly Dictionary<(Mesh, int), Mesh> clippedBeacons = new Dictionary<(Mesh, int), Mesh>();
         private readonly List<(Renderer renderer, int slot)> beaconGlow = new List<(Renderer, int)>(), statusGlow = new List<(Renderer, int)>();
@@ -565,17 +577,27 @@ namespace PlanetHarvest.Logistics
             bool igniting = firing.Phase == FiringPhase.Lock || firing.Phase == FiringPhase.Charge;
             float blink = Alarm || igniting ? (Mathf.Repeat(time, .5f) < .25f ? ModelLibrary.GlowStrength * 1.8f : .2f)
                 : Mathf.Repeat(time, 1.6f) < .25f ? ModelLibrary.GlowStrength * 1.4f : .35f;
-            foreach (var (renderer, slot) in beaconGlow)
+            // While the charge climbs, the barrel segments are written every frame and may hold lamps of the other groups.
+            if (igniting || segmentsLit) ForgetShown();
+            if (blink != shownBeacon)
             {
-                renderer.GetPropertyBlock(block, slot);
-                block.SetFloat(GlowId, blink);
-                renderer.SetPropertyBlock(block, slot);
+                shownBeacon = blink;
+                foreach (var (renderer, slot) in beaconGlow)
+                {
+                    renderer.GetPropertyBlock(block, slot);
+                    block.SetFloat(GlowId, blink);
+                    renderer.SetPropertyBlock(block, slot);
+                }
             }
-            foreach (var (renderer, slot) in statusGlow)
+            if (status != shownStatus)
             {
-                renderer.GetPropertyBlock(block, slot);
-                block.SetColor(TintId, status);
-                renderer.SetPropertyBlock(block, slot);
+                shownStatus = status;
+                foreach (var (renderer, slot) in statusGlow)
+                {
+                    renderer.GetPropertyBlock(block, slot);
+                    block.SetColor(TintId, status);
+                    renderer.SetPropertyBlock(block, slot);
+                }
             }
             for (int i = 0; i < chamberGlow.Length; i++)
             {
@@ -585,6 +607,8 @@ namespace PlanetHarvest.Logistics
                         ? ModelLibrary.GlowStrength * 2.2f : .3f + firing.Charge)
                     : firing.Phase == FiringPhase.Flight ? .05f + firing.Flash * ModelLibrary.GlowStrength * 2
                     : i >= stage ? .05f : i < chambered ? ModelLibrary.GlowStrength * 1.5f : .3f;
+                if (glow == shownChamber[i]) continue;
+                shownChamber[i] = glow;
                 foreach (var (renderer, slot) in chamberGlow[i])
                 {
                     renderer.GetPropertyBlock(block, slot);
@@ -605,13 +629,19 @@ namespace PlanetHarvest.Logistics
                         renderer.SetPropertyBlock(block, slot);
                     }
                 }
+                // The last pass puts the segments back to rest: whatever they share is written once more next frame.
+                if (!igniting) ForgetShown();
             }
             float ready = igniting ? blink : armed ? ModelLibrary.GlowStrength * (1.2f + .8f * Mathf.Sin(time * 6)) : .15f;
-            foreach (var (renderer, slot) in fireGlow)
+            if (ready != shownReady)
             {
-                renderer.GetPropertyBlock(block, slot);
-                block.SetFloat(GlowId, ready);
-                renderer.SetPropertyBlock(block, slot);
+                shownReady = ready;
+                foreach (var (renderer, slot) in fireGlow)
+                {
+                    renderer.GetPropertyBlock(block, slot);
+                    block.SetFloat(GlowId, ready);
+                    renderer.SetPropertyBlock(block, slot);
+                }
             }
             // The barrel settles into the breech, slams down with the shot and creeps back; the recoil cylinders are squeezed
             // by the same way.

@@ -976,7 +976,18 @@ namespace PlanetHarvest.Core
                 if (Booked(spec.Id) != At(extracted, (int)spec.Id)) throw new InvalidDataException("Materialbilanz stimmt nicht.");
         }
 
+        /// <summary>Writes a save at once: beside the old file first, then swapped in (the old one stays as ".bak").</summary>
         public static void Write(string path, ExpeditionSnapshot state)
+        {
+            WriteTemp(path, state);
+            Commit(path);
+        }
+
+        /// <summary>
+        /// First half of <see cref="Write"/>: the packed state beside <paramref name="path"/>, which stays untouched. May run
+        /// on a background thread (so may JsonUtility) as long as nobody changes <paramref name="state"/> meanwhile.
+        /// </summary>
+        internal static void WriteTemp(string path, ExpeditionSnapshot state)
         {
             string temp = path + ".tmp";
             try
@@ -984,6 +995,20 @@ namespace PlanetHarvest.Core
                 using (var file = File.Create(temp))
                 using (var zip = new GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
                 using (var writer = new StreamWriter(zip, Encoding.UTF8)) writer.Write(JsonUtility.ToJson(state));
+            }
+            catch
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+                throw;
+            }
+        }
+
+        /// <summary>Second half of <see cref="Write"/>: swaps the finished file in (a rename) and keeps the old one as ".bak".</summary>
+        internal static void Commit(string path)
+        {
+            string temp = path + ".tmp";
+            try
+            {
                 if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
                 else File.Move(temp, path);
             }

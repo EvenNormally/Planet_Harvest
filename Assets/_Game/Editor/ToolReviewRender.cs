@@ -45,7 +45,10 @@ namespace PlanetHarvest.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             SceneManager.SetActiveScene(scene);
             var paths = new string[Views.Length];
-            var rt = new RenderTexture(2048, 1536, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+            // Apple GPUs stop at four samples; an unsupported count renders nothing at all.
+            var wanted = new RenderTextureDescriptor(2048, 1536, RenderTextureFormat.ARGB32, 24) { msaaSamples = 8 };
+            var rt = new RenderTexture(2048, 1536, 24, RenderTextureFormat.ARGB32)
+                { antiAliasing = Mathf.Max(1, SystemInfo.GetRenderTextureSupportedMSAASampleCount(wanted)) };
             var small = new RenderTexture(1024, 768, 0);
             var big = new Texture2D(2048, 1536, TextureFormat.RGB24, false);
             var output = new Texture2D(1024, 768, TextureFormat.RGB24, false);
@@ -89,10 +92,8 @@ namespace PlanetHarvest.Editor
                     cam.transform.SetPositionAndRotation(bounds.center - rot * Vector3.forward * dist, rot);
                     cam.Render();
                     if (i < 0) continue; // the first render of a fresh scene comes out empty under URP
-                    RenderTexture.active = rt;
-                    big.ReadPixels(new Rect(0, 0, 2048, 1536), 0, 0);
-                    big.Apply();
-                    Graphics.Blit(big, small);
+                    // Blit resolves the multisampled target; reading it back directly comes out black on Metal.
+                    Graphics.Blit(rt, small);
                     RenderTexture.active = small;
                     output.ReadPixels(new Rect(0, 0, 1024, 768), 0, 0);
                     output.Apply();
