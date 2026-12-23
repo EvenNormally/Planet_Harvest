@@ -39,8 +39,15 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
   `build_pump.py -- <modul>` exportiert direkt nach `Art/Models/Buildings`, Import über `RobotModelImport` + `BuildingModelImport`).
 - Spielbare Figuren: `Tools/Blender/charaktere` (`build_characters.py -- Orange Blue Yellow Green` exportiert nach
   `Art/Models/Characters`; `--compare DIR` rendert neben `Docs/Art/Referenzen/Referenz_Charaktere.png`, `--clipcheck`
-  prüft alle Clips auf Durchdringung). Danach in Unity **Planet Harvest → Charaktere → Assets erzeugen**
+  prüft alle Clips auf Durchdringung, Sohle im Boden und rutschende Standfüße und ist vor jedem Export Pflicht; Beine in
+  Bodenclips kommen aus Fußzielen in `char_gait.py`, nie aus Handwinkeln). Danach in Unity **Planet Harvest → Charaktere → Assets erzeugen**
   (`Editor/CharacterAssetBuilder`: Materialien, Animator, Prefabs, `CharacterCatalog`).
+- Alien-Werkzeuge: `… --python Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR` baut drei Detailstufen und prüft den
+  Vertrag (Namen, Maße, Plätze, Budget); `python3 Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR --install`
+  kopiert nur den geprüften Stand. Danach `gen_tool_rigs.py` und **Planet Harvest → Modelle → Werkzeuge aus Manifest
+  übernehmen**. Fahrzeuge: `… --python Tools/Blender/fahrzeuge/build_fahrzeug.py -- fNN_… --out DIR [--render DIR --audit DIR]
+  [--install]`, danach **Planet Harvest → Fahrzeug-Bilder backen**. Teilenamen, Drehpunkte, Anker und Maße sind Vertrag
+  (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`).
 - Orbitalkanone: `blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export unity`
   (`build` baut LOD0–2, `export` schreibt FBX, `.blend` und `measure.json` nach `Tools/Blender/kanone/out`, `unity` kopiert die
   drei FBX nach `Art/Models/Base`). Danach in Unity **Planet Harvest → Modelle → Orbitalkanone Prefab bauen**.
@@ -69,7 +76,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode testbar:
   `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
   `PlatformLowering`, `LoaderMotion`, `FiringSequence`, `ExcavationSites`, `StructureSiting`, `FloraField`, `PlantCutting`,
-  `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
+  `Hotbar`, `Onboarding`, `CampaignModel`, `GaitBlend`, `CrewSections`, `SaveQueue`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
   der Szene. Neue Regeln nach diesem Muster bauen.
 - **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
@@ -84,8 +91,10 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
+  Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
 - **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v32), atomar geschrieben mit Sicherung. Vier Plätze
-  (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Schemaänderungen
+  (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
+  schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil
   (`Characters/CharacterProfile`, `character-profile.json` im selben Ordner).

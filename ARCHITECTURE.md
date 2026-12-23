@@ -1090,3 +1090,45 @@ Entscheidungen #308–#314, Messung `Docs/Reports/QA-022-Testwelt-Bildspitzen.md
   weisen sie vor der Rückkehr zu: Der Collider steht weiterhin, bevor der Aufrufer weitermacht.
 - **Messung:** `TestWorld/FrameSpikes` ordnet Bilder ab 20 ms den Unity-Phasen und den eigenen `PH.*`-Markern zu
   (`ProfilerRecorder`, kein eingeschalteter Profiler).
+
+## Modelle, Figurenbewegung und Leistung (Stand 23.12.2026 b, Spielstand v32 unverändert)
+
+Entscheidungen #408–#431, Messung `Docs/Reports/QA-026-Modelle-Figuren-Leistung.md`.
+
+- **Alien-Werkzeuge:** Die sechs Geräte kommen aus `Tools/Blender/werkzeuge/t06…t11` mit drei Detailstufen in einem FBX
+  (`<Teil>__L1`, `__L2` als Kinder des Teils; `Editor/ToolModelImport.ToolModelLevels` baut die `LODGroup`). `build_tool.py`
+  prüft den Vertrag und exportiert sonst nichts; `--install` kopiert nur den geprüften Stand. `ToolRigBinding` bewegt
+  weiter nur `<Teil>`; der Leuchtkanal setzt `_Glow` auch an den Kindern der Detailstufen. Auch die dritte Person bekommt
+  ein Rig (`CharacterRig.HoldTool`).
+- **Alien-Schale:** Materialklasse 10 (`uv1.x` = 11) hat in `Art/Shaders/FieldFinish.hlsl` einen Perlmutt-Zweig. Klasse 11
+  ist abgenutzter Satinlack; Alien-Modelle dürfen sie nicht für Schalen verwenden.
+- **Fahrzeuge:** Alle sieben fahrbaren Modelle sind neu, bei gleichem Vertrag (Teile, Eltern, Drehpunkte, Anker, Maße
+  ±10 %). `VehicleMotions` änderte sich nur beim Riesenbohrer (`Bohrsegment*` drehen gemeinsam) und beim Leviathan (Ranken).
+  `VehicleBay.BuildHeavy` nutzt `Sitzpunkt`/`Kamerapunkt` für Läufer **und** Leviathan.
+- **Figuren:** Körper aus `char_specs.py`/`char_kit.py` (flache Facetten mit weichen Fasen, 25 Knochen wie bisher), Clips
+  aus `char_anims.py`. Beine in Bodenclips entstehen aus Fußzielen (`char_gait.py`: Standphase, Abrollen über den Ballen,
+  Zweiknochen-Lösung, als FK gebacken). Das Manifest nennt je Laufclip `speed` (m/s) und `stride`; `clipcheck.py` prüft
+  Sohle (höchstens 1 cm im Boden), Rutschen (höchstens 2 cm) und Durchdringung und ist vor jedem Export Pflicht.
+- **Gang zur Laufzeit:** Der Mischbaum hält jeden Clip bei seinem echten Tempo (Idle 0, `Stroll` 1,5, `Walk` 4, `Run` 7,
+  `WalkBack` 3, Seitschritte 3,5 m/s). `Characters/GaitBlend` (reine Logik) rechnet aus dem Ist-Tempo den Faktor `Pace` für
+  den Zustand `Fortbewegung`, sodass die Füße nicht rutschen; Idle mischt sich nur unter 0,3 m/s bei. `FootPlanting` stellt
+  die Füße nach der Animator-Auswertung auf den echten Boden (ein Strahl je Fuß entlang des eigenen Unten der Figur,
+  `LegSolver`), nur in der Nähe und ohne Allokation. Ob eine Figur in der Luft ist, sagt das Posenbit `ActAirborne`, nicht
+  mehr die Steiggeschwindigkeit.
+- **Titel:** `UI/TitleShow` stellt alle Figuren auf `CharacterAvatar.CentreHeight`; der Träger läuft mit `Stroll` und folgt
+  dem Boden je Bild über einen Strahl. `CharacterRig` setzt Tempo ungedämpft, wenn die Zeit steht (`SetMotionNow`).
+- **Kanone:** `Editor/SpaceElevatorImport.CannonMerge` fasst unbewegte Teile beim Import je Detailstufe zusammen
+  (`Statisch`, `Statisch_Klein`); was `SpaceElevatorRig` liest, bleibt einzeln. Kennung in den `.fbx.meta`
+  (`userData: ph-merge-1`).
+- **Speichern:** `Core/SaveQueue` schreibt Autospeicherstände im Hintergrund (Erfassen und Prüfen im Hauptthread, ein
+  Auftrag zur Zeit, ein wartender wird vom neueren ersetzt). F5, Menü und Beenden schreiben synchron bzw. rufen
+  `FlushSaves()`.
+- **Koop:** `Core/CrewSections` vergleicht den Text der Abschnitte Fracht, Fahrzeuge, Flotte, Präzision, Kehrer,
+  Wasserwerke und Ausrüstung je Platz. Unveränderte nennt `CrewPacket.same` (Bitmaske: 1 Fracht, 2 Fahrzeuge, 4 Flotte,
+  8 Präzision, 16 Kehrer, 32 Wasserwerke, 256 << Platz Ausrüstung); der Gast setzt seine gehaltene Kopie ein. Posen reisen
+  je Takt. Host und Gast brauchen denselben Stand.
+- **Nichts jedes Bild neu:** `FloraRenderer` behält Stapel bis zu einer Bewegung des Auges (0,25 m, 1,5°) oder einer
+  Sektoränderung (`Planets/Flora/FloraHold`), `PlanetDecoration` baut Sektoren mit Zeitbudget, `VoxelPlanet` verwendet
+  Chunk-Objekte wieder, Station und Hologramm ruhen ab 80 m. Vorschaukameras (Zieltextur, ohne Schatten) bekommen keine
+  Konturmasken (`ShaderLookFeature.IsPreview`). Bewegte HUD-Teile liegen auf eigenen Unter-Canvas.
+- **Testwelt:** Liefernde Stationen zielen auf den Port ihrer Seite; die Zuordnung steht nur in `TestWorldLayout.Ports`.
