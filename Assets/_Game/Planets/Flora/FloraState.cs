@@ -44,6 +44,11 @@ namespace PlanetHarvest.Planets.Flora
         public float Toughness;
         /// <summary>The plant stands in the way of bodies (trunk, thicket, fallen log).</summary>
         public bool Blocks;
+        /// <summary>
+        /// Bodies bump into this plant (<see cref="FloraShape.Solid"/>): everything that blocks, and big undergrowth off the
+        /// trail and the named places. Follows from the other fields and the map; it never decides what grows.
+        /// </summary>
+        public bool Solid;
         /// <summary>Mesh variant 0..<see cref="FloraField.Variants"/> - 1 and turn round the growth direction (degrees).</summary>
         public byte Variant;
         public float Yaw;

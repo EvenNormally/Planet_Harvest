@@ -8,7 +8,7 @@ Shader "Planet Harvest/Flora"
     {
         _Tint ("Tint", Color) = (1,1,1,1)
         _Glow ("Glow of the luminous parts", Range(0, 6)) = 1.6
-        _Fade ("Fade out start/end (m)", Vector) = (142, 158, 0, 0)
+        _Fade ("Fade out start/end (m), thinning (share)", Vector) = (142, 158, 0, 0)
         _Flex ("Push, wind, own shape", Vector) = (0, 1, 1, 0)
     }
     SubShader

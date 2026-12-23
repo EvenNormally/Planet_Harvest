@@ -40,6 +40,15 @@ float4 FloraOwn(float3 origin)
         dot(origin, float3(2.89, -4.43, 6.17)), dot(origin, float3(6.53, 2.07, -3.71))));
 }
 
+// How long an instance stays with distance: 0 = one of the first to go, 1 = one of the last. Even over the foot points,
+// bigger plants stay longer. The same as FloraSight.Keep (Planets/Flora/FloraSight.cs), change both together: the renderer
+// leaves out what is beyond its own limit.
+float FloraKeep(float3 origin, float size)
+{
+    float even = abs(frac(dot(origin, float3(1.273, 0.917, 1.519))) * 2 - 1);
+    return 0.75 * even + 0.25 * saturate((size - 0.85) / 0.33);
+}
+
 FloraVertex FloraShape(FloraInput v)
 {
     FloraVertex o;
@@ -73,8 +82,10 @@ FloraVertex FloraShape(FloraInput v)
     float3 wave = sin(p.yzx * 1.3 + own.xyz * 5.0) * float3(1, 0.6, 1) + 0.5 * sin(p.zxy * 2.9 + own.wzy * 7.0);
     p += wave * 0.045 * min(height, 5.0) * weight * strength;
 
-    // Grows out of the ground at the edge of the view.
-    float fade = 1 - smoothstep(_Fade.x, _Fade.y, length(origin - _WorldSpaceCameraPos));
+    // Grows out of the ground at a limit of its own: _Fade.xy = start and end for the last plants, _Fade.z = how much
+    // nearer (share) the first ones end. 0 = all at the same distance.
+    float end = _Fade.y * (1 - _Fade.z * (1 - FloraKeep(origin, size)));
+    float fade = 1 - smoothstep(end - (_Fade.y - _Fade.x), end, length(origin - _WorldSpaceCameraPos));
     float3 world = mul(m, float4(p * fade, 1)).xyz;
 
     // Wind: slow gusts that travel across the forest and a quick flutter of the tips.

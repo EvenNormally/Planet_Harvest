@@ -17,8 +17,11 @@ namespace PlanetHarvest.Planets
     public sealed class GrassRenderer : MonoBehaviour
     {
         public const float Radius = 36, NearRadius = 16;
-        /// <summary>Chunk generation budget per frame (milliseconds); chunks changed by mining are always done at once.</summary>
-        public const double BudgetMs = 1.5;
+        /// <summary>
+        /// Chunk generation budget per frame (milliseconds). Chunks changed by mining get more, nearest first, but no longer
+        /// all at once: a big cut shows all its chunks in one frame (VoxelPlanet), and the grass follows over a few frames.
+        /// </summary>
+        public const double BudgetMs = 1.5, EditedBudgetMs = 4;
 
         private sealed class Batch
         {
@@ -223,7 +226,7 @@ namespace PlanetHarvest.Planets
             clock.Restart();
             foreach (var chunk in work)
             {
-                if (!chunk.Edited && clock.Elapsed.TotalMilliseconds > BudgetMs) break;
+                if (clock.Elapsed.TotalMilliseconds > (chunk.Edited ? EditedBudgetMs : BudgetMs)) break;
                 Build(chunk);
             }
         }

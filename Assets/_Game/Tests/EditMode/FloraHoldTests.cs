@@ -21,7 +21,8 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void TheSlackIsSmallerThanTheMetreBetweenFadeAndLimit() => Assert.Less(FloraHold.EyeSlack, 1);
+        public void TheSlackIsSmallerThanTheMetreBetweenFadeAndLimit() =>
+            Assert.Less(FloraHold.EyeSlack * 2, FloraSight.EndMargin * FloraSight.ThinFrom, "the plants with the nearest own limit have the smallest margin");
 
         /// <summary>
         /// Every point inside a side plane now was taken in when the plants were sorted, however eye and view moved in between
@@ -39,7 +40,7 @@ namespace PlanetHarvest.Tests
                 // The planes may be those of an eye beside the one the sectors were sorted for.
                 Vector3 sortedEye = Direction() * 340, planeEye = sortedEye + Direction() * FloraHold.EyeSlack, eye = sortedEye + Direction() * FloraHold.EyeSlack;
                 Vector3 inward = Direction(), turned = Quaternion.AngleAxis(FloraHold.TurnSlack, Direction()) * inward;
-                Vector3 point = sortedEye + Direction() * ((float)random.NextDouble() * 180);
+                Vector3 point = sortedEye + Direction() * ((float)random.NextDouble() * FloraSight.TreeMost);
                 if (Vector3.Dot(turned, point - eye) < 0) continue;
                 float then = Vector3.Dot(inward, point - planeEye), slack = FloraHold.EdgeSlack((point - sortedEye).magnitude);
                 Assert.GreaterOrEqual(then, -slack - 1e-3f, $"case {i}");

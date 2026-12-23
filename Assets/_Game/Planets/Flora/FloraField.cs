@@ -383,10 +383,17 @@ namespace PlanetHarvest.Planets.Flora
                 grow = (grow + (side * leanX + Vector3.Cross(up, side) * leanZ) * (lying ? 0 : tree ? .1f : .22f)).normalized;
                 // The kit's roots reach half a metre down; the foot sinks as far as the slope falls away under it.
                 float sink = lying ? .08f : Mathf.Min(.4f, .04f + radius * slope);
+                bool solid = traits.Blocks;
+                if (!solid && FloraShape.IsBigUndergrowth((FloraSpecies)species))
+                {
+                    // It grows over the old trail all the same, only nobody bumps into it there.
+                    float bush = FloraShape.BushRadius(traits, scale);
+                    solid = !map.OnTrail(sector, up, TrailHalf + bush) && !map.NearSpot(sector, foot, SpotClearing + bush);
+                }
                 into.Add(new PlantInfo
                 {
                     Id = new PlantId(sector, slot), Species = species, Position = foot - up * sink, Up = grow, Scale = scale,
-                    Radius = radius, Height = traits.HeightOf(variant) * scale, Blocks = traits.Blocks,
+                    Radius = radius, Height = traits.HeightOf(variant) * scale, Blocks = traits.Blocks, Solid = solid,
                     Yield = Mathf.Lerp(traits.MinYield, traits.MaxYield, size),
                     Toughness = Mathf.Lerp(traits.MinToughness, traits.MaxToughness, size),
                     Variant = (byte)variant, Yaw = yaw

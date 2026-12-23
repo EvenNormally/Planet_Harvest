@@ -24,6 +24,13 @@ namespace PlanetHarvest.Planets.Flora
         public float FootReach, Reach;
         /// <summary>Lowest foot and highest top (metres from the planet centre).</summary>
         public float Lowest, Highest;
+        /// <summary>The next <see cref="Refresh"/> takes the world as it is (first load, restored save): nothing counts as lost.</summary>
+        public bool Quiet;
+        /// <summary>Shared by all sectors: plants whose ground was just dug away, for <see cref="FloraWorld"/> to show.</summary>
+        private readonly List<PlantInfo> lost;
+
+        public FloraSector(List<PlantInfo> lost) => this.lost = lost;
+
         /// <summary>Instance data must be rebuilt; the ground must be compared with the mined cells again.</summary>
         public bool Stale, Recheck;
         public float LastUsed;
@@ -69,16 +76,27 @@ namespace PlanetHarvest.Planets.Flora
                 Highest = Mathf.Max(Highest, height + plant.Height + 1);
             }
             Centre = planet.transform.TransformPoint(middle);
+            // Standing still belongs to the sector that was here before.
+            Quiet = true;
             Refresh(planet, state);
         }
 
-        /// <summary>Compares every plant with the felled set and the mined ground.</summary>
+        /// <summary>
+        /// Compares every plant with the felled set and the mined ground. Plants that stood until now and lost their ground
+        /// are reported, as many as the list has room for (it never grows).
+        /// </summary>
         public void Refresh(VoxelPlanet planet, FloraState state)
         {
             Recheck = false;
             Stale = true;
             for (int i = 0; i < Plants.Count; i++)
-                Standing[i] = !state.IsRemoved(Plants[i].Id) && !planet.Data.IsRemoved(Support(Plants[i].Position, planet.CellSize));
+            {
+                bool felled = state.IsRemoved(Plants[i].Id);
+                bool stands = !felled && !planet.Data.IsRemoved(Support(Plants[i].Position, planet.CellSize));
+                if (Standing[i] && !stands && !felled && !Quiet && lost.Count < lost.Capacity) lost.Add(Plants[i]);
+                Standing[i] = stands;
+            }
+            Quiet = false;
         }
 
         /// <summary>The cell a plant roots in.</summary>

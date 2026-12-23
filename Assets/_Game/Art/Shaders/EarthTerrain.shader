@@ -27,6 +27,9 @@ Shader "Planet Harvest/Earth Terrain"
         {
             Name "Forward"
             Tags { "LightMode"="UniversalForwardOnly" }
+            // Back faces show as dark rock (BackFace): a gap between chunks that are being meshed again, or an eye inside
+            // the rock, never shows the sky below the horizon. DepthOnly and DepthNormals draw both sides as well.
+            Cull Off
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -347,12 +350,17 @@ Shader "Planet Harvest/Earth Terrain"
                 return SRGBToLinear(c);
             }
 
-            // Forest seen from beyond the plants (Planets/Flora draws them to about 160 m): crowns as rounded light patches
+            // Limits of the vegetation (Planets/Flora/FloraRenderer.cs): x = trees, y = undergrowth, z = distance from which
+            // the trees thin out. Global, 0 while no forest is drawn.
+            float4 _PH_FloraFar;
+
+            // Forest seen from beyond the plants (it takes over where the trees thin out): crowns as rounded light patches
             // with dark gaps, tinted per biome like GlobeMath.Ground (Art/PlanetGlobe.cs) - change both together. Returns how
             // much of the ground is canopy (0 near the eye and outside the forest biomes).
             half Canopy(int biome, float3 p, inout half3 ground, float eyeDistance)
             {
-                half amount = smoothstep(115, 165, eyeDistance);
+                float2 range = _PH_FloraFar.x > 1 ? _PH_FloraFar.zx : float2(115, 165);
+                half amount = smoothstep(range.x, range.y, eyeDistance);
                 UNITY_BRANCH
                 if (amount <= 0 || (biome != 2 && biome < 6)) return 0;
                 half3 low = half3(0.10, 0.29, 0.16), high = half3(0.31, 0.52, 0.21);
@@ -370,7 +378,14 @@ Shader "Planet Harvest/Earth Terrain"
                 return amount;
             }
 
-            half4 Frag(Varyings i) : SV_Target
+            // The inside of the rock: dark and unlit, earth brown near the surface, slate in the depth. No fog, which would
+            // bring the colour of the sky back in the distance.
+            half3 BackFace(float depth, float patch)
+            {
+                return SRGBToLinear(lerp(half3(0.17, 0.12, 0.10), half3(0.08, 0.09, 0.12), smoothstep(2, 30, depth))) * (0.85 + 0.3 * patch);
+            }
+
+            half4 Frag(Varyings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 float3 p = i.p;
                 PlanetFarCut(p);
@@ -500,7 +515,11 @@ Shader "Planet Harvest/Earth Terrain"
                 // Robot zones, the same way: a uniform branch, nothing is computed while no zone is shown.
                 UNITY_BRANCH
                 if (_PHZoneGrid.z > 0) lit = ZoneOverlay(lit, p, ddx(p), ddy(p), TransformWorldToObjectDir(normalWS));
-                return half4(MixFog(lit, i.fog), 1);
+                lit = MixFog(lit, i.fog);
+                // Chosen at the end, not by an early return: the code above needs screen derivatives, which must not depend
+                // on a branch that differs within a pixel quad. Back faces are hardly ever visible, so it costs nothing.
+                half3 inside = BackFace(depth, patch);
+                return half4(IS_FRONT_VFACE(facing, lit, inside), 1);
             }
             ENDHLSL
         }
@@ -521,7 +540,7 @@ Shader "Planet Harvest/Earth Terrain"
         {
             Name "DepthOnly"
             Tags { "LightMode"="DepthOnly" }
-            ZWrite On ColorMask R
+            ZWrite On ColorMask R Cull Off
             HLSLPROGRAM
             #pragma vertex PlanetDepthVert
             #pragma fragment PlanetDepthFrag
@@ -571,12 +590,19 @@ Shader "Planet Harvest/Earth Terrain"
         {
             Name "DepthNormals"
             Tags { "LightMode"="DepthNormals" }
-            ZWrite On
+            ZWrite On Cull Off
             HLSLPROGRAM
             #pragma vertex PlanetDepthVert
-            #pragma fragment PlanetDepthNormalsFrag
+            #pragma fragment TerrainDepthNormalsFrag
             #pragma multi_compile_local _ _PH_FAR_SHELL
             #include "Assets/_Game/Art/Shaders/PlanetDepth.hlsl"
+
+            // Back faces look towards the eye as well, otherwise the ambient occlusion would read them inside out.
+            half4 TerrainDepthNormalsFrag(PlanetDepthVaryings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
+            {
+                i.normalWS = IS_FRONT_VFACE(facing, i.normalWS, -i.normalWS);
+                return PlanetDepthNormalsFrag(i);
+            }
             ENDHLSL
         }
     }

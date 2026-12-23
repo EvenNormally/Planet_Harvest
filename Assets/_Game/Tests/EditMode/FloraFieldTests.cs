@@ -255,6 +255,77 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void BigUndergrowthIsSolidOffTheTrailAndSoftOnIt()
+        {
+            var map = Shipped();
+            var route = ShippedWorld.Field.Baked.Route;
+            float radius = ShippedWorld.Field.Radius;
+            var plants = new List<PlantInfo>();
+            var sectors = new List<int>();
+            int onTrail = 0, beside = 0;
+            for (int i = 0; i < route.Count; i += 2)
+            {
+                sectors.Clear();
+                map.SectorsAround(route[i] * radius, 6, sectors);
+                foreach (int sector in sectors)
+                {
+                    FloraField.Plants(map, sector, plants);
+                    foreach (var plant in plants)
+                    {
+                        if (plant.Blocks) { Assert.IsTrue(plant.Solid, $"{plant.Id} blocks"); continue; }
+                        if (!FloraShape.IsBigUndergrowth((FloraSpecies)plant.Species))
+                        {
+                            Assert.IsFalse(plant.Solid, $"{(FloraSpecies)plant.Species} {plant.Id} bends aside");
+                            continue;
+                        }
+                        float away = (plant.Position.normalized - route[i].normalized).magnitude * radius;
+                        if (plant.Solid) beside++;
+                        if (away >= FloraField.TrailHalf) continue;
+                        onTrail++;
+                        Assert.IsFalse(plant.Solid, $"{(FloraSpecies)plant.Species} {plant.Id} on the trail at waypoint {i}");
+                    }
+                }
+            }
+            Assert.Greater(onTrail, 0, "big undergrowth grows over the trail");
+            Assert.Greater(beside, 50, "and stands in the way beside it");
+        }
+
+        /// <summary>Saves name plants by sector and slot: how thick the bodies are must never decide what grows.</summary>
+        [Test]
+        public void SolidBodiesDoNotChangeWhatGrows()
+        {
+            var plain = Shipped();
+            var traits = FloraTraits.Defaults();
+            // The crown radius only feeds the solid body: absurdly thick bushes touch the trail much more often.
+            for (int i = 0; i < traits.Length; i++) traits[i].CrownRadius *= 5;
+            var thick = new FloraMap(ShippedWorld.Field, Key, traits);
+            var first = new List<PlantInfo>();
+            var second = new List<PlantInfo>();
+            var sectors = new HashSet<int>(Sample(plain, 40));
+            var route = ShippedWorld.Field.Baked.Route;
+            for (int i = 0; i < route.Count; i += 6) sectors.Add(plain.SectorOf(route[i]));
+            int softer = 0;
+            foreach (int sector in sectors)
+            {
+                FloraField.Plants(plain, sector, first);
+                FloraField.Plants(thick, sector, second);
+                Assert.AreEqual(first.Count, second.Count, $"sector {sector}");
+                for (int i = 0; i < first.Count; i++)
+                {
+                    Assert.AreEqual(first[i].Id, second[i].Id);
+                    Assert.AreEqual(first[i].Species, second[i].Species);
+                    Assert.AreEqual(first[i].Variant, second[i].Variant);
+                    Assert.AreEqual(first[i].Position, second[i].Position);
+                    Assert.AreEqual(first[i].Scale, second[i].Scale);
+                    Assert.AreEqual(first[i].Yaw, second[i].Yaw);
+                    Assert.AreEqual(first[i].Blocks, second[i].Blocks);
+                    if (first[i].Solid && !second[i].Solid) softer++;
+                }
+            }
+            Assert.Greater(softer, 0, "precondition: the bodies did differ");
+        }
+
+        [Test]
         public void NamedPlacesOfTheWorldKeepStandingRoom()
         {
             var map = Shipped();
@@ -384,6 +455,48 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(4, a.x, .01f);
             Assert.AreEqual(4, (b - a).magnitude, .01f);
             Assert.AreEqual(.6f, radius, 1e-4f);
+        }
+
+        [Test]
+        public void SolidBodiesAreCoarserThanTheAimAndSoftPlantsHaveNone()
+        {
+            foreach (var traits in FloraTraits.Defaults())
+            {
+                var plant = new PlantInfo
+                {
+                    Species = (int)traits.Species, Position = new Vector3(0, 340, 0), Up = Vector3.up, Scale = 1.1f,
+                    Radius = traits.TrunkRadius * 1.1f, Height = traits.HeightOf(2) * 1.1f, Variant = 2, Blocks = traits.Blocks
+                };
+                int count = FloraShape.SolidCount(traits, plant);
+                if (traits.Blocks)
+                {
+                    Assert.AreEqual(FloraShape.CapsuleCount(traits, plant), count, $"{traits.Species}");
+                    FloraShape.Capsule(traits, plant, 0, out _, out _, out float slim);
+                    FloraShape.Solid(traits, plant, 0, out var foot, out var top, out float wide);
+                    Assert.AreEqual(slim * FloraShape.SolidFactor + FloraShape.SolidExtra, wide, 1e-4f, $"{traits.Species}");
+                    Assert.LessOrEqual((top - foot).magnitude, FloraShape.MaxSolidHeight + .01f, $"{traits.Species}");
+                }
+                else if (traits.Species == FloraSpecies.Fern_Giant || traits.Species == FloraSpecies.Bush_Broadleaf || traits.Species == FloraSpecies.Sapling)
+                {
+                    Assert.AreEqual(1, count, $"{traits.Species}");
+                    FloraShape.Solid(traits, plant, 0, out var foot, out var top, out float wide);
+                    Assert.AreEqual(plant.Position, foot, $"{traits.Species}");
+                    Assert.AreEqual(plant.Height * FloraShape.BushHeight, (top - foot).magnitude, .01f, $"{traits.Species}");
+                    Assert.AreEqual(traits.CrownRadius * plant.Scale * FloraShape.BushGirth, wide, 1e-4f, $"{traits.Species}");
+                }
+                else Assert.AreEqual(0, count, $"{traits.Species} bends aside");
+            }
+        }
+
+        [Test]
+        public void ABodyInsideACapsuleIsNoticedAndOneBesideItIsNot()
+        {
+            Vector3 foot = new Vector3(3, 340, 0), top = new Vector3(3, 341.2f, 0);
+            bool At(float x, float feet) => FloraShape.Touches(foot, top, .6f, new Vector3(x, 340.3f + feet, 0), new Vector3(x, 341.9f + feet, 0), .3f);
+            Assert.IsTrue(At(3, 0), "in the middle");
+            Assert.IsTrue(At(3.8f, 0), "at the rim");
+            Assert.IsFalse(At(4, 0), "beside it");
+            Assert.IsFalse(At(3, 1.5f), "above it");
         }
     }
 }

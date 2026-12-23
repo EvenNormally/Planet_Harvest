@@ -391,6 +391,84 @@ namespace PlanetHarvest.Tests
             yield return game.EvidenceFrom("urwald_oben", player.position + player.up * 45 - player.forward * 35, player.position + player.forward * 20);
         }
 
+        /// <summary>The enabled capsule of the pool that stands for a plant with one solid body, or null.</summary>
+        private static CapsuleCollider BodyOf(EarthMining miner, in PlantInfo plant)
+        {
+            FloraShape.Solid(miner.Flora.Map.TraitsOf(plant.Species), plant, 0, out var a, out var b, out _);
+            Vector3 middle = miner.Flora.transform.TransformPoint((a + b) * .5f);
+            foreach (var capsule in miner.Flora.GetComponentsInChildren<CapsuleCollider>())
+                if (capsule.enabled && (capsule.transform.position - middle).sqrMagnitude < .01f) return capsule;
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BigUndergrowthIsSolidButNeverClosesRoundThePlayer()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var planet = miner.Planet.transform;
+            Assert.IsTrue(PrimevalStand(miner, out Vector3 feet, out Vector3 normal, out Vector3 toTree), "a tree of the primeval forest on level ground");
+            var sectors = new List<int>();
+            var plants = new List<PlantInfo>();
+            miner.Flora.Map.SectorsAround(planet.InverseTransformPoint(feet), 20, sectors);
+            bool found = false;
+            PlantInfo bush = default;
+            foreach (int sector in sectors)
+            {
+                FloraField.Plants(miner.Flora.Map, sector, plants);
+                foreach (var plant in plants)
+                    if (!found && plant.Solid && !plant.Blocks && miner.Flora.TryGet(plant.Id, out _)) { bush = plant; found = true; }
+            }
+            Assert.IsTrue(found, "big undergrowth in the primeval forest");
+            Vector3 up = planet.TransformDirection(bush.Position.normalized), foot = planet.TransformPoint(bush.Position);
+            Vector3 side = Vector3.ProjectOnPlane(toTree, up).normalized;
+            var turn = Quaternion.LookRotation(side, up);
+
+            // No frame in between: gravity and slopes must not decide the test.
+            miner.Place(Station.CrewLocation.Planet, foot + up * 1.2f, turn);
+            miner.Flora.RefreshColliders();
+            Assert.IsNull(BodyOf(miner, bush), "the bush does not close round the player");
+            Assert.Greater(miner.Flora.WaitingCapsules, 0, "it waits");
+            miner.Place(Station.CrewLocation.Planet, foot + up * 1.2f + side * 4, turn);
+            miner.Flora.RefreshColliders();
+            var body = BodyOf(miner, bush);
+            Assert.IsNotNull(body, "solid once the player has left");
+            Assert.AreEqual(Planets.Placement.PhysicsLayers.IgnoreRaycast, body.gameObject.layer, "tools look through it");
+            Assert.Greater(body.radius, .2f, "a body, not a twig");
+            // Coming back into a body that stands already is the business of the physics.
+            miner.Flora.RefreshColliders();
+            Assert.AreSame(body, BodyOf(miner, bush), "it stays where it is");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AMouthfulOfForestIsGoneTreesIncludedWithoutAYield()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(PrimevalStand(miner, out Vector3 feet, out _, out _), "a tree of the primeval forest on level ground");
+            const float radius = 6;
+            var before = new List<PlantId>();
+            Assert.Greater(miner.Flora.Collect(feet, radius - 1, false, before), 3, "precondition: a wood");
+            int gone = miner.Flora.State.RemovedCount;
+            int swallowed = miner.Flora.Swallow(feet, radius, feet);
+            Assert.Greater(swallowed, 0);
+            Assert.AreEqual(gone + swallowed, miner.Flora.State.RemovedCount);
+            Vector3 centre = miner.Planet.transform.InverseTransformPoint(feet);
+            var after = new List<PlantId>();
+            miner.Flora.Collect(feet, radius, false, after);
+            foreach (var id in after)
+            {
+                Assert.IsTrue(miner.Flora.TryGet(id, out var plant));
+                Assert.Greater((plant.Position - centre).magnitude, radius, $"{id} stands inside the bite");
+            }
+            Assert.AreEqual(0, miner.Flora.Swallow(feet, radius, feet), "nothing is taken twice");
+            Assert.AreEqual(0, miner.PlantBiomass, "without a yield");
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator AVehicleFlattensTheUndergrowthButNotTheTrees()
         {

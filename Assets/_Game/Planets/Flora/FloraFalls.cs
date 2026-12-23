@@ -11,7 +11,9 @@ namespace PlanetHarvest.Planets.Flora
     /// </summary>
     internal sealed class FloraFalls : MonoBehaviour
     {
-        private const int Places = 8, LeavesAlive = 260;
+        /// <summary>Plants that can fall at the same time.</summary>
+        public const int Places = 8;
+        private const int LeavesAlive = 260;
         private const float ShakeSeconds = .28f, TipSeconds = 1.05f, RestSeconds = .35f, FadeSeconds = .5f, SmallSeconds = .32f;
         /// <summary>Where a fallen trunk comes to rest (degrees from upright).</summary>
         private const float LyingAngle = 84;
@@ -34,6 +36,8 @@ namespace PlanetHarvest.Planets.Flora
         private Material leafFinish;
         private Mesh leaf;
         private int running;
+        /// <summary>Places without a falling plant.</summary>
+        public int Free => Places - running;
 
         public void Prepare(VoxelPlanet planet, FloraCatalog source)
         {

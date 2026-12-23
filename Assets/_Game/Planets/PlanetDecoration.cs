@@ -11,9 +11,11 @@ namespace PlanetHarvest.Planets
 
     /// <summary>
     /// Scatters the Blender decoration set (rocks, crystals, landscape pieces, the plants of caves and lake beds) over the
-    /// planet, biome by biome; the vegetation of the surface is <see cref="Flora.FloraWorld"/>. Purely visual: no resources, and colliders only on walkable pieces (rock arch,
-    /// bridge). Every prop stands on one terrain cell and disappears when that cell is mined, and returns when a load
-    /// restores it. Placement is deterministic, so host and guest see the same planet.
+    /// planet, biome by biome; the vegetation of the surface is <see cref="Flora.FloraWorld"/>. No resources. Big rocks,
+    /// crystals and stems carry one coarse body that stops walkers but that tools and building previews look through;
+    /// only landmarks and the bridge have colliders everything meets. Every prop stands on one terrain cell and disappears
+    /// when that cell is mined, and returns when a load restores it. Placement is deterministic, so host and guest see the
+    /// same planet.
     /// </summary>
     public sealed class PlanetDecoration : MonoBehaviour
     {
@@ -23,19 +25,35 @@ namespace PlanetHarvest.Planets
             public readonly int Attempts;
             public readonly float MinScale, MaxScale;
             public readonly Biome Biome;
-            public readonly bool Shadows, Walkable;
+            public readonly bool Shadows;
             /// <summary>Metres the pivot sinks below the contact point (bigger for wide pieces on curved ground).</summary>
             public readonly float Sink;
+            /// <summary>Girth of the coarse body as a share of the mesh's half width (see <see cref="AddBody"/>); 0 = one walks through.</summary>
+            public readonly float Solid;
             /// <summary>Ore sign (#257): the prop glows in the colour of the ore that lies below it; None for scenery.</summary>
             public readonly MaterialId Ore;
 
             public Entry(PropModel model, int attempts, float min, float max, Biome biome, bool shadows = true,
-                float sink = .06f, bool walkable = false, MaterialId ore = MaterialId.None)
+                float sink = .06f, float solid = 0, MaterialId ore = MaterialId.None)
             {
                 Model = model; Attempts = attempts; MinScale = min; MaxScale = max; Biome = biome;
-                Shadows = shadows; Sink = sink; Walkable = walkable; Ore = ore;
+                Shadows = shadows; Sink = sink; Solid = solid; Ore = ore;
             }
         }
+
+        /// <summary>
+        /// Girth of the coarse bodies (rough on purpose): rocks and crystal groups nearly fill their mesh, of the tree-like
+        /// pieces only the stem stands in the way, never the crown overhead.
+        /// </summary>
+        private const float RockBody = .8f, CrystalStem = .35f, MushroomStem = .17f, JellyStem = .15f;
+        /// <summary>Share of the mesh height the coarse body covers.</summary>
+        private const float BodyHeight = .9f;
+
+        /// <summary>
+        /// Place of a prop that was taken out of the game. Every list entry steps the seed on, so the place stays in the list
+        /// with nothing to scatter; without it all props behind it would move.
+        /// </summary>
+        private static readonly Entry Retired = new Entry(PropModel.Rock, 0, 1, 1, Biome.Any);
 
         /// <summary>How many props of each kind are attempted; rejected spots (base, lake, steep, wrong biome) are skipped.</summary>
         private static readonly Entry[] Plan =
@@ -44,49 +62,52 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.Rock, 46, .7f, 1.5f, Biome.Any),
             new Entry(PropModel.RockCluster, 24, .7f, 1.3f, Biome.Any),
             new Entry(PropModel.RockPebbles, 40, .9f, 1.4f, Biome.Any, false),
-            new Entry(PropModel.Boulder, 8, .6f, 1f, Biome.Highland, true, .3f),
-            new Entry(PropModel.CrystalMagenta, 10, .6f, 1.1f, Biome.Highland),
-            new Entry(PropModel.CrystalCyan, 10, .6f, 1.1f, Biome.Highland),
-            new Entry(PropModel.RockLayered, 10, .6f, 1f, Biome.Highland, true, .45f),
-            new Entry(PropModel.RockPillar, 6, .7f, 1f, Biome.Highland, true, .4f),
-            new Entry(PropModel.CliffChunk, 3, .6f, .8f, Biome.Highland, true, .9f),
-            new Entry(PropModel.RockArch, 2, .7f, .8f, Biome.Highland, true, .5f, true),
-            new Entry(PropModel.GeyserVent, 3, .8f, 1f, Biome.Highland, false, .2f),
-            new Entry(PropModel.PondRim, 2, .8f, .9f, Biome.Meadow, false, .25f),
+            new Entry(PropModel.Boulder, 8, .6f, 1f, Biome.Highland, true, .3f, solid: RockBody),
+            new Entry(PropModel.CrystalMagenta, 10, .6f, 1.1f, Biome.Highland, solid: RockBody),
+            new Entry(PropModel.CrystalCyan, 10, .6f, 1.1f, Biome.Highland, solid: RockBody),
+            Retired,
+            Retired,
+            Retired,
+            Retired,
+            Retired,
+            Retired,
             new Entry(PropModel.PathStones, 4, 1f, 1f, Biome.Shore, false, .02f),
             new Entry(PropModel.ParkingMeter, 1, 1f, 1f, Biome.Highland),
-            new Entry(PropModel.Boulder, 60, .7f, 1.2f, Biome.Rocks, true, .3f),
-            new Entry(PropModel.RockLayered, 50, .7f, 1.1f, Biome.Rocks, true, .45f),
-            new Entry(PropModel.RockPillar, 40, .8f, 1.2f, Biome.Rocks, true, .4f),
+            new Entry(PropModel.Boulder, 60, .7f, 1.2f, Biome.Rocks, true, .3f, solid: RockBody),
+            new Entry(PropModel.Boulder, 50, .7f, 1.2f, Biome.Rocks, true, .3f, solid: RockBody),
+            new Entry(PropModel.Boulder, 40, .8f, 1.3f, Biome.Rocks, true, .3f, solid: RockBody),
             new Entry(PropModel.RockCluster, 100, .8f, 1.4f, Biome.Rocks),
             new Entry(PropModel.RockPebbles, 120, .9f, 1.4f, Biome.Rocks, false),
-            new Entry(PropModel.CliffChunk, 15, .7f, .9f, Biome.Rocks, true, .9f),
+            Retired,
             // Alien biomes of generator 6 (models_alien.py): crystals and bones.
-            new Entry(PropModel.AlienCrystalSpire, 70, .8f, 1.4f, Biome.CrystalSteppe, true, .2f),
-            new Entry(PropModel.CrystalMagenta, 90, .8f, 1.5f, Biome.CrystalSteppe),
-            new Entry(PropModel.CrystalCyan, 90, .8f, 1.5f, Biome.CrystalSteppe),
-            new Entry(PropModel.CrystalGeode, 18, .7f, 1f, Biome.CrystalSteppe, true, .2f),
+            new Entry(PropModel.AlienCrystalSpire, 70, .8f, 1.4f, Biome.CrystalSteppe, true, .2f, solid: RockBody),
+            new Entry(PropModel.CrystalMagenta, 90, .8f, 1.5f, Biome.CrystalSteppe, solid: RockBody),
+            new Entry(PropModel.CrystalCyan, 90, .8f, 1.5f, Biome.CrystalSteppe, solid: RockBody),
+            Retired,
             new Entry(PropModel.AlienRibArch, 6, .9f, 1.2f, Biome.CrystalSteppe, true, .4f),
             new Entry(PropModel.AlienEyeStalk, 20, .9f, 1.2f, Biome.TentacleJungle),
             new Entry(PropModel.AlienEyeStalk, 12, .9f, 1.2f, Biome.SporeFields),
             new Entry(PropModel.AlienRibArch, 5, .9f, 1.2f, Biome.SporeFields, true, .4f),
             // Violet boulders between the trees, like the references.
-            new Entry(PropModel.Boulder, 24, .5f, .9f, Biome.SporeFields, true, .3f),
-            new Entry(PropModel.Boulder, 40, .5f, 1f, Biome.DeepForest, true, .3f),
+            new Entry(PropModel.Boulder, 24, .5f, .9f, Biome.SporeFields, true, .3f, solid: RockBody),
+            new Entry(PropModel.Boulder, 40, .5f, 1f, Biome.DeepForest, true, .3f, solid: RockBody),
             new Entry(PropModel.RockCluster, 30, .7f, 1.2f, Biome.DeepForest),
         };
         /// <summary>Planet radius the attempt counts were authored for; larger planets scale them by area.</summary>
         private const float AuthoredRadius = 48;
-        /// <summary>Decoration sectors farther than this from the camera are switched off (render streaming).</summary>
+        /// <summary>
+        /// Decoration sectors farther than this from the camera are switched off (render streaming). The least value: from
+        /// high up the limit follows the horizon (<see cref="Flora.FloraSight.Props"/>).
+        /// </summary>
         public const float SectorDistance = 95, SectorSize = 28;
 
         /// <summary>Crystal cave interior (rays from the cave centre to its walls).</summary>
         private static readonly Entry[] CavePlan =
         {
-            new Entry(PropModel.TreeCrystal, 4, .6f, .8f, Biome.Cave),
-            new Entry(PropModel.CrystalGeode, 3, .6f, .8f, Biome.Cave, true, .2f),
-            new Entry(PropModel.CrystalCyan, 6, .6f, 1f, Biome.Cave),
-            new Entry(PropModel.CrystalMagenta, 6, .6f, 1f, Biome.Cave),
+            new Entry(PropModel.TreeCrystal, 4, .6f, .8f, Biome.Cave, solid: CrystalStem),
+            Retired,
+            new Entry(PropModel.CrystalCyan, 6, .6f, 1f, Biome.Cave, solid: RockBody),
+            new Entry(PropModel.CrystalMagenta, 6, .6f, 1f, Biome.Cave, solid: RockBody),
             new Entry(PropModel.MossClump, 10, .8f, 1.2f, Biome.Cave, false),
         };
 
@@ -98,21 +119,21 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.MushroomCluster, 4, .7f, 1.1f, Biome.Cave),
             new Entry(PropModel.RockCluster, 3, .7f, 1.1f, Biome.Cave),
             new Entry(PropModel.AlienGlowPod, 4, .7f, 1.1f, Biome.Cave),
-            new Entry(PropModel.CrystalCyan, 2, .6f, .9f, Biome.Cave),
+            new Entry(PropModel.CrystalCyan, 2, .6f, .9f, Biome.Cave, solid: RockBody),
         };
 
         private static readonly Entry[] DomePlan =
         {
-            new Entry(PropModel.AlienCrystalSpire, 5, 1f, 1.8f, Biome.Cave, true, .2f),
-            new Entry(PropModel.CrystalMagenta, 8, .8f, 1.6f, Biome.Cave),
-            new Entry(PropModel.CrystalCyan, 8, .8f, 1.6f, Biome.Cave),
-            new Entry(PropModel.CrystalGeode, 3, .8f, 1.2f, Biome.Cave, true, .2f),
+            new Entry(PropModel.AlienCrystalSpire, 5, 1f, 1.8f, Biome.Cave, true, .2f, solid: RockBody),
+            new Entry(PropModel.CrystalMagenta, 8, .8f, 1.6f, Biome.Cave, solid: RockBody),
+            new Entry(PropModel.CrystalCyan, 8, .8f, 1.6f, Biome.Cave, solid: RockBody),
+            Retired,
             new Entry(PropModel.AlienGlowPod, 10, .9f, 1.5f, Biome.Cave),
-            new Entry(PropModel.TreeGiantMushroom, 2, .8f, 1.1f, Biome.Cave, true, .3f),
+            new Entry(PropModel.TreeGiantMushroom, 2, .8f, 1.1f, Biome.Cave, true, .3f, solid: MushroomStem),
             new Entry(PropModel.MushroomOrange, 6, 1f, 1.8f, Biome.Cave),
-            new Entry(PropModel.RockPillar, 3, .9f, 1.3f, Biome.Cave, true, .4f),
+            Retired,
             new Entry(PropModel.MossClump, 12, .9f, 1.4f, Biome.Cave, false),
-            new Entry(PropModel.AlienJellyTree, 2, .8f, 1.1f, Biome.Cave, true, .15f),
+            new Entry(PropModel.AlienJellyTree, 2, .8f, 1.1f, Biome.Cave, true, .15f, solid: JellyStem),
         };
 
         private static readonly Entry[] RuinPlan =
@@ -120,15 +141,15 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.AlienRibArch, 2, .8f, 1f, Biome.Cave, true, .4f),
             new Entry(PropModel.AlienEyeStalk, 3, .8f, 1.1f, Biome.Cave),
             new Entry(PropModel.AlienGlowPod, 4, .7f, 1f, Biome.Cave),
-            new Entry(PropModel.CrystalGeode, 1, .7f, .9f, Biome.Cave, true, .2f),
+            Retired,
             new Entry(PropModel.RockPebbles, 4, .9f, 1.3f, Biome.Cave, false),
         };
 
         private static readonly Entry[] HeartViewPlan =
         {
-            new Entry(PropModel.CrystalMagenta, 6, .7f, 1.2f, Biome.Cave),
-            new Entry(PropModel.AlienCrystalSpire, 2, .7f, 1f, Biome.Cave, true, .2f),
-            new Entry(PropModel.CrystalGeode, 2, .6f, .9f, Biome.Cave, true, .2f),
+            new Entry(PropModel.CrystalMagenta, 6, .7f, 1.2f, Biome.Cave, solid: RockBody),
+            new Entry(PropModel.AlienCrystalSpire, 2, .7f, 1f, Biome.Cave, true, .2f, solid: RockBody),
+            Retired,
             new Entry(PropModel.AlienGlowPod, 3, .7f, 1f, Biome.Cave),
         };
 
@@ -145,8 +166,6 @@ namespace PlanetHarvest.Planets
         /// <summary>Active decoration sectors (diagnostics).</summary>
         public int ActiveSectors { get; private set; }
         public int SectorCount => sectorList.Count;
-        private readonly List<Transform> floating = new List<Transform>();
-        private readonly List<Vector3> floatingRest = new List<Vector3>();
         private VoxelPlanet planet;
         private Material finish;
         private Material[] lit;
@@ -237,8 +256,6 @@ namespace PlanetHarvest.Planets
             ScatterOreSigns(moon, models, reserved, area);
             ScatterCave(moon, models);
             ScatterUnderground(moon, models);
-            PlaceCaveEntrances(moon, models, reserved);
-            PlaceFloatingIslands(moon, models);
             moon.CellMined += Hide;
             moon.CellRestored += Show;
         }
@@ -369,45 +386,6 @@ namespace PlanetHarvest.Planets
             }
         }
 
-        /// <summary>A cave-entrance arch where each generated gallery opens to the surface (landmark for explorers).</summary>
-        private void PlaceCaveEntrances(VoxelPlanet moon, ModelLibrary models, System.Func<Vector3, bool> reserved)
-        {
-            var mesh = models.PropMesh(PropModel.CaveEntrance);
-            if (!mesh) return;
-            var field = moon.Earth;
-            var entry = new Entry(PropModel.CaveEntrance, 1, 1f, 1f, Biome.Any, true, .3f);
-            for (int i = 0; i < field.GalleryEntrances.Count; i++)
-            {
-                // A few metres beside the mouth so the arch frames the opening without blocking it.
-                Vector3 mouth = field.GalleryEntrances[i];
-                Vector3 side = Vector3.Cross(mouth, Vector3.up).sqrMagnitude > .01f ? Vector3.Cross(mouth, Vector3.up).normalized : Vector3.right;
-                Vector3 normal = (mouth * field.Radius + side * 5).normalized;
-                if (reserved(normal * field.SurfaceRadius(normal))) continue;
-                if (!Ground(moon, normal, out var point, out _, out var cell)) continue;
-                Place(entry, mesh, cell, point, transform.TransformDirection(normal), i, 7331);
-            }
-        }
-
-        /// <summary>Floating islands hang in the sky above the meadow (intended), bound to no cell.</summary>
-        private void PlaceFloatingIslands(VoxelPlanet moon, ModelLibrary models)
-        {
-            var prefab = models.Prop(PropModel.FloatingIsland);
-            if (!prefab) return;
-            var field = moon.Earth;
-            Vector3[] spots = { new Vector3(.8f, .35f, -.5f), new Vector3(-.7f, .1f, -.7f), new Vector3(.1f, -.6f, .8f) };
-            for (int i = 0; i < spots.Length; i++)
-            {
-                Vector3 normal = spots[i].normalized;
-                var island = ModelLibrary.Spawn(prefab, transform, finish);
-                island.localPosition = normal * (field.SurfaceRadius(normal) + 14 + i * 3);
-                island.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0, i * 77, 0);
-                island.localScale = Vector3.one * (1.1f - i * .1f);
-                floating.Add(island);
-                floatingRest.Add(island.localPosition);
-                Count++;
-            }
-        }
-
         private Transform Place(in Entry entry, Mesh mesh, Vector3Int cell, Vector3 point, Vector3 up, int i, int seedOffset)
         {
             if (lazy)
@@ -439,11 +417,11 @@ namespace PlanetHarvest.Planets
             prop.transform.SetPositionAndRotation(point - up * entry.Sink * scale,
                 Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, Hash(i, seedOffset, 3) * 360, 0));
             prop.transform.localScale = Vector3.one * scale;
-            if (entry.Walkable)
+            if (entry.Solid > 0)
             {
-                var walk = new GameObject("Begehbar");
-                walk.transform.SetParent(prop.transform, false);
-                walk.AddComponent<MeshCollider>().sharedMesh = mesh;
+                var shape = mesh.bounds;
+                float girth = (Mathf.Abs(shape.center.x) + shape.extents.x * entry.Solid) * scale;
+                if (!OnPath(transform.InverseTransformPoint(point), girth)) AddBody(prop.transform, shape, entry.Solid);
             }
             if (!byCell.TryGetValue(cell, out var list)) byCell.Add(cell, list = new List<GameObject>(2));
             list.Add(prop);
@@ -457,6 +435,46 @@ namespace PlanetHarvest.Planets
             if (!lazy) Count++;
             else if (planet && !planet.Data.IsSolid(cell)) prop.SetActive(false);
             return prop.transform;
+        }
+
+        /// <summary>
+        /// The old trail round the planet and the named places stay open like they do for plants
+        /// (<see cref="Flora.FloraField.TrailHalf"/>): a prop this wide has no body there.
+        /// </summary>
+        private bool OnPath(Vector3 local, float girth)
+        {
+            var world = planet ? planet.Earth.Baked : null;
+            if (world == null) return false;
+            float spot = Flora.FloraField.SpotClearing + girth;
+            for (int i = 0; i < world.Sites.Count; i++)
+                if ((world.Sites[i].Position - local).sqrMagnitude < spot * spot) return true;
+            float trail = (Flora.FloraField.TrailHalf + girth) / planet.Earth.Radius;
+            Vector3 up = local.normalized;
+            var route = world.Route;
+            for (int i = 0; route != null && i < route.Count; i++)
+            {
+                Vector3 from = route[i].normalized, way = route[(i + 1) % route.Count].normalized - from;
+                float share = Mathf.Clamp01(Vector3.Dot(up - from, way) / Mathf.Max(1e-12f, way.sqrMagnitude));
+                if ((from + way * share - up).sqrMagnitude < trail * trail) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// One upright capsule as the rough body of a prop, on a child that comes and goes with it. Ignore Raycast like the
+        /// trunks of the forest: it stops bodies, while aiming, drilling, build previews and <see cref="Covered"/> look
+        /// through it. Stems stand on the pivot, everything else round the middle of its mesh.
+        /// </summary>
+        private static void AddBody(Transform prop, in Bounds shape, float girth)
+        {
+            var body = new GameObject("Körper") { layer = Planets.Placement.PhysicsLayers.IgnoreRaycast };
+            body.transform.SetParent(prop, false);
+            var capsule = body.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.radius = (shape.extents.x + shape.extents.z) * .5f * girth;
+            capsule.height = Mathf.Max(shape.size.y * BodyHeight, capsule.radius * 2);
+            bool stem = girth < .5f;
+            capsule.center = new Vector3(stem ? 0 : shape.center.x, shape.center.y, stem ? 0 : shape.center.z);
         }
 
         /// <summary>
@@ -493,7 +511,7 @@ namespace PlanetHarvest.Planets
                     || hit.collider.GetComponentInParent<VoxelPlanet>() != planet) return null;
                 rotation = Quaternion.AngleAxis(yaw, up) * Quaternion.FromToRotation(Vector3.up, up);
             }
-            var entry = new Entry(model, 1, scale, scale, Biome.Any, true, sink, false);
+            var entry = new Entry(model, 1, scale, scale, Biome.Any, true, sink);
             var placed = Spawn(entry, mesh, planet.CellAt(hit), hit.point, up, 0, 0);
             if (lazy) Count++;
             placed.rotation = rotation;
@@ -508,7 +526,7 @@ namespace PlanetHarvest.Planets
             return placed;
         }
 
-        /// <summary>Walkable piece with an exact mesh collider (bridge, arch).</summary>
+        /// <summary>Walkable piece with an exact mesh collider (bridge).</summary>
         public Transform PlaceWalkable(ModelLibrary models, PropModel model, Vector3 direction, float yaw, float sink)
         {
             // Walkable pieces bridge water or gaps on purpose: they use the plain ground ray, not the building rules.
@@ -533,13 +551,30 @@ namespace PlanetHarvest.Planets
 
         public IEnumerable<Vector3Int> Cells => byCell.Keys;
 
-        /// <summary>Number of placed props of one kind (used by tests).</summary>
+        /// <summary>Number of props of one kind, built or still planned (used by tests).</summary>
         public int CountOf(PropModel model)
         {
             string label = model.ToString();
             int count = 0;
             foreach (var list in byCell.Values) foreach (var prop in list) if (prop.name == label) count++;
+            foreach (var plan in planned.Values) foreach (var p in plan) if (p.entry.Model == model) count++;
+            foreach (var site in sites)
+                for (int i = site.Next; i < site.Plan.Count; i++) if (site.Plan[i].entry.Model == model) count++;
             return count;
+        }
+
+        /// <summary>World position of the first prop of one kind that waits in a sector nobody has seen yet (used by tests).</summary>
+        public bool TryFindPlanned(PropModel model, out Vector3 world)
+        {
+            foreach (var plan in planned.Values)
+                foreach (var p in plan)
+                {
+                    if (p.entry.Model != model) continue;
+                    world = transform.TransformPoint(p.point);
+                    return true;
+                }
+            world = default;
+            return false;
         }
 
         private void Hide(Vector3Int cell)
@@ -599,7 +634,7 @@ namespace PlanetHarvest.Planets
 
         /// <summary>
         /// A building's collider overlaps a prop or stands on its foot (hall floor, box, quay): like the grass, everything but the terrain
-        /// chunks, moving bodies and the decoration's own walkable props counts.
+        /// chunks, moving bodies and the decoration's own colliders counts.
         /// </summary>
         private bool Covered(GameObject prop)
         {
@@ -648,7 +683,7 @@ namespace PlanetHarvest.Planets
         }
 
         /// <summary>
-        /// Render streaming of the decoration: sectors beyond <see cref="SectorDistance"/> of the camera are switched
+        /// Render streaming of the decoration: sectors beyond the horizon of the camera are switched
         /// off a few times per second (a full scan of a few hundred sectors, no allocation).
         /// </summary>
         private void UpdateSectors()
@@ -658,7 +693,8 @@ namespace PlanetHarvest.Planets
             var view = Camera.main;
             if (!view) return;
             Vector3 eye = view.transform.position;
-            float near = SectorDistance * SectorDistance, far = (SectorDistance + 10) * (SectorDistance + 10);
+            float limit = SightLimit(eye);
+            float near = limit * limit, far = (limit + 10) * (limit + 10);
             int active = 0;
             foreach (var sector in sectorList)
             {
@@ -678,6 +714,16 @@ namespace PlanetHarvest.Planets
             }
             started = true;
             ActiveSectors = active;
+        }
+
+        /// <summary>Drawing distance of the sectors for a camera position: far enough that rocks come up over the horizon.</summary>
+        private float SightLimit(Vector3 eye)
+        {
+            var field = planet ? planet.Earth : null;
+            if (field == null) return SectorDistance;
+            Vector3 local = transform.InverseTransformPoint(eye);
+            float height = Flora.FloraSight.EyeHeight(local.magnitude, field.SurfaceRadius(local.normalized), field.Radius);
+            return Mathf.Max(SectorDistance, Flora.FloraSight.Props(field.Radius, height));
         }
 
         /// <summary>A sector whose planned props are being built.</summary>
@@ -739,9 +785,6 @@ namespace PlanetHarvest.Planets
             if (pendingCover.Count > 0) ApplyCover();
             UpdateSectors();
             if (sites.Count > 0) BuildSites(BuildBudgetMs);
-            // Floating islands bob gently; three transforms, no allocation.
-            for (int i = 0; i < floating.Count; i++)
-                floating[i].localPosition = floatingRest[i] + floatingRest[i].normalized * (Mathf.Sin(Time.time * .4f + i * 2.1f) * .6f);
         }
 
         private void OnDestroy()
@@ -807,7 +850,7 @@ namespace PlanetHarvest.Planets
                 if (ore == MaterialId.None) continue;
                 if (!Ground(moon, normal, out var point, out var groundNormal, out var cell)
                     || Vector3.Dot(groundNormal, transform.TransformDirection(normal)) < .78f) continue;
-                var entry = new Entry(PropModel.RockCluster, 1, .55f, .8f, Biome.Any, false, .1f, false, ore);
+                var entry = new Entry(PropModel.RockCluster, 1, .55f, .8f, Biome.Any, false, .1f, 0, ore);
                 Place(entry, mesh, cell, point, groundNormal, i, OreSignSalt);
                 oreSigns.Add((transform.InverseTransformPoint(point), ore, depth));
             }

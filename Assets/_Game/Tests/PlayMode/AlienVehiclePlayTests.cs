@@ -157,6 +157,77 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// The ground must not flicker while the maw eats: as long as a bite waits, none of its chunks shows a new mesh, and
+        /// then all of them do in the same frame. Developer flush: nothing waits afterwards.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Avh06_ABiteOfTheLeviathanAppearsInOnePiece()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.Leviathan));
+            yield return null;
+            var body = miner.Vehicles.Body(VehicleKind.Leviathan);
+            miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
+            var driver = miner.Vehicles.Driver(VehicleKind.Leviathan);
+            var planet = miner.Planet;
+            game.Hold(Key.C);
+            yield return new WaitForSeconds(2.5f);
+            game.Release();
+            yield return null;
+            int removedBefore = planet.Data.RemovedCount;
+            // The mesh every waiting chunk shows (null: none yet), as of the frame before.
+            var waiting = new System.Collections.Generic.Dictionary<Vector3Int, Mesh>();
+            var shown = new System.Collections.Generic.Dictionary<Vector3Int, Mesh>();
+            int cuts = planet.CutsShown, timeouts = planet.CutTimeouts, whole = 0, most = 0, late = 0;
+            game.Hold(Key.F, Key.W);
+            for (float end = Time.time + 5; Time.time < end;)
+            {
+                yield return null;
+                shown.Clear();
+                planet.ForEachChunkMesh((key, mesh) => { if (waiting.ContainsKey(key) || planet.WaitsForCut(key)) shown[key] = mesh; });
+                bool swapped = planet.CutsShown != cuts, timedOut = planet.CutTimeouts != timeouts;
+                int changed = 0, same = 0;
+                foreach (var pair in waiting)
+                {
+                    shown.TryGetValue(pair.Key, out var mesh);
+                    if (!pair.Value || !mesh) continue;
+                    if (ReferenceEquals(pair.Value, mesh)) same++;
+                    else changed++;
+                }
+                if (!swapped) Assert.AreEqual(0, changed, "no chunk of a waiting bite changes its picture");
+                else if (timedOut) late++;
+                else
+                {
+                    Assert.AreEqual(0, same, "all chunks of the bite change in the same frame");
+                    if (changed > 0) whole++;
+                    most = Mathf.Max(most, changed);
+                }
+                cuts = planet.CutsShown;
+                timeouts = planet.CutTimeouts;
+                waiting.Clear();
+                foreach (var pair in shown) if (planet.WaitsForCut(pair.Key)) waiting[pair.Key] = pair.Value;
+            }
+            Debug.Log($"[QA] leviathan picture: {whole} bites in one piece (up to {most} chunks at once), {late} out of time");
+            Assert.Greater(whole, 2, "it bites on, each bite in one piece");
+            Assert.Greater(most, 3, "a bite touches several chunks");
+
+            for (float limit = Time.realtimeSinceStartup + 5; !planet.CutsPending && Time.realtimeSinceStartup < limit;) yield return null;
+            Assert.IsTrue(planet.CutsPending, "the next bite waits");
+            planet.FlushAllNow();
+            Assert.IsFalse(planet.CutsPending, "nothing waits after FlushAllNow");
+            Assert.AreEqual(0, planet.PendingRebuilds);
+            game.Release();
+            miner.Excavations.CompleteAll();
+            yield return null;
+            Assert.AreEqual((planet.Data.RemovedCount - removedBefore) * GameDriver.Unit, driver.SwallowedTotal, "every cell still goes to orbit once");
+        }
+
+        /// <summary>
         /// QA-008 and B-03 in the game: the editor hosts, a raw guest client joins over TCP before and after the leviathan
         /// swallowed tens of thousands of cells. Measures the join snapshot and the stream while it digs; the second join
         /// must complete.

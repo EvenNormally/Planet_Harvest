@@ -9,14 +9,18 @@ namespace PlanetHarvest.Planets.Flora
     /// Draws the vegetation round the camera with <see cref="Graphics.RenderMeshInstanced"/>: sectors stream in within a time
     /// budget, the sectors in the picture are sorted into three levels of detail and copied into one array per mesh. The
     /// arrays stay as they are until the eye, the view or a sector changes (<see cref="FloraHold"/>). Whole sectors are
-    /// copied as blocks, only those on a limit are split plant by plant. Shadows come from the
-    /// simpler meshes and only close by. Beyond <see cref="TreeFar"/> the ground colour carries the forest. No allocation
-    /// per frame once the arrays have grown.
+    /// copied as blocks, only those on a limit are split plant by plant. The outer limits follow the height of the eye
+    /// (<see cref="FloraSight"/>); before them the plants thin out, each at a limit of its own, and those beyond it are left
+    /// out of the arrays. Shadows come from the simpler meshes and only close by. Beyond <see cref="TreeLimit"/> the ground
+    /// colour carries the forest. No allocation per frame once the arrays have grown.
     /// </summary>
     [DefaultExecutionOrder(200)]
     public sealed class FloraRenderer : MonoBehaviour
     {
-        /// <summary>Limits of the three levels in metres: trees and undergrowth.</summary>
+        /// <summary>
+        /// Limits of the three levels in metres: trees and undergrowth. The far ones are the smallest; the limits in force are
+        /// <see cref="TreeLimit"/> and <see cref="UnderLimit"/>.
+        /// </summary>
         public const float TreeNear = 35, TreeMiddle = 80, TreeFar = 160, UnderNear = 12, UnderMiddle = 25, UnderFar = 45;
         /// <summary>Trees cast shadows this far, close ones from their middle mesh, the rest from the far mesh.</summary>
         public const float ShadowFar = 42, ShadowNear = 16;
@@ -26,6 +30,8 @@ namespace PlanetHarvest.Planets.Flora
         public const double ArrivalBudgetMs = 4;
         private const int ArrivalSectors = 40;
         private const float StreamMargin = 26, ScanInterval = .25f, ScanStep = 4;
+        /// <summary>Metres over which a tree or a bush grows out of the ground before its own limit.</summary>
+        private const float TreeBand = 14, UnderBand = 6;
         /// <summary>Undergrowth of the middle level shares this many shapes (fewer draw calls, invisible in the thicket).</summary>
         private const int UnderMiddleShapes = 3;
         /// <summary>Meshes per species: 3 levels and 2 shadow levels with up to six shapes.</summary>
@@ -70,6 +76,11 @@ namespace PlanetHarvest.Planets.Flora
         private Vector3 sortedEye;
         private Quaternion sortedTurn;
         private Matrix4x4 sortedLens;
+        private float sortedTrees, sortedUnder;
+        private FloraLimit trees = new FloraLimit(TreeFar), under = new FloraLimit(UnderFar);
+        /// <summary>The limits were set from an eye once; what the shaders were told last.</summary>
+        private bool limited;
+        private float toldTrees = -1, toldUnder = -1;
         private readonly int[] shapes = new int[FloraField.SpeciesCount * 3];
         private readonly float[] farScale = new float[FloraField.SpeciesCount * FloraField.Variants];
         private readonly List<int> pending = new List<int>(256);
@@ -79,7 +90,8 @@ namespace PlanetHarvest.Planets.Flora
         private MaterialPropertyBlock treeBlock, underBlock;
         private Vector3 scannedAt = Vector3.one * float.MaxValue;
         private float nextScan;
-        private static readonly int FadeId = Shader.PropertyToID("_Fade"), FlexId = Shader.PropertyToID("_Flex");
+        private static readonly int FadeId = Shader.PropertyToID("_Fade"), FlexId = Shader.PropertyToID("_Flex"),
+            FarId = Shader.PropertyToID("_PH_FloraFar");
         private static readonly Unity.Profiling.ProfilerMarker StreamMarker = new Unity.Profiling.ProfilerMarker("PH.Flora.Stream");
         private static readonly Unity.Profiling.ProfilerMarker DrawMarker = new Unity.Profiling.ProfilerMarker("PH.Flora.Draw");
 
@@ -88,6 +100,9 @@ namespace PlanetHarvest.Planets.Flora
         public int DrawnShadows { get; private set; }
         public int DrawCalls { get; private set; }
         public int PendingSectors => pending.Count;
+        /// <summary>Drawing limits in force (metres): no tree and no undergrowth is drawn farther away.</summary>
+        public float TreeLimit => trees.Sorted;
+        public float UnderLimit => under.Sorted;
         /// <summary>Main-thread milliseconds of the last frame (streaming and drawing).</summary>
         public double LastFrameMs { get; private set; }
 
@@ -96,7 +111,10 @@ namespace PlanetHarvest.Planets.Flora
         private static bool CanDraw => canDraw >= 0 ? canDraw == 1 : (canDraw = SystemInfo.supportsInstancing &&
             SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null ? 1 : 0) == 1;
 
-        /// <summary>Fade distances and flexibility of trees or undergrowth (also used by falling plants).</summary>
+        /// <summary>
+        /// Fade distances and flexibility of trees or undergrowth for a single plant (falling ones): the smallest limit and no
+        /// thinning, so a plant close by is always whole. The forest itself gets <see cref="FloraSight.Fade"/>.
+        /// </summary>
         public static MaterialPropertyBlock Properties(bool tree)
         {
             var block = new MaterialPropertyBlock();
@@ -139,6 +157,11 @@ namespace PlanetHarvest.Planets.Flora
             using (StreamMarker.Auto())
             {
                 Scan(eye, false);
+                // Real time: the limits also settle while a menu stops the game. A hitch must not become a jump.
+                float seconds = Mathf.Min(Time.unscaledDeltaTime, .1f);
+                trees.Glide(seconds);
+                under.Glide(seconds);
+                TellLimits();
                 double budget = pending.Count > ArrivalSectors ? ArrivalBudgetMs : BudgetMs;
                 while (pending.Count > 0)
                 {
@@ -151,6 +174,40 @@ namespace PlanetHarvest.Planets.Flora
         }
 
         private bool Ready => world && planet && material && world.Map != null;
+
+        // Without the forest the ground falls back to its fixed canopy distances.
+        private void OnDisable()
+        {
+            if (toldTrees < 0) return;
+            toldTrees = toldUnder = -1;
+            Shader.SetGlobalVector(FarId, Vector4.zero);
+        }
+
+        /// <summary>Limits for the height of an eye (planet-local, <paramref name="height"/> = its distance from the centre).</summary>
+        private void SetLimits(Vector3 local, float height, bool now)
+        {
+            var ground = world.Map.Ground;
+            float above = height < 1 ? 0 : FloraSight.EyeHeight(height, ground.SurfaceRadius(local / height), ground.Radius);
+            now |= !limited;
+            limited = true;
+            trees.Want(FloraSight.Trees(ground.Radius, above), now);
+            under.Want(FloraSight.Undergrowth(ground.Radius, above), now);
+            TellLimits();
+        }
+
+        /// <summary>
+        /// Hands changed limits to the plants and to the terrain (global _PH_FloraFar: x = limit of the trees, y = of the
+        /// undergrowth, z = distance from which the trees thin out; the canopy colour of EarthTerrain.shader takes over there).
+        /// </summary>
+        private void TellLimits()
+        {
+            if (trees.Shown == toldTrees && under.Shown == toldUnder) return;
+            toldTrees = trees.Shown;
+            toldUnder = under.Shown;
+            treeBlock.SetVector(FadeId, FloraSight.Fade(toldTrees, TreeBand));
+            underBlock.SetVector(FadeId, FloraSight.Fade(toldUnder, UnderBand));
+            Shader.SetGlobalVector(FarId, new Vector4(toldTrees, toldUnder, toldTrees * FloraSight.ThinFrom, 0));
+        }
 
         /// <summary>Loads everything in range and draws it for one position right now (shots with their own camera).</summary>
         public void DrawFor(Vector3 eye)
@@ -179,8 +236,9 @@ namespace PlanetHarvest.Planets.Flora
             var map = world.Map;
             Vector3 local = transform.InverseTransformPoint(eye);
             float height = local.magnitude, radius = map.Ground.Radius;
+            SetLimits(local, height, now);
             // Direction test over all sectors (about two thousand): chord on the mean sphere against the range.
-            float reach = TreeFar + StreamMargin;
+            float reach = trees.Sorted + StreamMargin;
             if (height < 1 || height > map.Ground.Extent + reach) return;
             Vector3 up = local / height;
             float limit = reach / radius;
@@ -221,7 +279,8 @@ namespace PlanetHarvest.Planets.Flora
         private void Draw(Vector3 eye, Camera camera)
         {
             // A drawing without a camera (shots) takes everything round the eye and leaves nothing for the next frame.
-            bool here = sorted && camera && FloraHold.EyeHolds(sortedEye, eye) && SectorsUnchanged();
+            bool here = sorted && camera && FloraHold.EyeHolds(sortedEye, eye) && sortedTrees == trees.Sorted &&
+                sortedUnder == under.Sorted && SectorsUnchanged();
             if (!here || !FloraHold.TurnHolds(sortedTurn, camera.transform.rotation) || camera.projectionMatrix != sortedLens)
                 Gather(here ? sortedEye : eye, camera, !here);
             sorted = camera;
@@ -251,6 +310,8 @@ namespace PlanetHarvest.Planets.Flora
             sortedFrom.AddRange(near);
             drawn.Clear();
             sortedEye = eye;
+            sortedTrees = trees.Sorted;
+            sortedUnder = under.Sorted;
             if (camera)
             {
                 sortedTurn = camera.transform.rotation;
@@ -263,7 +324,7 @@ namespace PlanetHarvest.Planets.Flora
                 if (sector.Plants.Count == 0) continue;
                 Vector3 to = sector.Centre - eye;
                 float distance = to.magnitude, least = Mathf.Max(0, distance - sector.FootReach), most = distance + sector.FootReach;
-                if (least > TreeFar) continue;
+                if (least > trees.Sorted) continue;
                 bool shaded = least < ShadowFar, seen = !camera || Sees(sector.Centre, sector.Reach + FloraHold.EdgeSlack(distance + sector.Reach));
                 if (!seen && !shaded) continue;
                 if (sector.Recheck) sector.Refresh(planet, world.State);
@@ -273,7 +334,7 @@ namespace PlanetHarvest.Planets.Flora
                 {
                     var run = sector.Runs[r];
                     bool tree = r < sector.TreeRuns;
-                    if (!tree && (least > UnderFar || !seen)) break;
+                    if (!tree && (least > under.Sorted || !seen)) break;
                     if (seen) Sort(sector, run, tree, eye, least, most);
                     if (tree && shaded && shadows) Shade(sector, run, eye);
                 }
@@ -293,16 +354,23 @@ namespace PlanetHarvest.Planets.Flora
             return true;
         }
 
-        private static int LevelAt(bool tree, float distance) => tree
-            ? distance < TreeNear ? 0 : distance < TreeMiddle ? 1 : distance < TreeFar ? 2 : 3
-            : distance < UnderNear ? 0 : distance < UnderMiddle ? 1 : distance < UnderFar ? 2 : 3;
+        private int LevelAt(bool tree, float distance) => tree
+            ? distance < TreeNear ? 0 : distance < TreeMiddle ? 1 : distance < trees.Sorted ? 2 : 3
+            : distance < UnderNear ? 0 : distance < UnderMiddle ? 1 : distance < under.Sorted ? 2 : 3;
 
         private void Sort(FloraSector sector, in FloraSector.Run run, bool tree, Vector3 eye, float least, float most)
         {
             int level = LevelAt(tree, least);
+            if (level > 2) return;
+            // Thinning starts beyond the middle level, so it only ever concerns the far meshes.
+            float limit = tree ? trees.Sorted : under.Sorted, thin = limit * FloraSight.ThinFrom;
+            if (level == 2 && most > thin)
+            {
+                Thin(sector, run, eye, limit);
+                return;
+            }
             if (level == LevelAt(tree, most))
             {
-                if (level > 2) return;
                 var whole = Target(run.Species, run.Variant, level);
                 if (whole == null) return;
                 Grow(whole, run.Count);
@@ -313,17 +381,52 @@ namespace PlanetHarvest.Planets.Flora
                 return;
             }
             Batch a = null, b = null, c = null;
-            float first = tree ? TreeNear : UnderNear, second = tree ? TreeMiddle : UnderMiddle, third = tree ? TreeFar : UnderFar;
-            first *= first; second *= second; third *= third;
+            float first = tree ? TreeNear : UnderNear, second = tree ? TreeMiddle : UnderMiddle;
+            first *= first; second *= second; thin *= thin;
             var poses = sector.Near;
             for (int i = run.Start; i < run.Start + run.Count; i++)
             {
                 float x = poses[i].m03 - eye.x, y = poses[i].m13 - eye.y, z = poses[i].m23 - eye.z, square = x * x + y * y + z * z;
-                if (square >= third) continue;
+                if (square >= thin && Gone(sector.Far[i], square, limit)) continue;
                 if (square < first) Add(a ??= Target(run.Species, run.Variant, 0), poses, i);
                 else if (square < second) Add(b ??= Target(run.Species, run.Variant, 1), poses, i);
                 else Add(c ??= Target(run.Species, run.Variant, 2), sector.Far, i);
             }
+        }
+
+        /// <summary>
+        /// A run whose plants all have the far mesh, partly in the thinning: copies those that are not beyond their own limit.
+        /// Undrawn they save the copy and the vertex work, about a third of everything within the limit.
+        /// </summary>
+        private void Thin(FloraSector sector, in FloraSector.Run run, Vector3 eye, float limit)
+        {
+            Batch batch = null;
+            var poses = sector.Far;
+            float thin = limit * FloraSight.ThinFrom;
+            thin *= thin;
+            for (int i = run.Start; i < run.Start + run.Count; i++)
+            {
+                ref readonly var pose = ref poses[i];
+                float x = pose.m03 - eye.x, y = pose.m13 - eye.y, z = pose.m23 - eye.z, square = x * x + y * y + z * z;
+                if (square >= thin && Gone(pose, square, limit)) continue;
+                if (batch == null)
+                {
+                    batch = Target(run.Species, run.Variant, 2);
+                    if (batch == null) return;
+                    Grow(batch, run.Count);
+                    batch.Include(sector.Centre, sector.Reach * 1.15f + 3);
+                }
+                batch.Poses[batch.Count++] = pose;
+            }
+        }
+
+        /// <summary>The plant with this matrix is beyond its own limit (Flora.hlsl has shrunk it to nothing).</summary>
+        private static bool Gone(in Matrix4x4 pose, float square, float limit)
+        {
+            if (square >= limit * limit) return true;
+            float size = Mathf.Sqrt(pose.m01 * pose.m01 + pose.m11 * pose.m11 + pose.m21 * pose.m21);
+            float own = limit * FloraSight.Share(pose.m03, pose.m13, pose.m23, size);
+            return square >= own * own;
         }
 
         private void Shade(FloraSector sector, in FloraSector.Run run, Vector3 eye)
