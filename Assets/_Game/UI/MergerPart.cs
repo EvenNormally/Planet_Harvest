@@ -100,13 +100,10 @@ namespace PlanetHarvest.UI
         }
 
         private Building Merger => mining.Buildings.Ledger.Find(target.Id);
-        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
-        private readonly AskedRules asked = new AskedRules();
-        private int[] Config => asked.Over(target.Id, Merger?.Config, Time.unscaledTime);
+        private int[] Config => mining.ShownConfig(target.Id);
 
         private void Apply(int[] config)
         {
-            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureStorage(target.Id, config);
             window.Redraw();
         }
@@ -139,7 +136,7 @@ namespace PlanetHarvest.UI
         {
             var merger = Merger;
             if (merger == null) return;
-            var config = merger.Config;
+            var config = Config;
             var mode = MergerRules.Mode(config);
             for (int i = 0; i < Modes; i++)
             {

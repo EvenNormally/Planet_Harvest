@@ -123,15 +123,12 @@ namespace PlanetHarvest.UI
         }
 
         private Building Station => mining.Buildings.Ledger.Find(target.Id);
-        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
-        private readonly AskedRules asked = new AskedRules();
-        private int[] Config => asked.Over(target.Id, Station?.Config, Time.unscaledTime);
+        private int[] Config => mining.ShownConfig(target.Id);
         private int Level => Station?.Level ?? 0;
 
         private void Apply(int[] config)
         {
             if (config == null) { mining.Notify(Localization.Text("collector.listFull")); return; }
-            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureStorage(target.Id, config);
             window.Redraw();
         }
@@ -176,7 +173,7 @@ namespace PlanetHarvest.UI
         {
             var station = Station;
             if (station == null) return;
-            var config = station.Config;
+            var config = Config;
             int level = station.Level, reach = CollectorRules.Radius(config, level);
             radius.text = Localization.Format("collector.radius", reach);
             threshold.text = Localization.Format("collector.threshold", CollectorRules.Threshold(config));

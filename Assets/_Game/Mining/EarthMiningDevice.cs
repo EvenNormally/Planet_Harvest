@@ -272,8 +272,11 @@ namespace PlanetHarvest.Mining
             var building = Buildings.Ledger.Find(target.Id);
             if (building == null || !BuildingSheet.Switchable(building.Kind)) return false;
             if (building.Kind == BuildingKind.DroneSender && !building.SwitchedOff)
-                return ConfigureCourier(target.Id, CourierRules.With(CourierRules.OrDefault(building.Config), CourierRules.EnabledField,
-                    CourierRules.Enabled(building.Config) ? 0 : 1));
+            {
+                // From the rules as shown: a guest's route click a moment ago is not undone by the switch.
+                var shown = CourierRules.OrDefault(ShownConfig(target.Id));
+                return ConfigureCourier(target.Id, CourierRules.With(shown, CourierRules.EnabledField, CourierRules.Enabled(shown) ? 0 : 1));
+            }
             return Buildings.TrySwitch(target.Id, !building.SwitchedOff);
         }
 

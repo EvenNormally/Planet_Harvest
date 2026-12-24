@@ -629,6 +629,9 @@ namespace PlanetHarvest.Buildings
             return known;
         }
 
+        /// <summary>The host refused the request: the device shows what is known again.</summary>
+        public void Forget() => asked = null;
+
         private static bool Same(int[] a, int[] b)
         {
             if (a == null || b == null || a.Length != b.Length) return a == b;

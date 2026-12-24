@@ -76,13 +76,10 @@ namespace PlanetHarvest.UI
         }
 
         private Building Dock => mining.Buildings.Ledger.Find(target.Id);
-        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
-        private readonly AskedRules asked = new AskedRules();
-        private int[] Config => asked.Over(target.Id, Dock?.Config, Time.unscaledTime);
+        private int[] Config => mining.ShownConfig(target.Id);
 
         private void Apply(int[] config)
         {
-            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureStorage(target.Id, config);
             window.Redraw();
         }
@@ -125,13 +122,13 @@ namespace PlanetHarvest.UI
         {
             var dock = Dock;
             if (dock == null) return;
-            var mode = DockRules.Mode(dock.Config);
+            var mode = DockRules.Mode(Config);
             for (int i = 0; i < Modes; i++)
             {
                 modeLabels[i].text = Localization.Text("dock.mode." + i);
                 ScreenKit.SetActive(modes[i], modeLabels[i], i == (int)mode);
             }
-            var only = DockRules.Material(dock.Config);
+            var only = DockRules.Material(Config);
             materialLabel.text = only == MaterialId.None ? Localization.Text("dock.material.all") : Localization.Format("dock.material", only.Name());
             materialIcon.enabled = only != MaterialId.None;
             if (only != MaterialId.None) materialIcon.sprite = GameIcons.Material(only);

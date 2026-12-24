@@ -306,10 +306,8 @@ namespace PlanetHarvest.UI
         // ------------------------------------------------------------------ changes
 
         private Building Store => mining.Buildings.Ledger.Find(target.Id);
-        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
-        private readonly AskedRules asked = new AskedRules();
         /// <summary>The rules the next change starts from.</summary>
-        private int[] Config => asked.Over(target.Id, Store?.Config, Time.unscaledTime);
+        private int[] Config => mining.ShownConfig(target.Id);
 
         private void Page(int which)
         {
@@ -325,7 +323,6 @@ namespace PlanetHarvest.UI
 
         private void Apply(int[] config)
         {
-            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureStorage(target.Id, config);
             window.Redraw();
         }
@@ -424,7 +421,7 @@ namespace PlanetHarvest.UI
         {
             var content = store.Content;
             bool silo = store.Kind == BuildingKind.Silo;
-            var only = silo ? StorageRules.Only(store.Config) : MaterialId.None;
+            var only = silo ? StorageRules.Only(Config) : MaterialId.None;
             Layers = UiFaces.Layers(vessel, content);
             stock.Fill(content, only);
             stock.Amount.Colour = content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
@@ -432,7 +429,7 @@ namespace PlanetHarvest.UI
             // Minimum and maximum belong to one material; on a stack of several nobody could tell whose line it is.
             var marked = silo ? only : stock.Sole;
             float whole = Mathf.Max(1, content.Capacity / (float)HarvestInventory.CubicMetre);
-            int min = marked != MaterialId.None ? StorageRules.Min(store.Config, marked) : 0, max = marked != MaterialId.None ? StorageRules.Max(store.Config, marked) : 0;
+            int min = marked != MaterialId.None ? StorageRules.Min(Config, marked) : 0, max = marked != MaterialId.None ? StorageRules.Max(Config, marked) : 0;
             vessel.SetMark(0, min > 0 ? Mathf.Min(1, min / whole) : -1);
             vessel.SetMark(1, max > 0 ? Mathf.Min(1, max / whole) : -1);
 
@@ -447,7 +444,7 @@ namespace PlanetHarvest.UI
         /// Right end of all stock bars (m³): the first round amount that holds every stock and every rule, never more than the
         /// store. On the scale of the whole store a big one would show nothing but empty bars.
         /// </summary>
-        private static int Scale(Building store)
+        private static int Scale(Building store, int[] rules)
         {
             const int smallest = 100;
             long largest = smallest;
@@ -456,7 +453,7 @@ namespace PlanetHarvest.UI
                 var material = (MaterialId)m;
                 if (!Listed(material)) continue;
                 largest = System.Math.Max(largest, store.Content.AmountOf(material) / HarvestInventory.CubicMetre);
-                largest = System.Math.Max(largest, Mathf.Max(StorageRules.Min(store.Config, material), StorageRules.Max(store.Config, material)));
+                largest = System.Math.Max(largest, Mathf.Max(StorageRules.Min(rules, material), StorageRules.Max(rules, material)));
             }
             long capacity = System.Math.Max(1, store.Content.Capacity / HarvestInventory.CubicMetre);
             var steps = StorageRules.StockSteps;
@@ -467,7 +464,7 @@ namespace PlanetHarvest.UI
         private void FillMaterials(Building store)
         {
             bool silo = store.Kind == BuildingKind.Silo;
-            int scale = Scale(store);
+            int scale = Scale(store, Config);
             headMaterial.text = Localization.Text(silo ? "rules.head.choose" : "storage.head.allowed");
             headStock.text = Localization.Format("rules.head.stock", scale);
             headMin.text = Localization.Text("rules.head.min");
@@ -481,7 +478,7 @@ namespace PlanetHarvest.UI
                 var row = materials[used++];
                 row.Material = material;
                 Show(row.Box, true);
-                bool on = silo ? StorageRules.Only(store.Config) == material : StorageRules.Allowed(store.Config, material);
+                bool on = silo ? StorageRules.Only(Config) == material : StorageRules.Allowed(Config, material);
                 var picture = GameIcons.Material(material);
                 if (row.Symbol.sprite != picture) row.Symbol.sprite = picture;
                 Dim(row.Symbol, !on);
@@ -489,7 +486,7 @@ namespace PlanetHarvest.UI
                 ScreenKit.SetActive(row.Allowed, row.Name, on);
 
                 long amount = store.Content.AmountOf(material);
-                int min = StorageRules.Min(store.Config, material), max = StorageRules.Max(store.Config, material);
+                int min = StorageRules.Min(Config, material), max = StorageRules.Max(Config, material);
                 row.Stock.text = Localization.Format("storage.volume", amount / HarvestInventory.CubicMetre);
                 // At the maximum nothing more comes in: the number says so in warning paint.
                 row.Stock.color = on && max > 0 && amount >= max * HarvestInventory.CubicMetre ? UiKit.Selection : on || amount > 0 ? UiKit.Paper : UiKit.Muted;
@@ -525,7 +522,7 @@ namespace PlanetHarvest.UI
         private void FillPorts(Building store)
         {
             int count = StorageRules.Outputs(store.Kind, store.Level), inputs = StorageRules.Inputs(store.Kind, store.Level), linked = 0;
-            var config = store.Config;
+            var config = Config;
             for (int o = 0; o < Ports; o++)
             {
                 var row = outlets[o];

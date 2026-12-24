@@ -1957,10 +1957,27 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
+        /// <summary>What the local guest asked the host for a moment ago, one device at a time (<see cref="ShownConfig"/>).</summary>
+        private readonly PlanetHarvest.Buildings.AskedRules askedRules = new PlanetHarvest.Buildings.AskedRules();
+
+        /// <summary>
+        /// The rules of a device as the local player sees and changes them. A guest sends the whole rule set with every
+        /// click and learns the result only with the host's next state: until then the device shows what was asked for, so
+        /// a second quick click builds on the first and the window follows the click at once. Solo and host: the ledger.
+        /// </summary>
+        public int[] ShownConfig(int id)
+        {
+            var known = Buildings ? Buildings.Ledger.Find(id)?.Config : null;
+            return Crew && Crew.IsGuest ? askedRules.Over(id, known, Time.unscaledTime) : known;
+        }
+
+        /// <summary>Guest: the host said no to a rule change, the device shows the known rules again.</summary>
+        internal void RulesRefused() => askedRules.Forget();
+
         /// <summary>Local player: new rules of a sorter (a guest asks the host).</summary>
         public bool ConfigureSorter(int id, int[] config)
         {
-            if (Crew.IsGuest) { Crew.RequestSorterConfig(id, config); return true; }
+            if (Crew.IsGuest) { askedRules.Ask(id, config, Time.unscaledTime); Crew.RequestSorterConfig(id, config); return true; }
             return ConfigureSorter(id, config, RiderId);
         }
 
@@ -1981,7 +1998,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Local player: new rules of a store or merger (a guest asks the host).</summary>
         public bool ConfigureStorage(int id, int[] config)
         {
-            if (Crew.IsGuest) { Crew.RequestBuildingConfig(id, config); return true; }
+            if (Crew.IsGuest) { askedRules.Ask(id, config, Time.unscaledTime); Crew.RequestBuildingConfig(id, config); return true; }
             return ConfigureStorage(id, config, RiderId);
         }
 
@@ -2009,7 +2026,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Local player: new settings of a drone sender (a guest asks the host).</summary>
         public bool ConfigureCourier(int id, int[] config)
         {
-            if (Crew.IsGuest) { Crew.RequestCourierConfig(id, config); return true; }
+            if (Crew.IsGuest) { askedRules.Ask(id, config, Time.unscaledTime); Crew.RequestCourierConfig(id, config); return true; }
             return ConfigureCourier(id, config, RiderId);
         }
 

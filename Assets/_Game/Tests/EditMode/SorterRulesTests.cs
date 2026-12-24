@@ -389,6 +389,19 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void ARefusedRequestShowsTheKnownRulesAgainAtOnce()
+        {
+            // A drone route that would close a circle: the host says no, and its state never changes to the request.
+            int[] known = CourierRules.OrDefault(null);
+            int[] wanted = CourierRules.With(known, CourierRules.EnabledField, CourierRules.Enabled(known) ? 0 : 1);
+            var asked = new AskedRules();
+            asked.Ask(3, wanted, 5);
+            Assert.AreSame(wanted, asked.Over(3, known, 5.2f), "the answer is open");
+            asked.Forget();
+            Assert.AreSame(known, asked.Over(3, known, 5.3f), "refused: the next click builds on what the host holds");
+        }
+
+        [Test]
         public void AGuestsSecondQuickClickBuildsOnTheFirst()
         {
             // The host's copy at the guest: sorting, nothing chosen.

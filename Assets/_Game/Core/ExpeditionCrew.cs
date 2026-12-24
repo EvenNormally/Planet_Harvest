@@ -1910,6 +1910,8 @@ namespace PlanetHarvest.Core
             if (packet.kind != null && packet.kind.StartsWith("lobby_", StringComparison.Ordinal)) return;
             if (packet.kind == "notice")
             {
+                // The host said no to a rule change: the device window shows the known rules again at once.
+                if (packet.world == "place.invalid" || packet.world == "courier.circle") miner.RulesRefused();
                 if (ready && !string.IsNullOrEmpty(packet.world)) miner.Notify(NoticeText(packet.world, packet.text));
                 return;
             }

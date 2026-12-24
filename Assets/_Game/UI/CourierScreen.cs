@@ -136,9 +136,7 @@ namespace PlanetHarvest.UI
 
         // ------------------------------------------------------------------ changes
 
-        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
-        private readonly AskedRules asked = new AskedRules();
-        private int[] Config => asked.Over(target.Id, CourierRules.OrDefault(mining.Buildings.Ledger.Find(target.Id)?.Config), Time.unscaledTime);
+        private int[] Config => CourierRules.OrDefault(mining.ShownConfig(target.Id));
 
         private void Choose(int index)
         {
@@ -176,7 +174,6 @@ namespace PlanetHarvest.UI
 
         private void Apply(int[] config)
         {
-            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureCourier(target.Id, config);
             window.Redraw();
         }
@@ -206,7 +203,7 @@ namespace PlanetHarvest.UI
                 senderStates[i].color = !CourierRules.Enabled(sender.Config) || sender.Paused ? UiKit.Steel
                     : CourierRules.Problem(ledger, sender) != null ? UiKit.Pink : UiKit.Mint;
             }
-            var config = CourierRules.OrDefault(building.Config);
+            var config = Config;
 
             int receivers = 0, goal = 0, goalMetres = 0;
             for (int i = 0; i < ledger.Count && receivers < MaxReceivers; i++)
@@ -264,7 +261,7 @@ namespace PlanetHarvest.UI
         private void FillRoute(BuildingLedger ledger, Building sender, FreightProgram program, int number, int goal, int metres)
         {
             const long unit = HarvestInventory.CubicMetre;
-            var config = CourierRules.OrDefault(sender.Config);
+            var config = sender.Id == target.Id ? Config : CourierRules.OrDefault(sender.Config);
             bool routed = goal > 0;
             fromIcon.sprite = GameIcons.Build(sender.Entry.Id);
             fromName.text = Localization.Format("courier.sender", number);
