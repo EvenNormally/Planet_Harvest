@@ -1083,7 +1083,8 @@ namespace PlanetHarvest.Vehicles
                 var stage = VehicleUpgrades.Stage((VehicleKind)i, s.level);
                 float share = collector ? stage.CollectShare : StowShare;
                 float range = collector ? stage.CollectRange : float.MaxValue;
-                if (miner.Location == Station.CrewLocation.Planet && (collector || s.rider == miner.RiderId))
+                if (miner.Location == Station.CrewLocation.Planet && (collector || s.rider == miner.RiderId) &&
+                    !LeftAlone(miner.RiderId, miner.Inventory, share))
                 {
                     long moved = Gather(miner.Inventory, miner.transform.position, at, holds[i], share, range);
                     if (moved > 0)
@@ -1094,12 +1095,26 @@ namespace PlanetHarvest.Vehicles
                 {
                     if (!collector && s.rider != seat) continue;
                     var partner = miner.Crew.PackOnPlanet(seat, out Vector3 partnerAt);
-                    if (partner == null) continue;
+                    if (partner == null || LeftAlone(seat, partner, share)) continue;
                     long moved = Gather(partner, partnerAt, collector ? at : partnerAt, holds[i], share, range);
                     if (moved > 0) miner.Crew.NoticeTo(seat, collector ? "collector.took" : "vehicle.stowed", (moved / HarvestInventory.CubicMetre).ToString());
                 }
             }
         }
+
+        /// <summary>
+        /// A backpack its owner filled from a hold by hand is not gathered again: taking out from the saddle would be undone
+        /// half a second later. The automatic comes back once the pack has been below <paramref name="share"/> (#485).
+        /// </summary>
+        private bool LeftAlone(int seat, HarvestInventory pack, float share)
+        {
+            if ((uint)seat >= (uint)filledByHand.Length || !filledByHand[seat]) return false;
+            if (pack.Capacity <= 0 || pack.Amount < pack.Capacity * share) filledByHand[seat] = false;
+            return filledByHand[seat];
+        }
+
+        /// <summary>Seats whose backpack was filled from a hold by hand (host only, not saved: it lasts until the pack empties).</summary>
+        private readonly bool[] filledByHand = new bool[Core.CrewRoster.MaxPlayers];
 
         /// <summary>Moves a nearly full pack into the collector hold, material by material (stage 0 rule). Pure, also for tests.</summary>
         public static long Gather(HarvestInventory pack, Vector3 packAt, Vector3 collectorAt, HarvestInventory hold) =>
@@ -1189,6 +1204,7 @@ namespace PlanetHarvest.Vehicles
             var hold = holds[(int)kind];
             if (!s.owned || hold == null || !HoldAccess.InReach(kind, s.rider == seat, at, WorldPosition((int)kind))) return 0;
             long moved = stow ? HoldAccess.Stow(pack, hold, material) : HoldAccess.Take(hold, pack, material);
+            if (moved > 0 && (uint)seat < (uint)filledByHand.Length) filledByHand[seat] = !stow;
             result = HoldAccess.ResultKey(moved, stow, pack, hold);
             return moved;
         }

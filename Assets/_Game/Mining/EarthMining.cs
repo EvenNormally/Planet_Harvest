@@ -1309,7 +1309,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Hold of the interact key at a vehicle with an open hold, 0 … 1 (ring in the HUD).</summary>
         public float StowProgress { get; private set; }
         private float stowHeld;
-        private bool stowDone, stowWas;
+        private bool stowDone, stowWas, stowArmed;
+        private int stowFrame = -1;
 
         /// <summary>The vehicle whose hold the local player can reach by hand now (riding it or next to it), or null.</summary>
         public global::PlanetHarvest.Vehicles.VehicleKind? HoldInReach =>
@@ -1337,7 +1338,12 @@ namespace PlanetHarvest.Mining
         /// </summary>
         private bool TapOrStow()
         {
-            bool held = player.InteractHeld, tapped = false;
+            // A press only counts when it began here: one that is still down from something else (getting off the excavator
+            // next to the hauler) or was begun before a menu took the keys is neither a tap nor a hold.
+            if (Time.frameCount - stowFrame > 1) ResetStow();
+            stowFrame = Time.frameCount;
+            if (player.InteractPressed) stowArmed = true;
+            bool held = player.InteractHeld && stowArmed, tapped = false;
             if (held && !stowDone)
             {
                 stowHeld += Time.deltaTime;
@@ -1364,7 +1370,7 @@ namespace PlanetHarvest.Mining
         {
             stowHeld = 0;
             StowProgress = 0;
-            stowDone = stowWas = false;
+            stowDone = stowWas = stowArmed = false;
         }
 
         private void ResetUnload()

@@ -165,10 +165,39 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(hauler, miner.Riding, "holding does not get off");
             Assert.AreEqual(0, miner.Inventory.Amount, "stowed from the saddle");
             Assert.AreEqual(total, hold.Amount);
+
+            // Taken out from the saddle it stays out: the hauler would stow a pack that is three quarters full, but not one
+            // its rider has just filled by hand. Once that pack was emptied the automatic is back.
+            Assert.IsTrue(hold.TryAdd(MaterialId.Stone, miner.Inventory.Capacity));
+            miner.MoveHold(MaterialId.None, false);
+            Assert.AreEqual(miner.Inventory.Capacity, miner.Inventory.Amount, "the pack is full from the hold");
+            yield return new WaitForSeconds(VehicleBay.CollectInterval * 3);
+            Assert.AreEqual(miner.Inventory.Capacity, miner.Inventory.Amount, "and is not stowed again behind the rider's back");
+            miner.MoveHold(MaterialId.None, true);
+            Assert.AreEqual(0, miner.Inventory.Amount);
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, miner.Inventory.Capacity));
+            yield return new WaitForSeconds(VehicleBay.CollectInterval * 3);
+            Assert.AreEqual(0, miner.Inventory.Amount, "a pack filled by mining is stowed as before");
+            total = hold.Amount;
+
+            // Getting off with E still down from something else is no press at the hauler: nothing is stowed, nobody gets on.
             yield return null;
             yield return game.Press(Key.E);
             yield return null;
             Assert.IsNull(miner.Riding, "a short press gets off");
+            Assert.AreEqual(hauler, miner.NearVehicle, "still next to the hauler");
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, 4 * GameDriver.Unit));
+            game.Hold(Key.E);
+            yield return null;
+            miner.OpenMenu(FieldMenu.Inventory);
+            yield return new WaitForSecondsRealtime(.2f);
+            game.Release();
+            yield return null;
+            miner.CloseMenu();
+            yield return null;
+            yield return null;
+            Assert.IsNull(miner.Riding, "a press that ended in a menu does not get on afterwards");
+            Assert.AreEqual(4 * GameDriver.Unit, miner.Inventory.Amount);
 
             // Out of reach there is no hold to move to.
             miner.Place(Station.CrewLocation.Planet, body.position + body.right * 30 + body.up * 1.2f, body.rotation);

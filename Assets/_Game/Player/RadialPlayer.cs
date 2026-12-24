@@ -396,9 +396,7 @@ namespace PlanetHarvest.Player
                     for (int i = -2; i <= 2; i++)
                     {
                         if (i == 0) continue;
-                        float gap = HoverGap(body.position + along * (window * .25f * i), up, HoverRaise);
-                        // Past an edge: ground at the lower end of the reach, so the machine comes down towards it.
-                        if (gap == float.MaxValue) gap = HoverRide + HoverReach;
+                        float gap = HoverAhead(body.position, along * (window * .25f * i), up, under);
                         sum += gap;
                         if (i == -2) back = gap;
                         else if (i == 2) front = gap;
@@ -521,17 +519,49 @@ namespace PlanetHarvest.Player
         private float HoverGap(Vector3 origin, Vector3 up, float raise)
         {
             float half = capsule.height * .5f;
-            int count = Physics.SphereCastNonAlloc(origin + up * raise, HoverProbe, -up, groundHits, half - HoverProbe + raise + HoverRide + HoverReach,
+            Vector3 start = origin + up * raise;
+            float reach = half - HoverProbe + raise + HoverRide + HoverReach;
+            int count = Physics.SphereCastNonAlloc(start, HoverProbe, -up, groundHits, reach,
                 Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore);
             float gap = float.MaxValue;
+            bool touching = false;
             for (int i = 0; i < count; i++)
             {
                 var hit = groundHits[i];
-                if (hit.collider.attachedRigidbody == body || hit.distance <= 0 || Vector3.Dot(hit.normal, up) < .5f) continue;
+                if (hit.collider.attachedRigidbody == body) continue;
+                if (hit.distance <= 0) { touching = true; continue; }
+                if (Vector3.Dot(hit.normal, up) < .5f) continue;
                 float found = hit.distance - raise + HoverProbe - half;
                 if (found < gap) gap = found;
             }
+            // The wide probe started against a wall: the cast then reports only that touch for the whole collider, and the
+            // floor of the same terrain chunk is lost with it. A thin ray from the same point still finds the floor.
+            if (touching && Physics.Raycast(start, -up, out var floor, reach + HoverProbe, Planets.Placement.PhysicsLayers.BodyMask,
+                    QueryTriggerInteraction.Ignore) && floor.collider.attachedRigidbody != body && Vector3.Dot(floor.normal, up) >= .5f)
+                gap = Mathf.Min(gap, floor.distance - raise - half);
             return gap;
+        }
+
+        /// <summary>
+        /// The gap <paramref name="offset"/> metres along the way. Without ground below that point it is either past an
+        /// edge (ground at the lower end of the reach, so the machine comes down towards it) or it lies inside ground that
+        /// rises on the way there: a bank counts as ground above, continued at its own slope, so the machine climbs it; a
+        /// wall counts as level ground, the body stops at it (<paramref name="under"/>: the gap below the machine).
+        /// </summary>
+        private float HoverAhead(Vector3 origin, Vector3 offset, Vector3 up, float under)
+        {
+            float gap = HoverGap(origin + offset, up, HoverRaise);
+            if (gap != float.MaxValue) return gap;
+            float far = offset.magnitude;
+            if (far > .01f && Physics.Raycast(origin + up * HoverRaise, offset / far, out var bank, far + HoverProbe,
+                    Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore) && bank.collider.attachedRigidbody != body)
+            {
+                float flat = Vector3.Dot(bank.normal, up);
+                if (flat < .5f) return under;
+                float steep = Mathf.Sqrt(Mathf.Max(0, 1 - flat * flat)) / flat;
+                return -(capsule.height * .5f + HoverRaise + Mathf.Max(0, far - bank.distance) * steep);
+            }
+            return HoverRide + HoverReach;
         }
 
         /// <summary>Buoyant movement relative to the local up: along the surface, under water along the view.</summary>
