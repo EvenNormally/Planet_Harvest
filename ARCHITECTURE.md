@@ -1364,3 +1364,30 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
 - **Wasser aus der Höhe:** `LakeWater.shader` nimmt „oben“ immer aus `_PH_WorldToPlanet`, nie aus `_PH_PlanetCenter.w` (das ist
   nur der Schalter des Umgebungslichts und über 120 m Kamerahöhe 0). Schaum und Uferlinien blenden zwischen 250 und 600 m aus.
 - **Testzugang:** `DeveloperMode.DrawStation` (F12, Abschnitt „Raumstation“) und Teststation 15 (`TestWorld/Stations/OrbitStations`).
+
+## Gebäudefarben, Sortierer mit zwei Modi, Meeresgrund (Stand 24.12.2026 e, Spielstand v33 unverändert)
+
+Entscheidungen #509–#514. Kein neues Feld in Spielstand oder Netz, Weltkennung unverändert.
+
+- **Icons:** `Editor/IconBaker` beleuchtet mit Sonne, Halbkugellicht und Schattenton des Spiels und legt die Farbkorrektur des
+  Werks-Looks auf jedes Bild (`IconBaker.Grade`). Gebacken wird immer mit den Werksfarben.
+- **Gebäudefarben:** `Art/BuildingPalette` (Enum `BuildingColours`, nur hinten ergänzen) liefert je Palette die fünf Rollen
+  für `IndustrialPalette.Map`. `ShaderLook.PushBuildings` schreibt die zweite Tabelle `_PH_BuildingLut` und `_PH_BuildingRust`;
+  `FieldFinishWorn` wählt mit `_WorksPaint` (1 = Werksfarben, das Material der Handwerkzeuge). Farbige Paletten haben einen
+  lackierten Körper (`Roles.Body`), der helle und mittlere Töne deckt. Einstellung `GameSettings.buildingColours` in
+  `settings.json`; außerhalb des Spielmodus gilt `BuildingPalette.Default`.
+- **Sortierer:** `SorterRules` kennt den Gerätemodus (Zahl [16]: 0 abgeleitet, 1 sortieren, 2 splitten) und drei Anteile
+  ([17..19], 0–100). Längen 9, 16 und 20 sind gültig. `SorterSplit` verteilt je Material nach den Anteilen. Fenster
+  `UI/SorterScreen` mit `UI/RatioBar` (zwei Griffe). Gäste senden `building_sorter` wie bisher.
+- **Pflanzen des Meeresgrunds:** `Planets/Flora/FloraFieldSea` (Teil von `FloraField`) entscheidet Plätze tiefer als
+  `SeabedDepth` unter der ursprünglichen Wasserlinie mit eigener Zufallsfolge (`SeabedSalt`); die Regel des Landes bleibt Bit
+  für Bit gleich. Arten 16–22 in `FloraSpecies`. Module `Tools/Blender/pflanzen/meeresgrund_gross.py` und `meeresgrund_klein.py`.
+- **Meeresfunde:** `Planets/SeabedFinds` (rein) rechnet die Plätze der sechs Modelle `Sea_*` aus der gebackenen Welt,
+  `SeabedFindsView` stellt sie auf (Ebene `Structure`, Detailstufen, keine Konturen) und hält 6 m Lichtung frei
+  (`KeepsPlantsOut`). Maße in `Planets/SeabedSpecs`, geschrieben vom Menü „Küstenmodelle: Maße aus Manifesten übernehmen“;
+  `StructureSpecs` und damit der Bake bleiben unberührt. `Progression/SeabedDiscovery` (rein) leitet „entdeckt“ aus der
+  Wasserlinie ab, `Mining/EarthMiningFinds` meldet das Auftauchen, `UI/FindText` benennt, `WorldMapMarkers` zeigt
+  `MapMarkerKind.Find`. Module `Tools/Blender/staedte/meeresgrund_a.py` und `meeresgrund_b.py` (Budget bis 40 000 Dreiecke für
+  `Sea_*` in `st_export.py`).
+- **Zahlen:** `Localization.Number` gruppiert ab fünf Stellen mit geschütztem Leerzeichen; `CountUp` und das Credits-Feld
+  nutzen es.
