@@ -53,6 +53,7 @@ Shader "Planet Harvest/Lake Water"
             TEXTURE2D(_Detail); SAMPLER(sampler_Detail);
             float4 _PH_PlanetCenter;
             half4 _PH_SkyAmbient;
+            float _PH_SkySpace;
             float4x4 _PH_WorldToPlanet;
             // Rings on the water: xyz = world position, w = start (_PH_WaterTime); strength in _PH_WaterRippleStrength.
             #define PH_RIPPLES 8
@@ -93,9 +94,12 @@ Shader "Planet Harvest/Lake Water"
 
             half4 Frag(Output i, bool front : SV_IsFrontFace) : SV_Target
             {
+                // w of the planet centre only says that the hemisphere ambient is on (camera below 120 m). Up is the
+                // direction from the planet's centre at every height: from orbit world Y made the water depth 0 and
+                // the whole surface foam (ENTSCHEIDUNGEN.md #506).
                 bool planet = _PH_PlanetCenter.w > 0.5;
-                float3 up = planet ? normalize(i.positionWS - _PH_PlanetCenter.xyz) : float3(0, 1, 0);
                 float3 planetPos = mul(_PH_WorldToPlanet, float4(i.positionWS, 1)).xyz;
+                float3 up = normalize(mul(planetPos, (float3x3)_PH_WorldToPlanet));
                 // Planet → world for directions (the planet is not scaled).
                 float3 tangent = normalize(mul(_AxisU.xyz, (float3x3)_PH_WorldToPlanet));
                 float3 bitangent = normalize(mul(_AxisV.xyz, (float3x3)_PH_WorldToPlanet));
@@ -205,12 +209,17 @@ Shader "Planet Harvest/Lake Water"
                 float3 mirrored = reflect(-viewDir, normal);
                 half3 zenith = (planet ? _PH_SkyAmbient.rgb : half3(0.5, 0.55, 0.95)) * 1.15h;
                 half3 sky = lerp(lerp(zenith, unity_FogColor.rgb, 0.75), zenith, pow(saturate(dot(mirrored, up)), 0.55));
+                // Seen from orbit the water mirrors open space, not the pale haze of the planet's own sky.
+                sky *= lerp(1.0h, 0.3h, saturate(_PH_SkySpace));
                 color = lerp(color, sky, fresnel * _Reflect);
 
                 // The sun: a tight highlight broken into glitter by the small ripples.
                 float3 halfVector = normalize(sun.direction + viewDir);
                 float nh = saturate(dot(normal, halfVector));
                 float glitter = smoothstep(0.9955, 0.9985, nh) * 3.2 + pow(nh, 260) * 0.7;
+                // Far away the ripples average out and the glitter would close to one white patch.
+                float farAway = smoothstep(250.0, 600.0, distance);
+                glitter *= lerp(1.0, 0.25, farAway);
                 color += sun.color * glitter * sun.shadowAttenuation;
 
                 // Foam. Shore: a core line at the edge and bands that run up the beach and fade; open water: crests.
@@ -223,7 +232,8 @@ Shader "Planet Harvest/Lake Water"
                 float crests = smoothstep(0.74, 0.92, i.data.z * 0.5 + 0.5 + (d2.b - 0.5) * 0.35) * smoothstep(0.55, 0.7, d2.b)
                     * fade * smoothstep(1.5, 4.0, vertical) * calm;
                 float foam = saturate(core + lines * 0.75 + ringFoam * 0.6) * smoothstep(0.28, 0.5, breakup + core * 0.5);
-                foam = saturate(foam + crests * 0.45) * saturate(along * 6) * _Foam;
+                // Shore foam is a matter of centimetres of depth: beyond a few hundred metres it only whitens the rim.
+                foam = saturate(foam + crests * 0.45) * saturate(along * 6) * _Foam * (1 - farAway);
                 color = lerp(color, half3(0.95, 0.98, 1.0) * sunLit, foam * 0.88);
 
                 // Soft edge: the last centimetres are nearly clear, so the water line does not cut the ground.
