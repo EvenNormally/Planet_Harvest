@@ -66,6 +66,10 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Pflanzen: `… --python Tools/Blender/pflanzen/build_plants.py -- <Art …|all>` (`--render`, `--quick`, `--no-export`; `--forest`
   rendert ein Waldstück) exportiert nach `Art/Models/Flora`. Danach **Planet Harvest → Modelle → Flora importieren**
   (`FloraCatalog.asset`).
+- Raumstation: `… --python Tools/Blender/station/build_station.py -- --out Tools/Blender/station/out [--render DIR --lods]` baut drei
+  Detailstufen und prüft Vertrag (`st_contract.json`) und Netz; `python3 Tools/Blender/station/build_station.py -- --out
+  Tools/Blender/station/out --install` kopiert nur. Danach **Planet Harvest → Modelle → Raumstation importieren**. Namen und Achsen der
+  Anker (`ST_*`) sind Vertrag: `Station/StationLayout` liest sie.
 - Kurzanleitungen der Kits: `KIT_READY.md` im jeweiligen Ordner.
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
@@ -103,12 +107,20 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
   Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v32), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v33), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
   schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil
   (`Characters/CharacterProfile`, `character-profile.json` im selben Ordner).
+- **Stufen der Kanone (#487–#491):** Zwölf Stufen in `ElevatorContracts_Akt1`. Schwellen nennen ihre Stufe über `Progression/StageGate`,
+  nie als nackte Zahl; was eine Stufe öffnet, leitet `StageUnlocks` aus den Katalogen ab. Wer die Liste ändert, friert die alte neben
+  `LegacyProgram.V32` ein und migriert. Meerwasser gibt `Progression/SeaPlan` nur für die Meeres-Stufen bis zur laufenden frei.
+- **Schuss und Finale (#492–#495):** Art und Klasse eines Schusses folgen rein aus Programm und Stufe (`Logistics/ShotProfile`), nie aus
+  der Ladung; so zeigen Host, Gast und geladener Stand dasselbe ohne Netzfeld. Das Finale folgt `Progression/FinaleSequence`.
+- **Raumstation (#496–#501):** Alle Plätze und beweglichen Teile kommen aus dem Modell (`Station/StationLayout`), nichts hart codieren.
+  An Bord gibt es Werkzeuge, Stufen und Lizenzen (`Progression/UpgradeLicenses`), nie Fahrzeuge oder Maschinen; jeder Kauf prüft den
+  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen.
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
   Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.

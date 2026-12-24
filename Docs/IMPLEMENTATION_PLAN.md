@@ -195,7 +195,7 @@ Nicht umgesetzt in diesem Auftrag. Jedes Ticket: Spielerproblem · Modul · Akze
 ### M1-01 Kampagne Akt 1–6 als Daten
 - Problem: Heute 12 Aufträge bis Akt 4; Gold, Alien-Legierung, Kernmaterial nur per Entdeckung; Mengen passen zur 48-m-Welt.
 - Modul: `ScriptableObjects/ElevatorContracts_Kampagne.asset` (ersetzt `_Akt1`), `Progression/ContractLedger`, `MaterialUnlocks`.
-- Akzeptanz: 24 Aufträge in 6 Akten mit den Volumen aus `Docs/Balancing/KAMPAGNE.md` (Akt 1: 200 m³ … Akt 6: Rest bis 99,5 %); Titan in Akt 4 (Entscheidung: Asset behält Akt 4, Spieldesign nennt Akt 3 – im Ticket bestätigen).
+- Akzeptanz: 12 Stufen in 6 Akten mit den Volumen aus `Docs/Balancing/PROGRESSION.md` (Stufe 1: 32 m³ … Rückbau: Rest bis 99 %); Titan in Akt 4 (Entscheidung: Asset behält Akt 4, Spieldesign nennt Akt 3 – im Ticket bestätigen).
 - Test: EditMode – jede Anforderung ist in der Welt (Stichprobe × 2) vorhanden; Freischaltstufen je Akt; Migration v11 → v12 bewahrt erfüllte Aufträge.
 
 ### M1-02 Mitwachsende Kabine
