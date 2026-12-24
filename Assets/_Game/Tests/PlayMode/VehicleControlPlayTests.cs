@@ -11,8 +11,8 @@ using UnityEngine.TestTools;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Steering and dig patterns of the heavy vehicles in the game (#254), driven with real keys: the drill only bores in
-    /// bore mode and then advances on W, the crawler's resonance pulse charges standing and dissolves a crater on release,
+    /// Steering and dig patterns of the heavy vehicles in the game (#254), driven with real keys: the drill bores on F at any
+    /// time (no bore mode, #464) and drives down, back and up along its nose, the crawler's resonance pulse charges standing and dissolves a crater on release,
     /// the leviathan's layer eater holds its depth whatever Space / C say. Every removed cell stays booked exactly once.
     /// </summary>
     public class VehicleControlPlayTests
@@ -36,7 +36,7 @@ namespace PlanetHarvest.Tests
             game.Miner.Planet.Data.Removed.Where(c => !before.Contains(c)).ToList();
 
         [UnityTest]
-        public IEnumerator Ctl01_TheDrillBoresOnlyInBoreModeAndAdvancesOnW()
+        public IEnumerator Ctl01_TheDrillBoresAtAnyTimeWithoutABoreMode()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -45,36 +45,95 @@ namespace PlanetHarvest.Tests
             var miner = game.Miner;
             var body = miner.Vehicles.Body(kind);
             var cargo = miner.Vehicles.Cargo(kind);
+            var driver = miner.Vehicles.Driver(kind);
             // The rider kneels in the cab, the camera keeps its place over the roof.
             var seat = Art.ModelLibrary.Find(body, "Sitzpunkt");
             Assert.NotNull(seat, "seat in the cab");
             Assert.Less(Vector3.Distance(miner.transform.position, seat.position + body.up * .9f), .3f, "sits in the cab");
             Assert.Greater(Vector3.Dot(miner.GetComponentInChildren<Camera>().transform.position - body.position, body.up), VehicleBay.Spec(kind).Size.y, "camera over the roof");
-            var before = new HashSet<Vector3Int>(miner.Planet.Data.Removed);
-            yield return game.HoldFor(1.5f, Key.F);
-            miner.Excavations.CompleteAll();
-            Assert.AreEqual(0, NewCells(game, before).Count, "drive mode: F does not bore");
+            Assert.IsNull(Art.ModelLibrary.Find(body, "Stuetze_VL"), "no outriggers (#465)");
 
+            // R has no mode to switch: it asks for the other pattern, which stage 0 does not have.
             yield return game.Press(Key.R);
-            Assert.AreEqual(HeavyMode.Arming, miner.Vehicles.Mode(kind), "R starts the change-over");
-            Vector3 start = body.position;
-            yield return game.HoldFor(.5f, Key.W);
-            Assert.Less(Vector3.Distance(start, body.position), .2f, "no driving during the change-over");
-            yield return new WaitForSeconds(HeavyControl.DrillArmSeconds);
-            Assert.AreEqual(HeavyMode.Work, miner.Vehicles.Mode(kind), "bore mode");
+            Assert.AreEqual(HeavyMode.Drive, miner.Vehicles.Mode(kind), "the drill has no bore mode");
+            Assert.AreEqual(DigPattern.Tube, miner.Vehicles.Pattern(kind), "the ramp needs stage 1");
+            Assert.Less(Mathf.Abs(driver.Pitch), 12, "it lies on the ground as it was parked");
 
-            start = body.position;
-            yield return game.HoldFor(5, Key.W);
+            var before = new HashSet<Vector3Int>(miner.Planet.Data.Removed);
+            Vector3 start = body.position;
+            // The head runs on F at once; C tips the nose down, W drives along it.
+            yield return game.HoldFor(6, Key.F, Key.W, Key.C);
             miner.Excavations.CompleteAll();
             yield return null;
             var cut = NewCells(game, before);
-            Debug.Log($"[QA] drill: {cut.Count} m³ in 5 s of W, moved {Vector3.Distance(start, body.position):0.0} m");
-            Assert.Greater(cut.Count, 150, "W bores in bore mode (no F needed)");
-            Assert.Greater(Vector3.Distance(start, body.position), 1.5f, "and advances");
+            Debug.Log($"[QA] drill: {cut.Count} m³ in 6 s of F + W + C, moved {Vector3.Distance(start, body.position):0.0} m, pitch {driver.Pitch:0}°");
+            Assert.Greater(cut.Count, 150, "F bores without a mode");
+            Assert.Greater(Vector3.Distance(start, body.position), 1.5f, "and W advances");
+            Assert.Less(driver.Pitch, -25, "C tips the nose down");
             Assert.AreEqual(cut.Count * GameDriver.Unit, cargo.Amount, "every cell booked once into the hold");
 
             yield return game.Press(Key.T);
             Assert.AreEqual(DigPattern.Tube, miner.Vehicles.Pattern(kind), "the ramp needs stage 1");
+        }
+
+        /// <summary>Down into the ground, back out of its own tunnel in reverse, down again without the head and up through fresh rock.</summary>
+        [UnityTest]
+        public IEnumerator Ctl04_TheDrillDrivesDownBackAndUp()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            const VehicleKind kind = VehicleKind.GiantDrill;
+            yield return Board(game, kind);
+            var miner = game.Miner;
+            var body = miner.Vehicles.Body(kind);
+            var driver = miner.Vehicles.Driver(kind);
+            Vector3 centre = miner.Planet.transform.position;
+            float Height() => Vector3.Distance(body.position, centre);
+            float top = Height();
+            // The steering is under test, not hold and hardness: the way is about 35 m of tube, more than the hold of stage 0
+            // takes (a full hold stops the head), and it stays above 8 m, where the rock gets too hard for stage 0.
+            var cargo = miner.Vehicles.Cargo(kind);
+            cargo.Expand(cargo.Capacity * 4);
+
+            yield return game.HoldFor(5.5f, Key.F, Key.W, Key.C);
+            float deep = Height();
+            Debug.Log($"[QA] drill down: {top - deep:0.0} m deeper, pitch {driver.Pitch:0}°, refused {driver.LastRefused}");
+            Assert.Less(deep, top - 5, "it bores down");
+
+            // Without the head: backwards up its own tunnel.
+            yield return game.HoldFor(.3f);
+            yield return game.HoldFor(1, Key.S);
+            float backed = Height();
+            Debug.Log($"[QA] drill back: {backed - deep:0.0} m higher, pitch {driver.Pitch:0}°");
+            Assert.Greater(backed, deep + 2, "S backs it up the slope of its own tunnel");
+            Assert.Less(backed, top - 1, "still in the tunnel");
+            Assert.Less(driver.Pitch, -10, "the nose still points down the tunnel");
+
+            // And forwards down again, still without the head.
+            yield return game.HoldFor(.4f, Key.W);
+            Assert.Less(Height(), backed - 1, "W drives it down its tunnel again");
+
+            // Up through fresh rock. Straight ahead lies its own tunnel, which it would just roll down: so it turns across
+            // it, lifts the nose with the head running and bores out through the side. The floor the head has cut at the
+            // old pitch (about 6 m) comes first, then it climbs along its nose.
+            yield return game.HoldFor(2, Key.D);
+            yield return game.HoldFor(3, Key.F, Key.Space);
+            float still = Height();
+            yield return game.HoldFor(1, Key.F, Key.Space);
+            Assert.AreEqual(still, Height(), .05f, "boring on the spot it neither sinks nor creeps");
+            float low = Height();
+            yield return game.HoldFor(7, Key.F, Key.W, Key.Space);
+            miner.Excavations.CompleteAll();
+            yield return null;
+            Debug.Log($"[QA] drill up: {Height() - low:0.0} m higher, pitch {driver.Pitch:0}°, refused {driver.LastRefused}, {top - Height():0.0} m below the start");
+            Assert.Greater(driver.Pitch, 20, "Space lifts the nose");
+            Assert.Greater(Height(), low + 3, "it bores upwards");
+            Assert.IsFalse(driver.Full, "the hold still has room");
+
+            // Backwards with the head running: along the nose, not along the level.
+            float high = Height();
+            yield return game.HoldFor(2, Key.F, Key.S);
+            Assert.Less(Height(), high - 1, "F + S backs down the rising tunnel");
         }
 
         [UnityTest]

@@ -7,9 +7,9 @@ namespace PlanetHarvest.Tests
 {
     /// <summary>
     /// Steering and dig patterns of the heavy vehicles (#254): every mining vehicle has its own steering and its own
-    /// patterns, the drill and the bucket wheel switch between drive and work mode with a change-over, patterns and
-    /// modes survive a save as valid values, the bucket wheel slews by hand or by itself, the crawler's pulse grows
-    /// with its charge and the leviathan keeps momentum.
+    /// patterns, only the bucket wheel switches between drive and work mode with a change-over (the drill bores at any
+    /// time, #464), patterns and modes survive a save as valid values, the bucket wheel slews by hand in both patterns
+    /// and by itself in one (#466), the crawler's pulse grows with its charge and the leviathan keeps momentum.
     /// </summary>
     public class HeavyControlTests
     {
@@ -33,9 +33,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Steering.Walker, HeavyControl.Profile(VehicleKind.CrystalCrawler).Steering);
             Assert.AreEqual(Steering.Swimmer, HeavyControl.Profile(VehicleKind.Leviathan).Steering);
             Assert.IsTrue(HeavyControl.Profile(VehicleKind.BucketWheel).Modes, "the bucket wheel either drives or works");
-            Assert.IsTrue(HeavyControl.Profile(VehicleKind.GiantDrill).Modes, "the drill has a bore mode");
-            Assert.AreEqual(3, steering.Count, "tracks with modes, walker and swimmer");
-            Assert.Greater(HeavyControl.ExcavatorArmSeconds, HeavyControl.DrillArmSeconds, "the big machine takes longer to set up");
+            Assert.IsFalse(HeavyControl.Profile(VehicleKind.GiantDrill).Modes, "the drill has no bore mode: its head runs at any time");
+            Assert.AreEqual(0, HeavyControl.Profile(VehicleKind.GiantDrill).ArmSeconds);
+            Assert.IsTrue(HeavyControl.MayDig(VehicleKind.GiantDrill, HeavyMode.Drive));
+            Assert.AreEqual(4, steering.Count, "tracks with and without modes, walker and swimmer");
+            Assert.AreEqual(DigPattern.Manual, HeavyControl.Default(VehicleKind.BucketWheel), "a new bucket wheel is slewed by hand");
         }
 
         [Test]
@@ -79,16 +81,17 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(HeavyMode.Drive, HeavyControl.Sanitize(VehicleKind.CrystalCrawler, (int)HeavyMode.Work), "no modes: always drive");
             Assert.AreEqual(HeavyMode.Drive, HeavyControl.Sanitize(VehicleKind.BucketWheel, 99));
             Assert.AreEqual(HeavyMode.Work, HeavyControl.Sanitize(VehicleKind.BucketWheel, 1));
+            Assert.AreEqual(HeavyMode.Drive, HeavyControl.Sanitize(VehicleKind.GiantDrill, (int)HeavyMode.Work), "a drill saved in its old bore mode just drives");
 
             var drill0 = VehicleUpgrades.Stage(VehicleKind.GiantDrill, 0);
             var drill1 = VehicleUpgrades.Stage(VehicleKind.GiantDrill, 1);
             Assert.AreEqual(DigPattern.Tube, HeavyControl.Sanitize(VehicleKind.GiantDrill, (int)DigPattern.Ramp, drill0), "ramp locked at stage 0");
             Assert.AreEqual(DigPattern.Ramp, HeavyControl.Sanitize(VehicleKind.GiantDrill, (int)DigPattern.Ramp, drill1));
             var wheel = VehicleUpgrades.Stage(VehicleKind.BucketWheel, 0);
-            Assert.AreEqual(DigPattern.Pendulum, HeavyControl.Sanitize(VehicleKind.BucketWheel, 0, wheel), "0 (old saves) = the type's first pattern");
-            Assert.AreEqual(DigPattern.Pendulum, HeavyControl.Sanitize(VehicleKind.BucketWheel, (int)DigPattern.Maw, wheel), "a foreign pattern");
-            Assert.AreEqual(DigPattern.Manual, HeavyControl.Sanitize(VehicleKind.BucketWheel, (int)DigPattern.Manual, wheel));
-            Assert.AreEqual(DigPattern.Pendulum, HeavyControl.Sanitize(VehicleKind.BucketWheel, -3, wheel));
+            Assert.AreEqual(DigPattern.Manual, HeavyControl.Sanitize(VehicleKind.BucketWheel, 0, wheel), "0 (old saves) = the type's first pattern");
+            Assert.AreEqual(DigPattern.Manual, HeavyControl.Sanitize(VehicleKind.BucketWheel, (int)DigPattern.Maw, wheel), "a foreign pattern");
+            Assert.AreEqual(DigPattern.Pendulum, HeavyControl.Sanitize(VehicleKind.BucketWheel, (int)DigPattern.Pendulum, wheel), "a saved pendulum stays");
+            Assert.AreEqual(DigPattern.Manual, HeavyControl.Sanitize(VehicleKind.BucketWheel, -3, wheel));
         }
 
         [Test]
@@ -188,6 +191,23 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(7, sweep.Step(), 1e-4f, "the pendulum swings again");
         }
 
+        /// <summary>The rider may slew in the pendulum pattern too: the swing goes on from there, in the direction of the hand.</summary>
+        [Test]
+        public void TheHandTakesOverThePendulumAndItGoesOnFromThere()
+        {
+            var sweep = new BucketWheelSweep();
+            sweep.Configure(35, 14);
+            sweep.Accumulate(.5f);
+            Assert.AreEqual(7, sweep.Step(), 1e-4f, "swings right on its own");
+            sweep.Accumulate(.4f);
+            Assert.AreEqual(-12, sweep.Turn(-12), 1e-5f, "the hand slews left");
+            Assert.AreEqual(-5, sweep.Angle, 1e-5f);
+            Assert.AreEqual(0, sweep.Step(), "the time gathered before the hand came is dropped: no jump when it lets go");
+            sweep.Accumulate(.5f);
+            Assert.AreEqual(7, sweep.Step(), 1e-4f);
+            Assert.AreEqual(-12, sweep.Angle, 1e-4f, "and goes on to the left");
+        }
+
         [Test]
         public void HoverVehiclesHandleDifferently()
         {
@@ -211,6 +231,32 @@ namespace PlanetHarvest.Tests
             var old = JsonUtility.FromJson<VehicleSnapshot>("{\"owned\":true,\"level\":1}");
             Assert.AreEqual(0, old.mode, "older saves: drive mode");
             Assert.AreEqual(0, old.aim);
+        }
+
+        [Test]
+        public void TheDrillNeverStandsInFrontOfItsOwnTube()
+        {
+            // Review of #464: with the wide tube of stages 3 and 4 the round face ended so far behind the bow that the
+            // cells the driver asks to be free kept their centres outside it. A cell is cut when its centre is inside,
+            // and the centre of the cell round a point is up to half a diagonal away.
+            const VehicleKind kind = VehicleKind.GiantDrill;
+            var spec = VehicleBay.Spec(kind);
+            float halfCell = Mathf.Sqrt(3) * .5f, climb = spec.Climb > 0 ? spec.Climb : 1.6f, step = .1f;
+            for (int level = 0; level <= VehicleUpgrades.MaxLevel(kind); level++)
+            {
+                var stage = VehicleUpgrades.Stage(kind, level);
+                float radius = stage.CutRadius > 0 ? stage.CutRadius : spec.CutRadius;
+                float face = HeavyControl.BoreFace(spec.Size.z * .5f, radius);
+                float ahead = spec.Footprint.y * .5f + HeavyControl.BlockAhead + step - face, side = spec.Footprint.x * HeavyControl.BlockSide;
+                foreach (float height in new[] { HeavyControl.BlockLow, HeavyControl.BlockHigh })
+                {
+                    // The axis lies one radius above the tracks, the asked point above the climb.
+                    float up = radius - (climb + height);
+                    float reach = Mathf.Sqrt(ahead * ahead + up * up + side * side);
+                    Assert.Less(reach + halfCell, radius, $"stage {level}: the cell at {height} m is cut by the face");
+                }
+                Assert.GreaterOrEqual(face, spec.Size.z * .5f - HeavyControl.BoreFaceBack - 1e-4f, $"stage {level}");
+            }
         }
     }
 }

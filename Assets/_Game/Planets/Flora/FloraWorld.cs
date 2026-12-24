@@ -22,7 +22,7 @@ namespace PlanetHarvest.Planets.Flora
         private const int FirstColliders = 192, MostColliders = 640;
         /// <summary>Half the straight part and girth of a body when a new capsule asks whether somebody stands in it (m).</summary>
         private const float BodyHalf = .8f, WalkerGirth = .35f, MachineGirth = 1.2f;
-        private const float CollisionInterval = .1f, KeepSeconds = 8;
+        private const float CollisionInterval = .1f, KeepSeconds = FloraRange.KeepSeconds;
         /// <summary>Way of a body (m) after which its trunks are looked up again, and seconds after which it is done anyway
         /// (well below <see cref="KeepSeconds"/>, so the sectors round a resting body stay in memory).</summary>
         private const float CollisionStep = .5f, RestInterval = 2;
@@ -41,6 +41,7 @@ namespace PlanetHarvest.Planets.Flora
         private Camera view;
         private readonly Dictionary<int, FloraSector> loaded = new Dictionary<int, FloraSector>();
         private readonly Stack<FloraSector> spare = new Stack<FloraSector>();
+        private const int MostSpare = 300;
         private readonly List<int> around = new List<int>(16), old = new List<int>(16);
         private float nextCollision, nextTidy, nextRest;
         /// <summary>A plant or the ground below one changed since the capsules were last placed.</summary>
@@ -62,6 +63,10 @@ namespace PlanetHarvest.Planets.Flora
         /// <summary>Capsules held back at the last placing because somebody stands in them.</summary>
         public int WaitingCapsules { get; private set; }
         internal Dictionary<int, FloraSector>.ValueCollection Sectors => loaded.Values;
+        /// <summary>Sectors generated since the start, and those of them that had been in memory before (diagnostics).</summary>
+        public int GeneratedSectors { get; private set; }
+        public int RegeneratedSectors { get; private set; }
+        private bool[] generatedOnce;
 
         /// <param name="reserved">Planet-local ground point → stays free of plants. Must be the same for host and guests.</param>
         public void Initialize(VoxelPlanet owner, Camera camera, FloraCatalog catalog, System.Func<Vector3, bool> reserved)
@@ -79,6 +84,7 @@ namespace PlanetHarvest.Planets.Flora
                 for (int i = 0; i < traits.Length; i++) traits[i].Available = false;
             }
             Map = new FloraMap(owner.Earth, owner.WorldKey, traits, reserved);
+            generatedOnce = new bool[Map.SectorCount];
             State.Removed += OnRemoved;
             State.Restored += OnRestored;
             owner.CellMined += OnCellChanged;
@@ -114,20 +120,38 @@ namespace PlanetHarvest.Planets.Flora
                 sector = spare.Count > 0 ? spare.Pop() : new FloraSector(lost);
                 sector.Load(Map, id, planet, State);
                 loaded.Add(id, sector);
+                GeneratedSectors++;
+                if (generatedOnce[id]) RegeneratedSectors++;
+                generatedOnce[id] = true;
             }
             else if (sector.Recheck) sector.Refresh(planet, State);
             sector.LastUsed = Time.unscaledTime;
             return sector;
         }
 
+        /// <summary>
+        /// Drops what the setting does not keep: sectors that were neither in the drawing range nor asked for by a query for
+        /// <see cref="KeepSeconds"/> and are outside the kept range for longer than <see cref="FloraRange.KeptFor"/>. Sectors
+        /// that stay but are not drawn give their instance matrices back.
+        /// </summary>
         private void Tidy()
         {
             nextTidy = Time.unscaledTime + 1;
             old.Clear();
-            foreach (var pair in loaded) if (Time.unscaledTime - pair.Value.LastUsed > KeepSeconds) old.Add(pair.Key);
+            float now = Time.unscaledTime, keptFor = FloraRange.KeptFor(FloraQuality.Preload);
+            foreach (var pair in loaded)
+            {
+                var sector = pair.Value;
+                if (now - sector.LastUsed <= KeepSeconds) continue;
+                if (now - Mathf.Max(sector.LastUsed, sector.LastKept) > keptFor) old.Add(pair.Key);
+                else if (sector.HasPoses) sector.Release();
+            }
             foreach (int id in old)
             {
-                spare.Push(loaded[id]);
+                var sector = loaded[id];
+                sector.Release();
+                // More than a ride ever needs again is left to the collector (preloading switched off).
+                if (spare.Count < MostSpare) spare.Push(sector);
                 loaded.Remove(id);
             }
         }
@@ -179,6 +203,9 @@ namespace PlanetHarvest.Planets.Flora
             float height = p.magnitude;
             if (height < sector.Lowest - 3 || height > sector.Highest) return;
             sector.Recheck = true;
+            // A sector that is only kept in memory is far away: what loses its ground there goes unseen, as if the sector were
+            // generated anew when somebody comes.
+            if (Time.unscaledTime - sector.LastUsed > KeepSeconds) sector.Quiet = true;
             Disturb();
         }
 

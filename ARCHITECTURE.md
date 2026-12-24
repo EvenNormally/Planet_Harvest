@@ -160,8 +160,8 @@ Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Ein
 haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
 beim ersten Abbau. Je Chunk ein Abbau-Bitset; `ChunkDeltaCodec` schreibt daraus komprimierte Deltas (Spielstand v9,
 Beitritts-Snapshot in `terrain`-Paketen zu ≤ 256 Chunks). Meshes: alle Oberflächenchunks beim Start, danach nur
-geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ab 95 m Kameraabstand ausgeblendet, von oben erst ab bis zu 220 m
-(`FloraSight.Props`, #434).
+geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ausgeblendet, je nach Einstellung „Pflanzen-Sichtweite“ ab 95, 160
+oder 220 m Kameraabstand (`FloraRange.Props`, #463).
 
 Entwicklermodus (`Core/DeveloperMode`, nur Editor, Development-Build oder `-ph-dev`): IMGUI-Panel (F12) und Flug
 ohne Kollision (`RadialPlayer.Flying`, F6). Abkürzungen setzen `DeveloperMode.Tainted`; das landet als `developer`
@@ -259,9 +259,10 @@ Entscheidungen #386–#395.
 - **Anzeige:** Blickkarte bis 24 m (`EarthHud.ShowSite`), Symbole auf der Weltkarte (`MapMarkerKind.Site`), Texte in
   `UI/LocalizationSites`.
 
-## Wildnis: instanzierte Pflanzen und Roden (Stand 23.12.2026, Spielstand v32)
+## Wildnis: instanzierte Pflanzen und Roden (Stand 24.12.2026, Spielstand v32)
 
-Entscheidungen #396–#403, Sichtgrenzen und feste Körper #433, #434, #436, Detailstufen #438–#440.
+Entscheidungen #396–#403, feste Körper #433, #436, eigenes Ende je Pflanze #434, eigene Meshes je Stufe #438, Sichtweite aus der
+Einstellung und Stufenwechsel #463, Vorladen #467, Kronen #468.
 
 - **Feld (`Planets/Flora/FloraField`, rein):** Würfelkugel mit Sektoren von rund 28 m, je Sektor 521 feste Plätze (`PlantId` = Sektor +
   Index). Art, Variante, Drehung und Größe folgen aus Weltschlüssel, Biom, Hang und Wasser, Host und Gast rechnen dasselbe. Lichtungen um
@@ -269,24 +270,35 @@ Entscheidungen #396–#403, Sichtgrenzen und feste Körper #433, #434, #436, Det
 - **Zustand (`FloraState`):** nur gefällte Pflanzen, ein Bitset je berührtem Sektor. Fehlt die tragende Zelle, ist die Pflanze weg, ohne
   dass es gespeichert wird.
 - **Szene (`FloraWorld`, `FloraRenderer`, `FloraFalls`):** kein GameObject je Pflanze. `Graphics.RenderMeshInstanced` in drei Stufen
-  (Bäume bis 35 / 80 m und Sichtgrenze, Unterholz bis 12 / 25 m und Sichtgrenze), Sektoren strömen mit einem Budget je Bild nach. Dahinter
+  (Bäume bis 45 / 95 m und Sichtgrenze, Unterholz bis 18 / 40 m und Sichtgrenze), Sektoren strömen mit einem Budget je Bild nach. Dahinter
   färbt `EarthTerrain.shader` den Boden als Kronendach (`Canopy`). `TryFindPlant` rechnet, ohne Physik.
+- **Vorladen und Behalten (`FloraPreload`, #467):** Einstellung „Pflanzen vorladen“. *Aus*: Ein Sektor fällt 8 s nach dem Verlassen des
+  Zeichenbereichs aus dem Speicher. *Umgebung* (Vorgabe): alles bis zur doppelten Baum-Sichtweite bleibt, außerhalb davon 5 min. *Ganzer
+  Planet*: nichts fällt heraus. `FloraRenderer.Scan` teilt die Sektoren in gezeichnet (`near`), fällig (`pending`) und voraus (`ahead`);
+  voraus wird im Leerlauf je Bild einer erzeugt, der nächste zuerst (`LoadNearest`). Vor der Sichtgrenze wächst der Vorlauf mit der
+  Geschwindigkeit des Auges (3 s Weg, höchstens 120 m). `FloraWorld.Tidy` räumt nach `LastUsed` (Zeichenbereich, Abfragen) und
+  `LastKept` (behaltener Bereich). Ein nur behaltener Sektor hält seine Pflanzenliste in passender Länge; die Instanzmatrizen nimmt
+  er aus einem Vorrat, sobald er in den Zeichenbereich kommt (`FloraSector.Prepare`), und gibt sie danach zurück (`Release`). So
+  alloziert weder Stehen noch Drehen etwas; neue Felder entstehen nur, während Sektoren geladen werden. Ein Sektor im Speicher ohne
+  Matrizen kommt wie ein fehlender an (`pending`, nächster zuerst, unter dem Budget, samt `Build`), damit ein Sprung in ein vorgeladenes
+  Gebiet nicht ein paar hundert Sektoren in einem Bild füllt (#469).
 - **Detailstufen (`FloraSight.Lod`, `LodSize`, `LodReach`):** Jede der sechs Varianten hat in allen drei Stufen ihr eigenes Mesh
   (`FloraCatalog.Entry.Near`, `Middle`, `Far`); keine Stufe teilt Formen, sonst wird beim Wechsel aus der Pflanze eine andere.
-  - Unterholz übergibt nach Größe, in den Bändern 9–12 m und 20–25 m: Erst wächst die kommende Stufe in der ganzen alten, dann schrumpft
-    die alte in der ganzen neuen. Eine Kopie ist immer ganz, die verdeckte höchstens `LodMost` (0,998) groß, gegen Z-Fighting.
-  - Bäume wechseln sofort (Band 0). Ihre kleinere Kopie wäre unter der Krone als zweiter Baum zu sehen. Ein Wechsel ohne Band
-    entsteht beim Sortieren der Stapel, nicht im Shader (`_Lod` trägt dafür keinen Weg): Bewegt sich die Kamera danach noch
-    (`ViewShake`), bleibt die Pflanze in der einsortierten Stufe sichtbar.
+  - Alle sichtbaren Stufen wechseln sofort (Bänder 0, #463), Bäume bei 45 und 95 m, Unterholz bei 18 und 40 m. Die Übergabe nach
+    Größe (#439) ließ Unterholz direkt vor dem Spieler aus dem Boden wachsen und ist abgelöst; damit der Wechsel nicht auffällt, hat die
+    mittlere Stufe den Umriss der nahen (#468). Ein Wechsel ohne Band entsteht beim Sortieren der Stapel, nicht im Shader (`_Lod` trägt
+    dafür keinen Weg): Bewegt sich die Kamera danach noch (`ViewShake`), bleibt die Pflanze in der einsortierten Stufe sichtbar.
   - Baumschatten: bis 16 m aus dem mittleren Mesh, dahinter aus dem fernen, Wechsel sofort. Von 36 bis 42 m schrumpfen sie in den Stammfuß.
   - Der Shader rechnet die Größe je Instanz aus `_Lod` (x/y Beginn und Ende des Wachsens, z/w des Schrumpfens in m, alles 0 = immer ganz)
     und multipliziert sie in den Wachstumsfaktor von `_Fade`, also in allen Pässen. `FloraSight.LodSize` und `FloraLodSize`
-    (`Flora.hlsl`) müssen gleich bleiben, samt `LodLeast`/`LodMost`.
-  - `FloraRenderer` hält einen Property-Block je Stufe. Eine Pflanze in einem Band liegt in den Stapeln beider Stufen, der Bereich ist um
+    (`Flora.hlsl`) müssen gleich bleiben, samt `LodLeast`/`LodMost`; mit Bändern von 0 liefern beide immer 1.
+  - `FloraRenderer` hält einen Property-Block je Stufe. Eine Pflanze in einem Band (heute hat keine Stufe eines) läge in den Stapeln beider Stufen, der Bereich ist um
     `FloraHold.EyeSlack` und einen Zentimeter weiter als im Shader (`LodReach`; ohne Band stoßen die Stufen genau an der Grenze aneinander). `DrawnPlants` und `DrawnShadows` zählen sie einmal,
     `BlendedPlants` und `BlendedShadows` die zweite Kopie.
-- **Sichtgrenzen (`FloraSight`, rein):** aus der Augenhöhe über Boden bzw. mittlerer Kugel und dem Horizont: Bäume 160–300 m, Unterholz
-  45–70 m, Deko-Sektoren 95–220 m, in 5-m-Schritten. `FloraLimit` trennt die einsortierte (`Sorted`) von der gezeigten Grenze (`Shown`), die
+- **Sichtgrenzen (`FloraRange`, `FloraSight`, rein):** aus der Einstellung „Pflanzen-Sichtweite“ (`FloraQuality.Reach`, #463), nicht
+  mehr aus der Augenhöhe: Niedrig 160 / 70 / 95 m, Mittel 220 / 100 / 160 m, Hoch 300 / 130 / 220 m für Bäume / Unterholz / Deko. Das
+  Band, über das eine Pflanze an ihrem Ende wächst, ist ein Zehntel der Grenze. `FloraLimit` trennt die einsortierte (`Sorted`) von der
+  gezeigten Grenze (`Shown`), die nur beim Wechsel der Einstellung
   gleitet und nie die größere ist. Jede Pflanze endet für sich zwischen 60 % und 100 % der Grenze; `FloraSight.Keep` und `FloraKeep`
   (`Flora.hlsl`) müssen gleich bleiben, weil der Renderer weglässt, was der Shader schon auf null geschrumpft hat. `_Fade` je Gruppe:
   x/y Beginn und Ende des Wachsens der letzten Pflanzen (m), z wie viel näher die ersten enden (Anteil). Global `_PH_FloraFar`: x Grenze
@@ -499,15 +511,21 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   (`SwallowPlants`) und beißt erst wieder, wenn der letzte Biss zu sehen ist (`BiteShown`, höchstens 0,5 s, #435, #436).
   Koop: Gast sendet `vehicle_drive` (Achsen + Bits: 1 graben, 2/4 seitwärts), der Host simuliert; Pose, Laderaum, Modus
   und Abbauart kommen über den Snapshot.
-- **Steuerung und Abbauarten (#254, Spielstand v26):** `Vehicles/HeavyControl` (rein) legt je Typ Lenkart (Raupen,
-  Läufer, Schwimmer), Modi und Abbauarten (`DigPattern`, keine gehört zwei Fahrzeugen) fest. Riesenbohrer und
-  Schaufelradbagger haben Fahr- und Arbeitsmodus (`HeavyMode`, R, Umrüsten 1,5 / 3 s, währenddessen kein Fahren und
-  Graben); T schaltet die Abbauart (Bohrer: Röhre, Rampe ab Stufe 1; Bagger: Pendel- und Handschwenk; Krabbler:
-  Schneise, Resonanzpuls; Leviathan: Schlund, Schichtfresser), bei Typen ohne Modi auch R. Läufer und Schwimmer drehen
+- **Steuerung und Abbauarten (#254, #464, #466, Spielstand v26):** `Vehicles/HeavyControl` (rein) legt je Typ Lenkart (Raupen,
+  Läufer, Schwimmer), Modi und Abbauarten (`DigPattern`, keine gehört zwei Fahrzeugen) fest. Nur der
+  Schaufelradbagger hat Fahr- und Arbeitsmodus (`HeavyMode`, R, Umrüsten 3 s, währenddessen kein Fahren und
+  Graben); T schaltet die Abbauart (Bohrer: Röhre, Rampe ab Stufe 1; Bagger: Hand- und Pendelschwenk; Krabbler:
+  Schneise, Resonanzpuls; Leviathan: Schlund, Schichtfresser), bei Typen ohne Modi auch R. **Riesenbohrer (#464):** F bohrt jederzeit;
+  er fährt mit und ohne Kopf entlang seiner geneigten Nase (`Pitch`, Leertaste/C, −45° bis +40°), also auch rückwärts und bergauf
+  durch den eigenen Tunnel. Ohne Kopf und ohne Tasten folgt die Neigung dem Boden unter den Ketten (`FollowTracks`, zwei Sonden quer
+  zur Kettenebene). Mit laufendem Kopf fährt er auf seiner Bohrlinie (`FollowGround(onLine)`): Der Boden, den er schneidet, ist die
+  Kettenebene durch seinen eigenen Ort; würde er nach jedem Schritt auf die Voxel gesetzt, setzte der nächste Schnitt dort an und
+  fräste beim Aufwärtsbohren die eigene Rampe weg. Die Röhre endet 3,5 m vor dem Bug, damit eine neue Neigung bald greift; die Mitte der runden Stirn liegt höchstens 1,5 m hinter dem Bug, sonst stünde er ab Stufe 3 vor der eigenen Röhre (`HeavyControl.BoreFace`, #469). Läufer und Schwimmer drehen
   den Körper zur Kamera (`viewHeading` in Weltrichtung, `SteerTowards`), A/D laufen bzw. gleiten seitwärts; der Leviathan
   hat Trägheit (`HeavyControl.Swim`). Der Bagger arbeitet nur im Arbeitsmodus mit festen Raupen (W/S Vorschub,
-  Leertaste/C Schnitthöhe 0–6 m über der Ebene in `VehicleSnapshot.aim`), der Pendelschwenk läuft über
-  `BucketWheelSweep.Step`, der Handschwenk über `Turn`, im Fahrmodus schwenkt `Home` zurück und `BucketWheelRig` hebt den
+  Leertaste/C Schnitthöhe 0–6 m über der Ebene in `VehicleSnapshot.aim`); A/D schwenken den Ausleger in beiden Abbauarten von
+  Hand (`BucketWheelSweep.Turn`, #466), der Pendelschwenk läuft über `Step`, solange das Rad läuft und niemand schwenkt, im
+  Fahrmodus schwenkt `Home` zurück und `BucketWheelRig` hebt den
   Ausleger in Fahrstellung. Der Resonanzpuls ist ein Kugelauftrag beim Loslassen (Radius aus der Ladezeit), der
   Schichtfresser hält den Abstand zum Zentrum in `aim`. Zustand in `VehicleSnapshot.mode/pattern/aim`; Speichern rastet
   Umrüsten ein, `HeavyControl.Sanitize` macht ungültige Werte zu Fahrmodus bzw. erster Abbauart. Schwebefahrzeuge graben

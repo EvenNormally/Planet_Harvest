@@ -30,6 +30,10 @@ namespace PlanetHarvest.Core
         public int frameLimit = FramePacing.Default;
         /// <summary>Calm UI (UI/UiMotion.Reduced): no pulses, values jump to their target. Older files load off.</summary>
         public bool reduceMotion;
+        /// <summary>How far plants are drawn (<see cref="Planets.Flora.FloraReach"/>); older files load the middle range.</summary>
+        public Planets.Flora.FloraReach floraReach = Planets.Flora.FloraQuality.DefaultReach;
+        /// <summary>How much of the vegetation stays in memory (<see cref="Planets.Flora.FloraPreload"/>); older files load "around".</summary>
+        public Planets.Flora.FloraPreload floraPreload = Planets.Flora.FloraQuality.DefaultPreload;
 
         /// <summary>Brings every value into its valid range; returns this for chaining.</summary>
         public GameSettings Sanitize(int qualityLevels)
@@ -41,6 +45,8 @@ namespace PlanetHarvest.Core
             bindings ??= string.Empty;
             autosaveMinutes = AutosavePolicy.Sanitize(autosaveMinutes);
             frameLimit = FramePacing.Sanitize(frameLimit);
+            floraReach = Planets.Flora.FloraQuality.Sanitize(floraReach);
+            floraPreload = Planets.Flora.FloraQuality.Sanitize(floraPreload);
             return this;
         }
 

@@ -416,7 +416,7 @@ namespace PlanetHarvest.Tests
         private static IEnumerator ToMode(GameDriver game, VehicleKind kind, HeavyMode mode)
         {
             yield return game.Press(Key.R);
-            float limit = Mathf.Max(HeavyControl.DrillArmSeconds, HeavyControl.Profile(kind).ArmSeconds) + 3;
+            float limit = HeavyControl.Profile(kind).ArmSeconds + 3;
             for (float end = Time.time + limit; Time.time < end && game.Miner.Vehicles.Mode(kind) != mode;) yield return null;
             if (game.Miner.Vehicles.Mode(kind) != mode) Debug.LogWarning($"[Bilder] {kind}: mode {game.Miner.Vehicles.Mode(kind)} instead of {mode}");
         }
@@ -534,14 +534,14 @@ namespace PlanetHarvest.Tests
 
             if (kind == VehicleKind.GiantDrill)
             {
-                yield return ToMode(game, kind, HeavyMode.Work);
                 var tip = Point("Bohrpunkt", 2, 6.9f);
                 (Vector3 eye, Vector3 target) Dig(float s) => (Nose() + body.right * (9 * s) + body.forward * 4 + body.up * 5, Nose());
                 // Beside the 8 m wide cut, high enough to look into it.
                 (Vector3 eye, Vector3 target) Bit(float s) => (tip() + body.right * (6.5f * s) + body.forward * 4 + body.up * 5, tip() - body.forward * .5f);
                 float side = OpenSide(game, Dig), near = OpenSide(game, Bit);
                 yield return Clear(8, Dig(side), Bit(near));
-                yield return DigShot(game, kind, () => Dig(side), () => Bit(near), .25f, Key.W);
+                // No bore mode (#464): the head runs on F, C tips the nose into the ground.
+                yield return DigShot(game, kind, () => Dig(side), () => Bit(near), .25f, Key.F, Key.W, Key.C);
             }
             else if (kind == VehicleKind.Leviathan)
             {

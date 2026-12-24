@@ -24,6 +24,8 @@ namespace PlanetHarvest.UI
         private RectTransform panel;
         private const float Width = 520, Side = 22, Inner = Width - 2 * Side, ControlX = 232, ControlW = Width - Side - ControlX,
             FirstRow = 58, RowStep = 40, RowHeight = 34, StepW = 40, RebindW = 262;
+        /// <summary>Height of the two vegetation rows: everything below them sits this much lower.</summary>
+        private const float Lower = 2 * RowStep;
         private const int VolumeSteps = 10;
         private const float ScaleStep = .125f;
 
@@ -40,7 +42,7 @@ namespace PlanetHarvest.UI
         }
 
         private TextMeshProUGUI title, languageName, rebind, reset, close, hint, shader;
-        private Step volume, quality, scale, autosave, frame;
+        private Step volume, quality, scale, autosave, frame, floraReach, floraPreload;
         private Switch bloom, motion, german, english;
         private RectTransform rebindKey;
         private int hints = -1;
@@ -60,7 +62,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(Width, 552), UiKit.Deep);
+            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(Width, 552 + Lower), UiKit.Deep);
             panel.gameObject.AddComponent<FitToScreen>();
             UiKit.Raster(panel);
             title = UiKit.Label(panel, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);
@@ -80,16 +82,19 @@ namespace PlanetHarvest.UI
             // Calm UI: values jump instead of gliding, nothing pulses (UiMotion.Reduced).
             motion = Toggle(7, ControlX, ControlW, ToggleMotion);
             motion.Name = RowName(7);
-            UiGauges.Seam(panel, Side, 383, Inner).name = "Trenner";
+            // Vegetation: drawing range and how much of it stays in memory (Planets/Flora/FloraRange.cs).
+            floraReach = Stepper(8, Planets.Flora.FloraRange.Count, () => StepFloraReach(-1), () => StepFloraReach(1));
+            floraPreload = Stepper(9, 3, () => StepFloraPreload(-1), () => StepFloraPreload(1));
+            UiGauges.Seam(panel, Side, 383 + Lower, Inner).name = "Trenner";
             // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
-            shader = FrameKit.Tile(panel, Side, 392, Inner, 36, 15, Icon.ActScan, () => mining.OpenMenu(FieldMenu.Shader)).label;
-            rebind = FrameKit.Tile(panel, Side, 434, RebindW, 36, 14, Icon.ActLink, StartRebind).label;
+            shader = FrameKit.Tile(panel, Side, 392 + Lower, Inner, 36, 15, Icon.ActScan, () => mining.OpenMenu(FieldMenu.Shader)).label;
+            rebind = FrameKit.Tile(panel, Side, 434 + Lower, RebindW, 36, 14, Icon.ActLink, StartRebind).label;
             // Wraps: a long key name takes room from the caption.
             UiText.Apply(rebind, TextRole.Hint, 14);
             rebindKey = UiGauges.KeyCap((RectTransform)rebind.transform.parent, "Tastenkappe", RebindW - 32, 8);
-            reset = FrameKit.Tile(panel, Side + RebindW + 8, 434, Inner - RebindW - 8, 36, 14, Icon.ActRotate, ResetBindings).label;
-            close = FrameKit.Tile(panel, Side, 476, Inner, 36, 15, Icon.StateCross, () => mining.CloseMenu()).label;
-            hint = UiKit.Label(panel, font, Side, 518, Inner, 24, 13, UiKit.Muted, TextRole.Hint);
+            reset = FrameKit.Tile(panel, Side + RebindW + 8, 434 + Lower, Inner - RebindW - 8, 36, 14, Icon.ActRotate, ResetBindings).label;
+            close = FrameKit.Tile(panel, Side, 476 + Lower, Inner, 36, 15, Icon.StateCross, () => mining.CloseMenu()).label;
+            hint = UiKit.Label(panel, font, Side, 518 + Lower, Inner, 24, 13, UiKit.Muted, TextRole.Hint);
             panel.gameObject.SetActive(false);
         }
 
@@ -161,6 +166,20 @@ namespace PlanetHarvest.UI
             Apply(true);
         }
 
+        /// <summary>Steps the drawing range of the vegetation (low / medium / high).</summary>
+        public void StepFloraReach(int direction)
+        {
+            Settings.floraReach = Planets.Flora.FloraQuality.Sanitize(Settings.floraReach + direction);
+            Apply(true);
+        }
+
+        /// <summary>Steps how much of the vegetation stays in memory (off / around / whole planet).</summary>
+        public void StepFloraPreload(int direction)
+        {
+            Settings.floraPreload = Planets.Flora.FloraQuality.Sanitize(Settings.floraPreload + direction);
+            Apply(true);
+        }
+
         private void StartRebind()
         {
             var action = player.Actions?.FindAction("Player/Interact");
@@ -204,6 +223,8 @@ namespace PlanetHarvest.UI
             Localization.Language = Settings.language;
             Art.PostEffects.Apply(mining.View, Settings.bloom);
             UiMotion.Reduced = Settings.reduceMotion;
+            Planets.Flora.FloraQuality.Reach = Settings.floraReach;
+            Planets.Flora.FloraQuality.Preload = Settings.floraPreload;
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
                 scaler.referenceResolution = ReferenceResolution / Settings.uiScale;
             if (player.Actions != null && !string.IsNullOrEmpty(Settings.bindings) && !save)
@@ -244,6 +265,9 @@ namespace PlanetHarvest.UI
                 (System.Array.IndexOf(FramePacing.Choices, Settings.frameLimit) + 1) / (float)FramePacing.Choices.Length);
             motion.Name.text = Localization.Text("settings.motion");
             Show(motion, Settings.reduceMotion ? "settings.on" : "settings.off", Settings.reduceMotion);
+            Show(floraReach, "settings.floraReach", Localization.Text(ReachKeys[(int)Settings.floraReach]),
+                ((int)Settings.floraReach + 1) / (float)Planets.Flora.FloraRange.Count);
+            Show(floraPreload, "settings.floraPreload", Localization.Text(PreloadKeys[(int)Settings.floraPreload]), ((int)Settings.floraPreload + 1) / 3f);
             rebind.text = Localization.Text("settings.rebind");
             reset.text = Localization.Text("settings.reset");
             shader.text = Localization.Text("settings.shader");
@@ -257,6 +281,9 @@ namespace PlanetHarvest.UI
             rebindKey.anchoredPosition = new Vector2(RebindW - cap - 12, -8);
             rebind.rectTransform.sizeDelta = new Vector2(RebindW - FrameKit.TextLeft - cap - 18, rebind.rectTransform.sizeDelta.y);
         }
+
+        private static readonly string[] ReachKeys = { "settings.floraLow", "settings.floraMedium", "settings.floraHigh" };
+        private static readonly string[] PreloadKeys = { "settings.preloadOff", "settings.preloadAround", "settings.preloadPlanet" };
 
         private static void Show(Step row, string key, string value, float share)
         {

@@ -78,7 +78,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   geöffnet (Editor, Tests), wird der Titel übersprungen.
 - **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode testbar:
   `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
-  `PlatformLowering`, `LoaderMotion`, `FiringSequence`, `ExcavationSites`, `StructureSiting`, `FloraField`, `FloraSight`, `PlantCutting`,
+  `PlatformLowering`, `LoaderMotion`, `FiringSequence`, `ExcavationSites`, `StructureSiting`, `FloraField`, `FloraSight`, `FloraRange`, `PlantCutting`,
   `Hotbar`, `Onboarding`, `CampaignModel`, `GaitBlend`, `CrewSections`, `SaveQueue`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
   der Szene. Neue Regeln nach diesem Muster bauen.
 - **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
@@ -122,8 +122,9 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Physikebene `Structure`: Werkzeuge und E zielen hindurch, Körper nicht.
 - **Pflanzen (#396–#403):** `Planets/Flora`, instanziert, **kein GameObject je Pflanze**; `FloraField` ist deterministisch,
   gespeichert und gesendet werden nur gefällte. `FloraSpecies` nur hinten ergänzen. Roden über `Mining/PlantCutting`; Bauen und
-  Fahren räumt über `ClearPlants` ohne Ertrag. Sichtgrenzen in `FloraSight`; `Keep` dort und `FloraKeep` in `Flora.hlsl` müssen gleich
-  bleiben (#434), ebenso `FloraSight.LodSize` und `FloraLodSize` (#439).
+  Fahren räumt über `ClearPlants` ohne Ertrag. Sichtweite und Vorladen kommen aus den Einstellungen
+  (`FloraRange`, `FloraQuality`, #463, #467), nie aus der Augenhöhe; die Stufen wechseln sofort. `FloraSight.Keep` und `FloraKeep` in
+  `Flora.hlsl` müssen gleich bleiben (#434), ebenso `FloraSight.LodSize` und `FloraLodSize`.
 - **Orbitalkanone (Klassen heißen weiter `EarthElevator`/`SpaceElevatorRig`):** `SpaceElevatorRig` liest alle Maße, Plätze
   (`SE_Slot_XX`), Ports (`SE_Port_XX`), Beine, Kapselplätze und den Laderarm aus dem importierten Blender-Modell; nicht hart
   codieren. Stufenregeln stehen rein in `EarthFreight` (ENTSCHEIDUNGEN #362–#375): je Anforderung eine Kapsel in Auftragsgröße,

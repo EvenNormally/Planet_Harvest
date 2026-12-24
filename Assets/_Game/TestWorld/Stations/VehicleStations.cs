@@ -395,7 +395,11 @@ namespace PlanetHarvest.TestWorld.Stations
             }
             digging = true;
             for (int i = 0; i < kinds.Length; i++)
+            {
                 if (HeavyControl.Profile(kinds[i]).Modes && !Bay.Driver(kinds[i]).RequestMode(seats[i])) Notes.Add(kinds[i] + ": Arbeitsmodus abgelehnt");
+                // Nobody slews here: the wheel swings by itself (its default is the hand slew, #466).
+                if (kinds[i] == VehicleKind.BucketWheel) Bay.SetPattern(kinds[i], DigPattern.Pendulum);
+            }
             for (float end = Time.time + seconds; Time.time < end;)
             {
                 for (int i = 0; i < kinds.Length; i++)

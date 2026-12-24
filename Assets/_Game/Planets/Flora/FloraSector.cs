@@ -6,7 +6,10 @@ namespace PlanetHarvest.Planets.Flora
 {
     /// <summary>
     /// One loaded sector: its plants, which of them still stand, and the ready instance matrices grouped by species and
-    /// variant (trees first). Pooled by <see cref="FloraWorld"/>; reloading allocates nothing.
+    /// variant (trees first). Pooled by <see cref="FloraWorld"/>; a pooled one reloads without allocating once its list
+    /// is long enough. A sector that is only kept in memory (<see cref="FloraPreload"/>) holds its plants and nothing else:
+    /// the matrices come from a shared stock when it enters the drawing range and go back when it has left it
+    /// (<see cref="Release"/>); the list of a new sector is as long as the sector has plants.
     /// </summary>
     internal sealed class FloraSector
     {
@@ -17,7 +20,7 @@ namespace PlanetHarvest.Planets.Flora
         }
 
         public int Id;
-        public readonly List<PlantInfo> Plants = new List<PlantInfo>(FloraField.SlotsPerSector);
+        public readonly List<PlantInfo> Plants = new List<PlantInfo>();
         public readonly bool[] Standing = new bool[FloraField.SlotsPerSector];
         /// <summary>Middle of the sector in the world, distance of the farthest foot and of the farthest crown from it.</summary>
         public Vector3 Centre;
@@ -33,9 +36,50 @@ namespace PlanetHarvest.Planets.Flora
 
         /// <summary>Instance data must be rebuilt; the ground must be compared with the mined cells again.</summary>
         public bool Stale, Recheck;
-        public float LastUsed;
+        /// <summary>
+        /// Real time at which the sector was last in the drawing range or asked for by a query, and at which it was last in the
+        /// range the setting keeps in memory.
+        /// </summary>
+        public float LastUsed, LastKept;
 
-        public readonly Matrix4x4[] Near = new Matrix4x4[FloraField.SlotsPerSector], Far = new Matrix4x4[FloraField.SlotsPerSector];
+        /// <summary>Instance matrices of the standing plants; null until <see cref="Build"/> and after <see cref="Release"/>.</summary>
+        public Matrix4x4[] Near, Far;
+        public bool HasPoses => Near != null;
+        private static readonly Stack<Matrix4x4[]> Stock = new Stack<Matrix4x4[]>();
+        private static readonly List<PlantInfo> Scratch = new List<PlantInfo>(FloraField.SlotsPerSector);
+
+        // Without a domain reload on entering play mode the stock would outlive the session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStock() => Stock.Clear();
+
+        /// <summary>Gives the instance matrices back; the next drawing builds them again.</summary>
+        public void Release()
+        {
+            if (Near == null) return;
+            // Beyond the stock they go to the collector: a smaller setting gives the memory back.
+            if (Stock.Count < MostStock)
+            {
+                Stock.Push(Near);
+                Stock.Push(Far);
+            }
+            Near = Far = null;
+            Stale = true;
+        }
+
+        /// <summary>Most matrix arrays kept for reuse (33 KB each): the sectors of a drawing range at "medium".</summary>
+        private const int MostStock = 600;
+
+        private static Matrix4x4[] Take() => Stock.Count > 0 ? Stock.Pop() : new Matrix4x4[FloraField.SlotsPerSector];
+
+        /// <summary>
+        /// Takes the instance matrices as soon as the sector is in the drawing range, not when it is first seen: so turning
+        /// the view allocates nothing (a new array is only made while sectors are loaded, as it always was).
+        /// </summary>
+        public void Prepare()
+        {
+            Near ??= Take();
+            Far ??= Take();
+        }
         public readonly List<Run> Runs = new List<Run>(64);
         /// <summary>Runs before this one are trees (drawn to the far limit), the rest is undergrowth.</summary>
         public int TreeRuns;
@@ -57,7 +101,13 @@ namespace PlanetHarvest.Planets.Flora
         public void Load(FloraMap map, int sector, VoxelPlanet planet, FloraState state)
         {
             Id = sector;
-            FloraField.Plants(map, sector, Plants);
+            // Through a shared list, so the own one is only as long as the sector needs (a pooled one keeps a fitting length).
+            FloraField.Plants(map, sector, Scratch);
+            Plants.Clear();
+            // Only ever longer: a pooled sector that shrank for a meadow would allocate again for the next forest.
+            if (Plants.Capacity < Scratch.Count) Plants.Capacity = Scratch.Count;
+            Plants.AddRange(Scratch);
+            LastKept = 0;
             Vector3 up = map.Centre(sector), middle = up * map.Ground.SurfaceRadius(up);
             FootReach = 0;
             Reach = 0;
@@ -124,6 +174,8 @@ namespace PlanetHarvest.Planets.Flora
         public void Build(Transform planet, float[] farScale)
         {
             Stale = false;
+            Near ??= Take();
+            Far ??= Take();
             Runs.Clear();
             System.Array.Clear(Counts, 0, Counts.Length);
             for (int i = 0; i < Plants.Count; i++)

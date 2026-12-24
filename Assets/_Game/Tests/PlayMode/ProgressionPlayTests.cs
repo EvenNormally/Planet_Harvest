@@ -969,12 +969,21 @@ namespace PlanetHarvest.Tests
             yield return game.HoldFor(4, Key.F, Key.A);
             Assert.Greater(Vector3.Dot(body.forward, forward), .999f, "the tracks do not turn in work mode");
             yield return game.HoldFor(6, Key.F, Key.W);
-            yield return game.Press(Key.T);
-            Assert.AreEqual(DigPattern.Manual, miner.Vehicles.Pattern(Wheel), "T: manual slew");
-            yield return game.HoldFor(3, Key.F, Key.D);
+            Assert.AreEqual(DigPattern.Manual, miner.Vehicles.Pattern(Wheel), "a new machine is slewed by hand");
+            Assert.Less(miner.Vehicles.Slew(Wheel), -20, "A slewed the boom to the left");
+            yield return game.HoldFor(5, Key.F, Key.D);
             Assert.Greater(miner.Vehicles.Slew(Wheel), 20, "D slews the boom to the right");
-            yield return game.HoldFor(3, Key.F, Key.A);
+            yield return game.HoldFor(.6f, Key.F);
+            float held = miner.Vehicles.Slew(Wheel);
+            yield return game.HoldFor(1, Key.F);
+            Assert.AreEqual(held, miner.Vehicles.Slew(Wheel), .01f, "by hand it stays where it was put");
             yield return game.Press(Key.T);
+            Assert.AreEqual(DigPattern.Pendulum, miner.Vehicles.Pattern(Wheel), "T: the boom swings on its own");
+            yield return game.HoldFor(2, Key.F);
+            Assert.AreNotEqual(held, miner.Vehicles.Slew(Wheel), "the pendulum swings while the wheel runs");
+            // The hand takes over in the pendulum pattern as well (#466).
+            yield return game.HoldFor(4, Key.F, Key.A);
+            Assert.Less(miner.Vehicles.Slew(Wheel), -20, "A slews in the pendulum pattern too");
             Time.timeScale = 1;
             yield return Stow(game);
             yield return game.HoldFor(2, Key.A);

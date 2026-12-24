@@ -1250,8 +1250,8 @@ namespace PlanetHarvest.Vehicles
         /// <summary>
         /// Giant drill (model DrillTank, Tools/Blender/fahrzeuge/f03_riesenbohrer.py): the chains run with the way of their
         /// side over wheels on swing arms, the telescope pushes the drill out while auger and crown turn against each other, the
-        /// open screw lifts the rock into the bunker, four gripper arms brace against the tunnel wall (their three rows share
-        /// one ease, or arm and shoe would hit the hull). The gauge is rig.track.gauge of the manifest.
+        /// open screw lifts the rock into the bunker. It has no outriggers (#465): the four gripper arms that ran out while it
+        /// bored are gone from model and table. The gauge is rig.track.gauge of the manifest.
         /// </summary>
         private static readonly Table GiantDrill = new Table(false, new[]
         {
@@ -1284,18 +1284,6 @@ namespace PlanetHarvest.Vehicles
             new MoveSpec("Fuellstandzeiger", Move.Slide, Y, 0.48f, R.Load, 2),
             new MoveSpec("Bunkerklappe_L", Move.Turn, Z, -48, R.Unload, 5),
             new MoveSpec("Bunkerklappe_R", Move.Turn, Z, 48, R.Unload, 5),
-            new MoveSpec("Stuetze_VL", Move.Turn, Z, -61.5f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzrohr_VL", Move.Slide, Y, -0.461f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzfuss_VL", Move.Turn, Z, 90, R.Dig, 2.2f),
-            new MoveSpec("Stuetze_VR", Move.Turn, Z, 61.5f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzrohr_VR", Move.Slide, Y, -0.461f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzfuss_VR", Move.Turn, Z, -90, R.Dig, 2.2f),
-            new MoveSpec("Stuetze_HL", Move.Turn, Z, -61.5f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzrohr_HL", Move.Slide, Y, -0.461f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzfuss_HL", Move.Turn, Z, 90, R.Dig, 2.2f),
-            new MoveSpec("Stuetze_HR", Move.Turn, Z, 61.5f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzrohr_HR", Move.Slide, Y, -0.461f, R.Dig, 2.2f),
-            new MoveSpec("Stuetzfuss_HR", Move.Turn, Z, -90, R.Dig, 2.2f),
             new MoveSpec("Luefter0", Move.Spin, Y, 120, R.Always),
             new MoveSpec("Luefter0", Move.Spin, Y, 380, R.Ridden),
             new MoveSpec("Luefter0", Move.Spin, Y, 400, R.Dig),

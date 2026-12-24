@@ -5,8 +5,8 @@ using UnityEngine;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// How far plants are drawn: the limits follow the horizon of the small planet, every plant ends at a limit of its own,
-    /// and what the renderer leaves out has already shrunk to nothing in the shader.
+    /// How far plants are drawn: the limits are fixed by the setting, every plant ends at a limit of its own, levels of
+    /// detail change at once, and what the renderer leaves out has already shrunk to nothing in the shader.
     /// </summary>
     public class FloraSightTests
     {
@@ -24,50 +24,79 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void OnFootTreesStayAtTheirBaseAndUndergrowthReachesItsCap()
+        public void EveryRangeIsWiderThanTheOneBeforeAndTheSmallestIsTheBaseOfTheRenderer()
         {
-            Assert.AreEqual(FloraSight.TreeLeast, FloraSight.Trees(Radius, OnFoot));
-            Assert.AreEqual(FloraSight.UnderMost, FloraSight.Undergrowth(Radius, OnFoot));
-            Assert.AreEqual(FloraRenderer.TreeFar, FloraSight.TreeLeast, "the base of the renderer");
-            Assert.AreEqual(FloraRenderer.UnderFar, FloraSight.UnderLeast);
-        }
-
-        [Test]
-        public void FromAboveTreesShowFartherButNeverBeyondTheMost()
-        {
-            float hill = FloraSight.Trees(Radius, 10 + OnFoot), vehicle = FloraSight.Trees(Radius, 40);
-            Assert.Greater(hill, FloraSight.TreeLeast);
-            Assert.Greater(vehicle, hill);
-            Assert.LessOrEqual(vehicle, FloraSight.TreeMost);
-            Assert.AreEqual(FloraSight.TreeMost, FloraSight.Trees(Radius, 500));
-            Assert.AreEqual(FloraSight.UnderMost, FloraSight.Undergrowth(Radius, 500));
-            Assert.AreEqual(FloraSight.PropMost, FloraSight.Props(Radius, 500));
-        }
-
-        [Test]
-        public void LimitsAreStepsThatOnlyGrowWithTheEye()
-        {
-            float trees = 0, under = 0, props = 0;
-            for (float eye = 0; eye <= 120; eye += .37f)
+            Assert.AreEqual(3, FloraRange.Count);
+            var low = FloraRange.Of(FloraReach.Low);
+            Assert.AreEqual(FloraRenderer.TreeFar, low.Trees, "the base of the renderer");
+            Assert.AreEqual(FloraRenderer.UnderFar, low.Under);
+            for (int i = 1; i < FloraRange.Count; i++)
             {
-                float t = FloraSight.Trees(Radius, eye), u = FloraSight.Undergrowth(Radius, eye), p = FloraSight.Props(Radius, eye);
-                foreach (float limit in new[] { t, u, p })
-                    Assert.AreEqual(0, Mathf.Abs(limit / FloraSight.Step - Mathf.Round(limit / FloraSight.Step)), 1e-4f, $"{limit} m at {eye} m");
-                Assert.GreaterOrEqual(t, trees);
-                Assert.GreaterOrEqual(u, under);
-                Assert.GreaterOrEqual(p, props);
-                Assert.That(t, Is.InRange(FloraSight.TreeLeast, FloraSight.TreeMost));
-                Assert.That(u, Is.InRange(FloraSight.UnderLeast, FloraSight.UnderMost));
-                (trees, under, props) = (t, u, p);
+                var before = FloraRange.Of((FloraReach)(i - 1));
+                var range = FloraRange.Of((FloraReach)i);
+                Assert.Greater(range.Trees, before.Trees);
+                Assert.Greater(range.Under, before.Under);
+                Assert.Greater(range.Props, before.Props);
+                Assert.Greater(range.Trees, range.Under, "trees show farther than bushes");
+            }
+            Assert.AreEqual(FloraRange.Of(FloraReach.High).Trees, FloraRange.Of((FloraReach)99).Trees, "an unknown value is the nearest known one");
+        }
+
+        /// <summary>
+        /// From the middle range on, the first plants end about where the ground of the small planet hides them from somebody
+        /// on foot anyway: trees and bushes grow behind the horizon instead of inside the picture.
+        /// </summary>
+        [Test]
+        public void FromTheMiddleRangeOnThinningStartsAtTheHorizonOfAWalker()
+        {
+            float treeTops = FloraSight.Horizon(Radius, OnFoot) + FloraSight.Horizon(Radius, FloraSight.TreeHeight);
+            float bushTops = FloraSight.Horizon(Radius, OnFoot) + FloraSight.Horizon(Radius, 1);
+            for (int i = (int)FloraReach.Medium; i < FloraRange.Count; i++)
+            {
+                var range = FloraRange.Of((FloraReach)i);
+                Assert.GreaterOrEqual(range.Trees * FloraSight.ThinFrom, treeTops - 2, $"trees at {(FloraReach)i}");
+                Assert.GreaterOrEqual(range.Under * FloraSight.ThinFrom, bushTops - 2, $"undergrowth at {(FloraReach)i}");
             }
         }
 
         [Test]
-        public void TheEyeHeightIsTheLargerOneAndNeverNegative()
+        public void PlantsGrowOverATenthOfTheirLimit()
         {
-            Assert.AreEqual(12, FloraSight.EyeHeight(352, 350, 340), 1e-3f, "on a hill the mean sphere counts");
-            Assert.AreEqual(2, FloraSight.EyeHeight(332, 330, 340), 1e-3f, "in a hollow the ground counts");
-            Assert.AreEqual(0, FloraSight.EyeHeight(320, 330, 340), "underground");
+            for (int i = 0; i < FloraRange.Count; i++)
+            {
+                var range = FloraRange.Of((FloraReach)i);
+                Vector4 fade = FloraSight.Fade(range.Trees, range.TreeBand);
+                Assert.AreEqual(range.Trees * FloraRange.BandShare, fade.y - fade.x, 1e-3f);
+                Assert.GreaterOrEqual(range.TreeBand, 15.99f, "slow enough for a fast ride");
+                Assert.GreaterOrEqual(range.UnderBand, 6.99f);
+            }
+        }
+
+        [Test]
+        public void TheSettingSaysWhatStaysInMemory()
+        {
+            var range = FloraRange.Of(FloraReach.Medium);
+            Assert.AreEqual(0, range.Kept(FloraPreload.Off));
+            Assert.AreEqual(range.Trees * FloraRange.AroundFactor, range.Kept(FloraPreload.Around));
+            Assert.IsTrue(float.IsPositiveInfinity(range.Kept(FloraPreload.Planet)));
+            Assert.AreEqual(FloraRange.KeepSeconds, FloraRange.KeptFor(FloraPreload.Off));
+            Assert.AreEqual(FloraRange.AroundSeconds, FloraRange.KeptFor(FloraPreload.Around));
+            Assert.IsTrue(float.IsPositiveInfinity(FloraRange.KeptFor(FloraPreload.Planet)));
+            Assert.AreEqual(FloraPreload.Planet, FloraQuality.Sanitize((FloraPreload)7));
+            Assert.AreEqual(FloraReach.Low, FloraQuality.Sanitize((FloraReach)(-2)));
+        }
+
+        /// <summary>No level hands over by size any more (#463): nothing grows out of the ground for a change of level.</summary>
+        [Test]
+        public void NoLevelOfTheSeenPlantsHasABand()
+        {
+            foreach (bool tree in new[] { true, false })
+            for (int level = 0; level < FloraSight.SeenLevels; level++)
+            {
+                Assert.AreEqual(Vector4.zero, FloraSight.Lod(tree, level), $"tree {tree}, level {level}");
+                Vector2 reach = FloraSight.LodReach(tree, level, FloraHold.EyeSlack);
+                if (level > 0) Assert.AreEqual(FloraSight.LodReach(tree, level - 1, FloraHold.EyeSlack).y, reach.x, "the levels meet exactly");
+            }
         }
 
         /// <summary>
@@ -76,8 +105,9 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ThinningStartsBeyondTheMiddleLevel()
         {
-            Assert.Greater(FloraSight.TreeLeast * FloraSight.ThinFrom, FloraRenderer.TreeMiddle + FloraHold.EyeSlack);
-            Assert.Greater(FloraSight.UnderLeast * FloraSight.ThinFrom, FloraRenderer.UnderMiddle + FloraHold.EyeSlack);
+            var least = FloraRange.Of(FloraReach.Low);
+            Assert.Greater(least.Trees * FloraSight.ThinFrom, FloraRenderer.TreeMiddle + FloraHold.EyeSlack);
+            Assert.Greater(least.Under * FloraSight.ThinFrom, FloraRenderer.UnderMiddle + FloraHold.EyeSlack);
         }
 
         /// <summary>
@@ -205,7 +235,7 @@ namespace PlanetHarvest.Tests
             var random = new System.Random(3);
             for (int i = 0; i < 2000; i++)
             {
-                float limit = Mathf.Lerp(FloraSight.UnderLeast, FloraSight.TreeMost, (float)random.NextDouble());
+                float limit = Mathf.Lerp(FloraRange.Of(FloraReach.Low).Under, FloraRange.Of(FloraReach.High).Trees, (float)random.NextDouble());
                 float x = (float)random.NextDouble() * Radius, size = Mathf.Lerp(.6f, 1.6f, (float)random.NextDouble());
                 Vector4 fade = FloraSight.Fade(limit, 6);
                 float end = fade.y * (1 - fade.z * (1 - FloraSight.Keep(x, 0, 0, size)));
@@ -243,15 +273,15 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ASingleStepDownIsIgnoredAndShotsSwitchAtOnce()
+        public void TheSameLimitChangesNothingAndShotsSwitchAtOnce()
         {
-            var limit = new FloraLimit(200);
-            limit.Want(200 - FloraSight.Step, false);
-            Assert.AreEqual(200, limit.Wanted);
-            limit.Want(200 - 2 * FloraSight.Step, false);
-            Assert.AreEqual(190, limit.Wanted);
-            limit.Want(195, false);
-            Assert.AreEqual(195, limit.Wanted, "up at once");
+            var limit = new FloraLimit(220);
+            limit.Want(220, false);
+            Assert.AreEqual(220, limit.Wanted);
+            Assert.AreEqual(220, limit.Shown);
+            limit.Want(160, false);
+            Assert.AreEqual(160, limit.Wanted, "a smaller setting");
+            Assert.AreEqual(220, limit.Sorted, "kept while the plants shrink");
             limit.Want(300, true);
             Assert.AreEqual(300, limit.Shown);
             Assert.AreEqual(300, limit.Sorted);

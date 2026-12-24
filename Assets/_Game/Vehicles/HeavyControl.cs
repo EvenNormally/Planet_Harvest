@@ -5,8 +5,9 @@ namespace PlanetHarvest.Vehicles
 {
     /// <summary>
     /// Operating mode of a heavy vehicle (<see cref="VehicleSnapshot.mode"/>; save and network data, append only).
-    /// Vehicles with modes (<see cref="ControlProfile.Modes"/>) either drive or work, never both; the two transitions
-    /// take <see cref="ControlProfile.ArmSeconds"/>. Vehicles without modes stay in <see cref="Drive"/> and dig at will.
+    /// Vehicles with modes (<see cref="ControlProfile.Modes"/>: only the bucket wheel) either drive or work, never both;
+    /// the two transitions take <see cref="ControlProfile.ArmSeconds"/>. Vehicles without modes stay in
+    /// <see cref="Drive"/> and dig at will.
     /// </summary>
     public enum HeavyMode : byte
     {
@@ -28,9 +29,9 @@ namespace PlanetHarvest.Vehicles
         Tube = 0,
         /// <summary>Giant drill (stage 1+): 12 × 6 m box section with a level floor, pitch ±12°.</summary>
         Ramp = 1,
-        /// <summary>Bucket wheel: the boom swings on its own between the slew limits.</summary>
+        /// <summary>Bucket wheel: the boom swings on its own between the slew limits while nobody slews it.</summary>
         Pendulum = 2,
-        /// <summary>Bucket wheel: A / D slew the boom by hand.</summary>
+        /// <summary>Bucket wheel: A / D slew the boom by hand and it stays there (the pattern of a new machine).</summary>
         Manual = 3,
         /// <summary>Crystal crawler: dissolves a wide swath ahead while it walks.</summary>
         Swath = 4,
@@ -77,11 +78,13 @@ namespace PlanetHarvest.Vehicles
     /// Control rules of the heavy vehicles (pure, no Unity objects; ENTSCHEIDUNGEN.md #254). Each type steers and digs in
     /// its own way:
     /// <list type="bullet">
-    /// <item>Giant drill: tracks. Drive mode 6 m/s; bore mode (R, 1.5 s) advances by itself while W is held (the head
-    /// runs, A / D steer gently, Space / C pitch), F / LMB turns the head standing. Patterns tube and ramp (stage 1+).</item>
+    /// <item>Giant drill: tracks, no modes (#464). F / LMB runs the head at any time, standing or driving; W / S drive forward
+    /// and back along the nose, Space / C pitch it at any time, A / D steer (gently while it bores). Without the head it
+    /// follows the slope of its own tunnel in both directions. Patterns tube and ramp (stage 1+; R and T switch).</item>
     /// <item>Bucket wheel: tracks. Drive mode only drives (boom up); work mode (R, 3 s, sets or confirms the working level
-    /// on an even stand) locks the tracks: W / S creep, Space / C raise and lower the cut, F / LMB runs the wheel. Patterns
-    /// pendulum (the boom swings on its own) and manual (A / D slew).</item>
+    /// on an even stand) locks the tracks: W / S creep, Space / C raise and lower the cut, F / LMB runs the wheel and A / D
+    /// slew the boom by hand in both patterns (#466). Patterns manual (the boom stays where the rider put it) and pendulum
+    /// (it swings on its own while the wheel runs and nobody slews).</item>
     /// <item>Crystal crawler: walker. The body turns to the camera, A / D strafe. Patterns swath (dissolves while it walks,
     /// Space / C move the floor) and pulse (hold F / LMB standing to charge, release dissolves a crater).</item>
     /// <item>Leviathan: swimmer. The body turns to the camera, W / S thrust with momentum, A / D glide sideways, Space / C
@@ -90,7 +93,7 @@ namespace PlanetHarvest.Vehicles
     /// </summary>
     public static class HeavyControl
     {
-        /// <summary>Turn rate of tracks in drive mode and of the drill's bore mode (degrees per second).</summary>
+        /// <summary>Turn rate of tracks, and of the drill while its head runs (degrees per second).</summary>
         public const float TrackTurnRate = 45, BoreTurnRate = 15;
         /// <summary>Walker and swimmer: the body turns towards the camera at this rate (degrees per second).</summary>
         public const float WalkerTurnRate = 70, SwimmerTurnRate = 32;
@@ -99,8 +102,28 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Walker: sideways speed as a share of its walking speed.</summary>
         public const float StrafeShare = .7f;
 
-        /// <summary>Giant drill: change-over to and from bore mode (s), and the share of the drive speed when reversing in bore mode.</summary>
-        public const float DrillArmSeconds = 1.5f, BoreReverseShare = .5f;
+        /// <summary>Giant drill: share of the drive speed when it backs up while the head runs.</summary>
+        public const float BoreReverseShare = .5f;
+
+        /// <summary>
+        /// Borer, tube: how far ahead of the body's front end the round face of the cut ends on the axis (m), at least.
+        /// Enough for the tip of the head; what is cut further ahead is floor at the old pitch (#464).
+        /// </summary>
+        public const float BoreLead = 3.5f;
+        /// <summary>
+        /// Borer, tube: the centre of the round face lies at most this far behind the body's front end (m). The rows the
+        /// driver asks to be free lie low and just ahead of the body; with the centre further back (a wide tube with a
+        /// short lead) the cells there kept their centres outside the face and the machine stood in front of its own cut.
+        /// </summary>
+        public const float BoreFaceBack = 1.5f;
+        /// <summary>
+        /// What the driver asks to be free before it moves: points this far ahead of the footprint, at two heights above
+        /// the climb and this share of the width to either side.
+        /// </summary>
+        public const float BlockAhead = .4f, BlockLow = .4f, BlockHigh = 1.6f, BlockSide = .35f;
+
+        /// <summary>Borer, tube: metres from the middle of the body to the centre of the round face of the cut, along the axis.</summary>
+        public static float BoreFace(float halfLength, float radius) => halfLength + Mathf.Max(BoreLead - radius, -BoreFaceBack);
 
         /// <summary>Bucket wheel: change-over (s); highest cut above the working level (m) and how fast Space / C move it (m/s).</summary>
         public const float ExcavatorArmSeconds = 3, MaxCutHeight = 6, CutHeightRate = 1.5f;
@@ -120,8 +143,8 @@ namespace PlanetHarvest.Vehicles
             // HoverBike, HoverHauler: ridden on the player's own physics (no heavy control).
             new ControlProfile(Steering.Tracks, false, 0),
             new ControlProfile(Steering.Tracks, false, 0),
-            new ControlProfile(Steering.Tracks, true, DrillArmSeconds, DigPattern.Tube, DigPattern.Ramp),
-            new ControlProfile(Steering.Tracks, true, ExcavatorArmSeconds, DigPattern.Pendulum, DigPattern.Manual),
+            new ControlProfile(Steering.Tracks, false, 0, DigPattern.Tube, DigPattern.Ramp),
+            new ControlProfile(Steering.Tracks, true, ExcavatorArmSeconds, DigPattern.Manual, DigPattern.Pendulum),
             new ControlProfile(Steering.Tracks, false, 0),
             new ControlProfile(Steering.Walker, false, 0, DigPattern.Swath, DigPattern.Pulse),
             new ControlProfile(Steering.Swimmer, false, 0, DigPattern.Maw, DigPattern.Layer)

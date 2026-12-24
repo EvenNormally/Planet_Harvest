@@ -33,7 +33,10 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Planet-local hub position at the end of the last job (metres), valid while <see cref="HasHub"/>.</summary>
         public Vector3 LastHub { get; private set; }
         public bool HasHub { get; private set; }
-        /// <summary>Manual pattern: the slew moves only by <see cref="Turn"/>; <see cref="Step"/> leaves it where it is.</summary>
+        /// <summary>
+        /// Manual pattern: the slew moves only by <see cref="Turn"/>; <see cref="Step"/> leaves it where it is. (The rider
+        /// may <see cref="Turn"/> in the pendulum pattern as well.)
+        /// </summary>
         public bool Manual { get; set; }
 
         /// <summary>Slew limit (± degrees) and rate (degrees per second) of the current stage.</summary>
@@ -66,10 +69,15 @@ namespace PlanetHarvest.Vehicles
             if (seconds > 0) pending += seconds;
         }
 
-        /// <summary>Manual pattern: slews by <paramref name="degrees"/> (positive right) within ±<see cref="Limit"/>. Returns the change.</summary>
+        /// <summary>
+        /// The rider slews by <paramref name="degrees"/> (positive right) within ±<see cref="Limit"/>, in either pattern: the
+        /// pendulum goes on from there in the direction of the hand, and the time it had gathered is dropped, so it does not
+        /// jump on when the hand lets go. Returns the change.
+        /// </summary>
         public float Turn(float degrees)
         {
             if (float.IsNaN(degrees)) return 0;
+            pending = 0;
             float next = Mathf.Clamp(Angle + degrees, -Limit, Limit);
             float taken = next - Angle;
             Angle = next;

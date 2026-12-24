@@ -3,23 +3,17 @@ using UnityEngine;
 namespace PlanetHarvest.Planets.Flora
 {
     /// <summary>
-    /// How far plants and scenery are drawn (pure). The planet is small, so the horizon is close: something of a given
-    /// height disappears behind it at <see cref="Horizon"/> of the eye plus <see cref="Horizon"/> of its own height. The
-    /// drawing limits follow that distance, so things come up over the horizon instead of appearing inside the picture.
-    /// Limits move in steps, so the sorted arrays of <see cref="FloraRenderer"/> stay as they are while the eye bobs.
-    /// Within the limit every plant has one of its own (<see cref="Share"/>), so the vegetation thins out instead of ending
-    /// in a ring. One level of detail hands over to the next by size, in a band before every change (<see cref="Lod"/>).
+    /// How the vegetation ends with distance (pure). The drawing limits themselves are fixed per setting
+    /// (<see cref="FloraRange"/>): a limit that followed the height of the eye made every plant before it grow and shrink
+    /// with every step up or down. Within the limit every plant has an end of its own (<see cref="Share"/>), so the
+    /// vegetation thins out instead of ending in a ring; the planet is small, so with the middle setting the thinning starts
+    /// about where the ground hides a tree anyway (<see cref="Horizon"/>). One level of detail hands over to the next at
+    /// once, where the arrays are sorted (<see cref="LodReach"/>); nothing grows or shrinks for a change of level.
     /// </summary>
     public static class FloraSight
     {
-        /// <summary>Limits of trees and undergrowth in metres: never below the first, never above the second.</summary>
-        public const float TreeLeast = 160, TreeMost = 300, UnderLeast = 45, UnderMost = 70;
-        /// <summary>Limits of the decoration sectors (rocks, crystals).</summary>
-        public const float PropLeast = 95, PropMost = 220;
-        /// <summary>Heights the limits are computed for: a tall tree, a tall bush, a big rock.</summary>
-        public const float TreeHeight = 14, UnderHeight = 2.5f, PropHeight = 3;
-        /// <summary>Metres beyond the horizon (hills, the fade band) and size of a step.</summary>
-        public const float Reserve = 8, Step = 5;
+        /// <summary>Heights the limits were chosen for: a tall tree, a tall bush.</summary>
+        public const float TreeHeight = 14, UnderHeight = 2.5f;
         /// <summary>The first plants end at this share of the limit, the last at the limit itself.</summary>
         public const float ThinFrom = .6f;
         /// <summary>
@@ -29,19 +23,20 @@ namespace PlanetHarvest.Planets.Flora
         public const float EndMargin = 1;
         /// <summary>
         /// Metres at which trees and undergrowth have changed from the near to the middle and from the middle to the far mesh.
-        /// The last change ends before the first plants are left out, so only far meshes are ever left out. (At the smallest
-        /// limit undergrowth already starts to shrink towards its own end inside the last band; both copies then shrink
-        /// alike.)
+        /// The last change lies before the first plants are left out at every <see cref="FloraRange"/>, so only far meshes are
+        /// ever left out. Farther out than before #463 (35 / 80 and 12 / 25 m): the change is at once, so it has to happen
+        /// where the difference between two levels is a few pixels.
         /// </summary>
-        public const float TreeNear = 35, TreeMiddle = 80, UnderNear = 12, UnderMiddle = 25;
+        public const float TreeNear = 45, TreeMiddle = 95, UnderNear = 18, UnderMiddle = 40;
         /// <summary>
-        /// Metres before those limits over which one level hands over to the next. Undergrowth grows from its foot, so the
-        /// smaller copy is hidden inside the whole one. Trees change at once (0): a smaller copy would stand as a second small
-        /// tree under the crown, and their three levels share shape and colour per variant, so the change is hard to see.
-        /// A change at once is decided where the arrays are sorted, never in the shader: the camera may still move after the
-        /// sorting (shake), and a plant must then show at the level it was sorted into instead of at none.
+        /// Metres before those limits over which one level hands over to the next by size: none. A copy that grew from the
+        /// foot inside the other one showed as plants coming out of the ground right before the player, because the levels do
+        /// not have the same outline (#439 gave undergrowth bands of 3 and 5 m). A change at once is decided where the arrays
+        /// are sorted, never in the shader: the camera may still move after the sorting (shake), and a plant must then show at
+        /// the level it was sorted into instead of at none. The bands stay in the code as numbers, so a level could get one
+        /// again without touching the shader.
         /// </summary>
-        public const float TreeNearBand = 0, TreeMiddleBand = 0, UnderNearBand = 3, UnderMiddleBand = 5;
+        public const float TreeNearBand = 0, TreeMiddleBand = 0, UnderNearBand = 0, UnderMiddleBand = 0;
         /// <summary>
         /// Trees cast shadows this far, close ones from their middle mesh, the rest from the far mesh; and the bands before
         /// both limits. The two shadow meshes change at once like the trees themselves; at the far limit the shadow shrinks
@@ -60,26 +55,6 @@ namespace PlanetHarvest.Planets.Flora
         /// <summary>Distance to the horizon of a sphere for a point this high above it (0 at or below the surface).</summary>
         public static float Horizon(float radius, float height) =>
             height <= 0 || radius <= 0 ? 0 : Mathf.Sqrt(height * (2 * radius + height));
-
-        /// <summary>
-        /// Height of the eye that counts for the horizon: above the ground below it, or above the mean sphere if that is
-        /// more (on a hill one sees as far as the hill is high; in a hollow the ground below still counts).
-        /// </summary>
-        public static float EyeHeight(float eyeRadius, float groundRadius, float meanRadius) =>
-            Mathf.Max(0, Mathf.Max(eyeRadius - groundRadius, eyeRadius - meanRadius));
-
-        /// <summary>Drawing limit for things of one height, rounded up to a step and kept within its bounds.</summary>
-        public static float Limit(float radius, float eyeHeight, float thingHeight, float least, float most)
-        {
-            float limit = Horizon(radius, eyeHeight) + Horizon(radius, thingHeight) + Reserve;
-            return Mathf.Clamp(Mathf.Ceil(limit / Step) * Step, least, most);
-        }
-
-        public static float Trees(float radius, float eyeHeight) => Limit(radius, eyeHeight, TreeHeight, TreeLeast, TreeMost);
-
-        public static float Undergrowth(float radius, float eyeHeight) => Limit(radius, eyeHeight, UnderHeight, UnderLeast, UnderMost);
-
-        public static float Props(float radius, float eyeHeight) => Limit(radius, eyeHeight, PropHeight, PropLeast, PropMost);
 
         /// <summary>
         /// How long a plant stays (0 = one of the first to go, 1 = one of the last): even over the foot points, three quarters
@@ -180,7 +155,7 @@ namespace PlanetHarvest.Planets.Flora
     }
 
     /// <summary>
-    /// A drawing limit that follows the eye without a jump (pure). The plants are sorted up to <see cref="Sorted"/>, the
+    /// A drawing limit that follows a change of the setting without a jump (pure). The plants are sorted up to <see cref="Sorted"/>, the
     /// shader shows them up to <see cref="Shown"/>, which glides to the wanted limit and is never the larger one: new plants
     /// are there before they grow, old ones leave the arrays after they are gone.
     /// </summary>
@@ -199,8 +174,8 @@ namespace PlanetHarvest.Planets.Flora
         }
 
         /// <summary>
-        /// The limit for the present eye height. A single step down is ignored, so an eye on the border between two steps does
-        /// not switch back and forth. <paramref name="now"/>: without the glide (first picture, shots).
+        /// The limit in force (it only changes with the setting). <paramref name="now"/>: without the glide (first picture,
+        /// shots).
         /// </summary>
         public void Want(float metres, bool now)
         {
@@ -209,7 +184,7 @@ namespace PlanetHarvest.Planets.Flora
                 Sorted = Shown = Wanted = metres;
                 return;
             }
-            if (metres <= Wanted && metres > Wanted - 2 * FloraSight.Step) return;
+            if (metres == Wanted) return;
             Wanted = metres;
             Sorted = Mathf.Max(Sorted, metres);
         }
