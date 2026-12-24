@@ -144,10 +144,12 @@ Shader "Planet Harvest/Earth Terrain"
             // pattern as well as by its colour: 0 iron = rusty beds with nuggets, 1 copper = branching veins with a patina,
             // 2 quartz = upright crystal shards, 3 gold = nuggets and flecks, 4 titanium = angular plates, 5 alien alloy = a
             // lattice no rock grows, 6 core material = glowing cracks in a crust, 7 planet heart = molten blotches.
+            // Three random numbers of a cell without a sine: the cells ask for it 27 times a pixel.
             float3 Hash3(float3 p)
             {
-                p = float3(dot(p, float3(127.1, 311.7, 74.7)), dot(p, float3(269.5, 183.3, 246.1)), dot(p, float3(113.5, 271.9, 124.6)));
-                return frac(sin(p) * 43758.5453);
+                p = frac(p * float3(0.1031, 0.1030, 0.0973));
+                p += dot(p, p.yxz + 33.33);
+                return frac((p.xxy + p.yxx) * p.zyx);
             }
 
             // Cells in planet space: x = distance to the nearest seed, y = distance to the border of the cell (0 on the
@@ -222,7 +224,9 @@ Shader "Planet Harvest/Earth Terrain"
                 {
                     // Gold: angular nuggets in the rich rock, flecks round them and a hair-thin veinlet, bare rock elsewhere.
                     float3 big = Cells(p * 2.6);
-                    float3 tiny = Cells(p * 5.0 + 5.2);
+                    // Flecks only in the rich rock: the second set of cells is not paid for in barren rock.
+                    float3 tiny = float3(1, 0, 0);
+                    if (rich > 0.03) tiny = Cells(p * 5.0 + 5.2);
                     float nugget = step(lerp(0.97, 0.66, rich), big.z) * smoothstep(0.05, 0.1, big.y);
                     float fleck = step(lerp(0.97, 0.8, rich), tiny.z) * smoothstep(0.08, 0.14, tiny.y);
                     float thread = (1 - smoothstep(0.006, 0.014, abs(Noise(p * 0.9 + 8.4) + 0.25 * Noise(p * 2.7) - 0.62))) * smoothstep(0.3, 0.6, rich);
@@ -256,7 +260,8 @@ Shader "Planet Harvest/Earth Terrain"
                 {
                     // Core material: a dark crust broken into plates; the wide cracks glow, fine ones branch off beside them.
                     float3 wide = Cells(p * 0.7);
-                    float3 thin = Cells(p * 2.3 + 9.1);
+                    float3 thin = float3(1, 1, 0);
+                    if (wide.y < 0.3) thin = Cells(p * 2.3 + 9.1);
                     float crack = 1 - smoothstep(0.012, 0.05, wide.y);
                     float branch = (1 - smoothstep(0.006, 0.024, thin.y)) * (1 - smoothstep(0.08, 0.3, wide.y));
                     float heat = 1 - smoothstep(0.04, 0.26, wide.y);
@@ -660,12 +665,17 @@ Shader "Planet Harvest/Earth Terrain"
                     // Ore: the host rock of the stratum with the ore's own habit in it (OreHabit). Only the host rock is
                     // grained and jointed: the mineral stays clean and readable. Far away the habit is smaller than a
                     // pixel and would flicker, so it settles into its mean colour.
-                    half crust;
-                    ore = OreHabit(p, radius, patch, turned, crust);
+                    // Beyond that nothing of it is computed.
+                    half crustFar = _Ore > 5.5 && _Ore < 6.5 ? 0.56h : 1.0h;
+                    half crust = crustFar;
+                    ore = half3(0.3h, 1.0h, 0.0h);
+                    UNITY_BRANCH
+                    if (eyeDistance < 150) ore = OreHabit(p, radius, patch, turned, crust);
                     half away = smoothstep(45, 150, eyeDistance);
                     ore.x = lerp(ore.x, 0.3h, away);
                     ore.y = lerp(ore.y, 1.0h, away);
                     ore.z *= 1 - away;
+                    crust = lerp(crust, crustFar, away);
                     half3 host = lerp(DepthRamp(depth), _Ground.rgb, 0.6) * rockTone * (0.9 + 0.16 * patch) * Fracture(p, radius, depth, patch) * crust;
                     color = lerp(host, _Mark.rgb * ore.y, ore.x);
                     // A dark seam where mineral meets rock, as drawn with a pen.
