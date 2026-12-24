@@ -879,7 +879,7 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v33 (`ExpeditionSnapshot.CurrentVersion`; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v34 (`ExpeditionSnapshot.CurrentVersion`; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
 „Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
 (`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
@@ -1365,9 +1365,10 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
   nur der Schalter des Umgebungslichts und über 120 m Kamerahöhe 0). Schaum und Uferlinien blenden zwischen 250 und 600 m aus.
 - **Testzugang:** `DeveloperMode.DrawStation` (F12, Abschnitt „Raumstation“) und Teststation 15 (`TestWorld/Stations/OrbitStations`).
 
-## Gebäudefarben, Sortierer mit zwei Modi, Meeresgrund (Stand 24.12.2026 e, Spielstand v33 unverändert)
+## Gebäudefarben, Sortierer mit zwei Modi, Meeresgrund (Stand 24.12.2026 e, Spielstand v34)
 
-Entscheidungen #509–#514. Kein neues Feld in Spielstand oder Netz, Weltkennung unverändert.
+Entscheidungen #509–#515. Kein neues Feld in Spielstand oder Netz, Weltkennung unverändert. Die Version steigt trotzdem auf 34
+(#515): Ein Build mit v33 lehnt Sortierer-Regeln mit 20 Zahlen ab und kennt den Meeresgrund nicht.
 
 - **Icons:** `Editor/IconBaker` beleuchtet mit Sonne, Halbkugellicht und Schattenton des Spiels und legt die Farbkorrektur des
   Werks-Looks auf jedes Bild (`IconBaker.Grade`). Gebacken wird immer mit den Werksfarben.
