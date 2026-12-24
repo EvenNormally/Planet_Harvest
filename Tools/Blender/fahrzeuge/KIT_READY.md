@@ -62,6 +62,27 @@ Budgets der heutigen Module (Richtwert für neue Fassungen: LOD0 bis rund 125 % 
 | Leviathan | 115.000 / 40.000 / 9.200 |
 | Transportdrohne | 27.500 / 9.600 / 2.200 |
 
+## Federung
+
+Jedes Fahrzeug mit Bodenkontakt hat eine Federung, die das Spiel aus dem echten Boden rechnet (`Vehicles/Suspension`, nur Anzeige).
+
+- **Stationen:** `r.station(i, punkt, (ein, aus))` setzt den Anker `Federpunkt<i>` dorthin, wo Rad, Raupe oder Kissen in Ruhe
+  den Boden trifft (Kissen: Mitte der Unterseite). Das Spiel misst dort den Boden und liefert das Signal `Travel<i>`:
+  1 = ganz eingefedert (Boden drückt das Teil zum Körper), −1 = ganz ausgefedert, bezogen auf den größeren der beiden Wege.
+  Höchstens zwölf Stationen (`Travel0` … `Travel11`), lückenlos ab 0.
+- **Bewegung:** Das Teil, das federt, bekommt gewöhnliche Zeilen auf sein Signal, z. B. `("Slide", 0.08, "Travel0")` an einem
+  Träger oder `("Turn", -7.5, "Travel3")` an einer Schwinge. `min`/`max` in `r.motion` decken den ganzen Federweg ab.
+- **Federbeine:** `federbein(r, n, körperteil, bewegtes_teil, a, b, (ein, aus), bohrung, stil)` baut zwischen Gelenk `a` am
+  Körperteil und Gelenk `b` am bewegten Teil drei Teile: `Federbein<n>_Zylinder` (am Körper), `Federbein<n>_Stange` (am bewegten
+  Teil) und, je nach Stil, `Federbein<n>_Spirale`. Das Spiel richtet beide Hälften jedes Bild aufeinander aus und staucht die
+  Spirale zwischen ihren Sitzen (`Vehicles/StrutPairs`); Zeilen brauchen diese Teile nicht. Stile: `feder` (Stahlfeder über
+  Dämpfer), `hydraulik` (Zylinder ohne Feder), `balg` (Faltenbalg, Alien), `kristall` (Kristallkolben, Alien). Eigene Formen:
+  `r.strut(…)` legt nur die drei Teile an, gezeichnet wird von Hand (Zylinder von `a` zu `b`, Stange von `b` zu `a`).
+- `(ein, aus)` am Federbein ist der Weg, um den sich die **Gelenke** nähern und entfernen, nicht der Weg des Rades.
+- An Federbein-Teilen hängt nichts. Posen, Bilder und die Netzprüfung richten die Federbeine wie das Spiel aus (`Vehicle.aim`).
+- `SUSPENSION` im Modul nennt die Zahlen des gefederten Körpers fürs Manifest: `frequency` (Hz), `damping` (1 = aperiodisch),
+  `heave` (m), `pitch` und `roll` (Grad, größter Ausschlag), `dive` (Grad bei voller Bremsung), `lean` (Grad in der Kurve).
+
 ## Regeln
 
 - Unity-Raum im Skript: x rechts, y oben, z Fahrtrichtung, Boden y = 0 (Drohne: Ursprung in der Rumpfmitte).

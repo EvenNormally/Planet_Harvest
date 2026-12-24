@@ -11,6 +11,11 @@ What this kit adds:
   * shapes      limb (bent girder), shell / sector (turned ring with several colours, slice of a ring), fan, helix, patch;
   * motion      r.motion(...) records axis, range, a hint and the rows for the game's movement table (Art/PartMotion.cs:
                 Spin, Turn, Slide, Sway, Bob, Swell driven by a signal) per moving part; all of it goes into the manifest;
+  * suspension  r.strut(...) / federbein(...) declare a strut of three parts between a body part and a part that moves
+                against it ("Federbein<N>_Zylinder", "_Stange", "_Spirale"); the game aims both halves at each other and
+                squeezes the spring every frame (Vehicles/StrutPairs.cs), pose() does the same for previews and the audit.
+                r.station(i, point, ...) marks the place where the running gear meets the ground ("Federpunkt<i>"), the
+                game probes the ground there and feeds the signal Travel<i> (-1 hanging out … 1 pushed in);
   * stage parts r.part(..., stage=n): shown from upgrade stage n on. They do not darken the parts below them, because the
                 game hides them on the lower stages;
   * preview     pose(turns, slides, scales), studio renders with the baked occlusion, dummy rider, collision probe;
@@ -21,7 +26,7 @@ What this kit adds:
 
 Names with a meaning in the game (Vehicles/VehicleBay.cs turns every transform whose name STARTS with one of these about its
 local y, the rotation is overwritten each frame): "Schweber", "Schwebekissen", "Ring". Use them only for parts that may spin.
-"Bein" is reserved for walking legs.
+"Bein" is reserved for walking legs. "Federbein<N>_…" and "Federpunkt<N>" belong to the suspension (see above).
 """
 import json
 import math
@@ -561,6 +566,7 @@ class Vehicle(R.Robot):
         super().__init__(mod.NAME, "", mod.DESCRIPTION, mod.SIZE, getattr(mod, "AO_REACH", None))
         self.folder = mod.CATEGORY
         self.stages, self.motions = {}, {}
+        self.struts, self.stations = {}, {}
         self.bake = True                      # False: no occlusion bake (quick audit runs, never for an export)
 
     def part(self, name, pivot=(0, 0, 0), parent=None, stage=0):
@@ -580,6 +586,61 @@ class Vehicle(R.Robot):
         self.motions[name] = {"kind": kind, "axis": [round(c, 4) + 0.0 for c in axis], "rest": 1 if kind == "scale" else 0,
                               "min": lo, "max": hi, "unit": unit or {"turn": "deg", "spin": "deg/s", "slide": "m", "scale": "factor"}[kind],
                               "hint": hint, "drive": [{"move": d[0], "amount": d[1], "signal": d[2]} for d in drive]}
+
+    # -- suspension
+    def strut(self, n, body, mover, a, b, stroke, seats=(0.0, 0.0), spring=True):
+        """Declares strut n between joint `a` on `body` and joint `b` on `mover` (Unity model space, rest pose) and
+        returns its parts (cylinder, rod, spring or None). Draw the cylinder from `a` towards `b`, the rod from `b`
+        towards `a` and the spring between the seats; nothing else may hang on these parts.
+        stroke = (in, out): metres the joints come closer / move apart at most. seats = distance of the spring's two
+        ends from a and from b; the game scales the spring along the strut so that it always spans them."""
+        name = lambda k: self.find(k) if isinstance(k, str) else k
+        body, mover = name(body), name(mover)
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        cyl = self.part(f"Federbein{n}_Zylinder", a, body)
+        rod = self.part(f"Federbein{n}_Stange", b, mover)
+        coil = self.part(f"Federbein{n}_Spirale", a + d * seats[0], cyl) if spring else None
+        if spring:
+            self.anchor(f"Federbein{n}_Sitz", b - d * seats[1], rod)
+        self.struts[n] = {"body": body.name, "mover": mover.name, "a": [round(c, 4) for c in a], "b": [round(c, 4) for c in b],
+                          "in": stroke[0], "out": stroke[1], "seats": list(seats), "spring": bool(spring)}
+        return cyl, rod, coil
+
+    def station(self, i, point, travel, parent="Rumpf", hint=""):
+        """Where running gear i meets the ground at rest (Unity model space): anchor "Federpunkt<i>" for the game, which
+        probes the ground there. travel = (in, out) metres; the signal Travel<i> runs from -1 (out) to 1 (in) of the larger."""
+        self.anchor(f"Federpunkt{i}", point, parent)
+        self.stations[i] = {"at": [round(c, 4) for c in point], "in": travel[0], "out": travel[1], "signal": f"Travel{i}", "hint": hint}
+
+    def find(self, name):
+        return next(q for q in self.parts if q.name == name)
+
+    def aim(self):
+        """Posed struts: both halves look at each other, the spring spans its seats (what Vehicles/StrutPairs.cs does)."""
+        bpy.context.view_layer.update()
+        for n, s in self.struts.items():
+            try:
+                cyl, rod = self.obj(f"Federbein{n}_Zylinder"), self.obj(f"Federbein{n}_Stange")
+            except KeyError:
+                continue
+            a, b = K.B(s["a"]), K.B(s["b"])
+            rest = (b - a).length
+            d0 = (b - a).normalized()
+            d = rod.matrix_world.translation - cyl.matrix_world.translation
+            length = d.length
+            d.normalize()
+            for o in (cyl, rod):
+                turn = o.parent.matrix_world.to_quaternion() if o.parent else Quaternion()
+                o.rotation_quaternion = d0.rotation_difference(turn.inverted() @ d)
+            if s["spring"]:
+                coil = self.obj(f"Federbein{n}_Spirale")
+                span = rest - s["seats"][0] - s["seats"][1]
+                f = (length - s["seats"][0] - s["seats"][1]) / span
+                squeeze = Matrix.Identity(3) + (f - 1) * Matrix([[d0[i] * d0[k] for k in range(3)] for i in range(3)])
+                c = coil.location.copy()
+                coil.matrix_parent_inverse = Matrix.Translation(c) @ squeeze.to_4x4() @ Matrix.Translation(-c)
+        bpy.context.view_layer.update()
 
     # -- materials: the preview shows the baked occlusion like Field Finish does
     def material(self, color):
@@ -630,6 +691,11 @@ class Vehicle(R.Robot):
             self.obj(name).location = self.obj(name).location + K.B(d)
         for name, s in (scales or {}).items():
             self.obj(name).scale = K.B(s)
+        for n, s in self.struts.items():
+            if s["spring"]:
+                self.obj(f"Federbein{n}_Spirale").matrix_parent_inverse = Matrix.Identity(4)
+        if self.struts and (turns or slides or scales):
+            self.aim()
         bpy.context.view_layer.update()
 
     def show_stage(self, stage, level=0):
@@ -670,6 +736,8 @@ class Vehicle(R.Robot):
             if name in self.motions:
                 part["motion"] = self.motions[name]
         entry["moving"] = [{"name": n, "parent": entry["parts"][n]["parent"], "pivot": entry["parts"][n]["pivot"], **m} for n, m in self.motions.items()]
+        entry["struts"] = [{"n": n, **s} for n, s in sorted(self.struts.items())]
+        entry["stations"] = [{"n": n, **s} for n, s in sorted(self.stations.items())]
         entry["stages"] = {str(s): sorted(n for n, k in self.stages.items() if k == s) for s in sorted(set(self.stages.values()))}
         entry.update(extra or {})
         with open(path, "w", encoding="utf-8") as fh:
@@ -700,6 +768,7 @@ def check(r, mod):
     for n in r.motions:
         if n not in names:
             bad.append(f"motion of unknown part {n}")
+    bad += strut_problems(r, names)
     size, want = r.size_of(), mod.OLD_SIZE
     for i, axis in enumerate("xyz"):
         if want and abs(size[i] - want[i]) > want[i] * 0.101:
@@ -707,6 +776,99 @@ def check(r, mod):
     if getattr(mod, "BUDGET", None):
         bad += mesh_audit.budget_problems(r.level_triangles(), mod.BUDGET)
     return bad
+
+
+def strut_problems(r, names):
+    """Contract of the suspension: numbered without a gap, each strut long enough for its stroke, nothing rides on it."""
+    bad = []
+    for what, have in (("Federbein", r.struts), ("Federpunkt", r.stations)):
+        if sorted(have) != list(range(len(have))):
+            bad.append(f"{what}: numbered {sorted(have)}, the game counts from 0 without a gap")
+    if len(r.stations) > 12:
+        bad.append(f"{len(r.stations)} stations, the game has the signals Travel0 … Travel11")
+    owners = {p.name: p.parent.name if p.parent else None for p in r.parts}
+    for n, s in r.struts.items():
+        own = (f"Federbein{n}_Zylinder", f"Federbein{n}_Stange", f"Federbein{n}_Spirale")
+        rest = (Vector(s["b"]) - Vector(s["a"])).length
+        if s["in"] < 0 or s["out"] < 0 or rest - s["in"] < 0.35 * rest:
+            bad.append(f"Federbein{n}: {rest:.3f} m long, stroke in {s['in']} / out {s['out']} m does not fit")
+        if s["spring"] and rest - s["in"] - s["seats"][0] - s["seats"][1] < 0.25 * (rest - s["seats"][0] - s["seats"][1]):
+            bad.append(f"Federbein{n}: the spring is squeezed below a quarter of its length")
+        for child, parent in owners.items():
+            if parent in own and child not in own:
+                bad.append(f"{child} hangs on {parent}: the game turns that part every frame")
+        if s["mover"] == s["body"]:
+            bad.append(f"Federbein{n}: both ends on {s['body']}, the strut would never work")
+    for n in names:
+        if n.startswith("Federbein") and not re.match(r"^Federbein\d+_(Zylinder|Stange|Spirale)$", n):
+            bad.append(f"{n}: name reserved for the suspension (r.strut)")
+    return bad
+
+
+def federbein(r, n, body, mover, a, b, stroke, bore, style="feder", colors=None, turns=None, eye=None):
+    """Standard strut n from joint a (on `body`) to joint b (on `mover`): r.strut plus its shapes.
+    bore = radius of the cylinder. style:
+      feder      coil-over: dark cylinder, chrome rod, spring in a signal colour between two seats (human technology)
+      hydraulik  thick cylinder with gland, chrome rod, no spring (heavy machines)
+      balg       bellows between two collars; the bellows are the spring part and fold as the strut closes (alien)
+      kristall   faceted sleeve and glowing crystal rod, no spring (alien)
+    colors = (cylinder, rod, spring, joint) overrides the style's palette names; eye = joint axis (default: sideways x).
+    Level 1 keeps cylinder and rod as plain bars, level 2 draws nothing."""
+    palette = {"feder": ("graphite_dark", "chrome", "safety", "graphite"), "hydraulik": ("graphite", "chrome", None, "graphite_dark"),
+               "balg": ("aubergine_dark", "aubergine", "aubergine", "thread"), "kristall": ("aubergine_dark", "glow_mint", None, "thread")}[style]
+    c_cyl, c_rod, c_coil, c_eye = colors or palette
+    a, b = Vector(a), Vector(b)
+    rest = (b - a).length
+    d = (b - a) / rest
+    lod = r.lod
+    head = bore * (1.15 if style != "balg" else 0.5)            # joint eye at either end
+    gap = max(0.0015, r.size * 0.00025)
+    spring = style in ("feder", "balg")
+    seats = (head + bore * 0.9, head + bore * 0.6) if style == "feder" else (head, head) if style == "balg" else (0.0, 0.0)
+    cyl, rod, coil = r.strut(n, body, mover, a, b, stroke, seats, spring)
+    if lod > 1:
+        return cyl, rod, coil
+    short = rest - stroke[0]                                    # shortest length the strut ever has
+    if short * 2 - head * 2 < rest + stroke[1] + bore:
+        raise ValueError(f"Federbein{n}: {rest:.3f} m is too short for the stroke {stroke} with bore {bore}")
+    axis = Vector(eye or X).normalized()
+    sides = (14 if bore > 0.03 else 10) if lod == 0 else 6
+    facets = 6 if style == "kristall" else sides
+    if style == "balg":
+        collar = bore * 1.25
+        cyl.tube(a, a + d * head, collar, c_cyl, sides, bevel=0)
+        rod.tube(b, b - d * head, collar, c_cyl, sides, bevel=0)
+        folds = turns or max(3, int(round((rest - 2 * head) / (bore * 0.9))))
+        span = rest - 2 * head - 2 * gap
+        if lod == 0:
+            profile = [(0.0, gap)]
+            for k in range(folds * 2 + 1):
+                profile.append((bore * (1.0 if k % 2 else 0.62), gap + span * k / (folds * 2)))
+            coil.lathe(axis_frame(a + d * head, d), profile + [(0.0, gap + span)], c_coil, sides)
+        else:
+            coil.tube(a + d * (head + gap), b - d * (head + gap), bore * 0.8, c_coil, sides, bevel=0)
+        return cyl, rod, coil
+    # joint eyes: a short drum across the strut at either end
+    if lod == 0:
+        for part, p in ((cyl, a), (rod, b)):
+            part.tube(Vector(p) - axis * bore * 0.75, Vector(p) + axis * bore * 0.75, head * 0.85, c_eye, sides, bevel=0)
+    body_len = short - head * (1.0 if style != "feder" else 1.6)
+    cyl.tube(a + d * head * 0.4, a + d * body_len, bore * (1.0 if style != "hydraulik" else 1.12), c_cyl, facets, bevel=0)
+    if style == "hydraulik" and lod == 0:
+        cyl.tube(a + d * (body_len - bore * 0.5), a + d * (body_len + bore * 0.12), bore * 1.3, c_eye, sides, bevel=0)
+    rod_r = bore * (0.42 if style != "kristall" else 0.55)
+    rod.tube(b - d * head * 0.4, b - d * (short - head), rod_r, c_rod, facets if style == "kristall" else max(6, sides - 4), bevel=0)
+    if style == "feder":
+        seat_r, wire = bore * 1.7, bore * 0.2
+        if lod == 0:
+            cyl.tube(a + d * (seats[0] - bore * 0.22), a + d * (seats[0] - gap), seat_r, c_eye, sides, bevel=0)
+            rod.tube(b - d * (seats[1] - bore * 0.22), b - d * (seats[1] - gap), seat_r, c_eye, sides, bevel=0)
+            span = rest - seats[0] - seats[1]
+            count = turns or max(4, min(9, int(round(span / (wire * 5.0)))))
+            helix(coil, a + d * seats[0], a + d * (seats[0] + span), bore * 1.42, wire, count, c_coil, 10, lv=0)
+        else:
+            cyl.tube(a + d * seats[0], a + d * (body_len - bore * 0.4), bore * 1.45, c_coil, sides, bevel=0)
+    return cyl, rod, coil
 
 
 def _size_of(self, skip=("Antenne",)):

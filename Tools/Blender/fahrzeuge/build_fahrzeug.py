@@ -24,6 +24,7 @@ A vehicle module provides (AUDIT_ALLOW, AUDIT_GROUPS and RIDER_CLEAR are optiona
     CLEAR                               ((pose tag, part, (other parts)), ...) pairs that must not touch in that pose
     RIG (optional)                      numbers for the game, copied into the manifest
     BUDGET (optional)                   (lod0, lod1, lod2) most triangles; level 1 <= 35 %, level 2 <= 8 % of level 0
+    SUSPENSION (optional)               numbers of the sprung body for the game, copied into the manifest (see KIT_READY.md)
 """
 import importlib
 import os
@@ -111,7 +112,7 @@ for name in [a for a in argv if not a.startswith("--") and a not in taken]:
                 print(f"[fahrzeuge] {'not exported: ' if '--force' not in argv else ''}{report['defects']} open audit findings, fix them or document an exception in AUDIT_ALLOW")
             if "--force" not in argv:
                 continue
-        fbx = v.write(name, out, {"rig": getattr(mod, "RIG", {})})
+        fbx = v.write(name, out, {"rig": getattr(mod, "RIG", {}), "suspension": getattr(mod, "SUSPENSION", {})})
         kit_install.stamp(os.path.join(out, "manifest", v.name + ".json"), fbx, problems, report)
         print("[fahrzeuge] exported", fbx)
         if "--install" in argv:

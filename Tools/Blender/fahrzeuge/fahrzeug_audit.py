@@ -69,6 +69,15 @@ class Vehicle(A.Subject):
         self.v.pose(turns, spec.get("slides"), spec.get("scales"))
         return pose if isinstance(pose, str) else spec.get("name", "pose")
 
+    def along(self, part, value):
+        """A strut with one end on the moving part follows it (Vehicle.aim): its halves count as moved."""
+        rides = lambda n: n is not None and (n == part or rides(self.parent.get(n)))
+        out = []
+        for n, s in self.v.struts.items():
+            if rides(s["mover"]) != rides(s["body"]):
+                out += [(f"Federbein{n}_{half}", "turn", (1, 0, 0), 0.0) for half in ("Zylinder", "Stange")]
+        return out
+
     def matrix(self, part):
         return self.v.obj(part).matrix_world
 
