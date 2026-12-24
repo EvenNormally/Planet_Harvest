@@ -2,6 +2,8 @@ Shader "Planet Harvest/Earth Terrain"
 {
     // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = sqrt(burial depth / 220 m), b = surface biome / 16,
     // a = height over the original water line of a shore (Planets/ShoreMap.cs: -26 .. 6 m, 1 = no shore).
+    // uv0 (Voxel/OreRim.cs): fraction = place in the face * 0.5 + 0.25, whole part = where the ore of the face ends
+    // (x: every such edge and corner, y: those that end in stone). 0 on soil, stone and the far view.
     // Strata (Planets/Strata.cs, absolute bounds of worlds from r 120 m): topsoil to 4 m, sediment to 13 m, basalt to 40 m,
     // deep rock below. Each layer has its own colour and fracture pattern, so the player reads the hardness class off the wall.
     Properties
@@ -44,7 +46,7 @@ Shader "Planet Harvest/Earth Terrain"
             #include "Assets/_Game/Art/Shaders/PlanetToon.hlsl"
             #include "Assets/_Game/Art/Shaders/PlanetFarCut.hlsl"
 
-            struct Attributes { float4 p : POSITION; float3 n : NORMAL; float4 color : COLOR; };
+            struct Attributes { float4 p : POSITION; float3 n : NORMAL; float4 color : COLOR; float2 rim : TEXCOORD0; };
             struct Varyings
             {
                 float4 clip : SV_POSITION;
@@ -55,6 +57,7 @@ Shader "Planet Harvest/Earth Terrain"
                 half fog : TEXCOORD4;
                 // Biome index, flat per triangle: blended between two vertices it would run through every biome in between.
                 nointerpolation half biome : TEXCOORD5;
+                float2 rim : TEXCOORD6;    // uv0 as it is: the masks are the same at all corners of a face
             };
 
             Varyings Vert(Attributes v)
@@ -66,6 +69,7 @@ Shader "Planet Harvest/Earth Terrain"
                 o.normalWS = TransformObjectToWorldNormal(v.n);
                 o.tint = v.color;
                 o.biome = round(v.color.b * 16);
+                o.rim = v.rim;
                 o.fog = ComputeFogFactor(o.clip.z);
                 return o;
             }
@@ -173,41 +177,91 @@ Shader "Planet Harvest/Earth Terrain"
                 return float3(nearest, sqrt(second) - nearest, id);
             }
 
+            // Layer bands about 1.4 m high: lit top lip, darker underside, so terraces read as layered rock.
+            half Bands(float radius, float patch, float scale)
+            {
+                float band = frac(radius / scale + patch * 0.3);
+                return 1 + 0.16 * smoothstep(0.86, 0.95, band) - 0.13 * (1 - smoothstep(0.0, 0.22, band));
+            }
+
+            // Facets inside a piece of mineral: flat faces, each with a brightness of its own, and a dark seam between
+            // them. Asked only inside a piece and up close.
+            half Facets(float3 q, half detail)
+            {
+                float3 c = Cells(q);
+                return lerp(1.0, (0.62 + 0.46 * c.z) * (0.74 + 0.26 * smoothstep(0.02, 0.07, c.y)), detail);
+            }
+
+            // A piece cut out of a cell (y = distance to the cell's border): a dark line just inside its outline and a
+            // light bevel behind it, as if chiselled.
+            half Chisel(float y, half detail)
+            {
+                half cut = lerp(0.52, 1.0, smoothstep(0.09, 0.14, y)) + 0.18 * (smoothstep(0.13, 0.16, y) - smoothstep(0.19, 0.27, y));
+                return lerp(1.0, cut, detail);
+            }
+
             // x = share of mineral (0 host rock .. 1 mineral), y = brightness of the mineral (facets), z = glow.
             // crust = brightness of the host rock (the core material sits in a dark crust). An ore is never wallpaper: "rich"
-            // gathers it into pockets a few metres wide with poorer rock between them.
-            half3 OreHabit(float3 p, float radius, float patch, float3 turned, out half crust)
+            // gathers it into pockets a few metres wide with poorer rock between them, but never leaves a block bare: a
+            // vein is only a few cells thick and may lie wholly between two pockets.
+            // micro = the surface structure at a fine scale (TerrainGrain, values round 0: r grains of 2 to 6 cm, g lumps
+            // of 10 cm with dark seams, b soft), detail = how much of the fine drawing shows (1 up close, 0 from the
+            // middle distance on, where facets, bevels and striae are smaller than a pixel and the piece is one colour).
+            // tinge: x = the mineral's colour stains the host rock, y = the host rock is bleached, z = the mineral is
+            // white-hot.
+            half3 OreHabit(float3 p, float radius, float patch, float3 turned, half4 micro, half detail, out half crust, out half3 tinge)
             {
                 int habit = (int)round(_Ore);
                 float amount = 0, shade = 1, glow = 0;
-                float rich = smoothstep(0.32, 0.62, Noise(p * 0.31 + 5.3) * 0.7 + patch * 0.3);
+                float pocket = smoothstep(0.32, 0.62, Noise(p * 0.31 + 5.3) * 0.7 + patch * 0.3);
+                float rich = max(pocket, 0.3);
                 crust = 1;
+                tinge = 0;
                 // Real branches: flattened, every pixel would pay for all habits.
                 UNITY_BRANCH
                 if (habit == 0)
                 {
                     // Iron: beds of rust that break off and start again, with angular nuggets between them.
                     float bed = frac(radius * 0.85 + patch * 1.6 + Noise(p * 0.5 + 1.7) * 0.9);
-                    float band = smoothstep(0.50, 0.55, bed) * (1 - smoothstep(0.80, 0.85, bed)) * smoothstep(0.42, 0.52, Noise(p * 0.9 + 3.1) * 0.6 + rich * 0.4);
+                    float gate = smoothstep(0.42, 0.52, Noise(p * 0.9 + 3.1) * 0.6 + rich * 0.4);
+                    float band = smoothstep(0.50, 0.55, bed) * (1 - smoothstep(0.80, 0.85, bed)) * gate;
                     float3 c = Cells(p * 2.2);
                     float nugget = step(lerp(0.9, 0.55, rich), c.z) * smoothstep(0.05, 0.1, c.y);
                     amount = max(band, nugget);
-                    shade = lerp(0.74 + 0.3 * Noise(p * 5.0), 0.9 + 0.35 * step(0.5, frac(c.z * 7.0)), nugget);
+                    // Fine laminae run through a bed and its rust is grainy; a nugget is chiselled and faceted.
+                    float lamina = smoothstep(0.3, 0.7, frac(bed * 17.0 + micro.b * 1.5));
+                    float bedShade = (0.74 + 0.3 * Noise(p * 5.0)) * (1 - detail * (0.3 * lamina - 0.5 * micro.r));
+                    half cut = 1;
+                    UNITY_BRANCH
+                    if (nugget > 0 && detail > 0.01) cut = Facets(p * 7.0 + 3.7, detail) * Chisel(c.y, detail);
+                    shade = lerp(bedShade, (0.9 + 0.35 * step(0.5, frac(c.z * 7.0))) * cut, nugget);
                     glow = nugget;
+                    // Rust stains the rock beside a bed.
+                    tinge.x = smoothstep(0.38, 0.50, bed) * (1 - smoothstep(0.85, 1.0, bed)) * gate;
                 }
                 else UNITY_BRANCH if (habit == 1)
                 {
-                    // Copper: one vein that swells and thins (a level line of noise), finer branches in the rich rock, and
-                    // spots of patina beside it.
+                    // Copper: one vein that swells and thins (a level line of noise), finer branches beside it, spots of
+                    // patina and beads of native copper along it.
                     float a = Noise(p * 0.55 + 3.1) + 0.3 * Noise(p * 1.9 + 7.7);
                     float b = Noise(p * 1.3 + 11.3) + 0.3 * Noise(p * 3.1 + 1.9);
                     float offA = abs(a - 0.66), offB = abs(b - 0.7);
                     float width = lerp(0.006, 0.022, Noise(p * 1.1 + 4.2));
-                    float vein = max(1 - smoothstep(width, width + 0.010, offA), (1 - smoothstep(0.007, 0.015, offB)) * step(0.5, rich));
+                    float main = 1 - smoothstep(width, width + 0.010, offA);
+                    float vein = max(main, (1 - smoothstep(0.007, 0.015, offB)) * step(0.5, rich));
+                    float bead = smoothstep(0.2, 0.26, micro.r) * (1 - smoothstep(0.03, 0.14, min(offA, offB * 1.6))) * detail;
+                    // The patina is a crust with pores, not a flat spot.
                     float patina = (1 - smoothstep(0.03, 0.11, offA)) * step(0.52, Noise(p * 4.6 + 2.0));
-                    amount = max(vein, patina * 0.5);
-                    shade = lerp(0.6, 0.92 + 0.25 * Noise(p * 7.0), vein);
-                    glow = vein;
+                    patina *= 1 - 0.8 * detail * smoothstep(0.0, 0.2, -micro.g);
+                    float metal = max(vein, bead);
+                    amount = max(metal, patina * 0.5);
+                    // The vein is knobbly metal: lumps with dark seams, darker towards its walls.
+                    float walls = smoothstep(width * 0.25, width + 0.004, offA) * main;
+                    float knobs = clamp(1 + detail * (2.2 * micro.g - 0.4 * walls), 0.45, 1.2);
+                    shade = lerp(0.6, (0.92 + 0.25 * Noise(p * 7.0)) * knobs, metal);
+                    // The glow follows the knobs, or it would wash them out again.
+                    glow = metal * knobs * knobs;
+                    tinge.x = (1 - smoothstep(0.02, 0.2, offA)) * 0.5;
                 }
                 else UNITY_BRANCH if (habit == 2)
                 {
@@ -219,23 +273,37 @@ Shader "Planet Harvest/Earth Terrain"
                     float shard = step(lerp(0.95, 0.35, rich), c.z) * smoothstep(0.03, 0.08, c.y);
                     amount = shard;
                     float facet = frac(c.z * 11.0);
-                    shade = 0.6 + 0.62 * facet + 0.3 * smoothstep(0.22, 0.0, c.x);
-                    glow = shard * (0.35 + step(0.55, facet));
+                    // Striae run the length of a shard (they depend on the direction alone), its outline is cut dark
+                    // and single points glitter.
+                    float stria = smoothstep(0.35, 0.65, frac(dot(dir, float3(0.8, 0.55, 1.0)) * 5400.0 + facet * 3.0));
+                    float glint = smoothstep(0.31, 0.36, micro.r) * detail;
+                    shade = (0.6 + 0.62 * facet + 0.3 * smoothstep(0.22, 0.0, c.x)) * (1 - 0.26 * detail * stria) * Chisel(c.y * 1.4, detail) + glint;
+                    glow = shard * (0.35 + step(0.55, facet) + glint);
                 }
                 else UNITY_BRANCH if (habit == 3)
                 {
-                    // Gold: angular nuggets in the rich rock, flecks round them and a hair-thin veinlet, bare rock elsewhere.
+                    // Gold: angular nuggets, flecks round them in the rich rock and a hair-thin veinlet, bare rock elsewhere.
                     float3 big = Cells(p * 2.6);
                     // Flecks only in the rich rock: the second set of cells is not paid for in barren rock.
                     float3 tiny = float3(1, 0, 0);
                     UNITY_BRANCH
-                    if (rich > 0.03) tiny = Cells(p * 5.0 + 5.2);
+                    if (pocket > 0.03) tiny = Cells(p * 5.0 + 5.2);
                     float nugget = step(lerp(0.97, 0.66, rich), big.z) * smoothstep(0.05, 0.1, big.y);
-                    float fleck = step(lerp(0.97, 0.8, rich), tiny.z) * smoothstep(0.08, 0.14, tiny.y);
-                    float thread = (1 - smoothstep(0.006, 0.014, abs(Noise(p * 0.9 + 8.4) + 0.25 * Noise(p * 2.7) - 0.62))) * smoothstep(0.3, 0.6, rich);
+                    float fleck = step(lerp(0.97, 0.8, pocket), tiny.z) * smoothstep(0.08, 0.14, tiny.y);
+                    float off = abs(Noise(p * 0.9 + 8.4) + 0.25 * Noise(p * 2.7) - 0.62);
+                    float reef = smoothstep(0.3, 0.6, pocket);
+                    float thread = (1 - smoothstep(0.006, 0.014, off)) * reef;
                     amount = max(max(nugget, fleck), thread);
-                    shade = 0.8 + 0.42 * step(0.5, frac((nugget > fleck ? big.z : tiny.z) * 9.0)) * max(nugget, fleck) + 0.12 * thread;
-                    glow = amount;
+                    // A nugget is chiselled and faceted, with one point of pure shine near its heart.
+                    half cut = 1;
+                    UNITY_BRANCH
+                    if (nugget > 0 && detail > 0.01) cut = Facets(p * 8.0 + 1.3, detail) * Chisel(big.y, detail);
+                    float shine = smoothstep(0.16, 0.07, big.x) * nugget * detail;
+                    shade = (0.8 + 0.42 * step(0.5, frac((nugget > fleck ? big.z : tiny.z) * 9.0)) * max(nugget, fleck) + 0.12 * thread)
+                        * lerp(1.0, cut, nugget) + 0.5 * shine;
+                    glow = amount + shine;
+                    // The veinlet lies in a selvage of bleached quartz.
+                    tinge.y = (1 - smoothstep(0.014, 0.07, off)) * reef;
                 }
                 else UNITY_BRANCH if (habit == 4)
                 {
@@ -243,7 +311,12 @@ Shader "Planet Harvest/Earth Terrain"
                     float3 c = Cells(p * 1.5);
                     float plate = step(lerp(0.9, 0.38, rich), c.z) * smoothstep(0.03, 0.06, c.y);
                     amount = plate;
-                    shade = 0.7 + 0.32 * frac(c.z * 5.0) + 0.32 * (1 - smoothstep(0.06, 0.12, c.y));
+                    // Each plate is brushed its own way and broken once into two facets.
+                    float3 way = normalize(frac(c.z * float3(13.0, 29.0, 47.0)) - 0.5 + 1e-3);
+                    float brush = smoothstep(0.3, 0.7, frac(dot(p, way) * 24.0 + micro.b * 2.0));
+                    float fold = step(0.5, frac(dot(p, way.zxy) * 1.3 + c.z * 5.0));
+                    shade = (0.7 + 0.32 * frac(c.z * 5.0) + 0.32 * (1 - smoothstep(0.06, 0.12, c.y)))
+                        * (1 - detail * (0.16 * brush + 0.2 * fold));
                     glow = plate * 0.45;
                 }
                 else UNITY_BRANCH if (habit == 5)
@@ -253,11 +326,19 @@ Shader "Planet Harvest/Earth Terrain"
                     float3 q = turned * 0.5;
                     float3 wall = 0.5 - abs(frac(q) - 0.5);
                     float nearestWall = min(wall.x, min(wall.y, wall.z));
+                    float farthestWall = max(wall.x, max(wall.y, wall.z));
                     float bar = 1 - smoothstep(0.016, 0.03, nearestWall);
                     float node = step(0.82, Hash(floor(q) + 0.5)) * smoothstep(0.2, 0.23, nearestWall);
-                    amount = max(bar, node * 0.85);
-                    shade = lerp(0.62 + 0.2 * Hash(floor(q * 4.0)), 1.1, bar);
-                    glow = bar + node * 0.3;
+                    // Where two walls cross, a strut runs through the rock: a ring round it and a lit point in it. Between
+                    // the bars a faint finer lattice.
+                    float strut = sqrt(max(dot(wall, wall) - farthestWall * farthestWall, 0));
+                    float ring = (1 - smoothstep(0.007, 0.014, abs(strut - 0.06))) * detail;
+                    float lamp = (1 - smoothstep(0.012, 0.026, strut)) * detail;
+                    float3 fineWall = 0.5 - abs(frac(q * 4.0) - 0.5);
+                    float mesh = (1 - smoothstep(0.025, 0.06, min(fineWall.x, min(fineWall.y, fineWall.z)))) * detail;
+                    amount = max(max(bar, node * 0.85), max(ring, mesh * 0.3));
+                    shade = lerp(0.62 + 0.2 * Hash(floor(q * 4.0)), 1.1, max(bar, ring));
+                    glow = bar + node * 0.3 + lamp * 1.2;
                 }
                 else UNITY_BRANCH if (habit == 6)
                 {
@@ -269,10 +350,13 @@ Shader "Planet Harvest/Earth Terrain"
                     float crack = 1 - smoothstep(0.012, 0.05, wide.y);
                     float branch = (1 - smoothstep(0.006, 0.024, thin.y)) * (1 - smoothstep(0.08, 0.3, wide.y));
                     float heat = 1 - smoothstep(0.04, 0.26, wide.y);
+                    // The middle of a wide crack is white-hot; the crust is scaled, darker in the seams between the scales.
+                    float hot = (1 - smoothstep(0.0, 0.022, wide.y)) * detail;
                     amount = max(max(crack, branch * 0.8), heat * 0.22);
                     shade = 0.85 + 0.4 * crack;
-                    glow = crack * 1.5 + branch * 0.6;
-                    crust = 0.42 + 0.28 * wide.z;
+                    glow = crack * 1.5 + branch * 0.6 + hot;
+                    crust = (0.42 + 0.28 * wide.z) * (1 - 0.35 * detail * smoothstep(0.0, 0.25, -micro.g));
+                    tinge.z = hot * 0.65;
                 }
                 else
                 {
@@ -284,11 +368,52 @@ Shader "Planet Harvest/Earth Terrain"
                 return half3(amount, shade, glow);
             }
 
-            // Layer bands about 1.4 m high: lit top lip, darker underside, so terraces read as layered rock.
-            half Bands(float radius, float patch, float scale)
+            // Where the ore of a face ends (Voxel/OreRim.cs): 0 on every edge and corner the ore ends at, 1 from about
+            // 10 to 25 cm inside the block. The ore block alone carries the change: on the edge it is the neighbour's
+            // rock whatever the noise says, so no ore ever shows on a block that is none, and no straight seam either.
+            // rim = uv0 (fraction: place in the face, whole part: masks), ragged = -1 .. 1 frays the line,
+            // stone = share of stone in the rock the ore ends in (the rest is the bare rock of the stratum).
+            float4 RimBits(float mask, float4 scale) { return step(0.25, frac(floor(mask * scale) * 0.5)); }
+            float Least(float4 v) { return min(min(v.x, v.y), min(v.z, v.w)); }
+            float Most(float4 v) { return max(max(v.x, v.y), max(v.z, v.w)); }
+
+            half OreCore(float2 rim, half ragged, out half stone)
             {
-                float band = frac(radius / scale + patch * 0.3);
-                return 1 + 0.16 * smoothstep(0.86, 0.95, band) - 0.13 * (1 - smoothstep(0.0, 0.22, band));
+                // Depth in metres (a face is one cell) over which an edge is felt. Two edges that meet round the corner
+                // between them with it, so a single ore cell is a rounded patch, not a square with a frame.
+                const float reach = 0.35;
+                float2 mask = floor(rim);
+                float2 f = saturate((rim - mask - 0.25) * 2);
+                float4 edge = float4(f.x, 1 - f.x, f.y, 1 - f.y);
+                float4 corner = float4(length(edge.xz), length(edge.yz), length(edge.yw), length(edge.xw));
+                const float4 edgeScale = float4(1, 0.5, 0.25, 0.125), cornerScale = float4(0.0625, 0.03125, 0.015625, 0.0078125);
+                float4 edgeAll = RimBits(mask.x, edgeScale), cornerAll = RimBits(mask.x, cornerScale);
+                float4 edgeStone = RimBits(mask.y, edgeScale), cornerStone = RimBits(mask.y, cornerScale);
+                float4 inEdge = saturate(reach - edge) * edgeAll, inCorner = saturate(reach - corner) * cornerAll;
+                float inside = reach - max(length(float2(max(inEdge.x, inEdge.y), max(inEdge.z, inEdge.w))), Most(inCorner));
+                // Which rock: that of the nearer neighbour (4 = none of that kind).
+                float toStone = min(Least(lerp(4, edge, edgeStone)), Least(lerp(4, corner, cornerStone)));
+                float toSoil = min(Least(lerp(4, edge, edgeAll - edgeStone)), Least(lerp(4, corner, cornerAll - cornerStone)));
+                stone = saturate((toSoil - toStone) * 5 + 0.5);
+                return smoothstep(0.12, 0.18, inside + 0.12 * clamp(ragged, -1, 1));
+            }
+
+            // Bare rock of the soil layer (layer 0 without turf and shore) and of the stone layer (layer 1 without shore).
+            // Functions of their own, so an ore face that ends in its neighbour draws exactly the neighbour's rock.
+            half3 SoilRock(half3 ramp, half fracture, float radius, float patch, half rockTone)
+            {
+                return ramp * (0.92 + 0.12 * patch) * Bands(radius, patch, 1.15) * fracture * rockTone;
+            }
+
+            half4 _PHStoneGround;   // the stone material's base colour (Voxel/VoxelPlanet.cs), for ore faces
+
+            half3 StoneRock(half3 ramp, half fracture, float radius, float patch, float fine, half rockTone, half3 ground)
+            {
+                // Layered rock: the depth ramp, cooler and greyer than soil, banded with warm sandstone seams.
+                half3 color = lerp(ramp, ground, 0.35) * (0.9 + 0.16 * patch) * Bands(radius, patch, 1.4) * fracture;
+                float seam = frac(radius * 0.55 + 0.25 * patch);
+                color = lerp(color, SRGBToLinear(half3(0.86, 0.62, 0.42)), step(0.94, seam) * 0.5);
+                return color * (0.94 + 0.1 * fine) * rockTone;
             }
 
             // Build grid of the build mode (Planets/Placement/GridOverlay.cs). Global values, not material properties:
@@ -604,7 +729,7 @@ Shader "Planet Harvest/Earth Terrain"
                 if (_Layer < 0.5)
                 {
                     // Exposed soil: warm strata like a freshly cut terrace wall; beaches and the harbour shore are sand.
-                    color = DepthRamp(depth) * (0.92 + 0.12 * patch) * Bands(radius, patch, 1.15) * Fracture(p, radius, depth, patch) * rockTone;
+                    color = SoilRock(DepthRamp(depth), Fracture(p, radius, depth, patch), radius, patch, rockTone);
                     if (biome == 4 && depth < 2.5)
                         color = SRGBToLinear(lerp(half3(0.93, 0.80, 0.56), half3(0.98, 0.88, 0.66), patch)) * (0.95 + 0.08 * fine) * sandTone;
                     // Turf per surface biome (EarthPlanetField.SurfaceBiome): yellow-green meadow, alien biomes tinted.
@@ -650,12 +775,7 @@ Shader "Planet Harvest/Earth Terrain"
                 }
                 else if (_Layer < 1.5)
                 {
-                    // Layered rock: the depth ramp, cooler and greyer than soil, banded with warm sandstone seams.
-                    color = lerp(DepthRamp(depth), _Ground.rgb, 0.35) * (0.9 + 0.16 * patch) * Bands(radius, patch, 1.4)
-                        * Fracture(p, radius, depth, patch);
-                    float seam = frac(radius * 0.55 + 0.25 * patch);
-                    color = lerp(color, SRGBToLinear(half3(0.86, 0.62, 0.42)), step(0.94, seam) * 0.5);
-                    color *= (0.94 + 0.1 * fine) * rockTone;
+                    color = StoneRock(DepthRamp(depth), Fracture(p, radius, depth, patch), radius, patch, fine, rockTone, _Ground.rgb);
                     float coast = lerp(-26, 6, i.tint.w);
                     UNITY_BRANCH
                     if (coast < 4.6)
@@ -672,19 +792,48 @@ Shader "Planet Harvest/Earth Terrain"
                     // Beyond that nothing of it is computed.
                     half crustFar = _Ore > 5.5 && _Ore < 6.5 ? 0.56h : 1.0h;
                     half crust = crustFar;
+                    half3 tinge = 0;
+                    // The surface structure once more at a fine scale (a tile of 0.7 m): the small drawing of the
+                    // mineral, the grains in its host rock and the fraying of its rim. Its mip levels let all of that
+                    // go with distance. Taken here, outside the branches below, because the lookup needs derivatives.
+                    half4 micro = TerrainGrain(p * 1.43 + 0.19);
+                    // Where the ore ends at a neighbour that is none (OreCore).
+                    half core = 1, stoneShare = 0;
+                    UNITY_BRANCH
+                    if (i.rim.x >= 1) core = OreCore(i.rim, (fine - 0.5) * 1.6 + micro.b * 2.6 + grainNear.g * nearFade, stoneShare);
                     ore = half3(0.3h, 1.0h, 0.0h);
                     UNITY_BRANCH
-                    if (eyeDistance < 150) ore = OreHabit(p, radius, patch, turned, crust);
+                    if (eyeDistance < 150 && core > 0) ore = OreHabit(p, radius, patch, turned, micro, nearFade, crust, tinge);
                     half away = smoothstep(45, 150, eyeDistance);
                     ore.x = lerp(ore.x, 0.3h, away);
                     ore.y = lerp(ore.y, 1.0h, away);
                     ore.z *= 1 - away;
                     crust = lerp(crust, crustFar, away);
-                    half3 host = lerp(DepthRamp(depth), _Ground.rgb, 0.6) * rockTone * (0.9 + 0.16 * patch) * Fracture(p, radius, depth, patch) * crust;
-                    color = lerp(host, _Mark.rgb * ore.y, ore.x);
+                    tinge *= 1 - away;
+                    // The mineral ends a little inside the tinted host rock, cut off rather than faded: a ghost of a
+                    // nugget would read as dirt.
+                    half keep = smoothstep(0.45, 0.75, core);
+                    ore.x *= keep;
+                    ore.z *= keep;
+                    half3 ramp = DepthRamp(depth);
+                    half fracture = Fracture(p, radius, depth, patch);
+                    half3 host = lerp(ramp, _Ground.rgb, 0.6) * rockTone * (0.9 + 0.16 * patch) * fracture * crust;
+                    // Grains of the mineral lie in the host rock of the ores that grew, so a block reads as ore between
+                    // its pieces as well; beside the mineral the rock is stained or bleached (tinge).
+                    half speck = _Ore < 4.5 ? smoothstep(0.24h, 0.31h, micro.r) * nearFade : 0.0h;
+                    host = lerp(host, _Mark.rgb * 0.8h, max(tinge.x * 0.3h, speck * 0.6h));
+                    host = lerp(host, half3(0.82h, 0.82h, 0.78h) * rockTone, tinge.y * 0.55h);
+                    UNITY_BRANCH
+                    if (core < 1)
+                    {
+                        half3 beside = lerp(SoilRock(ramp, fracture, radius, patch, rockTone),
+                            StoneRock(ramp, fracture, radius, patch, fine, rockTone, _PHStoneGround.rgb), stoneShare);
+                        host = lerp(beside, host, core);
+                    }
+                    color = lerp(host, lerp(_Mark.rgb, half3(1.0h, 0.95h, 0.8h), tinge.z) * ore.y, ore.x);
                     // A dark seam where mineral meets rock, as drawn with a pen.
                     color *= 1 - 0.3h * (1 - away) * ore.x * (1 - ore.x) * 4;
-                    relief = 0.6h;
+                    relief = lerp(1.0h, 0.6h, core);
                 }
                 half3 normalWS = normalize(i.normalWS);
                 // Relief: the grain catches the sun as a soft change of brightness (an emboss). The lighting itself keeps
