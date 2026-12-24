@@ -324,6 +324,21 @@ namespace PlanetHarvest.Planets.Flora
         }
 
         /// <summary>
+        /// Removes only the plants of the sea floor round a point, without yield and without an effect: equipment of a save
+        /// from before the sea bed carried plants stands on bare ground (<see cref="FloraField.OfTheSeabed"/>). Changes
+        /// <see cref="State"/>, so only solo and host call it. Returns the number.
+        /// </summary>
+        public int ClearSeabed(Vector3 worldCentre, float radius)
+        {
+            clearing.Clear();
+            Collect(worldCentre, radius, false, clearing);
+            int removed = 0;
+            foreach (var id in clearing)
+                if (TryGet(id, out var plant) && FloraField.OfTheSeabed(plant.Species) && State.Remove(id)) removed++;
+            return removed;
+        }
+
+        /// <summary>
         /// Shows a plant falling: it shakes, tips over away from the cutter and goes up in leaves (small ones only burst).
         /// Visual only; call it together with <see cref="FloraState.Remove"/>, in any order.
         /// </summary>

@@ -22,6 +22,10 @@ namespace PlanetHarvest.Planets.Flora
         private const float MostTall = .12f, MostSmall = ReefLife;
         private const uint SeabedSalt = 0x5EABED01u;
 
+        /// <summary>True for the species only this rule plants (<see cref="FloraTraits.Underwater"/>).</summary>
+        public static bool OfTheSeabed(int species) =>
+            species >= (int)FloraSpecies.Kelp_Giant && species <= (int)FloraSpecies.Shell_Spire;
+
         private static readonly float[] KelpMix = SeaMix((FloraSpecies.Kelp_Giant, 1)),
             FanMix = SeaMix((FloraSpecies.Coral_Fan, 5), (FloraSpecies.Coral_Organ, 1)),
             OrganMix = SeaMix((FloraSpecies.Coral_Organ, 4), (FloraSpecies.Coral_Fan, 1)),

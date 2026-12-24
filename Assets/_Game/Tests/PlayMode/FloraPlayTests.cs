@@ -471,6 +471,102 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>The enabled capsule of the pool that stands for a plant with one solid body, or null.</summary>
+        // ------------------------------------------------------------------ saves from before the sea bed carried plants
+
+        /// <summary>Giant kelps well below the original water line of the sea.</summary>
+        private static IEnumerable<PlantInfo> KelpStands(EarthMining miner)
+        {
+            var map = miner.Flora.Map;
+            var field = miner.Planet.Earth;
+            var plants = new List<PlantInfo>();
+            for (int sector = 0; sector < map.SectorCount; sector++)
+            {
+                FloraField.Plants(map, sector, plants);
+                foreach (var plant in plants)
+                {
+                    if (plant.Species != (int)FloraSpecies.Kelp_Giant) continue;
+                    Vector3 up = plant.Position.normalized;
+                    if (field.WaterBodyAt(up) != field.SeaIndex || field.LevelOf(field.SeaIndex) - field.SurfaceRadius(up) < 5) continue;
+                    yield return plant;
+                }
+            }
+        }
+
+        /// <summary>The ground a mast clears for itself (EarthMining.MastClearing).</summary>
+        private const float MastClearing = 1.6f;
+
+        private static int SeaPlantsAt(EarthMining miner, Vector3 world, float radius)
+        {
+            var found = new List<PlantId>();
+            miner.Flora.Collect(world, radius, false, found);
+            int sea = 0;
+            foreach (var id in found)
+                if (miner.Flora.TryGet(id, out var plant) && FloraField.OfTheSeabed(plant.Species)) sea++;
+            return sea;
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ASaveFromBeforeTheSeaPlantsFindsItsMastOnTheDrainedBedOnBareGround()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            // The bed falls dry, and a mast stands where a kelp grows: the network itself clears nothing, exactly like a
+            // game of the version before, which knew no plant there. The first kelp on ground flat enough for a mast.
+            DrillRobotPlayTests.FulfilContracts(miner, Progression.StageGate.RobotWorks);
+            miner.Water.DeveloperSetFill(miner.Planet.Earth.SeaIndex, 0);
+            yield return null;
+            // Emptying the sea by the developer's hand books no water: like the menu, the save is marked as a developer's.
+            Assert.IsTrue(miner.GetComponent<Core.DeveloperMode>().SetCredits(100000));
+            Vector3 foot = default;
+            string reason = "no kelp in the sea";
+            bool built = false;
+            int tried = 0;
+            foreach (var kelp in KelpStands(miner))
+            {
+                foot = miner.Planet.transform.TransformPoint(kelp.Position);
+                if (built = miner.Beams.TryBuild(foot, miner.Elevator.Freight, out reason)) break;
+                if (++tried >= 20000) break;
+            }
+            Assert.IsTrue(built, $"precondition: a mast at one of {tried} kelps ({reason})");
+            int sea = SeaPlantsAt(miner, foot, MastClearing);
+            Assert.Greater(sea, 0, "precondition: the kelp stands in the mast");
+            int land = miner.Flora.State.RemovedCount;
+
+            string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
+            try
+            {
+                miner.Crew.Save(path);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
+                // The running version loads it as it is: nothing is cleared behind the player's back.
+                miner.Crew.Load(path);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
+                yield return null;
+                Assert.AreEqual(sea, SeaPlantsAt(miner, foot, MastClearing), "a save of this version keeps its plants");
+
+                var state = Core.ExpeditionSnapshot.Read(path);
+                state.version = 33;
+                Core.ExpeditionSnapshot.Write(path, state);
+                miner.Crew.Load(path);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status, "the older save loads");
+                yield return null;
+                Assert.AreEqual(0, SeaPlantsAt(miner, foot, MastClearing), "the mast stands on bare ground");
+                Assert.AreEqual(land + sea, miner.Flora.State.RemovedCount, "only the sea plants at the mast went");
+                // And it stays that way: the cleared plants are part of the next save.
+                miner.Crew.Save(path);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status, "the balance closes");
+                miner.Crew.Load(path);
+                yield return null;
+                Assert.AreEqual(0, SeaPlantsAt(miner, foot, MastClearing));
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".bak");
+                File.Delete(path + ".tmp");
+            }
+        }
+
         private static CapsuleCollider BodyOf(EarthMining miner, in PlantInfo plant)
         {
             FloraShape.Solid(miner.Flora.Map.TraitsOf(plant.Species), plant, 0, out var a, out var b, out _);

@@ -374,6 +374,9 @@ namespace PlanetHarvest.Machines
             return -1;
         }
 
+        /// <summary>World place the player put robot <paramref name="index"/> on.</summary>
+        public Vector3 StandWorld(int index) => planet.transform.TransformPoint(units[index].Robot.Stand);
+
         /// <summary>World foot of the box of robot <paramref name="index"/> (zero vector when it has none).</summary>
         public Vector3 BoxWorld(int index) =>
             (uint)index < (uint)units.Count && units[index].Robot.Box != Vector3.zero ? planet.transform.TransformPoint(units[index].Robot.Box) : Vector3.zero;

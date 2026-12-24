@@ -890,6 +890,7 @@ namespace PlanetHarvest.Core
         private void Apply(ExpeditionSnapshot state, bool full, bool guest)
         {
             var program = miner.Elevator.Freight.Program;
+            int written = state.version;
             state.Upgrade(program, miner.Rules.Upgrades, miner.Rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre,
                 miner.Planet && miner.Planet.Earth != null ? miner.Planet.Earth.SeaIndex : -1);
             // Buildings and modules of an update that leaves the unchanged sites out are checked against the sites this side has.
@@ -982,6 +983,8 @@ namespace PlanetHarvest.Core
                 string grant = state.migrationGrant > 0 ? UI.Localization.Format("save.migratedGrant", state.migrationGrant) : null;
                 miner.Notify(refund != null && grant != null ? refund + "  ·  " + grant : refund ?? grant);
             }
+            // Save version 33 → 34 (host and solo): the sea bed carries plants now; what already stands there keeps bare ground.
+            if (full && !guest && written < 34) miner.ClearSeabedUnderOldEquipment();
             RefreshAvatars();
         }
 
