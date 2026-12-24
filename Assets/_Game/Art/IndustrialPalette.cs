@@ -62,7 +62,9 @@ namespace PlanetHarvest.Art
             // How strongly coloured: saturated and not too dark. Dark blue-greys (#2B3D45) count as metal.
             float paintiness = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.36f, .55f, s)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.1f, .22f, s * v));
             // A painted body covers the light parts; the dark ones stay cast iron.
-            float body = roles.Body * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.38f, .55f, luma));
+            // Mid tones count as body too: with less paint on them they would chip down to the grey works steel and wash
+            // the chosen palette out (the works colours have no body paint, so nothing changes for them).
+            float body = roles.Body * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.2f, .34f, luma));
             if (paintiness <= 0) return new Color(Clamp(metal.r), Clamp(metal.g), Clamp(metal.b), body);
 
             // Faded own hue, then pulled towards a role colour by hue.

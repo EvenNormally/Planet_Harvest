@@ -94,7 +94,7 @@ namespace PlanetHarvest.Art
         private static void ResetOnPlay() => current = Default;
 
         /// <summary>Paint left on the light body parts of the coloured palettes: chips at the edges, closed on the faces.</summary>
-        public const float BodyCover = .7f;
+        public const float BodyCover = .9f;
 
         private static IndustrialPalette.Roles Paint(int body, int dark, int second, int signal, int rust) =>
             new IndustrialPalette.Roles(Rgb(body), Rgb(dark), Rgb(second), Rgb(signal), Rgb(rust), BodyCover);

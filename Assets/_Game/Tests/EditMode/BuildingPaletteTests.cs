@@ -42,7 +42,7 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(Apart(roles.Warn, roles.Steel), .25f, All[i] + ": signals stand out from the body");
                 Assert.Greater(Apart(roles.Warn, roles.Paint), .25f, All[i] + ": signals and second colour differ");
                 Assert.Greater(roles.Warn.r, roles.Warn.b + .2f, All[i] + ": signals stay warm");
-                Assert.LessOrEqual(roles.Body, IndustrialPalette.OtherCover, All[i] + ": paint is never complete");
+                Assert.Less(roles.Body, 1f, All[i] + ": paint is never complete");
                 for (int j = 0; j < i; j++)
                     Assert.IsFalse(roles.Same(BuildingPalette.RolesOf(All[j], look)), All[i] + " differs from " + All[j]);
             }
@@ -77,6 +77,8 @@ namespace PlanetHarvest.Tests
                 var roles = BuildingPalette.RolesOf(colours, look);
                 Assert.AreEqual(BuildingPalette.BodyCover, IndustrialPalette.Map(Hex("#D9D6CF"), roles).a, 1e-3f, colours + ": light parts are painted");
                 Assert.AreEqual(0, IndustrialPalette.Map(Hex("#2B2F35"), roles).a, 1e-3f, colours + ": dark parts stay cast iron");
+                // Mid tones are body too: with little paint they would chip down to grey steel and wash the palette out.
+                Assert.AreEqual(BuildingPalette.BodyCover, IndustrialPalette.Map(Hex("#6E7378"), roles).a, 1e-3f, colours + ": mid tones are painted");
                 // Status red keeps its hue in every palette: it is a message, not a decoration.
                 Color red = IndustrialPalette.Map(Hex("#CF2030"), roles), before = IndustrialPalette.Map(Hex("#CF2030"), works);
                 Assert.Less(Apart(red, before), .02f, colours + ": red status colour");
