@@ -107,7 +107,7 @@ namespace PlanetHarvest.Vehicles
         private bool autopilotDig;
         private float fallSpeed, slopeTilt, floorRadius;
         /// <summary>Eased motion (#471): speed along and across the heading (m/s), turning rate (°/s), lift along the up (m/s), slope and pitch rates (°/s).</summary>
-        private float driveNow, sideNow, turnNow, liftSpeed, slopeSpeed, pitchSpeed;
+        private float driveNow, sideNow, turnNow, riseNow, liftSpeed, slopeSpeed, pitchSpeed;
         private bool floorSet, wasFull, seated, focused, wasTooHard;
         private int lastRider = -1;
         private Vector3 eyesHome;
@@ -550,7 +550,10 @@ namespace PlanetHarvest.Vehicles
             bool mine = bay.Owned(kind) && bay.Rider(kind) == miner.RiderId && miner.Location == Station.CrewLocation.Planet;
             if (mine && !seated) Seat();
             else if (!mine && seated) Release(true);
-            if (seated) PlaceRider();
+            if (!seated) return;
+            // The camera rides on the sprung body of this frame.
+            bay.AnimateNow(kind);
+            PlaceRider();
         }
 
         // ------------------------------------------------------------------ input
@@ -799,7 +802,14 @@ namespace PlanetHarvest.Vehicles
                 float step = velocity.magnitude * dt;
                 Vector3 along = velocity.normalized;
                 if (!Blocked(p, along, localUp, heading, step)) next = p + along * step;
-                else driveNow = sideNow = 0;
+                else
+                {
+                    // Runs out against what blocks it instead of losing all speed in one frame: an edge that blocks for a
+                    // frame or two no longer makes the machine pull away anew each time (#528).
+                    float held = Mathf.Exp(-dt / HeavyControl.BlockedEase);
+                    driveNow *= held;
+                    sideNow *= held;
+                }
             }
             next = FollowGround(p, next, heading, dt, boring);
 
@@ -909,6 +919,9 @@ namespace PlanetHarvest.Vehicles
             Vector3 moved = next - from;
             float climbed = Vector3.Dot(moved, up);
             float slope = Mathf.Clamp(lean / Mathf.Max(lever, .5f * leverAll, .01f), -MaxLeadSlope, MaxLeadSlope);
+            // The same fit shows the slope (#528): enough pairs found ground on both sides.
+            fitSlope = lean / Mathf.Max(lever, .01f);
+            fitFrame = lever >= .5f * leverAll ? Time.frameCount : -1;
             float lead = Mathf.Abs(climbed) > .05f * moved.magnitude ? 0 : Mathf.Clamp(slope * Vector3.Dot(moved, heading), -LiftRate * dt, LiftRate * dt);
             return next + up * (lead + Mathf.SmoothDamp(0, rise - lead, ref liftSpeed, HeavyControl.LiftTime(Stage.DriveSpeed), LiftRate, dt));
         }
@@ -916,11 +929,22 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Visual tilt along the slope from two ground probes under nose and tail (driving, not boring).</summary>
         private void UpdateSlope(Vector3 p, Vector3 up, Vector3 heading, float dt)
         {
-            float half = spec.Footprint.y * .4f;
-            if (!GroundHeight(p + heading * half, up, out float front) || !GroundHeight(p - heading * half, up, out float back)) return;
-            float target = Mathf.Clamp(Mathf.Atan2(front - back, half * 2) * Mathf.Rad2Deg, -35, 35);
+            float target;
+            // All probes under the footprint say the slope together (least squares in FollowGround): one that crosses the
+            // edge of a cell moves it by a fraction. Two probes under nose and tail made the body nod by degrees there.
+            if (fitFrame == Time.frameCount) target = Mathf.Clamp(Mathf.Atan(fitSlope) * Mathf.Rad2Deg, -35, 35);
+            else
+            {
+                float half = spec.Footprint.y * .4f;
+                if (!GroundHeight(p + heading * half, up, out float front) || !GroundHeight(p - heading * half, up, out float back)) return;
+                target = Mathf.Clamp(Mathf.Atan2(front - back, half * 2) * Mathf.Rad2Deg, -35, 35);
+            }
             slopeTilt = Mathf.SmoothDampAngle(slopeTilt, target, ref slopeSpeed, HeavyControl.SlopeEase, Mathf.Infinity, dt);
         }
+
+        /// <summary>Slope along the heading from all probes of the last ground following (rise per metre), and the frame it holds for.</summary>
+        private float fitSlope;
+        private int fitFrame = -1;
 
         /// <summary>Nose angle of a pose over the local horizon in degrees.</summary>
         private static float PoseTilt(Vector3 up, Quaternion rotation) =>
@@ -937,10 +961,19 @@ namespace PlanetHarvest.Vehicles
             float half = spec.Footprint.y * .4f;
             Quaternion frame = Quaternion.LookRotation(heading, up) * Quaternion.Euler(-Pitch, 0, 0);
             Vector3 forward = frame * Vector3.forward, normal = frame * Vector3.up;
-            VoxelRay(p + forward * half + normal * above, -normal, reach, out float front);
-            VoxelRay(p - forward * half + normal * above, -normal, reach, out float back);
-            // Smaller distance = higher ground at that end.
-            float target = Mathf.Clamp(Pitch + Mathf.Atan2(back - front, half * 2) * Mathf.Rad2Deg, -SlopeLimit, SlopeLimit);
+            // Seven probes along the tracks, the slope by least squares: one probe that crosses the edge of a cell moves it
+            // by a fraction (two probes under nose and tail made the machine nod by degrees there, #528). Smaller distance
+            // = higher ground at that place.
+            float lean = 0, lever = 0;
+            for (int i = -3; i <= 3; i++)
+            {
+                if (i == 0) continue;
+                float ahead = half * i / 3f;
+                VoxelRay(p + forward * ahead + normal * above, -normal, reach, out float distance);
+                lean -= ahead * distance;
+                lever += ahead * ahead;
+            }
+            float target = Mathf.Clamp(Pitch + Mathf.Atan(lean / lever) * Mathf.Rad2Deg, -SlopeLimit, SlopeLimit);
             Pitch = Mathf.SmoothDampAngle(Pitch, target, ref pitchSpeed, HeavyControl.SlopeEase, Mathf.Infinity, dt);
         }
 
@@ -1198,7 +1231,7 @@ namespace PlanetHarvest.Vehicles
             {
                 transform.SetPositionAndRotation(p, rotation);
                 Digging = false;
-                swimSpeed = 0;
+                swimSpeed = sideNow = riseNow = turnNow = 0;
                 return;
             }
             if (!(dt > 0)) return;
@@ -1207,13 +1240,16 @@ namespace PlanetHarvest.Vehicles
             Vector3 centre = planet.transform.position;
             Vector3 up = Up(p);
             Vector3 heading = Heading(p, rotation);
-            if (Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * HeavyControl.SwimmerTurnRate * dt, up) * heading;
+            // Turning, gliding aside and rising run up and out like the swimming itself (#528).
+            turnNow = HeavyControl.Ramp(turnNow, Mathf.Abs(move.x) > .01f ? move.x * HeavyControl.SwimmerTurnRate : 0, HeavyControl.SwimmerTurnRate, HeavyControl.TurnRamp, dt);
+            if (Mathf.Abs(turnNow) > 1e-3f) heading = Quaternion.AngleAxis(turnNow * dt, up) * heading;
             Digging = dig && miner.Excavations != null && miner.Elevator != null;
             float top = Digging ? stage.DigSpeed : stage.DriveSpeed;
             swimSpeed = HeavyControl.Swim(swimSpeed, move.y, top, dt);
             Vector3 right = Vector3.Cross(up, heading).normalized;
-            float rise = layer ? 0 : lift * SwimRise;
-            Vector3 next = p + heading * (swimSpeed * dt) + right * (strafe * top * HeavyControl.GlideShare * dt) + up * (rise * dt);
+            sideNow = HeavyControl.Ramp(sideNow, strafe * top * HeavyControl.GlideShare, top * HeavyControl.GlideShare, HeavyControl.DriveRamp, dt);
+            riseNow = HeavyControl.Ramp(riseNow, layer ? 0 : lift * SwimRise, SwimRise, HeavyControl.DriveRamp, dt);
+            Vector3 next = p + heading * (swimSpeed * dt) + right * (sideNow * dt) + up * (riseNow * dt);
             Vector3 n = planet.transform.InverseTransformDirection(next - centre).normalized;
             float ceiling = Vector3.Distance(centre, planet.transform.TransformPoint(n * (planet.Earth.SurfaceRadius(n) + SwimCeiling)));
             float radius = DistanceFromCentre(next);
@@ -1416,10 +1452,12 @@ namespace PlanetHarvest.Vehicles
         {
             bay.Pose(kind, out var p, out var r);
             Digging = false;
-            if ((transform.position - p).sqrMagnitude > 400) { transform.SetPositionAndRotation(p, r); return; }
-            float k = 1 - Mathf.Exp(-10 * Time.deltaTime);
-            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, p, k), Quaternion.Slerp(transform.rotation, r, k));
+            // Poses come ten times a second: shown like the crew's figures, on an even way from one to the next (#473, #529).
+            guestPose.Follow(p, r, Time.time, out var shownPlace, out var shownTurn);
+            transform.SetPositionAndRotation(shownPlace, shownTurn);
         }
+
+        private Core.PoseBuffer guestPose;
 
         // ------------------------------------------------------------------ rider and camera
 
@@ -1479,11 +1517,14 @@ namespace PlanetHarvest.Vehicles
                 lookYaw = Vector3.SignedAngle(heading, viewHeading, up);
             }
             var rotation = Quaternion.AngleAxis(lookYaw, up) * Quaternion.LookRotation(heading, up);
-            Vector3 roof = transform.position + transform.up * (bodyHeight + SeatRise);
+            // The suspension carries the body, and the view with it: jolts of the chassis reach neither (#526). The wheel's
+            // anchors lie on its superstructure, which is sprung already.
+            Vector3 sprung = bay.SprungLift(kind);
+            Vector3 roof = transform.position + transform.up * (bodyHeight + SeatRise) + sprung;
             Vector3 seat = seatAnchor ? seatAnchor.position + up * SeatRise : roof;
             player.transform.SetPositionAndRotation(seat, rotation);
             float distance = spec.Dig == VehicleDig.Strip ? ExcavatorCamera : Mathf.Max(spec.Size.z, spec.Size.y) * 1.1f + 6;
-            Vector3 pivotLocal = player.transform.InverseTransformPoint(cameraAnchor ? cameraAnchor.position : roof);
+            Vector3 pivotLocal = player.transform.InverseTransformPoint(cameraAnchor ? cameraAnchor.position + (slewRig ? Vector3.zero : sprung) : roof);
             // Without an anchor of its own the camera stays over the roof, also when the rider sits in a cab below it.
             if (!cameraAnchor) pivotLocal += eyesHome + Vector3.up * 1.5f;
             Vector3 pivot = FreePivot(player.transform.TransformPoint(pivotLocal));

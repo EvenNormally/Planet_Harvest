@@ -124,6 +124,12 @@ namespace PlanetHarvest.Art
         /// <summary>Movements found in the model and parts they move.</summary>
         public int Tracks => tracks.Length;
         public int Parts => joints.Count;
+        /// <summary>A movement of the table sets this part every step.</summary>
+        public bool Moves(Transform part)
+        {
+            for (int i = 0; i < joints.Count; i++) if (joints[i].T == part) return true;
+            return false;
+        }
 
         public PartMotion(Transform model, IReadOnlyList<MoveSpec> specs)
         {

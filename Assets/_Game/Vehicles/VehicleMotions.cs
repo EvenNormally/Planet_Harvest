@@ -582,8 +582,9 @@ namespace PlanetHarvest.Vehicles
             new MoveSpec("Rumpf", Move.Slide, Y, -0.1f, R.Dig, 3),
             new MoveSpec("Rumpf", Move.Slide, Y, -0.3f, R.Charge, 5),
             new MoveSpec("Rumpf", Move.Bob, Y, 0.02f, R.Always, 4, rate: 0.28f),
-            new MoveSpec("Rumpf", Move.Bob, Y, 0.035f, R.Gait, 6, rate: 1, pace: Pace.Way),
-            new MoveSpec("Rumpf", Move.Sway, Z, 1.2f, R.Gait, 6, pace: Pace.Way),
+            // Small on purpose: at full pace the steps come five times a second, a larger bob shakes the hull (QA-033).
+            new MoveSpec("Rumpf", Move.Bob, Y, 0.014f, R.Gait, 6, rate: 1, pace: Pace.Way),
+            new MoveSpec("Rumpf", Move.Sway, Z, 0.6f, R.Gait, 6, pace: Pace.Way),
             new MoveSpec("Rumpf", Move.Turn, Z, -3, R.Strafe),
             new MoveSpec("Rumpf", Move.Turn, Z, -2, R.Steer),
             new MoveSpec("Rumpf", Move.Turn, X, 3, R.Brake, 6),

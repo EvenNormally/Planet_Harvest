@@ -132,6 +132,8 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>Seconds a heavy vehicle takes to reach its drive speed and to stop again, and its turning rate likewise.</summary>
         public const float DriveRamp = .3f, TurnRamp = .2f;
+        /// <summary>Seconds in which the speed runs out against something that blocks the way (#528).</summary>
+        public const float BlockedEase = .12f;
         /// <summary>Seconds the height over the ground and the shown slope take to follow the probes (#471).</summary>
         public const float LiftEase = .16f, LiftEaseSlow = .3f, SlopeEase = .25f;
 

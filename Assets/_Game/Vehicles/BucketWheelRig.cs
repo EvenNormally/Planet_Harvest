@@ -137,6 +137,9 @@ namespace PlanetHarvest.Vehicles
         private void LateUpdate()
         {
             if (bay == null) return;
+            // The superstructure stands on the sprung undercarriage of this frame (#526).
+            bay.AnimateNow(kind);
+            sprung = bay.Sprung(kind, out sprungPivot, out sprungLift, out sprungTilt);
             float raw = bay.Slew(kind);
             if (!shown)
             {
@@ -206,8 +209,20 @@ namespace PlanetHarvest.Vehicles
 
         private Vector3 Slewed(Vector3 position, Quaternion s) => s * (position - oberbauPos) + oberbauPos;
 
-        private void Set(Transform node, Vector3 position, Quaternion rotation) =>
+        private void Set(Transform node, Vector3 position, Quaternion rotation)
+        {
+            if (sprung)
+            {
+                position = sprungPivot + sprungTilt * (position - sprungPivot) + sprungLift;
+                rotation = sprungTilt * rotation;
+            }
             node.SetPositionAndRotation(transform.TransformPoint(position), transform.rotation * rotation);
+        }
+
+        /// <summary>Where the suspension holds the model over its crawlers in this frame, in the vehicle's space.</summary>
+        private bool sprung;
+        private Vector3 sprungPivot, sprungLift;
+        private Quaternion sprungTilt = Quaternion.identity;
 
         /// <summary>
         /// World hub under the shown slew, from the replicated level and cut height: the same on host and guest, and it
