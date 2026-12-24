@@ -313,6 +313,13 @@ namespace PlanetHarvest.Tests
             long hiddenTurningBytes = lastBytes;
             renderer.enabled = true;
             yield return new WaitForSeconds(1);
+            // Drawing is measured, not loading: generating ahead (the preload setting, one sector a frame, each with its
+            // own list of plants) has to be through first.
+            float began = Time.realtimeSinceStartup;
+            int left = renderer.AheadSectors;
+            while (renderer.AheadSectors > 0 && Time.realtimeSinceStartup - began < 120) yield return null;
+            Assert.AreEqual(0, renderer.AheadSectors, "the surroundings are generated within two minutes");
+            results.Append($" [generated {left} sectors ahead in {Time.realtimeSinceStartup - began:0.0} s, {miner.Flora.LoadedSectors} in memory]");
             yield return Measure("Forest drawn, standing", results, null);
             long standingBytes = lastBytes;
             results.Append($" [{renderer.DrawnPlants} plants (+{renderer.BlendedPlants} at two levels), {renderer.DrawnShadows} shadows (+{renderer.BlendedShadows}), {renderer.DrawCalls} calls, renderer {renderer.LastFrameMs:0.00} ms]");
@@ -409,9 +416,11 @@ namespace PlanetHarvest.Tests
             // Only the camera moves; the scene goes with the test, so nothing has to be put back.
             game.Player.enabled = false;
             miner.GetComponent<Rigidbody>().isKinematic = true;
-            // Up to where the first plants thin out at the smallest limits (96 m and 27 m).
-            yield return GoAway(miner, tree, true, 94, .7f);
-            yield return GoAway(miner, bush, false, 26, .2f);
+            // Past the last change of level and short of where the first plants start to thin out at the middle range (110 m and 49 m).
+            FloraQuality.Reach = FloraReach.Medium;
+            yield return GoAway(miner, tree, true, 105, .7f);
+            yield return GoAway(miner, bush, false, 46, .3f);
+            FloraQuality.Reset();
         }
 
         private static bool LateVariant(EarthMining miner, bool tree, out Stand found)
@@ -454,8 +463,8 @@ namespace PlanetHarvest.Tests
                 if ((levels & levels - 1) != 0) blended++;
             }
             Assert.AreEqual(7, all, "all three levels were passed");
-            // Trees change their level at once (no band), so only undergrowth is ever drawn at two levels for long.
-            if (!tree) Assert.Greater(blended, 4, "through both bands");
+            // Every level changes at once (#463): a plant is never drawn at two levels, so nothing grows inside another copy.
+            Assert.AreEqual(0, blended, "never at two levels");
             Assert.Greater(renderer.DrawnPlants, 0);
             Debug.Log($"[Flora] level walk (tree {tree}): {blended} steps in a band, now {renderer.DrawnPlants} plants, " +
                       $"{renderer.BlendedPlants} at two levels, {renderer.DrawCalls} calls");

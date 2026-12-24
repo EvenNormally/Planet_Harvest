@@ -1,8 +1,9 @@
 """Planet Harvest · undergrowth: fern, broadleaf bush, blossom panicle, thorn thicket, glow pod, fallen log, sapling, reed.
 
-One build function per species, see KIT_READY.md. The budget is 600 / 220 / 80 triangles, so the parts here are cheaper than
+One build function per species, see KIT_READY.md. The budget is 600 / 360 / 100 triangles, so the parts here are cheaper than
 the ones of the kit: comb fronds (two triangles per leaflet), ribbons, thorns of three triangles, octahedral buds.
-Odd variants form one family, even variants the other one; every variant exists at every LOD.
+Odd variants form one family, even variants the other one; every variant exists at every LOD. L1 keeps the number of leaves of L0
+and saves segments, because the game switches hard between the levels.
 """
 import math
 
@@ -89,13 +90,17 @@ def comb(points, side, reach, start=1, sweep=0.45, drop=0.3, rib=0.002, profile=
     return g
 
 
-def ribbon(points, side, width, profile=(0.6, 1.0, 0.8, 0.0), ridge=0.18, thick=0.05):
+def ribbon(points, side, width, profile=(0.6, 1.0, 0.8, 0.0), ridge=0.18, thick=0.05, shut=True):
     """Closed roof-shaped blade along a path (6 triangles a segment, 3 for the last one). The first row stays open and has to
     be buried. The upper side is tangent x side."""
     fr = rows_of(points, side)
     side = Vector(side)
     g = Geo()
     n = len(fr) - 1
+    for i in range(1, n):                                        # a sharp kink: the section belongs to the part before it
+        way = (fr[i][0] - fr[i - 1][0]).normalized()
+        if way.dot(fr[i][2]) < 0.25:
+            fr[i] = (fr[i][0], way.cross(side).normalized(), way)
     for i, (c, up, _) in enumerate(fr[:-1]):
         w = width * 0.5 * K.sample(list(profile), i / n)
         g.v += [c - side * w, c + up * (ridge * 2 * w + thick * width), c + side * w]
@@ -114,6 +119,15 @@ def ribbon(points, side, width, profile=(0.6, 1.0, 0.8, 0.0), ridge=0.18, thick=
     first = turned(Geo(g.v, g.f[:3]), lambda m: m - mid)
     if first.f[0] != g.f[0]:
         g.f = [tuple(reversed(q)) for q in g.f]
+    # a blade that kinks by more than a right angle: its tip lies on the near side of the last section, so the tip turns
+    # inside out and the section shows; turn the three faces and close the section (1 triangle, shut = False saves it)
+    a = 3 * (n - 1)
+    flat = (g.v[a + 1] - g.v[a]).cross(g.v[a + 2] - g.v[a])
+    if n > 1 and flat.dot(fr[n][0] - fr[n - 1][0]) * flat.dot(fr[n - 1][0] - fr[n - 2][0]) < 0:
+        g.f[-3:] = [tuple(reversed(q)) for q in g.f[-3:]]
+        cap = (a, a + 1, a + 2)
+        if shut:
+            g.f.append(cap if flat.dot(fr[n - 1][0] - fr[n - 2][0]) > 0 else tuple(reversed(cap)))
     return g
 
 
@@ -245,10 +259,6 @@ def fern_giant(p):
     for ci, (at, fronds) in enumerate(crowns):
         size = 1.0 if ci == 0 else 0.8
         spin = r.uniform(0, 360)
-        if len(crowns) == 1:
-            fronds = min(fronds, p.q(9, 7, 7))
-        elif p.lod == 1:
-            fronds = 4 if ci == 0 else 3
         if p.lod < 2:
             p.add(K.tube([at - UP * 0.5, at + UP * stump * 0.6, at + UP * (stump + 0.12)], [0.17, 0.15, 0.09], p.q(6, 3, 3)),
                   bark("bark_dark", "bark", "ash", 4.0), WOOD)
@@ -273,13 +283,13 @@ def fern_giant(p):
             n += 1
             if p.lod == 2:
                 pts = even(keys, 8)
-                p.add(ribbon([pts[0], pts[4 if inner else 5], pts[8]], side, broad * p.pick(1.2, 1.2, 1.5, 1.15, 1.05, 1.15), (0.12, 1.0, 0.0), 0.14), colour, LEAF, 1.0,
+                p.add(ribbon([pts[0], pts[4 if inner else 5], pts[8]], side, broad * p.pick(1.0, 0.95, 1.25, 0.9, 0.85, 0.95), (0.12, 1.0, 0.0), 0.14), colour, LEAF, 1.0,
                       None, 0.09, tag)
                 continue
-            w = broad * size * (0.85 if inner else 1.0) * p.q(1.0, 1.1, 0)
+            w = broad * size * (0.85 if inner else 1.0) * p.q(1.0, 1.0, 0)
             # nearly horizontal leaflets with an own tooth each; the bare stalk is a thin tube
-            pts = even(keys, p.q(26, 12, 0), 0.13)
-            p.add(comb(pts, side, w * 1.06, 1, p.q(0.18, 0.22, 0), 0.24, 0.002, (0.42, 0.9, 1.0, 0.86, 0.6, 0.28)), colour, LEAF, 1.0, None, 0.09, tag)
+            pts = even(keys, p.q(26, 16, 0), 0.13)
+            p.add(comb(pts, side, w * 1.06, 1, p.q(0.18, 0.2, 0), 0.24, 0.002, (0.42, 0.9, 1.0, 0.86, 0.6, 0.28)), colour, LEAF, 1.0, None, 0.09, tag)
             p.add(K.tube([pts[0] - UP * 0.05, pts[1]], [0.028, 0.02], 3, tip=False), "bark", LEAF)
         if p.lod == 0 and ci == 0:                          # fiddleheads
             for i in range(p.pick(2, 1, 3, 2, 1, 1)):
@@ -300,13 +310,14 @@ def bush_broadleaf(p):
     """Dome of large folded leaves with raised midrib and pleated veins around a dark leafy core."""
     r = p.rng("form")
     H = p.H
-    count = p.q(p.pick(27, 26, 25, 26, 36, 16), p.pick(22, 22, 22, 22, 22, 13), p.pick(15, 15, 15, 15, 15, 13))
+    count = p.q(p.pick(27, 26, 25, 26, 36, 16), p.pick(27, 26, 25, 26, 36, 16), p.pick(20, 20, 20, 20, 20, 16))
+    full = p.pick(27, 26, 25, 26, 36, 16)
     size = p.pick(0.80, 0.84, 0.76, 0.86, 0.64, 1.12)
     ratio = p.pick(0.62, 0.56, 0.60, 0.64, 0.66, 0.52)
     wide = p.pick(0.52, 0.70, 0.42, 0.54, 0.56, 0.42)
     lean = p.pick(0.0, 0.1, 0.05, 0.35, 0.0, 0.1)
     odd = p.variant % 2
-    seg = p.q(p.pick(4, 4, 4, 4, 3, 6), 2 if p.variant != 6 else 3, 0)
+    seg = p.q(p.pick(4, 4, 4, 4, 3, 6), 2 if p.variant != 6 else 4, 0)
     shade = ramp("leaf_mid", "leaf", "leaf", "leaf_lime") if odd else ramp("teal_dark", "teal", "teal_light", "teal_light")
     young = ramp("leaf", "leaf_lime", "leaf_lime", "moss_light") if odd else ramp("teal", "teal_light", "leaf_lime")
     ld = direction(r.uniform(0, 360)) * lean
@@ -317,9 +328,9 @@ def bush_broadleaf(p):
             v.x, v.y, v.z = v.x * 0.5, core.y - (core.y - v.y) * 1.6, v.z * 0.5
     p.add(heart,
           lambda v, t, k: mix("leaf_dark" if odd else "teal_dark", "leaf_mid" if odd else "teal", 0.55 * k), LEAF)
-    for i in range(count):
-        g = p.rng("leaf%d.%d" % (p.lod, i))
-        x = (i + 0.5) / count                               # 0 = skirt, 1 = top
+    for i in ((j + 1) * full // count - 1 for j in range(count)):    # the far LOD leaves some out, the others stay
+        g = p.rng("leaf0.%d" % i)
+        x = (i + 0.5) / full                               # 0 = skirt, 1 = top
         high = math.asin(min(1.0, x ** 0.9)) / (math.pi / 2)
         a = i * GOLDEN + g.uniform(-14, 14)
         pitch = lerp(-14, 80, high) + g.uniform(-10, 10)
@@ -332,9 +343,10 @@ def bush_broadleaf(p):
         fresh = 0.25 * high + g.uniform(-0.05, 0.12)
         colour = lambda v, t, k: tint(fresh + 0.62 * k + 0.15 * t)   # noqa: E731
         if p.lod == 2:
-            leaf = K.flake(spot - along * s * 0.12, along - UP * droop, up, s * 1.1, s * ratio * p.pick(1.5, 1.3, 1.5, 1.5, 1.5, 1.4), 0.15)
+            tip = along + up * 0.13 - UP * droop               # straight to the tip of the bent leaf
+            leaf = K.flake(spot - along * s * 0.12, tip, up, s * 1.1 * tip.length, s * ratio * 1.35, 0.15)
         else:
-            leaf = K.leaf(spot, along, up, s, s * ratio * p.q(1.0, 1.1, 0), seg, "broad", 0.16, droop, 0.17, 0.02)
+            leaf = K.leaf(spot, along, up, s, s * ratio * p.q(1.0, 1.04, 0), seg, "broad", 0.16, droop, 0.17, 0.02)
             if p.lod == 0:
                 leaf = pleated(leaf, up, s, 0.03 if seg < 6 else 0.02)
         p.add(leaf, colour, LEAF, 0.9, None, 0.07, "leaf%d" % i)
@@ -362,7 +374,7 @@ def flower_panicle(p):
     petals = ramp("blossom_dark", "blossom", "blossom", "blossom_light") if odd else ramp("blossom_dark", "blossom_dark", "cap_pink", "cap_pink_light")
     green = ramp("leaf_mid", "leaf", "leaf", "leaf_lime") if odd else ramp("leaf_dark", "leaf_mid", "leaf", "leaf")
     spin = r.uniform(0, 360)
-    shown = min(spikes, p.q(5, 4, 4))
+    shown = spikes
     knobs = {3: 13, 4: 9, 5: 7}[spikes]
     for i in range(spikes):
         g = p.rng("spike%d" % i)
@@ -379,7 +391,7 @@ def flower_panicle(p):
             thorn(path[0], path[9] - path[0], (path[9] - path[0]).length, 0.05)
         p.add(stalk, ramp("vine", "leaf_mid")(0.5), LEAF)
         if p.lod == 1:
-            p.add(thorn(path[8], path[11] - path[8], (path[11] - path[8]).length, 0.03), petals(0.3), LEAF, 0.3)
+            p.add(thorn(path[8], path[12] - path[8], (path[12] - path[8]).length, 0.05), petals(0.3), LEAF, 0.3)
         first = int(12 * (1 - long))
         a0, tip = path[first], path[-1]
         axis = (tip - path[9]).normalized()
@@ -387,28 +399,26 @@ def flower_panicle(p):
         if p.lod == 0:
             p.add(K.tube([a0, path[(first + 12) // 2], tip], [fat * 0.2, fat * 0.4, fat * 0.1], 3), petals(0.3), LEAF, 0.3)
         # knobs in golden angle steps around the stalk, large below, single buds on top
-        many = p.q(knobs, 5, 2)
+        many = p.q(knobs, knobs, 2)
         for j in range(many):
             s = (j + 0.3) / many
             c, x, y, t = fr[min(len(fr) - 1, int(s * (len(fr) - 1) + 0.5))]
             b = math.radians(j * GOLDEN + g.uniform(-15, 15))
             o = x * math.cos(b) + y * math.sin(b)
-            if p.lod == 0:
-                rad, off, tall = fat * lerp(0.86, 0.40, s ** 1.2), fat * lerp(0.52, 0.12, s), 1.7
-            elif p.lod == 1:
-                rad, off, tall = fat * lerp(1.15, 0.5, s), fat * lerp(0.3, 0.05, s), 2.0
+            if p.lod < 2:                                   # three-sided knobs of L1 a little wider: same outline
+                rad, off, tall = fat * lerp(0.86, 0.40, s ** 1.2) * p.q(1, 1.13, 0), fat * lerp(0.52, 0.12, s), 1.7
             else:                                           # two long knobs, tip to foot
                 lo, hi = path[lerp(first, 12, j / 2).__trunc__()], path[lerp(first, 12, (j + 1) / 2).__trunc__()]
                 c, t, o, off = lo.lerp(hi, 0.35), (hi - lo).normalized(), UP, 0.0
                 rad = fat * (1.3 if j == 0 else 0.95) * 1.12
                 tall = (hi - lo).length * 1.08 / rad
-            p.add(bud(c + o * off, o * p.q(0.8, 0.3, 0) + t, rad, rad * tall, p.q(4, 4, 3), g.uniform(0, 90)),
+            p.add(bud(c + o * off, o * p.q(0.8, 0.8, 0) + t, rad, rad * tall, p.q(4, 3, 3), g.uniform(0, 90)),
                   lambda v, q, k: petals(0.22 + 0.42 * k + 0.4 * s), LEAF, 0.4, None, 0.08, "b%d.%d" % (i, j))
         if p.lod == 0:
             p.add(bud(tip, axis, fat * 0.26, fat * 0.9, 3), petals(0.95), LEAF, 0.5)
     leaves = p.pick(9, 8, 11, 7, 8, 9)
-    leaves = p.q(leaves, 6 if spikes == 3 else 4, 5 if spikes == 3 else 3)
-    for i in range(leaves):
+    shown = p.q(leaves, leaves, min(leaves, (98 - 15 * spikes) // 4))
+    for i in (j * leaves // shown for j in range(shown)):
         g = p.rng("leaf%d" % i)
         a = i * GOLDEN + g.uniform(-12, 12)
         pitch = lerp(18, 66, i / leaves) + g.uniform(-6, 6)
@@ -416,8 +426,11 @@ def flower_panicle(p):
         along, up = direction(a, pitch), direction(a + 180, 90 - pitch)
         base = direction(a) * 0.05 - UP * 0.04
         colour = lambda v, t, k: green(0.62 * k + 0.4 * t)     # noqa: E731
-        if p.lod:
-            leaf = K.chip(base, along, up, ln * 0.95, ln * 0.45, 0.25)
+        if p.lod == 2 or p.lod and leaves > 9:
+            tip = along + up * 0.1 - UP * 0.38                 # straight to the tip of the bent leaf
+            leaf = (K.flake if p.lod == 2 else K.chip)(base, tip, up, ln * tip.length, ln * 0.4, 0.2)
+        elif p.lod:
+            leaf = K.leaf(base, along, up, ln, ln * 0.4, 2 if i * 9 < 360 - p.geo.tris() + 9 * i - 6 * (leaves - i) - 3 else 1, "lance", 0.12, 0.38, 0.2, 0.02)
         else:
             leaf = K.leaf(base, along, up, ln, ln * 0.38, 3, "lance", 0.12, 0.38, 0.2, 0.02)
         p.add(leaf, colour, LEAF, 0.5, None, 0.07, "leaf%d" % i)
@@ -436,21 +449,17 @@ def thicket_thorn(p):
     wood = ramp("mauve_dark", "mauve", "mauve_light") if odd else ramp("bark_dark", "bark", "bark_light")
     mass = ramp("leaf_deep", "leaf_dark", "leaf_mid", "leaf_lime") if odd else ramp("olive_dark", "olive_dark", "olive", "olive_light")
     spike = ramp("cap_pink", "stem", "dots")
-    lumps = [(Vector((0, H * 0.29, 0)), wide * 0.74, H * 0.38)]
-    if p.lod < 2:
-        a = r.uniform(0, 360)
-        lumps = [(direction(a) * wide * 0.36 + UP * H * 0.31, wide * 0.62, H * 0.40), (direction(a + 180) * wide * 0.4 + UP * H * 0.23, wide * 0.58, H * 0.31)]
-    if p.lod == 1:
-        lumps = [(Vector((0, H * 0.29, 0)), wide * 0.76, H * 0.38)]
+    a = r.uniform(0, 360)
+    lumps = [(direction(a) * wide * 0.36 + UP * H * 0.31, wide * 0.62, H * 0.40), (direction(a + 180) * wide * 0.4 + UP * H * 0.23, wide * 0.58, H * 0.31)]
     for i, (c, rad, hh) in enumerate(lumps):
         g = p.rng("mass%d" % i)
-        body = star(c, (rad, hh, rad), g, 1.28, 0.74, 1) if p.lod < 2 else star(c, (rad, hh, rad), g, 1.06, 0.74, 0)
+        body = star(c, (rad, hh, rad), g, 1.28, 0.74, 1) if p.lod < 2 else star(c, (rad, hh, rad), g, 1.22, 0.74, 0)
         p.add(body, lambda v, t, k: mass(0.05 + 0.9 * k), LEAF, 0.3, None, 0.05, "mass%d" % i)
-    shown = p.q(canes, 4, 4)
+    shown = p.q(canes, canes, 4)
     spin = r.uniform(0, 360)
-    for i in range(shown):
+    for i in (j * canes // shown for j in range(shown)):   # the far LOD leaves canes out, the others stay
         g = p.rng("cane%d" % i)
-        a = spin + 360 * i / shown + g.uniform(-20, 20)
+        a = spin + 360 * i / canes + g.uniform(-20, 20)
         d, side = direction(a), direction(a + 90)
         top = H * (1.0 if i == 0 else g.uniform(0.62, 0.94))
         th = girth * g.uniform(0.85, 1.15)
@@ -464,16 +473,16 @@ def thicket_thorn(p):
                     d * wide * 0.82 + side * skew * 0.7 + UP * top, d * wide * 1.12 + side * skew * 0.8 + UP * top * 0.78]
             radii = [th * 1.5, th * 1.25, th, th * 0.75, th * 0.25]
         fine = K.spline(keys, 24)
-        seg = p.q(6, 4, 2)
-        path = [fine[round(24 * j / seg)] for j in range(seg + 1)]
+        seg = p.q(6, 4 if canes < 8 else 3, 2)
+        path = [fine[round(24 * j / seg)] for j in range(seg + 1)] if p.lod != 1 else [fine[j] for j in K.thin(fine, seg + 1)]
         tone = lambda v, t, k: wood(0.15 + 0.5 * k + 0.35 * t)      # noqa: E731
         if p.lod == 2:                                      # a ribbon keeps its side; a coarse tube would twist in the bend
             bend = K.thin(fine[1:24], 4)                       # the peak and the sharpest corner
-            p.add(ribbon([fine[1 + j] for j in bend], side, th * 2.5, (1.0, 0.9, 0.7, 0.0), 0.8), tone, WOOD, 0.25, None, 0.05,
+            p.add(ribbon([fine[1 + j] for j in bend], side, th * 2.5, (1.0, 0.9, 0.7, 0.0), 0.8, shut=False), tone, WOOD, 0.25, None, 0.05,
                   "cane%d" % i)
             continue
         p.add(K.tube(path, [x * p.q(1, 1.1, 0) for x in radii], 3), tone, WOOD, 0.25, None, 0.05, "cane%d" % i)
-        thorns = p.q(6 if canes < 7 else 5 if canes < 8 else 4, 2, 0)
+        thorns = p.q(6 if canes < 7 else 5 if canes < 8 else 4, 2 if canes < 7 else 1 if canes > 7 or i < 3 else 0, 0)
         fr = K.frames(path)
         for j in range(thorns):
             s = (j + 0.7) / (thorns + 0.3) * 0.86 + 0.1
@@ -485,7 +494,7 @@ def thicket_thorn(p):
             if o.y < -0.2 and c.y < H * 0.5:
                 o = -o
             ln = g.uniform(0.24, 0.40) * (H / 2.5)
-            p.add(thorn(c, o - fr[q][3] * 0.35, ln + th, th * p.q(0.62, 0.8, 0), True), lambda v, t, k: spike(0.15 + 0.85 * t), WOOD, 0, c.y)
+            p.add(thorn(c, o - fr[q][3] * 0.35, ln + th, th * p.q(0.62, 0.8, 0), p.lod == 0), lambda v, t, k: spike(0.15 + 0.85 * t), WOOD, 0, c.y)
     p.deform(("displace", 0.34, 0.8, p.species + str(p.variant)), ("twist", p.pick(35, -40, 20, 50, -30, -20)))
     p.collider(0, 0, wide * 0.72, H * 0.72)
 
@@ -526,34 +535,38 @@ def pod_glow(p):
         m = K.place(path[-1] - axis * R * 0.1, axis, g.uniform(0, 360))
         tag = "pod%d" % i
         y = path[-1].y
-        if p.lod == 0:
-            heart = K.lathe([(0, 0.06 * ph), (R * 0.80, 0.36 * ph), (R * 0.66, 0.70 * ph), (0, 0.92 * ph)], 5, m)
+        if p.lod < 2:
+            heart = K.lathe([(0, 0.06 * ph), (R * 0.80, 0.36 * ph), (R * 0.66, 0.70 * ph), (0, 0.92 * ph)], p.q(5, 4, 0), m)
             p.add(heart, lambda v, t, k: mix("teal_light", "glow_cyan", 0.3 + t), GLOW, 0, y)
             q3 = m.to_3x3()
+            seg3 = p.lod == 0 or pods < 3                   # three pods of L1: petals of two pieces
             for j in range(5):
                 b = 72 * j + g.uniform(-5, 5)
                 lip = gape * g.uniform(0.8, 1.2)
                 o = direction(b)
                 pts = [m @ q for q in (o * 0.02, o * R + UP * ph * 0.30, o * R * lerp(0.92, 1.12, lip) + UP * ph * 0.68,
                                        o * R * lerp(0.35, 1.7, lip) + UP * ph * lerp(1.12, 0.96, lip))]
-                p.add(ribbon(pts, q3 @ -direction(b + 90), R * 1.32, (0.35, 1.0, 0.8, 0.0), 0.12, 0.03),
+                if not seg3:
+                    pts = [pts[0], pts[1].lerp(pts[2], 0.5), pts[3]]
+                p.add(ribbon(pts, q3 @ -direction(b + 90), R * 1.32, (0.35, 1.0, 0.8, 0.0) if seg3 else (0.35, 1.05, 0.0), 0.12, 0.03),
                       lambda v, t, k: husk(0.15 + 0.35 * k + 0.55 * t), LEAF, 0.2, y, 0.05, "%s.%d" % (tag, j))
         else:
-            prof = [(0, 0), (R * 1.06, 0.34 * ph), (R * 0.9, 0.72 * ph), (0, 1.02 * ph)] if p.lod == 1 or pods == 1 else [(0, 0), (R * 1.15, 0.45 * ph), (0, 1.05 * ph)]
-            skin, slits = gores(prof, p.q(0, 4, 3), 0.86, m)
+            prof = [(0, 0), (R * 1.06, 0.34 * ph), (R * 0.9, 0.72 * ph), (0, 1.02 * ph)] if pods == 1 else [(0, 0), (R * 1.35, 0.5 * ph), (0, 1.08 * ph)]
+            skin, slits = gores(prof, 3, 0.86, m)
             p.add(skin, lambda v, t, k: husk(0.15 + 0.7 * t), LEAF, 0, y, 0.05, tag)
             p.add(slits, "glow_cyan", GLOW, 0, y)
     leaves = p.pick(9, 8, 12, 11, 8, 8)
-    shown = p.q(leaves, 6, 4 if pods > 2 else 6)
-    for i in range(shown):
+    shown = p.q(leaves, leaves, min(leaves, (98 - p.geo.tris()) // 4))
+    for i in (j * leaves // shown for j in range(shown)):
         g = p.rng("leaf%d" % i)
         a = i * GOLDEN + g.uniform(-12, 12)
-        pitch = lerp(12, 58, i / shown) + g.uniform(-6, 6)
+        pitch = lerp(12, 58, i / leaves) + g.uniform(-6, 6)
         ln = H * p.pick(0.58, 0.52, 0.60, 0.58, 0.64, 0.50) * g.uniform(0.85, 1.15)
         along, up = direction(a, pitch), direction(a + 180, 90 - pitch)
         base = direction(a) * 0.03 - UP * 0.03
         if p.lod == 2:
-            leaf = K.chip(base, along - UP * 0.12, up, ln, ln * 0.45, 0.25)
+            tip = along + up * 0.13 - UP * 0.42
+            leaf = K.flake(base, tip, up, ln * tip.length, ln * 0.54, 0.2)
         else:
             leaf = K.leaf(base, along, up, ln, ln * 0.42, p.q(3, 2, 0), "drop", 0.16, 0.42, 0.18, 0.02)
         p.add(leaf, lambda v, t, k: mix(green(0.6 * k + 0.35 * t), "cap_violet", 0.35 * max(0.0, t - 0.7)), LEAF, 0.4, None, 0.07, "leaf%d" % i)
@@ -579,7 +592,7 @@ def log_fallen(p):
     bow = p.pick(0.25, -0.35, 0.5, 0.3, -0.2, 0.15)
     tilt = p.pick(0.16, 0.05, 0.30, 0.18, 0.05, 0.0)        # the root plate keeps one end off the ground
     lie = R * 0.62
-    n, seg = p.q(9, 7, 5), p.q(7, 4, 2)
+    n, seg = p.q(9, 8, 5), p.q(7, 5, 2)
     keys = [Vector((-L / 2, lie + tilt, bow * 0.6)), Vector((-L / 6, lie + tilt * 0.5, -bow * 0.4)), Vector((L / 6, lie, -bow * 0.5)), Vector((L / 2, lie - 0.02, bow * 0.5))]
     path = K.spline(keys, seg)
     radii = [R * 1.12, R, R * 0.96, R * 0.86, R * 0.84] if odd else [R * 0.94, R, R * 1.02, R * 0.95, R * 0.92]
@@ -640,8 +653,6 @@ def log_fallen(p):
                 if i % 2 == 0:
                     p.add(thorn(pts[0], pts[2] - pts[0], (pts[2] - pts[0]).length, R * 0.34), "bark", WOOD, 0, 0.0)
                 continue
-            if p.lod == 1 and i % 2:
-                continue
             p.add(K.tube(pts, [R * 0.33, R * 0.2, R * 0.06], p.q(4, 3, 0)), bark("bark_dark", "bark", "bark_light", 3.0), WOOD, 0, 0.0)
 
     fr = K.frames(path)
@@ -683,7 +694,7 @@ def log_fallen(p):
     # shelf fungi on the flanks
     shelves = p.pick(4, 4, 4, 4, 3, 5)
     tone = ("cap_orange_dark", "cap_orange", "cap_orange_light") if odd else ("cap_pink_dark", "cap_pink", "cap_pink_light")
-    for i in range(p.q(shelves, 2, 2)):
+    for i in range(p.q(shelves, shelves, 3 if odd else 2)):
         g = p.rng("shelf%d" % i)
         s = 0.30 + 0.52 * i / max(1, shelves - 1) + g.uniform(-0.03, 0.03)
         flank = (-1 if i % 4 != 3 else 1) * (1 if p.variant in (1, 2, 5) else -1)
@@ -696,7 +707,7 @@ def log_fallen(p):
 
     # toadstools on the back
     toads = p.pick(2, 3, 2, 3, 2, 2)
-    for i in range(p.q(toads, 1, 1)):
+    for i in range(p.q(toads, toads if odd else 2, 1)):
         g = p.rng("toad%d" % i)
         c, rad, t = spot(p.pick(0.62, 0.3, 0.72, 0.36, 0.55, 0.5) + 0.055 * i + g.uniform(-0.01, 0.01))
         z = Vector((0, 0, 1)) * (0.35 * (i - 1) + g.uniform(-0.1, 0.1))
@@ -768,21 +779,16 @@ def sapling(p):
         g = p.rng("pad%d" % i)
         shade = ramp(*g.choice((("leaf_dark", "leaf_mid", "leaf", "leaf_lime"), ("leaf_mid", "leaf", "leaf_lime", "moss_light"))))
         tilt = (UP + direction(a) * g.uniform(0.05, 0.22)).normalized()
-        n = p.q(16 if i == 0 else 12, 8 if i == 0 else 6, (6 if len(pads) < 4 else 5) if i == 0 else 4)
-        if p.lod == 2 and i == 3:                           # the smallest one: a flat bud
-            p.add(bud(c, tilt, rad * 0.95, thick * 1.3, 3, a), lambda v, t, k: shade(k), LEAF, 0.35, c.y, 0.06, "pad%d" % i)
-            continue
-        p.add(K.pad(c - UP * 0.02, rad, rad * g.uniform(0.8, 1.0), thick, g, n, 4 if i == 0 else 3, tilt, a, p.q(0.2, 0.12, 0), p.q(4, 3, 3)),
-              lambda v, t, k: shade(k), LEAF, 0.35, c.y, 0.06, "pad%d" % i)
-        if p.lod == 0:
-            for j in range(4 if i == 0 else 3):
-                b = a + j * 360 / (4 if i == 0 else 3) + g.uniform(-25, 25)
-                p.add(K.chip(K.place(c, tilt) @ (direction(b) * rad * 0.58 + UP * thick * 0.28), direction(b, g.uniform(-15, 25)), UP, rad * g.uniform(0.5, 0.75), rad * 0.42),
-                      lambda v, t, k: shade(0.45 + 0.55 * k), LEAF, 0.6, c.y, 0.1, "tuft%d.%d" % (i, j))
-    for i in range(p.q(5, 3, 1 if len(pads) < 4 else 0)):
+        pad = K.Canopy(c - UP * 0.02, rad * 1.1, rad * 1.1 * g.uniform(0.8, 1.0), thick * p.q(1, 1, 1.15), g, 4 if i == 0 else 3, tilt, a,
+                       p.q(0.13, 0.13, 0.0))
+        n = p.q(18 if i == 0 else 16, 18 if i == 0 else 16, (7 if len(pads) > 3 else 9) if i == 0 else 5)
+        p.add(pad.mesh("far" if p.lod == 2 else "near" if p.lod == 0 and i == 0 else "mid", n), lambda v, t, k: shade(k), LEAF, 0.35, c.y, 0.06, "pad%d" % i)
+        if p.lod == 0 and (i == 0 or len(pads) < 4):
+            p.add(pad.frill(0.76, 14 if i == 0 else 8), lambda v, t, k: shade(k), LEAF, 0.35, c.y, 0.06, "pad%d" % i)
+    for i in range(p.q(5, 5, 1 if len(pads) < 4 else 0)):
         g = p.rng("shoot%d" % i)
         a = i * GOLDEN
-        p.add(K.chip(direction(a) * 0.04 - UP * 0.03, direction(a, g.uniform(25, 60)), UP, g.uniform(0.35, 0.6), 0.2), lambda v, t, k: ramp("leaf_mid", "leaf_lime")(k),
+        p.add((K.flake if p.lod else K.chip)(direction(a) * 0.04 - UP * 0.03, direction(a, g.uniform(25, 60)), UP, g.uniform(0.35, 0.6), 0.2), lambda v, t, k: ramp("leaf_mid", "leaf_lime")(k),
               LEAF, 0.3, None, 0.1, "shoot%d" % i)
     p.deform(("displace", 0.24, 1.1, p.species + str(p.variant)), ("bend", p.pick(5, 4, 10, 7, 3, 8), r.uniform(0, 360)), ("twist", r.uniform(-30, 30)))
     p.collider(0, 0, girth * 1.3, H * 0.6)
@@ -800,10 +806,10 @@ def reed_clump(p):
     wide = p.pick(0.085, 0.075, 0.105, 0.075, 0.07, 0.10)
     green = ramp("leaf_dark", "leaf_mid", "leaf", "leaf_lime") if odd else ramp("olive_dark", "olive", "olive_light", "moss_light")
     straw = ramp("olive", "olive_light", "ash")
-    shown = p.q(blades, 17, 17)
-    for i in range(shown):
+    shown = p.q(blades, min(blades, 32 if odd else 30), 21 if odd else 20)
+    for i in (j * blades // shown for j in range(shown)):  # the coarse LODs leave blades out, the others stay
         g = p.rng("blade%d" % i)
-        x = (i + 0.5) / shown                              # inner blades stand tall, outer ones arch over
+        x = (i + 0.5) / blades                             # inner blades stand tall, outer ones arch over
         a = i * GOLDEN + g.uniform(-15, 15)
         d, side = direction(a), direction(a + 90 + g.uniform(-35, 35))
         h = H * lerp(0.92, 0.55, x) * g.uniform(0.85, 1.05)
@@ -819,14 +825,16 @@ def reed_clump(p):
         if p.lod == 2:
             colour = lambda v, t, k: tone(0.12 + 0.36 * t + 0.12 * k)    # noqa: E731   the light tips are lost with the arch
             end = mid.lerp(tip, 0.45)                       # steep like the lower part of the blade, the thin arched tip is lost
-            p.add(thorn(at - UP * 0.3, end - at + UP * 0.3, (end - at + UP * 0.3).length, w * 1.15), colour, LEAF, 0.8, None, 0.08, tag)
+            way = (end - at).normalized()
+            low = at - way * 0.3 / max(0.5, way.y)              # leaves the ground where the blade of L0 does
+            p.add(thorn(low, end - low, (end - low).length, w * 1.25), colour, LEAF, 0.8, None, 0.08, tag)
         elif p.lod == 1 or i % 3:
-            p.add(ribbon([at - UP * 0.25, mid, tip], side, w * p.q(1, 1.35, 0), (0.8, 1.0, 0.0), 0.22), colour, LEAF, 0.8, None, 0.08, tag)
+            p.add(ribbon([at - UP * 0.25, mid, tip], side, w * p.q(1, 0.98, 0), (0.8, 1.0, 0.0), 0.22), colour, LEAF, 0.8, None, 0.08, tag)
         else:
             low = at.lerp(mid, 0.5) - d * go * 0.05
             p.add(ribbon([at - UP * 0.25, low, mid, tip], side, w, (0.8, 1.0, 0.85, 0.0), 0.22), colour, LEAF, 0.8, None, 0.08, tag)
     heads = p.pick(4, 4, 5, 3, 4, 4)
-    for i in range(p.q(heads, 3 if odd else 2, 3 if odd else 2)):
+    for i in range(p.q(heads, heads, min(heads, 4 if odd else 3))):
         g = p.rng("head%d" % i)
         a = i * 360 / heads + g.uniform(-30, 30)
         d = direction(a)
@@ -835,12 +843,12 @@ def reed_clump(p):
         c = d * (foot * 0.4 + go) + UP * h * (0.80 if odd else 0.78)
         base = d * foot * 0.4 - UP * 0.3
         axis = (c - base).normalized()
-        p.add(K.tube([base, c], [0.018, 0.015], 3, tip=False) if p.lod < 2 else thorn(c, base - c, (base - c).length, 0.03), "olive", LEAF)
+        p.add(K.tube([base, c], [0.018, 0.015], 3, tip=False) if p.lod == 0 else thorn(c, base - c, (base - c).length, 0.03), "olive", LEAF)
         if odd:                                             # cattail
-            ln, rad = h * 0.15, p.pick(0.055, 0, 0.065, 0, 0.05, 0) * p.q(1, 1.1, 1.3)
+            ln, rad = h * 0.15, p.pick(0.055, 0, 0.065, 0, 0.05, 0) * p.q(1, 1.15, 1.2)
             m = K.place(c, axis, 0)
             prof = p.q([(0, -0.01), (rad, 0.03), (rad, ln * 0.92), (0, ln)], [(0, 0), (rad, 0.04), (rad, ln * 0.92), (0, ln)], [(0, 0), (rad, ln * 0.4), (0, ln * 1.1)])
-            p.add(K.lathe(prof, p.q(6, 4, 3), m), lambda v, t, k: mix("bark_dark", "bark", t), LEAF, 0.2)
+            p.add(K.lathe(prof, p.q(6, 3, 3), m), lambda v, t, k: mix("bark_dark", "bark", t), LEAF, 0.2)
             if p.lod == 0:
                 p.add(thorn(c + axis * ln * 0.95, axis, h * 0.07, 0.014), "ash", LEAF, 0.3)
         else:                                               # feather plume that nods outwards
@@ -852,7 +860,7 @@ def reed_clump(p):
             if p.lod == 2:
                 p.add(ribbon([keys[0], keys[2], keys[3]], side, ln * 0.27, (0.3, 1.0, 0.0), 0.3), colour, LEAF, 1.0)
             else:
-                p.add(comb(even(keys, p.q(18, 10, 0)), side, ln * 0.19, 0, 1.0, 0.5, 0.002, (0.45, 1.0, 0.95, 0.75, 0.45)), colour, LEAF, 1.0, None, 0.05, "plume%d" % i)
+                p.add(comb(even(keys, p.q(18, 9, 0)), side, ln * 0.19, 0, 1.0, 0.5, 0.002, (0.45, 1.0, 0.95, 0.75, 0.45)), colour, LEAF, 1.0, None, 0.05, "plume%d" % i)
     p.deform(("displace", 0.14, 0.8, p.species + str(p.variant)), ("bend", p.pick(6, 12, 4, 9, 7, 14), r.uniform(0, 360)), ("twist", r.uniform(-15, 15)))
 
 

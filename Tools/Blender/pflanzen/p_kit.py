@@ -18,7 +18,7 @@ import os
 import random
 
 import bpy
-from mathutils import Matrix, Quaternion, Vector, noise
+from mathutils import Matrix, Quaternion, Vector, geometry, noise
 from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,7 +32,7 @@ MATTE, WOOD, LEAF, WET, GLOW = 1, 8, 9, 10, 7
 MATERIAL = "PH_Flora"
 VARIANTS = 6
 UP = Vector((0, 1, 0))
-BUDGET = {"tree": (2500, 800, 200), "small": (600, 220, 80)}
+BUDGET = {"tree": (5000, 1800, 350), "small": (600, 360, 100)}
 ROOT_DEPTH = 0.5
 
 
@@ -333,7 +333,9 @@ def leaf(base, along, up, length, width, seg=3, shape="broad", lift=0.12, droop=
     droop bends it towards -y (share of the length at the tip), lift arches it. fold > 0 = roof with a raised midrib
     (6 triangles per segment), fold < 0 = V-fold with a sunken midrib (8). seg = 1 gives a chip (6 triangles). t = along, k = 1 midrib, 0 margin, low below."""
     if seg == 1:
-        return chip(base, Vector(along).normalized() - UP * droop * 0.6, up, length, width, abs(fold) + 0.1)
+        along, up = Vector(along).normalized(), Vector(up)       # straight to the tip of the bent leaf
+        tip = along + (up - along * up.dot(along)).normalized() * lift * 0.81 - UP * droop
+        return chip(base, tip, up, length * tip.length, width, abs(fold) + 0.1)
     along, up = Vector(along).normalized(), Vector(up)
     up = (up - along * up.dot(along)).normalized()
     side = along.cross(up)
@@ -475,6 +477,153 @@ def pad(centre, rx, rz, height, rng, n=20, lobes=5, axis=UP, spin=0.0, jag=0.16,
     return g
 
 
+# Rows of a Canopy: (radius, height, k, points as a share of the rim points); the first ones form the underside
+CANOPY = {
+    "near": [(0.0, 0.10, 0.0, 0), (0.36, 0.085, 0.06, 0.5), (0.72, 0.045, 0.2, 1), (1.0, 0.0, 0.42, 1), (0.93, 0.32, 0.6, 1),
+             (0.77, 0.64, 0.79, 0.5), (0.5, 0.9, 0.92, 0.5), (0.22, 0.985, 0.98, 0.25), (0.0, 1.0, 1.0, 0)],
+    "mid": [(0.0, 0.10, 0.0, 0), (0.64, 0.055, 0.16, 0.5), (1.0, 0.0, 0.42, 1), (0.85, 0.50, 0.72, 0.5), (0.48, 0.91, 0.92, 0.25),
+            (0.0, 1.0, 1.0, 0)],
+    "far": [(0.0, 0.08, 0.0, 0), (1.0, 0.0, 0.42, 1), (0.76, 0.64, 0.8, 0.7), (0.0, 1.0, 1.0, 0)],
+}
+
+
+class Canopy:
+    """Crown pad for trees, same shape as pad() (same random numbers), but the outline is a smooth function of the angle and
+    does not depend on the detail: mesh("near", n) and mesh("mid", n) have the same rim point for point, "mid" only has fewer
+    points inside. Rows may have different point counts. n = rim points, even (every second one is a leaf tip)."""
+
+    def __init__(self, centre, rx, rz, height, rng, lobes=5, axis=UP, spin=0.0, jag=0.08, sag=0.12, rough=0.1, pleat=0.5,
+                 peak=0.0, fine=0.07):
+        self.size, self.lobes, self.jag = (rx, height, rz), lobes, jag
+        self.sag, self.rough, self.pleat, self.peak, self.fine = sag, rough, pleat, peak, fine
+        self.ph, self.seed = rng.uniform(0, 6.28), Vector((rng.uniform(0, 50), 0, rng.uniform(0, 50)))
+        self.m = place(centre, axis, spin)
+
+    def noise(self, a, r, scale, row):
+        return noise.noise(self.seed + Vector((math.sin(a) * scale * r, row, math.cos(a) * scale * r)))
+
+    def point(self, a, r, h, upper):
+        """(position in the space of the pad, lobe value) at the angle a (radians)."""
+        lobe = abs(math.cos(self.lobes * a / 2 + self.ph)) ** 0.7
+        edge = r ** 2
+        rr = r * (1 - 0.24 * edge * (1 - lobe)) * (1 + self.rough * self.noise(a, 1.0, 1.7, 0))
+        y = h - self.sag * edge * 1.2 + self.rough * 0.8 * self.noise(a, r, 2.3, 5)
+        if upper:
+            y += 0.22 * (lobe - 0.6) * min(1.0, r / 0.5) * min(1.0, (1 - r) / 0.14) + self.peak * (1 - r * r)
+            y += self.fine * self.noise(a, r, 6.0, 2) * min(1.0, (1 - r) / 0.2) * 1.6
+        x, yy, z = self.size
+        return Vector((math.sin(a) * rr * x, y * yy, math.cos(a) * rr * z)), lobe
+
+    def mesh(self, level, n, shut=True):
+        """level: key of CANOPY. shut = False leaves the underside out, for a dome that sits in another pad."""
+        g, rings = Geo(), []
+        rows = CANOPY[level]
+        rim = next(i for i, q in enumerate(rows) if q[0] == 1.0)
+        for ri, (r, h, k0, share) in enumerate(rows):
+            if ri < rim and not shut:
+                continue
+            count = max(3, round(n * share)) if r else 1
+            ring = []
+            for j in range(count):
+                step = 2 * math.pi / count
+                a = step * j
+                wild = self.noise(a, 9.0, 1.0, 13)              # no two leaves of the rim are alike
+                if 0 < ri <= rim and self.jag:
+                    a += step * 0.45 * self.noise(a, 9.0, 1.0, 17)
+                p, lobe = self.point(a, r, h, ri > rim)
+                k = k0
+                tip = j % 2 == 0
+                if ri == rim:
+                    s = 1 + (self.jag * (1 + 0.8 * wild) if tip else -self.jag * (0.6 - 0.5 * wild))
+                    p.x, p.z = p.x * s, p.z * s
+                    p.y -= self.jag * 0.8 * self.size[1] if tip else 0
+                    k += (0.2 if tip else -0.12) if self.jag else 0.04
+                elif ri < rim and r > 0.3:                   # pleated underside: the player mostly looks at it from below
+                    deep = self.pleat * min(1.0, r / 0.6) * (0.85 + 0.9 * wild)
+                    p.y += deep * (-0.65 if tip else 0.15) * self.size[1]
+                    k += 0.3 * deep if tip else 0.0
+                elif r:
+                    if ri == rim + 1 and share == 1 and not tip:  # follows the notch of the rim, else the edge folds over
+                        p.x, p.z = p.x * (1 - self.jag * 0.8), p.z * (1 - self.jag * 0.8)
+                    k += 0.18 * (lobe - 0.6) + 0.3 * self.noise(a, r, 3.1, 9) + 0.22 * self.noise(a, r, 6.0, 2)
+                    if level == "mid" and r > 0.8:                # light and dark tips stand in for the frill of L0
+                        k += 0.1 if tip else -0.1
+                g.v.append(self.m @ p)
+                g.t.append(r)
+                g.k.append(clamp01(k))
+                ring.append(len(g.v) - 1)
+            rings.append(ring)
+        for a, b in zip(rings, rings[1:]):
+            g.f += stitch(a, b)
+        return g
+
+    def top(self, yaw, r):
+        """World position on the upper side; yaw in degrees about the axis of the pad, r = share of the radius."""
+        rows = [q for q in CANOPY["near"] if q[2] >= 0.42]
+        for (r0, h0, *_), (r1, h1, *_) in zip(rows, rows[1:]):
+            if r1 <= r <= r0:
+                return self.m @ self.point(math.radians(yaw), r, lerp(h1, h0, (r - r1) / (r0 - r1)), True)[0]
+
+    def shingle(self, yaw, r, lift=8.0):
+        """(position, direction, normal) of a leaf that lies on the upper side and points down to the rim; lift in degrees."""
+        at = self.top(yaw, r)
+        along = (self.top(yaw, min(1.0, r + 0.06)) - self.top(yaw, r - 0.06)).normalized()
+        nrm = along.cross(self.top(yaw + 5, r) - self.top(yaw - 5, r)).normalized()
+        if nrm.dot(self.m.to_3x3() @ UP) < 0:
+            nrm = -nrm
+        x = math.radians(lift)
+        return at, along * math.cos(x) + nrm * math.sin(x), nrm
+
+
+    def frill(self, r, n, lift=0.05, hang=0.07):
+        """Closed row of leaf tips that lies on the upper side at the radius r, like shingles (4n triangles, n even). lift and
+        hang (how far the tips reach down) are shares of the radius."""
+        g = Geo()
+        rows = [q for q in CANOPY["near"] if q[2] >= 0.42]
+        k0 = next(lerp(b[2], a[2], (r - b[0]) / (a[0] - b[0])) for a, b in zip(rows, rows[1:]) if b[0] <= r <= a[0])
+        wide = self.size[0]
+        ring = [[], [], []]
+        for j in range(n):
+            tip = j % 2 == 0
+            a = 2 * math.pi * (j + 0.5) / n
+            wild = self.noise(a, 9.0, 1.0, 21)
+            yaw = math.degrees(a) + 160 / n * self.noise(a, 9.0, 1.0, 25)
+            _, along, nrm = self.shingle(yaw, r - 0.02, 0)
+            out = min(0.985, r + (hang * (1 + wild) if tip else -hang * 0.5))
+            for i, (p, t, k) in enumerate(((self.top(yaw, out - 0.02) - nrm * wide * 0.08, r, 0.15),
+                                           (self.top(yaw, out) + nrm * wide * lift * (1 if tip else 0.7), 1.0, k0 + (0.16 if tip else -0.1)),
+                                           (self.top(yaw, r - 0.2) - nrm * wide * 0.05, r, k0 + 0.02))):
+                ring[i].append(len(g.v))
+                g.v.append(p)
+                g.t.append(t)
+                g.k.append(clamp01(k))
+        for j in range(n):                                       # both sides of a tip split along the line notch - inner point of the tip
+            a, b = (j, (j + 1) % n)
+            p, q, s, t = ring[0][a], ring[0][b], ring[1][b], ring[1][a]
+            g.f += [(p, q, s), (p, s, t)] if j % 2 == 0 else [(p, q, t), (q, s, t)]
+        g.f += stitch(ring[1], ring[2])
+        return g
+
+
+def stitch(a, b):
+    """Faces between two closed rings of vertex numbers with any point counts, both starting at angle 0. One ring may be a
+    single point. Same winding as the rows of pad()."""
+    na, nb = len(a), len(b)
+    if na == nb:
+        return [(a[j], a[(j + 1) % na], b[(j + 1) % nb], b[j]) for j in range(na)]
+    if na == 1 or nb == 1:
+        return [(a[0], b[(j + 1) % nb], b[j]) for j in range(nb)] if na == 1 else [(a[j], a[(j + 1) % na], b[0]) for j in range(na)]
+    out, i, j = [], 0, 0
+    while i < na or j < nb:
+        if j >= nb or (i < na and (i + 0.5) / na <= (j + 0.5) / nb):
+            out.append((a[i % na], a[(i + 1) % na], b[j % nb]))
+            i += 1
+        else:
+            out.append((a[i % na], b[(j + 1) % nb], b[j % nb]))
+            j += 1
+    return out
+
+
 def blob(centre, radii, rng, detail=1, rough=0.18, flat=0.0, axis=UP):
     """Lumpy ball (icosphere: detail 0 = 20, 1 = 80, 2 = 320 triangles). flat cuts the lower part. k = upward side."""
     v, f = _ico(detail)
@@ -570,16 +719,26 @@ CAPS = {
 }
 
 
-def cap(m, r, kind="dome", n=20, gills=0, stem=0.2, wobble=0.05, lobes=0, seed=0.0, rows=None, far=False):
-    """Mushroom cap (origin = where the stem meets the gills, local +y up). Returns (upper, gills): t = 0 rim .. 1 middle
-    on the upper side; on the gill side k alternates 0 / 1 over the lamellae. gills = number of lamella folds (0 = n);
-    far = plain underside of n triangles instead of lamellae."""
+def cap_profile(kind, rows=None):
+    """Upper side of a cap from the rim to the middle. rows: None = the table, "fine" = rounded, twice the rows."""
     prof = CAPS[kind]
-    if rows == 3:                                          # far LOD: widest ring, shoulder, middle
+    if rows == "fine":
+        curve = [(-prof[-2][0], prof[-2][1])]                   # mirrored at the axis: the middle stays round
+        soft = spline([Vector((a, b, 0)) for a, b in prof[1:] + curve], 2 * len(prof[1:]))
+        prof = prof[:1] + [(v.x, v.y) for v in soft[:2 * len(prof) - 4]] + prof[-1:]
+    elif rows == 3:                                          # far LOD: widest ring, shoulder, middle
         prof = [prof[1], prof[3], prof[-1]]
     elif rows and rows < len(prof):
         keep = sorted({0, 1, len(prof) - 1} | {round(1 + (len(prof) - 2) * i / (rows - 2)) for i in range(rows - 1)})
         prof = [prof[i] for i in keep]
+    return prof
+
+
+def cap(m, r, kind="dome", n=20, gills=0, stem=0.2, wobble=0.05, lobes=0, seed=0.0, rows=None, far=False):
+    """Mushroom cap (origin = where the stem meets the gills, local +y up). Returns (upper, gills): t = 0 rim .. 1 middle
+    on the upper side; on the gill side k alternates 0 / 1 over the lamellae. gills = number of lamella folds (0 = n);
+    far = plain underside of n triangles instead of lamellae."""
+    prof = cap_profile(kind, rows)
     top = lathe([(a * r, b * r) for a, b in prof], n, None, wobble, lobes, seed)
     for i, v in enumerate(top.v):
         top.t[i] = clamp01(1 - math.hypot(v.x, v.z) / r)
@@ -612,9 +771,9 @@ def cap(m, r, kind="dome", n=20, gills=0, stem=0.2, wobble=0.05, lobes=0, seed=0
     return top.move(m), g.move(m)
 
 
-def cap_point(kind, r, share, yaw):
-    """Point and normal on the upper side of a cap in its local space; share = radius share 0..1."""
-    prof = CAPS[kind][1:]
+def cap_point(kind, r, share, yaw, rows=None):
+    """Point and normal on the upper side of a cap in its local space; share = radius share 0..1, rows as in cap()."""
+    prof = cap_profile(kind, rows)[1:]
     for (r0, y0), (r1, y1) in zip(prof, prof[1:]):
         if r1 <= share <= r0:
             u = (share - r1) / max(1e-6, r0 - r1)
@@ -660,12 +819,12 @@ def bracket(m, r, thick, rng, n=9, rows=3, arc=200.0, sag=0.15):
         grid.append(line)
     for a, b in zip(grid, grid[1:]):
         g.f += [(a[j], b[j], b[j + 1], a[j + 1]) for j in range(n)]
-    half = len(grid) // 2                                        # close both cuts next to the trunk
-    for j, flip in ((0, True), (n, False)):
-        side = [line[j] for line in grid]
-        for a in range(half):
-            q = (side[a], side[a + 1], side[-2 - a], side[-1 - a]) if a + 1 < len(side) - 2 - a else (side[a], side[a + 1], side[-1 - a])
-            g.f.append(q if not flip else tuple(reversed(q)))
+    flat = [Vector((s, y, 0)) for s, y, _, _ in section]          # close both cuts next to the trunk; the section is not convex
+    for tri in geometry.tessellate_polygon([flat]):
+        a, b, c = tri
+        if (flat[b] - flat[a]).cross(flat[c] - flat[a]).z > 0:
+            b, c = c, b
+        g.f += [(grid[a][n], grid[b][n], grid[c][n]), (grid[c][0], grid[b][0], grid[a][0])]
     return clean(g)
 
 
@@ -830,6 +989,9 @@ def modify(g, *stack, extra=None):
 
 
 # ------------------------------------------------------------------ plant
+_NEAR = {}      # (species, variant) -> corners before the modifier stack and scale of L0, see Plant.finish()
+
+
 class Plant:
     """One mesh of a species. lod 0..2, variant 1..6; every variant has a mesh of its own at every level."""
 
@@ -890,15 +1052,31 @@ class Plant:
         extra = {"r": [c[0] for c in self.col], "g": [c[1] for c in self.col], "b": [c[2] for c in self.col],
                  "cls": self.cls, "bend": self.bend}
         g = self.geo
+        near = _NEAR.get((self.species, self.variant)) if self.lod else None
         if self.stack:
-            g, extra = modify(g, *self.stack, extra=extra)
+            # bend, twist and taper work over the bounding box: the coarser levels borrow the box of L0 as loose points,
+            # otherwise every level bends by another amount and the outlines drift apart
+            n = len(g.v)
+            box = near[0] if near else _corners(g.v)
+            g.v = g.v + box
+            for name in ATTRS:
+                setattr(g, name, getattr(g, name) + [0.0] * len(box))
+            g, extra = modify(g, *self.stack, extra={key: q + [0.0] * len(box) for key, q in extra.items()})
+            g.v, g.t, g.k = g.v[:n], g.t[:n], g.k[:n]
+            extra = {key: q[:n] for key, q in extra.items()}
+        else:
+            box = []
         n = g.tris()
         if n > self.budget:
             print("[pflanzen] %s V%d L%d: %d > %d triangles, decimating" % (self.species, self.variant, self.lod, n, self.budget))
             g, extra = modify(g, ("decimate", (self.budget - 6) / n), extra=extra)
         if self.fit:
             s = self.H / max(p.y for p in g.v)
-            g.v = [p * s for p in g.v]
+            wide = near[1] if near else s                     # as wide as L0; the height only follows if the top would be off
+            s = wide if abs(wide / s - 1) < 0.025 else s
+            g.v = [Vector((p.x * wide, p.y * s, p.z * wide)) for p in g.v]
+            if self.lod == 0:
+                _NEAR[self.species, self.variant] = box, s
             self.colliders = [[c * s for c in q] for q in self.colliders]
         low = min(p.y for p in g.v)
         if low < 0:
@@ -935,6 +1113,11 @@ class Plant:
 
     def name(self):
         return "%s_V%d__L%d" % (self.species, self.variant, self.lod)
+
+
+def _corners(pts):
+    lo, hi = [[f(p[i] for p in pts) for i in range(3)] for f in (min, max)]
+    return [Vector((x, y, z)) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
 
 
 # ------------------------------------------------------------------ ambient occlusion

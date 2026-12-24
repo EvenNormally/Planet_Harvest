@@ -37,12 +37,14 @@ SPECIES = {"Fern_Giant": dict(build=fern_giant, category="bush", size="small", h
                               heights=(1.6, 2.4, 1.9, 2.1, 1.5, 2.3), trunk_radius=0.2, blocks=False)}
 ```
 
-- `size="small"` schaltet auf 600/220/80 Dreiecke. `heights` = Zielhöhe je Variante; `finish()` skaliert die Pflanze
+- Budget je Stufe (`K.BUDGET`): Bäume 5000/1800/350 Dreiecke, `size="small"` 600/360/100. Das sind Obergrenzen, keine Ziele. `heights` = Zielhöhe je Variante; `finish()` skaliert die Pflanze
   genau darauf und setzt den tiefsten Punkt auf -0,5 m. Liegende Arten (`Log_Fallen`): `height` ist die Höhe über dem Boden,
   nicht die Länge; oder `p.fit = False` und Maße selbst treffen.
 - Jede der sechs Varianten gibt es in allen drei Stufen: `<Art>_V1__L0` … `<Art>_V6__L2`, zusammen 18 Meshes. Die Fernstufe
   muss Farben, Umriss, Proportionen und Höhe ihrer eigenen Variante behalten, sonst springt die Pflanze beim Gehen sichtbar um
   (bis Dezember 2026 gab es nur zwei Fernformen `A`/`B` für alle sechs). In der Übersicht je Spalte von oben nach unten vergleichen;
+  **L1 hat denselben Umriss wie L0** (gleiche Teller, Radien, Randpunkte, Blattzahl) und spart nur Segmente und Innendetail: das Spiel
+  wechselt hart zwischen den Stufen, ohne Überblenden.
   `p_export.check` meldet als Hinweis, wenn L2 in Farbe oder Breite deutlich von L0 abweicht.
 - `p.collider(x, z, radius, höhe)` schreibt senkrechte Kapseln je Variante ins Manifest (nur für blockende Arten nötig).
 
@@ -59,8 +61,10 @@ SPECIES = {"Fern_Giant": dict(build=fern_giant, category="bush", size="small", h
 | `thin(points, count)` | Indizes der Pfadpunkte, die die Form am besten halten: verteilt die wenigen Segmente der Fernstufe |
 | `rosette(base, axis, count, length, width, rng, pitch, ...)` | Blattkranz, Liste von Geos |
 | `pad(centre, rx, rz, height, rng, n, lobes, axis, spin, jag, rings, ..., peak)` | flacher Kronenteller mit gezacktem Rand |
+| `Canopy(centre, rx, rz, height, rng, lobes, axis, spin, jag, ..., peak, fine)` | feiner Kronenteller der Bäume: `.mesh("near" \| "mid" \| "far", n, shut)`, der Rand ist bei gleichem `n` in `near` und `mid` Punkt für Punkt gleich; `shut=False` ohne Unterseite, für eine Kuppel, die in einem Teller steckt; `.frill(r, n)` Reihe Blattspitzen auf der Oberseite (4n Dreiecke, nur L0); `.top(yaw, r)`, `.shingle(yaw, r, lift)` Punkt und Lage auf der Oberseite |
+| `stitch(a, b)` | Flächen zwischen zwei Ringen mit verschiedener Punktzahl |
 | `blob(centre, radii, rng, detail, rough, flat)` | Klumpen (20/80/320 Dreiecke) |
-| `lathe(profile, n, m, wobble, lobes)`, `cap(m, r, kind, n, gills, stem, ...)`, `cap_point`, `dot`, `bracket` | Drehkörper, Pilzhut (`dome flat bell bowl ball`) mit Lamellen (`far=True`: glatte Unterseite aus n Dreiecken), Punkte, Konsolenpilz |
+| `lathe(profile, n, m, wobble, lobes)`, `cap(m, r, kind, n, gills, stem, ...)`, `cap_profile(kind, rows)` (`rows="fine"`: runder Hut), `cap_point`, `dot`, `bracket` | Drehkörper, Pilzhut (`dome flat bell bowl ball`) mit Lamellen (`far=True`: glatte Unterseite aus n Dreiecken), Punkte, Konsolenpilz |
 | `along_curve(geo, points, count)` | Array- + Curve-Modifier: Teil (entlang +z) längs eines Pfads wiederholen |
 | `hang(start, length, rng)`, `spline(points, steps)`, `place(origin, axis, spin, scale)`, `frame_out(origin, out, pitch, roll)` (Lage für `bracket`), `direction(yaw, pitch)` | Pfade und Lagen |
 | `modify(geo, stack...)`, `p.deform(stack...)` | Modifier: `("displace", stärke, größe, seed)`, `("bump", ...)`, `("bend", grad, richtung)`, `("twist", grad)`, `("taper", faktor)`, `("decimate", anteil)` |
@@ -78,6 +82,8 @@ Ansatzes: hängende Teile und Kronenteller schwingen mit ihrem Ast, statt abzure
   oder in anderen Teilen verstecken; mit `--backfaces` prüfen.
 - **LODs weichen ab**: Zufallszahlen, die nur in einer LOD gezogen werden, verschieben alle folgenden. Für jedes Teil ein eigenes
   `p.rng("name%d" % i)` und alle Maße ziehen, bevor nach `p.lod` verzweigt wird; `tag` für `jitter` angeben.
+- **Verformungen je Stufe**: `bend`, `twist` und `taper` rechnen über den Hüllquader. `finish()` leiht L1 und L2 deshalb Hüllquader und
+  Breitenmaßstab von L0; L0 muss im selben Lauf zuerst gebaut werden (macht `build_plants.py` so).
 - **Budget überschritten**: das Kit dezimiert automatisch und meldet es. Bis etwa 10 % unsichtbar, darüber Segmente senken.
 - **Teile reißen auseinander**: Verformungen der ganzen Pflanze nur über `p.deform`, nicht je Teil. `displace` wirkt stetig im Raum.
 - L2 aus wenigen großen Körpern bauen (Rohr mit 3 bis 5 Seiten, `pad(..., rings=3, n=6)`, `blob(detail=0)`, `flake`), keine Kreuzbilder.

@@ -21,19 +21,28 @@ namespace PlanetHarvest.Planets.Flora
     public sealed class FloraRenderer : MonoBehaviour
     {
         /// <summary>
-        /// Limits of the three levels in metres: trees and undergrowth. The far ones are the smallest; the limits in force are
-        /// <see cref="TreeLimit"/> and <see cref="UnderLimit"/>.
+        /// Limits of the three levels in metres: trees and undergrowth. The far ones are those of the smallest
+        /// <see cref="FloraRange"/>; the limits in force are <see cref="TreeLimit"/> and <see cref="UnderLimit"/>.
         /// </summary>
         public const float TreeNear = FloraSight.TreeNear, TreeMiddle = FloraSight.TreeMiddle, TreeFar = 160,
-            UnderNear = FloraSight.UnderNear, UnderMiddle = FloraSight.UnderMiddle, UnderFar = 45;
+            UnderNear = FloraSight.UnderNear, UnderMiddle = FloraSight.UnderMiddle, UnderFar = 70;
         /// <summary>Milliseconds per frame for generating new sectors (at least one per frame while some are missing).</summary>
         public const double BudgetMs = 1.0;
         /// <summary>Budget while most of the surroundings are missing (start of the game, teleport).</summary>
         public const double ArrivalBudgetMs = 4;
         private const int ArrivalSectors = 40;
         private const float StreamMargin = 26, ScanInterval = .25f, ScanStep = 4;
-        /// <summary>Metres over which a tree or a bush grows out of the ground before its own limit.</summary>
-        private const float TreeBand = 14, UnderBand = 6;
+        /// <summary>
+        /// Sectors are generated this many seconds of the eye's way before they come into range, at most so many metres
+        /// (a fast ride must not outrun the stream).
+        /// </summary>
+        private const float LeadSeconds = 3, MostLead = 120;
+        /// <summary>
+        /// Generating ahead (<see cref="FloraPreload"/>): one sector per frame while the frames are short, every few frames
+        /// otherwise; never while sectors in range are missing.
+        /// </summary>
+        private const float AheadFrameSeconds = 1 / 40f;
+        private const int AheadSlowEvery = 4;
         /// <summary>Meshes per species: 3 levels and 2 shadow levels with up to six shapes.</summary>
         private const int Levels = FloraSight.DetailLevels, Slots = Levels * FloraField.Variants, ShadowLevel = FloraSight.SeenLevels,
             MaxPerCall = 1023;
@@ -130,6 +139,11 @@ namespace PlanetHarvest.Planets.Flora
         private Matrix4x4 sortedLens;
         private float sortedTrees, sortedUnder;
         private FloraLimit trees = new FloraLimit(TreeFar), under = new FloraLimit(UnderFar);
+        private FloraRange range = FloraRange.Of(FloraReach.Low);
+        /// <summary>Sectors beyond the drawing range that the setting wants in memory, still to be generated.</summary>
+        private readonly List<int> ahead = new List<int>(2048);
+        private float eyeSpeed, scannedTime;
+        private int aheadFrame;
         /// <summary>The limits were set from an eye once; what the shaders were told last.</summary>
         private bool limited;
         private float toldTrees = -1, toldUnder = -1;
@@ -162,9 +176,16 @@ namespace PlanetHarvest.Planets.Flora
         public int BlendedShadows => blendedShadows;
         public int DrawCalls { get; private set; }
         public int PendingSectors => pending.Count;
+        /// <summary>Sectors beyond the drawing range that are still to be generated ahead (0 = everything the setting keeps is in memory).</summary>
+        public int AheadSectors => ahead.Count;
         /// <summary>Drawing limits in force (metres): no tree and no undergrowth is drawn farther away.</summary>
         public float TreeLimit => trees.Sorted;
         public float UnderLimit => under.Sorted;
+        /// <summary>Limits the shaders show at the moment (they glide to the sorted ones).</summary>
+        public float ShownTreeLimit => trees.Shown;
+        public float ShownUnderLimit => under.Shown;
+        /// <summary>Sectors that were generated while some of their plants were already inside the shown limit (diagnostics).</summary>
+        public int LateSectors { get; private set; }
         /// <summary>Main-thread milliseconds of the last frame (streaming and drawing).</summary>
         public double LastFrameMs { get; private set; }
 
@@ -181,7 +202,7 @@ namespace PlanetHarvest.Planets.Flora
         public static MaterialPropertyBlock Properties(bool tree)
         {
             var block = new MaterialPropertyBlock();
-            block.SetVector(FadeId, tree ? new Vector4(TreeFar - 18, TreeFar - 2, 0, 0) : new Vector4(UnderFar - 10, UnderFar - 1, 0, 0));
+            block.SetVector(FadeId, tree ? new Vector4(TreeFar - 18, TreeFar - 2, 0, 0) : new Vector4(45 - 10, 45 - 1, 0, 0));
             // x = gives way to the viewer, y = sway in the wind, z = strength of the individual shape.
             block.SetVector(FlexId, tree ? new Vector4(0, .55f, 1, 0) : new Vector4(1, 1, 1, 0));
             block.SetVector(LodId, Vector4.zero);
@@ -234,9 +255,13 @@ namespace PlanetHarvest.Planets.Flora
                 double budget = pending.Count > ArrivalSectors ? ArrivalBudgetMs : BudgetMs;
                 while (pending.Count > 0)
                 {
-                    LoadNearest(eye);
+                    LoadNearest(eye, pending, true);
                     if (clock.Elapsed.TotalMilliseconds > budget) break;
                 }
+                // A frame at the frame limit of the settings is not a slow one.
+                float slow = Application.targetFrameRate > 0 ? Mathf.Max(AheadFrameSeconds, 1.25f / Application.targetFrameRate) : AheadFrameSeconds;
+                if (pending.Count == 0 && ahead.Count > 0 &&
+                    (Time.unscaledDeltaTime < slow || ++aheadFrame % AheadSlowEvery == 0)) LoadNearest(eye, ahead, false);
             }
             using (DrawMarker.Auto()) Draw(eye, view);
             LastFrameMs = clock.Elapsed.TotalMilliseconds;
@@ -252,15 +277,14 @@ namespace PlanetHarvest.Planets.Flora
             Shader.SetGlobalVector(FarId, Vector4.zero);
         }
 
-        /// <summary>Limits for the height of an eye (planet-local, <paramref name="height"/> = its distance from the centre).</summary>
-        private void SetLimits(Vector3 local, float height, bool now)
+        /// <summary>The limits of the setting in force; a changed setting glides, the first picture and shots take it at once.</summary>
+        private void SetLimits(bool now)
         {
-            var ground = world.Map.Ground;
-            float above = height < 1 ? 0 : FloraSight.EyeHeight(height, ground.SurfaceRadius(local / height), ground.Radius);
+            range = FloraQuality.Range;
             now |= !limited;
             limited = true;
-            trees.Want(FloraSight.Trees(ground.Radius, above), now);
-            under.Want(FloraSight.Undergrowth(ground.Radius, above), now);
+            trees.Want(range.Trees, now);
+            under.Want(range.Under, now);
             TellLimits();
         }
 
@@ -273,7 +297,10 @@ namespace PlanetHarvest.Planets.Flora
             if (trees.Shown == toldTrees && under.Shown == toldUnder) return;
             toldTrees = trees.Shown;
             toldUnder = under.Shown;
-            Vector4 treeFade = FloraSight.Fade(toldTrees, TreeBand), underFade = FloraSight.Fade(toldUnder, UnderBand);
+            // The band follows the gliding limit, not the setting: with the new band at the old limit every plant near its
+            // end would jump once when the setting changes.
+            Vector4 treeFade = FloraSight.Fade(toldTrees, toldTrees * FloraRange.BandShare);
+            Vector4 underFade = FloraSight.Fade(toldUnder, toldUnder * FloraRange.BandShare);
             for (int level = 0; level < Levels; level++) blocks[BlockOf(true, level)].SetVector(FadeId, treeFade);
             for (int level = 0; level < ShadowLevel; level++) blocks[BlockOf(false, level)].SetVector(FadeId, underFade);
             Shader.SetGlobalVector(FarId, new Vector4(toldTrees, toldUnder, toldTrees * FloraSight.ThinFrom, 0));
@@ -292,56 +319,99 @@ namespace PlanetHarvest.Planets.Flora
         {
             if (!Ready) return;
             Scan(eye, true);
-            while (pending.Count > 0) LoadNearest(eye);
+            while (pending.Count > 0) LoadNearest(eye, pending, true);
         }
 
-        /// <summary>Lists the sectors in range (loaded and missing) a few times per second or after a few metres.</summary>
+        /// <summary>
+        /// Lists the sectors in range (loaded and missing) a few times per second or after a few metres, and the missing ones
+        /// of the range the setting keeps in memory. Sectors of both ranges are marked as used, so they stay.
+        /// </summary>
         private void Scan(Vector3 eye, bool now)
         {
             if (!now && Time.unscaledTime < nextScan && (eye - scannedAt).sqrMagnitude < ScanStep * ScanStep) return;
+            float since = Time.unscaledTime - scannedTime, way = (eye - scannedAt).magnitude;
+            // A jump (teleport, the first scan, a shot) is no speed.
+            eyeSpeed = now || since <= 0 || since > 1 || way > 60 ? 0 : Mathf.Lerp(eyeSpeed, way / since, .5f);
+            scannedTime = Time.unscaledTime;
             nextScan = Time.unscaledTime + ScanInterval;
             scannedAt = eye;
             pending.Clear();
             near.Clear();
+            ahead.Clear();
             var map = world.Map;
             Vector3 local = transform.InverseTransformPoint(eye);
             float height = local.magnitude, radius = map.Ground.Radius;
-            SetLimits(local, height, now);
+            SetLimits(now);
             // Direction test over all sectors (about two thousand): chord on the mean sphere against the range.
-            float reach = trees.Sorted + StreamMargin;
+            float reach = trees.Sorted + StreamMargin + Mathf.Min(eyeSpeed * LeadSeconds, MostLead);
             if (height < 1 || height > map.Ground.Extent + reach) return;
             Vector3 up = local / height;
-            float limit = reach / radius;
-            float least = 1 - limit * limit * .5f;
+            float least = Least(reach, radius);
+            var preload = FloraQuality.Preload;
+            float kept = now ? 0 : range.Kept(preload);
+            // Below -1 every direction passes: the whole planet.
+            float leastKept = float.IsPositiveInfinity(kept) ? -2 : kept > reach ? Least(kept + StreamMargin, radius) : 2;
+            float time = Time.unscaledTime;
             for (int s = 0; s < map.SectorCount; s++)
             {
-                if (Vector3.Dot(map.Centre(s), up) < least) continue;
-                if (world.TryLoaded(s, out var sector))
+                float dot = Vector3.Dot(map.Centre(s), up);
+                if (dot < least)
                 {
-                    sector.LastUsed = Time.unscaledTime;
+                    if (dot < leastKept) continue;
+                    if (world.TryLoaded(s, out var far)) far.LastKept = time;
+                    else ahead.Add(s);
+                    continue;
+                }
+                // A sector that is in memory but has no matrices yet (kept, generated ahead) arrives like a missing one:
+                // nearest first and under the budget. A jump into a kept region or a wider setting would otherwise
+                // take and fill the matrices of a few hundred sectors in one frame.
+                if (world.TryLoaded(s, out var sector) && sector.HasPoses)
+                {
+                    sector.LastUsed = time;
                     near.Add(sector);
                 }
                 else pending.Add(s);
             }
         }
 
-        private void LoadNearest(Vector3 eye)
+        /// <summary>Smallest dot product of two directions whose points on the mean sphere are within a chord of <paramref name="reach"/> metres.</summary>
+        private static float Least(float reach, float radius)
+        {
+            float limit = reach / radius;
+            return Mathf.Max(-1, 1 - limit * limit * .5f);
+        }
+
+        /// <param name="shown">The sector is in the drawing range and joins the sectors that are sorted.</param>
+        private void LoadNearest(Vector3 eye, List<int> list, bool shown)
         {
             Vector3 up = transform.InverseTransformPoint(eye).normalized;
             int best = 0;
             float closest = -2;
-            for (int i = 0; i < pending.Count; i++)
+            for (int i = 0; i < list.Count; i++)
             {
-                float dot = Vector3.Dot(world.Map.Centre(pending[i]), up);
+                float dot = Vector3.Dot(world.Map.Centre(list[i]), up);
                 if (dot <= closest) continue;
                 closest = dot;
                 best = i;
             }
-            int id = pending[best];
-            pending[best] = pending[pending.Count - 1];
-            pending.RemoveAt(pending.Count - 1);
+            int id = list[best];
+            list[best] = list[list.Count - 1];
+            list.RemoveAt(list.Count - 1);
             // Collision or a query may have loaded it since the scan.
-            near.Add(world.Load(id));
+            bool fresh = !world.TryLoaded(id, out _);
+            var sector = world.Load(id);
+            if (!shown)
+            {
+                sector.LastKept = Time.unscaledTime;
+                return;
+            }
+            // Matrices now, under the budget of the arrival, not when the sector is first seen: turning the view then
+            // neither allocates nor fills anything.
+            sector.Prepare();
+            if (sector.Recheck) sector.Refresh(planet, world.State);
+            if (sector.Stale) sector.Build(planet.transform, farScale);
+            near.Add(sector);
+            if (fresh && sector.Plants.Count > 0 && (sector.Centre - eye).magnitude - sector.FootReach < trees.Shown * FloraSight.ThinFrom) LateSectors++;
         }
 
         // ------------------------------------------------------------------ drawing
@@ -591,6 +661,42 @@ namespace PlanetHarvest.Planets.Flora
                     }
                 if (shadow) DrawnShadows += batch.Count;
                 else DrawnPlants += batch.Count;
+            }
+        }
+
+        /// <summary>
+        /// Standing plants of the drawn sectors that are neither whole nor gone for an eye: on the way out of the ground before
+        /// their own limit (<paramref name="growing"/>), or a copy inside a band between two levels (<paramref name="changing"/>).
+        /// Walks every plant: for tests and measurements, not per frame.
+        /// </summary>
+        public void CountUnfinished(Vector3 eye, out int growing, out int changing)
+        {
+            growing = changing = 0;
+            if (!Ready) return;
+            Vector4 treeFade = FloraSight.Fade(trees.Shown, trees.Shown * FloraRange.BandShare);
+            Vector4 underFade = FloraSight.Fade(under.Shown, under.Shown * FloraRange.BandShare);
+            for (int s = 0; s < drawn.Count; s++)
+            {
+                var sector = drawn[s];
+                for (int r = 0; r < sector.Runs.Count; r++)
+                {
+                    var run = sector.Runs[r];
+                    bool tree = r < sector.TreeRuns;
+                    Vector4 fade = tree ? treeFade : underFade;
+                    for (int i = run.Start; i < run.Start + run.Count; i++)
+                    {
+                        ref readonly var pose = ref sector.Near[i];
+                        float x = pose.m03 - eye.x, y = pose.m13 - eye.y, z = pose.m23 - eye.z, metres = Mathf.Sqrt(x * x + y * y + z * z);
+                        float size = Mathf.Sqrt(pose.m01 * pose.m01 + pose.m11 * pose.m11 + pose.m21 * pose.m21);
+                        float end = fade.y * (1 - fade.z * (1 - FloraSight.Keep(pose.m03, pose.m13, pose.m23, size)));
+                        if (metres > end - (fade.y - fade.x) && metres < end) growing++;
+                        for (int level = 0; level < ShadowLevel; level++)
+                        {
+                            float part = FloraSight.LodSize(FloraSight.Lod(tree, level), metres);
+                            if (part > 0 && part < FloraSight.LodMost) { changing++; break; }
+                        }
+                    }
+                }
             }
         }
 

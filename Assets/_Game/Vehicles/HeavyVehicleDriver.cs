@@ -28,8 +28,11 @@ namespace PlanetHarvest.Vehicles
     public sealed class HeavyVehicleDriver : MonoBehaviour
     {
         public const float DigInterval = .25f;
-        /// <summary>Tunnel borer pitch: degrees per second on Space / C, limits, and the pitch after boarding (nose down).</summary>
-        public const float PitchRate = 25, MinPitch = -45, MaxPitch = 30, DefaultPitch = -20;
+        /// <summary>
+        /// Tunnel borer pitch: degrees per second on Space / C and its limits. Without the head running and without the keys
+        /// the nose follows the ground under the tracks (<see cref="SlopeLimit"/>: steepest slope it lies on).
+        /// </summary>
+        public const float PitchRate = 25, MinPitch = -45, MaxPitch = 40, SlopeLimit = 50;
         /// <summary>Tunnel borer, ramp profile (stage 1+): box width and height (m) and the pitch limit (± degrees).</summary>
         public const float RampWidth = 12, RampHeight = 6, RampPitch = 12;
         /// <summary>
@@ -51,6 +54,10 @@ namespace PlanetHarvest.Vehicles
         public const float RumbleInterval = .3f, RumbleReach = 90, RumblePeak = .1f;
         private float nextRumble;
         private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, LiftRate = 8;
+        /// <summary>Borer on its bore line: how far below <see cref="Snap"/> the ground is still looked for (m), to let it down gently.</summary>
+        private const float LineReach = 1;
+        /// <summary>Excavator, pendulum: sideways input from which the hand takes the boom over.</summary>
+        private const float PendulumHand = .25f;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
 
         /// <summary>Notice keys of the patterns ("pattern.Tube" …) and their short HUD names, built once (no string per frame).</summary>
@@ -152,8 +159,11 @@ namespace PlanetHarvest.Vehicles
         // Ramp box of the running tunnel job (planet-local metres).
         private Vector3 rampOrigin, rampRight, rampUp;
 
-        /// <summary>Bore pitch of the tunnel borer in degrees (nose up positive).</summary>
-        public float Pitch { get; private set; } = DefaultPitch;
+        /// <summary>
+        /// Pitch of the tunnel borer in degrees (nose up positive): where the head bores and the tracks drive. Set by the
+        /// rider (Space / C) and kept while the head runs; otherwise it follows the ground under the tracks.
+        /// </summary>
+        public float Pitch { get; private set; }
         /// <summary>Digging this frame (drill advancing or turning its head, wheel running, crawler dissolving or charging, maw open).</summary>
         public bool Digging { get; private set; }
         /// <summary>Feeding the hold into nearby beam hoppers.</summary>
@@ -268,7 +278,7 @@ namespace PlanetHarvest.Vehicles
             {
                 switch (spec.Dig)
                 {
-                    case VehicleDig.Tunnel: return Mode == HeavyMode.Work ? "heavy.hint.drillWork" : "heavy.hint.drillDrive";
+                    case VehicleDig.Tunnel: return "heavy.hint.drill";
                     case VehicleDig.Strip:
                         if (Mode != HeavyMode.Work) return "heavy.hint.stripDrive";
                         return Pattern == DigPattern.Manual ? "heavy.hint.stripManual" : "heavy.hint.stripPendulum";
@@ -289,7 +299,8 @@ namespace PlanetHarvest.Vehicles
                 var mode = Mode;
                 if (mode == HeavyMode.Arming || mode == HeavyMode.Stowing) return "heavy.modeArming";
                 if (Charging) return "heavy.modeCharging";
-                if (Digging) return "heavy.modeDig";
+                // What a guest sees too: its own copy never digs.
+                if (ShownDigging) return "heavy.modeDig";
                 if (profile.Modes && mode == HeavyMode.Work) return "heavy.modeReady";
                 return "heavy.modeDrive";
             }
@@ -383,7 +394,7 @@ namespace PlanetHarvest.Vehicles
             var next = HeavyControl.Toggle(mode, profile.ArmSeconds, ref modeLeft);
             if (mode == HeavyMode.Work) StopWork();
             bay.SetMode(kind, next);
-            if (next == HeavyMode.Arming) Tell(rider, spec.Dig == VehicleDig.Tunnel ? "heavy.armingDrill" : "heavy.armingStrip", null);
+            if (next == HeavyMode.Arming) Tell(rider, "heavy.armingStrip", null);
             else if (next == HeavyMode.Stowing) Tell(rider, "heavy.stowing", null);
             else Settle(next, rider);
             return true;
@@ -403,7 +414,6 @@ namespace PlanetHarvest.Vehicles
                 return false;
             }
             bay.SetPattern(kind, next);
-            if (next == DigPattern.Ramp) Pitch = Mathf.Clamp(Pitch, -RampPitch, RampPitch);
             if (spec.OrbitSuction) bay.SetAim(kind, next == DigPattern.Layer ? DistanceFromCentre(transform.position) : 0);
             charging = false;
             charge = 0;
@@ -423,6 +433,7 @@ namespace PlanetHarvest.Vehicles
             floorSet = false;
             fallSpeed = 0;
             Digging = false;
+            lastRider = -1;
             modeLeft = 0;
             charging = false;
             charge = 0;
@@ -633,8 +644,7 @@ namespace PlanetHarvest.Vehicles
                 if (StripBench.Refused(Engage(p, Heading(p, rotation), true, rider, true))) mode = HeavyMode.Drive;
             }
             bay.SetMode(kind, mode);
-            if (mode == HeavyMode.Work && spec.Dig == VehicleDig.Tunnel) Tell(rider, "heavy.workDrill", null);
-            else if (mode == HeavyMode.Drive) Tell(rider, "heavy.driveMode", null);
+            if (mode == HeavyMode.Drive) Tell(rider, "heavy.driveMode", null);
             return mode;
         }
 
@@ -678,6 +688,8 @@ namespace PlanetHarvest.Vehicles
                 // Parked: settle only every half second (ground dug away below it).
                 transform.SetPositionAndRotation(p, rotation);
                 Digging = false;
+                // The next rider takes the pose as it then is, also the same one again.
+                lastRider = -1;
                 floorSet = false;
                 charging = false;
                 charge = 0;
@@ -697,32 +709,39 @@ namespace PlanetHarvest.Vehicles
             bool work = mode == HeavyMode.Work, movable = HeavyControl.MayMove(mode);
             bool walker = profile.Steering == Steering.Walker;
 
-            // Steering: tracks turn on the spot (gently while boring), the walker turns to the camera; the bucket wheel's
-            // tracks stand still in work mode (A / D slew the boom by hand there).
+            // Steering: tracks turn on the spot (gently while the drill's head runs), the walker turns to the camera; the
+            // bucket wheel's tracks stand still in work mode (A / D slew the boom by hand there).
             bool turnable = movable && !(strip && work);
-            float turnRate = walker ? HeavyControl.WalkerTurnRate : tunnel && work ? HeavyControl.BoreTurnRate : HeavyControl.TrackTurnRate;
+            float turnRate = walker ? HeavyControl.WalkerTurnRate : tunnel && dig ? HeavyControl.BoreTurnRate : HeavyControl.TrackTurnRate;
             if (turnable && Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * turnRate * dt, up) * heading;
 
-            if (rider != lastRider) { lastRider = rider; if (rider >= 0) Pitch = DefaultPitch; }
-            // What the rider asks for: the drill bores while it advances in bore mode (or F turns the head standing), the
-            // wheel runs on F in work mode, the crawler's swath on F.
-            bool asked = tunnel ? work && (move.y > .1f || dig)
+            // A new rider takes the machine as it lies (its own tunnel, a slope), not at a pitch of its own.
+            if (rider != lastRider) { lastRider = rider; if (tunnel) Pitch = PoseTilt(up, rotation); }
+            // What the rider asks for: the drill's head runs on F at any time (no bore mode, #464), the wheel runs on F in
+            // work mode, the crawler's swath on F.
+            bool asked = tunnel ? dig
                 : strip ? work && dig
                 : field ? pattern == DigPattern.Swath && dig
                 : dig;
             bool wantDig = asked && !Full && miner.Excavations != null;
             bool askedAny = asked || (field && pattern == DigPattern.Pulse && dig);
-            if (profile.Modes && dig && !lastDig && mode == HeavyMode.Drive)
-                Tell(rider, tunnel ? "heavy.needsBore" : "heavy.needsWork", null);
+            if (profile.Modes && dig && !lastDig && mode == HeavyMode.Drive) Tell(rider, "heavy.needsWork", null);
             lastDig = dig;
             if (askedAny && Full && !wasFull && rider == miner.RiderId) miner.Notify(UI.Localization.Text("heavy.full"));
             wasFull = Full;
             if (strip) wantDig = UpdateBench(wantDig, p, heading, rider);
             Digging = wantDig;
-            if (tunnel && work)
+            if (tunnel)
             {
-                bool ramp = pattern == DigPattern.Ramp;
-                Pitch = Mathf.Clamp(Pitch + lift * PitchRate * dt, ramp ? -RampPitch : MinPitch, ramp ? RampPitch : MaxPitch);
+                // Space / C pitch the nose at any time. While the head runs the pitch stays as set; otherwise the machine
+                // lies on its tracks, so the nose comes back to the ground under them when the keys are let go.
+                bool ramp = pattern == DigPattern.Ramp && stage.RampProfile;
+                float low = ramp ? -RampPitch : MinPitch, high = ramp ? RampPitch : MaxPitch;
+                // Eased, not clamped: the ramp's limits are narrower than a tube the machine may lie in.
+                if (lift != 0) Pitch = Mathf.MoveTowards(Pitch, Mathf.Clamp(Pitch + lift * PitchRate * dt, low, high), PitchRate * 2 * dt);
+                else if (Digging) Pitch = Mathf.MoveTowards(Pitch, Mathf.Clamp(Pitch, low, high), PitchRate * 2 * dt);
+                else FollowTracks(p, up, heading, dt);
+                floorSet = false;
             }
             else if (field && Digging)
             {
@@ -738,13 +757,16 @@ namespace PlanetHarvest.Vehicles
             bool boring = tunnel && Digging;
 
             Quaternion level = Quaternion.LookRotation(heading, up);
-            Quaternion frame = level * Quaternion.Euler(-(boring ? Pitch : slopeTilt), 0, 0);
+            // The drill drives where its nose points, with or without the head: that is how it gets up, down and backwards
+            // through its own tunnel. The others drive level and only show the slope.
+            float tilt = tunnel ? Pitch : slopeTilt;
+            Quaternion frame = level * Quaternion.Euler(-tilt, 0, 0);
             Vector3 forward = frame * Vector3.forward, localUp = frame * Vector3.up;
             Vector3 right = Vector3.Cross(up, heading).normalized;
             float speed = 0, side = 0;
             if (movable && !charging)
             {
-                if (tunnel) speed = !work ? move.y * stage.DriveSpeed
+                if (tunnel) speed = !boring ? move.y * stage.DriveSpeed
                     : move.y >= 0 ? move.y * stage.DigSpeed : move.y * stage.DriveSpeed * HeavyControl.BoreReverseShare;
                 else if (strip) speed = move.y * (work ? stage.DigSpeed : stage.DriveSpeed);
                 else speed = move.y * (Digging ? stage.DigSpeed : stage.DriveSpeed);
@@ -752,21 +774,21 @@ namespace PlanetHarvest.Vehicles
             }
             if ((Mathf.Abs(speed) > .05f || Mathf.Abs(side) > .05f) && Unloading) Unloading = false;
             Vector3 next = p;
-            Vector3 velocity = (boring ? forward : heading) * speed + right * side;
+            Vector3 velocity = (tunnel ? forward : heading) * speed + right * side;
             if (velocity.sqrMagnitude > 1e-4f)
             {
                 float step = velocity.magnitude * dt;
                 Vector3 along = velocity.normalized;
                 if (!Blocked(p, along, localUp, heading, step)) next = p + along * step;
             }
-            next = FollowGround(p, next, heading, dt);
+            next = FollowGround(p, next, heading, dt, boring);
 
             Vector3 nextUp = Up(next);
             Vector3 nextHeading = Vector3.ProjectOnPlane(heading, nextUp);
             if (nextHeading.sqrMagnitude < 1e-6f) nextHeading = heading;
             nextHeading.Normalize();
-            if (!boring && (next - p).sqrMagnitude > 1e-6f) UpdateSlope(next, nextUp, nextHeading, dt);
-            rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-(boring ? Pitch : slopeTilt), 0, 0);
+            if (!tunnel && (next - p).sqrMagnitude > 1e-6f) UpdateSlope(next, nextUp, nextHeading, dt);
+            rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-(tunnel ? Pitch : slopeTilt), 0, 0);
             bay.SetPose(kind, next, rotation);
             transform.SetPositionAndRotation(next, rotation);
 
@@ -794,11 +816,17 @@ namespace PlanetHarvest.Vehicles
         /// Radial ground following on the voxel data: the centre probe decides between standing (step up to
         /// <see cref="Climb"/>, snap down) and falling; the height is the mean of centre, nose and tail probes and is
         /// eased, so the 1-m voxel steps do not show as stairs. Nose and tail lie on the track footprint.
+        /// <para><paramref name="onLine"/> (the borer with its head running, #464): the machine rides its bore line. The
+        /// floor it cuts is the track plane through its own position, so a machine that is set back onto the voxels after
+        /// every step cuts the next floor from there: boring upwards it shaved its own ramp away and never rose, and a
+        /// level bore crept. The cells left below the plane lie within one voxel step of it, so within <see cref="Snap"/>
+        /// the line counts as the ground; further above the ground it is let down to that distance, higher ground lifts
+        /// it as always, and without ground it falls.</para>
         /// </summary>
-        private Vector3 FollowGround(Vector3 from, Vector3 next, Vector3 heading, float dt)
+        private Vector3 FollowGround(Vector3 from, Vector3 next, Vector3 heading, float dt, bool onLine = false)
         {
             Vector3 up = Up(next);
-            float reach = climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f;
+            float reach = climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f + (onLine ? LineReach : 0);
             if (!VoxelRay(next + up * climb, -up, reach, out float distance))
             {
                 // No ground within reach: fall along gravity (the next frame looks further).
@@ -810,6 +838,11 @@ namespace PlanetHarvest.Vehicles
                 // Embedded (a wall higher than one step): stay; if even the old pose is buried, climb out.
                 fallSpeed = 0;
                 return next == from ? from + up * Mathf.Min(LiftRate * dt, .5f) : from;
+            }
+            if (onLine && distance >= climb - Snap && distance <= climb + Snap + LineReach)
+            {
+                fallSpeed = 0;
+                return next - up * Mathf.Clamp(distance - climb - Snap, 0, LiftRate * 1.5f * dt);
             }
             if (distance > climb + Snap)
             {
@@ -835,6 +868,28 @@ namespace PlanetHarvest.Vehicles
             slopeTilt = Mathf.LerpAngle(slopeTilt, target, 1 - Mathf.Exp(-6 * dt));
         }
 
+        /// <summary>Nose angle of a pose over the local horizon in degrees.</summary>
+        private static float PoseTilt(Vector3 up, Quaternion rotation) =>
+            Mathf.Asin(Mathf.Clamp(Vector3.Dot(rotation * Vector3.forward, up), -1, 1)) * Mathf.Rad2Deg;
+
+        /// <summary>
+        /// Giant drill without its head running: the pitch eases to the ground under the tracks. Measured from the track plane
+        /// it has now (two probes under nose and tail, across that plane), so it also works in a steep tunnel, where a probe
+        /// from straight above would start in the rock of the roof. A probe that finds nothing counts as ground far below.
+        /// </summary>
+        private void FollowTracks(Vector3 p, Vector3 up, Vector3 heading, float dt)
+        {
+            const float above = 2, reach = 4.5f;
+            float half = spec.Footprint.y * .4f;
+            Quaternion frame = Quaternion.LookRotation(heading, up) * Quaternion.Euler(-Pitch, 0, 0);
+            Vector3 forward = frame * Vector3.forward, normal = frame * Vector3.up;
+            VoxelRay(p + forward * half + normal * above, -normal, reach, out float front);
+            VoxelRay(p - forward * half + normal * above, -normal, reach, out float back);
+            // Smaller distance = higher ground at that end.
+            float target = Mathf.Clamp(Pitch + Mathf.Atan2(back - front, half * 2) * Mathf.Rad2Deg, -SlopeLimit, SlopeLimit);
+            Pitch = Mathf.LerpAngle(Pitch, target, 1 - Mathf.Exp(-6 * dt));
+        }
+
         private bool GroundHeight(Vector3 point, Vector3 up, out float height)
         {
             height = 0;
@@ -852,11 +907,11 @@ namespace PlanetHarvest.Vehicles
             var foot = spec.Footprint;
             Vector3 right = Vector3.Cross(localUp, heading).normalized;
             float extent = Mathf.Abs(Vector3.Dot(along, heading)) * foot.y * .5f + Mathf.Abs(Vector3.Dot(along, right)) * foot.x * .5f;
-            float front = extent + .4f + step;
-            Vector3 side = Vector3.Cross(localUp, along).normalized * (Mathf.Abs(Vector3.Dot(along, heading)) * foot.x + Mathf.Abs(Vector3.Dot(along, right)) * foot.y) * .35f;
+            float front = extent + HeavyControl.BlockAhead + step;
+            Vector3 side = Vector3.Cross(localUp, along).normalized * (Mathf.Abs(Vector3.Dot(along, heading)) * foot.x + Mathf.Abs(Vector3.Dot(along, right)) * foot.y) * HeavyControl.BlockSide;
             for (int h = 0; h < 2; h++)
             {
-                Vector3 row = p + localUp * (h == 0 ? climb + .4f : climb + 1.6f) + along * front;
+                Vector3 row = p + localUp * (climb + (h == 0 ? HeavyControl.BlockLow : HeavyControl.BlockHigh)) + along * front;
                 if (Solid(row) || Solid(row + side) || Solid(row - side)) return true;
             }
             return Physics.Raycast(p + localUp * 2 + along * (extent + .1f), along, step + .4f,
@@ -889,9 +944,9 @@ namespace PlanetHarvest.Vehicles
         }
 
         /// <summary>
-        /// Boom of the excavator (host): in work mode Space / C raise and lower the cut over the working level and the
-        /// manual pattern slews with A / D; the pendulum swings on its own while the wheel runs. In drive mode the boom
-        /// swings back to the middle.
+        /// Boom of the excavator (host): in work mode Space / C raise and lower the cut over the working level and A / D slew
+        /// the boom by hand, in both patterns; the pendulum swings on its own while the wheel runs and nobody slews. In drive
+        /// mode the boom swings back to the middle.
         /// </summary>
         private void UpdateBoom(bool work, bool movable, DigPattern pattern, VehicleStage stage, float dt)
         {
@@ -900,8 +955,10 @@ namespace PlanetHarvest.Vehicles
             if (work)
             {
                 if (lift != 0) bay.SetAim(kind, HeavyControl.CutHeight(bay.Aim(kind), lift, dt));
-                if (sweep.Manual) { if (Mathf.Abs(move.x) > .01f) sweep.Turn(move.x * stage.SlewRate * dt); }
-                else if (Digging) sweep.Accumulate(dt);
+                // A / D slew by hand in both patterns (#466); the pendulum only swings while the wheel runs and nobody slews.
+                // A stick that is a little off centre while creeping forward must not stop the pendulum.
+                if (Mathf.Abs(move.x) > (sweep.Manual ? .01f : PendulumHand)) sweep.Turn(move.x * stage.SlewRate * dt);
+                else if (!sweep.Manual && Digging) sweep.Accumulate(dt);
             }
             else if (movable) sweep.Home(HeavyControl.StowSlewRate * dt);
             bay.SetSlew(kind, sweep.Angle);
@@ -1209,10 +1266,13 @@ namespace PlanetHarvest.Vehicles
                 else
                 {
                     // Bore along the pitched axis. The tube floor lies exactly at the tracks (cells below keep their
-                    // centres outside), so a level bore stays level and a pitched one descends at its pitch.
+                    // centres outside), so a level bore stays level and a pitched one descends or climbs at its pitch.
+                    // The round face ends just ahead of the head (HeavyControl.BoreFace): what is cut further ahead
+                    // is floor at the old pitch, which the machine has to drive off before a new pitch shows (#464).
+                    // It used to reach 13 m ahead of the middle, so lifting the nose took five seconds to do anything.
                     Vector3 axis = p + localUp * radius;
                     from = axis - forward * (spec.Size.z * .5f);
-                    to = axis + forward * (spec.Size.z * .5f + radius);
+                    to = axis + forward * HeavyControl.BoreFace(spec.Size.z * .5f, radius);
                 }
             }
             else
@@ -1326,7 +1386,7 @@ namespace PlanetHarvest.Vehicles
         {
             seated = false;
             guestCharge = 0;
-            // The next boarding starts from the default pitch, also for the same rider.
+            // The next boarding reads the pitch from the pose again, also for the same rider.
             lastRider = -1;
             if (player) player.Seated = false;
             if (eyes) eyes.localPosition = eyesHome;

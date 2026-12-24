@@ -247,6 +247,8 @@ namespace PlanetHarvest.Core
             var body = mining.Vehicles.Body(kind);
             if (!mining.Vehicles.Owned(kind) || !body) { Debug.LogWarning("[Benchmark] excavator missing"); return; }
             if (baggerStage > 0) mining.Vehicles.SetLevel(kind, baggerStage);
+            // The run drives no boom: the pendulum does the slewing (the default is the hand slew, #466).
+            mining.Vehicles.SetPattern(kind, Vehicles.DigPattern.Pendulum);
             Vector3 up = (body.position - mining.Planet.transform.position).normalized;
             mining.Place(Station.CrewLocation.Planet, body.position + up * 1.2f, body.rotation);
             if (!mining.Vehicles.TryMount(kind, mining.RiderId, body.position)) Debug.LogWarning("[Benchmark] excavator mount failed");

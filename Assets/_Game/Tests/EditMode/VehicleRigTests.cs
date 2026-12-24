@@ -71,7 +71,7 @@ namespace PlanetHarvest.Tests
         /// <summary>Every rebuilt type: table parts exist and rest unrotated, upgrades exist, three levels of detail.</summary>
         [TestCase(VehicleKind.HoverHauler, "Assets/_Game/Art/Models/Vehicles/HoverHauler.fbx", 68)]
         [TestCase(VehicleKind.DriftCollector, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_DriftCollector.fbx", 85)]
-        [TestCase(VehicleKind.GiantDrill, "Assets/_Game/Art/Models/Vehicles/DrillTank.fbx", 75)]
+        [TestCase(VehicleKind.GiantDrill, "Assets/_Game/Art/Models/Vehicles/DrillTank.fbx", 70)]
         [TestCase(VehicleKind.BucketWheel, "Assets/_Game/Art/Models/Machines/BucketWheelDrill.fbx", 90)]
         [TestCase(VehicleKind.CrystalCrawler, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_CrystalCrawler.fbx", 85)]
         [TestCase(VehicleKind.Leviathan, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_Leviathan.fbx", 110)]

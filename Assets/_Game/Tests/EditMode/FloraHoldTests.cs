@@ -40,7 +40,7 @@ namespace PlanetHarvest.Tests
                 // The planes may be those of an eye beside the one the sectors were sorted for.
                 Vector3 sortedEye = Direction() * 340, planeEye = sortedEye + Direction() * FloraHold.EyeSlack, eye = sortedEye + Direction() * FloraHold.EyeSlack;
                 Vector3 inward = Direction(), turned = Quaternion.AngleAxis(FloraHold.TurnSlack, Direction()) * inward;
-                Vector3 point = sortedEye + Direction() * ((float)random.NextDouble() * FloraSight.TreeMost);
+                Vector3 point = sortedEye + Direction() * ((float)random.NextDouble() * FloraRange.Of(FloraReach.High).Trees);
                 if (Vector3.Dot(turned, point - eye) < 0) continue;
                 float then = Vector3.Dot(inward, point - planeEye), slack = FloraHold.EdgeSlack((point - sortedEye).magnitude);
                 Assert.GreaterOrEqual(then, -slack - 1e-3f, $"case {i}");

@@ -96,8 +96,8 @@ namespace PlanetHarvest.Planets
         /// <summary>Planet radius the attempt counts were authored for; larger planets scale them by area.</summary>
         private const float AuthoredRadius = 48;
         /// <summary>
-        /// Decoration sectors farther than this from the camera are switched off (render streaming). The least value: from
-        /// high up the limit follows the horizon (<see cref="Flora.FloraSight.Props"/>).
+        /// Decoration sectors farther than this from the camera are switched off (render streaming). The least value: the
+        /// limit in force comes from the setting (<see cref="Flora.FloraRange.Props"/>).
         /// </summary>
         public const float SectorDistance = 95, SectorSize = 28;
 
@@ -716,15 +716,11 @@ namespace PlanetHarvest.Planets
             ActiveSectors = active;
         }
 
-        /// <summary>Drawing distance of the sectors for a camera position: far enough that rocks come up over the horizon.</summary>
-        private float SightLimit(Vector3 eye)
-        {
-            var field = planet ? planet.Earth : null;
-            if (field == null) return SectorDistance;
-            Vector3 local = transform.InverseTransformPoint(eye);
-            float height = Flora.FloraSight.EyeHeight(local.magnitude, field.SurfaceRadius(local.normalized), field.Radius);
-            return Mathf.Max(SectorDistance, Flora.FloraSight.Props(field.Radius, height));
-        }
+        /// <summary>
+        /// Drawing distance of the sectors: fixed by the setting (<see cref="Flora.FloraRange.Props"/>), like the limits of the
+        /// plants. It does not follow the height of the camera, so rocks do not come and go when the eye rises or sinks.
+        /// </summary>
+        private static float SightLimit(Vector3 eye) => Mathf.Max(SectorDistance, Flora.FloraQuality.Range.Props);
 
         /// <summary>A sector whose planned props are being built.</summary>
         private sealed class SectorSite

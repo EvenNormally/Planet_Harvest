@@ -4,8 +4,8 @@ SILHOUETTE. Not a box with a cone but a chain of machines, read from front to ba
   auger (slim core, deep double flight) -> toothed crown with muck openings -> telescope in a ring of eight thrust rams ->
   round shield can -> open screw conveyor that climbs past the LEFT side of the cab -> shaking spout -> open ore bunker ->
   low engine block with radiator, two fans and two stacks. The cab is narrow and stands in the middle; its RIGHT side has a
-  platform with railing, a ladder and a door of a man's height. Four gripper arms hang at the sides like folded wings, their
-  cleated shoes are the side armour; the running gear below lies open (swing arms, girder, tensioner).
+  platform with railing, a ladder and a door of a man's height. The hull sides carry plain service panels and intake grilles
+  (no outriggers: the machine drills and drives without bracing); the running gear below lies open (swing arms, girder, tensioner).
 
 MATERIAL (art bible "Stahlflut"). Bare light steel on wearing faces, dark steel and cast iron on bodies, orange only on joints,
   rims, rails and the cutting edge, cyan as operating light, amber on lamps, magenta only on the plasma stage.
@@ -17,8 +17,7 @@ ANIMATION and the signal it hangs on (Vehicles/VehicleRig.cs):
   Steer    the two search lights on the cab roof look into the curve, the left lever follows
   Throttle right lever, exhaust flaps
   Dig      telescope runs out and hammers (the eight thrust rods pump with it), auger and pilot bit turn, the crown turns the
-           other way, the screw conveyor lifts rock, the spout shakes, the gripper arms swing out, run out and set their shoes
-           against the tunnel wall (r 4 m), wiper, beacons, pump wheel, fans at full speed
+           other way, the screw conveyor lifts rock, the spout shakes, wiper, beacons, pump wheel, fans at full speed
   Load     the ore heap rises in the bunker, the level pointer climbs its scale
   Unload   the two side doors of the bunker swing open
   Parked   cab door and roof hatch stand open
@@ -44,7 +43,7 @@ NAME = "DrillTank"
 CATEGORY = "Vehicles"
 DESCRIPTION = ("Riesenbohrer: Tunnelbohrmaschine auf Ketten. Schnecke mit zwei durchlaufenden Wendeln, Zahnkranz und Spitze auf einem "
                "Teleskop im Kranz aus acht Vortriebszylindern, Schild, offene Foerderschnecke neben der schmalen Kabine, offener "
-               "Erzbunker mit Seitenklappen, vier Greiferarme gegen die Tunnelwand, offenes Fahrwerk mit Schwingarmen. Pivot = Boden.")
+               "Erzbunker mit Seitenklappen, offenes Fahrwerk mit Schwingarmen. Pivot = Boden.")
 SIZE = 10.0
 OLD_SIZE = (4.36, 4.05, 9.96)
 BUDGET = (68000, 23800, 5440)
@@ -118,16 +117,6 @@ DOOR = Vector((0.835, 3.26, 1.46))          # hinge of the cab door: front edge
 SCREEN = (Vector((0, 3.27, 2.44)), Vector((0, 4.18, 2.07)))
 LAMP = Vector((0.56, 4.30, 1.96))           # search lights
 DRIVE = 6.0                                 # m/s at Speed 1
-
-# -- gripper arms: they hang at the hull side and brace against the wall of the bored tube (r 4 m, axis 4 m above the tracks)
-LEGS = {"VL": (-1, 1.95), "VR": (1, 1.95), "HL": (-1, -2.32), "HR": (1, -2.32)}
-LEG_PIVOT = (2.10, 2.86)
-LEG_LEN = 0.86                              # hinge of the arm to hinge of the shoe, stowed
-SHOE = 0.27                                 # hinge to the tips of the cleats
-TUBE_R = 4.0
-_reach = Vector((LEG_PIVOT[0], LEG_PIVOT[1] - TUBE_R))
-LEG_TURN = round(90 - math.degrees(math.atan2(-_reach.y, _reach.x)), 1)          # from hanging to square on the wall
-LEG_SLIDE = round(TUBE_R - _reach.length - LEG_LEN - SHOE - 0.02, 3)
 
 
 # ====================================================================== pen and small tools
@@ -571,6 +560,15 @@ def tub(body):
     b.bar([(-0.09, 0.90, -2.98), (-0.09, 0.90, -3.09), (0.09, 0.90, -3.09), (0.09, 0.90, -2.98)], 0.028, "safety", 0.05, 8, lv=0)
 
 
+def service_flap(body, s):
+    """Fixed service flap at the front end of the hull side: bolted plate, two hinges, orange grab handle."""
+    f = side(body, s, HULL_W)
+    panel(f, 1.84, 2.34, 1.68, 2.18, 0, "rb_light")
+    for v in (1.80, 2.06):
+        f.tube((2.34, v - 0.05, 0.018), (2.34, v + 0.05, 0.018), 0.022, "rb_iron", 8, chamfer=0, lv=0)
+    f.bar([(1.99, 1.93, 0.02), (1.99, 1.93, 0.085), (2.19, 1.93, 0.085), (2.19, 1.93, 0.02)], 0.014, "safety", 0.02, 6, lv=0)
+
+
 def flank_right(body):
     """Right hull side: bolted plates, maintenance flap, ladder to the platform beside the cab, railing."""
     f, b, d = side(body, 1, HULL_W), HPen(body), deck(body)
@@ -639,12 +637,16 @@ def engine(r, body):
         k.box((s * 1.28, 2.515, 0.066), (0.18, 0.09, 0.03), "glow_amber", bevel=0, lv=1)
         k.box((s * 1.28, 2.05, 0.01), (0.30, 0.46, 0.05), "rb_light", bevel=0.010, lv=1)
         k.bar([(s * 1.28, 1.94, 0.02), (s * 1.28, 1.94, 0.085), (s * 1.28, 2.14, 0.085), (s * 1.28, 2.14, 0.02)], 0.014, "safety", 0.02, 6, lv=0)
-        # hinged maintenance flap in front of the gripper tower
+        # hinged maintenance flap at the tail corner, intake grille of the engine in front of it
         f = side(body, s, 1.58)
         panel(f, -2.90, -2.60, 1.74, 2.72, 0, "rb_steel", c=0.04)
         for v in (1.95, 2.50):
             f.tube((-2.60, v - 0.05, 0.018), (-2.60, v + 0.05, 0.018), 0.022, "rb_iron", 8, chamfer=0, lv=0)
         f.box((-2.845, 2.22, 0.034), (0.034, 0.14, 0.024), "safety", bevel=0, lv=0)
+        f.frame(cut(-2.50, -1.98, 1.74, 2.72, 0.05), cut(-2.44, -2.04, 1.80, 2.66, 0.03), -0.02, 0.060, "rb_steel", 0.010, lv=1)
+        f.plate([(-2.46, 1.78), (-2.02, 1.78), (-2.02, 2.68), (-2.46, 2.68)], -0.015, 0.008, "vent", 0, lv=1)
+        for i in range(6):
+            f.box((-2.24, 1.88 + i * 0.140, 0.026), (0.44, 0.060, 0.044), "rb_light", bevel=0, lv=0)
         # stack: socket, pipe, slotted heat shield, orange collar
         top = mir(STACK, s)
         b.box((top.x, DECK + 0.02, top.z), (0.34, 0.14, 0.24), "rb_iron", bevel=0.02, lv=1)
@@ -707,20 +709,6 @@ def bunker(body):
     f.plate([(0.30, 2.42), (0.56, 2.42), (0.56, 3.06), (0.30, 3.06)], -0.02, 0.018, "rb_iron", 0, lv=1)
     for i in range(5):
         f.box((0.485, 2.50 + i * 0.12, 0.020), (0.07, 0.018, 0.014), "rb_light", bevel=0, lv=0)
-
-
-def gripper_tower(body, s, z):
-    """Bracket at the hull side that carries the hinge of a gripper arm."""
-    b = HPen(body)
-    px, py = LEG_PIVOT
-    HPen(body, bone_frame((0, 0, z), (s, 0, 0), Y, Z)).plate(
-        [(1.48, 1.78), (1.86, 1.78), (1.90, 2.10), (1.90, 2.62), (1.93, 3.02), (1.84, 3.08), (1.68, 3.08), (1.68, 2.36), (1.48, 2.28)], -0.17, 0.17, "rb_dark", 0.016, lv=2)
-    f = side(body, s, 1.89)
-    panel(f, z - 0.12, z + 0.12, 1.86, 2.56, 0, "rb_light", c=0.03, lift=0.026)
-    for e in (-1, 1):
-        q = HPen(body, bone_frame((0, 0, z + e * 0.200), (s, 0, 0), Y, Z))
-        q.plate(q.out((1.76, py - 0.17), (1.76, py + 0.17), (px, py, 0.125)), -0.032, 0.032, "safety", 0.008, lv=1)
-        b.tube((s * px, py, z + e * 0.225), (s * px, py, z + e * 0.262), 0.060, "iron", 6, chamfer=0, lv=0)
 
 
 # ====================================================================== shield and conveyor
@@ -1075,33 +1063,6 @@ def pilot(r, part):
 
 
 # ====================================================================== moving extras
-def gripper(r, body, key):
-    """Hanging arm with an orange drum hinge, a chrome tube that runs out of it and the cleated shoe for the tunnel wall."""
-    s, z = LEGS[key]
-    piv = Vector((s * LEG_PIVOT[0], LEG_PIVOT[1], z))
-    foot = piv - Vector((0, LEG_LEN, 0))
-    arm = r.part("Stuetze_" + key, piv, body)
-    a = HPen(arm)
-    a.tube(piv - Vector((0, 0, 0.160)), piv + Vector((0, 0, 0.160)), 0.120, "safety", 22, chamfer=0.014, lv=2)
-    a.box(piv - Vector((0, 0.40, 0)), (0.140, 0.60, 0.240), "rb_steel", bevel=0.020, lv=2)
-    a.box(piv - Vector((0, 0.670, 0)), (0.168, 0.10, 0.268), "safety", bevel=0.014, lv=1)
-    a.box(piv + Vector((s * 0.066, -0.37, 0)), (0.020, 0.36, 0.130), "rb_iron", bevel=0, lv=0)
-    tube = r.part("Stuetzrohr_" + key, piv - Vector((0, 0.24, 0)), arm)
-    HPen(tube).tube(piv - Vector((0, 0.24, 0)), foot, 0.056, "chrome", 16, chamfer=0, lv=1)
-    HPen(tube).tube(foot - Vector((0, 0, 0.075)), foot + Vector((0, 0, 0.075)), 0.078, "rb_iron", 16, chamfer=0.008, lv=1)
-    shoe = r.part("Stuetzfuss_" + key, foot, tube)
-    f = HPen(shoe, bone_frame(foot, Z, Y, (s, 0, 0)))                      # u = z, v = y, w = outwards: the shoe is folded down
-    for e in (-1, 1):
-        f.plate(f.out((e * 0.0, -0.0)) if False else [(e * 0.090, -0.10), (e * 0.125, -0.10), (e * 0.125, 0.10), (e * 0.090, 0.10)], -0.055, 0.17, "safety", 0.008, lv=1)
-    f.tube((-0.150, 0, 0), (0.150, 0, 0), 0.030, "iron", 10, chamfer=0, lv=0)
-    f.plate(cut(-0.255, 0.255, -0.315, 0.315, 0.06), 0.148, 0.205, "rb_light", 0.012, lv=2)
-    for i in range(4):
-        v = -0.225 + i * 0.15
-        f.plate([(-0.225, v - 0.036), (0.225, v - 0.036), (0.225, v + 0.036), (-0.225, v + 0.036)], 0.195, 0.222, "rb_dark", 0, lv=1) if r.lod else \
-            f.loft([[(-0.225, v - 0.042, 0.195), (0.225, v - 0.042, 0.195), (0.225, v + 0.042, 0.195), (-0.225, v + 0.042, 0.195)],
-                    [(-0.210, v - 0.012, SHOE - 0.012), (0.210, v - 0.012, SHOE - 0.012), (0.210, v + 0.012, SHOE - 0.012), (-0.210, v + 0.012, SHOE - 0.012)]], "rb_dark", 0, lv=0)
-
-
 def cooler(r, body, i):
     c = FANS[i]
     p = r.part(f"Luefter{i}", c, body)
@@ -1326,10 +1287,8 @@ def build(r):
     body = r.part("Rumpf", (0, 1.50, 0))
     tub(body), flank_right(body), flank_left(body), engine(r, body), bunker(body), shield(r, body)
     for s in (-1, 1):
-        fender(body, s)
+        fender(body, s), service_flap(body, s)
         running_gear(r, body, s)
-    for s, z in LEGS.values():
-        gripper_tower(body, s, z)
     conveyor(r, body)
     cab(r, body)
     t0 = r.part("Teleskop0", on_axis(4.04), body)
@@ -1340,8 +1299,6 @@ def build(r):
     for i in range(4):
         segment(r, r.part(f"Bohrsegment{i}", on_axis(SEGMENTS[i][0]), t1), i)
     pilot(r, r.part("Bohrspitze", on_axis(TIP[0]), t1))
-    for key in LEGS:
-        gripper(r, body, key)
     for i in range(2):
         cooler(r, body, i)
     for s in (-1, 1):
@@ -1408,13 +1365,6 @@ def motions(r):
     m("Fuellstandzeiger", "slide", Y, 0, 0.48, "level pointer on the front wall of the bunker", ("Slide", 0.48, LOAD, dict(ease=2)))
     for s in (-1, 1):
         m("Bunkerklappe_" + tag(s), "turn", Z, min(0, s * FLAP_TURN), max(0, s * FLAP_TURN), "side door of the bunker, hinge at the top", ("Turn", s * FLAP_TURN, UNLOAD, dict(ease=5)))
-    # grippers
-    for key, (s, z) in LEGS.items():
-        d = 0.0
-        m("Stuetze_" + key, "turn", Z, min(0, s * LEG_TURN), max(0, s * LEG_TURN), "gripper arm: hangs at the hull, swings out until it stands square on the wall of the 8 m tube",
-          ("Turn", s * LEG_TURN, DIG, dict(ease=2.2)))
-        m("Stuetzrohr_" + key, "slide", Y, -LEG_SLIDE, 0, "tube runs out of the arm (its own -y) until the shoe is on the rock", ("Slide", -LEG_SLIDE, DIG, dict(ease=2.2)))
-        m("Stuetzfuss_" + key, "turn", Z, min(0, -s * 90), max(0, -s * 90), "shoe: folded flat at the hull side, faces the rock when the arm is out", ("Turn", -s * 90, DIG, dict(ease=2.2)))
     # cooling, exhaust, lights
     for i in range(2):
         k = 1 - 2 * i
@@ -1449,10 +1399,6 @@ def track_pose(f):
 
 def dig_pose(grown=1.0):
     turns, slides = {}, {}
-    for key, (s, z) in LEGS.items():
-        turns["Stuetze_" + key] = s * LEG_TURN * grown
-        turns["Stuetzfuss_" + key] = -s * 90 * grown
-        slides["Stuetzrohr_" + key] = (0, -LEG_SLIDE * grown, 0)
     slides["Teleskop0"] = (0, 0, STROKE * grown)
     slides["Teleskop1"] = (0, 0, STROKE * grown)
     slides["Erzhaufen"] = (0, HEAP_LIFT * 0.8, 0)
@@ -1471,18 +1417,13 @@ POSES = {
                          **{f"Schwinge_{T}{i}": -(i % 3) * 3 for T in "LR" for i in range(5)}}),
     "entladen": dict(turns={"Bunkerklappe_L": -FLAP_TURN, "Bunkerklappe_R": FLAP_TURN}, slides={"Erzhaufen": (0, HEAP_LIFT, 0), "Fuellstandzeiger": (0, 0.48, 0)}),
 }
-_SIDES = {k: k[1] for k in LEGS}
-CLEAR = [(pose, part + k, ("Rumpf", "KetteOben_" + k[1], "KetteUnten_" + k[1], "Leitrad_" + k[1], "Kettenrad_" + k[1], "Kabinentuer", "Bunkerklappe_" + k[1],
-                           "Bunkermodul", "Plasmamodul", "Rampenschild", "Grosskrone"))
-         for pose in ("graben", "ausfahren") for part in ("Stuetze_", "Stuetzfuss_", "Stuetzrohr_") for k in LEGS] + [
-    ("graben", "Stuetzfuss_VR", ("Stuetze_VR", "Stuetzrohr_VR")), ("graben", "Stuetzfuss_HL", ("Stuetze_HL", "Stuetzrohr_HL")),
-    ("ausfahren", "Stuetzfuss_VL", ("Stuetze_VL", "Stuetzrohr_VL")), ("ausfahren", "Stuetzfuss_HR", ("Stuetze_HR", "Stuetzrohr_HR")),
+CLEAR = [
     ("graben", "Teleskop1", ("Rumpf", "Plasmamodul", "Plasmaspule", "Rampenschild", "Teleskop0")), ("ausfahren", "Teleskop1", ("Rumpf", "Plasmaspule", "Teleskop0")),
     ("graben", "Teleskop0", ("Rumpf", "Plasmaspule")), ("graben", "Bohrer", ("Rumpf", "Rampenschild", "Plasmamodul", "Teleskop1", "Bohrsegment0")),
     ("graben", "Grosskrone", ("Rumpf", "Rampenschild", "Plasmamodul", "Plasmaspule", "Teleskop0", "Teleskop1")),
     ("graben", "Foerderschnecke", ("Rumpf", "Schurre")), ("graben", "Erzhaufen", ("Rumpf", "Schurre", "Bunkermodul")),
-    ("entladen", "Erzhaufen", ("Rumpf", "Schurre", "Bunkermodul", "Foerderschnecke")), ("entladen", "Bunkerklappe_L", ("Rumpf", "Bunkermodul", "Stuetzfuss_HL")),
-    ("entladen", "Bunkerklappe_R", ("Rumpf", "Bunkermodul", "Stuetzfuss_HR")), ("entladen", "Fuellstandzeiger", ("Rumpf", "Bunkermodul")),
+    ("entladen", "Erzhaufen", ("Rumpf", "Schurre", "Bunkermodul", "Foerderschnecke")), ("entladen", "Bunkerklappe_L", ("Rumpf", "Bunkermodul")),
+    ("entladen", "Bunkerklappe_R", ("Rumpf", "Bunkermodul")), ("entladen", "Fuellstandzeiger", ("Rumpf", "Bunkermodul")),
     ("fahrt", "Rampenschild", ("Rumpf", "Grosskrone", "Bohrer", "KetteVorn_L", "KetteVorn_R", "Teleskop1", "Plasmamodul")),
     ("fahrt", "Lamelle0", ("Rumpf", "Lamelle1")), ("graben", "Lamelle3", ("Rumpf", "Lamelle2", "Lamelle4")),
     ("fahrt", "Laufrad_L1", ("KetteUnten_L", "Rumpf")), ("fahrt", "Laufrad_R2", ("KetteUnten_R", "Rumpf")),
@@ -1492,8 +1433,6 @@ CLEAR = [(pose, part + k, ("Rumpf", "KetteOben_" + k[1], "KetteUnten_" + k[1], "
 
 # Exceptions of the geometry audit (fahrzeug_audit.py): (kind, moving part, other part, where, radius, reason)
 AUDIT_ALLOW = (
-    ("motion", "Stuetzrohr_*", "Rumpf", None, 0, "the tube never runs out alone: arm, tube and shoe share signal and ease; the common way is checked in the group Stuetzen"),
-    ("motion", "Stuetzfuss_*", "Rumpf", None, 0, "the shoe never turns alone: arm, tube and shoe share signal and ease; the common way is checked in the group Stuetzen"),
     ("motion", "Kette[UO]*", "Kette[VH]*", None, 0, "one chain: the four pieces scroll in step by half a link, never one alone; the common way is checked in the group Kette"),
     ("motion", "Kette[VH]*", "Kette[UO]*", None, 0, "one chain: the four pieces scroll in step by half a link, never one alone; the common way is checked in the group Kette"),
 )
@@ -1511,8 +1450,6 @@ AUDIT_GROUPS = (
      "poses": tuple(track_pose(f) for f in (-1.0, -0.66, -0.33, 0.33, 0.66, 1.0))},
     ("Teleskop0", "Teleskop1"), ("Luefter0", "Luefter1"), ("Bohrer", "Bohrsegment0", "Bohrsegment1", "Bohrsegment2", "Bohrsegment3", "Bohrspitze"),
     tuple(f"Lamelle{i}" for i in range(6)), ("Erzhaufen", "Foerderschnecke", "Schurre"),
-    {"name": "Stuetzen", "parts": tuple(p + k for p in ("Stuetze_", "Stuetzrohr_", "Stuetzfuss_") for k in LEGS),
-     "poses": tuple(dict(dig_pose(f), name=f"{f:.0%}") for f in (0.06, 0.12, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1.0))},
     *[tuple(f"Schwinge_{T}{i}" for i in range(len(ROAD_Z))) for T in "LR"],
 )
 MID = (0, 1.95, 1.8)
@@ -1546,6 +1483,6 @@ SHOTS = (
     ("lod2_hinten", dict(target=MID, yaw=38, pitch=20, distance=17.5, stage=0, level=2)),
 )
 RIG = {"leans": False, "driveSpeed": DRIVE, "drillAxis": [0, AXIS_Y, 0], "stroke": STROKE, "riderFeet": FLOOR, "seat": [round(c, 3) for c in SEAT],
-       "eye": [round(c, 3) for c in EYE], "outrigger": {"turn": LEG_TURN, "slide": LEG_SLIDE, "tubeRadius": TUBE_R},
+       "eye": [round(c, 3) for c in EYE],
        "track": {"pitch": round(PITCH, 5), "degreesPerLink": round(180 / K_LINKS, 4), "radius": round(TRACK_R, 5), "gauge": 2 * TRACK_X,
                  "forward": {"KetteUnten": "-z", "KetteOben": "+z", "KetteVorn": "+x", "KetteHinten": "+x"}}}
