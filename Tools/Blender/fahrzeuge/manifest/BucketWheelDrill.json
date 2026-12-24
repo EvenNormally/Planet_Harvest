@@ -1,6 +1,6 @@
 {
  "name": "BucketWheelDrill",
- "description": "Schaufelradbagger: vier lenkbare Raupen an Spinnenarmen, Pratzen, Kabeltrommel; drehbarer Oberbau mit Abspannturm, offenem Bunker, Maschinen- und Schalthaus, begehbarer Kabine, Gegenausleger mit Ballast und Abwurfausleger; Gitterausleger mit Band, Spannbock und Hubzylindern, offenes Speichenrad mit zwoelf Schaufeln in der Gabel. Pivot = Boden unter der Drehachse.",
+ "description": "Schaufelradbagger: vier lenkbare Raupen an Spinnenarmen, auf Kugelzapfen pendelnd mit je zwei Hydraulikfederbeinen, Pratzen, Kabeltrommel; drehbarer Oberbau mit Abspannturm, offenem Bunker, Maschinen- und Schalthaus, begehbarer Kabine, Gegenausleger mit Ballast und Abwurfausleger; Gitterausleger mit Band, Spannbock und Hubzylindern, offenes Speichenrad mit zwoelf Schaufeln in der Gabel. Pivot = Boden unter der Drehachse.",
  "fbx": "Assets/_Game/Art/Models/Machines/BucketWheelDrill.fbx",
  "module": "f04_schaufelrad",
  "parts": {
@@ -15,30 +15,131 @@
   "Raupe_L": {
    "pivot": [
     -3.55,
-    2.3,
+    1.98,
     3.7
    ],
    "parent": "Unterwagen",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.0,
      1.0,
+     0.0,
      0.0
     ],
     "rest": 0,
-    "min": -10.0,
-    "max": 10.0,
+    "min": -3.97,
+    "max": 3.97,
     "unit": "deg",
-    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
     "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel0",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel1",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": -2.3859,
+      "signal": "Travel0",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 2.3859,
+      "signal": "Travel1",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
      {
       "move": "Turn",
       "amount": 10.0,
-      "signal": "Pivot"
+      "signal": "Pivot",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     }
+    ],
+    "also": [
+     {
+      "kind": "slide",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -0.12,
+      "max": 0.18,
+      "unit": "m"
+     },
+     {
+      "kind": "turn",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -10.0,
+      "max": 10.0,
+      "unit": "deg"
      }
     ]
    }
+  },
+  "Federbein0_Zylinder": {
+   "pivot": [
+    -3.55,
+    2.84,
+    4.68
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein0_Stange": {
+   "pivot": [
+    -3.55,
+    1.95,
+    5.38
+   ],
+   "parent": "Raupe_L"
+  },
+  "Federbein1_Zylinder": {
+   "pivot": [
+    -3.55,
+    2.84,
+    2.72
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein1_Stange": {
+   "pivot": [
+    -3.55,
+    1.95,
+    2.02
+   ],
+   "parent": "Raupe_L"
   },
   "Kettenrad_L": {
    "pivot": [
@@ -395,30 +496,131 @@
   "Raupe_R": {
    "pivot": [
     3.55,
-    2.3,
+    1.98,
     3.7
    ],
    "parent": "Unterwagen",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.0,
      1.0,
+     0.0,
      0.0
     ],
     "rest": 0,
-    "min": -10.0,
-    "max": 10.0,
+    "min": -3.97,
+    "max": 3.97,
     "unit": "deg",
-    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
     "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel2",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel3",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": -2.3859,
+      "signal": "Travel2",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 2.3859,
+      "signal": "Travel3",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
      {
       "move": "Turn",
       "amount": 10.0,
-      "signal": "Pivot"
+      "signal": "Pivot",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     }
+    ],
+    "also": [
+     {
+      "kind": "slide",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -0.12,
+      "max": 0.18,
+      "unit": "m"
+     },
+     {
+      "kind": "turn",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -10.0,
+      "max": 10.0,
+      "unit": "deg"
      }
     ]
    }
+  },
+  "Federbein2_Zylinder": {
+   "pivot": [
+    3.55,
+    2.84,
+    4.68
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein2_Stange": {
+   "pivot": [
+    3.55,
+    1.95,
+    5.38
+   ],
+   "parent": "Raupe_R"
+  },
+  "Federbein3_Zylinder": {
+   "pivot": [
+    3.55,
+    2.84,
+    2.72
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein3_Stange": {
+   "pivot": [
+    3.55,
+    1.95,
+    2.02
+   ],
+   "parent": "Raupe_R"
   },
   "Kettenrad_R": {
    "pivot": [
@@ -775,30 +977,131 @@
   "Raupe_HL": {
    "pivot": [
     -3.55,
-    2.3,
+    1.98,
     -3.7
    ],
    "parent": "Unterwagen",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.0,
      1.0,
+     0.0,
      0.0
     ],
     "rest": 0,
-    "min": -10.0,
-    "max": 10.0,
+    "min": -3.97,
+    "max": 3.97,
     "unit": "deg",
-    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
     "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel4",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel5",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": -2.3859,
+      "signal": "Travel4",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 2.3859,
+      "signal": "Travel5",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
      {
       "move": "Turn",
       "amount": -10.0,
-      "signal": "Pivot"
+      "signal": "Pivot",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     }
+    ],
+    "also": [
+     {
+      "kind": "slide",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -0.12,
+      "max": 0.18,
+      "unit": "m"
+     },
+     {
+      "kind": "turn",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -10.0,
+      "max": 10.0,
+      "unit": "deg"
      }
     ]
    }
+  },
+  "Federbein4_Zylinder": {
+   "pivot": [
+    -3.55,
+    2.84,
+    -2.72
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein4_Stange": {
+   "pivot": [
+    -3.55,
+    1.95,
+    -2.02
+   ],
+   "parent": "Raupe_HL"
+  },
+  "Federbein5_Zylinder": {
+   "pivot": [
+    -3.55,
+    2.84,
+    -4.68
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein5_Stange": {
+   "pivot": [
+    -3.55,
+    1.95,
+    -5.38
+   ],
+   "parent": "Raupe_HL"
   },
   "Kettenrad_HL": {
    "pivot": [
@@ -1155,30 +1458,131 @@
   "Raupe_HR": {
    "pivot": [
     3.55,
-    2.3,
+    1.98,
     -3.7
    ],
    "parent": "Unterwagen",
    "motion": {
     "kind": "turn",
     "axis": [
-     0.0,
      1.0,
+     0.0,
      0.0
     ],
     "rest": 0,
-    "min": -10.0,
-    "max": 10.0,
+    "min": -3.97,
+    "max": 3.97,
     "unit": "deg",
-    "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+    "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
     "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel6",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Slide",
+      "amount": 0.09,
+      "signal": "Travel7",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": -2.3859,
+      "signal": "Travel6",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 2.3859,
+      "signal": "Travel7",
+      "axis": [
+       1,
+       0,
+       0
+      ]
+     },
      {
       "move": "Turn",
       "amount": -10.0,
-      "signal": "Pivot"
+      "signal": "Pivot",
+      "axis": [
+       0,
+       1,
+       0
+      ]
+     }
+    ],
+    "also": [
+     {
+      "kind": "slide",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -0.12,
+      "max": 0.18,
+      "unit": "m"
+     },
+     {
+      "kind": "turn",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "min": -10.0,
+      "max": 10.0,
+      "unit": "deg"
      }
     ]
    }
+  },
+  "Federbein6_Zylinder": {
+   "pivot": [
+    3.55,
+    2.84,
+    -2.72
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein6_Stange": {
+   "pivot": [
+    3.55,
+    1.95,
+    -2.02
+   ],
+   "parent": "Raupe_HR"
+  },
+  "Federbein7_Zylinder": {
+   "pivot": [
+    3.55,
+    2.84,
+    -4.68
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federbein7_Stange": {
+   "pivot": [
+    3.55,
+    1.95,
+    -5.38
+   ],
+   "parent": "Raupe_HR"
   },
   "Kettenrad_HR": {
    "pivot": [
@@ -3000,6 +3404,70 @@
   }
  },
  "anchors": {
+  "Federpunkt0": {
+   "point": [
+    -3.55,
+    0.0,
+    5.86
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt1": {
+   "point": [
+    -3.55,
+    0.0,
+    1.54
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt2": {
+   "point": [
+    3.55,
+    0.0,
+    5.86
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt3": {
+   "point": [
+    3.55,
+    0.0,
+    1.54
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt4": {
+   "point": [
+    -3.55,
+    0.0,
+    -1.54
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt5": {
+   "point": [
+    -3.55,
+    0.0,
+    -5.86
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt6": {
+   "point": [
+    3.55,
+    0.0,
+    -1.54
+   ],
+   "parent": "Unterwagen"
+  },
+  "Federpunkt7": {
+   "point": [
+    3.55,
+    0.0,
+    -5.86
+   ],
+   "parent": "Unterwagen"
+  },
   "BW_Seat": {
    "point": [
     4.58,
@@ -3041,9 +3509,9 @@
   21.12
  ],
  "triangles": [
-  85523,
-  29687,
-  6669
+  101583,
+  34587,
+  7981
  ],
  "moving": [
   {
@@ -3051,25 +3519,94 @@
    "parent": "Unterwagen",
    "pivot": [
     -3.55,
-    2.3,
+    1.98,
     3.7
    ],
    "kind": "turn",
    "axis": [
-    0.0,
     1.0,
+    0.0,
     0.0
    ],
    "rest": 0,
-   "min": -10.0,
-   "max": 10.0,
+   "min": -3.97,
+   "max": 3.97,
    "unit": "deg",
-   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
    "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel0",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel1",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": -2.3859,
+     "signal": "Travel0",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 2.3859,
+     "signal": "Travel1",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
     {
      "move": "Turn",
      "amount": 10.0,
-     "signal": "Pivot"
+     "signal": "Pivot",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    }
+   ],
+   "also": [
+    {
+     "kind": "slide",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -0.12,
+     "max": 0.18,
+     "unit": "m"
+    },
+    {
+     "kind": "turn",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -10.0,
+     "max": 10.0,
+     "unit": "deg"
     }
    ]
   },
@@ -3418,25 +3955,94 @@
    "parent": "Unterwagen",
    "pivot": [
     3.55,
-    2.3,
+    1.98,
     3.7
    ],
    "kind": "turn",
    "axis": [
-    0.0,
     1.0,
+    0.0,
     0.0
    ],
    "rest": 0,
-   "min": -10.0,
-   "max": 10.0,
+   "min": -3.97,
+   "max": 3.97,
    "unit": "deg",
-   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
    "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel2",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel3",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": -2.3859,
+     "signal": "Travel2",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 2.3859,
+     "signal": "Travel3",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
     {
      "move": "Turn",
      "amount": 10.0,
-     "signal": "Pivot"
+     "signal": "Pivot",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    }
+   ],
+   "also": [
+    {
+     "kind": "slide",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -0.12,
+     "max": 0.18,
+     "unit": "m"
+    },
+    {
+     "kind": "turn",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -10.0,
+     "max": 10.0,
+     "unit": "deg"
     }
    ]
   },
@@ -3785,25 +4391,94 @@
    "parent": "Unterwagen",
    "pivot": [
     -3.55,
-    2.3,
+    1.98,
     -3.7
    ],
    "kind": "turn",
    "axis": [
-    0.0,
     1.0,
+    0.0,
     0.0
    ],
    "rest": 0,
-   "min": -10.0,
-   "max": 10.0,
+   "min": -3.97,
+   "max": 3.97,
    "unit": "deg",
-   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
    "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel4",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel5",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": -2.3859,
+     "signal": "Travel4",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 2.3859,
+     "signal": "Travel5",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
     {
      "move": "Turn",
      "amount": -10.0,
-     "signal": "Pivot"
+     "signal": "Pivot",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    }
+   ],
+   "also": [
+    {
+     "kind": "slide",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -0.12,
+     "max": 0.18,
+     "unit": "m"
+    },
+    {
+     "kind": "turn",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -10.0,
+     "max": 10.0,
+     "unit": "deg"
     }
    ]
   },
@@ -4152,25 +4827,94 @@
    "parent": "Unterwagen",
    "pivot": [
     3.55,
-    2.3,
+    1.98,
     -3.7
    ],
    "kind": "turn",
    "axis": [
-    0.0,
     1.0,
+    0.0,
     0.0
    ],
    "rest": 0,
-   "min": -10.0,
-   "max": 10.0,
+   "min": -3.97,
+   "max": 3.97,
    "unit": "deg",
-   "hint": "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
+   "hint": "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
    "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel6",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Slide",
+     "amount": 0.09,
+     "signal": "Travel7",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": -2.3859,
+     "signal": "Travel6",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 2.3859,
+     "signal": "Travel7",
+     "axis": [
+      1,
+      0,
+      0
+     ]
+    },
     {
      "move": "Turn",
      "amount": -10.0,
-     "signal": "Pivot"
+     "signal": "Pivot",
+     "axis": [
+      0,
+      1,
+      0
+     ]
+    }
+   ],
+   "also": [
+    {
+     "kind": "slide",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -0.12,
+     "max": 0.18,
+     "unit": "m"
+    },
+    {
+     "kind": "turn",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -10.0,
+     "max": 10.0,
+     "unit": "deg"
     }
    ]
   },
@@ -5881,6 +6625,282 @@
    ]
   }
  ],
+ "struts": [
+  {
+   "n": 0,
+   "body": "Unterwagen",
+   "mover": "Raupe_L",
+   "a": [
+    -3.55,
+    2.84,
+    4.68
+   ],
+   "b": [
+    -3.55,
+    1.95,
+    5.38
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 1,
+   "body": "Unterwagen",
+   "mover": "Raupe_L",
+   "a": [
+    -3.55,
+    2.84,
+    2.72
+   ],
+   "b": [
+    -3.55,
+    1.95,
+    2.02
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 2,
+   "body": "Unterwagen",
+   "mover": "Raupe_R",
+   "a": [
+    3.55,
+    2.84,
+    4.68
+   ],
+   "b": [
+    3.55,
+    1.95,
+    5.38
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 3,
+   "body": "Unterwagen",
+   "mover": "Raupe_R",
+   "a": [
+    3.55,
+    2.84,
+    2.72
+   ],
+   "b": [
+    3.55,
+    1.95,
+    2.02
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 4,
+   "body": "Unterwagen",
+   "mover": "Raupe_HL",
+   "a": [
+    -3.55,
+    2.84,
+    -2.72
+   ],
+   "b": [
+    -3.55,
+    1.95,
+    -2.02
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 5,
+   "body": "Unterwagen",
+   "mover": "Raupe_HL",
+   "a": [
+    -3.55,
+    2.84,
+    -4.68
+   ],
+   "b": [
+    -3.55,
+    1.95,
+    -5.38
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 6,
+   "body": "Unterwagen",
+   "mover": "Raupe_HR",
+   "a": [
+    3.55,
+    2.84,
+    -2.72
+   ],
+   "b": [
+    3.55,
+    1.95,
+    -2.02
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 7,
+   "body": "Unterwagen",
+   "mover": "Raupe_HR",
+   "a": [
+    3.55,
+    2.84,
+    -4.68
+   ],
+   "b": [
+    3.55,
+    1.95,
+    -5.38
+   ],
+   "in": 0.14,
+   "out": 0.12,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  }
+ ],
+ "stations": [
+  {
+   "n": 0,
+   "at": [
+    -3.55,
+    0.0,
+    5.86
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel0",
+   "hint": "front end of the straight lower run of Raupe_L"
+  },
+  {
+   "n": 1,
+   "at": [
+    -3.55,
+    0.0,
+    1.54
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel1",
+   "hint": "rear end of the straight lower run of Raupe_L"
+  },
+  {
+   "n": 2,
+   "at": [
+    3.55,
+    0.0,
+    5.86
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel2",
+   "hint": "front end of the straight lower run of Raupe_R"
+  },
+  {
+   "n": 3,
+   "at": [
+    3.55,
+    0.0,
+    1.54
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel3",
+   "hint": "rear end of the straight lower run of Raupe_R"
+  },
+  {
+   "n": 4,
+   "at": [
+    -3.55,
+    0.0,
+    -1.54
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel4",
+   "hint": "front end of the straight lower run of Raupe_HL"
+  },
+  {
+   "n": 5,
+   "at": [
+    -3.55,
+    0.0,
+    -5.86
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel5",
+   "hint": "rear end of the straight lower run of Raupe_HL"
+  },
+  {
+   "n": 6,
+   "at": [
+    3.55,
+    0.0,
+    -1.54
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel6",
+   "hint": "front end of the straight lower run of Raupe_HR"
+  },
+  {
+   "n": 7,
+   "at": [
+    3.55,
+    0.0,
+    -5.86
+   ],
+   "in": 0.18,
+   "out": 0.12,
+   "signal": "Travel7",
+   "hint": "rear end of the straight lower run of Raupe_HR"
+  }
+ ],
  "stages": {
   "1": [
    "Schwenkantrieb"
@@ -5971,7 +6991,16 @@
    "signal": "Dig"
   }
  },
+ "suspension": {
+  "frequency": 0.7,
+  "damping": 0.75,
+  "heave": 0.07,
+  "pitch": 0.8,
+  "roll": 0.7,
+  "dive": 0.4,
+  "lean": 0.3
+ },
  "contract": "ok",
  "audit": "ok",
- "sha256": "e80920b8fd9a33b63d35e1c8c5c56ef3a741a81dc1ca2c1efa72d4355441efbd"
+ "sha256": "d5e7167933be9bf0f25431fc5a1f5fdfbc5f276881c2b7ccd3959d917ace9b64"
 }
