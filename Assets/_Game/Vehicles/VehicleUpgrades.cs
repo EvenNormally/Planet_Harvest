@@ -113,7 +113,7 @@ namespace PlanetHarvest.Vehicles
                 new VehicleStage(7200, 11, cargo: 3000, drive: 6, dig: 3, radius: 5.5f, hardness: 4, ramp: true),
                 new VehicleStage(15000, 13, cargo: 8000, drive: 6, dig: 3, radius: 5.5f, hardness: 5, ramp: true)
             },
-            // BucketWheel: 6000 Cr from contract 8, wheel Ø 10 m, ±35° at 14°/s, H2.
+            // BucketWheel: 6000 Cr from contract 8, wheel Ø 10 m, pendulum ±35° at 14°/s (by hand all the way round), H2.
             new[]
             {
                 new VehicleStage(cargo: 6000, drive: 3, dig: .5f, radius: 5, slewLimit: 35, slewRate: 14, hardness: 2),

@@ -1647,7 +1647,7 @@
   "Kabeltrommel": {
    "pivot": [
     0.0,
-    1.62,
+    1.17,
     -7.72
    ],
    "parent": "Unterwagen",
@@ -1692,10 +1692,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -50,
-    "max": 50,
+    "min": -180,
+    "max": 180,
     "unit": "deg",
-    "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table row",
+    "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot, all the way round without a stop); no table row",
     "drive": []
    }
   },
@@ -1714,10 +1714,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -120,
-    "max": 120,
+    "min": -1980,
+    "max": 1980,
     "unit": "deg/s",
-    "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+    "hint": "pinion on the ring gear: 11 turns per turn of the superstructure, the way it slews (BucketWheelRig.PinionRatio)",
     "drive": [
      {
       "move": "Spin",
@@ -1742,10 +1742,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -120,
-    "max": 120,
+    "min": -1980,
+    "max": 1980,
     "unit": "deg/s",
-    "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+    "hint": "pinion on the ring gear: 11 turns per turn of the superstructure, the way it slews (BucketWheelRig.PinionRatio)",
     "drive": [
      {
       "move": "Spin",
@@ -3028,12 +3028,12 @@
  "size": [
   10.93,
   15.8,
-  30.149
+  30.121
  ],
  "lo": [
   -4.88,
   0.0,
-  -9.029
+  -9.001
  ],
  "hi": [
   6.05,
@@ -3043,7 +3043,7 @@
  "triangles": [
   85523,
   29687,
-  6661
+  6669
  ],
  "moving": [
   {
@@ -4627,7 +4627,7 @@
    "parent": "Unterwagen",
    "pivot": [
     0.0,
-    1.62,
+    1.17,
     -7.72
    ],
    "kind": "spin",
@@ -4669,10 +4669,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -50,
-   "max": 50,
+   "min": -180,
+   "max": 180,
    "unit": "deg",
-   "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table row",
+   "hint": "moved by code (BucketWheelRig: slew about the vertical through this pivot, all the way round without a stop); no table row",
    "drive": []
   },
   {
@@ -4690,10 +4690,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -120,
-   "max": 120,
+   "min": -1980,
+   "max": 1980,
    "unit": "deg/s",
-   "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+   "hint": "pinion on the ring gear: 11 turns per turn of the superstructure, the way it slews (BucketWheelRig.PinionRatio)",
    "drive": [
     {
      "move": "Spin",
@@ -4717,10 +4717,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -120,
-   "max": 120,
+   "min": -1980,
+   "max": 1980,
    "unit": "deg/s",
-   "hint": "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums",
+   "hint": "pinion on the ring gear: 11 turns per turn of the superstructure, the way it slews (BucketWheelRig.PinionRatio)",
    "drive": [
     {
      "move": "Spin",
@@ -5973,5 +5973,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "267fee9ddd4ff57f5a094f7b3d3f8e75875be5915060a7bb9118aad9dd960ff3"
+ "sha256": "e80920b8fd9a33b63d35e1c8c5c56ef3a741a81dc1ca2c1efa72d4355441efbd"
 }

@@ -132,6 +132,58 @@ namespace PlanetHarvest.Player
             }
         }
         private bool seated;
+        /// <summary>
+        /// Hover vehicles (#472): metres the capsule floats over the ground while riding one, 0 on foot. A spring holds
+        /// that clearance over the ground under and just ahead of the rider, so the capsule no longer runs over every
+        /// edge of the terrain mesh at three times walking speed.
+        /// </summary>
+        public float HoverRide { get; set; }
+        /// <summary>Hover spring: probe radius (m), reach below the clearance (m), band in which it steers (m).</summary>
+        public const float HoverProbe = .45f, HoverReach = 1.2f, HoverGrip = .6f;
+        /// <summary>
+        /// Hover spring: the ground is averaged over the stretch the machine covers in this many seconds, half behind and
+        /// half ahead, at least and at most so many metres. A kink in the ground becomes a curve of that length.
+        /// </summary>
+        public const float HoverLead = .35f, HoverWindowMin = 1.2f, HoverWindowMax = 5;
+        /// <summary>Hover spring: metres the probes beside the middle start higher, and the least clearance under the middle.</summary>
+        public const float HoverRaise = .6f, HoverFloor = .1f;
+        /// <summary>
+        /// Hover spring: stiffness (1/s), damping (1/s; four times the stiffness, so it settles without swinging), fastest
+        /// sink and lift (m/s), largest push (m/s²).
+        /// </summary>
+        public const float HoverSpring = 6, HoverDamp = 24, HoverSink = 3, HoverLift = 8, HoverForce = 45;
+        /// <summary>Seconds the spring lets go after a jump.</summary>
+        public const float HoverJumpRelease = .4f;
+        private Vector3 hoverNormal;
+        private float hoverFreeUntil, hoverClimb;
+
+        /// <summary>
+        /// The rider's rotation as shown this frame. The body turns in physics steps (50 a second), the look input comes
+        /// every frame: the yaw the body has not taken yet lies on the eyes, so the view turns evenly (#472).
+        /// </summary>
+        public Quaternion ViewRotation
+        {
+            get
+            {
+                if (seated) return transform.rotation;
+                // The shown position lies between two physics steps, the body's upright is that of the last one: the view
+                // stands upright where the rider is shown, or it would nod with every step while moving round the planet.
+                Vector3 up = Gravity.Up(transform.position);
+                Vector3 forward = Vector3.ProjectOnPlane(transform.rotation * Quaternion.AngleAxis(pendingYaw, Vector3.up) * Vector3.forward, up);
+                return forward.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(forward, up) : transform.rotation;
+            }
+        }
+
+        /// <summary>
+        /// Hover spring (pure): acceleration along the ground normal for a capsule <paramref name="gap"/> metres over the
+        /// ground that should float at <paramref name="ride"/>, moving at <paramref name="rise"/> m/s along the normal.
+        /// </summary>
+        public static float HoverPush(float gap, float ride, float rise, float gravity)
+        {
+            float wanted = Mathf.Clamp((ride - gap) * HoverSpring, -HoverSink, HoverLift);
+            return Mathf.Clamp((wanted - rise) * HoverDamp, -2 * Mathf.Abs(gravity), HoverForce);
+        }
+
         /// <summary>Movement input of this frame (WASD / stick), zero while the cursor is free.</summary>
         public Vector2 MoveInput => movement;
         /// <summary>Returns and clears the yaw (degrees) the look input collected since the last call (seated riders).</summary>
@@ -260,8 +312,14 @@ namespace PlanetHarvest.Player
                 float sensitivity = look.activeControl?.device is Gamepad ? 120f * Time.deltaTime : 0.12f;
                 pendingYaw += delta.x * sensitivity;
                 pitch = Mathf.Clamp(pitch - delta.y * sensitivity, -85, 85);
-                eyes.localRotation = Quaternion.Euler(pitch, 0, 0);
             }
+            // Pitch and the yaw the body takes with its next physics step (see ViewRotation); seated riders are turned by
+            // their vehicle.
+            if (seated)
+            {
+                if (Captured) eyes.localRotation = Quaternion.Euler(pitch, 0, 0);
+            }
+            else eyes.rotation = ViewRotation * Quaternion.Euler(pitch, 0, 0);
             movement = Captured ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
             if (Captured && jump.WasPressedThisFrame()) jumpQueued = true;
             jumpHeld = Captured && jump.IsPressed();
@@ -316,17 +374,61 @@ namespace PlanetHarvest.Player
             Vector3 footSphere = body.position - up * (capsule.height * 0.5f - capsule.radius);
             const float probeLift = 0.35f;
             const float probeInset = 0.03f;
-            int count = Physics.SphereCastNonAlloc(footSphere + up * probeLift, capsule.radius - probeInset,
-                -up, groundHits, probeLift + 0.15f, Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue;
             IsGrounded = false;
-            for (int i = 0; i < count; i++)
+            bool hovering = HoverRide > 0;
+            float hoverGap = float.MaxValue;
+            if (hovering)
             {
-                var hit = groundHits[i];
-                if (hit.collider.attachedRigidbody == body || Vector3.Dot(hit.normal, up) < 0.5f || hit.distance >= nearest) continue;
-                nearest = hit.distance;
-                groundNormal = hit.normal;
-                IsGrounded = Vector3.Dot(body.linearVelocity - frameVelocity, up) <= 1;
+                // Floating: the mean of the ground along the way, half a window behind to half a window ahead, and never
+                // less than a hand's width under the middle. The spring holds while the ground is in reach and the rider
+                // has not just jumped; then the ground counts as held, whatever the vertical speed (a rise of more than
+                // 1 m/s used to count as airborne: every climb at speed did).
+                Vector3 way = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, up);
+                float pace = way.magnitude;
+                Vector3 along = pace > .5f ? way / pace : Vector3.ProjectOnPlane(rotation * Vector3.forward, up).normalized;
+                float window = Mathf.Clamp(pace * HoverLead, HoverWindowMin, HoverWindowMax);
+                float under = HoverGap(body.position, up, 0);
+                bool free = Time.time < hoverFreeUntil || thrustState.Firing;
+                if (!free && under <= HoverRide + HoverReach)
+                {
+                    float sum = under, front = under, back = under;
+                    for (int i = -2; i <= 2; i++)
+                    {
+                        if (i == 0) continue;
+                        float gap = HoverGap(body.position + along * (window * .25f * i), up, HoverRaise);
+                        // Past an edge: ground at the lower end of the reach, so the machine comes down towards it.
+                        if (gap == float.MaxValue) gap = HoverRide + HoverReach;
+                        sum += gap;
+                        if (i == -2) back = gap;
+                        else if (i == 2) front = gap;
+                    }
+                    hoverGap = Mathf.Min(sum / 5, under + HoverRide - HoverFloor);
+                    // The averaged ground rises by this much per metre of way: the machine climbs with it instead of
+                    // waiting for the spring to notice (which left it up to 0.8 m behind on a steep bank, in the ground).
+                    float slope = (back - front) / window;
+                    hoverClimb = pace * slope;
+                    groundNormal = (up - along * slope).normalized;
+                }
+                else hoverClimb = 0;
+                IsGrounded = hoverGap < HoverRide + HoverGrip;
+                if (hoverGap == float.MaxValue || hoverNormal == Vector3.zero) hoverNormal = groundNormal;
+                else hoverNormal = Vector3.Slerp(hoverNormal, groundNormal, 1 - Mathf.Exp(-10 * Time.fixedDeltaTime)).normalized;
+                groundNormal = hoverNormal;
+            }
+            else
+            {
+                hoverNormal = Vector3.zero;
+                int count = Physics.SphereCastNonAlloc(footSphere + up * probeLift, capsule.radius - probeInset,
+                    -up, groundHits, probeLift + 0.15f, Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = groundHits[i];
+                    if (hit.collider.attachedRigidbody == body || Vector3.Dot(hit.normal, up) < 0.5f || hit.distance >= nearest) continue;
+                    nearest = hit.distance;
+                    groundNormal = hit.normal;
+                    IsGrounded = Vector3.Dot(body.linearVelocity - frameVelocity, up) <= 1;
+                }
             }
 
             // Walking wades until the water reaches the chest; a swimmer stands up again once the feet find ground.
@@ -378,7 +480,7 @@ namespace PlanetHarvest.Player
             wasDashing = dashing;
             // Keep the capsule on the actual mesh at contacts between chunk colliders.
             // A mined-away floor produces no hit, so gravity takes over immediately.
-            if (IsGrounded && !jumpQueued && nearest < probeLift + probeInset)
+            if (!hovering && IsGrounded && !jumpQueued && nearest < probeLift + probeInset)
             {
                 float correction = Mathf.Min((probeLift + probeInset - nearest) / Time.fixedDeltaTime, 1f);
                 float inwardSpeed = Vector3.Dot(body.linearVelocity - frameVelocity, groundNormal);
@@ -390,14 +492,46 @@ namespace PlanetHarvest.Player
                 if (!IsGrounded) airJumpsUsed++;
                 body.AddForce(up * (settings.JumpSpeed * JumpFactor - Vector3.Dot(body.linearVelocity - frameVelocity, up)), ForceMode.VelocityChange);
                 IsGrounded = false;
+                hoverFreeUntil = Time.time + HoverJumpRelease;
+                hoverGap = float.MaxValue;
             }
             jumpQueued = false;
             // Thrusters: hold jump in the air; they hold the stage's climb rate along the radial up (gravity included).
             float radialSpeed = Vector3.Dot(body.linearVelocity - frameVelocity, up);
             float thrust = thrustState.Step(Time.fixedDeltaTime, jumpHeld, IsGrounded, BoostsLocked, ThrustLevel, radialSpeed, settings.Gravity);
             if (thrust > 0) body.AddForce(up * thrust, ForceMode.Acceleration);
+            if (hovering && hoverGap < float.MaxValue && !(thrust > 0))
+            {
+                // In reach of the ground the spring carries the machine instead of gravity. Its rise is counted against the
+                // climb of the ground ahead: following a slope is not a rise the spring would have to fight.
+                float rise = Vector3.Dot(body.linearVelocity - frameVelocity, up) - hoverClimb;
+                body.AddForce(up * HoverPush(hoverGap, HoverRide, rise, settings.Gravity), ForceMode.Acceleration);
+                return;
+            }
             // Constant magnitude on every hemisphere; Unity's global gravity is disabled above.
             body.AddForce(source.Acceleration(body.position, settings.Gravity), ForceMode.Acceleration);
+        }
+
+        /// <summary>
+        /// Metres between the height of the capsule's lower end and the ground below <paramref name="origin"/> (a point at
+        /// the height of the capsule's middle), found with a wide probe that starts <paramref name="raise"/> metres higher;
+        /// negative for ground above that height, <see cref="float.MaxValue"/> without walkable ground in reach. A wall
+        /// the probe starts in does not count.
+        /// </summary>
+        private float HoverGap(Vector3 origin, Vector3 up, float raise)
+        {
+            float half = capsule.height * .5f;
+            int count = Physics.SphereCastNonAlloc(origin + up * raise, HoverProbe, -up, groundHits, half - HoverProbe + raise + HoverRide + HoverReach,
+                Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore);
+            float gap = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = groundHits[i];
+                if (hit.collider.attachedRigidbody == body || hit.distance <= 0 || Vector3.Dot(hit.normal, up) < .5f) continue;
+                float found = hit.distance - raise + HoverProbe - half;
+                if (found < gap) gap = found;
+            }
+            return gap;
         }
 
         /// <summary>Buoyant movement relative to the local up: along the surface, under water along the view.</summary>

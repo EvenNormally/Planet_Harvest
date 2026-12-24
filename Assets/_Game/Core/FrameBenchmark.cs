@@ -300,7 +300,7 @@ namespace PlanetHarvest.Core
             long cargo = (hold != null ? hold.Amount : 0) - baggerStartCargo;
             int changes = driver ? driver.LevelChanges - baggerStartChanges : 0;
             var stage = mining.Vehicles.Stage(kind);
-            return $"Bagger: Stufe {mining.Vehicles.Level(kind)} (Rad r {stage.CutRadius.ToString(c)} m, Schwenk ±{stage.SlewLimit.ToString(c)}°) · Arbeitsebene {level.ToString("F2", c)} m (tiefste {lowest.ToString("F2", c)} m) · entfernt {removed} Zellen = {removed} m³ · " +
+            return $"Bagger: Stufe {mining.Vehicles.Level(kind)} (Rad r {stage.CutRadius.ToString(c)} m, Pendel ±{stage.SlewLimit.ToString(c)}°) · Arbeitsebene {level.ToString("F2", c)} m (tiefste {lowest.ToString("F2", c)} m) · entfernt {removed} Zellen = {removed} m³ · " +
                 $"Laderaum +{cargo / HarvestInventory.CubicMetre} m³ · Zellen mit Mitte unter der Ebene {below} (Soll 0) · " +
                 $"kleinster Abstand Mitte − Ebene {(closest < float.MaxValue ? closest.ToString("F3", c) : "–")} m · " +
                 $"Ebenenwechsel in der Messung {changes} · Härte abgewiesen {(driver ? driver.LastRefused : 0)} Zellen (H{(driver ? driver.HardestRefused : 0)})";

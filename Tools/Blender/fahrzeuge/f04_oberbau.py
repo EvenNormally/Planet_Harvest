@@ -12,6 +12,8 @@ SEAT = Vector((4.58, 6.40, 1.55))           # rider's feet in the cab
 CAM = Vector((0, 12.5, -3.0))               # camera pivot of the game
 DECK = 3.90                                 # top of the deck
 OUTLINE = [(-4.75, -4.55), (-4.25, -5.05), (4.10, -5.05), (4.60, -4.55), (4.60, 1.85), (2.95, 3.50), (-2.95, 3.50), (-4.75, 1.85)]
+SLEW_RANGE = 180                            # degrees to either side of straight ahead: a full turn without a stop
+PINION_RATIO = 11                           # turns of a slewing pinion per turn of the superstructure (BucketWheelRig.PinionRatio)
 PINION_R = 0.27
 PINIONS = [(-1.02, 3.10), (1.02, 3.10)]     # slewing drives of the base machine (x, z); stage 1 adds two
 PINIONS_1 = [(-2.98, 1.36), (2.98, 1.36)]
@@ -720,12 +722,13 @@ def beam_stage(r, h):
 # ====================================================================== all of it
 def build(r, u):
     ob = r.part("Oberbau", SLEW, u)
-    r.motion("Oberbau", "turn", Y, -50, 50, "moved by code (BucketWheelRig: slew about the vertical through this pivot); no table row")
+    r.motion("Oberbau", "turn", Y, -SLEW_RANGE, SLEW_RANGE, "moved by code (BucketWheelRig: slew about the vertical through this pivot, all the way round without a stop); no table row")
     deck(r, ob)
     for i, (x, z) in enumerate(PINIONS):
         p = r.part(f"Schwenkritzel{i}", (x, 3.14, z), ob)
         pinion(p, x, z)
-        r.motion(f"Schwenkritzel{i}", "spin", Y, -120, 120, "pinion on the ring gear (ratio 11 to 1 against the slew): turns while the superstructure pendulums", [("Spin", 110, "Dig")])
+        r.motion(f"Schwenkritzel{i}", "spin", Y, -SLEW_RANGE * PINION_RATIO, SLEW_RANGE * PINION_RATIO,
+                 f"pinion on the ring gear: {PINION_RATIO} turns per turn of the superstructure, the way it slews (BucketWheelRig.PinionRatio)", [("Spin", 110, "Dig")])
     h = r.part("Rumpf", SLEW, ob)
     tower(r, h)
     bunker(r, h)

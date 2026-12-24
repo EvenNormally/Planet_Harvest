@@ -43,6 +43,10 @@ namespace PlanetHarvest.Core
 
         public Vector3 Position;
         public Quaternion Rotation = Quaternion.identity;
+        /// <summary>Display only: the way of the avatar between the poses that arrive ten times a second.</summary>
+        public PoseBuffer Shown;
+        /// <summary>Display only: the place <see cref="Shown"/> was last filled for (a change of place is never eased).</summary>
+        public int ShownLocation = -1;
         public Station.CrewLocation Location;
         public DrillProfile Profile;
         /// <summary>Teleport the host granted; stale pose packets from before it are ignored until it lands.</summary>

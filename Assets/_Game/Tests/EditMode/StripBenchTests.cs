@@ -143,7 +143,7 @@ namespace PlanetHarvest.Tests
             // Out to one side, across to the other and back: every slew angle of the stage once in each direction.
             for (int i = 0; i < 26; i++)
             {
-                sweep.Accumulate(BucketWheelSweep.JobInterval);
+                sweep.Swing(BucketWheelSweep.JobInterval);
                 int count = Run(terrain, Job(sweep, position, heading, level, stage.CutRadius, hold), mined);
                 TestContext.WriteLine($"Schwenk {sweep.Angle,6:0.0}°: {count} Zellen");
             }
@@ -178,7 +178,7 @@ namespace PlanetHarvest.Tests
                 if (cycle == 0) level = bench.Level;
                 Assert.AreEqual(level, bench.Level, $"cycle {cycle}: the level never moves by itself");
 
-                sweep.Accumulate(BucketWheelSweep.JobInterval);
+                sweep.Swing(BucketWheelSweep.JobInterval);
                 var job = Job(sweep, position, heading, level, stage.CutRadius, hold);
                 Run(terrain, job, mined);
                 if (job.State == ExcavationState.Full || hold.Free < Unit)
@@ -266,7 +266,7 @@ namespace PlanetHarvest.Tests
             int jobs = 0;
             for (float t = 0; t < 30; t += frame)
             {
-                sweep.Accumulate(frame);
+                sweep.Swing(frame);
                 if (t < nextDig) continue;
                 nextDig = t + BucketWheelSweep.JobInterval;
                 Run(terrain, Job(sweep, position, heading, level, stage.CutRadius, hold), mined);
@@ -307,7 +307,7 @@ namespace PlanetHarvest.Tests
             int clipped = 0;
             for (int i = 0; i < 14; i++)
             {
-                sweep.Accumulate(BucketWheelSweep.JobInterval);
+                sweep.Swing(BucketWheelSweep.JobInterval);
                 var job = Job(sweep, position, heading, level, wheel, hold);
                 // Solid cells of the shape whose centre lies below the level: the wheel reaches them, the rule keeps them.
                 var shape = job.Shape;
@@ -390,7 +390,7 @@ namespace PlanetHarvest.Tests
             int refused = 0, hardest = 0;
             for (int i = 0; i < 12; i++)
             {
-                sweep.Accumulate(BucketWheelSweep.JobInterval);
+                sweep.Swing(BucketWheelSweep.JobInterval);
                 var job = Job(sweep, position, heading, level, stage.CutRadius, hold, strata, stage.Hardness);
                 if (job.FullyRefused) continue;
                 Run(terrain, job, mined);

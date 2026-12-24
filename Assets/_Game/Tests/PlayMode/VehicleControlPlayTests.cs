@@ -109,8 +109,9 @@ namespace PlanetHarvest.Tests
             Assert.Less(backed, top - 1, "still in the tunnel");
             Assert.Less(driver.Pitch, -10, "the nose still points down the tunnel");
 
-            // And forwards down again, still without the head.
-            yield return game.HoldFor(.4f, Key.W);
+            // And forwards down again, still without the head. It first has to stop and pull away again (#471): 0.3 s each,
+            // in which it gains and loses the same height; the rest of the second it drives down.
+            yield return game.HoldFor(1, Key.W);
             Assert.Less(Height(), backed - 1, "W drives it down its tunnel again");
 
             // Up through fresh rock. Straight ahead lies its own tunnel, which it would just roll down: so it turns across

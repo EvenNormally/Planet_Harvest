@@ -124,13 +124,35 @@ POSES = {
     "lenken_l": posed(steer=10, jacks=True, slew=50, lift=20),
     "lenken_r": posed(steer=-10, jacks=True, slew=-50, lift=20),
 }
+# All the way round, boom down and up. The cab stands on the right side only, so both directions count.
+ROUND = {}
+for _tag, _slew in (("90", 90), ("-90", -90), ("135", 135), ("-135", -135), ("180", 180)):
+    ROUND[f"rund_{_tag}_tief"] = posed(slew=_slew, lift=30, wheel=15, jacks=True)
+    ROUND[f"rund_{_tag}_hoch"] = posed(slew=_slew, lift=-30, wheel=15, steer=10, unload=1.0)
+POSES.update(ROUND)
+
+
+POSES.update({f"drehung_{a}": posed(slew=a, lift=3, wheel=14, jacks=True, dig=True, load=0.75) for a in (0, 90, 180)})
+
+
+def rider_view(pose):
+    """The same pose seen from the cab: the undercarriage turns back by the slew, so cab and figure stay where they are."""
+    turns = dict(pose["turns"])
+    turns["Unterwagen"] = ((0, 1, 0), -turns["Oberbau"])
+    return dict(pose, turns=turns)
+
+
+POSES.update({"fahrer" + k[4:]: rider_view(p) for k, p in ROUND.items()})
+# The whole turn in small steps with everything on the undercarriage that moves, for the audit only.
+SWEEP = tuple(dict(posed(slew=a, lift=lift, wheel=15, steer=steer, jacks=lift > 0, unload=float(lift < 0)), name=f"slew {a} luff {lift} steer {steer}")
+              for a in range(-180, 180, 15) for lift in (30, 0, -30) for steer in (-10, 10))
 _LUFF = ("Ausleger", "Schaufelrad", "Hubstange_L", "Hubstange_R", "Radantrieb", "Bandtrommel0", "Foerdergurt")
 _STILL = ("Unterwagen", "Oberbau", "Rumpf", "Ruettelschurre", "Kabinentuer", "Suchscheinwerfer0", "Abwurfausleger") + tuple("Raupe_" + t for t, _, _ in BASE.UNITS) + \
     tuple("Pratze_" + k for k in BASE.JACKS)
 _TAIL = ("Oberbau", "Rumpf", "Abwurfausleger", "Abwurfrutsche", "Schwenkantrieb", "Schwenkritzel0", "Schwenkritzel1")
-CLEAR = [(pose, part, _STILL) for pose in ("links_tief", "rechts_tief", "links_hoch", "rechts_hoch", "tief", "hoch", "lenken_l", "lenken_r") for part in _LUFF] + \
+CLEAR = [(pose, part, _STILL) for pose in ("links_tief", "rechts_tief", "links_hoch", "rechts_hoch", "tief", "hoch", "lenken_l", "lenken_r") + tuple(ROUND) for part in _LUFF] + \
         [(pose, part, ("Unterwagen", "Kabeltrommel", "Pratze_HL", "Pratze_HR", "Pratze_VL", "Pratze_VR", "Raupe_L", "Raupe_R", "Raupe_HL", "Raupe_HR", "KetteOben_L", "KetteOben_HR"))
-         for pose in ("links_tief", "rechts_tief", "lenken_l", "lenken_r") for part in _TAIL] + \
+         for pose in ("links_tief", "rechts_tief", "lenken_l", "lenken_r") + tuple(ROUND) for part in _TAIL] + \
         [(pose, part, ("Hubzylinder_L", "Hubzylinder_R")) for pose in ("tief", "hoch") for part in ("Hubstange_L", "Hubstange_R", "Ausleger", "Rumpf")] + \
         [("graben", "Schaufelrad", ("Ausleger", "Radantrieb", "Unterwagen")), ("graben", "Grossrad", ("Ausleger", "Radantrieb", "Unterwagen")), ("graben_hoch", "Grossrad", ("Ausleger",)),
          ("graben", "Fuellung", ("Rumpf", "Ruettelschurre", "Zusatzbunker")), ("graben_hoch", "Fuellung", ("Rumpf", "Ruettelschurre", "Zusatzbunker")),
@@ -139,8 +161,9 @@ CLEAR = [(pose, part, _STILL) for pose in ("links_tief", "rechts_tief", "links_h
         [(pose, "Raupe_" + t, ("Unterwagen", "Raupe_" + o) + tuple("Pratze_" + k for k in BASE.JACKS)) for pose in ("lenken_l", "lenken_r") for t, o in (("L", "HL"), ("R", "HR"), ("HL", "L"), ("HR", "R"))]
 
 AUDIT_GROUPS = (
-    {"name": "Zusammenspiel", "poses": tuple(k for k in POSES if k != "kette")},             # slew + luff + wheel + jacks + steering, every part against every other
+    {"name": "Zusammenspiel", "poses": tuple(k for k in POSES if k != "kette" and not k.startswith("fahrer"))},             # slew + luff + wheel + jacks + steering, every part against every other
     {"name": "Kette", "poses": ("kette",)},
+    {"name": "Rundum", "parts": ("Oberbau",), "poses": SWEEP},                               # full slew: every part above the ring gear against every part below it
 )
 _CHAIN = "the four pieces of one chain scroll together (group pose 'kette' proves it), never one alone"
 _PAIR = "boom, piston rod and barrel are one linkage and always move together (group poses with luff -30..+30 prove it), never one alone"
@@ -158,7 +181,8 @@ RIDER = {k: (x, _S.y + y, _S.z + z) for k, (x, y, z) in {
 RIDER_LIMBS = {"thigh": (0.11, 0.76, -0.08), "knee": (0.14, 0.52, 0.30), "ankle": (0.14, 0.10, 0.36), "toe": (0.15, 0.06, 0.55),
                "shoulder": (0.22, 1.38, -0.12), "elbow": (0.38, 1.10, -0.06), "hand": (0.40, 0.98, 0.20)}
 RIDER.update({k: (_S.x + x, _S.y + y, _S.z + z) for k, (x, y, z) in RIDER_LIMBS.items()})
-RIDER_CLEAR = {"at": "BW_Seat", "joints": RIDER, "figure": "Yellow", "poses": ("geparkt", "abladen")}          # the figure does not slew along: only poses without a slew
+RIDER_CLEAR = {"at": "BW_Seat", "joints": RIDER, "figure": "Yellow", 
+               "poses": ("geparkt", "abladen") + tuple("fahrer" + k[4:] for k in ROUND)}        # the figure does not slew along: poses without a slew or seen from the cab
 MID = (0, 6.6, 5.2)
 
 
@@ -192,6 +216,10 @@ SHOTS = (
     ("turm", dict(eye=(-10.0, 13.5, 9.5), target=(0, 11.2, 0.5), fov=40, stage=4)),
     ("haus", dict(eye=(-15.0, 7.4, -7.5), target=(-2.4, 6.0, -2.2), fov=38, stage=4, pose="graben")),
     ("ausleger", dict(eye=(-9.5, 10.5, 11.5), target=(0, 6.8, 6.4), fov=46, stage=0)),
+    ("drehung_0", shot(150, 20, 62, target=(0, 4.5, 0), stage=0, pose="drehung_0")),
+    ("drehung_90", shot(150, 20, 62, target=(0, 4.5, 0), stage=0, pose="drehung_90")),
+    ("drehung_180", shot(150, 20, 62, target=(0, 4.5, 0), stage=0, pose="drehung_180")),
+    ("drehung_180_tief", dict(eye=(-12.5, 4.2, -14.5), target=(0, 2.4, -7.2), fov=36, stage=0, pose="rund_180_tief")),
     ("lod0", shot(218, 14, stage=4, level=0)),
     ("lod1", shot(218, 14, stage=4, level=1)),
     ("lod2", shot(218, 14, stage=4, level=2)),

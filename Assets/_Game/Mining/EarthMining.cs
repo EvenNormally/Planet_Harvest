@@ -3176,6 +3176,8 @@ namespace PlanetHarvest.Mining
             }
             var riding = Riding;
             player.SpeedFactor = riding != null ? Vehicles.SpeedFactor(riding.Value) : 1;
+            // Hover vehicles float on a spring over the ground (heavy ones carry a seated rider themselves).
+            player.HoverRide = riding != null && !global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).Heavy ? global::PlanetHarvest.Vehicles.VehicleBay.HoverClearance : 0;
             player.Acceleration = riding != null ? global::PlanetHarvest.Vehicles.VehicleBay.Handling(riding.Value) : RadialPlayer.WalkAcceleration;
             // Hover bike stage 3 (afterburner): the vehicle's sprint factor replaces the walking sprint factor, the
             // sprint skill still applies on top.

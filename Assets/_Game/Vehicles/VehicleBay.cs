@@ -290,6 +290,8 @@ namespace PlanetHarvest.Vehicles
         public int Revision { get; private set; }
         /// <summary>Returns the transform of a rider (crew seat: 0 host, 1–3 guests) on this machine, or null if not present.</summary>
         public Func<int, Transform> RiderTransform { get; set; }
+        /// <summary>Metres a ridden hover vehicle floats over the ground (the rider's capsule rides a spring, <see cref="Player.RadialPlayer.HoverRide"/>).</summary>
+        public const float HoverClearance = .3f;
         /// <summary>Planet the vehicles drive on (rig, benchmark).</summary>
         public VoxelPlanet Planet => planet;
 
@@ -967,7 +969,7 @@ namespace PlanetHarvest.Vehicles
             else
             {
                 Vector3 up = (position - planet.transform.position).normalized;
-                s.position = position - up * 1.1f;
+                s.position = position - up * (1.1f + HoverClearance);
                 s.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(rotation * Vector3.forward, up), up);
             }
             Revision++;
@@ -1151,6 +1153,9 @@ namespace PlanetHarvest.Vehicles
             if (state[b].owned && holds[b] != null && excavator.TransferRate > 0 && (hauler.rider >= 0 || stage.PassiveIntake))
                 Transload(holds[b], WorldPosition(b), hold, haulerAt, excavator.TransferRange, excavator.TransferRate, TransferInterval);
         }
+
+        /// <summary>Where a vehicle is now, also while someone rides it (cargo docks, hold access).</summary>
+        public Vector3 LivePosition(VehicleKind kind) => WorldPosition((int)kind);
 
         /// <summary>Where a vehicle is now: its rider for ridden hover vehicles, else the confirmed pose.</summary>
         private Vector3 WorldPosition(int index)
@@ -1397,6 +1402,7 @@ namespace PlanetHarvest.Vehicles
                 var rig = root.gameObject.AddComponent<BucketWheelRig>();
                 rig.Initialize(this, (VehicleKind)index, driver, house);
                 driver.SetAnchors(rig.Seat, rig.CameraAnchor);
+                driver.SetSlewRig(rig);
             }
         }
 
@@ -1423,8 +1429,10 @@ namespace PlanetHarvest.Vehicles
                 var rider = s.rider >= 0 ? RiderTransform?.Invoke(s.rider) : null;
                 if (rider)
                 {
-                    // The model hovers under the rider's feet (capsule centre 1.1 m above the ground).
-                    body.SetPositionAndRotation(rider.position - rider.up * (1.05f - hover), rider.rotation);
+                    // The model hovers under the rider's feet (capsule centre 1.1 m above its lower end). The local rider
+                    // turns with the view, which moves every frame; the body itself turns in physics steps (#472).
+                    Quaternion facing = rider.TryGetComponent<Player.RadialPlayer>(out var local) ? local.ViewRotation : rider.rotation;
+                    body.SetPositionAndRotation(rider.position - facing * Vector3.up * (1.05f - hover), facing);
                 }
                 else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
                 float now = Time.time;
@@ -1655,7 +1663,7 @@ namespace PlanetHarvest.Vehicles
                 if (!StripBench.IsPlausible(s.workLevel) || s.workLevel > Core.MinerSnapshot.MaxPoseDistance ||
                     (s.workLevel != 0 && (!s.owned || Catalog[i].Dig != VehicleDig.Strip)))
                     throw new InvalidDataException("Ungültige Arbeitsebene.");
-                if (float.IsNaN(s.slew) || Mathf.Abs(s.slew) > 90) throw new InvalidDataException("Ungültiger Schwenkwinkel.");
+                if (float.IsNaN(s.slew) || Mathf.Abs(s.slew) > 180.01f) throw new InvalidDataException("Ungültiger Schwenkwinkel.");
                 VehicleOrders.Validate(s);
                 ValidateCargo(s, Catalog[i]);
                 if (!s.owned) { if (s.rider >= 0) throw new InvalidDataException("Ungültiges Fahrzeug."); continue; }
