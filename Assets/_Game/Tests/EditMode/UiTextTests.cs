@@ -138,7 +138,8 @@ namespace PlanetHarvest.Tests
         {
             // Every purchase needs its own desk in reach: at the vehicle and machine desks no number key buys anything.
             int Bit(Station.StationDesk desk) => 1 << (int)desk;
-            string back = Localization.Text("bank.keyBack"), tools = Localization.Text("bank.keyTools"),
+            InputHints.Use(InputScheme.KeyboardMouse);
+            string back = Localization.Format("bank.keyBack", "[" + InputHints.Raw(GuideKey.Pause) + "]"), tools = Localization.Text("bank.keyTools"),
                 stage = Localization.Text("bank.keyStage"), pack = Localization.Text("bank.keyPack");
             Assert.AreEqual(back, BankMenu.Footer(Bit(Station.StationDesk.Vehicles) | Bit(Station.StationDesk.Machines) | Bit(Station.StationDesk.Beam)));
             string atTools = BankMenu.Footer(Bit(Station.StationDesk.Tools));
@@ -151,6 +152,22 @@ namespace PlanetHarvest.Tests
             StringAssert.Contains(stage, between);
             StringAssert.Contains(pack, between);
             StringAssert.EndsWith(back, between);
+
+            // A gamepad has no number keys: the footer names the button that buys the focused card, and its own way back.
+            InputHints.Use(InputScheme.Gamepad);
+            try
+            {
+                string pad = BankMenu.Footer(Bit(Station.StationDesk.Tools) | Bit(Station.StationDesk.Pack));
+                StringAssert.DoesNotContain(tools, pad);
+                StringAssert.DoesNotContain(pack, pad);
+                StringAssert.DoesNotContain(back, pad);
+                StringAssert.Contains(Localization.Text("bank.buy"), pad);
+                StringAssert.Contains(InputHints.Raw(GuideKey.Pause), pad);
+            }
+            finally
+            {
+                InputHints.Use(InputScheme.KeyboardMouse);
+            }
         }
     }
 }

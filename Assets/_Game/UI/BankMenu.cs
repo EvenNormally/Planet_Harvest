@@ -268,6 +268,9 @@ namespace PlanetHarvest.UI
         /// </summary>
         public static string Footer(int desks)
         {
+            string back = Localization.Format("bank.keyBack", MenuKeys.Of(GuideKey.Pause));
+            // A gamepad has no number keys: it buys the focused card.
+            if (InputHints.Scheme == InputScheme.Gamepad) return MenuKeys.Click + " " + Localization.Text("bank.buy") + "   " + back;
             var text = new System.Text.StringBuilder();
             void Add(StationDesk desk, string key)
             {
@@ -276,7 +279,7 @@ namespace PlanetHarvest.UI
             Add(StationDesk.Tools, "bank.keyTools");
             Add(StationDesk.ToolStages, "bank.keyStage");
             Add(StationDesk.Pack, "bank.keyPack");
-            return text.Append(Localization.Text("bank.keyBack")).ToString();
+            return text.Append(back).ToString();
         }
 
         private void LayTabs()
@@ -625,6 +628,6 @@ namespace PlanetHarvest.UI
         }
 
         private static string Describe(UpgradeAxis axis, float value) =>
-            axis == UpgradeAxis.Capacity ? $"{value:0} m³" : $"×{value:0.##}";
+            axis == UpgradeAxis.Capacity ? Localization.Number(Mathf.RoundToInt(value)) + " m³" : $"×{value:0.##}";
     }
 }
