@@ -306,6 +306,10 @@ namespace PlanetHarvest.UI
         // ------------------------------------------------------------------ changes
 
         private Building Store => mining.Buildings.Ledger.Find(target.Id);
+        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
+        private readonly AskedRules asked = new AskedRules();
+        /// <summary>The rules the next change starts from.</summary>
+        private int[] Config => asked.Over(target.Id, Store?.Config, Time.unscaledTime);
 
         private void Page(int which)
         {
@@ -321,6 +325,7 @@ namespace PlanetHarvest.UI
 
         private void Apply(int[] config)
         {
+            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureStorage(target.Id, config);
             window.Redraw();
         }
@@ -330,8 +335,8 @@ namespace PlanetHarvest.UI
             var store = Store;
             var material = materials[index].Material;
             if (store == null || material == MaterialId.None) return;
-            Apply(store.Kind == BuildingKind.Silo ? StorageRules.WithOnly(store.Config, StorageRules.Only(store.Config) == material ? MaterialId.None : material)
-                : StorageRules.WithAllowed(store.Config, material, !StorageRules.Allowed(store.Config, material)));
+            Apply(store.Kind == BuildingKind.Silo ? StorageRules.WithOnly(Config, StorageRules.Only(Config) == material ? MaterialId.None : material)
+                : StorageRules.WithAllowed(Config, material, !StorageRules.Allowed(Config, material)));
         }
 
         private void Stock(int index, int direction, bool min)
@@ -340,22 +345,22 @@ namespace PlanetHarvest.UI
             var material = materials[index].Material;
             if (store == null || material == MaterialId.None) return;
             int capacity = (int)(store.Content.Capacity / HarvestInventory.CubicMetre);
-            int value = StorageRules.StepOf(StorageRules.StockSteps, min ? StorageRules.Min(store.Config, material) : StorageRules.Max(store.Config, material), direction);
+            int value = StorageRules.StepOf(StorageRules.StockSteps, min ? StorageRules.Min(Config, material) : StorageRules.Max(Config, material), direction);
             value = Mathf.Min(value, capacity);
-            Apply(min ? StorageRules.WithMin(store.Config, material, value) : StorageRules.WithMax(store.Config, material, value));
+            Apply(min ? StorageRules.WithMin(Config, material, value) : StorageRules.WithMax(Config, material, value));
         }
 
         private void Outlet(int outlet, OutletMode mode, int priority, int rate, int fill) =>
-            Apply(StorageRules.WithOutlet(Store.Config, outlet, mode, priority, rate, fill));
+            Apply(StorageRules.WithOutlet(Config, outlet, mode, priority, rate, fill));
 
         private void Inlet(int index, bool on, int priority, int rate)
         {
-            if (inlets[index].Line > 0) Apply(StorageRules.WithInlet(Store.Config, inlets[index].Line, on, priority, rate, arriving));
+            if (inlets[index].Line > 0) Apply(StorageRules.WithInlet(Config, inlets[index].Line, on, priority, rate, arriving));
         }
 
         private void Mode(int index, bool outlet)
         {
-            var c = Store?.Config;
+            var c = Config;
             if (outlet)
                 Outlet(index, (OutletMode)(((int)StorageRules.Mode(c, index) + 1) % 3), StorageRules.OutletPriority(c, index), StorageRules.OutletRate(c, index),
                     StorageRules.OutletFill(c, index));
@@ -365,7 +370,7 @@ namespace PlanetHarvest.UI
 
         private void Priority(int index, bool outlet)
         {
-            var c = Store?.Config;
+            var c = Config;
             int now = outlet ? StorageRules.OutletPriority(c, index) : StorageRules.InletPriority(c, inlets[index].Line);
             int next = now % StorageRules.LowestPriority + 1;
             if (outlet) Outlet(index, StorageRules.Mode(c, index), next, StorageRules.OutletRate(c, index), StorageRules.OutletFill(c, index));
@@ -374,7 +379,7 @@ namespace PlanetHarvest.UI
 
         private void Rate(int index, bool outlet, int direction)
         {
-            var c = Store?.Config;
+            var c = Config;
             int now = outlet ? StorageRules.OutletRate(c, index) : StorageRules.InletRate(c, inlets[index].Line);
             int next = StorageRules.StepOf(StorageRules.RateSteps, now, direction);
             if (outlet) Outlet(index, StorageRules.Mode(c, index), StorageRules.OutletPriority(c, index), next, StorageRules.OutletFill(c, index));
@@ -383,7 +388,7 @@ namespace PlanetHarvest.UI
 
         private void Fill(int index)
         {
-            var c = Store?.Config;
+            var c = Config;
             int now = StorageRules.OutletFill(c, index), next = StorageRules.StepOf(StorageRules.FillSteps, now, 1);
             Outlet(index, StorageRules.Mode(c, index), StorageRules.OutletPriority(c, index), StorageRules.OutletRate(c, index), next == now ? 0 : next);
         }
