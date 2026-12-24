@@ -387,5 +387,32 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(6 * Unit, source.Supply(hopper, MaterialId.Soil, long.MaxValue));
             Assert.IsNull(new BufferSource(ledger, 3, program, 1).Current, "a merger has one outlet");
         }
+
+        [Test]
+        public void AGuestsSecondQuickClickBuildsOnTheFirst()
+        {
+            // The host's copy at the guest: sorting, nothing chosen.
+            int[] known = SorterRules.OrDefault(null);
+            var asked = new AskedRules();
+            Assert.AreSame(known, asked.Over(7, known, 0), "nothing asked: the host's state");
+
+            // Click 1: split 70 / 30. Click 2, before the host answered: wait for a blocked outlet B.
+            int[] first = SorterRules.WithSplit(asked.Over(7, known, 10), 70, 30, 0);
+            asked.Ask(7, first, 10);
+            int[] second = SorterRules.WithWaits(asked.Over(7, known, 10.4f), 1, true);
+            asked.Ask(7, second, 10.4f);
+            Assert.IsTrue(SorterRules.Splits(second), "the second request still splits");
+            Assert.AreEqual(70, SorterRules.Percent(second, 0));
+            Assert.IsTrue(SorterRules.Waits(second, 1));
+
+            Assert.AreSame(known, asked.Over(8, known, 10.5f), "another device shows its own state");
+            asked.Ask(7, second, 10.4f);
+            Assert.AreSame(second, asked.Over(7, known, 11), "the answer is still open");
+            Assert.AreSame(second, asked.Over(7, second, 11.2f), "the host's state arrived: nothing is open any more");
+            Assert.AreSame(known, asked.Over(7, known, 11.3f), "and a later state of the host counts again");
+
+            asked.Ask(7, first, 20);
+            Assert.AreSame(known, asked.Over(7, known, 20 + AskedRules.AnswerSeconds + .1f), "no answer: the host refused, its state stands");
+        }
     }
 }

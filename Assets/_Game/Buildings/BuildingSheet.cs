@@ -143,6 +143,8 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.DroneReceiver: return Store(f);
                 case BuildingKind.Sorter:
                     if (f.Out == 0) return new SheetStatus(SheetTone.Stopped, "sheet.sorter.noOut", SheetFix.LinkOut);
+                    if (f.StuckOutlet == SorterRules.NoOutlet)
+                        return new SheetStatus(SheetTone.Warning, "sheet.sorter.unnamed", SheetFix.None, f.StuckMaterial);
                     if (f.StuckOutlet >= 0)
                         return new SheetStatus(SheetTone.Warning, "sheet.sorter.stuck", SheetFix.LinkOut, (char)('A' + f.StuckOutlet), f.StuckMaterial);
                     if (f.In == 0 && f.Stored == 0) return new SheetStatus(SheetTone.Idle, "sheet.noIn", SheetFix.LinkIn);

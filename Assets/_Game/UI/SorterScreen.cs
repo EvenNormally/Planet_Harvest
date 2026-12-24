@@ -309,7 +309,10 @@ namespace PlanetHarvest.UI
 
         // ------------------------------------------------------------------ changes
 
-        private int[] Config => SorterRules.OrDefault(mining.Buildings.Ledger.Find(target.Id)?.Config);
+        /// <summary>What this guest asked the host for a moment ago: the next click builds on it (<see cref="AskedRules"/>).</summary>
+        private readonly AskedRules asked = new AskedRules();
+
+        private int[] Config => asked.Over(target.Id, SorterRules.OrDefault(mining.Buildings.Ledger.Find(target.Id)?.Config), Time.unscaledTime);
 
         private void Rate(int outlet, int direction) =>
             Apply(SorterRules.WithRate(Config, outlet, StorageRules.StepOf(StorageRules.RateSteps, SorterRules.Rate(Config, outlet), direction)));
@@ -325,6 +328,7 @@ namespace PlanetHarvest.UI
         private void Apply(int[] config)
         {
             if (config == null) return;
+            if (mining.Crew && mining.Crew.IsGuest) asked.Ask(target.Id, config, Time.unscaledTime);
             mining.ConfigureSorter(target.Id, config);
             window.Redraw();
         }
@@ -335,7 +339,8 @@ namespace PlanetHarvest.UI
         {
             var building = mining.Buildings.Ledger.Find(target.Id);
             if (building == null) return;
-            var config = SorterRules.OrDefault(building.Config);
+            // A guest sees its own click at once, the host's answer replaces it.
+            var config = Config;
             var program = mining.Elevator.Freight.Program;
             bool splits = SorterRules.Splits(config);
             sortLabel.text = Localization.Text("sorter.device.sort");

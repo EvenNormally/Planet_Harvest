@@ -90,6 +90,7 @@ namespace PlanetHarvest.UI
             ["sheet.sorter.runs"] = ("Sortiert, {0} m³ in Arbeit", "Sorting, {0} m³ in progress"),
             ["sheet.sorter.splits"] = ("Teilt auf, {0} m³ in Arbeit", "Splitting, {0} m³ in progress"),
             ["sheet.sorter.noOut"] = ("Kein Ausgang verbunden: Material bleibt liegen", "No outlet connected: material stays here"),
+            ["sheet.sorter.unnamed"] = ("{0} liegt im Sortierer: Kein Ausgang nimmt es", "{0} is inside: no outlet takes it"),
             ["sheet.sorter.stuck"] = ("Ausgang {0}: {1} wartet, kein Strahl nimmt es", "Outlet {0}: {1} is waiting, no beam takes it"),
             ["sheet.sender.away"] = ("{0} Drohnen unterwegs · {1} m³ warten", "{0} drones under way · {1} m³ waiting"),
             ["sheet.sender.loading"] = ("Sammelt die nächste Ladung: {0} m³", "Collecting the next load: {0} m³"),

@@ -355,23 +355,34 @@ namespace PlanetHarvest.Buildings
         public static bool Alone(int[] config, int outlet, MaterialId material) =>
             (uint)outlet < Outlets && Candidates(config, material) == 1 << outlet;
 
+        /// <summary><see cref="Stuck"/>: the material waits inside and no outlet names it at all.</summary>
+        public const int NoOutlet = Outlets;
+
         /// <summary>
         /// First waiting material that only outlets without a chain (<paramref name="linkedMask"/>) would hand out, and the
-        /// first of those outlets; -1 when everything can leave.
+        /// first of those outlets; -1 when everything can leave. <see cref="NoOutlet"/> when a material waits that no outlet
+        /// names: it came in under other rules (the device was splitting, or the rule was changed) and stays until one does.
         /// </summary>
         public static int Stuck(int[] config, HarvestInventory buffer, int linkedMask, out MaterialId material)
         {
             material = MaterialId.None;
             if (buffer == null) return -1;
+            var unnamed = MaterialId.None;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
             {
                 if (buffer.AmountOf((MaterialId)m) < HarvestInventory.CubicMetre) continue;
                 int candidates = Candidates(config, (MaterialId)m);
-                if (candidates == 0 || ((candidates | OverflowMask(config)) & linkedMask) != 0) continue;
+                if (candidates == 0)
+                {
+                    if (unnamed == MaterialId.None) unnamed = (MaterialId)m;
+                    continue;
+                }
+                if (((candidates | OverflowMask(config)) & linkedMask) != 0) continue;
                 material = (MaterialId)m;
                 for (int o = 0; o < Outlets; o++) if ((candidates & (1 << o)) != 0) return o;
             }
-            return -1;
+            material = unnamed;
+            return unnamed == MaterialId.None ? -1 : NoOutlet;
         }
 
         /// <summary>The sorter takes a program material that some outlet hands out.</summary>
@@ -585,6 +596,47 @@ namespace PlanetHarvest.Buildings
 
 namespace PlanetHarvest.Buildings
 {
+    /// <summary>
+    /// Rules a guest has asked the host for and not heard back about yet (pure). Every request carries the whole
+    /// configuration, built from the guest's copy of the state; that copy is a moment old. Without this the second of two
+    /// quick clicks would be built on the old state and take the first one back at the host.
+    /// </summary>
+    public sealed class AskedRules
+    {
+        /// <summary>After this long without the host's state changing to it, the request counts as refused (s).</summary>
+        public const float AnswerSeconds = 2.5f;
+        private int[] asked;
+        private int device;
+        private float at;
+
+        /// <summary>The guest sends <paramref name="config"/> for a device at time <paramref name="now"/> (s).</summary>
+        public void Ask(int id, int[] config, float now)
+        {
+            asked = config;
+            device = id;
+            at = now;
+        }
+
+        /// <summary>
+        /// The rules to show and to change next: what was asked for while the answer is open, else what is
+        /// <paramref name="known"/> from the host.
+        /// </summary>
+        public int[] Over(int id, int[] known, float now)
+        {
+            if (asked == null) return known;
+            if (device == id && now - at <= AnswerSeconds && !Same(asked, known)) return asked;
+            asked = null;
+            return known;
+        }
+
+        private static bool Same(int[] a, int[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return a == b;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+    }
+
     /// <summary>Sorter rules as network text "mode,mask,weight,…" (guest → host); pure, invariant culture.</summary>
     public static class SorterConfigText
     {

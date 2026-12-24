@@ -337,6 +337,9 @@ namespace PlanetHarvest.Editor
             finishMaterial = new Material(Resources.Load<Shader>("FieldFinish")) { hideFlags = HideFlags.HideAndDontSave };
             // The pictures show the look the game ships with, not the one this machine happens to have chosen.
             var chosen = ShaderLook.Current.Clone();
+            // Baked while the game runs, the pictures would take the building colours the player chose (#510).
+            var colours = BuildingPalette.Current;
+            BuildingPalette.Current = BuildingPalette.Default;
             ShaderLook.Load(ShaderLook.Factory);
             ShaderLook.Push();
             // The target must use the sample count of the active pipeline asset: URP refuses to resolve into a target with
@@ -432,6 +435,7 @@ namespace PlanetHarvest.Editor
                 Shader.SetGlobalVector(SkyAmbientId, sky);
                 Shader.SetGlobalVector(GroundAmbientId, ground);
                 Shader.SetGlobalVector(ShadowTintId, shadowTint);
+                BuildingPalette.Current = colours;
                 ShaderLook.Load(chosen);
                 ShaderLook.Push();
             }
