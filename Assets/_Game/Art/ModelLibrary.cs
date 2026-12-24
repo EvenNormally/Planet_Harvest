@@ -24,7 +24,9 @@ namespace PlanetHarvest.Art
         // Hover node Mk IV (Tools/Blender/logistics, 05.12.2026): hovering mast and hopper with three shell LODs.
         HoverNode, HoverHopper,
         // Robot box (Tools/Blender/gebaeude/s05_roboterkiste.py, 18.12.2026): unit size, scaled per robot class.
-        RobotBox
+        RobotBox,
+        // Orbital station (Tools/Blender/station, 24.12.2026): walkable rooms, anchors ST_*, colliders COL_Box_*.
+        OrbitalStation
     }
 
     /// <summary>

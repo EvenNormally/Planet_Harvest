@@ -59,6 +59,14 @@ namespace PlanetHarvest.Planets
             RenderSettings.fogDensity = CurrentHazeDensity * fogThinning;
         }
 
+        private static readonly int SkySpaceId = Shader.PropertyToID("_PH_SkySpace");
+
+        /// <summary>
+        /// The sky of the viewer's place: 0 = the planet's sky with haze and clouds, 1 = open space with stars (aboard the
+        /// station, 900 m up). The sky of a shot (Art/ShotSky) lies on top of either.
+        /// </summary>
+        public static void SetSpace(float space) => Shader.SetGlobalFloat(SkySpaceId, Mathf.Clamp01(space));
+
         private static Quaternion sceneSun;
         private static bool hasSceneSun;
         private static Vector3 lastView, smoothedSun;
@@ -97,6 +105,7 @@ namespace PlanetHarvest.Planets
             Shader.SetGlobalVector(PlanetCenterId, Vector4.zero);
             lastView = new Vector3(float.MaxValue, 0, 0);
             fogThinning = 1;
+            SetSpace(0);
             // The player's look on top of the scene defaults (sun intensity, shadow tint, haze, shader values).
             Art.ShaderLook.Push();
         }

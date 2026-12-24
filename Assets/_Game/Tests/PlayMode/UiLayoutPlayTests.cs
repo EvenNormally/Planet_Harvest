@@ -33,9 +33,9 @@ namespace PlanetHarvest.Tests
 
         private enum Screen
         {
-            Hud, Pause, Settings, Inventory, BankTools, BankUpgrades, BankGarage, Title, Ending,
+            Hud, Pause, Settings, Inventory, BankTools, BankToolStages, BankPack, BankVehicles, BankMachines, BankBeam, Title, Ending,
             InventoryOres, InventoryLiquid, InventoryTools, InventoryUpgrades, InventoryBlueprints, Shipping,
-            // Build plan: logistics cards with the detail view (beam licence upgrade), construction kit, hotbar overlay.
+            // Build plan: logistics cards with the detail view (mast with the beam line), construction kit, hotbar overlay.
             BuildPlan, BuildPlanConstruction, BuildPlanHotbar,
             // Logistics overview (#301).
             Logistics
@@ -109,7 +109,7 @@ namespace PlanetHarvest.Tests
                             if (unlocked != Unlocked[0] && !Varies(screen)) continue;
                             SetProgress(mining, unlocked);
                             mining.OpenMenu(Menu(screen));
-                            if (screen >= Screen.BankTools && screen <= Screen.BankGarage) bank.ShowTab(screen - Screen.BankTools);
+                            if (screen >= Screen.BankTools && screen <= Screen.BankBeam) bank.ShowDesk((Station.StationDesk)(screen - Screen.BankTools));
                             if (Menu(screen) == FieldMenu.Inventory)
                             {
                                 inventory.ShowTab(screen switch
@@ -128,10 +128,10 @@ namespace PlanetHarvest.Tests
                                 Assert.IsTrue(builds.Open, "build plan open");
                                 builds.ShowCategory(screen == Screen.BuildPlanConstruction ? (int)Buildings.BuildingCategory.Construction
                                     : (int)Buildings.BuildingCategory.Logistics);
-                                if (screen == Screen.BuildPlan) Assert.IsTrue(BuildCardOf(root, builds, BuildPanel.LicenceId), "licence card");
+                                if (screen == Screen.BuildPlan) Assert.IsTrue(BuildCardOf(root, builds, "mast"), "mast card");
                                 if (screen == Screen.BuildPlanHotbar)
                                 {
-                                    // The overlay belongs to a placeable card (the licence card remembered above is not one).
+                                    // The overlay belongs to a placeable card (the card remembered above is another one).
                                     Assert.IsTrue(BuildCardOf(root, builds, "hopper"), "hopper card");
                                     Assert.IsTrue(builds.OpenHotbarOverlay(), "hotbar overlay");
                                 }
@@ -193,7 +193,8 @@ namespace PlanetHarvest.Tests
             Screen.Inventory or Screen.InventoryOres or Screen.InventoryLiquid or Screen.InventoryTools or Screen.InventoryUpgrades
                 or Screen.InventoryBlueprints => FieldMenu.Inventory,
             Screen.Shipping => FieldMenu.Shipping,
-            Screen.BankTools or Screen.BankUpgrades or Screen.BankGarage => FieldMenu.Workshop,
+            Screen.BankTools or Screen.BankToolStages or Screen.BankPack or Screen.BankVehicles or Screen.BankMachines
+                or Screen.BankBeam => FieldMenu.Workshop,
             Screen.Title => FieldMenu.Title,
             Screen.Ending => FieldMenu.Ending,
             Screen.BuildPlan or Screen.BuildPlanConstruction or Screen.BuildPlanHotbar => FieldMenu.Build,

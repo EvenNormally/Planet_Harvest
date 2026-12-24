@@ -57,6 +57,31 @@ namespace PlanetHarvest.UI
         public EndingScreen Ending { get; private set; }
         /// <summary>Full-screen canvas root (tests and screenshots).</summary>
         public RectTransform CanvasRoot { get; private set; }
+
+        private Station.StationSpot cardSpot;
+        private int cardState = -2, cardLevel = -2, cardLanguage = -1;
+        private string cardTitle, cardInfo;
+
+        /// <summary>
+        /// Name and state of the desk or tool mount looked at aboard the station (the tool, its price or the stage that
+        /// opens it). Written anew only when the spot, its state or the language changed.
+        /// </summary>
+        private void DeskCard()
+        {
+            var spot = mining.Spot;
+            int state = -1, level = -1;
+            bool mount = spot && spot.Desk == Station.StationDesk.Tools;
+            if (mount) state = (int)Station.ToolRoom.State(spot.Place, mining.Equipment.Tools, mining.Elevator.Freight, out _, out level);
+            if (spot == cardSpot && state == cardState && level == cardLevel && cardLanguage == Localization.Revision && cardTitle != null) return;
+            cardSpot = spot;
+            cardState = state;
+            cardLevel = level;
+            cardLanguage = Localization.Revision;
+            cardTitle = mount ? Station.ToolRoom.NameOf(spot.Place) : Localization.Text(spot ? Station.StationDesks.NameKey(spot.Desk) : "guide.spot.bank");
+            cardInfo = mount ? Station.ToolRoom.Note(spot.Place, mining.Equipment.Tools, mining.Elevator.Freight)
+                : Localization.Text(spot ? "guide.spot.deskInfo" : "guide.spot.bankInfo");
+        }
+
         /// <summary>Root of the HUD blocks (coverage test).</summary>
         public RectTransform HudRoot { get; private set; }
         private RectTransform gameplay;
@@ -94,6 +119,10 @@ namespace PlanetHarvest.UI
         private float seenMessage = -10;
         // Quota watch (FinaleCommentary): last seen mined share and the world it belongs to (-1 = not seeded yet).
         private double seenMined = -1;
+        /// <summary>Further celebrations of the contract strip after a large shot.</summary>
+        private const float EncoreSeconds = .5f;
+        private int encores;
+        private float nextEncore;
         private int seenWorld = -1;
 
         /// <summary>Toast area below the compass (tests read what is shown or queued).</summary>
@@ -145,6 +174,9 @@ namespace PlanetHarvest.UI
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
                     toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
                     contractStrip.Celebrate();
+                    // The larger the shot, the longer the strip celebrates.
+                    encores = PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade - 1;
+                    nextEncore = Time.unscaledTime + EncoreSeconds;
                     // A finished act lifts the logistics tier: more chains per port (ENTSCHEIDUNGEN.md #124, #364).
                     if (Progression.LogisticsTiers.Tier(freight.CompletedContracts) > Progression.LogisticsTiers.Tier(seenContracts))
                         toaster.Show(Localization.Format("hud.logisticsTier", Progression.LogisticsTiers.Tier(freight.CompletedContracts) + 1,
@@ -159,9 +191,16 @@ namespace PlanetHarvest.UI
                 if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
                 {
                     var arrival = freight.LastArrival;
-                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.volume / HarvestInventory.CubicMetre), false);
+                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.volume / HarvestInventory.CubicMetre),
+                        PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade >= PlanetHarvest.Logistics.ShotProfile.CameraCut);
                 }
                 seenArrivals = freight.Arrivals;
+            }
+            if (encores > 0 && Time.unscaledTime >= nextEncore)
+            {
+                encores--;
+                nextEncore = Time.unscaledTime + EncoreSeconds;
+                contractStrip.Celebrate();
             }
             if (unloadRing)
             {
@@ -430,7 +469,8 @@ namespace PlanetHarvest.UI
             if (displayedMenu != FieldMenu.Closed) return;
 
             RefreshChips(planet, cargo);
-            contractStrip.Refresh(cargo);
+            int seaBody = mining.Planet && mining.Planet.Earth != null ? mining.Planet.Earth.SeaIndex : -1;
+            contractStrip.Refresh(cargo, seaBody >= 0 && mining.Water != null ? mining.Water.Fill(seaBody) : -1);
             string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, (planet.AtElevator + planet.InFlight) / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
                 UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.TargetedLines > 0, mining.FirstBuildingWaits,
@@ -782,7 +822,7 @@ namespace PlanetHarvest.UI
                 hash = hash * 31 + SiteSignature();
                 hash = hash * 31 + (int)(pack.Amount / unit);
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
-                    hash = hash * 31 + Station.SpaceStationHub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
+                    hash = hash * 31 + mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
                 return hash;
             }
         }
@@ -906,7 +946,7 @@ namespace PlanetHarvest.UI
                 if (pack.AmountOf(mining.Bin.Material) <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.nothingToLoad"; }
                 else if (cargo.NeededForContract(mining.Bin.Material) <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.binFull"; }
             }
-            else if (!onPlanet && mining.Hub && Station.SpaceStationHub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) != 0)
+            else if (!onPlanet && mining.Hub && mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) != 0)
                 context.Spot = GuideSpot.Arcade;
             return context;
         }
@@ -1030,8 +1070,8 @@ namespace PlanetHarvest.UI
                         Localization.Text(context.Spot == GuideSpot.LiftToRim ? "guide.liftRim" : "guide.liftDeck"), true);
                     return;
                 case GuideSpot.Bank:
-                    aim.Show(Localization.Text("guide.spot.bank"), null, Localization.Text("guide.spot.bankInfo"), UiKit.Muted, false, -1, key,
-                        Localization.Text("guide.open"), true);
+                    DeskCard();
+                    aim.Show(cardTitle, null, cardInfo, UiKit.Muted, false, -1, key, Localization.Text("guide.open"), true);
                     return;
                 case GuideSpot.Intake:
                     aim.Show(Localization.Text("guide.spot.intake"), null,

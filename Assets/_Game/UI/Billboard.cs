@@ -63,6 +63,25 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>
+        /// New sign fixed to a wall instead of turning to the camera: read from the side <paramref name="facing"/> looks to
+        /// (in the space of <paramref name="parent"/>). For rooms, where signs hang side by side and must not turn into
+        /// each other. <paramref name="width"/> is where the text wraps.
+        /// </summary>
+        public static TextMeshPro CreateFixed(Transform parent, string name, Vector3 local, Quaternion facing, float width, float fontSize)
+        {
+            var label = new GameObject(name).AddComponent<TextMeshPro>();
+            label.transform.SetParent(parent, false);
+            // A text is read against its own +z.
+            label.transform.SetLocalPositionAndRotation(local, facing * Quaternion.Euler(0, 180, 0));
+            label.fontSize = fontSize;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.rectTransform.sizeDelta = new Vector2(width, fontSize * .3f);
+            Dress(label, .02f);
+            return label;
+        }
+
+        /// <summary>
         /// Gives a label the common look; safe to call again (copies of a dressed label keep their plate).
         /// <paramref name="depth"/> is how far the plate stands behind the text.
         /// </summary>

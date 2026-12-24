@@ -104,7 +104,9 @@ namespace PlanetHarvest.Editor
             // Hover node Mk IV (Tools/Blender/logistics/models_hover_node.py)
             "HoverNode", "HoverHopper",
             // Robot box (Tools/Blender/gebaeude/s05_roboterkiste.py)
-            "RobotBox"
+            "RobotBox",
+            // Orbital station (Tools/Blender/station/build_station.py)
+            "OrbitalStation"
         };
         private static readonly string[] MoreContainers = { "Container_GoldVault", "Container_HeavyDuty", "Container_StasisRing", "Container_CoreField" };
         private static readonly string[] Props =

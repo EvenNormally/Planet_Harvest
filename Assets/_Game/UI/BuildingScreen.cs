@@ -556,7 +556,7 @@ namespace PlanetHarvest.UI
             var freight = mining.Elevator.Freight;
             if (building != null)
             {
-                problem = BuildRules.UpgradeProblem(building, freight.CompletedContracts, freight.Credits, out argument);
+                problem = BuildRules.UpgradeProblem(building, mining.Licenses, freight.CompletedContracts, freight.Credits, out argument);
                 price = building.Entry.Price(at + 1);
             }
             else

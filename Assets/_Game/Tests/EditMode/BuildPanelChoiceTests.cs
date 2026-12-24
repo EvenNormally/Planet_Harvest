@@ -101,10 +101,10 @@ namespace PlanetHarvest.Tests
                                  "panel.footerPad", "panel.close", "panel.place", "panel.pin", "panel.unpin", "panel.back",
                                  "panel.pinTitle", "panel.pinned", "panel.unpinned", "panel.slotFree", "panel.pinKeys",
                                  "panel.rowCost", "panel.rowUnlock", "panel.rowSize", "panel.rowLimit", "panel.upgradeTitle",
-                                 "panel.upgradeButton", "panel.unlimited", "panel.licence", "panel.maxShort", "panel.count",
+                                 "panel.upgradeButton", "panel.unlimited", "panel.count",
                                  "panel.countOpen", "panel.ready", "panel.size", "panel.sizeGrid", "panel.costLevels", "panel.noCost",
                                  "panel.beamLevel", "panel.beamMax", "panel.upgradeLevel", "panel.upgradeMax", "demolish.title",
-                                 "fact.planetWide", "module.limit", "building.beam", "building.beam.purpose"
+                                 "fact.planetWide", "module.limit", "license.needed"
                              })
                         Assert.AreNotEqual(key, Localization.Text(key), key);
                     for (int c = 0; c < BuildPanel.Categories; c++)
@@ -132,24 +132,23 @@ namespace PlanetHarvest.Tests
             }
             foreach (var module in Construction.ConstructionCatalog.Entries)
                 Assert.AreEqual((int)BuildingCategory.Construction, BuildPanel.CategoryOf(module.Id), module.Id);
-            Assert.AreEqual((int)BuildingCategory.Logistics, BuildPanel.CategoryOf(BuildPanel.LicenceId), "the beam licence is a logistics card");
+            Assert.AreEqual(-1, BuildPanel.CategoryOf(BuildCardFacts.BeamLine), "the beam licence is sold aboard the station, not in the build plan");
             Assert.AreEqual(-1, BuildPanel.CategoryOf("noSuchEntry"));
             Assert.IsNull(BuildPanel.CategoryId(6));
         }
 
         [Test]
-        public void EveryUpgradeLineIsShownOnACardAndHopperAndMastShowTheLicence()
+        public void EveryUpgradeLineIsShownOnACardAndHopperAndMastShowTheBeam()
         {
             // The old upgrade row is gone: each line must be reachable from the detail view of at least one card.
             foreach (var line in BuildingCatalog.UpgradeLines)
             {
-                bool reached = line == BuildPanel.LicenceId && BuildPanel.UpgradeLineOf(BuildPanel.LicenceId) == line;
+                bool reached = false;
                 foreach (var entry in BuildingCatalog.Entries) reached |= BuildPanel.UpgradeLineOf(entry.Id) == line;
                 Assert.IsTrue(reached, line);
             }
             Assert.AreEqual("beam", BuildPanel.UpgradeLineOf("hopper"));
             Assert.AreEqual("beam", BuildPanel.UpgradeLineOf("mast"));
-            Assert.AreEqual("beam", BuildPanel.UpgradeLineOf(BuildPanel.LicenceId));
             Assert.AreEqual("buffer", BuildPanel.UpgradeLineOf("buffer"));
             Assert.IsNull(BuildPanel.UpgradeLineOf("workshop"), "single-level buildings have no upgrade");
             foreach (var module in Construction.ConstructionCatalog.Entries) Assert.IsNull(BuildPanel.UpgradeLineOf(module.Id), module.Id);

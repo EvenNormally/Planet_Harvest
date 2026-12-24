@@ -250,6 +250,14 @@ half4 FieldFrag(FieldOutput i) : SV_Target
             m.smoothness = lerp(0.16h, 0.45h, edge);
         }
     }
+#if defined(_PH_ROOM)
+    // A room with its own lamps (the station inside): every surface gets the same white light, shaped only by the baked
+    // and the screen-space occlusion and a little by how it faces the viewer. No sun side, no shadow tint, no dot
+    // raster: white paint stays white wherever the station turns on its orbit.
+    half3 roomView = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
+    half2 roomShade = PlanetOcclusion(i.pos);
+    half3 lit = m.albedo * lerp(0.58h, 1.0h, m.occlusion * roomShade.x) * (0.84h + 0.14h * saturate(dot(normalWS, roomView)));
+#else
     // Equipment moves (tools in hand, vehicles, robots): the dot raster sits in its object space.
     half3 lit = PlanetToonLightAnchored(m, i.positionWS, normalWS, i.pos, PlanetDotAnchorObject(i.positionOS, i.normalOS, i.objectSize));
     if (cls == 8)
@@ -260,6 +268,7 @@ half4 FieldFrag(FieldOutput i) : SV_Target
         lit += m.albedo * sun.color * 0.3h * saturate(dot(-viewDir, sun.direction));
     }
     lit = PlanetRim(lit, normalWS, i.positionWS, rim);
+#endif
     lit += i.color.rgb * _Glow;
     return half4(MixFog(lit, i.fog), 1);
 }

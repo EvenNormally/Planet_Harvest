@@ -229,8 +229,8 @@ namespace PlanetHarvest.Mining
             }
         }
         /// <summary>
-        /// Hook for the workshop buildings of the next wave: true for a world point at a workshop's operating side. Null
-        /// (today) = no workshop on the planet; <see cref="StandsAtWorkshop"/> then decides like the station bank.
+        /// Hook of the workshop buildings: true for a world point at a workshop's operating side. Null = no workshop on
+        /// the planet (<see cref="StandsAtWorkshop"/>).
         /// </summary>
         public System.Func<Vector3, bool> WorkshopAt { get; set; }
         private SalvageCapsuleView capsuleView;
@@ -254,6 +254,8 @@ namespace PlanetHarvest.Mining
             MessageTime = Time.unscaledTime;
         }
         public bool AtWorkshop { get; private set; }
+        /// <summary>The desk or tool mount of the station under the crosshair while <see cref="AtWorkshop"/>, else null.</summary>
+        public Station.StationSpot Spot { get; private set; }
         public FieldMenu Menu { get; private set; }
         /// <summary>Stage container under the crosshair (E loads its material), or null.</summary>
         public StageCapsule Bin { get; private set; }
@@ -761,6 +763,13 @@ namespace PlanetHarvest.Mining
             Hub = new GameObject("Raumstation").AddComponent<Station.SpaceStationHub>();
             Hub.transform.SetParent(planet.transform.parent, false);
             Hub.Initialize(planet, Elevator.transform.up, Elevator.Models, Elevator.Freight);
+            Hub.BindCrew(Equipment);
+            // From the ground the station is seen from horizon to horizon, not only while it passes overhead (#500).
+            if (view)
+            {
+                groundFarClip = Mathf.Max(view.farClipPlane, Station.SpaceStationHub.GroundFarClip);
+                view.farClipPlane = groundFarClip;
+            }
             Vehicles = new GameObject("Fahrzeuge").AddComponent<global::PlanetHarvest.Vehicles.VehicleBay>();
             Vehicles.transform.SetParent(planet.transform.parent, false);
             Vehicles.Initialize(planet, ParkingAnchor, Elevator.Models, Placement);
@@ -808,9 +817,11 @@ namespace PlanetHarvest.Mining
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
             landscape.Populate(planet, view, Elevator.Models, Placement);
+            Elevator.WaterLines = landscape.Water;
             PrepareSites();
             Placement.Water = landscape.InLake;
             Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
+            PrepareLicenses();
             player.Water = landscape.TryWaterDepth;
             // Construction modules (plan §6) before the buildings: their decks are ground for buildings, hoppers and masts
             // (Placement.BuildGround) and their volumes block buildings.
@@ -850,6 +861,7 @@ namespace PlanetHarvest.Mining
             groundBreak.Initialize(this);
             Finale = gameObject.AddComponent<UI.FinaleCutscene>();
             Finale.Initialize(this);
+            gameObject.AddComponent<UI.ShotShow>().Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
             Crew.Initialize(this);
             feedback = gameObject.AddComponent<Audio.ExpeditionAudio>();
@@ -857,20 +869,28 @@ namespace PlanetHarvest.Mining
             gameObject.AddComponent<Core.DeveloperMode>().Initialize(this);
         }
 
-        /// <summary>Reach (m from the muzzle), peak (m) and length (s) of the camera shake when the cannon fires.</summary>
-        public const float ShotShakeReach = 340, ShotShakePeak = .5f, ShotShakeSeconds = 3.2f;
         /// <summary>Trembling around the deck while the charge builds up: reach (m from the platform) and peak (m) at full strength.</summary>
         public const float ChargeShakeReach = 80, ChargeShakePeak = .08f;
 
+        /// <summary>With "reduce motion" no shake of the cannon is stronger than this (m).</summary>
+        public const float GentleShake = .1f;
+
+        /// <summary>The shake follows the size of the shot (<see cref="ShotProfile"/>); the finale moves its own camera.</summary>
         private void ShakeFromShot()
         {
-            if (View && Elevator) ViewShake.Start(View, Elevator.MuzzlePoint, ShotShakeReach, ShotShakePeak, ShotShakeSeconds);
+            if (!View || !Elevator || (Finale && Finale.Playing)) return;
+            var shot = Elevator.Shot;
+            float peak = UI.UiMotion.Reduced ? Mathf.Min(GentleShake, shot.ShakePeak) : shot.ShakePeak;
+            ViewShake.Start(View, Elevator.MuzzlePoint, shot.ShakeReach, peak, shot.ShakeSeconds);
         }
 
         private void ShakeFromCharge(float strength)
         {
-            if (View && Elevator)
-                ViewShake.Start(View, Elevator.transform.position, ChargeShakeReach, ChargeShakePeak * strength, EarthElevator.RumbleInterval * 2.5f);
+            if (!View || !Elevator || (Finale && Finale.Playing)) return;
+            // A large charge is felt further away and twice as hard.
+            float power = Elevator.Shot.Power, peak = ChargeShakePeak * strength * (.75f + 1.25f * power);
+            ViewShake.Start(View, Elevator.transform.position, ChargeShakeReach * (1 + 1.5f * power),
+                UI.UiMotion.Reduced ? peak * .3f : peak, EarthElevator.RumbleInterval * 2.5f);
         }
 
         private void OnDestroy()
@@ -931,6 +951,8 @@ namespace PlanetHarvest.Mining
         {
             if (!IsSubMenu(menu)) menuReturn = FieldMenu.Closed;
             Menu = menu;
+            Desk = null;
+            DeskOffer = -1;
             Time.timeScale = FreezesTime(menu) ? 0 : 1;
             player.SetMenuOpen(menu != FieldMenu.Closed);
             // The shader panel keeps the hand and tool in view: the look is judged on them too. Input stays with the menu.
@@ -943,12 +965,14 @@ namespace PlanetHarvest.Mining
             return EquipTool(tool);
         }
 
-        /// <summary>Equips a tool: owned tools anywhere (hotbar, inventory), new tools only at the bank.</summary>
+        /// <summary>Equips a tool: owned tools anywhere (hotbar, inventory), new tools only at the tool wall of the station.</summary>
         public bool EquipTool(MiningTool tool)
         {
-            if (!Equipment.Tools.Owns(tool) && Menu != FieldMenu.Workshop) return false;
+            bool owned = Equipment.Tools.Owns(tool);
+            if (!owned && !BuysAt(Station.StationDesk.Tools)) return false;
             if (Crew.IsGuest) { Crew.Request("equip", (int)tool); return true; }
-            if (!Equipment.Tools.Select(tool, Elevator.Freight, Menu == FieldMenu.Workshop)) return false;
+            if (!Equipment.Tools.Select(tool, Elevator.Freight, !owned)) return false;
+            if (!owned) Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
             Equipment.Compose(ScannerUnlocked);
             Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(tool)), Inventory);
             return true;
@@ -973,7 +997,7 @@ namespace PlanetHarvest.Mining
         /// <summary>
         /// Solid cells that can never be mined right now: the elevator keep-out (it sinks with the platform, whose sweep
         /// removes and books the cells it passes) and the teleporter foundation. Recounted at most once a second and only
-        /// after the terrain changed, so 99.5 % stays reachable without scanning the planet.
+        /// after the terrain changed, so the finale's 99 % stays reachable without scanning the planet.
         /// </summary>
         public int ProtectedSolidCells
         {
@@ -1442,6 +1466,9 @@ namespace PlanetHarvest.Mining
             Notify(UI.Localization.Text(target == Station.CrewLocation.Station ? "msg.welcomeStation" : "msg.backOnPlanet"));
         }
 
+        /// <summary>Far plane of the camera on the ground, noted before the first visit aboard.</summary>
+        private float groundFarClip;
+
         /// <summary>Places the player in a location at a world pose and switches gravity and haze.</summary>
         public void Place(Station.CrewLocation target, Vector3 world, Quaternion rotation)
         {
@@ -1450,8 +1477,15 @@ namespace PlanetHarvest.Mining
             // Streamed worlds: ground, meshes and colliders exist before the player lands there (teleport, load).
             if (!aboard && planet) planet.EnsureLoadedAround(world, 40);
             player.Teleport(world, rotation, aboard ? Hub.Gravity : null);
-            // Space has no haze: the planet stays crisp in the panorama windows.
+            // 900 m up the far limb of the planet lies beyond the far plane of the ground camera (#497).
+            if (view)
+            {
+                if (groundFarClip <= 0) groundFarClip = view.farClipPlane;
+                view.farClipPlane = aboard ? Mathf.Max(groundFarClip, Station.SpaceStationHub.FarClip) : groundFarClip;
+            }
+            // Space has no haze: the planet stays crisp in the windows, and the sky around it is black with stars.
             PlanetAtmosphere.SetHazeThinning(aboard ? .2f : 1);
+            PlanetAtmosphere.SetSpace(aboard ? 1 : 0);
         }
 
         /// <summary>Restores a saved pose in save convention (station-local aboard the station).</summary>
@@ -1507,7 +1541,7 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// Host and solo: starts the finale once when 99.5 % of the minable planet is gone (ENTSCHEIDUNGEN.md #104) and the
+        /// Host and solo: starts the finale once when 99 % of the minable planet is gone (ENTSCHEIDUNGEN.md #104) and the
         /// elevator rests on the heart (#200).
         /// A guest never decides; it plays the cutscene when the host's "finale" packet arrives.
         /// </summary>
@@ -1702,22 +1736,6 @@ namespace PlanetHarvest.Mining
         {
             Notify(message);
             return message;
-        }
-
-        /// <summary>Buys a vehicle at the station bank (host decides for guests). Stages are bought with <see cref="UpgradeVehicle"/>.</summary>
-        public bool ChooseVehicle(global::PlanetHarvest.Vehicles.VehicleKind kind)
-        {
-            if (Menu != FieldMenu.Workshop) return false;
-            if (Crew.IsGuest) { Crew.Request("vehicle_buy", (int)kind); return true; }
-            bool bought = Vehicles.TryBuy(kind, Elevator.Freight, true);
-            if (bought)
-            {
-                Hub.Bank.Celebrate();
-                // A blocked parking site keeps the paid order waiting (delivered once free).
-                Notify(UI.Localization.Format(Vehicles.Owned(kind) ? "msg.vehicleParked" : "msg.vehicleWaiting",
-                    global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name));
-            }
-            return bought;
         }
 
         // ------------------------------------------------------------------ build sites and workshop grant (save v18)
@@ -2324,21 +2342,7 @@ namespace PlanetHarvest.Mining
         }
 
         // ------------------------------------------------------------------ beam tiers (Plan 6.1), host and local entry points
-
-        /// <summary>Buys the next beam licence (host and solo); the result goes to crew member <paramref name="owner"/>.</summary>
-        public bool BuyBeamLicense(int owner)
-        {
-            if (!Beams.TryBuyLicense(Elevator.Freight, out string reason)) { SayTo(owner, reason); return false; }
-            NoticeTo(owner, "beam.licenseBought", BeamTiers.Numeral(Beams.License));
-            return true;
-        }
-
-        /// <summary>Local player: next beam licence (a guest asks the host with the licence it saw).</summary>
-        public bool BuyBeamLicense()
-        {
-            if (Crew.IsGuest) { Crew.RequestBeamLicense(Beams.License); return true; }
-            return BuyBeamLicense(RiderId);
-        }
+        // The licence of a tier is bought aboard the station (ChooseLicense, EarthMiningStation).
 
         /// <summary>Raises a node to <paramref name="tier"/> (-1 = next tier; host and solo).</summary>
         public bool UpgradeBeamNode(BeamLine line, int node, int tier, int owner)
@@ -2547,36 +2551,25 @@ namespace PlanetHarvest.Mining
         // ------------------------------------------------------------------ vehicle orders (Plan 4.1)
 
         /// <summary>
-        /// Hook "stands at a workshop" for orders and cancellations: the workshop buildings of the next wave answer
-        /// through <see cref="WorkshopAt"/> (world point on the planet). Until then it decides like the station bank
-        /// (station-local <paramref name="position"/> at the bank). Position in save convention (<see cref="CrewPosition"/>).
+        /// "Stands at a workshop" for orders and cancellations: only a workshop building on the planet counts
+        /// (<see cref="WorkshopAt"/>); aboard the station no vehicle is sold. Position in save convention
+        /// (<see cref="CrewPosition"/>).
         /// </summary>
-        public bool StandsAtWorkshop(Station.CrewLocation location, Vector3 position)
-        {
-            if (location == Station.CrewLocation.Station) return Station.SpaceStationHub.NearBank(position);
-            return WorkshopAt != null && WorkshopAt(position);
-        }
+        public bool StandsAtWorkshop(Station.CrewLocation location, Vector3 position) =>
+            location == Station.CrewLocation.Planet && WorkshopAt != null && WorkshopAt(position);
 
         /// <summary>
-        /// Orders a vehicle (host and solo; also the guest's "workshop_order"): at the station bank like a purchase there
-        /// (parked at once or waiting for a free site), at a workshop as a build order with its build time.
+        /// Orders a vehicle at a workshop as a build order with its build time (host and solo; also the guest's
+        /// "workshop_order").
         /// </summary>
         public bool OrderVehicle(VehicleKind kind, Station.CrewLocation location, Vector3 position, int owner)
         {
             if ((uint)kind >= (uint)VehicleBay.Count) return false;
             var wallet = Elevator.Freight;
             string name = VehicleBay.Spec(kind).Name;
-            bool atBank = location == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(position);
-            var block = Vehicles.OrderCheck(kind, wallet, atBank || StandsAtWorkshop(location, position));
+            var block = Vehicles.OrderCheck(kind, wallet, StandsAtWorkshop(location, position));
             if (block != OrderBlock.Ok) { RefuseOrder(kind, block, owner); return false; }
-            if (atBank)
-            {
-                if (!Vehicles.TryBuy(kind, wallet, true)) { NoticeTo(owner, "place.blocked"); return false; }
-                Hub.Bank.Celebrate();
-                NoticeTo(owner, Vehicles.Owned(kind) ? "msg.vehicleParked" : "msg.vehicleWaiting", name);
-                return true;
-            }
-            // On the planet the order belongs to the workshop whose console the buyer stands at: built in its bay or by
+            // The order belongs to the workshop whose console the buyer stands at: built in its bay or by
             // drones in front of it (VehicleBay.TryOrderAt). The price is booked once, here.
             int shop = Buildings ? Buildings.WorkshopAt(position) : 0;
             bool ordered = shop != 0 ? Vehicles.TryOrderAt(kind, wallet, true, shop) : Vehicles.TryOrder(kind, wallet, true);
@@ -2593,7 +2586,7 @@ namespace PlanetHarvest.Mining
             return OrderVehicle(kind, Location, CrewPosition, RiderId);
         }
 
-        /// <summary>Cancels an open order at a workshop or the bank and refunds 100 % (host and solo).</summary>
+        /// <summary>Cancels an open order at a workshop and refunds 100 % (host and solo).</summary>
         public bool CancelVehicleOrder(VehicleKind kind, Station.CrewLocation location, Vector3 position, int owner)
         {
             if ((uint)kind >= (uint)VehicleBay.Count) return false;
@@ -2686,18 +2679,18 @@ namespace PlanetHarvest.Mining
             (volume / (double)HarvestInventory.CubicMetre).ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
 
         /// <summary>
-        /// Bank: the next stage of one owned vehicle type (Plan 3.4; only this type changes). The current level travels
+        /// Station: the next stage of one owned vehicle type (Plan 3.4; only this type changes). The current level travels
         /// as the expected level, so a repeated click or a stale guest request buys nothing. The host decides for guests
         /// (intent <c>vehicle_upgrade</c>) with the same call.
         /// </summary>
         public bool UpgradeVehicle(global::PlanetHarvest.Vehicles.VehicleKind kind)
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (!BuysAt(Station.StationDesk.Vehicles)) return false;
             int level = Vehicles.Level(kind);
             if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
             if (Vehicles.TryUpgrade(kind, Elevator.Freight, true, level))
             {
-                Hub.Bank.Celebrate();
+                Hub.PlayUpgrade(Station.StationDesk.Vehicles, Vehicles.Level(kind));
                 Notify(VehicleStageText(kind, Vehicles.Level(kind)));
                 return true;
             }
@@ -2832,25 +2825,25 @@ namespace PlanetHarvest.Mining
 
         public bool ChooseUpgrade(UpgradeAxis axis)
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (!BuysAt(Station.StationDesk.Pack)) return false;
             if (Crew.IsGuest) { Crew.Request("upgrade", (int)axis); return true; }
             bool bought = Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
-            if (bought) Hub.Bank.Celebrate();
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.Pack, Equipment.Upgrades.Level(axis));
             return bought;
         }
 
         /// <summary>
-        /// Bank: next stage of one owned tool (Plan 3.3; every tool, contract gate and price from the catalog). The host
+        /// Upgrade room of the station: next stage of one owned tool (every tool, stage gate and price from the catalog). The host
         /// decides for guests with the same call. Nothing else changes.
         /// </summary>
         public bool ChooseToolLevel(MiningTool tool)
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (!BuysAt(Station.StationDesk.ToolStages)) return false;
             if (Crew.IsGuest) { Crew.Request("tool_upgrade", (int)tool); return true; }
             bool bought = Equipment.Tools.Upgrade(tool, Elevator.Freight, true);
             if (bought)
             {
-                Hub.Bank.Celebrate();
+                Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Tools.Level(tool));
                 Notify(UI.Localization.Format("tool.stageBought", MiningTools.Spec(tool).Name, Equipment.Tools.Level(tool)));
             }
             return bought;
@@ -2859,30 +2852,30 @@ namespace PlanetHarvest.Mining
         /// <summary>Bank: next residue scanner stage (from contract 12; host decides for guests).</summary>
         public bool ChooseScannerLevel()
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (!BuysAt(Station.StationDesk.Tools)) return false;
             if (Crew.IsGuest) { Crew.Request("scanner_upgrade", 0); return true; }
             bool bought = Equipment.Tools.UpgradeScanner(Elevator.Freight, true);
-            if (bought) Hub.Bank.Celebrate();
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.Tools, Equipment.Tools.ScannerLevel);
             return bought;
         }
 
         /// <summary>Bank: buys a bundle of a consumable (host decides for guests).</summary>
         public bool ChooseConsumable(ConsumableKind kind)
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (!BuysAt(Station.StationDesk.Tools)) return false;
             if (Crew.IsGuest) { Crew.Request("consumable_buy", (int)kind); return true; }
             bool bought = Equipment.Consumables.TryBuy(kind, Elevator.Freight, true);
-            if (bought) Hub.Bank.Celebrate();
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
             return bought;
         }
 
         /// <summary>Bank: next Sprengladung level, a bigger dynamite crater (host decides for guests).</summary>
         public bool ChooseBlastUpgrade()
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (!BuysAt(Station.StationDesk.Tools)) return false;
             if (Crew.IsGuest) { Crew.Request("consumable_buy", -1); return true; }
             bool bought = Equipment.Consumables.TryBuyBlast(Elevator.Freight, true);
-            if (bought) Hub.Bank.Celebrate();
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.Tools, Equipment.Consumables.BlastLevel);
             return bought;
         }
 
@@ -3024,6 +3017,7 @@ namespace PlanetHarvest.Mining
             Target = MaterialId.None;
             Bin = null;
             AtWorkshop = false;
+            Spot = null;
             AtPad = false;
             AtLift = 0;
             AtHopper = false;
@@ -3233,7 +3227,7 @@ namespace PlanetHarvest.Mining
             }
             if (Location == Station.CrewLocation.Station && player.InteractPressed)
             {
-                int arcade = Station.SpaceStationHub.ArcadeAt(Hub.ToLocal(transform.position));
+                int arcade = Hub.ArcadeAt(Hub.ToLocal(transform.position));
                 if (arcade != 0 && hud != null && hud.Minigame != null)
                 {
                     hud.Minigame.Scrapball = arcade == 1;
@@ -3436,10 +3430,16 @@ namespace PlanetHarvest.Mining
                 if (player.InteractPressed) { Crew.ShowGesture(Characters.Gesture.Interact); SetMenu(FieldMenu.Shipping); }
                 return;
             }
-            if (hit.collider.TryGetComponent(out Station.UpgradeBank bank))
+            if (hit.collider.TryGetComponent(out Station.StationSpot spot))
             {
-                AtWorkshop = bank == Hub.Bank && hit.distance <= InteractReach;
-                if (AtWorkshop && player.InteractPressed) { Crew.ShowGesture(Characters.Gesture.Interact); SetMenu(FieldMenu.Workshop); }
+                // A desk of the upgrade room or a mount of the tool wall: the menu opens there, on the tool looked at.
+                AtWorkshop = Location == Station.CrewLocation.Station && hit.distance <= InteractReach;
+                Spot = AtWorkshop ? spot : null;
+                if (AtWorkshop && player.InteractPressed)
+                {
+                    Crew.ShowGesture(Characters.Gesture.Interact);
+                    OpenDesk(spot.Desk, spot.Desk == Station.StationDesk.Tools ? Station.ToolRoom.OfferOf(spot.Place) : -1);
+                }
                 return;
             }
             // Model colliders (hall walls, console) are children of the building root that carries the marker.
@@ -3619,26 +3619,6 @@ namespace PlanetHarvest.Mining
             // A chain takes its medium from its first source or target, never from the card.
             Beams.BuildWater = false;
             return true;
-        }
-
-        /// <summary>
-        /// Upgrades a vehicle at a workshop building (workshop screen): the same stage rules as the station bank, checked
-        /// where the player stands. A guest sends "vehicle_upgrade" with the level it saw (the host decides).
-        /// </summary>
-        public bool UpgradeVehicleAtWorkshop(VehicleKind kind)
-        {
-            if ((uint)kind >= (uint)VehicleBay.Count) return false;
-            int level = Vehicles.Level(kind);
-            if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
-            bool atShop = StandsAtWorkshop(Location, CrewPosition);
-            if (Vehicles.TryUpgrade(kind, Elevator.Freight, atShop, level))
-            {
-                Notify(VehicleStageText(kind, Vehicles.Level(kind)));
-                return true;
-            }
-            string refused = atShop ? VehicleUpgradeRefusal(Vehicles, kind, Elevator.Freight) : UI.Localization.Text("workshop.notHere");
-            if (refused != null) Notify(refused);
-            return false;
         }
 
         /// <summary>
