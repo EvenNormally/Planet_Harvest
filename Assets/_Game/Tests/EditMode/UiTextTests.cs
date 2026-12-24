@@ -139,16 +139,16 @@ namespace PlanetHarvest.Tests
             // Every purchase needs its own desk in reach: at the vehicle and machine desks no number key buys anything.
             int Bit(Station.StationDesk desk) => 1 << (int)desk;
             InputHints.Use(InputScheme.KeyboardMouse);
-            string back = Localization.Format("bank.keyBack", "[" + InputHints.Raw(GuideKey.Pause) + "]"), tools = Localization.Text("bank.keyTools"),
+            string back = Localization.Format("bank.keyBack", "[" + InputHints.Raw(GuideKey.Pause) + "]"),
                 stage = Localization.Text("bank.keyStage"), pack = Localization.Text("bank.keyPack");
             Assert.AreEqual(back, BankMenu.Footer(Bit(Station.StationDesk.Vehicles) | Bit(Station.StationDesk.Machines) | Bit(Station.StationDesk.Beam)));
-            string atTools = BankMenu.Footer(Bit(Station.StationDesk.Tools));
-            StringAssert.StartsWith(tools, atTools);
-            StringAssert.EndsWith(back, atTools);
-            StringAssert.DoesNotContain(stage, atTools);
-            StringAssert.DoesNotContain(pack, atTools);
+            // The tool wall has no window and so no keys in it (#524): its tools are bought at their mounts.
+            Assert.AreEqual(back, BankMenu.Footer(Bit(Station.StationDesk.Tools)));
+            string atStages = BankMenu.Footer(Bit(Station.StationDesk.ToolStages));
+            StringAssert.StartsWith(stage, atStages);
+            StringAssert.EndsWith(back, atStages);
+            StringAssert.DoesNotContain(pack, atStages);
             string between = BankMenu.Footer(Bit(Station.StationDesk.ToolStages) | Bit(Station.StationDesk.Pack) | Bit(Station.StationDesk.Vehicles));
-            StringAssert.DoesNotContain(tools, between);
             StringAssert.Contains(stage, between);
             StringAssert.Contains(pack, between);
             StringAssert.EndsWith(back, between);
@@ -157,8 +157,8 @@ namespace PlanetHarvest.Tests
             InputHints.Use(InputScheme.Gamepad);
             try
             {
-                string pad = BankMenu.Footer(Bit(Station.StationDesk.Tools) | Bit(Station.StationDesk.Pack));
-                StringAssert.DoesNotContain(tools, pad);
+                string pad = BankMenu.Footer(Bit(Station.StationDesk.ToolStages) | Bit(Station.StationDesk.Pack));
+                StringAssert.DoesNotContain(stage, pad);
                 StringAssert.DoesNotContain(pack, pad);
                 StringAssert.DoesNotContain(back, pad);
                 StringAssert.Contains(Localization.Text("bank.buy"), pad);

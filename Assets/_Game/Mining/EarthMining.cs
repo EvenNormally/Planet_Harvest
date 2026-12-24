@@ -954,17 +954,10 @@ namespace PlanetHarvest.Mining
             if (!IsSubMenu(menu)) menuReturn = FieldMenu.Closed;
             Menu = menu;
             Desk = null;
-            DeskOffer = -1;
             Time.timeScale = FreezesTime(menu) ? 0 : 1;
             player.SetMenuOpen(menu != FieldMenu.Closed);
             // The shader panel keeps the hand and tool in view: the look is judged on them too. Input stays with the menu.
             Equipment.gameObject.SetActive(menu == FieldMenu.Closed || menu == FieldMenu.Shader);
-        }
-
-        public bool ChooseTool(MiningTool tool)
-        {
-            if (Menu == FieldMenu.Closed) return false;
-            return EquipTool(tool);
         }
 
         /// <summary>Equips a tool: owned tools anywhere (hotbar, inventory), new tools only at the tool wall of the station.</summary>
@@ -2868,33 +2861,50 @@ namespace PlanetHarvest.Mining
             return bought;
         }
 
-        /// <summary>Bank: next residue scanner stage (from contract 12; host decides for guests).</summary>
+        /// <summary>
+        /// Tool wall: next residue scanner stage (host decides for guests). A guest names the stage it owns, so a second
+        /// press before the answer buys nothing more.
+        /// </summary>
         public bool ChooseScannerLevel()
         {
             if (!BuysAt(Station.StationDesk.Tools)) return false;
-            if (Crew.IsGuest) { Crew.Request("scanner_upgrade", 0); return true; }
+            if (Crew.IsGuest) { Crew.Request("scanner_upgrade", Equipment.Tools.ScannerLevel); return true; }
             bool bought = Equipment.Tools.UpgradeScanner(Elevator.Freight, true);
-            if (bought) Hub.PlayUpgrade(Station.StationDesk.Tools, Equipment.Tools.ScannerLevel);
+            if (bought)
+            {
+                int level = Equipment.Tools.ScannerLevel;
+                Hub.PlayUpgrade(Station.StationDesk.Tools, level);
+                Notify(level > 1 ? UI.Localization.Format("tool.stageBought", UI.Localization.Text("bank.scanner"), level)
+                    : UI.Localization.Format("station.bought", UI.Localization.Text("bank.scanner")));
+            }
             return bought;
         }
 
-        /// <summary>Bank: buys a bundle of a consumable (host decides for guests).</summary>
+        /// <summary>Tool wall: buys a bundle of a consumable (host decides for guests).</summary>
         public bool ChooseConsumable(ConsumableKind kind)
         {
             if (!BuysAt(Station.StationDesk.Tools)) return false;
             if (Crew.IsGuest) { Crew.Request("consumable_buy", (int)kind); return true; }
+            int before = Equipment.Consumables.Count(kind);
             bool bought = Equipment.Consumables.TryBuy(kind, Elevator.Freight, true);
-            if (bought) Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
+            if (bought)
+            {
+                Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
+                Notify(UI.Localization.Format("station.boughtBundle", Equipment.Consumables.Count(kind) - before, UI.Localization.Text("bank.dynamite")));
+            }
             return bought;
         }
 
-        /// <summary>Bank: next Sprengladung level, a bigger dynamite crater (host decides for guests).</summary>
+        /// <summary>
+        /// Upgrade room, desk of the tool stages: next Sprengladung level, a bigger dynamite crater (host decides for
+        /// guests). It is a stage, so it is sold where the stages are (#524).
+        /// </summary>
         public bool ChooseBlastUpgrade()
         {
-            if (!BuysAt(Station.StationDesk.Tools)) return false;
+            if (!BuysAt(Station.StationDesk.ToolStages)) return false;
             if (Crew.IsGuest) { Crew.Request("consumable_buy", -1); return true; }
             bool bought = Equipment.Consumables.TryBuyBlast(Elevator.Freight, true);
-            if (bought) Hub.PlayUpgrade(Station.StationDesk.Tools, Equipment.Consumables.BlastLevel);
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Consumables.BlastLevel);
             return bought;
         }
 
@@ -3170,17 +3180,10 @@ namespace PlanetHarvest.Mining
                 }
                 else if (keys != null && Menu == FieldMenu.Workshop)
                 {
-                    // Plan 3.3: 1–3 and 7–9 buy or equip tools, 4 the next stage of the tool in hand, 5 dynamite,
-                    // 6 the next backpack size.
-                    if (keys.digit1Key.wasPressedThisFrame) ChooseTool(MiningTool.Pick);
-                    if (keys.digit2Key.wasPressedThisFrame) ChooseTool(MiningTool.ProspectingPick);
-                    if (keys.digit3Key.wasPressedThisFrame) ChooseTool(MiningTool.Drill);
+                    // Plan 3.3: 4 buys the next stage of the tool in hand, 6 the next backpack size. Tools, scanner and
+                    // dynamite are bought at their mounts on the tool wall, without this menu (#524).
                     if (keys.digit4Key.wasPressedThisFrame) ChooseToolLevel(Equipment.Tools.Active);
-                    if (keys.digit5Key.wasPressedThisFrame) ChooseConsumable(ConsumableKind.Dynamite);
                     if (keys.digit6Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Capacity);
-                    if (keys.digit7Key.wasPressedThisFrame) ChooseTool(MiningTool.SuctionTrunk);
-                    if (keys.digit8Key.wasPressedThisFrame) ChooseTool(MiningTool.PlasmaDrill);
-                    if (keys.digit9Key.wasPressedThisFrame) ChooseTool(MiningTool.TwinRotorDrill);
                 }
                 return;
             }
@@ -3454,13 +3457,16 @@ namespace PlanetHarvest.Mining
             }
             if (hit.collider.TryGetComponent(out Station.StationSpot spot))
             {
-                // A desk of the upgrade room or a mount of the tool wall: the menu opens there, on the tool looked at.
-                AtWorkshop = Location == Station.CrewLocation.Station && hit.distance <= InteractReach;
+                // A desk of the upgrade room opens its menu; a mount of the tool wall is used directly (#524): the key
+                // buys or equips the tool looked at. Card and purchase share one reach: the ray and the place at the wall.
+                bool wall = spot.Desk == Station.StationDesk.Tools;
+                AtWorkshop = Location == Station.CrewLocation.Station && hit.distance <= InteractReach && (!wall || NearDesk(spot.Desk));
                 Spot = AtWorkshop ? spot : null;
                 if (AtWorkshop && player.InteractPressed)
                 {
                     Crew.ShowGesture(Characters.Gesture.Interact);
-                    OpenDesk(spot.Desk, spot.Desk == Station.StationDesk.Tools ? Station.ToolRoom.OfferOf(spot.Place) : -1);
+                    if (wall) UseMount(spot.Place);
+                    else OpenDesk(spot.Desk);
                 }
                 return;
             }

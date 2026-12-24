@@ -90,8 +90,6 @@ namespace PlanetHarvest.Tests
             }
             Assert.AreEqual(MiningTools.Count, ToolRoom.ScannerPlace, "tools first, then scanner and explosives");
             Assert.AreEqual(StationLayout.ToolPlaces, ToolRoom.ExplosivePlace + 1, "one mount for each thing and none empty");
-            Assert.AreEqual(3, ToolRoom.OfferOf(3));
-            Assert.AreEqual(-1, ToolRoom.OfferOf(ToolRoom.ScannerPlace));
         }
 
         [Test]

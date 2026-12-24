@@ -120,7 +120,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   der Ladung; so zeigen Host, Gast und geladener Stand dasselbe ohne Netzfeld. Das Finale folgt `Progression/FinaleSequence`.
 - **Raumstation (#496–#501):** Alle Plätze und beweglichen Teile kommen aus dem Modell (`Station/StationLayout`), nichts hart codieren.
   An Bord gibt es Werkzeuge, Stufen und Lizenzen (`Progression/UpgradeLicenses`), nie Fahrzeuge oder Maschinen; jeder Kauf prüft den
-  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen.
+  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen. Die Werkzeugwand
+  hat kein Fenster (#524): Blick + E kauft oder rüstet aus; was ein Halter anbietet, sagt allein `Station/ToolOffer` (rein).
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
   Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.

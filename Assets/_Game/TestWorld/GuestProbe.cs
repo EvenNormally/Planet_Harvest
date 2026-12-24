@@ -52,6 +52,8 @@ namespace PlanetHarvest.TestWorld
         public string LogisticsStats { get; private set; } = string.Empty;
         /// <summary>Localization key of the last notice or refusal the host sent.</summary>
         public string Notice { get; private set; }
+        /// <summary>Number of notices and refusals received so far (a test waits for the next one).</summary>
+        public int Notices { get; private set; }
         public long BytesReceived => link.BytesReceived;
         /// <summary>Finished excavation sites as this guest knows them; null until the world arrived.</summary>
         public int[] Excavated { get; private set; }
@@ -89,6 +91,18 @@ namespace PlanetHarvest.TestWorld
             {
                 packet.choice = chain;
                 packet.contact = new Vector3Int(node, nodesSeen, tier);
+            });
+
+        /// <summary>
+        /// An intent with a choice by a guest aboard the station that stands at <paramref name="stationLocal"/> (the pose
+        /// aboard travels station-local, as <see cref="ExpeditionCrew"/> expects it).
+        /// </summary>
+        public void SendAboard(string kind, int choice, Vector3 stationLocal) =>
+            Send(kind, Vector3.zero, Vector3.up, Vector3.forward, packet =>
+            {
+                packet.choice = choice;
+                packet.location = (int)Station.CrewLocation.Station;
+                packet.position = stationLocal;
             });
 
         /// <summary>"plant": one aim packet of a guest that stands at <paramref name="feet"/> and holds its tool at a plant.</summary>
@@ -153,6 +167,7 @@ namespace PlanetHarvest.TestWorld
                 case "notice":
                 case "reject":
                     Notice = packet.world;
+                    Notices++;
                     break;
             }
         }

@@ -15,22 +15,40 @@ namespace PlanetHarvest.Mining
         /// <summary>Desk whose menu is open; null = no desk (the menu was opened without one and shows every area).</summary>
         public StationDesk? Desk { get; private set; }
 
-        /// <summary>Card the desk menu opens on (index in its area, e.g. the <see cref="Player.MiningTool"/>); -1 = the first.</summary>
-        public int DeskOffer { get; private set; } = -1;
-
         private void PrepareLicenses() =>
             Licenses = new UpgradeLicenses { BeamLicence = () => Beams ? Beams.License : BeamTiers.MkI };
 
-        /// <summary>
-        /// Opens the station menu at a desk. It shows the areas of all desks within reach and starts with this one;
-        /// <paramref name="offer"/> picks a card of it (tool wall: the tool looked at).
-        /// </summary>
-        public void OpenDesk(StationDesk desk, int offer = -1)
+        /// <summary>Opens the station menu at a desk of the upgrade room. It shows the areas of all desks within reach and starts with this one.</summary>
+        public void OpenDesk(StationDesk desk)
         {
-            if (Location != CrewLocation.Station) return;
+            // The tool wall has no window (#524): its mounts are used directly (UseMount).
+            if (Location != CrewLocation.Station || desk == StationDesk.Tools) return;
             SetMenu(FieldMenu.Workshop);
             Desk = desk;
-            DeskOffer = offer;
+        }
+
+        /// <summary>
+        /// The interaction key at a mount of the tool wall: buys what hangs there, equips it when it is owned, buys the next
+        /// scanner stage or a bundle of dynamite (<see cref="ToolOffer"/>). No window; what does not work says why. A guest
+        /// asks the host, who checks with the same offer and answers.
+        /// </summary>
+        public bool UseMount(int place)
+        {
+            if (Location != CrewLocation.Station || (uint)place >= StationLayout.ToolPlaces) return false;
+            var tools = Equipment.Tools;
+            var offer = ToolOffer.For(place, tools, Equipment.Consumables, Elevator.Freight);
+            if (!offer.Possible)
+            {
+                string reason = offer.Reason();
+                if (reason != null) Notify(reason);
+                return false;
+            }
+            if (!BuysAt(StationDesk.Tools)) return false;
+            if (place == ToolRoom.ScannerPlace) return ChooseScannerLevel();
+            if (place == ToolRoom.ExplosivePlace) return ChooseConsumable(Player.ConsumableKind.Dynamite);
+            bool done = EquipTool((Player.MiningTool)place);
+            if (done && offer.Action == MountAction.Buy && !Crew.IsGuest) Notify(Localization.Format("station.bought", ToolRoom.NameOf(place)));
+            return done;
         }
 
         /// <summary>
@@ -43,10 +61,13 @@ namespace PlanetHarvest.Mining
         /// <summary>The local player stands at <paramref name="desk"/>.</summary>
         public bool NearDesk(StationDesk desk) => NearDesk(desk, Location, CrewPosition);
 
-        /// <summary>The local player may buy at <paramref name="desk"/>: its menu is open and the desk within reach (says so if not).</summary>
+        /// <summary>
+        /// The local player may buy at <paramref name="desk"/>: the desk is within reach (says so if not) and its menu open.
+        /// The tool wall has no menu: there the place alone counts.
+        /// </summary>
         private bool BuysAt(StationDesk desk)
         {
-            if (Menu != FieldMenu.Workshop) return false;
+            if (desk != StationDesk.Tools && Menu != FieldMenu.Workshop) return false;
             if (NearDesk(desk)) return true;
             Notify(Localization.Text("station.deskFar"));
             return false;

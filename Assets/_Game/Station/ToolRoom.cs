@@ -22,7 +22,8 @@ namespace PlanetHarvest.Station
     /// The tool room (ENTSCHEIDUNGEN.md #498): every hand tool hangs on the wall from the first minute, so the crew sees
     /// what it works towards. Places 0–11 are the tools in the order of <see cref="MiningTool"/>, then the residue scanner
     /// and the explosives. A locked tool is there to look at, behind its bar, with the stage that opens it. Looking at a
-    /// mount and pressing the interaction key opens the card of exactly that tool (<see cref="StationSpot"/>).
+    /// mount and pressing the interaction key buys or equips exactly that tool, without a window
+    /// (<see cref="ToolOffer"/>, <see cref="StationSpot"/>, #524).
     /// The state is the local crew member's own (tools are personal); nothing is saved or sent for the room.
     /// </summary>
     public sealed class ToolRoom : MonoBehaviour
@@ -88,9 +89,6 @@ namespace PlanetHarvest.Station
         public static string NameOf(int place) =>
             place == ScannerPlace ? Localization.Text("bank.scanner") : place == ExplosivePlace ? Localization.Text("bank.dynamite")
             : MiningTools.Spec((MiningTool)place).Name;
-
-        /// <summary>Card the station menu opens on for a place (the tool's number), -1 for scanner and explosives.</summary>
-        public static int OfferOf(int place) => place >= 0 && place < MiningTools.Count ? place : -1;
 
         public MountState Shown(int place) => shown[place];
 
@@ -220,15 +218,27 @@ namespace PlanetHarvest.Station
             Note(place, State(place, tools, wallet, out int gate, out int level), gate, level, wallet);
 
         private static string Note(int place, MountState state, int gate, int level, EarthFreight wallet) =>
-            state == MountState.Locked ? Localization.Format("station.tool.locked", gate, StageTitle(wallet, gate))
+            state == MountState.Locked ? LockNote(place, gate, wallet)
             : state == MountState.Owned ? (place == ExplosivePlace || level == 0 ? Localization.Text("bank.owned") : Localization.Format("station.tool.stage", level))
             : place == ExplosivePlace ? Localization.Text("station.tool.offered") : Localization.Format("bank.price", Localization.Number(PriceOf(place)));
+
+        /// <summary>What still locks a place: the stage of the cannon, or after it the delivery a tool asks for.</summary>
+        private static string LockNote(int place, int gate, EarthFreight wallet)
+        {
+            if (place < MiningTools.Count && wallet != null && wallet.CompletedContracts >= gate)
+            {
+                var spec = MiningTools.Spec((MiningTool)place);
+                if (spec.DeliveredMaterial != Mining.MaterialId.None)
+                    return Localization.Format("alien.delivered", spec.DeliveredCubicMetres, Mining.HarvestMaterial.Name(spec.DeliveredMaterial));
+            }
+            return Localization.Format("station.tool.locked", gate, StageTitle(wallet, gate));
+        }
 
         private static int PriceOf(int place) =>
             place == ScannerPlace ? HandToolCatalog.ScannerPrice(1) : MiningTools.Spec((MiningTool)place).Price;
 
         /// <summary>Title of the stage that has to be done before a thing with <paramref name="gate"/> comes on sale.</summary>
-        private static string StageTitle(EarthFreight wallet, int gate)
+        internal static string StageTitle(EarthFreight wallet, int gate)
         {
             var contracts = wallet?.Program.Contracts;
             return contracts != null && gate >= 1 && gate <= contracts.Count ? contracts[gate - 1].Title : string.Empty;

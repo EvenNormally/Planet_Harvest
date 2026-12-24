@@ -1606,6 +1606,19 @@ namespace PlanetHarvest.Core
             text = argument is float f ? f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : argument?.ToString() ?? string.Empty
         };
 
+        /// <summary>
+        /// Host: a guest asks for what hangs at <paramref name="place"/> of the tool wall. True if the offer is open for it
+        /// (<see cref="Station.ToolOffer"/> with the guest's own tools and stock); otherwise the guest is told why.
+        /// </summary>
+        private bool MountOpen(CrewMember member, int place, bool atWall)
+        {
+            if (!atWall) { Notice(member, "station.deskFar"); return false; }
+            var offer = Station.ToolOffer.For(place, member.Tools, member.Consumables, miner.Elevator.Freight);
+            if (offer.Possible) return true;
+            if (offer.Notice(out string key, out string argument)) Notice(member, key, argument);
+            return false;
+        }
+
         private void Notice(CrewMember member, string key, object argument = null)
         {
             var packet = NoticePacket(key, argument);
@@ -2143,8 +2156,14 @@ namespace PlanetHarvest.Core
             {
                 if ((uint)p.choice >= MiningTools.Count) return;
                 bool owned = m.Tools.Owns((MiningTool)p.choice);
+                // A tool that is not owned is bought at its mount on the tool wall (#524): the same offer the guest's look
+                // card showed, checked here with the guest's tools, and every refusal answered with its reason.
+                if (!owned && !MountOpen(m, p.choice, At(Station.StationDesk.Tools))) return;
                 if (m.Tools.Select((MiningTool)p.choice, miner.Elevator.Freight, At(Station.StationDesk.Tools)) && !owned)
+                {
                     miner.Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
+                    Notice(m, "station.bought", MiningTools.Spec((MiningTool)p.choice).Name);
+                }
                 return;
             }
             if (p.kind == "hotbar_pin")
@@ -2195,17 +2214,31 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "scanner_upgrade")
             {
-                if (m.Tools.UpgradeScanner(miner.Elevator.Freight, At(Station.StationDesk.Tools)))
+                // choice = the stage the guest owns as it saw it: a repeated or late request buys nothing.
+                if (p.choice != m.Tools.ScannerLevel || !MountOpen(m, Station.ToolRoom.ScannerPlace, At(Station.StationDesk.Tools))) return;
+                if (m.Tools.UpgradeScanner(miner.Elevator.Freight, true))
+                {
                     miner.Hub.PlayUpgrade(Station.StationDesk.Tools, m.Tools.ScannerLevel);
+                    Notice(m, "station.bought", Station.ToolRoom.NameOf(Station.ToolRoom.ScannerPlace) + " " + m.Tools.ScannerLevel);
+                }
                 return;
             }
             if (p.kind == "consumable_buy")
             {
-                // choice = ConsumableKind for a bundle, -1 for the next Sprengladung level.
-                bool atBank = At(Station.StationDesk.Tools);
-                bool bought = p.choice < 0 ? m.Consumables.TryBuyBlast(miner.Elevator.Freight, atBank)
-                    : (uint)p.choice < Consumables.KindCount && m.Consumables.TryBuy((ConsumableKind)p.choice, miner.Elevator.Freight, atBank);
-                if (bought) miner.Hub.PlayUpgrade(Station.StationDesk.Tools, p.choice < 0 ? m.Consumables.BlastLevel : 0);
+                // choice = ConsumableKind for a bundle (tool wall), -1 for the next Sprengladung level (desk of the tool stages).
+                if (p.choice < 0)
+                {
+                    if (!At(Station.StationDesk.ToolStages)) { Notice(m, "station.deskFar"); return; }
+                    if (m.Consumables.TryBuyBlast(miner.Elevator.Freight, true))
+                        miner.Hub.PlayUpgrade(Station.StationDesk.ToolStages, m.Consumables.BlastLevel);
+                    return;
+                }
+                if ((uint)p.choice >= Consumables.KindCount || !MountOpen(m, Station.ToolRoom.ExplosivePlace, At(Station.StationDesk.Tools))) return;
+                if (m.Consumables.TryBuy((ConsumableKind)p.choice, miner.Elevator.Freight, true))
+                {
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
+                    Notice(m, "station.bought", Station.ToolRoom.NameOf(Station.ToolRoom.ExplosivePlace));
+                }
                 return;
             }
             // Everything below acts on the planet surface.

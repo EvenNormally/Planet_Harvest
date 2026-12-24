@@ -59,27 +59,53 @@ namespace PlanetHarvest.UI
         public RectTransform CanvasRoot { get; private set; }
 
         private Station.StationSpot cardSpot;
-        private int cardState = -2, cardLevel = -2, cardLanguage = -1;
-        private string cardTitle, cardInfo;
+        private int cardOffer = int.MinValue, cardLanguage = -1;
+        private string cardTitle, cardInfo, cardVerb;
+        private bool cardPossible;
+        private Color32 cardTone;
+
+        /// <summary>What the local crew member is offered at the mount of the tool wall looked at.</summary>
+        private Station.ToolOffer MountOffer(Station.StationSpot spot) =>
+            Station.ToolOffer.For(spot.Place, mining.Equipment.Tools, mining.Equipment.Consumables, mining.Elevator.Freight);
+
+        private static bool IsMount(Station.StationSpot spot) => spot && spot.Desk == Station.StationDesk.Tools;
 
         /// <summary>
-        /// Name and state of the desk or tool mount looked at aboard the station (the tool, its price or the stage that
-        /// opens it). Written anew only when the spot, its state or the language changed.
+        /// The look card of the desk or tool mount looked at aboard the station. A mount needs no window (#524): the card
+        /// names the tool, what it does, its price or why it cannot be had yet, and what the key does. Written anew only
+        /// when the spot, the offer or the language changed.
         /// </summary>
         private void DeskCard()
         {
             var spot = mining.Spot;
-            int state = -1, level = -1;
-            bool mount = spot && spot.Desk == Station.StationDesk.Tools;
-            if (mount) state = (int)Station.ToolRoom.State(spot.Place, mining.Equipment.Tools, mining.Elevator.Freight, out _, out level);
-            if (spot == cardSpot && state == cardState && level == cardLevel && cardLanguage == Localization.Revision && cardTitle != null) return;
+            bool mount = IsMount(spot);
+            var offer = mount ? MountOffer(spot) : default;
+            int signature = mount ? offer.Signature() : -1;
+            if (spot == cardSpot && signature == cardOffer && cardLanguage == Localization.Revision && cardTitle != null) return;
             cardSpot = spot;
-            cardState = state;
-            cardLevel = level;
+            cardOffer = signature;
             cardLanguage = Localization.Revision;
-            cardTitle = mount ? Station.ToolRoom.NameOf(spot.Place) : Localization.Text(spot ? Station.StationDesks.NameKey(spot.Desk) : "guide.spot.bank");
-            cardInfo = mount ? Station.ToolRoom.Note(spot.Place, mining.Equipment.Tools, mining.Elevator.Freight)
-                : Localization.Text(spot ? "guide.spot.deskInfo" : "guide.spot.bankInfo");
+            if (!mount)
+            {
+                cardTitle = Localization.Text(spot ? Station.StationDesks.NameKey(spot.Desk) : "guide.spot.bank");
+                cardInfo = Localization.Text(spot ? "guide.spot.deskInfo" : "guide.spot.bankInfo");
+                cardVerb = Localization.Text("guide.open");
+                cardPossible = true;
+                cardTone = UiKit.Muted;
+                return;
+            }
+            int place = spot.Place;
+            string about = place == Station.ToolRoom.ScannerPlace ? BankToolCards.ScannerEffect(offer.Level)
+                : place == Station.ToolRoom.ExplosivePlace
+                    ? Localization.Format("bank.dynamiteStock", mining.Equipment.Consumables.Count(Player.ConsumableKind.Dynamite), Player.Consumables.MaxStack)
+                    : Player.MiningTools.Spec((Player.MiningTool)place).Description;
+            cardTitle = Station.ToolRoom.NameOf(place);
+            cardInfo = about + "\n" + offer.Line();
+            cardVerb = offer.Verb();
+            cardPossible = offer.Possible;
+            // Locked or too dear in ochre (#331), owned in mint, on sale plain.
+            cardTone = offer.Block != Station.MountBlock.None ? UiKit.Selection
+                : offer.State == Station.MountState.Owned ? UiKit.Mint : UiKit.Muted;
         }
 
         /// <summary>Root of the HUD blocks (coverage test).</summary>
@@ -822,6 +848,11 @@ namespace PlanetHarvest.UI
                 hash = hash * 31 + SiteSignature();
                 hash = hash * 31 + (mining.AimedFind < 0 ? -1 : mining.AimedFind * 2 + (mining.Finds.IsDiscovered(mining.AimedFind) ? 1 : 0));
                 hash = hash * 31 + (int)(pack.Amount / unit);
+                // Which desk or mount is looked at, and for a mount what it offers now: card and key change from one
+                // mount to the next without the look ever leaving the wall.
+                var spot = mining.Spot;
+                if (spot) hash = hash * 31 + (int)spot.Desk * 64 + spot.Place + 1;
+                if (IsMount(spot)) hash = hash * 31 + MountOffer(spot).Signature();
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
                     hash = hash * 31 + mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
                 return hash;
@@ -932,6 +963,15 @@ namespace PlanetHarvest.UI
                 context.SpotHold = global::PlanetHarvest.Vehicles.HoldAccess.Open(mining.NearVehicle.Value);
             }
             else if (mining.AtLift != 0) context.Spot = mining.AtLift == 1 ? GuideSpot.LiftToRim : GuideSpot.LiftToDeck;
+            else if (mining.AtWorkshop && IsMount(mining.Spot))
+            {
+                // A mount of the tool wall: the key buys or equips what hangs there (#524).
+                var offer = MountOffer(mining.Spot);
+                context.Spot = GuideSpot.Mount;
+                context.SpotVerb = offer.VerbKey();
+                context.SpotAmount = offer.Amount;
+                if (!offer.Possible) { context.SpotBlocked = true; context.SpotReason = offer.ReasonKey(); }
+            }
             else if (mining.AtWorkshop) context.Spot = GuideSpot.Bank;
             else if (mining.AtHopper && mining.AimedHopper != null) context.Spot = GuideSpot.Device;
             else if (mining.AtIntake)
@@ -1085,8 +1125,9 @@ namespace PlanetHarvest.UI
                         Localization.Text(context.Spot == GuideSpot.LiftToRim ? "guide.liftRim" : "guide.liftDeck"), true);
                     return;
                 case GuideSpot.Bank:
+                case GuideSpot.Mount:
                     DeskCard();
-                    aim.Show(cardTitle, null, cardInfo, UiKit.Muted, false, -1, key, Localization.Text("guide.open"), true);
+                    aim.Show(cardTitle, null, cardInfo, cardTone, false, -1, key, cardVerb, cardPossible);
                     return;
                 case GuideSpot.Intake:
                     aim.Show(Localization.Text("guide.spot.intake"), null,

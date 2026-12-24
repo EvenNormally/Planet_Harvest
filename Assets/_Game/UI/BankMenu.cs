@@ -234,19 +234,16 @@ namespace PlanetHarvest.UI
             Refresh(true);
         }
 
-        /// <summary>The menu opens at the desk the player used, on the page of the offer it was opened for.</summary>
+        /// <summary>The menu opens at the desk the player used.</summary>
         private void Open()
         {
-            int offer = Mathf.Max(0, mining.DeskOffer);
-            if (mining.Desk.HasValue && (mining.Desk.Value != tab || mining.DeskOffer >= 0))
+            if (mining.Desk.HasValue && mining.Desk.Value != tab)
             {
                 tab = mining.Desk.Value;
-                page = offer / cards.Length;
+                page = 0;
             }
             lastSignature = int.MinValue;
             Refresh(true);
-            if (mining.DeskOffer >= 0 && EventSystem.current)
-                EventSystem.current.SetSelectedGameObject(cards[offer % cards.Length].Buy.gameObject);
         }
 
         /// <summary>
@@ -255,11 +252,13 @@ namespace PlanetHarvest.UI
         /// </summary>
         private int DesksShown()
         {
-            if (!mining.Desk.HasValue) return (1 << StationDesks.Count) - 1;
+            // The tool wall has no tab (#524): its tools are bought at their mounts.
+            const int wall = 1 << (int)StationDesk.Tools;
+            if (!mining.Desk.HasValue) return (1 << StationDesks.Count) - 1 & ~wall;
             int mask = 1 << (int)mining.Desk.Value;
             for (int i = 0; i < StationDesks.Count; i++)
                 if (mining.NearDesk((StationDesk)i)) mask |= 1 << i;
-            return mask;
+            return mask & ~wall;
         }
 
         /// <summary>
@@ -276,7 +275,6 @@ namespace PlanetHarvest.UI
             {
                 if ((desks & 1 << (int)desk) != 0) text.Append(Localization.Text(key)).Append("   ");
             }
-            Add(StationDesk.Tools, "bank.keyTools");
             Add(StationDesk.ToolStages, "bank.keyStage");
             Add(StationDesk.Pack, "bank.keyPack");
             return text.Append(back).ToString();
@@ -315,7 +313,7 @@ namespace PlanetHarvest.UI
         {
             var freight = mining.Elevator.Freight;
             desks = DesksShown();
-            if ((desks & 1 << (int)tab) == 0) { tab = mining.Desk ?? StationDesk.Tools; page = 0; }
+            if ((desks & 1 << (int)tab) == 0) { tab = mining.Desk ?? StationDesk.ToolStages; page = 0; }
             int signature = (int)tab * 7919 ^ freight.Revision * 31 ^ mining.Equipment.Upgrades.Revision * 131 ^
                 mining.Equipment.Tools.Ownership * 17 ^ (int)mining.Equipment.Tools.Active * 3 ^ mining.Vehicles.Revision * 701 ^
                 mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^ page * 104729 ^
@@ -325,7 +323,7 @@ namespace PlanetHarvest.UI
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
-            title.text = Localization.Text(tab == StationDesk.Tools ? "bank.toolRoom" : "bank.upgradeRoom");
+            title.text = Localization.Text("bank.upgradeRoom");
             LayTabs();
             Fill(freight);
             if (page > 0 && pageStart >= offers) { page = 0; Fill(freight); }
@@ -345,11 +343,6 @@ namespace PlanetHarvest.UI
             pageStart = page * cards.Length;
             switch (tab)
             {
-                case StationDesk.Tools:
-                    FillTools(freight);
-                    FillScanner(freight, mining.Equipment.Tools);
-                    FillConsumables(freight);
-                    break;
                 case StationDesk.ToolStages: FillToolStages(freight); break;
                 case StationDesk.Pack: FillCapacity(freight); break;
                 case StationDesk.Vehicles: FillVehicles(freight); break;
@@ -365,35 +358,6 @@ namespace PlanetHarvest.UI
             return hash;
         }
 
-        private void FillTools(EarthFreight freight)
-        {
-            var tools = mining.Equipment.Tools;
-            for (int i = 0; i < MiningTools.Count; i++)
-            {
-                var card = NextCard();
-                if (card == null) continue;
-                var tool = (MiningTool)i;
-                var spec = MiningTools.Spec(tool);
-                bool owned = tools.Owns(tool), unlocked = MiningTools.Unlocked(tool, freight);
-                bool active = tool == tools.Active;
-                Head(card, GameIcons.Tool(tool), spec.Name, owned || unlocked, active);
-                int level = tools.Level(tool);
-                if (owned) Stages(card, level, MiningTools.MaxStage);
-                else if (unlocked) Buyable(card, spec.Price, freight.Credits);
-                else Status(card, freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
-                    : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name()), UiKit.Muted);
-                // Absolute values of the stage the crew member owns (stage 0 before buying).
-                card.Effect.text = $"{spec.Description}\n{UiKit.MutedTag}{BankToolCards.Summary(tool, level)}{UiKit.EndTag}";
-                // Shortcut keys: 1–3 and 7–9 for the first six tools; stages are bought at their own desk (4).
-                string key = i < 3 ? Digit(i + 1) : i < 6 ? Digit(i + 4) : null;
-                if (active) Offer(card, Localization.Text("bank.equipped"), false);
-                else if (owned) Offer(card, Localization.Text("bank.equip"), true, key);
-                else if (!unlocked) Offer(card, Localization.Text("bank.locked"), false);
-                else Offer(card, Localization.Text("bank.buy"), freight.Credits >= spec.Price, key, spec.Price, freight.Credits);
-                actions.Add(() => mining.ChooseTool(tool));
-            }
-        }
-
         /// <summary>One stage card per owned tool (Plan 3.3), the tool in hand first.</summary>
         private void FillToolStages(EarthFreight freight)
         {
@@ -401,6 +365,9 @@ namespace PlanetHarvest.UI
             FillToolStage(freight, tools, tools.Active);
             for (int i = 0; i < MiningTools.Count; i++)
                 if ((MiningTool)i != tools.Active && tools.Owns((MiningTool)i)) FillToolStage(freight, tools, (MiningTool)i);
+            // The blast charge is a stage of the dynamite: sold here, the dynamite itself at its mount on the tool wall.
+            var blast = NextCard();
+            if (blast != null) FillBlast(blast, freight, mining.Equipment.Consumables);
         }
 
         private void FillToolStage(EarthFreight freight, MiningTools tools, MiningTool tool)
@@ -436,46 +403,6 @@ namespace PlanetHarvest.UI
             else if (!open) Offer(card, Localization.Format("bank.lockedAfter", upgrades.NextRequiredContracts(axis)), false);
             else Offer(card, Localization.Text("bank.buy"), freight.Credits >= upgrades.NextPrice(axis), Digit(6), upgrades.NextPrice(axis), freight.Credits);
             actions.Add(() => mining.ChooseUpgrade(axis));
-        }
-
-        private void FillScanner(EarthFreight freight, MiningTools tools)
-        {
-            var card = NextCard();
-            if (card == null) return;
-            bool open = MiningTools.ScannerUnlocked(freight);
-            int level = tools.ScannerLevel, price = tools.ScannerUpgradePrice;
-            Head(card, GameIcons.Scanner, Localization.Text("bank.scanner"), open);
-            if (open) Stages(card, level, HandToolCatalog.ScannerMaxLevel);
-            else Status(card, Localization.Format("bank.lockedAfter", HandToolCatalog.ScannerUnlockContracts), UiKit.Muted);
-            card.Effect.text = BankToolCards.ScannerEffect(level);
-            if (!open || price <= 0) Offer(card, Localization.Text(open ? "bank.maxed" : "bank.locked"), false);
-            else Offer(card, Localization.Text("bank.buy"), freight.Credits >= price, null, price, freight.Credits);
-            actions.Add(() => mining.ChooseScannerLevel());
-        }
-
-        /// <summary>Dynamite bundle and the Sprengladung (blast charge) upgrade, after the tools.</summary>
-        private void FillConsumables(EarthFreight freight)
-        {
-            var stock = mining.Equipment.Consumables;
-            var kind = ConsumableKind.Dynamite;
-            var card = NextCard();
-            if (card != null) FillDynamite(card, freight, stock, kind);
-            var blast = NextCard();
-            if (blast != null) FillBlast(blast, freight, stock);
-        }
-
-        private void FillDynamite(Card card, EarthFreight freight, Consumables stock, ConsumableKind kind)
-        {
-            int bundle = stock.NextBundle(kind), price = stock.NextBundlePrice(kind);
-            bool open = Consumables.Unlocked(kind, freight);
-            Head(card, GameIcons.Dynamite, Localization.Text("bank.dynamite"), open);
-            if (open) Status(card, Localization.Format("bank.dynamiteStock", stock.Count(kind), Consumables.MaxStack), UiKit.Mint);
-            else Status(card, Localization.Format("bank.lockedAfter", Consumables.RequiredContracts(kind)), UiKit.Muted);
-            string throwKey = InputHints.Chip(ActionGuide.Fire);
-            card.Effect.text = UiText.Keys(Localization.Format("bank.dynamiteInfo", stock.BlastRadius.ToString("0.#"), throwKey));
-            if (!open || bundle == 0) Offer(card, Localization.Text(open ? "bank.dynamiteFull" : "bank.locked"), false);
-            else Offer(card, Localization.Format("bank.dynamiteBuy", bundle), freight.Credits >= price, Digit(5), price, freight.Credits);
-            actions.Add(() => mining.ChooseConsumable(kind));
         }
 
         private void FillBlast(Card blast, EarthFreight freight, Consumables stock)

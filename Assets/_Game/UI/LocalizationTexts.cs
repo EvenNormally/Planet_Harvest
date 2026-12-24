@@ -972,7 +972,6 @@ namespace PlanetHarvest.UI
             ["bank.scanner"] = ("Restscanner", "Residue scanner"),
             ["bank.stageBuy"] = ("Stufe {0} kaufen", "Buy stage {0}"),
             // The footer of the upgrade room names only the keys of the desks in reach (BankMenu.Footer).
-            ["bank.keyTools"] = ("[1–3] [7–9] Werkzeug   [5] Dynamit", "[1–3] [7–9] Tool   [5] Dynamite"),
             ["bank.keyStage"] = ("[4] Stufe", "[4] Stage"),
             ["bank.keyPack"] = ("[6] Rucksack", "[6] Backpack"),
             ["bank.keyBack"] = ("{0} Zurück", "{0} Back"),
