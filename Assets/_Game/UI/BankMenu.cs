@@ -262,6 +262,23 @@ namespace PlanetHarvest.UI
             return mask;
         }
 
+        /// <summary>
+        /// The keys that work from where the player stands: every purchase needs its own desk in reach, so the footer names
+        /// only the keys of the desks whose tabs are shown (<paramref name="desks"/> = one bit per <see cref="StationDesk"/>).
+        /// </summary>
+        public static string Footer(int desks)
+        {
+            var text = new System.Text.StringBuilder();
+            void Add(StationDesk desk, string key)
+            {
+                if ((desks & 1 << (int)desk) != 0) text.Append(Localization.Text(key)).Append("   ");
+            }
+            Add(StationDesk.Tools, "bank.keyTools");
+            Add(StationDesk.ToolStages, "bank.keyStage");
+            Add(StationDesk.Pack, "bank.keyPack");
+            return text.Append(Localization.Text("bank.keyBack")).ToString();
+        }
+
         private void LayTabs()
         {
             float x = Pad;
@@ -313,7 +330,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < cards.Length; i++) cards[i].Root.gameObject.SetActive(i < used);
             pageButton.gameObject.SetActive(Pages > 1);
             pageLabel.text = Localization.Format("bank.page", page + 1, Pages);
-            footer.text = UiText.Keys(Localization.Text("bank.footerStages"));
+            footer.text = UiText.Keys(Footer(desks));
             closeLabel.text = Localization.Text("bank.close");
             if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
         }

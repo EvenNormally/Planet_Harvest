@@ -117,7 +117,7 @@ namespace PlanetHarvest.UI
                     break;
                 case MapMarkerKind.Elevator:
                     Write(Localization.Text("map.elevator"), Localization.Text("map.elevatorState"), UiKit.Muted, -1,
-                        Localization.Format("field.rate", mining.LogisticsStatus.Totals.Orbit));
+                        Localization.Format("field.rate", Localization.Number(Mathf.RoundToInt(mining.LogisticsStatus.Totals.Orbit))));
                     break;
                 case MapMarkerKind.Vehicle:
                 {

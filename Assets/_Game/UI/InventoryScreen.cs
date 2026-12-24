@@ -520,7 +520,7 @@ namespace PlanetHarvest.UI
             if (!mining || mining.Elevator == null) return;
             Translate();
             var freight = mining.Elevator.Freight;
-            wallet.text = freight.Credits.ToString();
+            wallet.text = Localization.Number(freight.Credits);
             RefreshFooter();
             hotbar.Refresh(mining);
             if (Tab == InventoryTab.Backpack) RefreshBackpack(freight);
@@ -732,7 +732,7 @@ namespace PlanetHarvest.UI
                 view.Name.text = spec.Name;
                 view.Line1.text = spec.Description;
                 // Every tool has its own stage (Plan 3.3): its values (size, reach, hardness), the stage as pips below.
-                view.Line2.text = owned ? BankToolCards.Summary(tool, tools.Level(tool)) : Localization.Format("bank.price", spec.Price);
+                view.Line2.text = owned ? BankToolCards.Summary(tool, tools.Level(tool)) : Localization.Format("bank.price", Localization.Number(spec.Price));
                 SetPrice(view, !owned);
                 SetCardPips(view, owned ? MiningTools.MaxStage : 0, owned ? tools.Level(tool) : 0);
                 bool sold = owned || MiningTools.Unlocked(tool, freight);
@@ -770,7 +770,7 @@ namespace PlanetHarvest.UI
                 string now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
                 view.Line1.text = upgrades.IsMaxed(axis) ? Localization.Format("inv.upgradeMax", now)
                     : Localization.Format("inv.upgradeNext", now, Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value));
-                view.Line2.text = upgrades.IsMaxed(axis) ? string.Empty : Localization.Format("bank.price", upgrades.NextPrice(axis));
+                view.Line2.text = upgrades.IsMaxed(axis) ? string.Empty : Localization.Format("bank.price", Localization.Number(upgrades.NextPrice(axis)));
                 SetPrice(view, !upgrades.IsMaxed(axis));
                 SetCardPips(view, max, level);
                 view.Status.text = Localization.Format("inv.level", level, max);
@@ -836,7 +836,7 @@ namespace PlanetHarvest.UI
                         view.Icon.sprite = GameIcons.Building(BuildChoice.Robot, false);
                         view.Name.text = Localization.Text("build.robot");
                         view.Line1.text = Localization.Text("inv.bpRobot");
-                        view.Line2.text = Localization.Format("bank.price", robots.Spec.Price);
+                        view.Line2.text = Localization.Format("bank.price", Localization.Number(robots.Spec.Price));
                         unlocked = robots.Unlocked;
                         buildable = unlocked && !robots.AtLimit;
                         view.Status.text = unlocked && robots.AtLimit ? Localization.Text("inv.bpPlaced") : unlocked ? Localization.Text("inv.bpReady")
@@ -853,7 +853,7 @@ namespace PlanetHarvest.UI
                         var pumpEntry = Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump);
                         var registry = mining.Buildings;
                         int standing = registry ? registry.CountOf(pumpEntry) : 0;
-                        view.Line2.text = Localization.Format("bank.price", pumpEntry.Price(0));
+                        view.Line2.text = Localization.Format("bank.price", Localization.Number(pumpEntry.Price(0)));
                         unlocked = mining.Elevator.Freight.CompletedContracts >= pumpEntry.UnlockContracts(0);
                         buildable = unlocked && registry && standing < registry.LimitOf(pumpEntry);
                         view.Status.text = !unlocked ? Localization.Format("bank.lockedAfter", pumpEntry.UnlockContracts(0))
@@ -877,7 +877,7 @@ namespace PlanetHarvest.UI
         /// <summary>"120 Credits", or with a licence beyond Mk I "Mk II · 120 Credits" (the selected build tier).</summary>
         private static string TierPrice(Logistics.BeamNetwork beams, int price) =>
             beams.License > 0 ? Localization.Format("inv.bpTier", Logistics.BeamTiers.Numeral(beams.BuildTier), price)
-                : Localization.Format("bank.price", price);
+                : Localization.Format("bank.price", Localization.Number(price));
 
         /// <summary>
         /// Blueprint "Build": starts the preview of the card's catalogue entry with the rules of the build panel

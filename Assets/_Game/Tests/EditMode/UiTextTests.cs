@@ -132,5 +132,25 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual("2\u00A0209\u00A0354", Localization.Number(2209354));
             Assert.AreEqual("-1\u00A0875\u00A0000", Localization.Number(-1875000));
         }
+
+        [Test]
+        public void TheUpgradeRoomFooterNamesOnlyTheKeysOfTheDesksInReach()
+        {
+            // Every purchase needs its own desk in reach: at the vehicle and machine desks no number key buys anything.
+            int Bit(Station.StationDesk desk) => 1 << (int)desk;
+            string back = Localization.Text("bank.keyBack"), tools = Localization.Text("bank.keyTools"),
+                stage = Localization.Text("bank.keyStage"), pack = Localization.Text("bank.keyPack");
+            Assert.AreEqual(back, BankMenu.Footer(Bit(Station.StationDesk.Vehicles) | Bit(Station.StationDesk.Machines) | Bit(Station.StationDesk.Beam)));
+            string atTools = BankMenu.Footer(Bit(Station.StationDesk.Tools));
+            StringAssert.StartsWith(tools, atTools);
+            StringAssert.EndsWith(back, atTools);
+            StringAssert.DoesNotContain(stage, atTools);
+            StringAssert.DoesNotContain(pack, atTools);
+            string between = BankMenu.Footer(Bit(Station.StationDesk.ToolStages) | Bit(Station.StationDesk.Pack) | Bit(Station.StationDesk.Vehicles));
+            StringAssert.DoesNotContain(tools, between);
+            StringAssert.Contains(stage, between);
+            StringAssert.Contains(pack, between);
+            StringAssert.EndsWith(back, between);
+        }
     }
 }

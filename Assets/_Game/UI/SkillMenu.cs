@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
@@ -304,7 +303,7 @@ namespace PlanetHarvest.UI
             language = Localization.Revision;
             shownHints = InputHints.Revision;
             title.text = Localization.Text("skill.screenTitle").ToUpperInvariant();
-            wallet.text = credits.ToString(CultureInfo.InvariantCulture);
+            wallet.text = Localization.Number(credits);
             // The skill key closes the screen too, but only the keyboard has one.
             string back = MenuKeys.Of(GuideKey.Pause);
             if (InputHints.Raw(GuideKey.Skills) != InputHints.Unbound) back = MenuKeys.Of(GuideKey.Skills) + "/" + back;
@@ -320,7 +319,7 @@ namespace PlanetHarvest.UI
                 tile.Effect.text = Effect(tile.Index, level);
                 tile.Level.text = Localization.Format("skill.level", level);
                 tile.Requirement.text = Requirement(skills, tile.Index, completed);
-                tile.Price.text = maxed ? Localization.Text("skill.complete") : skills.NextPrice(tile.Index).ToString(CultureInfo.InvariantCulture);
+                tile.Price.text = maxed ? Localization.Text("skill.complete") : Localization.Number(skills.NextPrice(tile.Index));
                 bool buyable = skills.CanBuy(tile.Index, credits, completed);
                 bool waits = !maxed && !(skills.PrerequisiteMet(tile.Index) && skills.ContractsMet(tile.Index, completed));
                 tile.Button.interactable = buyable;

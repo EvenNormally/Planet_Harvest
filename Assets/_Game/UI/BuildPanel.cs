@@ -894,7 +894,7 @@ namespace PlanetHarvest.UI
             if (!picturesSet || pictureSource != GameIcons.Library) SetPictures();
 
             title.text = Localization.Text("panel.title").ToUpperInvariant();
-            wallet.text = Localization.Format("panel.cost", freight.Credits);
+            wallet.text = Localization.Format("panel.cost", Localization.Number(freight.Credits));
             demolishLabel.text = Localization.Text("demolish.title");
             linkLabel.text = Localization.Text("panel.link");
             closeHint.text = UiText.Keys(Localization.Format("panel.close", InputHints.Chip(CancelAction)));

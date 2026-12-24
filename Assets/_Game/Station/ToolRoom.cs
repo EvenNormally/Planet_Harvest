@@ -222,7 +222,7 @@ namespace PlanetHarvest.Station
         private static string Note(int place, MountState state, int gate, int level, EarthFreight wallet) =>
             state == MountState.Locked ? Localization.Format("station.tool.locked", gate, StageTitle(wallet, gate))
             : state == MountState.Owned ? (place == ExplosivePlace || level == 0 ? Localization.Text("bank.owned") : Localization.Format("station.tool.stage", level))
-            : place == ExplosivePlace ? Localization.Text("station.tool.offered") : Localization.Format("bank.price", PriceOf(place));
+            : place == ExplosivePlace ? Localization.Text("station.tool.offered") : Localization.Format("bank.price", Localization.Number(PriceOf(place)));
 
         private static int PriceOf(int place) =>
             place == ScannerPlace ? HandToolCatalog.ScannerPrice(1) : MiningTools.Spec((MiningTool)place).Price;

@@ -527,7 +527,7 @@ namespace PlanetHarvest.UI
             {
                 float rate = i == 0 ? t.Mined : i == 1 ? t.Transport : t.Orbit;
                 totalNames[i].text = Localization.Text(TotalKeys[i]);
-                totalValues[i].text = Localization.Format("field.rate", rate);
+                totalValues[i].text = Localization.Format("field.rate", Localization.Number(Mathf.RoundToInt(rate)));
                 totalBars[i].Set(rate / most);
             }
         }
