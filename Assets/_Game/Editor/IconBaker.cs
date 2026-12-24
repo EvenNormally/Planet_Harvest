@@ -308,6 +308,27 @@ namespace PlanetHarvest.Editor
         }
 
         private static Material finishMaterial;
+        private static ShaderLookSettings grade;
+        private static readonly int PlanetCentreId = Shader.PropertyToID("_PH_PlanetCenter"), SkyAmbientId = Shader.PropertyToID("_PH_SkyAmbient"),
+            GroundAmbientId = Shader.PropertyToID("_PH_GroundAmbient"), ShadowTintId = Shader.PropertyToID("_PH_ShadowTint");
+
+        /// <summary>
+        /// The grade the game lays over every picture (Art/PostEffects: exposure, contrast, saturation of the shipped look),
+        /// on one sRGB pixel: the icon camera renders without post-processing.
+        /// </summary>
+        public static Color Grade(Color colour, ShaderLookSettings look)
+        {
+            if (look == null) return colour;
+            Color linear = colour.linear * Mathf.Pow(2, look.exposure);
+            Color c = new Color(Mathf.Clamp01(linear.r), Mathf.Clamp01(linear.g), Mathf.Clamp01(linear.b)).gamma;
+            float contrast = 1 + look.contrast * .01f, saturation = 1 + look.saturation * .01f;
+            c.r = (c.r - .5f) * contrast + .5f;
+            c.g = (c.g - .5f) * contrast + .5f;
+            c.b = (c.b - .5f) * contrast + .5f;
+            float luma = c.r * .2126f + c.g * .7152f + c.b * .0722f;
+            return new Color(Mathf.Clamp01(luma + (c.r - luma) * saturation), Mathf.Clamp01(luma + (c.g - luma) * saturation),
+                Mathf.Clamp01(luma + (c.b - luma) * saturation), colour.a);
+        }
 
         /// <summary>Renders the jobs and returns the asset paths that were written (pictures and silhouettes).</summary>
         private static List<string> Render(List<Job> jobs)
@@ -334,9 +355,20 @@ namespace PlanetHarvest.Editor
             var key = new GameObject("Hauptlicht").AddComponent<Light>();
             SceneManager.MoveGameObjectToScene(key.gameObject, scene);
             key.type = LightType.Directional;
-            key.intensity = 1.25f;
+            // The sun and the sky of the planet (Planets/PlanetAtmosphere), so a tool has the colours it has in the hand:
+            // a white lamp without sky light drew painted parts grey (#509).
+            key.color = Planets.PlanetAtmosphere.SunColor;
+            key.intensity = ShaderLook.Factory.sunIntensity;
             key.shadows = LightShadows.None;
             key.transform.rotation = Quaternion.Euler(42, -35, 0);
+            Vector4 centre = Shader.GetGlobalVector(PlanetCentreId), sky = Shader.GetGlobalVector(SkyAmbientId),
+                ground = Shader.GetGlobalVector(GroundAmbientId), shadowTint = Shader.GetGlobalVector(ShadowTintId);
+            // Models stand at the origin with +y up: a planet centre far below gives the hemisphere light its "up".
+            Shader.SetGlobalVector(PlanetCentreId, new Vector4(0, -1000, 0, 1));
+            Shader.SetGlobalVector(SkyAmbientId, Planets.PlanetAtmosphere.SkyFill.linear);
+            Shader.SetGlobalVector(GroundAmbientId, Planets.PlanetAtmosphere.GroundFill.linear);
+            Shader.SetGlobalVector(ShadowTintId, (Vector4)ShaderLook.Factory.shadowTint.linear + new Vector4(0, 0, 0, 1));
+            grade = ShaderLook.Factory.Clone();
             var written = new List<string>();
             try
             {
@@ -395,6 +427,11 @@ namespace PlanetHarvest.Editor
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(finishMaterial);
                 finishMaterial = null;
+                grade = null;
+                Shader.SetGlobalVector(PlanetCentreId, centre);
+                Shader.SetGlobalVector(SkyAmbientId, sky);
+                Shader.SetGlobalVector(GroundAmbientId, ground);
+                Shader.SetGlobalVector(ShadowTintId, shadowTint);
                 ShaderLook.Load(chosen);
                 ShaderLook.Push();
             }
@@ -560,7 +597,7 @@ namespace PlanetHarvest.Editor
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                Color c = colour[y * n + x];
+                Color c = Grade(colour[y * n + x], grade);
                 float near = Near(colour, n, x, y, Rim);
                 Color mixed = Color.Lerp(new Color(outline.r, outline.g, outline.b, 1), new Color(c.r, c.g, c.b, 1), c.a);
                 mixed.a = Mathf.Max(near, c.a);
