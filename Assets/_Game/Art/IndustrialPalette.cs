@@ -20,16 +20,18 @@ namespace PlanetHarvest.Art
         public readonly struct Roles
         {
             public readonly Color Steel, Iron, Paint, Warn, Rust;
+            /// <summary>Paint on the light metal parts: 0 = bare steel (the works look), more = a painted body (<see cref="BuildingPalette"/>).</summary>
+            public readonly float Body;
 
-            public Roles(Color steel, Color iron, Color paint, Color warn, Color rust)
+            public Roles(Color steel, Color iron, Color paint, Color warn, Color rust, float body = 0)
             {
-                Steel = steel; Iron = iron; Paint = paint; Warn = warn; Rust = rust;
+                Steel = steel; Iron = iron; Paint = paint; Warn = warn; Rust = rust; Body = body;
             }
 
             public static Roles Of(ShaderLookSettings look) =>
                 new Roles(look.steelColor, look.ironColor, look.paintColor, look.warnColor, look.rustColor);
 
-            public bool Same(Roles other) =>
+            public bool Same(Roles other) => Body == other.Body &&
                 (Vector4)Steel == (Vector4)other.Steel && (Vector4)Iron == (Vector4)other.Iron &&
                 (Vector4)Paint == (Vector4)other.Paint && (Vector4)Warn == (Vector4)other.Warn && (Vector4)Rust == (Vector4)other.Rust;
         }
@@ -59,7 +61,9 @@ namespace PlanetHarvest.Art
 
             // How strongly coloured: saturated and not too dark. Dark blue-greys (#2B3D45) count as metal.
             float paintiness = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.36f, .55f, s)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.1f, .22f, s * v));
-            if (paintiness <= 0) return new Color(Clamp(metal.r), Clamp(metal.g), Clamp(metal.b), 0);
+            // A painted body covers the light parts; the dark ones stay cast iron.
+            float body = roles.Body * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.38f, .55f, luma));
+            if (paintiness <= 0) return new Color(Clamp(metal.r), Clamp(metal.g), Clamp(metal.b), body);
 
             // Faded own hue, then pulled towards a role colour by hue.
             Color faded = Color.HSVToRGB(h, s * .55f, v * .8f);
@@ -73,7 +77,7 @@ namespace PlanetHarvest.Art
             float cover = Mathf.Lerp(OtherCover, warm >= petrol ? WarnCover : PaintCover, pull);
 
             Color mixed = Color.Lerp(metal, paint, paintiness);
-            return new Color(Clamp(mixed.r), Clamp(mixed.g), Clamp(mixed.b), cover * paintiness);
+            return new Color(Clamp(mixed.r), Clamp(mixed.g), Clamp(mixed.b), Mathf.Lerp(body, cover, paintiness));
         }
 
         /// <summary>1 inside [from, to] of the hue circle, soft edges of <paramref name="soft"/>.</summary>
@@ -107,23 +111,28 @@ namespace PlanetHarvest.Art
             return cells;
         }
 
-        private static Texture3D lut;
-        private static Roles lutRoles;
+        private static Texture3D lut, buildingLut;
+        private static Roles lutRoles, buildingRoles;
 
         /// <summary>The shared table for these role colours; rebuilt only when they change (about 30k cells, once).</summary>
-        public static Texture3D Lut(Roles roles)
+        public static Texture3D Lut(Roles roles) => Filled(ref lut, ref lutRoles, roles, "Technik-Farbtabelle");
+
+        /// <summary>The second table: the player's palette for the buildings (<see cref="BuildingPalette"/>), beside the works colours.</summary>
+        public static Texture3D BuildingLut(Roles roles) => Filled(ref buildingLut, ref buildingRoles, roles, "Gebäude-Farbtabelle");
+
+        private static Texture3D Filled(ref Texture3D table, ref Roles filled, Roles roles, string name)
         {
-            if (lut && lutRoles.Same(roles)) return lut;
-            if (!lut)
-                lut = new Texture3D(LutSize, LutSize, LutSize, TextureFormat.RGBAHalf, false)
+            if (table && filled.Same(roles)) return table;
+            if (!table)
+                table = new Texture3D(LutSize, LutSize, LutSize, TextureFormat.RGBAHalf, false)
                 {
-                    name = "Technik-Farbtabelle", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                    name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
                     hideFlags = HideFlags.HideAndDontSave
                 };
-            lut.SetPixels(BuildTable(roles));
-            lut.Apply(false);
-            lutRoles = roles;
-            return lut;
+            table.SetPixels(BuildTable(roles));
+            table.Apply(false);
+            filled = roles;
+            return table;
         }
 
         // ------------------------------------------------------------------------------------------- who is industrial
@@ -183,7 +192,7 @@ namespace PlanetHarvest.Art
         public const string WornShaderName = "Planet Harvest/Field Finish Worn";
         public const string PlainShaderName = "Planet Harvest/Field Finish";
         private static readonly int TintId = Shader.PropertyToID("_Tint"), GlowId = Shader.PropertyToID("_Glow");
-        private static readonly int WearTileId = Shader.PropertyToID("_WearTile");
+        private static readonly int WearTileId = Shader.PropertyToID("_WearTile"), WorksPaintId = Shader.PropertyToID("_WorksPaint");
         private static Material worn, wornSmall;
 
         /// <summary>The hand tools: a few decimetres long, so their wear pattern is five times finer.</summary>
@@ -204,7 +213,10 @@ namespace PlanetHarvest.Art
             return shared ? shared : fallback;
         }
 
-        /// <summary>The shared worn material of the hand tools (finer pattern).</summary>
+        /// <summary>
+        /// The shared worn material of the hand tools: finer pattern, and always in the works colours. They are no
+        /// buildings, and their icons show those colours whatever palette the player picks (<see cref="BuildingPalette"/>).
+        /// </summary>
         public static Material WornSmall
         {
             get
@@ -213,6 +225,7 @@ namespace PlanetHarvest.Art
                 if (!Worn) return null;
                 wornSmall = new Material(Worn) { name = "FieldFinish Abgenutzt fein (Laufzeit)" };
                 wornSmall.SetFloat(WearTileId, HandToolTile);
+                wornSmall.SetFloat(WorksPaintId, 1);
                 return wornSmall;
             }
         }

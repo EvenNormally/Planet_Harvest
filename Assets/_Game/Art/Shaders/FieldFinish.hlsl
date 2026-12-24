@@ -16,19 +16,22 @@
 // corners, pits and streaks along the model's own up axis, and the surface changes between rough and smooth.
 // Without a pushed look (_PH_Wear.x = 0: editor previews, icon bakes) the worn shader draws like the plain one.
 // Include after the UnityPerMaterial CBUFFER (_Tint, _Glow; the worn shader also _WearTile: tiles per pattern tile,
-// higher for the small hand tools). Lighting from PlanetToon.hlsl.
+// higher for the small hand tools, and _WorksPaint: 1 keeps the works colours whatever building palette is chosen).
+// Lighting from PlanetToon.hlsl.
 #ifndef PLANET_HARVEST_FIELD_FINISH_INCLUDED
 #define PLANET_HARVEST_FIELD_FINISH_INCLUDED
 
 #include "Assets/_Game/Art/Shaders/PlanetToon.hlsl"
 
 #if defined(PH_WORN)
-TEXTURE3D(_PH_PaletteLut); SAMPLER(sampler_PH_PaletteLut);
+TEXTURE3D(_PH_PaletteLut); SAMPLER(sampler_PH_PaletteLut);      // works colours (hand tools: _WorksPaint)
+TEXTURE3D(_PH_BuildingLut); SAMPLER(sampler_PH_BuildingLut);    // the player's palette (Art/BuildingPalette), all other equipment
 TEXTURE2D(_PH_WearDetail); SAMPLER(sampler_PH_WearDetail);
 float4 _PH_Wear;        // x = 1 when set, y = wear, z = rust, w = scratches
 float4 _PH_WearMore;    // x = rough/smooth variation, y = relief, z = 1 / tile size in metres
 half4 _PH_WearSteel;    // linear colour of bare steel under paint
 half4 _PH_WearRust;     // linear rust colour
+half4 _PH_BuildingRust; // the same for the player's palette
 #endif
 
 struct FieldInput
@@ -78,7 +81,9 @@ FieldOutput FieldVert(FieldInput v)
     if (_PH_Wear.x > 0.5 && (cls < 0 || cls == 2 || cls == 4 || cls == 11 || cls == 12))
     {
         float3 uvw = saturate(v.c.rgb) * (31.0 / 32.0) + 0.5 / 32.0;
-        half4 mapped = SAMPLE_TEXTURE3D_LOD(_PH_PaletteLut, sampler_PH_PaletteLut, uvw, 0);
+        half4 mapped;
+        if (_WorksPaint > 0.5) mapped = SAMPLE_TEXTURE3D_LOD(_PH_PaletteLut, sampler_PH_PaletteLut, uvw, 0);
+        else mapped = SAMPLE_TEXTURE3D_LOD(_PH_BuildingLut, sampler_PH_BuildingLut, uvw, 0);
         o.color.rgb = mapped.rgb * _Tint.rgb;
         o.wear = half2(mapped.a, 1);
     }
@@ -288,7 +293,8 @@ half4 FieldFrag(FieldOutput i) : SV_Target
             half rusty = (pits * 0.75h + cavity * 0.5h + streak * saturate(pits * 1.2h + cavity) * 0.35h + chipRim * 0.3h)
                 * (1 - remain * 0.6h) * (1.15h - grunge * 0.3h);
             rusty = smoothstep(0.5h, 0.72h, rusty * rustAmount * 1.25h) * (1 - saturate(scratch * 1.5h));
-            half3 rustColour = _PH_WearRust.rgb * (0.65h + 0.6h * pits) * _Tint.rgb;
+            half3 rustTone = _WorksPaint > 0.5 ? _PH_WearRust.rgb : _PH_BuildingRust.rgb;
+            half3 rustColour = rustTone * (0.65h + 0.6h * pits) * _Tint.rgb;
             albedo = lerp(albedo, rustColour, rusty);
             m.specular = lerp(m.specular, 0.06h, rusty);
             m.smoothness = lerp(m.smoothness, 0.12h, rusty);

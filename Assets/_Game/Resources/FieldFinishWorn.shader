@@ -11,6 +11,7 @@ Shader "Planet Harvest/Field Finish Worn"
         _Tint ("Tint", Color) = (1,1,1,1)
         _Glow ("Glow", Range(0, 6)) = 0
         _WearTile ("Wear tiles per pattern tile", Range(0.25, 8)) = 1
+        _WorksPaint ("Keeps the works colours (0 = building palette)", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -23,6 +24,7 @@ Shader "Planet Harvest/Field Finish Worn"
             half4 _Tint;
             half _Glow;
             half _WearTile;
+            half _WorksPaint;
         CBUFFER_END
         ENDHLSL
 
