@@ -19,7 +19,7 @@ namespace PlanetHarvest.Tests
     public class CrewSectionsTests
     {
         private const int All = CrewSections.Freight | CrewSections.Vehicles | CrewSections.Fleet | CrewSections.Precision |
-            CrewSections.Sweepers | CrewSections.Water;
+            CrewSections.Sweepers | CrewSections.Water | CrewSections.Licenses;
 
         /// <summary>A host state built anew for every update, like the running game captures it.</summary>
         private static ExpeditionSnapshot State(Action<ExpeditionSnapshot> change = null)
@@ -32,7 +32,8 @@ namespace PlanetHarvest.Tests
                 vehicles = new[] { new VehicleSnapshot { owned = true, position = new Vector3(1, 2, 3) }, new VehicleSnapshot() },
                 fleet = new[] { new RobotSnapshot { id = 1, piece = 4, hopper = new long[HarvestInventory.MaterialSlots] } },
                 precision = Array.Empty<RobotSnapshot>(), sweepers = Array.Empty<RobotSnapshot>(),
-                waterWorks = new WaterWorksSnapshot { drawn = new long[] { 10, 0 } }
+                waterWorks = new WaterWorksSnapshot { drawn = new long[] { 10, 0 } },
+                licenses = Array.Empty<LicenseSnapshot>()
             };
             change?.Invoke(state);
             return state;
@@ -80,6 +81,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual((All | kits) & ~CrewSections.Fleet, Send(sent, held, change, out _));
             change += s => s.waterWorks.drawn[1] = 1;
             Assert.AreEqual((All | kits) & ~CrewSections.Water, Send(sent, held, change, out _));
+            change += s => s.licenses = new[] { new LicenseSnapshot { line = "buffer", level = 1 } };
+            Assert.AreEqual((All | kits) & ~CrewSections.Licenses, Send(sent, held, change, out _));
             change += s => s.vehicles[0].rider = 1;
             Assert.AreEqual((All | kits) & ~CrewSections.Vehicles, Send(sent, held, change, out _));
             change += s => s.guests[0].amounts[(int)MaterialId.Stone] = 0;

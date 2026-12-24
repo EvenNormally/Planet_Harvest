@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Buildings
 {
@@ -214,7 +215,7 @@ namespace PlanetHarvest.Buildings
         /// <summary>Negative sink of the workshop: its foot lies this far above the highest ground point (metres).</summary>
         public const float WorkshopFloorLift = -.1f;
         /// <summary>Contracts from which a second field teleporter is allowed.</summary>
-        public const int SecondTeleporterContracts = 10;
+        public const int SecondTeleporterContracts = Gate.GreatEbb;
         /// <summary>Footprint of a workshop saved before version 19 (<see cref="BuildingFlags.LegacyWorkshop"/>): 4 × 5 cells.</summary>
         public static readonly Vector2Int LegacyWorkshopCells = new Vector2Int(4, 5);
         /// <summary>Exit of a workshop saved before version 19: 4 cells outward, 3 along its left side.</summary>
@@ -231,69 +232,69 @@ namespace PlanetHarvest.Buildings
             {
                 // The way into the beam network (#294): a whole route in one go. Its price is the one of a mast.
                 Device("route", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
-                    new[] { 40 }, new[] { 1 }),
+                    new[] { 40 }, new[] { Gate.Landing }),
                 Device("hopper", BuildingCategory.Logistics, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
-                    new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
+                    new[] { 30, 120, 480, 1920 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea }),
                 Device("mast", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
-                    new[] { 40, 160, 640, 2560 }, new[] { 1, 4, 9, 12 }),
-                // Mk IV hover node (#197): a mast that floats in place; licence Mk IV after contract 12.
+                    new[] { 40, 160, 640, 2560 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea }),
+                // Mk IV hover node (#197): a mast that floats in place; licence Mk IV with the dry sea.
                 Device("hovernode", BuildingCategory.Logistics, new Vector2(1.2f, 1.2f), PlaceableKind.TractorMast, GroundLoss.Floats,
-                    new[] { 2560 }, new[] { 12 }),
+                    new[] { 2560 }, new[] { Gate.DrySea }),
                 // The hall is walked and driven into: its thin floor lies above the highest ground point instead of
                 // sinking into it like the solid buildings (grass and bumps would come through the floor otherwise).
                 Grid("workshop", BuildingKind.Workshop, BuildingCategory.Vehicles, new Vector2Int(7, 6), new Vector2Int(3, 6),
-                    15, 2f, 6, new[] { 120 }, new[] { 2 }, sink: WorkshopFloorLift),
+                    15, 2f, 6, new[] { 120 }, new[] { Gate.Workshop }, sink: WorkshopFloorLift),
                 Device("robot", BuildingCategory.Robots, new Vector2(1.4f, 1.6f), PlaceableKind.DrillRobot, GroundLoss.Floats,
-                    new[] { 80 }, new[] { 3 }),
+                    new[] { 300 }, new[] { Gate.RobotWorks }),
                 Grid("survey", BuildingKind.Survey, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 350, 2500 }, new[] { 3, 9 }),
+                    22, 1.6f, 4, new[] { 350, 2500 }, new[] { Gate.RobotWorks, Gate.GreatEbb }),
                 Grid("buffer", BuildingKind.Buffer, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 250, 1500, 9000 }, new[] { 3, 6, 10 }, new[] { 400, 1600, 6400 }),
+                    22, 1.6f, 4, new[] { 250, 1500, 9000 }, new[] { Gate.RobotWorks, Gate.OpenPit, Gate.AlloySmelter }, new[] { 400, 1600, 6400 }),
                 // Stores of plan LOGISTIKNETZ §11.3 (#298): the silo is cheap for its size but keeps one material only.
                 Grid("silo", BuildingKind.Silo, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
-                    20, 1.8f, 10, new[] { 400, 2400, 14000 }, new[] { 4, 7, 11 }, new[] { 1600, 6400, 25600 }),
+                    20, 1.8f, 10, new[] { 400, 2400, 14000 }, new[] { Gate.RobotWorks, Gate.GreatEbb, Gate.DrySea }, new[] { 1600, 6400, 25600 }),
                 Grid("greatstore", BuildingKind.GreatStore, BuildingCategory.Logistics, new Vector2Int(4, 4), Vector2Int.zero,
-                    18, 2.4f, 10, new[] { 60000, 250000 }, new[] { 12, 15 }, new[] { 40000, 160000 }),
+                    18, 2.4f, 10, new[] { 60000, 250000 }, new[] { Gate.DrySea, Gate.CoreBore }, new[] { 40000, 160000 }),
                 // Cargo dock of plan LOGISTIKNETZ §11.4 (#305): the pad on its left side stays free for the vehicle.
                 Grid("dock", BuildingKind.CargoDock, BuildingCategory.Logistics, new Vector2Int(4, 4), new Vector2Int(4, 4),
-                    16, 2.2f, 10, new[] { 1200, 9000, 60000 }, new[] { 5, 8, 11 }, new[] { 2000, 8000, 30000 }),
+                    16, 2.2f, 10, new[] { 1200, 9000, 60000 }, new[] { Gate.OpenPit, Gate.AlloySmelter, Gate.DrySea }, new[] { 2000, 8000, 30000 }),
                 // Collection drone station of plan LOGISTIKNETZ §11.5 (#306): the drone sender's kit, a pad on its roof.
                 Grid("collector", BuildingKind.CollectorStation, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
-                    18, 2f, 10, new[] { 2000, 12000, 50000 }, new[] { 5, 8, 11 }, new[] { 240, 1000, 4000 }),
+                    18, 2f, 10, new[] { 2000, 12000, 50000 }, new[] { Gate.OpenPit, Gate.AlloySmelter, Gate.DrySea }, new[] { 240, 1000, 4000 }),
                 Grid("teleporter", BuildingKind.Teleporter, BuildingCategory.Base, new Vector2Int(2, 2), Vector2Int.zero,
-                    20, 1.8f, 30, new[] { 500 }, new[] { 4 }),
+                    20, 1.8f, 30, new[] { 500 }, new[] { Gate.Workshop }),
                 Grid("depot", BuildingKind.Depot, BuildingCategory.Robots, new Vector2Int(3, 3), Vector2Int.zero,
-                    20, 2f, 4, new[] { 400, 4000 }, new[] { 4, 8 }),
+                    20, 2f, 4, new[] { 400, 4000 }, new[] { Gate.Workshop, Gate.OpenPit }),
                 // The pumps (ENTSCHEIDUNGEN.md #208 ff.): their tank is the building's content (water only). The shore
                 // pump and the suction tower stand on the ground near water (WaterIntake), the floating pump on the water.
                 Grid("pump", BuildingKind.ShorePump, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 60 }, new[] { 1 }, new[] { 10 }),
+                    22, 1.6f, 4, new[] { 60 }, new[] { Gate.Suction }, new[] { 10 }),
                 Grid("pumphub", BuildingKind.PumpHub, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 300, 1200 }, new[] { 4, 7 }),
+                    22, 1.6f, 4, new[] { 300, 1200 }, new[] { Gate.FirstEbb, Gate.GreatEbb }),
                 Grid("floatpump", BuildingKind.FloatPump, BuildingCategory.Resources, new Vector2Int(3, 3), Vector2Int.zero,
-                    90, 0, 4, new[] { 1500, 8000 }, new[] { 6, 10 }, new[] { 40, 80 }, loss: GroundLoss.Floats),
+                    90, 0, 4, new[] { 1500, 8000 }, new[] { Gate.FirstEbb, Gate.GreatEbb }, new[] { 40, 80 }, loss: GroundLoss.Floats),
                 Grid("suctiontower", BuildingKind.SuctionTower, BuildingCategory.Resources, new Vector2Int(3, 3), Vector2Int.zero,
-                    20, 2f, 12, new[] { 12000, 45000 }, new[] { 9, 12 }, new[] { 120, 200 }),
+                    20, 2f, 12, new[] { 12000, 45000 }, new[] { Gate.GreatEbb, Gate.DrySea }, new[] { 120, 200 }),
                 Grid("balltank", BuildingKind.BallTank, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 6, new[] { 200, 1500 }, new[] { 2, 6 }, new[] { 500, 2500 }),
+                    22, 1.6f, 6, new[] { 200, 1500 }, new[] { Gate.Suction, Gate.FirstEbb }, new[] { 500, 2500 }),
                 // Water line (#239): the funnel of a water chain. Kept for names, icons and pins, no longer a card (Offered).
                 Device("waterbeam", BuildingCategory.Resources, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
-                    new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
+                    new[] { 30, 120, 480, 1920 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea }),
                 // The area sweeper places with its own 3 × 3 m body (PlaceableKind.Sweeper).
                 new BuildingEntry("sweeper", BuildingKind.None, BuildingCategory.Robots, BuildingPlacement.Device,
                     Vector2Int.zero, new Vector2(3, 3), Vector2Int.zero, null, PlaceableKind.Sweeper, GroundLoss.Floats, true,
-                    new[] { 600 }, new[] { 5 }),
+                    new[] { 600 }, new[] { Gate.RobotWorks }),
                 Grid("sorter", BuildingKind.Sorter, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 600 }, new[] { 3 }, new[] { SorterRules.StorageCubicMetres }),
+                    22, 1.6f, 4, new[] { 600 }, new[] { Gate.RobotWorks }, new[] { SorterRules.StorageCubicMetres }),
                 Grid("merger", BuildingKind.Merger, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 300, 1800 }, new[] { 3, 7 }, MergerRules.StorageCubicMetres),
+                    22, 1.6f, 4, new[] { 300, 1800 }, new[] { Gate.RobotWorks, Gate.OpenPit }, MergerRules.StorageCubicMetres),
                 // Drone stations (#240): beside the hangar, 3 × 3 cells with a landing pad on the roof.
                 Grid("dronesender", BuildingKind.DroneSender, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
-                    20, 1.6f, 8, new[] { 1500, 6000, 18000 }, new[] { 5, 8, 11 }, CourierRules.SenderStorage),
+                    20, 1.6f, 8, new[] { 1500, 6000, 18000 }, new[] { Gate.OpenPit, Gate.AlloySmelter, Gate.DrySea }, CourierRules.SenderStorage),
                 Grid("dronereceiver", BuildingKind.DroneReceiver, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
-                    20, 1.6f, 8, new[] { 1000, 4000, 12000 }, new[] { 5, 8, 11 }, CourierRules.ReceiverStorage),
+                    20, 1.6f, 8, new[] { 1000, 4000, 12000 }, new[] { Gate.OpenPit, Gate.AlloySmelter, Gate.DrySea }, CourierRules.ReceiverStorage),
                 Device("giant", BuildingCategory.Robots, new Vector2(7, 7), PlaceableKind.GiantRobot, GroundLoss.Floats,
-                    new[] { 1200 }, new[] { 6 }),
+                    new[] { 3000 }, new[] { Gate.RobotWorks }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,
                     20, 2f, 30, HangarTiers.Prices(), HangarTiers.Contracts()),
                 new BuildingEntry("elevatorBase", BuildingKind.None, BuildingCategory.Base, BuildingPlacement.DisplayOnly,

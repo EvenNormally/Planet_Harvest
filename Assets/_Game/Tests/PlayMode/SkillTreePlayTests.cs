@@ -100,8 +100,8 @@ namespace PlanetHarvest.Tests
             GameDriver.Click("SkillTab:carry");
             yield return null;
             var uplink = Prefix + "carry.remote";
-            Assert.IsFalse(CanBuy(uplink), "uplink U1 waits for contract 3");
-            StringAssert.Contains("3", GameDriver.TextOf(GameDriver.Require(uplink), "Voraussetzung"));
+            Assert.IsFalse(CanBuy(uplink), "uplink U1 waits for the robot works stage");
+            StringAssert.Contains(Progression.StageGate.RobotWorks.ToString(), GameDriver.TextOf(GameDriver.Require(uplink), "Voraussetzung"));
             GameDriver.Click(uplink);
             yield return null;
             Assert.AreEqual(1000000, game.Miner.Elevator.Freight.Credits, "nothing charged");

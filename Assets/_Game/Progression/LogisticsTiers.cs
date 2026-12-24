@@ -11,8 +11,12 @@ namespace PlanetHarvest.Progression
     /// </summary>
     public static class LogisticsTiers
     {
-        /// <summary>(completed contracts needed, container factor): act 1 from the start, act 2 after 4 contracts, …</summary>
-        private static readonly (int after, int factor)[] Steps = { (0, 1), (4, 4), (6, 10), (9, 25), (12, 100), (15, 250) };
+        /// <summary>(completed stages needed, container factor): one tier per act, see <see cref="StageGate.ActStarts"/>.</summary>
+        private static readonly (int after, int factor)[] Steps =
+        {
+            (StageGate.ActStarts[0], 1), (StageGate.ActStarts[1], 4), (StageGate.ActStarts[2], 10), (StageGate.ActStarts[3], 25),
+            (StageGate.ActStarts[4], 100), (StageGate.ActStarts[5], 250)
+        };
 
         public static int Count => Steps.Length;
 

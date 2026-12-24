@@ -347,15 +347,34 @@ namespace PlanetHarvest.Tests
             }
         }
 
-        /// <summary>Brings in what the running stage still needs from real terrain, so the save balance holds.</summary>
+        /// <summary>Brings in what the running stage still needs from real terrain, sea and plants, so the save balance holds.</summary>
         public static void Harvest(EarthMining miner)
         {
             var freight = miner.Elevator.Freight;
             foreach (var need in freight.Contracts.Current.Requirements)
             {
                 long missing = (freight.NeededForContract(need.Material) + Unit - 1) / Unit;
-                if (missing > 0) Sell(miner, need.Material, missing);
+                if (missing <= 0) continue;
+                if (need.Material == MaterialId.Water || need.Material == MaterialId.Biomass) Gather(miner, need.Material, missing);
+                else Sell(miner, need.Material, missing);
             }
+        }
+
+        /// <summary>
+        /// Water from the sea's reservoir and biomass on the plants' account: neither is terrain, both are booked where the
+        /// save's balance looks for them.
+        /// </summary>
+        private static void Gather(EarthMining miner, MaterialId material, long cubicMetres)
+        {
+            long volume = cubicMetres * Unit;
+            if (material == MaterialId.Water)
+                Assert.AreEqual(volume, miner.Water.Draw(miner.Planet.Earth.SeaIndex, volume), "The sea holds enough water");
+            else
+                typeof(EarthMining).GetProperty(nameof(EarthMining.PlantBiomass)).GetSetMethod(true)
+                    .Invoke(miner, new object[] { miner.PlantBiomass + volume });
+            var pack = new HarvestInventory(volume);
+            Assert.IsTrue(pack.TryAdd(material, volume));
+            Assert.AreEqual(volume, miner.Elevator.Freight.Load(pack, material), "The cannon never refuses material");
         }
 
         /// <summary>Hands harvested material to the cannon: the stage takes what it still needs, the rest is sold.</summary>

@@ -20,7 +20,7 @@ namespace PlanetHarvest.Tests
 
         /// <summary>
         /// Fulfils the first <paramref name="contracts"/> contracts through the real mining ledger (real terrain, so the
-        /// save balance holds): one shot of the cannon per contract. The precision robot is sold from the third contract on.
+        /// save balance holds): one shot of the cannon per contract. The precision robot is sold from the robot works stage on.
         /// </summary>
         internal static void FulfilContracts(EarthMining miner, int contracts)
         {

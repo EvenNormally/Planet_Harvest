@@ -44,7 +44,7 @@ namespace PlanetHarvest.Logistics
     public sealed partial class BeamNetwork
     {
         /// <summary>Completed contracts before a mast may become a junction.</summary>
-        public const int JunctionContracts = 3;
+        public const int JunctionContracts = Progression.StageGate.RobotWorks;
         private readonly List<JunctionMast> junctions = new List<JunctionMast>();
         private readonly List<BeamLine> order = new List<BeamLine>();
         private readonly HashSet<BeamLine> ordered = new HashSet<BeamLine>();

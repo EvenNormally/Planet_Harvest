@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Machines;
+using PlanetHarvest.Progression;
 using PlanetHarvest.Progression.Balancing;
 using UnityEditor;
 
@@ -12,6 +13,9 @@ namespace PlanetHarvest.Tests
     /// </summary>
     public class LogisticsBalanceTests
     {
+        private static FreightProgram Program() => UnityEditor.AssetDatabase
+            .LoadAssetAtPath<ElevatorContractSet>("Assets/_Game/ScriptableObjects/ElevatorContracts_Akt1.asset").CreateProgram();
+
         private const string BeamPath = "Assets/_Game/ScriptableObjects/TractorBeam.asset";
         /// <summary>Feld B of plan section 5.2: 32 × 32 × 2 m of soil.</summary>
         private const double FieldB = 32 * 32 * 2;
@@ -38,13 +42,13 @@ namespace PlanetHarvest.Tests
         public void LicenceFollowsTheContracts()
         {
             Assert.AreEqual(BeamTiers.MkI, LogisticsBalance.LicensedTier(0));
-            Assert.AreEqual(BeamTiers.MkI, LogisticsBalance.LicensedTier(3));
-            Assert.AreEqual(BeamTiers.MkII, LogisticsBalance.LicensedTier(4));
-            Assert.AreEqual(BeamTiers.MkII, LogisticsBalance.LicensedTier(8));
-            Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(9));
-            Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(11));
-            Assert.AreEqual(BeamTiers.MkIV, LogisticsBalance.LicensedTier(12), "Mk IV (hover node) from contract 12, #197");
-            Assert.AreEqual(BeamTiers.MkIV, LogisticsBalance.LicensedTier(18));
+            Assert.AreEqual(BeamTiers.MkI, LogisticsBalance.LicensedTier(StageGate.FirstEbb - 1));
+            Assert.AreEqual(BeamTiers.MkII, LogisticsBalance.LicensedTier(StageGate.FirstEbb));
+            Assert.AreEqual(BeamTiers.MkII, LogisticsBalance.LicensedTier(StageGate.GreatEbb - 1));
+            Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(StageGate.GreatEbb));
+            Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(StageGate.DrySea - 1));
+            Assert.AreEqual(BeamTiers.MkIV, LogisticsBalance.LicensedTier(StageGate.DrySea), "Mk IV (hover node) with the dry sea, #197");
+            Assert.AreEqual(BeamTiers.MkIV, LogisticsBalance.LicensedTier(StageGate.Count));
         }
 
         [Test]
@@ -100,11 +104,11 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void FieldB_TheLicensedChainOfActTwoCapsTheSweeper()
+        public void FieldB_TheLicensedChainOfItsTimeCapsTheSweeper()
         {
-            // Feld B is an act-2 field (4 contracts): the cannon takes everything, so the best licensed chain (Mk II,
-            // 480 m³/min) limits the sweeper. The plan's 2.3 min need Mk III, which is on sale from contract 9 on.
-            int tier = LogisticsBalance.LicensedTier(4);
+            // The sweeper comes with the robot works: the cannon takes everything, so the best licensed chain (Mk II,
+            // 480 m³/min) limits it. The plan's 2.3 min need Mk III, which is on sale from the great ebb on.
+            int tier = LogisticsBalance.LicensedTier(StageGate.RobotWorks);
             Assert.AreEqual(BeamTiers.MkII, tier);
             var best = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, tier);
             Assert.AreEqual(LogisticsLimit.Chain, best.Limit);
@@ -146,7 +150,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void CampaignModelRuleIsOptInAndBoundedByTheChains()
         {
-            var model = CampaignModel.CoastWorld();
+            var model = CampaignModel.CoastWorld(Program());
             Assert.IsFalse(model.MachinesThroughChains, "Off by default: the corridor tests keep the old rule");
             var beside = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
             for (int i = 0; i < model.Acts.Count; i++)
@@ -156,28 +160,31 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(act.Chains * 120 + act.MachineCubicMetresPerMinute, beside.Acts[i].Automated, 1e-6, act.Name);
             }
 
-            // Acts 5 and 6 start after contract 12: their chains run with Mk IV (#197).
-            int[] tiers = { BeamTiers.MkI, BeamTiers.MkII, BeamTiers.MkII, BeamTiers.MkIII, BeamTiers.MkIV, BeamTiers.MkIV };
             model.MachinesThroughChains = true;
             var through = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
             for (int i = 0; i < model.Acts.Count; i++)
             {
                 var act = model.Acts[i];
-                Assert.AreEqual(tiers[i], model.ChainTierOf(i), act.Name);
-                Assert.AreEqual(tiers[i], through.Acts[i].ChainTier, act.Name);
-                Assert.AreEqual(act.Chains * LogisticsBalance.ChainRate(tiers[i]), through.Acts[i].ChainCapacity, 1e-6, act.Name);
+                // A step runs with the licence the stages before it opened: Mk II with the first ebb, Mk III with the great
+                // ebb, Mk IV with the dry sea (#197).
+                int before = model.ContractsBefore(i);
+                int tier = before >= StageGate.DrySea ? BeamTiers.MkIV : before >= StageGate.GreatEbb ? BeamTiers.MkIII
+                    : before >= StageGate.FirstEbb ? BeamTiers.MkII : BeamTiers.MkI;
+                Assert.AreEqual(tier, model.ChainTierOf(i), act.Name);
+                Assert.AreEqual(tier, through.Acts[i].ChainTier, act.Name);
+                Assert.AreEqual(act.Chains * LogisticsBalance.ChainRate(tier), through.Acts[i].ChainCapacity, 1e-6, act.Name);
                 Assert.LessOrEqual(through.Acts[i].Automated, through.Acts[i].ChainCapacity + 1e-6, act.Name);
                 Assert.LessOrEqual(through.Acts[i].Automated, beside.Acts[i].Automated + 1e-6, act.Name);
             }
 
-            model.Acts[2].ChainTier = BeamTiers.MkI;
-            Assert.AreEqual(BeamTiers.MkI, model.ChainTierOf(2), "An act may pin its tier");
+            model.Acts[8].ChainTier = BeamTiers.MkI;
+            Assert.AreEqual(BeamTiers.MkI, model.ChainTierOf(8), "a step may pin its tier");
         }
 
         [Test]
         public void ComparisonTableRestoresTheFlag()
         {
-            var model = CampaignModel.CoastWorld();
+            var model = CampaignModel.CoastWorld(Program());
             string table = LogisticsBalance.ActComparisonTable(model, CampaignModel.CoastWorldRadius, 1);
             StringAssert.Contains("Mk III", table);
             StringAssert.Contains("über Ketten", table);

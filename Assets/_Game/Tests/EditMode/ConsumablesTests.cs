@@ -23,7 +23,7 @@ namespace PlanetHarvest.Tests
             return freight;
         }
 
-        /// <summary>Wallet past the dynamite gate (Plan 3.3: contract 3) holding exactly <paramref name="credits"/>.</summary>
+        /// <summary>Wallet past the dynamite gate (the workshop stage) holding exactly <paramref name="credits"/>.</summary>
         private static EarthFreight OpenWallet(long credits) => HandToolTests.Wallet(Consumables.DynamiteContracts, credits);
 
         private static UpgradeCatalog Catalog() => new UpgradeCatalog(
@@ -35,7 +35,7 @@ namespace PlanetHarvest.Tests
         public void ExpeditionsStartWithoutSticksAndThrowsUseUpTheStock()
         {
             var stock = new Consumables();
-            Assert.AreEqual(0, Consumables.StarterDynamite, "Plan 3.3: dynamite is bought from contract 3 on");
+            Assert.AreEqual(0, Consumables.StarterDynamite, "Plan 3.3: dynamite is bought from the workshop stage on");
             Assert.AreEqual(0, stock.Count(ConsumableKind.Dynamite));
             Assert.AreEqual(3.5f, stock.BlastRadius);
             stock.Restore(new[] { 5, 0 });

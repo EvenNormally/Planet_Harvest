@@ -60,16 +60,17 @@ namespace PlanetHarvest.Tests
             }
             // E3: one port carries 1 / 1 / 2 / 2 / 3 / 4 chains; the endgame network reaches 4 × Mk IV = 19 200 m³/min.
             Assert.AreEqual(1, LogisticsTiers.LinesPerPort(0));
-            Assert.AreEqual(4, LogisticsTiers.LinesPerPort(15));
-            Assert.AreEqual(19200, NetworkBalance.PortCeiling(15), 1);
-            Assert.AreEqual(4800, NetworkBalance.PortCeiling(12) / 3, 1, "three Mk IV chains from contract 12");
+            Assert.AreEqual(4, LogisticsTiers.LinesPerPort(StageGate.DrySea));
+            Assert.AreEqual(19200, NetworkBalance.PortCeiling(StageGate.DrySea), 1);
+            Assert.AreEqual(1920, NetworkBalance.PortCeiling(StageGate.GreatEbb) / 3, 1, "three Mk III chains from the great ebb");
         }
 
         /// <summary>The cannon takes whatever arrives, so the network is measured against what the campaign's acts dig.</summary>
         [Test]
         public void TheNetworkCarriesTheMachinesOfEveryAct()
         {
-            var model = CampaignModel.CoastWorld();
+            var model = CampaignModel.CoastWorld(UnityEditor.AssetDatabase
+                .LoadAssetAtPath<ElevatorContractSet>("Assets/_Game/ScriptableObjects/ElevatorContracts_Akt1.asset").CreateProgram());
             for (int i = 0; i < model.Acts.Count; i++)
             {
                 var act = model.Acts[i];

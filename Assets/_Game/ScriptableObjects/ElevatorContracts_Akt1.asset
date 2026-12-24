@@ -35,166 +35,120 @@ MonoBehaviour:
       cubicMetres: 20
     - material: 2
       cubicMetres: 12
-  - id: tragwerk
-    title: Tragwerk
+  - id: werkzeugschmiede
+    title: Werkzeugschmiede
     act: Akt 1
-    bonusCredits: 15
-    requirements:
-    - material: 4
-      cubicMetres: 4
-    - material: 2
-      cubicMetres: 12
-  - id: stromleitungen
-    title: Stromleitungen
-    act: Akt 1
-    bonusCredits: 20
-    requirements:
-    - material: 5
-      cubicMetres: 5
-    - material: 3
-      cubicMetres: 10
-  - id: orbitalsensoren
-    title: Orbitalsensoren
-    act: Akt 1
-    bonusCredits: 30
-    requirements:
-    - material: 6
-      cubicMetres: 3
-    - material: 5
-      cubicMetres: 2
-  - id: lastenlift
-    title: Lastenlift
-    act: Akt 2
-    bonusCredits: 40
-    requirements:
-    - material: 2
-      cubicMetres: 60
-    - material: 4
-      cubicMetres: 8
-  - id: sortierhalle
-    title: Sortierhalle
-    act: Akt 2
-    bonusCredits: 50
-    requirements:
-    - material: 3
-      cubicMetres: 40
-    - material: 5
-      cubicMetres: 6
-    - material: 2
-      cubicMetres: 30
-  - id: kuehlkreislauf
-    title: "K\xFChlkreislauf"
-    act: Akt 3
     bonusCredits: 60
     requirements:
-    - material: 7
-      cubicMetres: 20
     - material: 4
-      cubicMetres: 6
-  - id: biolabor
-    title: Biolabor
-    act: Akt 3
-    bonusCredits: 70
+      cubicMetres: 12
+    - material: 5
+      cubicMetres: 40
+    - material: 2
+      cubicMetres: 420
+  - id: absaugtechnik
+    title: Absaugtechnik
+    act: Akt 2
+    bonusCredits: 120
+    requirements:
+    - material: 3
+      cubicMetres: 900
+    - material: 2
+      cubicMetres: 500
+    - material: 5
+      cubicMetres: 60
+  - id: werkstatthalle
+    title: Werkstatthalle
+    act: Akt 2
+    bonusCredits: 200
+    requirements:
+    - material: 4
+      cubicMetres: 160
+    - material: 5
+      cubicMetres: 120
+    - material: 6
+      cubicMetres: 40
+  - id: erste_ebbe
+    title: Erste Ebbe
+    act: Akt 2
+    bonusCredits: 300
     requirements:
     - material: 7
-      cubicMetres: 20
-    - material: 8
-      cubicMetres: 10
+      cubicMetres: 12000
+    - material: 4
+      cubicMetres: 100
+  - id: roboterwerk
+    title: Roboterwerk
+    act: Akt 3
+    bonusCredits: 450
+    requirements:
+    - material: 4
+      cubicMetres: 400
     - material: 5
-      cubicMetres: 4
+      cubicMetres: 300
+    - material: 6
+      cubicMetres: 100
+    - material: 8
+      cubicMetres: 40
   - id: kristallresonator
     title: Kristallresonator
     act: Akt 3
-    bonusCredits: 100
+    bonusCredits: 600
     requirements:
     - material: 9
-      cubicMetres: 6
+      cubicMetres: 200
     - material: 6
-      cubicMetres: 4
-  - id: titantraeger
-    title: "Titantr\xE4ger"
-    act: Akt 4
-    bonusCredits: 120
-    requirements:
-    - material: 11
-      cubicMetres: 8
-    - material: 2
-      cubicMetres: 30
-  - id: quarzlinsen
-    title: Quarzlinsen
-    act: Akt 4
-    bonusCredits: 140
-    requirements:
-    - material: 6
-      cubicMetres: 6
-    - material: 9
-      cubicMetres: 4
-  - id: industriehalle
-    title: Industriehalle
-    act: Akt 4
-    bonusCredits: 180
-    requirements:
-    - material: 11
-      cubicMetres: 12
-    - material: 4
-      cubicMetres: 10
-    - material: 5
-      cubicMetres: 6
-  - id: goldkontakte
-    title: Goldkontakte
-    act: Akt 5
-    bonusCredits: 400
-    requirements:
-    - material: 10
       cubicMetres: 300
     - material: 5
+      cubicMetres: 200
+  - id: tagebauwerk
+    title: Tagebauwerk
+    act: Akt 4
+    bonusCredits: 900
+    requirements:
+    - material: 11
+      cubicMetres: 800
+    - material: 4
+      cubicMetres: 3000
+    - material: 5
       cubicMetres: 1500
-  - id: alienlegierung
-    title: Alien-Legierung
+  - id: grosse_ebbe
+    title: "Gro\xDFe Ebbe"
+    act: Akt 4
+    bonusCredits: 1200
+    requirements:
+    - material: 7
+      cubicMetres: 60000
+    - material: 11
+      cubicMetres: 500
+  - id: legierungsschmelze
+    title: Legierungsschmelze
     act: Akt 5
-    bonusCredits: 600
+    bonusCredits: 1800
     requirements:
     - material: 12
       cubicMetres: 500
+    - material: 10
+      cubicMetres: 300
     - material: 11
       cubicMetres: 1500
-  - id: orbitalring
-    title: Orbitalring
+  - id: trockenes_meer
+    title: Trockenes Meer
     act: Akt 5
-    bonusCredits: 900
+    bonusCredits: 2500
     requirements:
-    - material: 2
-      cubicMetres: 60000
-    - material: 4
-      cubicMetres: 8000
-    - material: 11
-      cubicMetres: 3000
+    - material: 7
+      cubicMetres: 160000
   - id: kernbohrung
     title: Kernbohrung
     act: Akt 6
-    bonusCredits: 1500
-    requirements:
-    - material: 13
-      cubicMetres: 200
-    - material: 12
-      cubicMetres: 600
-  - id: planetenschale
-    title: Planetenschale
-    act: Akt 6
-    bonusCredits: 2500
+    bonusCredits: 5000
     requirements:
     - material: 2
       cubicMetres: 400000
     - material: 3
       cubicMetres: 150000
-  - id: letzte_lieferung
-    title: Letzte Lieferung
-    act: Akt 6
-    bonusCredits: 5000
-    requirements:
     - material: 13
       cubicMetres: 3000
     - material: 10
       cubicMetres: 2000
-    - material: 9
-      cubicMetres: 1200

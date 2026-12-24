@@ -377,8 +377,8 @@ namespace PlanetHarvest.Tests
             Assert.Greater(robot.RefusedCells, 0);
             AssertCleared(soft, terrain, "everything up to H2");
 
-            // Depot stage 2 after contract 5: the robot also takes the H3 rest it left standing in the mixed shells above.
-            robot.Hardness = RobotCatalog.HardnessFor(RobotClass.Precision, 2, 5);
+            // Depot stage 2 with the crystal resonator: the robot also takes the H3 rest it left standing in the mixed shells above.
+            robot.Hardness = RobotCatalog.HardnessFor(RobotClass.Precision, 2, Progression.StageGate.Resonator);
             Assert.AreEqual(3, robot.Hardness);
             Assert.IsTrue(robot.Configure(robot.Zone, 32, MaterialFilter.All));
             Assert.AreEqual(RobotState.Working, robot.State);

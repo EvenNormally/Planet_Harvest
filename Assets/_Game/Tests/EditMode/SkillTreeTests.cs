@@ -16,6 +16,8 @@ namespace PlanetHarvest.Tests
             var freight = new EarthFreight(TestFreight.Act1());
             TestFreight.Deliver(freight, MaterialId.Quartz, 150);
             Assert.AreEqual(0, freight.CompletedContracts, "the landing contract does not ask for quartz: sold at once");
+            // More stages than the test program has: the building fixture's 16.
+            if (completed > freight.Program.Contracts.Count) return BuildingFixture.Wallet(completed, 100000);
             TestFreight.Complete(freight, completed);
             Assert.AreEqual(completed, freight.CompletedContracts);
             return freight;
@@ -49,19 +51,19 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(-1, node.Requires, "the uplink needs no carry.pack any more");
             CollectionAssert.AreEqual(new[] { 350, 1500, 6000, 30000, 120000 }, node.Prices);
             for (int level = 1; level <= 5; level++)
-                Assert.AreEqual(new[] { 3, 4, 6, 9, 12 }[level - 1], node.ContractsFor(level));
+                Assert.AreEqual(new[] { StageGate.RobotWorks, StageGate.RobotWorks, StageGate.OpenPit, StageGate.GreatEbb, StageGate.DrySea }[level - 1], node.ContractsFor(level));
             Assert.AreEqual(PackUplink.MaxLevel, node.MaxLevel);
             CollectionAssert.AreEqual(new[] { 100, 900, 2500 }, SkillCatalog.Nodes[SkillCatalog.MoveDash].Prices);
-            CollectionAssert.AreEqual(new[] { 2, 6, 9 }, SkillCatalog.Nodes[SkillCatalog.MoveDash].Contracts);
+            CollectionAssert.AreEqual(new[] { StageGate.Workshop, StageGate.Resonator, StageGate.GreatEbb }, SkillCatalog.Nodes[SkillCatalog.MoveDash].Contracts);
             Assert.AreEqual(SkillCatalog.MoveSpeed, SkillCatalog.Nodes[SkillCatalog.MoveDash].Requires);
             CollectionAssert.AreEqual(new[] { 200, 1200, 3500 }, SkillCatalog.Nodes[SkillCatalog.MoveThrust].Prices);
-            CollectionAssert.AreEqual(new[] { 3, 6, 10 }, SkillCatalog.Nodes[SkillCatalog.MoveThrust].Contracts);
+            CollectionAssert.AreEqual(new[] { StageGate.Workshop, StageGate.Resonator, StageGate.AlloySmelter }, SkillCatalog.Nodes[SkillCatalog.MoveThrust].Contracts);
             Assert.AreEqual(SkillCatalog.MoveJump, SkillCatalog.Nodes[SkillCatalog.MoveThrust].Requires);
             CollectionAssert.AreEqual(new[] { 150, 1200, 3000 }, SkillCatalog.Nodes[SkillCatalog.CarryOre].Prices);
-            CollectionAssert.AreEqual(new[] { 3, 7, 11 }, SkillCatalog.Nodes[SkillCatalog.CarryOre].Contracts);
+            CollectionAssert.AreEqual(new[] { StageGate.RobotWorks, StageGate.OpenPit, StageGate.AlloySmelter }, SkillCatalog.Nodes[SkillCatalog.CarryOre].Contracts);
             Assert.AreEqual(-1, SkillCatalog.Nodes[SkillCatalog.CarryOre].Requires);
             CollectionAssert.AreEqual(new[] { 250, 1000 }, SkillCatalog.Nodes[SkillCatalog.SenseBearing].Prices);
-            CollectionAssert.AreEqual(new[] { 3, 7 }, SkillCatalog.Nodes[SkillCatalog.SenseBearing].Contracts);
+            CollectionAssert.AreEqual(new[] { StageGate.Workshop, StageGate.OpenPit }, SkillCatalog.Nodes[SkillCatalog.SenseBearing].Contracts);
             Assert.AreEqual(SkillCatalog.ToolSonar, SkillCatalog.Nodes[SkillCatalog.SenseBearing].Requires);
             Assert.AreEqual(-1, SkillCatalog.Nodes[SkillCatalog.ToolSonar].Requires, "the sonar lost its predecessor");
         }
@@ -73,10 +75,10 @@ namespace PlanetHarvest.Tests
             long credits = early.Credits;
             Assert.GreaterOrEqual(credits, 350);
             var skills = new SkillSet();
-            Assert.IsFalse(skills.CanBuy(SkillCatalog.CarryRemote, credits, 2));
+            Assert.IsFalse(skills.CanBuy(SkillCatalog.CarryRemote, credits, StageGate.RobotWorks - 1));
             Assert.IsFalse(skills.TryBuy(SkillCatalog.CarryRemote, early));
             Assert.AreEqual(credits, early.Credits, "nothing charged");
-            Assert.AreEqual(3, skills.NextRequiredContracts(SkillCatalog.CarryRemote));
+            Assert.AreEqual(StageGate.RobotWorks, skills.NextRequiredContracts(SkillCatalog.CarryRemote));
 
             // Loading never checks thresholds: a save may hold U5 at any stage.
             var levels = new int[SkillCatalog.Count];
@@ -89,14 +91,16 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(5, loaded.UplinkLevel);
             Assert.AreEqual(3, loaded.DashLevel);
 
-            var later = Wallet(3);
+            var later = Wallet(StageGate.RobotWorks);
             Assert.IsTrue(skills.TryBuy(SkillCatalog.CarryRemote, later));
             Assert.AreEqual(1, skills.UplinkLevel);
-            Assert.IsFalse(skills.TryBuy(SkillCatalog.CarryRemote, later), "U2 waits for contract 4");
-            Assert.AreEqual(4, skills.NextRequiredContracts(SkillCatalog.CarryRemote));
-            var act2 = Wallet(4);
-            Assert.IsTrue(skills.TryBuy(SkillCatalog.CarryRemote, act2));
+            Assert.IsTrue(skills.TryBuy(SkillCatalog.CarryRemote, later), "U2 opens with the same stage");
             Assert.AreEqual(2, skills.UplinkLevel);
+            Assert.IsFalse(skills.TryBuy(SkillCatalog.CarryRemote, later), "U3 waits for the open pit");
+            Assert.AreEqual(StageGate.OpenPit, skills.NextRequiredContracts(SkillCatalog.CarryRemote));
+            var act4 = Wallet(StageGate.OpenPit);
+            Assert.IsTrue(skills.TryBuy(SkillCatalog.CarryRemote, act4));
+            Assert.AreEqual(3, skills.UplinkLevel);
         }
 
         [Test]
@@ -106,8 +110,8 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(skills.CanBuy(SkillCatalog.MoveDash, 1000000, 20), "dash needs move.speed");
             Assert.IsFalse(skills.CanBuy(SkillCatalog.MoveThrust, 1000000, 20), "thrust needs move.jump");
             Assert.IsFalse(skills.CanBuy(SkillCatalog.SenseBearing, 1000000, 20), "bearing needs the sonar");
-            Assert.IsTrue(skills.CanBuy(SkillCatalog.CarryOre, 1000000, 3));
-            Assert.IsFalse(skills.CanBuy(SkillCatalog.CarryOre, 1000000, 2));
+            Assert.IsTrue(skills.CanBuy(SkillCatalog.CarryOre, 1000000, StageGate.RobotWorks));
+            Assert.IsFalse(skills.CanBuy(SkillCatalog.CarryOre, 1000000, StageGate.RobotWorks - 1));
             Assert.IsTrue(skills.CanBuy(SkillCatalog.ToolSonar, 1000000, 0), "the sonar is open from the start");
         }
 

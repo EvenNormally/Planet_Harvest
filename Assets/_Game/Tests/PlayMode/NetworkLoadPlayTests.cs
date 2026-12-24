@@ -203,8 +203,9 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             var purse = freight.Capture();
             purse.credits = 10000000;
-            // Junctions need three finished contracts.
-            foreach (var spec in freight.Program.Materials) purse.deliveredByMaterial[(int)spec.Id] = 1000 * HarvestInventory.CubicMetre;
+            // Junctions come with the robot works stage: exactly the deliveries of the stages up to it.
+            for (int stage = 0; stage < BeamNetwork.JunctionContracts; stage++)
+                foreach (var need in freight.Program.Contracts[stage].Requirements) purse.deliveredByMaterial[(int)need.Material] += need.Volume;
             purse.stage = purse.rewardedContracts = Progression.ContractLedger.CountCompleted(freight.Program, purse.deliveredByMaterial);
             freight.Restore(purse);
             Assert.GreaterOrEqual(freight.CompletedContracts, BeamNetwork.JunctionContracts, "precondition");

@@ -238,7 +238,7 @@ namespace PlanetHarvest.UI
             ["beam.branched"] = ("Abzweig begonnen · nächsten Mast setzen", "Branch started · place the next mast"),
             ["beam.merged"] = ("Kette mündet in den Knotenmast", "Chain joins the junction mast"),
             ["beam.cut"] = ("Einmündung gelöst", "Chain taken off the junction"),
-            ["beam.junctionLocked"] = ("Knotenmasten ab {0} Aufträgen", "Junction masts from {0} contracts"),
+            ["beam.junctionLocked"] = ("Knotenmasten nach Stufe {0}", "Junction masts after stage {0}"),
             ["beam.junctionHopper"] = ("Am Trichter geht kein Abzweig ab · ersten Mast nehmen", "No branch at the hopper · use the first mast"),
             ["beam.junctionLast"] = ("Letzter Mast vor dem Ziel · einen Mast davor nehmen", "Last mast before the target · use the one before it"),
             ["beam.junctionOutlets"] = ("Höchstens {0} Abgänge je Knotenmast", "At most {0} ways out of a junction mast"),

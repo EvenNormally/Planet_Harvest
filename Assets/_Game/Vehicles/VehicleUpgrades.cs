@@ -1,6 +1,7 @@
 using System;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Vehicles
 {
@@ -87,66 +88,66 @@ namespace PlanetHarvest.Vehicles
 
         private static readonly VehicleStage[][] Table =
         {
-            // HoverBike: 150 Cr from contract 2, ×2.6.
+            // HoverBike: 150 Cr from the workshop stage, ×2.6.
             new[]
             {
                 new VehicleStage(speed: 2.6f),
                 new VehicleStage(200, 0, speed: 3.2f),
-                new VehicleStage(450, 4, cargo: 120, speed: 3.2f),
-                new VehicleStage(1000, 6, cargo: 120, speed: 3.2f, sprint: 2.4f)
+                new VehicleStage(450, Gate.FirstEbb, cargo: 120, speed: 3.2f),
+                new VehicleStage(1000, Gate.Resonator, cargo: 120, speed: 3.2f, sprint: 2.4f)
             },
-            // HoverHauler: 420 Cr from contract 10, ×2.
+            // HoverHauler: 420 Cr from the great ebb, ×2.
             new[]
             {
                 new VehicleStage(cargo: 1500, speed: 2),
                 new VehicleStage(900, 0, cargo: 4000, speed: 2),
-                new VehicleStage(2000, 11, cargo: 4000, speed: 2, transferRate: 250, transferRange: 25),
-                new VehicleStage(5000, 13, cargo: 12000, speed: 2.8f, transferRate: 250, transferRange: 25),
-                new VehicleStage(12000, 15, cargo: 30000, speed: 2.8f, transferRate: 250, transferRange: 25, passive: true)
+                new VehicleStage(2000, Gate.AlloySmelter, cargo: 4000, speed: 2, transferRate: 250, transferRange: 25),
+                new VehicleStage(5000, Gate.DrySea, cargo: 12000, speed: 2.8f, transferRate: 250, transferRange: 25),
+                new VehicleStage(12000, Gate.CoreBore, cargo: 30000, speed: 2.8f, transferRate: 250, transferRange: 25, passive: true)
             },
-            // GiantDrill: 900 Cr from contract 5, tube r 4 m, H2.
+            // GiantDrill: 900 Cr from the open-pit stage, tube r 4 m, H2.
             new[]
             {
                 new VehicleStage(cargo: 1500, drive: 6, dig: 2.5f, radius: 4, hardness: 2),
-                new VehicleStage(1800, 6, cargo: 1500, drive: 6, dig: 2.5f, radius: 4, hardness: 2, ramp: true),
-                new VehicleStage(3600, 7, cargo: 3000, drive: 6, dig: 2.5f, radius: 4, hardness: 3, ramp: true),
-                new VehicleStage(7200, 11, cargo: 3000, drive: 6, dig: 3, radius: 5.5f, hardness: 4, ramp: true),
-                new VehicleStage(15000, 13, cargo: 8000, drive: 6, dig: 3, radius: 5.5f, hardness: 5, ramp: true)
+                new VehicleStage(1800, Gate.OpenPit, cargo: 1500, drive: 6, dig: 2.5f, radius: 4, hardness: 2, ramp: true),
+                new VehicleStage(3600, Gate.GreatEbb, cargo: 3000, drive: 6, dig: 2.5f, radius: 4, hardness: 3, ramp: true),
+                new VehicleStage(7200, Gate.AlloySmelter, cargo: 3000, drive: 6, dig: 3, radius: 5.5f, hardness: 4, ramp: true),
+                new VehicleStage(15000, Gate.DrySea, cargo: 8000, drive: 6, dig: 3, radius: 5.5f, hardness: 5, ramp: true)
             },
-            // BucketWheel: 6000 Cr from contract 8, wheel Ø 10 m, pendulum ±35° at 14°/s (by hand all the way round), H2.
+            // BucketWheel: 6000 Cr from the open-pit stage, wheel Ø 10 m, pendulum ±35° at 14°/s (by hand all the way round), H2.
             new[]
             {
                 new VehicleStage(cargo: 6000, drive: 3, dig: .5f, radius: 5, slewLimit: 35, slewRate: 14, hardness: 2),
-                new VehicleStage(4000, 9, cargo: 6000, drive: 3, dig: .5f, radius: 5, slewLimit: 50, slewRate: 18, hardness: 2),
-                new VehicleStage(12000, 10, cargo: 12000, drive: 3, dig: .5f, radius: 5, slewLimit: 50, slewRate: 18, hardness: 3),
-                new VehicleStage(30000, 12, cargo: 12000, drive: 3, dig: .5f, radius: 6.5f, slewLimit: 50, slewRate: 18, hardness: 3),
-                new VehicleStage(60000, 14, cargo: 20000, drive: 3, dig: .5f, radius: 6.5f, slewLimit: 50, slewRate: 18, hardness: 3,
+                new VehicleStage(4000, Gate.GreatEbb, cargo: 6000, drive: 3, dig: .5f, radius: 5, slewLimit: 50, slewRate: 18, hardness: 2),
+                new VehicleStage(12000, Gate.AlloySmelter, cargo: 12000, drive: 3, dig: .5f, radius: 5, slewLimit: 50, slewRate: 18, hardness: 3),
+                new VehicleStage(30000, Gate.DrySea, cargo: 12000, drive: 3, dig: .5f, radius: 6.5f, slewLimit: 50, slewRate: 18, hardness: 3),
+                new VehicleStage(60000, Gate.CoreBore, cargo: 20000, drive: 3, dig: .5f, radius: 6.5f, slewLimit: 50, slewRate: 18, hardness: 3,
                     transferRate: 200, transferRange: 25)
             },
-            // DriftCollector: 350 Cr from contract 4, ×2.4, takes packs from 75 % within 30 m.
+            // DriftCollector: 350 Cr from the workshop stage, ×2.4, takes packs from 75 % within 30 m.
             new[]
             {
                 new VehicleStage(cargo: 400, speed: 2.4f, collectShare: .75f, collectRange: 30),
                 new VehicleStage(1050, 0, cargo: 800, speed: 2.4f, collectShare: .75f, collectRange: 30),
                 new VehicleStage(2800, 0, cargo: 1600, speed: 2.4f, collectShare: .75f, collectRange: 30),
-                new VehicleStage(4000, 8, cargo: 1600, speed: 2.4f, collectShare: .25f, collectRange: 50),
-                new VehicleStage(9000, 12, cargo: 4000, speed: 2.4f, collectShare: .25f, collectRange: 50)
+                new VehicleStage(4000, Gate.OpenPit, cargo: 1600, speed: 2.4f, collectShare: .25f, collectRange: 50),
+                new VehicleStage(9000, Gate.DrySea, cargo: 4000, speed: 2.4f, collectShare: .25f, collectRange: 50)
             },
-            // CrystalCrawler: 2400 Cr from contract 10 (+200 m³ crystal), swath 14 m, H3.
+            // CrystalCrawler: 2400 Cr from the resonator stage (+200 m³ crystal), swath 14 m, H3.
             new[]
             {
                 new VehicleStage(cargo: 6000, drive: 5, dig: 3, radius: 2.5f, length: 14, hardness: 3),
                 new VehicleStage(7200, 0, cargo: 12000, drive: 5, dig: 3, radius: 2.5f, length: 14, hardness: 3),
                 new VehicleStage(19200, 0, cargo: 24000, drive: 5, dig: 3, radius: 2.5f, length: 14, hardness: 3),
-                new VehicleStage(30000, 13, cargo: 24000, drive: 5, dig: 3, radius: 3.5f, length: 22, hardness: 4)
+                new VehicleStage(30000, Gate.DrySea, cargo: 24000, drive: 5, dig: 3, radius: 3.5f, length: 22, hardness: 4)
             },
-            // Leviathan: 60000 Cr from contract 16 (+200 m³ core material), maw r 16 m, H5, no hold.
+            // Leviathan: 60000 Cr from the core bore stage (+200 m³ core material), maw r 16 m, H5, no hold.
             new[]
             {
                 new VehicleStage(drive: 12, dig: 8, radius: 16, hardness: 5),
                 new VehicleStage(180000, 0, drive: 12, dig: 8, radius: 20, hardness: 5),
                 new VehicleStage(480000, 0, drive: 12, dig: 8, radius: 24, hardness: 5),
-                new VehicleStage(600000, 17, drive: 15, dig: 10, radius: 24, hardness: 5)
+                new VehicleStage(600000, Gate.CoreBore, drive: 15, dig: 10, radius: 24, hardness: 5)
             }
         };
 

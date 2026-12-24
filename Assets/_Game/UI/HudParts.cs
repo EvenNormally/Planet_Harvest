@@ -68,7 +68,8 @@ namespace PlanetHarvest.UI
     /// </summary>
     public sealed class ContractStrip : MonoBehaviour
     {
-        public const float Width = 300, Height = 64;
+        // 70 high: three rows and the unlock line; the HUD at rest may cover 9 % of the picture at most.
+        public const float Width = 300, Height = 70;
         private const int Cells = 3;
 
         private sealed class Cell
@@ -81,23 +82,30 @@ namespace PlanetHarvest.UI
 
         private readonly Cell[] cells = new Cell[Cells];
         private Glide ring;
-        private TextMeshProUGUI level, title, note;
+        private TextMeshProUGUI level, title, note, unlocks, sea;
         private Punch punch;
-        private int seenRevision = int.MinValue, seenLanguage = -1;
+        private int seenRevision = int.MinValue, seenLanguage = -1, seenSea = int.MinValue;
 
         public static ContractStrip Create(RectTransform root, TMP_FontAsset font)
         {
             var plate = HudKit.Plate(root, "Lieferauftrag", new Vector2(0, 1), new Vector2(HudKit.Margin, -14), new Vector2(Width, Height), UiKit.Navy);
             var strip = plate.gameObject.AddComponent<ContractStrip>();
             strip.punch = plate.gameObject.AddComponent<Punch>();
-            strip.ring = UiGauges.Ring(plate, "Auftragsring", 10, 13, 38, UiKit.Orange, 5);
-            strip.level = UiKit.Label(plate, font, 58, 5, Width - 68, 14, 11, UiKit.Mint, TextRole.Caption, true);
+            strip.ring = UiGauges.Ring(plate, "Auftragsring", 10, 9, 38, UiKit.Orange, 5);
+            strip.level = UiKit.Label(plate, font, 58, 2, Width - 68, 14, 11, UiKit.Mint, TextRole.Caption, true);
             strip.level.characterSpacing = 2;
-            strip.title = UiKit.Label(plate, font, 58, 18, Width - 68, 20, 15, UiKit.Paper, TextRole.Value, true);
-            strip.note = UiKit.Label(plate, font, 58, 40, Width - 68, 18, 12, UiKit.Muted, TextRole.Caption);
+            strip.title = UiKit.Label(plate, font, 58, 15, Width - 68, 20, 15, UiKit.Paper, TextRole.Value, true);
+            strip.note = UiKit.Label(plate, font, 58, 36, Width - 68, 18, 12, UiKit.Muted, TextRole.Caption);
+            // What the stage puts on sale (StageUnlocks): the reason to fill it.
+            strip.unlocks = UiKit.Label(plate, font, 10, 55, Width - 20, 14, 11, UiKit.Mint, TextRole.Caption);
+            strip.unlocks.textWrappingMode = TextWrappingModes.NoWrap;
+            strip.unlocks.overflowMode = TextOverflowModes.Ellipsis;
+            // How full the sea still is, while a stage empties it (SeaPlan).
+            strip.sea = UiKit.Label(plate, font, Width - 96, 18, 86, 16, 11, UiKit.Mint, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
+            strip.sea.name = "Meerespegel";
             for (int i = 0; i < Cells; i++)
             {
-                var cell = new Cell { Rect = HudKit.Rect(plate, "Bedarf " + i, new Vector2(0, 1), new Vector2(58 + i * 80, -40), new Vector2(78, 20)) };
+                var cell = new Cell { Rect = HudKit.Rect(plate, "Bedarf " + i, new Vector2(0, 1), new Vector2(58 + i * 80, -36), new Vector2(78, 20)) };
                 cell.Icon = UiKit.Box(cell.Rect, 0, 1, 18, 18, Color.white);
                 cell.Icon.name = "Symbol";
                 cell.Icon.preserveAspect = true;
@@ -111,20 +119,32 @@ namespace PlanetHarvest.UI
         /// <summary>A finished contract lifts the strip once.</summary>
         public void Celebrate() => punch.Play();
 
-        public void Refresh(EarthFreight cargo)
+        /// <param name="seaFill">Share of the sea that is left (0 … 1), below 0 on a world without a sea.</param>
+        public void Refresh(EarthFreight cargo, double seaFill = -1)
         {
-            if (cargo.Revision == seenRevision && Localization.Revision == seenLanguage) return;
+            // Whole per cent: the reading changes a hundred times while the sea empties, not every frame.
+            int seaShown = seaFill < 0 ? -1 : Mathf.CeilToInt((float)(seaFill * 100 - 1e-4));
+            if (cargo.Revision == seenRevision && Localization.Revision == seenLanguage && seaShown == seenSea) return;
             seenRevision = cargo.Revision;
             seenLanguage = Localization.Revision;
+            seenSea = seaShown;
             const long unit = HarvestInventory.CubicMetre;
             var contracts = cargo.Contracts;
             var contract = contracts.Current;
             level.text = contract == null ? Localization.Text("hud.contractsDone")
                 : Localization.Format("hud.contract", contracts.Completed + 1, contracts.Count, contract.Act.ToUpperInvariant());
             title.text = contract == null ? Localization.Text("hud.freeMining") : contract.Title;
+            bool seaStage = seaShown >= 0 && SeaPlan.IsSeaStage(contract);
+            sea.gameObject.SetActive(seaStage);
+            if (seaStage) sea.text = Localization.Format("hud.sea", seaShown);
+            // The sea level stands beside the title, not on it.
+            title.rectTransform.sizeDelta = new Vector2(Width - 68 - (seaStage ? 90 : 0), 20);
             ring.Set(contract == null ? 1 : (float)cargo.StageProgressTotal / contract.RequiredVolume);
             note.gameObject.SetActive(contract == null);
             if (contract == null) note.text = Localization.Text("hud.freeMiningHint");
+            string opens = contract == null ? string.Empty : StageUnlocks.Headline(contracts.Completed + 1);
+            unlocks.gameObject.SetActive(opens.Length > 0);
+            if (opens.Length > 0) unlocks.text = Localization.Format("hud.unlocks", opens);
             int used = 0;
             if (contract != null)
             {

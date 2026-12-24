@@ -76,8 +76,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(new[] { 12f, 16f, 22f }, new[] { CollectorRules.SpeedOf(0), CollectorRules.SpeedOf(1), CollectorRules.SpeedOf(2) });
             Assert.AreEqual(new[] { 40, 70, 110 }, new[] { CollectorRules.RadiusOf(0), CollectorRules.RadiusOf(1), CollectorRules.RadiusOf(2) });
             Assert.AreEqual(new[] { 1, 2, 2 }, new[] { CollectorRules.Outlets(0), CollectorRules.Outlets(1), CollectorRules.Outlets(2) });
-            Assert.AreEqual(3, BuildingCatalog.Limit(entry, 11, 1));
-            Assert.AreEqual(4, BuildingCatalog.Limit(entry, 12, 1), "a fourth station from contract 12");
+            Assert.AreEqual(3, BuildingCatalog.Limit(entry, StageGate.DrySea - 1, 1));
+            Assert.AreEqual(4, BuildingCatalog.Limit(entry, StageGate.DrySea, 1), "a fourth station with the dry sea");
             Assert.AreEqual(new[] { 1, 1, 2 }, new[] { CrateClaims.Slots(RobotClass.Precision), CrateClaims.Slots(RobotClass.Sweeper), CrateClaims.Slots(RobotClass.Giant) });
         }
 

@@ -122,19 +122,39 @@ namespace PlanetHarvest.Tests
         private static List<Vector3Int> NewCells(VoxelPlanet planet, HashSet<Vector3Int> before) =>
             planet.Data.Removed.Where(c => !before.Contains(c)).ToList();
 
-        /// <summary>Opens the bank menu without travelling, buys the tool if needed and its stages up to <paramref name="stage"/>.</summary>
+        /// <summary>
+        /// Buys the tool if needed and its stages up to <paramref name="stage"/> at the desks of the station, then stands where it
+        /// was (all within one frame).
+        /// </summary>
         private static void BuyToolStage(EarthMining miner, MiningTool tool, int stage)
         {
-            miner.OpenMenu(FieldMenu.Workshop);
+            // New tools hang in the tool room, their stages are sold in the upgrade room.
+            var back = StandAtDesk(miner);
+            miner.OpenDesk(Station.StationDesk.Tools);
             try
             {
                 var tools = miner.Equipment.Tools;
                 if (!tools.Owns(tool)) Assert.IsTrue(miner.ChooseTool(tool), $"{tool} kaufen");
+                EarthEquipmentTests.StandAt(miner, Station.StationDesk.ToolStages);
+                miner.OpenDesk(Station.StationDesk.ToolStages);
                 for (int i = 0; i < HandToolCatalog.StageCount && tools.Level(tool) < stage; i++)
                     Assert.IsTrue(miner.ChooseToolLevel(tool), $"{tool} Stufe {tools.Level(tool) + 1} kaufen");
                 Assert.AreEqual(stage, tools.Level(tool));
             }
-            finally { miner.CloseMenu(); }
+            finally
+            {
+                miner.CloseMenu();
+                miner.Place(back.location, back.position, back.rotation);
+            }
+        }
+
+        /// <summary>Puts the player in front of the station's desks and returns where it stood.</summary>
+        private static (Station.CrewLocation location, Vector3 position, Quaternion rotation) StandAtDesk(EarthMining miner,
+            Station.StationDesk desk = Station.StationDesk.Tools)
+        {
+            var back = (miner.Location, miner.transform.position, miner.transform.rotation);
+            EarthEquipmentTests.StandAt(miner, desk);
+            return back;
         }
 
         // ------------------------------------------------------------------ PRG: hand tools
@@ -155,27 +175,43 @@ namespace PlanetHarvest.Tests
                 {
                     var tool = (MiningTool)i;
                     var stage = HandToolCatalog.Stage(tool, 0);
-                    // Every tool the player can have before contract 2 (the suction trunk is the first one from contract 2).
-                    if (stage.RequiredContracts >= 2) continue;
+                    // Every tool the player can have before the suction stage (the suction trunk is the first continuous one).
+                    if (stage.RequiredContracts >= StageGate.Suction) continue;
                     Assert.AreEqual(ToolInput.Tap, HandToolCatalog.Input(tool), $"{tool}: before the suction trunk every tool is a tap tool");
                     if (!miner.Equipment.Tools.Owns(tool)) Assert.IsTrue(developer.SetToolOwned(tool, true), tool.ToString());
                     Assert.IsTrue(miner.EquipTool(tool), tool.ToString());
                     yield return Meadow(game, 20 + i, 70);
                     var before = new HashSet<Vector3Int>(planet.Data.Removed);
                     long pack = miner.Inventory.Amount;
+                    var eye = Camera.main.transform;
+                    string seen = Physics.Raycast(eye.position, eye.forward, out var hit, 12)
+                        ? $"{hit.collider.name} ({LayerMask.LayerToName(hit.collider.gameObject.layer)}) at {hit.distance:0.0} m" : "nothing within 12 m";
+                    int pops = miner.Landscape.ConfettiPops;
+                    long plants = miner.Inventory.AmountOf(MaterialId.Biomass);
                     InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.West));
                     yield return new WaitForSeconds(3);
                     InputSystem.QueueStateEvent(pad, new GamepadState());
                     yield return new WaitForSeconds(.3f);
+                    if (miner.Landscape.ConfettiPops > pops || miner.Inventory.AmountOf(MaterialId.Biomass) > plants)
+                    {
+                        // A plant or a confetti mushroom stood in the line (the long tools reach it): that press took it,
+                        // the next is the tool's on the ground.
+                        seen += "; the first press took a plant";
+                        InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.West));
+                        yield return new WaitForSeconds(3);
+                        InputSystem.QueueStateEvent(pad, new GamepadState());
+                        yield return new WaitForSeconds(.3f);
+                    }
                     var cut = NewCells(planet, before);
                     int most = stage.Cells + (stage.Has(ToolFeature.OreBonus) ? HandToolCatalog.OreBonusCells : 0);
                     Debug.Log($"[QA] {tool}: {cut.Count} cells in 3 s held (one use cuts at most {most})");
-                    Assert.GreaterOrEqual(cut.Count, 1, $"{tool}: the press uses the tool");
+                    Assert.GreaterOrEqual(cut.Count, 1, $"{tool}: the press uses the tool (look: {seen}; {miner.BuildMessage})");
                     Assert.LessOrEqual(cut.Count, most, $"{tool}: holding 3 s is exactly one use, no repeat");
-                    Assert.AreEqual(pack + cut.Count * Unit, miner.Inventory.Amount, $"{tool}: every cell booked once");
+                    Assert.AreEqual(pack + cut.Count * Unit, miner.Inventory.Amount - (miner.Inventory.AmountOf(MaterialId.Biomass) - plants),
+                        $"{tool}: every cell booked once");
                     tested++;
                 }
-                Assert.GreaterOrEqual(tested, 3, "hand drill, laser pick and drill glove come before contract 2");
+                Assert.GreaterOrEqual(tested, 3, "hand drill, laser pick and drill glove come before the suction trunk");
             }
             finally { InputSystem.RemoveDevice(pad); }
         }
@@ -299,7 +335,7 @@ namespace PlanetHarvest.Tests
                 var miner = game.Miner;
                 var planet = miner.Planet;
                 var developer = miner.GetComponent<DeveloperMode>();
-                Assert.IsTrue(developer.SetCampaignStage(12));
+                Assert.IsTrue(developer.SetCampaignStage(StageGate.Count));
                 Assert.IsTrue(developer.SetCredits(1000000));
                 miner.Inventory.Resize(System.Math.Max(miner.Inventory.Capacity, 2000 * Unit));
                 BuyToolStage(miner, MiningTool.Pick, 2);
@@ -393,9 +429,11 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(developer.SetCredits(1000000));
             BuyToolStage(miner, MiningTool.Pick, 2);
             BuyToolStage(miner, MiningTool.ProspectingPick, 1);
-            miner.OpenMenu(FieldMenu.Workshop);
+            var back = StandAtDesk(miner);
+            miner.OpenDesk(Station.StationDesk.Tools);
             Assert.IsTrue(miner.ChooseScannerLevel(), "scanner stage 1");
             miner.CloseMenu();
+            miner.Place(back.location, back.position, back.rotation);
             var tools = miner.Equipment.Tools;
             var levels = new int[MiningTools.Count];
             for (int i = 0; i < levels.Length; i++) levels[i] = tools.Level((MiningTool)i);

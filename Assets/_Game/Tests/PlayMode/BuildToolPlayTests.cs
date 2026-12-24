@@ -34,7 +34,7 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
-        /// Fulfils the contracts up to the robot's unlock (the third contract since Plan 3.4; the hopper unlocks with
+        /// Fulfils the contracts up to the robot's unlock (the robot works stage; the hopper unlocks with
         /// the first) through the real mining ledger.
         /// </summary>
         private static void FinishLandingContract(EarthMining miner) =>

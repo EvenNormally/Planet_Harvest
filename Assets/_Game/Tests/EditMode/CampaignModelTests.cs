@@ -42,14 +42,38 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void MilestonesMatchTheDesignDocument()
+        public void MilestonesMakeThePlayerWorkForTheTools()
         {
-            var solo = CampaignModel.Default(ShippedProgram()).Estimate(ChosenRadius, 1);
-            // Plan "Gameplay, Abbau und Progression" section 4: the first purchase (hand drill stage 1, 15 Cr) follows after
-            // 1.5-3 active minutes, now paid by surplus stone sold on the spot (ProgressionBalance.FirstPurchase). Before the overhaul: 10-15 minutes, read from
-            // constants (landing contract 50 m³ / 90 Cr) that no longer matched the contract asset.
-            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), "First purchase after 1.5-3 active minutes.");
-            Assert.That(solo.FirstMachineMinutes, Is.InRange(45.0, 90.0), "First larger machine after 45-90 minutes.");
+            // The shipped stages on the shipped world: a quick landing contract, then the tools have to be worked for.
+            var solo = CampaignModel.CoastWorld(ShippedProgram()).Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
+            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(6.0, 12.0), "first purchase with the landing contract");
+            Assert.That(solo.FirstMachineMinutes, Is.InRange(300.0, 390.0), "first larger machine after five to six and a half hours");
+        }
+
+        [Test]
+        public void ThePumpsRunBesideTheDiggingAndOnlyTheRestIsWaited()
+        {
+            var model = CampaignModel.CoastWorld(ShippedProgram());
+            var plan = model.Acts[StageGate.FirstEbb - 1];
+            Assert.AreEqual(12000, plan.WaterCubicMetres, 1e-6);
+            Assert.AreEqual(200, plan.PumpCubicMetresPerMinute, 1e-6, "two shore pumps without a hub");
+            var act = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres).Acts[StageGate.FirstEbb - 1];
+            Assert.AreEqual(60, act.WaterMinutes, 1e-6);
+            Assert.That(act.WaitMinutes, Is.InRange(0.0, act.WaterMinutes));
+            Assert.AreEqual(act.HaulMinutes + act.OtherMinutes + act.WaitMinutes, act.Minutes, 1e-9);
+            Assert.Less(act.CubicMetres, plan.WaterCubicMetres, "water is no part of the planet's volume");
+            // Twice the pumps halve the run time.
+            plan.PumpCubicMetresPerMinute *= 2;
+            var faster = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres).Acts[StageGate.FirstEbb - 1];
+            Assert.AreEqual(30, faster.WaterMinutes, 1e-6);
+            Assert.LessOrEqual(faster.Minutes, act.Minutes);
+        }
+
+        [Test]
+        public void TheCoastWorldRefusesAnotherStageList()
+        {
+            Assert.Throws<ArgumentNullException>(() => CampaignModel.CoastWorld(null));
+            Assert.Throws<ArgumentException>(() => CampaignModel.CoastWorld(TestFreight.Act1()));
         }
 
         [Test]
@@ -106,7 +130,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void WritesTheBalancingTableOnRequest()
         {
-            var model = CampaignModel.Default(ShippedProgram());
+            var model = CampaignModel.Default();
             var text = new StringBuilder();
             foreach (int radius in Candidates)
                 text.AppendLine($"{radius};{model.Estimate(radius, 1).TotalHours:0.0};{model.Estimate(radius, 4).TotalHours:0.0}");

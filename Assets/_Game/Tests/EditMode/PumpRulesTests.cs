@@ -79,9 +79,10 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(100.0 * Unit / 60, PumpRules.Rate(BuildingKind.ShorePump, 0, -1), 1e-3);
 
             Assert.AreEqual(1, PumpRules.ShoreLimit(0));
-            Assert.AreEqual(1, PumpRules.ShoreLimit(5));
-            Assert.AreEqual(2, PumpRules.ShoreLimit(6));
-            Assert.AreEqual(4, PumpRules.ShoreLimit(9));
+            Assert.AreEqual(1, PumpRules.ShoreLimit(StageGate.Workshop - 1));
+            Assert.AreEqual(2, PumpRules.ShoreLimit(StageGate.Workshop), "two before the first ebb asks for its water");
+            Assert.AreEqual(2, PumpRules.ShoreLimit(StageGate.GreatEbb - 1));
+            Assert.AreEqual(4, PumpRules.ShoreLimit(StageGate.GreatEbb));
             Assert.IsTrue(PumpRules.IsPump(BuildingKind.FloatPump));
             Assert.IsFalse(PumpRules.IsPump(BuildingKind.BallTank));
             Assert.IsTrue(PumpRules.HoldsWater(BuildingKind.BallTank));
@@ -392,11 +393,11 @@ namespace PlanetHarvest.Tests
             var entry = BuildingCatalog.Get(BuildingKind.ShorePump);
             Assert.AreEqual("pump", entry.Id, "the entry keeps its id (hotbar pins, texts, icon)");
             Assert.IsTrue(entry.IsGrid);
-            Assert.AreEqual(1, BuildingCatalog.Limit(entry, 1, -1));
-            Assert.AreEqual(2, BuildingCatalog.Limit(entry, 6, -1));
-            Assert.AreEqual(4, BuildingCatalog.Limit(entry, 9, -1));
+            Assert.AreEqual(1, BuildingCatalog.Limit(entry, StageGate.Suction, -1));
+            Assert.AreEqual(2, BuildingCatalog.Limit(entry, StageGate.Workshop, -1));
+            Assert.AreEqual(4, BuildingCatalog.Limit(entry, StageGate.GreatEbb, -1));
             Assert.AreEqual(4, BuildingCatalog.MaxLimit(entry));
-            var shore = new Shore(1);
+            var shore = new Shore(StageGate.Suction);
             Assert.Greater(shore.Place(BuildingKind.ShorePump, BuildingFixture.OnSphere(4), out _), 0);
             Assert.AreEqual(0, shore.Place(BuildingKind.ShorePump, BuildingFixture.OnSphere(4, 8), out var second));
             Assert.AreEqual("place.limit", second.Reason);
@@ -440,7 +441,7 @@ namespace PlanetHarvest.Tests
             long before = state.Booked(MaterialId.Water);
             state.Upgrade(TestFreight.Act1());
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(32, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics) → 25 (water lines) → 26 (vehicle modes) → 27 (chain ids) → 28 (storage rules) → 29 (cargo dock) → 30 (mast starts) → 31 (orbital cannon) → 32 (excavation sites, flora)");
+            Assert.AreEqual(33, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics) → 25 (water lines) → 26 (vehicle modes) → 27 (chain ids) → 28 (storage rules) → 29 (cargo dock) → 30 (mast starts) → 31 (orbital cannon) → 32 (excavation sites, flora) → 33 (stage list, sea plan, licences)");
             Assert.IsNull(state.water);
             Assert.AreEqual(13 * Unit, WaterWorks.Drawn(state.waterWorks));
             Assert.AreEqual(before, 13 * Unit, "the old tank was never a booked line of its own here");

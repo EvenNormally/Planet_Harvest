@@ -165,6 +165,11 @@ namespace PlanetHarvest.Core
         /// </summary>
         public WaterWorksSnapshot waterWorks;
         /// <summary>
+        /// Version 33: bought licences for the stages of buildings (<see cref="UpgradeLicenses"/>), one entry per upgrade line
+        /// by its text id. Null or empty = none. The beam licence stays in <see cref="logistics"/>.
+        /// </summary>
+        public LicenseSnapshot[] licenses;
+        /// <summary>
         /// Versions 4–31 only: keys of the harvested trees, one cubic metre each. Version 32 keeps their biomass in
         /// <see cref="plantBiomass"/> and drops the keys (those trees no longer exist).
         /// </summary>
@@ -261,14 +266,16 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 32;
+        public const int CurrentVersion = 33;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
         /// <summary>Biomass (cm³) of one harvested plant in versions 4–31 (migration to <see cref="plantBiomass"/>).</summary>
         public const long LegacyPlantVolume = HarvestInventory.CubicMetre;
 
-        /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
-        public const int WorkshopGrantContracts = 2;
+        /// <summary>Stages after which the workshop grant is paid once (the stage that unlocks the workshop).</summary>
+        public const int WorkshopGrantContracts = StageGate.Workshop;
+        /// <summary>The same for the version 17 → 18 step, in stages of the old list (<see cref="LegacyProgram.V32"/>).</summary>
+        private const int LegacyWorkshopGrantContracts = 2;
         /// <summary>Credits of the workshop grant (the workshop costs the same, Plan 4.1).</summary>
         public const int WorkshopGrantCredits = 120;
 
@@ -280,7 +287,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Credits of the workshop grant the version 17 → 18 migration paid during this load (saves with at least
-        /// <see cref="WorkshopGrantContracts"/> contracts). Not saved: the loader shows it once.
+        /// <see cref="LegacyWorkshopGrantContracts"/> contracts of the old list). Not saved: the loader shows it once.
         /// </summary>
         [NonSerialized] public long migrationGrant;
 
@@ -358,12 +365,20 @@ namespace PlanetHarvest.Core
         /// As above; <paramref name="lakeVolume"/> is the mountain lake's volume (cm³) of the running game, which the
         /// version 22 step needs to turn the lake's saved rest into the drawn volume.
         /// </summary>
-        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades, long lakeVolume)
+        /// <param name="seaBody">
+        /// Index of the sea among the water bodies of the running world, or -1 (no sea, or unknown as in tests). The
+        /// version 33 step needs it to credit sea water an older save sold already to the sea stages.
+        /// </param>
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades, long lakeVolume, int seaBody = -1)
         {
+            // Network updates pass here as well: nothing to do and nothing to build for them.
+            if (version >= CurrentVersion) return;
+            // Every step up to version 32 counts with the stage list of its time, never with the running one.
+            var legacy = LegacyProgram.V32(program);
             if (version == 1)
             {
                 if (freight == null) throw new InvalidDataException("Liftzustand fehlt.");
-                freight.UpgradeFromVersionOne(program);
+                freight.UpgradeFromVersionOne(legacy);
                 version = 2;
             }
             if (version == 2)
@@ -447,8 +462,8 @@ namespace PlanetHarvest.Core
                     freight.arrivals = 0;
                     freight.lastMaterial = MaterialId.None;
                     freight.lastVolume = freight.lastCredits = 0;
-                    int completed = ContractLedger.CountCompleted(program, freight.deliveredByMaterial);
-                    freight.unlocked = MaterialUnlocks.Migrate(program, freight.deliveredByMaterial, stored, completed,
+                    int completed = ContractLedger.CountCompleted(legacy, freight.deliveredByMaterial);
+                    freight.unlocked = MaterialUnlocks.Migrate(legacy, freight.deliveredByMaterial, stored, completed,
                         host?.amounts, guest?.amounts, logistics?.chain?.hopper);
                 }
                 version = 8;
@@ -543,10 +558,10 @@ namespace PlanetHarvest.Core
                 precision = null;
                 sweepers = null;
                 drones = null;
-                int completed = freight?.deliveredByMaterial != null && program != null
-                    ? ContractLedger.CountCompleted(program, freight.deliveredByMaterial) : 0;
+                int completed = freight?.deliveredByMaterial != null && legacy != null
+                    ? ContractLedger.CountCompleted(legacy, freight.deliveredByMaterial) : 0;
                 long grant = 0;
-                if (freight != null && completed >= WorkshopGrantContracts)
+                if (freight != null && completed >= LegacyWorkshopGrantContracts)
                 {
                     grant = WorkshopGrantCredits;
                     freight.credits += grant;
@@ -678,7 +693,7 @@ namespace PlanetHarvest.Core
                 // The orbital cannon replaces the elevator (ENTSCHEIDUNGEN.md #362 ff.): stages complete by a shot, their
                 // containers are as large as the stage, everything else is sold on the spot. The stage is what the old
                 // totals had completed; progress of the running contract stays delivered and shrinks its containers.
-                freight?.UpgradeToCannon(program);
+                freight?.UpgradeToCannon(legacy);
                 version = 31;
             }
             if (version == 31)
@@ -686,7 +701,57 @@ namespace PlanetHarvest.Core
                 UpgradeToV32();
                 version = 32;
             }
+            if (version == 32)
+            {
+                UpgradeToV33(legacy, program, seaBody);
+                version = 33;
+            }
         }
+
+        /// <summary>
+        /// Version 32 → 33 (the campaign has 12 instead of 18 stages, ENTSCHEIDUNGEN.md #487). Called once by
+        /// <see cref="Upgrade(FreightProgram, UpgradeCatalog, long)"/>, which sets the version. <paramref name="legacy"/> is
+        /// the stage list of the save, <paramref name="program"/> the running one. What the crew owns (tools, vehicles,
+        /// buildings, skills) stays, whatever stage it asks for now. <see cref="workshopGrant"/> stays as well, so a save
+        /// whose grant was paid by the old rule never gets it again at the new threshold.
+        /// </summary>
+        private void UpgradeToV33(FreightProgram legacy, FreightProgram program, int seaBody)
+        {
+            // 1. Stage list first: from here on freight.stage counts the new stages.
+            freight?.UpgradeToStageList(legacy, program);
+            // 2. The sea empties in stages now (#490): what was drawn from it before counts for those stages.
+            if (freight != null && waterWorks?.drawn != null && seaBody >= 0 && seaBody < waterWorks.drawn.Length &&
+                LegacyProgram.IsCampaign(program))
+                freight.CreditSeaWater(program, waterWorks.drawn[seaBody]);
+            // 3. Licences for the stages of buildings, new in version 33.
+            GrantLegacyLicenses();
+            // 4. The station is a new one (#497): whoever was aboard stands on its teleporter.
+            MoveStationCrewToPad();
+        }
+
+        /// <summary>
+        /// Part of version 32 → 33: the round deck became a station of rooms, so a pose saved aboard would lie in a wall or
+        /// in space. The teleporter is the origin of the station model (contract of Tools/Blender/station), so everyone
+        /// aboard arrives there: centre of the body <see cref="Station.StationLayout.StandHeight"/> above the floor.
+        /// </summary>
+        private void MoveStationCrewToPad()
+        {
+            void Move(MinerSnapshot member)
+            {
+                if (member == null || member.location != (int)Station.CrewLocation.Station) return;
+                member.position = Vector3.up * Station.StationLayout.StandHeight;
+                member.rotation = Quaternion.identity;
+            }
+            Move(host);
+            Move(guest);
+            if (guests != null) foreach (var member in guests) Move(member);
+        }
+
+        /// <summary>
+        /// Part of version 32 → 33: every stage a standing building has reached counts as licensed, with all stages below
+        /// (<see cref="UpgradeLicenses.FromStanding"/>). No credits move; the beam licence stays as saved.
+        /// </summary>
+        private void GrantLegacyLicenses() => licenses = UpgradeLicenses.FromStanding(buildings?.buildings);
 
         /// <summary>
         /// Version 31 → 32 (excavation sites and wild flora). Sites: nobody had dug one free, the ground tells how far each
@@ -785,6 +850,7 @@ namespace PlanetHarvest.Core
             Machines.MiningRobot.ValidateFleet(sweepers, Machines.RobotCatalog.Sweeper, grid);
             Machines.MiningRobot.ValidateZones(fleet, precision, sweepers);
             WaterWorks.Validate(waterWorks, rules.WaterCapacities(moon.Earth));
+            UpgradeLicenses.Validate(licenses);
             ValidateBuildState(moon.Data.Radius, program, full);
             string siteError = Progression.ExcavationSites.Check(excavated, moon.Earth?.Baked?.Structures);
             if (siteError != null) throw new InvalidDataException("Ungültige Grabungsstätten: " + siteError);
