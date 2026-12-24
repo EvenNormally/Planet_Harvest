@@ -64,6 +64,26 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void TheClearingRoundALandmarkNeverReachesTheShore()
+        {
+            // Plants keep SeabedFindsView.Clearing metres away from a landmark. That must stay a matter of the sea bed: if the
+            // clearing reached ground the land rule plants on, forests that every older save knows would lose plants.
+            var field = ShippedWorld.Field;
+            foreach (var place in Places)
+            {
+                float level = field.LevelOf(place.Body), halfX = place.Spec.HalfX + SeabedFindsView.Clearing, halfZ = place.Spec.HalfZ + SeabedFindsView.Clearing;
+                float shallowest = float.MaxValue;
+                for (float x = -halfX; x <= halfX + .01f; x += 1.5f)
+                    for (float z = -halfZ; z <= halfZ + .01f; z += 1.5f)
+                    {
+                        Vector3 direction = (place.Position + place.Rotation * new Vector3(x, 0, z)).normalized;
+                        shallowest = Mathf.Min(shallowest, level - field.SurfaceRadius(direction));
+                    }
+                Assert.Greater(shallowest, PlanetHarvest.Planets.Flora.FloraField.SeabedDepth, place.Model + ": the whole clearing is sea bed");
+            }
+        }
+
+        [Test]
         public void TheyKeepAwayFromRuinsTheLandingSiteAndEachOther()
         {
             var field = ShippedWorld.Field;
