@@ -1334,3 +1334,33 @@ Entscheidungen #487–#501.
   Pult (`StationLayout.NearDesk`, 5 m), der Host prüft Gäste genauso. `Progression/UpgradeLicenses` (rein) hält die Lizenzen
   je Ausbaulinie (`BuildingCatalog.UpgradeLines`, Strahl über `BeamNetwork.License`); Abschnitt `CrewSections.Licenses`,
   Absicht `license_buy`. Fahrzeuge bestellt nur die Werkstatt am Boden.
+
+## Raumstation: Feinschliff (Stand 24.12.2026 d)
+
+Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverändert.
+
+- **Flächentexturen:** `Art/StationTextures` berechnet beim ersten Gebrauch ein `Texture2DArray` (sieben Lagen, 512², Mipmaps:
+  Wandpaneel, Hüllenplatte, Boden, Stoff, Solarzellen, Folie, Bildschirm; R Helligkeit, G Linien, B Bildschirmlicht, A Höhe).
+  `FieldFinish.hlsl` legt es im Objektraum in Metern auf (`StationSurface`, Kastenprojektion, unabhängig von den UVs), wählt die
+  Lage aus der Materialklasse im zweiten UV-Satz (Klassen 13–18 des Stations-Kits) und blendet zwischen 40 und 120 m aus.
+  Schalter `_PH_STATION` (Hülle, Sonnenlicht) im selben Satz wie `_PH_ROOM` (innen). `SpaceStationHub.LightRooms` verteilt drei
+  eigene Materialien: Raumfinish, Hüllenfinish und eine Glühkopie für innen, deren Bildschirme laufen; das geteilte Finish und
+  `ModelLibrary.Glow` bleiben unberührt. `StationTextures.Detail` (global `_PH_StationDetail`) schaltet die Struktur ab.
+- **Teleporter:** `Station/TeleportPadRules` (rein) beschreibt einen Sprung von 1,6 s: Hub und Drehung der drei Ringe, Blende,
+  Lichtsäule, Blitz, Funken, Statuslicht. `TeleportPad.Assemble(ort, layout, modelle, finish)` nimmt an Bord die Teile des
+  Stationsmodells (`ST_PadRing_NN`, `ST_PadIris`, `ST_PadLamp`, Anker `ST_PadTop`), an der Kanone bleibt deren Modell; beide
+  bekommen dieselbe Lichtsäule (`Resources/ShotVeil.shader` über `ShotParts`). Ohne die Ringe im Modell steht das alte Pad.
+- **Wahlfreie Namen:** `StationLayout.OptionalPartNames` (Ringe, Blende, Lampe, `ST_Level_NN`, `ST_Fan_NN`,
+  `ST_Door_<Raum>_L/_R`). Fehlt eines, bewegt oder leuchtet es nicht; der Import meldet, wie viele gefunden wurden. Pflicht bleiben
+  die 41 Anker und 35 beweglichen Teile aus Stand c.
+- **Ausbauraum:** `UpgradeBay.Play(pult, stufe, ding)` stellt das gekaufte Ding auf den Drehteller (`UpgradeBay.Subjects`,
+  `SubjectName`; Werkzeug, Rucksack, Fahrzeug, Gebäude der Ausbaulinie, Strahlmast), skaliert in die freie Hülle unter den
+  Armköpfen. `UpgradeBayRules` (rein): Erscheinen als Bauplan → je Stufe ein Schweißstoß (`Bursts`, `Burst`) und eine
+  Stufenleuchte (`Lit`) → fest (`Solid`) → Abtasten (`Scan`) → Blitz. Schild über dem Teller; Pultschilder zeigen den Besitz
+  (`SpaceStationHub.CountDesk`). Gäste sehen die Montage aus dem Zustandswechsel (`FollowPurchases`), ohne Netzfeld.
+- **Leben an Bord** (`SpaceStationHub.Idle`, nur solange jemand in 140 m ist): Flügel folgen der Sonne
+  (`StationLayout.WingAngle`), Lüfter drehen, Türen schließen hinter der eigenen Kamera (reines Bild, kein Kollider).
+  `ToolRoom.Look` hebt das angesehene Werkzeug an, `ToolRoom.Preview` übersteuert die Wand für das Entwicklermenü.
+- **Wasser aus der Höhe:** `LakeWater.shader` nimmt „oben“ immer aus `_PH_WorldToPlanet`, nie aus `_PH_PlanetCenter.w` (das ist
+  nur der Schalter des Umgebungslichts und über 120 m Kamerahöhe 0). Schaum und Uferlinien blenden zwischen 250 und 600 m aus.
+- **Testzugang:** `DeveloperMode.DrawStation` (F12, Abschnitt „Raumstation“) und Teststation 15 (`TestWorld/Stations/OrbitStations`).
