@@ -576,7 +576,7 @@ namespace PlanetHarvest.UI
                     continue;
                 }
                 int count = Mathf.Min(2, BuildCardFacts.Upgrade(line, level, context, facts));
-                string price = $"{UiKit.MutedTag}{Localization.Format("license.perDevice", entry.Price(next))}{UiKit.EndTag}";
+                string price = $"{UiKit.MutedTag}{Localization.Format("license.perDevice", Localization.Number(entry.Price(next)))}{UiKit.EndTag}";
                 card.Effect.text = count > 0 ? FactText.Upgrades(facts, count, "\n") + "\n" + price : price;
                 OfferLicense(card, line, next, Localization.Format("license.buy", next + 1), freight);
                 actions.Add(() => mining.ChooseLicense(line));

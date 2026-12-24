@@ -18,11 +18,14 @@ namespace PlanetHarvest.UI
             return Localization.Format(unitKey, number);
         }
 
-        /// <summary>Whole numbers from 100 on, otherwise one decimal at most (current culture, like the other panels).</summary>
+        /// <summary>
+        /// Whole numbers from 100 on (in groups of three from five digits on, <see cref="Localization.Number"/>), otherwise one
+        /// decimal at most (current culture, like the other panels).
+        /// </summary>
         public static string Number(float value)
         {
             if (float.IsNaN(value)) return "–";
-            return Mathf.Abs(value) >= 100 ? Mathf.RoundToInt(value).ToString() : value.ToString("0.#");
+            return Mathf.Abs(value) >= 100 ? Localization.Number(Mathf.RoundToInt(value)) : value.ToString("0.#");
         }
 
         /// <summary>"Kapazität 400 → 1600 m³" for every value an upgrade changes; a planet-wide step names both ends in full.</summary>
