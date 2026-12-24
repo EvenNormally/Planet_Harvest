@@ -442,6 +442,9 @@ Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche → `JunctionPart`, Robo
 Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschichten, `WaveFill`, große Zahl, Pfeil). Die Hilfe
 (`HelpPanel`) öffnet über „?“. Verbindungen stehen nur noch bei den Drohnenstationen im Fenster; sonst startet der
 Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+Regeln eines Geräts liest ein Fenster nie direkt aus dem Verzeichnis, sondern über `EarthMining.ShownConfig` (#519): Beim Gast
+ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`AskedRules`), sonst der bekannte Stand. Zeichnen und
+Ändern nutzen denselben Wert.
 **Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit eigener Kamera nur bei offenem
 Rucksack-Reiter), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die

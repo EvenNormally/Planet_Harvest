@@ -173,7 +173,7 @@ namespace PlanetHarvest.UI
             if (priced)
             {
                 right = PriceW + 14;
-                card.Price.text = price.ToString();
+                card.Price.text = Localization.Number(price);
                 card.Price.color = credits >= price ? UiKit.Selection : UiKit.Pink;
             }
             Place(card.Action.rectTransform, left, ((RectTransform)card.Buy.transform).rect.width - left - right);
@@ -195,7 +195,7 @@ namespace PlanetHarvest.UI
         private static void Buyable(Card card, long price, long credits)
         {
             if (credits >= price) Status(card, Localization.Text("bank.available"), UiKit.Mint);
-            else Status(card, Localization.Format("bank.missing", price - credits), UiKit.Pink);
+            else Status(card, Localization.Format("bank.missing", Localization.Number(price - credits)), UiKit.Pink);
         }
 
         private void Choose(int index)
