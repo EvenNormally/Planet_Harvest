@@ -72,14 +72,15 @@ namespace PlanetHarvest.Voxel
             Earth = earthSettings != null ? earthSettings.CreateField() : null;
             terrainMaterials = Earth != null ? new[] { material, stoneMaterial, ironMaterial,
                 // Ore colours match the HUD chips: copper turquoise, iron orange, quartz/crystal magenta.
-                OreFinish("Kupfererz", new Color(.36f,.40f,.52f), new Color(.20f,.86f,.88f)),
-                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f)),
-                OreFinish("Gold", new Color(.42f,.34f,.30f), new Color(1f,.80f,.22f)),
-                OreFinish("Titan", new Color(.38f,.40f,.48f), new Color(.80f,.86f,.95f)),
-                OreFinish("Alien-Legierung", new Color(.20f,.30f,.34f), new Color(.45f,1f,.80f)),
-                OreFinish("Kernmaterial", new Color(.55f,.18f,.10f), new Color(1f,.45f,.12f)),
+                // Each ore also has its own habit (last number), so a wall reads by pattern as well as by colour.
+                OreFinish("Kupfererz", new Color(.36f,.40f,.52f), new Color(.20f,.86f,.88f), 1),
+                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f), 2),
+                OreFinish("Gold", new Color(.42f,.34f,.30f), new Color(1f,.80f,.22f), 3),
+                OreFinish("Titan", new Color(.38f,.40f,.48f), new Color(.80f,.86f,.95f), 4),
+                OreFinish("Alien-Legierung", new Color(.20f,.30f,.34f), new Color(.45f,1f,.80f), 5),
+                OreFinish("Kernmaterial", new Color(.55f,.18f,.10f), new Color(1f,.45f,.12f), 6),
                 // Planet heart: a pattern alpha below 1 makes the terrain shader glow (EarthTerrain.shader).
-                OreFinish("Planetenherz", new Color(.95f,.36f,.10f), new Color(1f,.92f,.55f,.2f)) }
+                OreFinish("Planetenherz", new Color(.95f,.36f,.10f), new Color(1f,.92f,.55f,.2f), 7) }
                 : new[] { material, stoneMaterial != null ? stoneMaterial : material };
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
             Strata = Earth != null ? new StrataMap(Earth) : new StrataMap(Data.Radius, CellSize);
@@ -108,11 +109,16 @@ namespace PlanetHarvest.Voxel
                 if (surface[i]) Rebuild(new Vector3Int(i / (span * span) + min, i / span % span + min, i % span + min));
         }
 
-        private Material OreFinish(string label, Color host, Color seam)
+        /// <summary>
+        /// <paramref name="habit"/> is the pattern the ore grows in (EarthTerrain.shader, OreHabit): 0 iron beds (the
+        /// material asset itself), 1 veins, 2 shards, 3 nuggets, 4 plates, 5 lattice, 6 cracks, 7 the heart's blotches.
+        /// </summary>
+        private Material OreFinish(string label, Color host, Color seam, int habit)
         {
             var finish = new Material(ironMaterial) { name = label };
             finish.SetColor("_Ground", host);
             finish.SetColor("_Mark", seam);
+            finish.SetFloat("_Ore", habit);
             return finish;
         }
 
