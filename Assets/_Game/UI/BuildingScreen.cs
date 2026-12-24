@@ -622,7 +622,7 @@ namespace PlanetHarvest.UI
             {
                 case Tile.Take: text = ActionText(SecondAction); break;
                 case Tile.Switch:
-                    text = Localization.Text(EarthMining.IsSwitchedOff(Building) ? "device.switchOn" : "device.switchOff");
+                    text = Localization.Text(mining.ShownSwitchedOff(Building) ? "device.switchOn" : "device.switchOff");
                     return Building.Moving ? text + "\n" + Warning(DeviceText.Status(state)) : text;
                 case Tile.Move:
                     text = Localization.Text("window.move");

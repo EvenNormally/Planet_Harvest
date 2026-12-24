@@ -182,6 +182,8 @@ Shader "Planet Harvest/Earth Terrain"
                 float amount = 0, shade = 1, glow = 0;
                 float rich = smoothstep(0.32, 0.62, Noise(p * 0.31 + 5.3) * 0.7 + patch * 0.3);
                 crust = 1;
+                // Real branches: flattened, every pixel would pay for all habits.
+                UNITY_BRANCH
                 if (habit == 0)
                 {
                     // Iron: beds of rust that break off and start again, with angular nuggets between them.
@@ -193,7 +195,7 @@ Shader "Planet Harvest/Earth Terrain"
                     shade = lerp(0.74 + 0.3 * Noise(p * 5.0), 0.9 + 0.35 * step(0.5, frac(c.z * 7.0)), nugget);
                     glow = nugget;
                 }
-                else if (habit == 1)
+                else UNITY_BRANCH if (habit == 1)
                 {
                     // Copper: one vein that swells and thins (a level line of noise), finer branches in the rich rock, and
                     // spots of patina beside it.
@@ -207,7 +209,7 @@ Shader "Planet Harvest/Earth Terrain"
                     shade = lerp(0.6, 0.92 + 0.25 * Noise(p * 7.0), vein);
                     glow = vein;
                 }
-                else if (habit == 2)
+                else UNITY_BRANCH if (habit == 2)
                 {
                     // Quartz: druses of shards that stand upright (cells stretched along the radius), bare rock between them.
                     // A point is dir * radius, so stretching needs a fixed part: across the wall the cells are about
@@ -220,12 +222,13 @@ Shader "Planet Harvest/Earth Terrain"
                     shade = 0.6 + 0.62 * facet + 0.3 * smoothstep(0.22, 0.0, c.x);
                     glow = shard * (0.35 + step(0.55, facet));
                 }
-                else if (habit == 3)
+                else UNITY_BRANCH if (habit == 3)
                 {
                     // Gold: angular nuggets in the rich rock, flecks round them and a hair-thin veinlet, bare rock elsewhere.
                     float3 big = Cells(p * 2.6);
                     // Flecks only in the rich rock: the second set of cells is not paid for in barren rock.
                     float3 tiny = float3(1, 0, 0);
+                    UNITY_BRANCH
                     if (rich > 0.03) tiny = Cells(p * 5.0 + 5.2);
                     float nugget = step(lerp(0.97, 0.66, rich), big.z) * smoothstep(0.05, 0.1, big.y);
                     float fleck = step(lerp(0.97, 0.8, rich), tiny.z) * smoothstep(0.08, 0.14, tiny.y);
@@ -234,7 +237,7 @@ Shader "Planet Harvest/Earth Terrain"
                     shade = 0.8 + 0.42 * step(0.5, frac((nugget > fleck ? big.z : tiny.z) * 9.0)) * max(nugget, fleck) + 0.12 * thread;
                     glow = amount;
                 }
-                else if (habit == 4)
+                else UNITY_BRANCH if (habit == 4)
                 {
                     // Titanium: flat angular plates with a bright bevel, set apart by a gap of host rock.
                     float3 c = Cells(p * 1.5);
@@ -243,7 +246,7 @@ Shader "Planet Harvest/Earth Terrain"
                     shade = 0.7 + 0.32 * frac(c.z * 5.0) + 0.32 * (1 - smoothstep(0.06, 0.12, c.y));
                     glow = plate * 0.45;
                 }
-                else if (habit == 5)
+                else UNITY_BRANCH if (habit == 5)
                 {
                     // Alien alloy: a thin regular lattice with a few filled nodes, turned against the voxel grid so no cut
                     // face lies in it. No pockets: it was built, it did not grow.
@@ -256,11 +259,12 @@ Shader "Planet Harvest/Earth Terrain"
                     shade = lerp(0.62 + 0.2 * Hash(floor(q * 4.0)), 1.1, bar);
                     glow = bar + node * 0.3;
                 }
-                else if (habit == 6)
+                else UNITY_BRANCH if (habit == 6)
                 {
                     // Core material: a dark crust broken into plates; the wide cracks glow, fine ones branch off beside them.
                     float3 wide = Cells(p * 0.7);
                     float3 thin = float3(1, 1, 0);
+                    UNITY_BRANCH
                     if (wide.y < 0.3) thin = Cells(p * 2.3 + 9.1);
                     float crack = 1 - smoothstep(0.012, 0.05, wide.y);
                     float branch = (1 - smoothstep(0.006, 0.024, thin.y)) * (1 - smoothstep(0.08, 0.3, wide.y));

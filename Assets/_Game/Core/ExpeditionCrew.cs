@@ -1911,7 +1911,9 @@ namespace PlanetHarvest.Core
             if (packet.kind == "notice")
             {
                 // The host said no to a rule change: the device window shows the known rules again at once.
-                if (packet.world == "place.invalid" || packet.world == "courier.circle") miner.RulesRefused();
+                // (Too far away and a device that is gone refuse a sorter's rules as well.)
+                if (packet.world == "place.invalid" || packet.world == "courier.circle" || packet.world == "place.reach" ||
+                    packet.world == "place.gridChanged") miner.RulesRefused();
                 if (ready && !string.IsNullOrEmpty(packet.world)) miner.Notify(NoticeText(packet.world, packet.text));
                 return;
             }

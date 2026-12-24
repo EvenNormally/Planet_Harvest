@@ -139,7 +139,7 @@ namespace PlanetHarvest.Mining
             var facts = new BuildingFacts
             {
                 Kind = building.Kind, Moving = building.Moving, SupportLost = building.Support == Planets.Placement.SupportState.Lost,
-                SupportShare = building.SupportShare, SwitchedOff = IsSwitchedOff(building), Stored = hint.Stored / unit,
+                SupportShare = building.SupportShare, SwitchedOff = ShownSwitchedOff(building), Stored = hint.Stored / unit,
                 Capacity = hint.Capacity / unit, Pump = hint.Pump, Rate = hint.PumpRate, BodyRemaining = hint.BodyRemaining / unit,
                 StuckOutlet = -1, In = Beams ? Beams.LinesAtEndpoint(id) : 0
             };
@@ -257,6 +257,14 @@ namespace PlanetHarvest.Mining
         /// <summary>A drone sender is switched by its route setting, every other building by its own flag.</summary>
         public static bool IsSwitchedOff(Building building) => building != null &&
             (building.SwitchedOff || (building.Kind == BuildingKind.DroneSender && !CourierRules.Enabled(building.Config)));
+
+        /// <summary>
+        /// The same as the local player sees it in the device window: a guest's click on the switch of a drone sender shows
+        /// at once (<see cref="ShownConfig"/>), so label, status and the next click agree. The game itself asks
+        /// <see cref="IsSwitchedOff"/>.
+        /// </summary>
+        public bool ShownSwitchedOff(Building building) => building != null &&
+            (building.SwitchedOff || (building.Kind == BuildingKind.DroneSender && !CourierRules.Enabled(ShownConfig(building.Id))));
 
         // ------------------------------------------------------------------ commands
 
