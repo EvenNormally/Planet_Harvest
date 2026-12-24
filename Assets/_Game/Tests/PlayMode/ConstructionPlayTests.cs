@@ -146,6 +146,24 @@ namespace PlanetHarvest.Tests
             });
         }
 
+        /// <summary>
+        /// Builds a floor-slot part aimed at the middle of the footprint at <paramref name="cell"/> (stairs and ramps: at
+        /// their foot): it lands exactly there when the cell lies on the module raster of what stands (#476).
+        /// </summary>
+        private static Module BuildOn(GameDriver game, ModuleKind kind, in BuildSite site, Vector2Int cell, int turns, int level)
+        {
+            var entry = ConstructionCatalog.Get(kind);
+            Vector2 middle = SurfaceGrid.CentrePlane(new GridAddress(site.Id, cell, turns), entry.Cells);
+            // Stairs and ramps are aimed at their foot: the middle of the lower edge.
+            if (entry.Sloped) middle -= (Vector2)SurfaceGrid.ForwardAxis(turns) * (entry.Cells.y * SurfaceGrid.CellSize * .5f);
+            var built = Build(game, new ModuleQuery
+            {
+                Kind = kind, Aim = SurfaceGrid.PointOnPlane(site, middle, level), Turns = turns, Level = level
+            });
+            Assert.AreEqual(cell, built.Address.Cell, $"{kind} on the raster");
+            return built;
+        }
+
         private static Module Build(GameDriver game, ModuleQuery query)
         {
             var registry = game.Miner.Modules;
@@ -369,6 +387,60 @@ namespace PlanetHarvest.Tests
             Assert.GreaterOrEqual(above, 3, "at most the far corners dip into the terrain");
         }
 
+        /// <summary>
+        /// The preview is turned to the player once, when it starts (#477): stairs show him their lower end, turning the
+        /// view afterwards no longer turns the part, R turns stairs by a quarter and turns a wall over on its edge.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Con07_ThePreviewKeepsItsTurnsWhenTheViewTurnsAndRTurnsAWallOver()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var miner = game.Miner;
+            var planet = miner.Planet.transform;
+            yield return Stand(game);
+            game.Look(35);
+            Assert.IsTrue(miner.ChooseEntry("stairs"), "stairs preview");
+            yield return null;
+            miner.Planner.Refresh();
+            Assert.IsTrue(miner.Planner.HasTarget, "the preview aims at the meadow");
+            Vector3 up = Up(game, game.Player.transform.position);
+            Vector3 ahead = Vector3.ProjectOnPlane(View(game).forward, up).normalized;
+            Vector3 rise = planet.TransformDirection(miner.Planner.ModuleCheck.Rotation * Vector3.forward);
+            Assert.Greater(Vector3.Dot(rise, ahead), .7f, "the stairs rise away from the player: their lower end is his");
+            int turns = miner.Planner.ModuleQuery.Turns;
+            yield return GameDriver.Evidence("konstruktion_vorschau_treppe", .2f);
+
+            // Look to the side: the part keeps its direction.
+            var body = game.Player.transform;
+            miner.Place(Station.CrewLocation.Planet, body.position, Quaternion.AngleAxis(90, up) * body.rotation);
+            yield return new WaitForSeconds(.3f);
+            game.Look(35);
+            yield return null;
+            miner.Planner.Refresh();
+            Assert.AreEqual(turns, miner.Planner.ModuleQuery.Turns, "turning the view does not turn the part");
+            yield return game.Press(Key.R);
+            miner.Planner.Refresh();
+            Assert.AreEqual((turns + 1) & 3, miner.Planner.ModuleQuery.Turns, "R: a quarter turn");
+
+            // A wall: R turns it over on the same edge.
+            Assert.IsTrue(miner.ChooseEntry("wall"), "wall preview");
+            yield return null;
+            miner.Planner.Refresh();
+            var before = miner.Planner.ModuleCheck.Address;
+            Assert.IsTrue(miner.Planner.Preview.Valid, miner.Planner.Status);
+            yield return game.Press(Key.R);
+            miner.Planner.Refresh();
+            var after = miner.Planner.ModuleCheck.Address;
+            Assert.AreEqual(before.Cell, after.Cell, "the same edge");
+            Assert.AreEqual(before.Edge, after.Edge, "the same edge");
+            Assert.AreEqual(before.Turns ^ 2, after.Turns, "its front looks the other way");
+            Assert.AreEqual(0, ModuleLedger.Residue(after.Cell.x) + ModuleLedger.Residue(after.Cell.y), "on a module line of the raster");
+            yield return GameDriver.Evidence("konstruktion_vorschau_wand", .2f);
+            miner.Planner.Cancel();
+        }
+
         [UnityTest]
         public IEnumerator Con02_ThePlayerWalksUpStairsFromOneDeckToTheNextStorey()
         {
@@ -382,16 +454,17 @@ namespace PlanetHarvest.Tests
             var site = SiteOf(game, low);
             int level = low.Address.Level;
             RectInt cells = low.Cells;
-            // Turns 0: the stairs rise along the site's +y from the lower deck's +y edge; the upper deck adjoins their top.
-            var stairs = Build(game, ModuleKind.Stairs, site, new Vector2Int(cells.xMin + 1, cells.yMax), 0, level);
-            var high = Build(game, ModuleKind.Platform, site, new Vector2Int(cells.xMin, cells.yMax + 3), 0, level + ConstructionCatalog.Storey);
+            // Turns 0: the stairs rise along the site's +y. Their foot stands on the last cell of the lower deck (#478), their
+            // upper edge ends on the module line two cells beyond it, where the upper deck adjoins.
+            var stairs = BuildOn(game, ModuleKind.Stairs, site, new Vector2Int(cells.xMin + 1, cells.yMax - 1), 0, level);
+            var high = BuildOn(game, ModuleKind.Platform, site, new Vector2Int(cells.xMin, cells.yMax + 2), 0, level + ConstructionCatalog.Storey);
             yield return null;
             Assert.IsNotNull(miner.Modules.RootOf(stairs.Id), "stairs in the scene");
             Vector3 upStairs = planet.TransformDirection(SurfaceGrid.Forward(site, 0));
             Assert.Greater(Vector3.Dot(miner.Modules.RootOf(stairs.Id).forward, upStairs), .99f, "the stairs rise towards the upper deck");
 
             float x = (cells.xMin + 1.5f) * SurfaceGrid.CellSize;
-            yield return PutOnDeck(game, site, new Vector2(x, (cells.yMax - 1.5f) * SurfaceGrid.CellSize), level, upStairs);
+            yield return PutOnDeck(game, site, new Vector2(x, (cells.yMax - 2.5f) * SurfaceGrid.CellSize), level, upStairs);
             Assert.AreEqual(level, FeetHeight(game, site), .35f, "starts on the lower deck");
 
             float upperStart = (high.Cells.yMin + .5f) * SurfaceGrid.CellSize;

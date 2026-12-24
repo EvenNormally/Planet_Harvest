@@ -1,0 +1,79 @@
+{
+ "name": "Kit_Platform",
+ "description": "Plattform 8 x 8 m, 0,3 m stark, Oberseite bei y = 0: vier Module der Bodenplatte mit gleichem Fugenbild.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_Platform.fbx",
+ "module": "k02_plattform",
+ "parts": {
+  "Platte": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  8.0,
+  0.3,
+  8.0
+ ],
+ "lo": [
+  -4.0,
+  -0.3,
+  -4.0
+ ],
+ "hi": [
+  4.0,
+  0.0,
+  4.0
+ ],
+ "triangles": [
+  3840,
+  800,
+  272
+ ],
+ "colliders": {
+  "COL_Box_Platte": {
+   "centre": [
+    0.0,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    8.0,
+    0.3,
+    8.0
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -4.0,
+   -0.3,
+   -4.0
+  ],
+  "hi": [
+   4.0,
+   0.0,
+   4.0
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "5406f26549e76e668c843280d7de8ae8b783ae5866f60d3b3047466586769de4",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3"
+ }
+}

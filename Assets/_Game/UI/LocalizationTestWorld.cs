@@ -554,6 +554,7 @@ namespace PlanetHarvest.UI
             ["testworld.row.refused.credits"] = ("Ohne Credits abgelehnt", "Refused without credits"),
             ["testworld.row.moduleKinds"] = ("Verschiedene Bauteile", "Different modules"),
             ["testworld.row.modules"] = ("Bauteile", "Modules"),
+            ["testworld.row.posts"] = ("Pfosten von selbst", "Posts set by the kit"),
             ["testworld.row.deck"] = ("Richtig beurteilt auf dem Deck", "Judged correctly on the deck"),
             ["testworld.row.tooHigh"] = ("Über der Höhengrenze abgelehnt", "Refused above the height limit"),
             ["testworld.row.sinkStands"] = ("Ziel steht", "Target stands"),

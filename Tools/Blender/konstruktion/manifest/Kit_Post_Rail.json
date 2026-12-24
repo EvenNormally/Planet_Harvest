@@ -1,0 +1,79 @@
+{
+ "name": "Kit_Post_Rail",
+ "description": "Pfosten 0,34 x 0,34 x 1,1 m auf einem Rasterknoten, verdeckt Ecken und Stoesse von Gelaendern.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_Post_Rail.fbx",
+ "module": "k10_pfosten_gelaender",
+ "parts": {
+  "Pfosten": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  0.34,
+  1.104,
+  0.34
+ ],
+ "lo": [
+  -0.17,
+  -0.004,
+  -0.17
+ ],
+ "hi": [
+  0.17,
+  1.1,
+  0.17
+ ],
+ "triangles": [
+  392,
+  72,
+  30
+ ],
+ "colliders": {
+  "COL_Box_Pfosten": {
+   "centre": [
+    0.0,
+    0.55,
+    0.0
+   ],
+   "size": [
+    0.34,
+    1.1,
+    0.34
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -0.17,
+   -0.004,
+   -0.17
+  ],
+  "hi": [
+   0.17,
+   1.1,
+   0.17
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "34bbb8a4ec50d3c51d7a4a0fb0097fb4fee7025ad588ab2489ea7893b0b47ed0",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3"
+ }
+}

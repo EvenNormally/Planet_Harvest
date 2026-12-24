@@ -29,6 +29,8 @@ namespace PlanetHarvest.Editor
         /// <summary>The rebuilt vehicles and buildings (Tools/Blender/fahrzeuge, Tools/Blender/gebaeude) follow the same rules.</summary>
         public const string VehicleManifestFolder = "Tools/Blender/fahrzeuge/manifest";
         public const string BuildingManifestFolder = "Tools/Blender/gebaeude/manifest";
+        /// <summary>The construction parts (Tools/Blender/konstruktion: plates, stairs, walls, posts) are built with the building kit.</summary>
+        public const string ConstructionManifestFolder = "Tools/Blender/konstruktion/manifest";
         /// <summary>Endings of the simpler parts.</summary>
         public const string FirstSuffix = "__L1", SecondSuffix = "__L2";
         /// <summary>Share of the screen height a level is shown down to (lodBias 1); below the last one the robot disappears.</summary>
@@ -54,7 +56,7 @@ namespace PlanetHarvest.Editor
         public static List<RobotEntry> Load()
         {
             string root = Path.GetDirectoryName(Application.dataPath);
-            return new[] { ManifestFolder, PumpManifestFolder, LogisticsManifestFolder, VehicleManifestFolder, BuildingManifestFolder }.Select(f => Path.Combine(root, f)).Where(Directory.Exists)
+            return new[] { ManifestFolder, PumpManifestFolder, LogisticsManifestFolder, VehicleManifestFolder, BuildingManifestFolder, ConstructionManifestFolder }.Select(f => Path.Combine(root, f)).Where(Directory.Exists)
                 .SelectMany(f => Directory.GetFiles(f, "*.json").OrderBy(p => p, StringComparer.Ordinal))
                 .Select(p => JsonUtility.FromJson<RobotEntry>(File.ReadAllText(p))).Where(r => r != null && !string.IsNullOrEmpty(r.fbx)).ToList();
         }

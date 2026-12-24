@@ -16,8 +16,11 @@ namespace PlanetHarvest.Planets.Placement
         private const int CircleSegments = 48;
         private Material material;
         private Transform model, foundation;
-        private LineRenderer circle, link;
+        private LineRenderer circle, link, footprint, raster;
         private ZoneOutline outline;
+        /// <summary>Most modules per side of the raster of <see cref="Frame"/>.</summary>
+        private const int RasterCells = 4;
+        private readonly Vector3[] rasterPoints = new Vector3[4 * (RasterCells + 1)];
         private readonly Vector3[] circlePoints = new Vector3[CircleSegments];
         private GameModel? shown;
         private int shownTemplate = int.MinValue;
@@ -112,6 +115,60 @@ namespace PlanetHarvest.Planets.Placement
             circle.enabled = false;
             HideLink();
             HideArea();
+            HideFrame();
+        }
+
+        /// <summary>
+        /// Outline of a footprint and the lines of the raster around it, both at the height of the part (construction
+        /// parts, #481): the four <paramref name="corners"/> of the footprint in order, and a raster of
+        /// <paramref name="cells"/> × <paramref name="cells"/> fields starting at <paramref name="origin"/> with the two
+        /// step vectors. World points; they also show over decks and in the air, where the grid on the terrain does not.
+        /// </summary>
+        public void Frame(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 origin, Vector3 stepX, Vector3 stepY, int cells)
+        {
+            if (!footprint)
+            {
+                footprint = Line("Grundfläche", true);
+                raster = Line("Modulraster", false);
+                raster.widthMultiplier = .03f;
+                raster.numCapVertices = 0;
+            }
+            footprint.enabled = true;
+            footprint.positionCount = 4;
+            footprint.SetPosition(0, a);
+            footprint.SetPosition(1, b);
+            footprint.SetPosition(2, c);
+            footprint.SetPosition(3, d);
+            // One stroke: every line along y back and forth, then every line along x; the turns run on the border lines.
+            cells = Mathf.Clamp(cells, 1, RasterCells);
+            int count = 0;
+            for (int i = 0; i <= cells; i++)
+            {
+                Vector3 foot = origin + stepX * i;
+                bool up = (i & 1) == 0;
+                rasterPoints[count++] = up ? foot : foot + stepY * cells;
+                rasterPoints[count++] = up ? foot + stepY * cells : foot;
+            }
+            // The last point lies on a corner; the rows start from the corner on the same border.
+            bool top = (cells & 1) == 0;
+            for (int j = 0; j <= cells; j++)
+            {
+                int row = top ? cells - j : j;
+                Vector3 left = origin + stepY * row;
+                bool back = (j & 1) == 0;
+                rasterPoints[count++] = back ? left + stepX * cells : left;
+                rasterPoints[count++] = back ? left : left + stepX * cells;
+            }
+            raster.enabled = true;
+            raster.positionCount = count;
+            raster.SetPositions(rasterPoints);
+        }
+
+        /// <summary>Hides footprint outline and raster of <see cref="Frame"/>.</summary>
+        public void HideFrame()
+        {
+            if (footprint) footprint.enabled = false;
+            if (raster) raster.enabled = false;
         }
 
         /// <summary>

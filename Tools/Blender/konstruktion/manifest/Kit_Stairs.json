@@ -1,0 +1,118 @@
+{
+ "name": "Kit_Stairs",
+ "description": "Treppe 2 x 6 m, 4 m Hoehengewinn von -z (y = 0) nach +z (y = 4): 15 Stufen und Austritt, Wangen, Handlauf und Knieleiste.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_Stairs.fbx",
+ "module": "k03_treppe",
+ "parts": {
+  "Treppe": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  2.0,
+  4.838,
+  6.0
+ ],
+ "lo": [
+  -1.0,
+  0.0,
+  -3.0
+ ],
+ "hi": [
+  1.0,
+  4.838,
+  3.0
+ ],
+ "triangles": [
+  2664,
+  554,
+  158
+ ],
+ "colliders": {
+  "COL_Box_Lauf": {
+   "centre": [
+    0.0,
+    1.9168,
+    0.0555
+   ],
+   "size": [
+    2.0,
+    0.2,
+    7.2111
+   ],
+   "unity_euler": [
+    -33.6901,
+    0,
+    0
+   ]
+  },
+  "COL_Box_Wange0": {
+   "centre": [
+    -0.95,
+    2.4747,
+    0.0
+   ],
+   "size": [
+    0.1,
+    0.79,
+    6.6844
+   ],
+   "unity_euler": [
+    -33.6901,
+    0,
+    0
+   ]
+  },
+  "COL_Box_Wange1": {
+   "centre": [
+    0.95,
+    2.4747,
+    0.0
+   ],
+   "size": [
+    0.1,
+    0.79,
+    6.6844
+   ],
+   "unity_euler": [
+    -33.6901,
+    0,
+    0
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -1.0,
+   0.0,
+   -3.0
+  ],
+  "hi": [
+   1.0,
+   5.0,
+   3.0
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "c756dcb94ad64041ffbba54afb0c35264106198a58e8dc032b7b29bcf0eee045",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3"
+ }
+}

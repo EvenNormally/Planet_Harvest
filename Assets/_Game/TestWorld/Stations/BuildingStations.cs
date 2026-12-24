@@ -196,7 +196,10 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
-    /// <summary>54: a small house of two storeys from all eight modules; its deck carries only the kinds made for it.</summary>
+    /// <summary>
+    /// 54: a small house from all eight modules in the 4 m raster (#476): four plates, walls and a door frame all round, a
+    /// platform as roof with railings, stairs and a ramp up to it. Its deck carries only the kinds made for it.
+    /// </summary>
     internal sealed class ConstructionStation : TestStation
     {
         private int level, deckTried = -1, deckRight;
@@ -216,6 +219,8 @@ namespace PlanetHarvest.TestWorld.Stations
             int id = Miner.Sites.Find(centre);
             if (!Miner.Sites.TryGet(id, out site)) return false;
             origin = SurfaceGrid.CellOf(site, centre);
+            // The corner of the house lies on the module raster of the site.
+            origin = new Vector2Int(origin.x & ~1, origin.y & ~1);
             float highest = float.MinValue;
             for (int i = 0; i < 9; i++)
             {
@@ -231,23 +236,40 @@ namespace PlanetHarvest.TestWorld.Stations
             deckTried = -1;
             tooHigh = null;
             if (!Site(out var site, out var o)) { Notes.Add("kein Baugitter"); return; }
-            // Ground floor of four plates, a platform as roof, stairs and a ramp beside them.
+            const int roof = ConstructionCatalog.Storey;
+            // Ground floor: four plates (cells 0 … 4 both ways), aimed anywhere inside their module.
             for (int i = 0; i < 4; i++) Module(site, ModuleKind.Floor, o, 1 + i % 2 * 2, 1 + i / 2 * 2, 0);
-            Module(site, ModuleKind.Wall, o, 1, 0, 0);
-            Module(site, ModuleKind.DoorFrame, o, 3, 0, 0);
-            Module(site, ModuleKind.Wall, o, 0, 1, 0);
-            Module(site, ModuleKind.Wall, o, 0, 3, 0);
-            Module(site, ModuleKind.Platform, o, 2, 2, ConstructionCatalog.Storey);
-            Module(site, ModuleKind.Railing, o, 1, 0, ConstructionCatalog.Storey);
-            Module(site, ModuleKind.Corner, o, 0, 0, ConstructionCatalog.Storey);
-            Module(site, ModuleKind.Stairs, o, 5.5f, 1.5f, 0);
-            Module(site, ModuleKind.Ramp, o, -2, 2, 0);
+            // Walls all round, each on the side of the module it is aimed in; the door looks south (−y).
+            Module(site, ModuleKind.DoorFrame, o, 1, .2f, 0, 2);
+            Module(site, ModuleKind.Wall, o, 3, .2f, 0, 2);
+            Module(site, ModuleKind.Wall, o, 1, 3.8f, 0);
+            Module(site, ModuleKind.Wall, o, 3, 3.8f, 0);
+            Module(site, ModuleKind.Wall, o, .2f, 1, 0, 3);
+            Module(site, ModuleKind.Wall, o, .2f, 3, 0, 3);
+            Module(site, ModuleKind.Wall, o, 3.8f, 1, 0, 1);
+            Module(site, ModuleKind.Wall, o, 3.8f, 3, 0, 1);
+            // The roof: one platform over the four plates, railings where neither stairs nor ramp arrive.
+            Module(site, ModuleKind.Platform, o, 2, 2, roof);
+            Module(site, ModuleKind.Railing, o, 1, .2f, roof, 2);
+            Module(site, ModuleKind.Railing, o, 3, .2f, roof, 2);
+            Module(site, ModuleKind.Railing, o, 1, 3.8f, roof);
+            Module(site, ModuleKind.Railing, o, 3, 3.8f, roof);
+            Module(site, ModuleKind.Railing, o, .2f, 1, roof, 3);
+            Module(site, ModuleKind.Railing, o, 3.8f, 3, roof, 1);
+            Module(site, ModuleKind.Corner, o, 0, 0, roof);
+            // Stairs from the east and a ramp from the west, aimed at their feet; their upper edges end on the edge of the roof.
+            Module(site, ModuleKind.Stairs, o, 6.9f, .5f, 0, 3);
+            Module(site, ModuleKind.Ramp, o, -3.9f, 3, 0, 1);
         }
 
-        /// <summary>Aims a module at a point of the grid (cells from the corner of the house) and builds it.</summary>
-        private int Module(in BuildSite site, ModuleKind kind, Vector2Int origin, float x, float y, int above)
+        /// <summary>
+        /// Aims a module at a point of the grid (cells from the corner of the house) and builds it; <paramref name="turns"/>
+        /// is its forward (the high end of stairs and ramp, the front of an edge part).
+        /// </summary>
+        private int Module(in BuildSite site, ModuleKind kind, Vector2Int origin, float x, float y, int above, int turns = 0)
         {
             var query = Query(site, kind, origin, x, y, above);
+            query.Turns = turns;
             int id = Miner.Modules.PlaceFor(query, Miner.RiderId, out var check);
             if (id == 0) Notes.Add($"{kind}: {check.Reason}");
             return id;
@@ -269,7 +291,9 @@ namespace PlanetHarvest.TestWorld.Stations
             {
                 if (entry.Kind == BuildingKind.None || PumpRules.IsPump(entry.Kind) || entry.Cells.x > 3 || entry.Cells.y > 3) continue;
                 if (Miner.Buildings.CountOf(entry) >= Miner.Buildings.LimitOf(entry)) continue;
-                var check = Kit.Preview(entry.Kind, SurfaceGrid.PointOnPlane(site, new Vector2(o.x + 2, o.y + 1) * SurfaceGrid.CellSize, top), -site.Tangent);
+                // Front edge near the far side of the roof: the footprint (at most 3 × 3 cells) grows back over the platform
+                // and stays inside its railings.
+                var check = Kit.Preview(entry.Kind, SurfaceGrid.PointOnPlane(site, new Vector2(o.x + 2, o.y + 3.4f) * SurfaceGrid.CellSize, top), -site.Tangent);
                 deckTried++;
                 if (BuildRules.AllowedOnDeck(entry.Kind) ? check.OnDeck && check.Reason != "place.deckOnly" : check.Reason == "place.deckOnly") deckRight++;
                 else Notes.Add($"{entry.Kind} auf dem Deck: {check.Reason ?? "gültig"}");
@@ -298,6 +322,7 @@ namespace PlanetHarvest.TestWorld.Stations
             for (; kinds != 0; kinds &= kinds - 1) different++;
             report.Compare("testworld.row.moduleKinds", ConstructionCatalog.Entries.Count, different, StationUnit.None);
             report.Info("testworld.row.modules", count);
+            report.Info("testworld.row.posts", Miner.Modules ? Miner.Modules.PostCount : 0);
             if (deckTried >= 0) report.Compare("testworld.row.deck", deckTried, deckRight, StationUnit.None);
             if (tooHigh != null) report.Check("testworld.row.tooHigh", tooHigh == "place.tooHigh");
         }

@@ -14,10 +14,12 @@ namespace PlanetHarvest.Construction
     public struct ModuleQuery
     {
         public ModuleKind Kind;
-        /// <summary>Aimed point (planet-local). Floor slot: the front-edge middle snaps to it; edge: the cell under it and its
-        /// nearest side; vertex: the nearest cell corner.</summary>
+        /// <summary>Aimed point (planet-local). Floor slot: the footprint whose middle lies nearest to it in the module
+        /// raster (stairs and ramps: whose foot does); edge: the nearest side of the module under it; vertex: the nearest
+        /// module corner.</summary>
         public Vector3 Aim;
-        /// <summary>Absolute clockwise quarter turns (floor slot only; edge and vertex modules derive theirs).</summary>
+        /// <summary>Absolute clockwise quarter turns in the frame of the site. Floor slot: the part's forward (stairs and ramps
+        /// rise towards it). Edge slot: the way the front looks, of the two normals of the line the nearer one. Vertex: unused.</summary>
         public int Turns;
         /// <summary>Level of the module above the tangent plane of its site (1 m steps, may be negative).</summary>
         public int Level;
@@ -57,6 +59,8 @@ namespace PlanetHarvest.Construction
         public Vector3 SiteDirection;
         /// <summary>Price that would be booked.</summary>
         public int Price;
+        /// <summary>Phase of the module raster the part snapped to (<see cref="ModuleLedger.PhaseAt"/>; preview lines).</summary>
+        public Vector2Int Phase;
     }
 
     /// <summary>Something standing on a deck (building, device); the scene layer builds this list.</summary>
@@ -132,7 +136,7 @@ namespace PlanetHarvest.Construction
                 if (reason == null) { reason = siteReason ?? "place.siteEdge"; argument = siteArgument; }
                 return Fail(check, reason, argument);
             }
-            var address = AddressFor(entry, site, q.Aim, q.Turns, q.Level);
+            var address = AddressFor(entry, site, q.Aim, q.Turns, q.Level, modules, out check.Phase);
             check.Address = address;
             Pose(site, address, entry, out check.Position, out check.Rotation);
             check.HasPose = true;
@@ -179,39 +183,97 @@ namespace PlanetHarvest.Construction
             return check;
         }
 
+        /// <summary>Address of a part on an empty raster (phase of the site origin); see the overload with the ledger.</summary>
+        public static ModuleAddress AddressFor(ModuleEntry entry, in BuildSite site, Vector3 aim, int turns, int level) =>
+            AddressFor(entry, site, aim, turns, level, null, out _);
+
         /// <summary>
-        /// Canonical address of a module aimed at <paramref name="aim"/> (planet-local) on a site: floor slot snapped like a
-        /// grid building (<c>SurfaceGrid.Snap</c> with the module's cells), edge slot the cell under the
-        /// point and its nearest side (ties: +y, +x, −y, −x), vertex slot the nearest cell corner.
+        /// Canonical address of a module aimed at <paramref name="aim"/> (planet-local) on a site, in the module raster
+        /// (#476; step <see cref="ConstructionCatalog.ModuleCells"/>, phase from <see cref="ModuleLedger.PhaseAt"/>):
+        /// <para>Floor slot: the footprint whose middle lies nearest to the point; of stairs and ramps the one whose foot
+        /// (the middle of the lower edge) lies nearest to it. Plates and ramps cover whole modules;
+        /// stairs (an odd number of cells) end with their upper edge on a module line and may stand on either half across.
+        /// If that place is taken, the free neighbour towards the aimed point is used, so aiming at the far part of a
+        /// deck extends it.</para>
+        /// <para>Edge slot: the nearest side of the module under the point (ties: +y, +x, −y, −x), so the part covers exactly
+        /// one plate edge; its front looks along <paramref name="turns"/> (of the two normals the nearer one).</para>
+        /// <para>Vertex slot: the nearest module corner.</para>
         /// </summary>
-        public static ModuleAddress AddressFor(ModuleEntry entry, in BuildSite site, Vector3 aim, int turns, int level)
+        public static ModuleAddress AddressFor(ModuleEntry entry, in BuildSite site, Vector3 aim, int turns, int level,
+            ModuleLedger modules, out Vector2Int phase)
         {
             if (entry == null) throw new ArgumentNullException(nameof(entry));
+            const int step = ConstructionCatalog.ModuleCells;
+            Vector2 plane = SurfaceGrid.PlanePoint(site, aim);
+            double u = plane.x / (double)SurfaceGrid.CellSize, v = plane.y / (double)SurfaceGrid.CellSize;
+            phase = modules != null ? modules.PhaseAt(site.Id, u, v) : Vector2Int.zero;
+            turns &= 3;
             switch (entry.Slot)
             {
                 case ModuleSlot.Floor:
-                    var grid = SurfaceGrid.Snap(site, aim, turns & 3, entry.Cells);
-                    return new ModuleAddress(site.Id, grid.Cell, grid.Turns, level);
+                {
+                    Vector2Int extent = SurfaceGrid.Extent(entry.Cells, turns), forward = SurfaceGrid.ForwardAxis(turns);
+                    if (entry.Sloped)
+                    {
+                        // Stairs and ramps start at the aimed point: their foot lies there and they rise away from it.
+                        u += forward.x * extent.x * .5;
+                        v += forward.y * extent.y * .5;
+                    }
+                    int x = SnapAxis(u, extent.x, phase.x, forward.x, out int stepX), y = SnapAxis(v, extent.y, phase.y, forward.y, out int stepY);
+                    var address = new ModuleAddress(site.Id, new Vector2Int(x, y), turns, level);
+                    if (modules == null || !modules.Overlaps(entry.Kind, address, 0)) return address;
+                    // Taken: the neighbour towards the aimed point, first along the axis the point lies further out on.
+                    double du = (u - (x + extent.x * .5)) / extent.x, dv = (v - (y + extent.y * .5)) / extent.y;
+                    var alongX = new ModuleAddress(site.Id, new Vector2Int(x + (du < 0 ? -stepX : stepX), y), turns, level);
+                    var alongY = new ModuleAddress(site.Id, new Vector2Int(x, y + (dv < 0 ? -stepY : stepY)), turns, level);
+                    bool yFirst = Math.Abs(dv) >= Math.Abs(du);
+                    var first = yFirst ? alongY : alongX;
+                    var second = yFirst ? alongX : alongY;
+                    if (!modules.Overlaps(entry.Kind, first, 0)) return first;
+                    return !modules.Overlaps(entry.Kind, second, 0) ? second : address;
+                }
                 case ModuleSlot.Edge:
                 {
-                    Vector2 plane = SurfaceGrid.PlanePoint(site, aim);
-                    double u = plane.x / (double)SurfaceGrid.CellSize, v = plane.y / (double)SurfaceGrid.CellSize;
-                    int cx = FloorToInt(u), cy = FloorToInt(v);
-                    double fx = u - cx, fy = v - cy;
+                    int mx = phase.x + step * FloorToInt((u - phase.x) / step), my = phase.y + step * FloorToInt((v - phase.y) / step);
+                    double fx = (u - mx) / step, fy = (v - my) / step;
                     int side = 0;
                     double best = 1 - fy;
                     if (1 - fx < best) { best = 1 - fx; side = 1; }
                     if (fy < best) { best = fy; side = 2; }
                     if (fx < best) side = 3;
-                    return new ModuleAddress(site.Id, new Vector2Int(cx, cy), side, level, side).Canonical(ModuleSlot.Edge);
+                    var cell = new Vector2Int(side == 1 ? mx + step : mx, side == 0 ? my + step : my);
+                    int edge = (side & 1) == 0 ? 2 : 3;
+                    // Front along the asked turns: of the two normals the one at most a quarter turn away.
+                    int facing = edge == 2 ? turns & 2 : 1 | (turns & 2);
+                    return new ModuleAddress(site.Id, cell, facing, level, edge);
                 }
                 default:
                 {
-                    Vector2 plane = SurfaceGrid.PlanePoint(site, aim);
-                    int vx = RoundToInt(plane.x / (double)SurfaceGrid.CellSize), vy = RoundToInt(plane.y / (double)SurfaceGrid.CellSize);
+                    int vx = phase.x + step * RoundToInt((u - phase.x) / step), vy = phase.y + step * RoundToInt((v - phase.y) / step);
                     return new ModuleAddress(site.Id, new Vector2Int(vx, vy), 0, level);
                 }
             }
+        }
+
+        /// <summary>
+        /// Min cell of a floor-slot footprint along one grid axis, its middle as near to <paramref name="at"/> (cells) as the
+        /// raster allows. An even extent starts on a module line. An odd one along the part's forward
+        /// (<paramref name="forward"/> ≠ 0: stairs) ends with its front edge on a module line; across it may start on any cell.
+        /// </summary>
+        private static int SnapAxis(double at, int extent, int phase, int forward, out int step)
+        {
+            step = ConstructionCatalog.ModuleCells;
+            int residue = phase;
+            if (extent % step != 0)
+            {
+                if (forward > 0) residue = phase - extent;
+                else if (forward == 0)
+                {
+                    step = 1;
+                    residue = 0;
+                }
+            }
+            return residue + step * RoundToInt((at - extent * .5 - residue) / step);
         }
 
         /// <summary>True if the module (canonical address) lies fully inside the circle of its site.</summary>
@@ -397,8 +459,8 @@ namespace PlanetHarvest.Construction
         /// <summary>
         /// Planet-local pose of a module's origin, flat in the site frame (+y = site up, not radially tilted): floor slot =
         /// footprint centre at the level, forward along the site axis of its turns; edge slot = middle of the edge at the
-        /// level, forward = outward normal of the canonical side, local +x along the edge; vertex slot = the corner at the
-        /// level, turns 0. <paramref name="address"/> is canonicalised here.
+        /// level, forward = the normal its front looks along (<see cref="ModuleAddress.Turns"/>), local x along the edge;
+        /// vertex slot = the corner at the level, turns 0. <paramref name="address"/> is canonicalised here.
         /// </summary>
         public static void Pose(in BuildSite site, ModuleAddress address, ModuleEntry entry, out Vector3 position, out Quaternion rotation)
         {
@@ -414,7 +476,7 @@ namespace PlanetHarvest.Construction
                     position = SurfaceGrid.Centre(site, new GridAddress(address.Site, address.Cell, address.Turns), entry.Cells, height);
                     break;
                 case ModuleSlot.Edge:
-                    turns = address.Edge;
+                    turns = address.Turns;
                     float half = Math.Max(1, entry.Cells.x) * .5f;
                     var middle = address.Edge == 2
                         ? new Vector2((address.Cell.x + half) * cell, address.Cell.y * cell)
@@ -431,7 +493,7 @@ namespace PlanetHarvest.Construction
 
         /// <summary>
         /// Local box of a module relative to its <see cref="Pose"/> (+x right, +y site up, +z forward): plates
-        /// [−w/2, −plate, −d/2]..[w/2, 0, d/2]; stairs and ramps up to their height; edge modules their length along x,
+        /// [−w/2, −plate, −d/2]..[w/2, 0, d/2]; stairs and ramps from their level up to their height; edge modules their length along x,
         /// <see cref="ConstructionCatalog.WallThickness"/> along z, height up; corner posts a square post.
         /// </summary>
         public static void Bounds(ModuleEntry entry, out Vector3 min, out Vector3 max)
@@ -442,7 +504,7 @@ namespace PlanetHarvest.Construction
             {
                 case ModuleSlot.Floor:
                     float w = entry.Cells.x * cell * .5f, d = entry.Cells.y * cell * .5f;
-                    min = new Vector3(-w, -ConstructionCatalog.PlateThickness, -d);
+                    min = new Vector3(-w, entry.Sloped ? 0 : -ConstructionCatalog.PlateThickness, -d);
                     max = new Vector3(w, entry.Height, d);
                     return;
                 case ModuleSlot.Edge:

@@ -241,6 +241,65 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        /// <summary>
+        /// The joint contract of the kit (Tools/Blender/konstruktion, #480): every part fills its module to the millimetre
+        /// and never reaches past it, so parts set next to each other in the raster meet without gap or overlap.
+        /// </summary>
+        [Test]
+        public void KitPartsFillTheirModuleExactly()
+        {
+            var library = Library();
+            const float e = .003f;
+            foreach (var entry in ConstructionCatalog.Entries)
+            {
+                var root = ModuleModels.Build(entry.Kind, host.transform, Finish(), library, false);
+                Bounds bounds = Visible(root);
+                float cell = SurfaceGrid.CellSize;
+                if (entry.Slot == ModuleSlot.Floor)
+                {
+                    Assert.AreEqual(entry.Cells.x * cell, bounds.size.x, e, entry.Id + " width");
+                    Assert.AreEqual(entry.Cells.y * cell, bounds.size.z, e, entry.Id + " depth");
+                    Assert.AreEqual(0, bounds.center.x, e, entry.Id + " centred across");
+                    Assert.AreEqual(0, bounds.center.z, e, entry.Id + " centred along");
+                    if (!entry.Sloped) Assert.AreEqual(0, bounds.max.y, e, entry.Id + " top at the level");
+                }
+                else if (entry.Slot == ModuleSlot.Edge)
+                {
+                    Assert.AreEqual(entry.Cells.x * cell, bounds.size.x, e, entry.Id + " exactly one module side long");
+                    Assert.AreEqual(0, bounds.center.x, e, entry.Id + " centred on its edge");
+                    Assert.LessOrEqual(bounds.size.z, ConstructionCatalog.WallThickness + e, entry.Id + " thickness");
+                }
+                Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
+        public void ThePostsOfTheKitCoverTheEndsOfWallsAndRailings()
+        {
+            var library = Library();
+            foreach (bool tall in new[] { true, false })
+            {
+                string name = ModuleJoints.ModelName(tall);
+                Assert.NotNull(library.Buildings.Find(name), name);
+                var root = ModuleModels.BuildPost(tall, host.transform, Finish(), library);
+                Bounds bounds = Visible(root);
+                Assert.AreEqual(ModuleJoints.Thickness, bounds.size.x, .01f, name + " thickness");
+                Assert.AreEqual(ModuleJoints.Thickness, bounds.size.z, .01f, name + " thickness");
+                Assert.AreEqual(0, bounds.center.x, .005f, name);
+                Assert.AreEqual(0, bounds.center.z, .005f, name);
+                Assert.AreEqual(ModuleJoints.Height(tall), bounds.max.y, .02f, name + " height");
+                Assert.LessOrEqual(Mathf.Abs(bounds.min.y), .02f, name + " foot at the level");
+                Assert.IsEmpty(root.GetComponentsInChildren<Collider>(true), name + " is only shown");
+                // As high as the part it closes, and thicker: the end of the part disappears in it.
+                var part = ModuleModels.Build(tall ? ModuleKind.Wall : ModuleKind.Railing, host.transform, Finish(), library, false);
+                Bounds partBounds = Visible(part);
+                Assert.GreaterOrEqual(bounds.max.y, partBounds.max.y - .001f, name + " not lower than its part");
+                Assert.Greater(bounds.size.z, partBounds.size.z, name + " thicker than its part");
+                Object.DestroyImmediate(part.gameObject);
+                Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
         [Test]
         public void PlatesCarryAtTheirLevelAndStairsLeadUpOneStorey()
         {

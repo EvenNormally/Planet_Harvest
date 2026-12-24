@@ -104,6 +104,8 @@ namespace PlanetHarvest.Mining
         private ModuleCheck moduleCheck;
         private bool hasModuleCheck;
         private int baseLevel, levelOffset, moduleTurns;
+        /// <summary>The turns of a fresh preview are still to be taken from the view (once, on its first evaluation, #477).</summary>
+        private bool moduleTurnsOpen;
         /// <summary>Site <see cref="baseLevel"/> is counted in (-1: none yet, a new one would be founded).</summary>
         private int baseSite = -1;
         private System.Func<Transform, Material, Transform> moduleBuilder;
@@ -167,8 +169,9 @@ namespace PlanetHarvest.Mining
 
         /// <summary>
         /// Starts the preview of a construction part (<see cref="EarthMining.ChooseModule"/>). A new preview starts at the
-        /// level of the deck the player stands on (else the ground level of the site) without extra steps or turns; another
-        /// part while one is shown keeps level and turns. Returns true when the preview runs.
+        /// level of the deck the player stands on (else the ground level of the site) without extra steps, turned to the
+        /// player once (#477: afterwards only R/Q turn it, the view no longer does); another part while one is shown keeps
+        /// level and turns. Returns true when the preview runs.
         /// </summary>
         public bool SelectModule(ModuleKind kind)
         {
@@ -180,6 +183,7 @@ namespace PlanetHarvest.Mining
             {
                 levelOffset = 0;
                 moduleTurns = 0;
+                moduleTurnsOpen = true;
                 baseLevel = StartLevel();
             }
             return Select(BuildChoice.Module);
@@ -652,8 +656,9 @@ namespace PlanetHarvest.Mining
         // ------------------------------------------------------------------ construction parts (plan §6)
 
         /// <summary>
-        /// Turns and working level of the part preview: R/Q (pad RB/LB) and the wheel turn by quarter turns, Shift + wheel
-        /// steps the level by 1 m, PageUp/PageDown (pad d-pad up/down in the build map) by one storey.
+        /// Turns and working level of the part preview: R/Q (pad RB/LB) and the wheel turn by quarter turns (edge parts are
+        /// turned over: their front to the other side), Shift + wheel steps the level by 1 m, PageUp/PageDown (pad d-pad
+        /// up/down in the build map) by one storey.
         /// </summary>
         private void ReadModuleInput(float scroll)
         {
@@ -667,16 +672,18 @@ namespace PlanetHarvest.Mining
             // Keep the working level inside the allowed range (the offset never runs away beyond it).
             int lowest = ConstructionCatalog.MinLevel - baseLevel, highest = ConstructionCatalog.MaxLevel - baseLevel;
             levelOffset = Mathf.Clamp(level, lowest, highest);
-            if ((!shift && scroll > 0) || Input.RotateRight) moduleTurns++;
-            if ((!shift && scroll < 0) || Input.RotateLeft) moduleTurns--;
+            var part = ConstructionCatalog.Get(modulePart);
+            int quarter = part != null && part.Slot == ModuleSlot.Edge ? 2 : 1;
+            if ((!shift && scroll > 0) || Input.RotateRight) moduleTurns += quarter;
+            if ((!shift && scroll < 0) || Input.RotateLeft) moduleTurns -= quarter;
             moduleTurns &= 3;
             Yaw = moduleTurns * 90f;
         }
 
         /// <summary>
         /// Part preview: the aimed surface sets the working level and the aimed point. The top of a part → its height (a wall
-        /// top is the next storey, a deck top its own level); a side face → the neighbour cell at that part's level, a
-        /// plate there grows away from it; terrain or anything else → the first level at or above the hit
+        /// top is the next storey, a deck top its own level); a side face → the neighbour module at that part's level;
+        /// terrain or anything else → the first level at or above the hit
         /// (<see cref="GroundLevel"/>; a new site is founded <see cref="FoundingLift"/> above it); nothing within reach →
         /// <see cref="AirDistance"/> ahead on the working level, so one builds on into the air from a deck. Without a
         /// working level of that site (no deck under the feet, no surface aimed) it is the higher of the player's feet
@@ -697,8 +704,6 @@ namespace PlanetHarvest.Mining
             var planet = miner.Planet.transform;
             Vector3 viewLocal = planet.InverseTransformDirection(view.forward);
             Vector3 aim;
-            // Direction the floor-slot footprint is turned away from (default: it faces the viewer and grows away from him).
-            Vector3 facing = viewLocal;
             if (Cast(view, EarthMining.BuildReach, out var hit))
             {
                 Vector3 local = planet.InverseTransformPoint(hit.point);
@@ -715,12 +720,7 @@ namespace PlanetHarvest.Mining
                     {
                         // Side face: just outside it, in the neighbour cell, at the level of the part that was hit.
                         Vector3 side = Vector3.ProjectOnPlane(normal, site.Up);
-                        if (side.sqrMagnitude > 1e-6f)
-                        {
-                            side.Normalize();
-                            aim = local + side * .05f;
-                            facing = side;
-                        }
+                        if (side.sqrMagnitude > 1e-6f) aim = local + side.normalized * .05f;
                         baseLevel = module.Address.Level;
                     }
                     baseSite = module.Address.Site;
@@ -759,11 +759,15 @@ namespace PlanetHarvest.Mining
             }
             levelOffset = Mathf.Clamp(levelOffset, ConstructionCatalog.MinLevel - baseLevel, ConstructionCatalog.MaxLevel - baseLevel);
             int level = WorkingLevel;
-            // Floor-slot turns: facing the viewer (or away from the aimed side face) plus R/Q; edge and corner parts derive theirs.
-            int turns = moduleTurns;
-            int siteId = sites.Find(aim);
-            if (entry.Slot == ModuleSlot.Floor && siteId >= 0 && sites.TryGet(siteId, out var frame))
-                turns = (SurfaceGrid.TurnsFacing(frame, facing) + moduleTurns) & 3;
+            // Turned to the player once, when the preview starts; from then on only R/Q turn it (#477).
+            if (moduleTurnsOpen)
+            {
+                moduleTurnsOpen = false;
+                moduleTurns = SurfaceGrid.TurnsFacing(SiteFor(aim), viewLocal);
+                Yaw = moduleTurns * 90f;
+            }
+            // Stairs and ramps rise away from that side: their lower end is the one turned to the player.
+            int turns = entry.Sloped ? (moduleTurns + 2) & 3 : moduleTurns;
             moduleQuery = new ModuleQuery { Kind = modulePart, Aim = aim, Turns = turns, Level = level };
             moduleCheck = registry.Check(moduleQuery);
             hasModuleCheck = true;
@@ -913,6 +917,7 @@ namespace PlanetHarvest.Mining
 
         private void Show()
         {
+            if (ghost && Active != BuildChoice.Module) ghost.HideFrame();
             if (Active == BuildChoice.Beam) { ShowBeam(); return; }
             marks?.Hide();
             if (Active == BuildChoice.Route) { ShowRoute(); return; }
@@ -926,8 +931,16 @@ namespace PlanetHarvest.Mining
                 ghost.HideCircle();
                 ghost.HideLink();
                 ghost.HideArea();
-                if (hasModuleCheck && moduleCheck.HasPose) ShowGrid(moduleCheck.SiteGrid, miner.Planet.transform.localToWorldMatrix);
-                else HideGrid();
+                if (hasModuleCheck && moduleCheck.HasPose)
+                {
+                    ShowGrid(moduleCheck.SiteGrid, miner.Planet.transform.localToWorldMatrix);
+                    ShowModuleFrame();
+                }
+                else
+                {
+                    HideGrid();
+                    ghost.HideFrame();
+                }
                 return;
             }
             if (IsGrid)
@@ -949,6 +962,47 @@ namespace PlanetHarvest.Mining
             HideGrid();
             var shown = ShownResult();
             ShowRobot(in shown);
+        }
+
+        /// <summary>Modules per side of the raster shown around a part.</summary>
+        private const int FrameModules = 4;
+        /// <summary>Lift of the preview lines above the level of the part (metres), so they do not flicker in a deck top.</summary>
+        private const float FrameLift = .04f;
+
+        /// <summary>
+        /// Outline of the part's footprint and the module raster around it at the height of the part (#481): the grid on
+        /// the terrain is hidden under a deck and far below a part in the air. Plane arithmetic only, no allocation.
+        /// </summary>
+        private void ShowModuleFrame()
+        {
+            var entry = ConstructionCatalog.Get(modulePart);
+            var site = moduleCheck.SiteGrid;
+            var address = moduleCheck.Address;
+            var planet = miner.Planet.transform;
+            float cell = SurfaceGrid.CellSize, height = address.Level * ConstructionCatalog.LevelStep + FrameLift;
+            float x0, y0, x1, y1;
+            if (entry.Slot == ModuleSlot.Floor)
+            {
+                var cells = ModuleLedger.FloorCells(entry, address);
+                x0 = cells.xMin * cell; y0 = cells.yMin * cell; x1 = cells.xMax * cell; y1 = cells.yMax * cell;
+            }
+            else
+            {
+                float half = (entry.Slot == ModuleSlot.Edge ? ConstructionCatalog.WallThickness : ModuleJoints.Thickness) * .5f;
+                float length = entry.Slot == ModuleSlot.Edge ? Mathf.Max(1, entry.Cells.x) * cell : 0;
+                bool alongX = entry.Slot == ModuleSlot.Edge && address.Edge == 2, alongY = entry.Slot == ModuleSlot.Edge && address.Edge == 3;
+                x0 = address.Cell.x * cell - (alongX ? 0 : half); x1 = address.Cell.x * cell + (alongX ? length : half);
+                y0 = address.Cell.y * cell - (alongY ? 0 : half); y1 = address.Cell.y * cell + (alongY ? length : half);
+            }
+            Vector3 World(float x, float y) => planet.TransformPoint(SurfaceGrid.PointOnPlane(site, new Vector2(x, y), height));
+            // The raster keeps the part's module in its middle.
+            const int step = ConstructionCatalog.ModuleCells;
+            var phase = moduleCheck.Phase;
+            int mx = phase.x + step * (Mathf.RoundToInt(((x0 + x1) * .5f / cell - phase.x) / step) - FrameModules / 2);
+            int my = phase.y + step * (Mathf.RoundToInt(((y0 + y1) * .5f / cell - phase.y) / step) - FrameModules / 2);
+            Vector3 origin = World(mx * cell, my * cell);
+            ghost.Frame(World(x0, y0), World(x1, y0), World(x1, y1), World(x0, y1), origin,
+                World((mx + step) * cell, my * cell) - origin, World(mx * cell, (my + step) * cell) - origin, FrameModules);
         }
 
         private void Confirm()
