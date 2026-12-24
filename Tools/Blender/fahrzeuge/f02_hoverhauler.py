@@ -3,18 +3,20 @@
 Concept
   Silhouette  Two long booms carry everything: solid domes over the four cushions, a welded tube trellis between them. The
               slim nose, the open cab under its tube cage and the glazed ore bunker sit on cross beams between the booms, with
-              daylight on both sides of the nose. Every cushion hangs in a fork like the bike's front wheel and steers.
+              daylight on both sides of the nose. Every cushion hangs in a fork like the bike's front wheel and steers. Each boom
+              end is cut open over its cushion: a heavy coil-over stands in the gap between the fork and the strut tower.
   Materials   bare steel plates over cast iron blocks, dark iron tubes; orange only on domes, lids, levers, grab rails and
               boom ends; amber lamps in front, red ones behind, cyan where power flows. Brown ore behind the bunker windows.
-  Family      f01_familie.py: cushion, barrel lamp and nozzle are the bike's, 1.25 times as large.
+  Family      f01_familie.py: cushion, coil-over, barrel lamp and nozzle are the bike's, 1.25 times as large.
 
 Animations and their signals (Vehicles/VehicleRig.cs)
   Always      rotors and light rings turn slowly, aerial trembles
+  Travel0-3   suspension: every fork slides up and down on its king pin and squeezes the spring in the boom above it
   Ridden      rotors spin up, nose fan runs, beacon sweeps, needles idle, forks breathe, stage 2 mast extends
   Parked      four landing legs swing down from the booms, boarding steps fold out, lamp lids droop, the receiver opens (stage 4)
   Steer       yoke turns, front forks steer into the curve, rear forks against it, search light looks into the curve
-  Throttle    cushions tip forward, forks squat, lever and pedal, bonnet flaps lift, turbines race, petals open
-  Brake       cushions tip back, front forks dive, lever and pedal, air brakes swing out
+  Throttle    cushions tip forward, lever and pedal, bonnet flaps lift, turbines race, petals open
+  Brake       cushions tip back, lever and pedal, air brakes swing out
   Speed       radiator shutters open, bonnet flaps rise further, needle, aerial bends
   Boost       petals wide, flame cores out, lamp lids wide open, booster caps flip up (stage 3)
   Load        ore heap rises behind the windows, gauges at the tail and on the dash climb, forks sag under the weight
@@ -29,9 +31,9 @@ import math
 
 from mathutils import Vector
 
-from f01_familie import (Tool, around, barrel_lamp, barrel_lid, cushion, feel, front_frame, level_frame, light_ring, mir, petal, petal_axis, petal_dir, rider_joints, rotor,
+from f01_familie import (Tool, around, barrel_lamp, barrel_lid, coil_over, cushion, feel, front_frame, level_frame, light_ring, mir, petal, petal_axis, petal_dir, rider_joints, rotor,
                          side_frame, slab)
-from fahrzeug_kit import Hull, X, Y, Z, add_faces, axis_frame, bone_frame, fan, helix, patch, shell, trs
+from fahrzeug_kit import Hull, X, Y, Z, add_faces, axis_frame, bone_frame, fan, patch, shell, trs
 
 NAME = "HoverHauler"
 CATEGORY = "Vehicles"
@@ -39,7 +41,7 @@ DESCRIPTION = ("Schwerer Schwebe-Transporter: Katamaran aus zwei Rohrtraegern au
                "verglaster Erzbunker mit Gitterdeckeln und Heckklappe, zwei Schubduesen. Ausbau: Seitenbunker, Transferstrahl, Booster, Fangschale. Pivot = Boden.")
 SIZE = 6.3
 OLD_SIZE = (3.270, 2.220, 6.227)
-BUDGET = (58000, 20300, 4640)
+BUDGET = (61500, 21500, 4900)
 AO_REACH = 0.34
 PARTS = ("Gondel0", "Gondel1", "Gondel2", "Gondel3", "Schweber0", "Schweber1", "Schweber2", "Schweber3", "Ring0", "Ring1", "Ring2",
          "Ring3", "Steuerhorn", "Ladeklappe_L", "Ladeklappe_R", "Heckklappe", "Ladung", "Ladung_Mitte", "Seitenbunker_L", "Seitenbunker_R", "Transferstrahl",
@@ -51,7 +53,11 @@ ANCHORS = ("Sitzpunkt", "Augpunkt", "Hand_L", "Hand_R", "Fuss_L", "Fuss_R", "Sch
 PODS = (Vector((-1.15, 0.47, 2.05)), Vector((1.15, 0.47, 2.05)), Vector((-1.15, 0.47, -2.02)), Vector((1.15, 0.47, -2.02)))
 PK, PH = 1.25, 1.60                                     # radial and axial scale of a cushion against the bike's
 AX = 0.470 * PK                                         # gimbal joints beside the centre of a cushion
-BRIDGE = 0.822                                          # middle of the fork bridge
+BRIDGE = 0.768                                          # middle of the fork bridge
+DIVE = (0.100, 0.080)                                   # travel of every cushion, in and out
+SAGGED, PLAY = 0.020, 0.006                             # what the load and the idle breathing add to it
+LEG = (1.195, 0.800)                                    # strut in a boom end: height of its joints, both on the steering axis
+SEATS = (1.106, 0.840)                                  # height of the two spring seats
 BOOM = 1.150                                            # middle of a boom
 STRUTS = (Vector((-BOOM, 0.900, 1.00)), Vector((BOOM, 0.900, 1.00)), Vector((-BOOM, 0.900, -1.00)), Vector((BOOM, 0.900, -1.00)))
 STRUT_LEN = 0.893                                       # pivot to the sole, deployed: sole at y 0.007
@@ -114,22 +120,25 @@ def boom(r, body, s):
             return [(x + u, y, z) for u, y in ((w, y0 + 0.012), (w, y1 - 0.012), (-w, y1 - 0.012), (-w, y0 + 0.012))]
         return [(x + u, y, z) for u, y in ((w - c, y0), (w, y0 + c), (w, y1 - c), (w - c, y1), (c - w, y1), (-w, y1 - c), (-w, y0 + c), (c - w, y0))]
     for e, top in ((1, 1.236), (-1, 1.222)):
-        rows = [(1.430, 0.118, 0.974, 1.214), (1.560, 0.150, 0.976, top), (2.500, 0.150, 0.976, top), (2.720, 0.105, 0.996, 1.170)]
-        b.loft([sec(e * z, w, y0, y1) for z, w, y0, y1 in (rows if e > 0 else rows[::-1])], "steel_plate", 0.012, 1, 30.0, lv=2)
+        # the end is cut in two over the cushion; the strut tower joins both halves and leaves the spring in the open
+        zc = 2.05 if e > 0 else 2.02
+        cut = lambda k: [(px, py, pz - e * k * (0.235 - 0.24 * (py - 0.976))) for px, py, pz in sec(e * zc, 0.150, 0.976, top)]
+        for part in ([sec(e * 1.430, 0.118, 0.974, 1.214), sec(e * 1.560, 0.150, 0.976, top), cut(1)], [cut(-1), sec(e * 2.500, 0.150, 0.976, top), sec(e * 2.720, 0.105, 0.996, 1.170)]):
+            b.loft(part if e > 0 else part[::-1], "steel_plate", 0.012, 1, 30.0, lv=2)
+        tower(b, Vector((x, 0, e * zc)), top - 0.012)
         rows = [(2.700, 0.112, 0.988, 1.178), (2.780, 0.104, 0.996, 1.170), (2.812, 0.074, 1.026, 1.140)]
         rows = [(2.690, 0.122, 0.970, 1.190), rows[2]] if r.lod == 2 else rows
         b.loft([sec(e * z, w, y0, y1, 0.034) for z, w, y0, y1 in (rows if e > 0 else rows[::-1])], "safety", 0.008, 1, 30.0, lv=2)
         b.box((x, 1.083, e * 2.812), (0.090, 0.034, 0.014), "glow_amber" if e > 0 else "glow_red", bevel=0, lv=1)
         # inspection lid on the outer flank
         f = Tool(body, side_frame(x + s * 0.150, s))
-        zc = e * 2.300
-        f.plate([(zc - 0.120, 1.030), (zc + 0.120, 1.030), (zc + 0.120, 1.160), (zc + 0.090, 1.185), (zc - 0.090, 1.185), (zc - 0.120, 1.160)], -0.010, 0.010, "steel_shade", 0.005, 1, lv=0)
-        for u in (-0.095, 0.095):
+        zc = e * 2.425
+        f.plate([(zc - 0.085, 1.030), (zc + 0.085, 1.030), (zc + 0.085, 1.160), (zc + 0.060, 1.185), (zc - 0.060, 1.185), (zc - 0.085, 1.160)], -0.010, 0.010, "steel_shade", 0.005, 1, lv=0)
+        for u in (-0.062, 0.062):
             f.nut((zc + u, 1.055, 0.009), Z, 0.013)
-        f.lamp((e * 1.700, 1.106, 0.000), (0.200, 0.036, 0.010), rim=0.014, lv=1)
-        # dome over the fork, sleeve below
+        f.lamp((e * 1.655, 1.106, 0.000), (0.200, 0.036, 0.010), rim=0.014, lv=1)
+        # dome over the strut
         c = Vector((x, 0, 2.05 if e > 0 else -2.02))
-        b.ring(c, Y, 0.100, 0.138, 0.896, 0.990, "cast", 22, 0.004, lv=1)
         if e > 0:
             b.lathe(c, Y, [(0, 1.216), (0.176, 1.216), (0.176, 1.262), (0.158, 1.284), (0.120, 1.284)], "cast", 24, lv=1)
             b.lathe(c, Y, [(0, 1.270 if r.lod < 2 else 1.225), (0.124, 1.270 if r.lod < 2 else 1.225), (0.124, 1.322), (0.106, 1.350), (0.060, 1.366), (0, 1.366)], "safety", 24, lv=2)
@@ -167,6 +176,20 @@ def boom(r, body, s):
     b.hose([(x - s * 0.030, 1.095, -1.440), (x - s * 0.030, 1.095, -0.500), (x + s * 0.020, 1.110, 0.500), (x + s * 0.020, 1.095, 1.450)], 0.021, "hose", 0.10, 6, lv=0)
 
 
+def tower(b, c, top):
+    """Strut tower in a boom end: cast deck with the hole for the damper, rubber bearing below it."""
+    y, w, h = 1.142, 0.146, 0.080
+    if b.lod == 2:
+        b.box((c.x, (y + top - 0.008) / 2, c.z), (0.260, top - 0.008 - y, 0.440), "cast", bevel=0, lv=2)
+        return
+    # both tongues are narrower than the boom: they end inside its chamfered edges
+    half = [(w, -0.130), (w, 0), (w, 0.130), (0.100, 0.230), (0, 0.230), (-0.100, 0.230)]
+    outer = [(c.x + u, c.z + v) for u, v in half] + [(c.x - u, c.z - v) for u, v in half]
+    inner = [(c.x + h * math.cos(math.radians(a)), c.z + h * math.sin(math.radians(a))) for a in range(-30, 330, 30)]
+    Tool(b.p, level_frame(0)).window(outer, inner, y, top, "cast", 0, lv=1)
+    b.ring(c, Y, 0.0560, 0.1260, SEATS[0] + 0.012, y + 0.004, "rubber", 22, 0.003, lv=1)
+
+
 def frame(r, body):
     """Cross beams between the booms, keel, hangers of the engine."""
     b = Tool(body)
@@ -179,7 +202,7 @@ def frame(r, body):
         for z in (-2.470, -1.560):
             b.box((s * 1.046, 1.245, z), (0.150, 0.092, 0.150), "cast", bevel=0.008, lv=1)
         # bracing between nose and booms
-        b.tube((s * 0.420, 1.190, 1.560), (s * 1.060, 1.120, 1.900), 0.024, "iron", 8, open=3, lv=1)
+        b.tube((s * 0.420, 1.190, 1.560), (s * 1.060, 1.120, 1.720), 0.024, "iron", 8, open=3, lv=1)
     b.girder([(0, 0.735, 1.500, 0.300, 0.100), (0, 0.715, 0.900, 0.420, 0.110), (0, 0.715, -1.000, 0.420, 0.110)], "cast_dark", lv=2)
 
 
@@ -547,23 +570,31 @@ def drive(r, body):
 
 # ================================================================== running gear
 def carrier(r, g, c):
-    """Fork over a cushion: king pin into the dome, bridge, two legs with the gimbal joints."""
+    """Fork over a cushion: foot of the strut on the steering axis, bridge, two legs with the gimbal joints."""
     b = Tool(g)
-    b.tube(c + Vector((0, 0.806 - c.y, 0)), c + Vector((0, 0.930 - c.y, 0)), 0.0600 if r.lod < 1 else 0.050, "chrome", 16, chamfer=0, open=1 if r.lod < 1 else 0, lv=1)
-    helix(g, c + Vector((0, 0.862 - c.y, 0)), c + Vector((0, 0.906 - c.y, 0)), 0.0720, 0.0070, 2, "safety", 7, lv=0)
-    b.tube(c + Vector((0, 0.766 - c.y, 0)), c + Vector((0, 0.846 - c.y, 0)), 0.092, "cast", 18, chamfer=0.006, lv=0)
-    arch = [(AX, 0.690), (AX, 0.770), (AX - 0.070, BRIDGE), (0, BRIDGE)]
+    b.lathe((c.x, 0, c.z), Y, [(0, 0.742), (0.092, 0.742), (0.092, 0.812), (0.080, 0.826), (0, 0.826)], "cast", 18, lv=1)
+    if r.lod == 2:                                      # the strut itself ends at level 1
+        b.tube((c.x, 0.760, c.z), (c.x, 1.128, c.z), 0.085, "safety", 14, chamfer=0, lv=2)
+    arch = [(AX, 0.640), (AX, 0.716), (AX - 0.070, BRIDGE), (0, BRIDGE)]
     pts = [(c.x - u, y, c.z, 0.046 if i < 1 else 0.066, 0.110) for i, (u, y) in enumerate(arch)] + [(c.x + u, y, c.z, 0.046 if i == 2 else 0.066, 0.110) for i, (u, y) in enumerate(arch[-2::-1])]
     b.girder(pts, "steel_plate", up=Z)
     for s in (-1, 1):
         x = c.x + s * AX
-        b.girder([(x, 0.720, c.z, 0.120, 0.044), (x, 0.470, c.z, 0.086, 0.044)], "steel_shade", up=X)
+        b.girder([(x, 0.666, c.z, 0.120, 0.044), (x, 0.470, c.z, 0.086, 0.044)], "steel_shade", up=X)
         b.drum((x, c.y, c.z), X, 0.066, 0.050, "safety", 18, 0) if r.lod < 2 else b.box((x, c.y, c.z), (0.050, 0.110, 0.110), "safety", bevel=0, lv=2)
         b.nut((x + s * 0.024, c.y, c.z), (s, 0, 0), 0.032, 0.012, lv=0)
-        Tool(g, side_frame(x + s * 0.022, s)).box((c.z, 0.640, 0), (0.050, 0.110, 0.012), "cast_dark", bevel=0, lv=0)
+        Tool(g, side_frame(x + s * 0.022, s)).box((c.z, 0.602, 0), (0.050, 0.096, 0.012), "cast_dark", bevel=0, lv=0)
         b.box((c.x + s * 0.300, BRIDGE + 0.034, c.z), (0.240, 0.014, 0.056), "cast_dark", bevel=0, lv=0)
         for u in (0.215, 0.385):
             b.nut((c.x + s * u, BRIDGE + 0.041, c.z), Y, 0.0135)
+
+
+def suspension(r):
+    """Struts 0-3, one per Traeger, upright on the steering axis: they do not sway when the fork steers."""
+    for i, c in enumerate(PODS):
+        coil_over(r, i, "Rumpf", f"Traeger{i}", (c.x, LEG[0], c.z), (c.x, LEG[1], c.z), (round(DIVE[0] + SAGGED + PLAY, 4), round(DIVE[1] + PLAY, 4)), 0.0480, 0.0310, 0.0930, 0.0170, 4.6,
+                  perch=(round(LEG[0] - SEATS[0], 4), round(SEATS[1] - LEG[1], 4)), reach=(LEG[0] - 0.972, 0.268), sides=18)
+        r.station(i, c - Vector((0, 0.1105 * PH, 0)), DIVE, hint=("front left", "front right", "rear left", "rear right")[i] + " cushion, middle of its underside")
 
 
 def strut(g, c, front):
@@ -970,6 +1001,7 @@ def build(r):
     for k in range(4):
         receiver_leaf(r.part(f"Fangblatt{k}", DISH + leaf_dir(k) * LEAF_R + Vector((0, LEAF_Y, 0)), fs), k)
 
+    suspension(r)
     motions(r), feel(r)
     r.anchor("Sitzpunkt", (0, 1.140, -0.230), body)
     r.anchor("Augpunkt", (0, 1.850, 0), body)
@@ -996,8 +1028,8 @@ def motions(r):
     for i in range(4):
         front = i < 2
         m(f"Traeger{i}", "turn", Y, *((-16, 16) if front else (-9, 9)), "fork of the " + ("front" if front else "rear") + " cushion, turns about its king pin: " + ("+ into a right curve" if front else "against the front ones")
-          + "; it also slides up and down in the dome (-0.030 .. 0.040)",
-          [("Turn", 14 if front else -8, STEER), ("Slide", 0.020, LOAD), ("Slide", 0.014 if front else -0.008, BRAKE), ("Slide", -0.012 if front else 0.012, THROTTLE), ("Bob", 0.006, RIDDEN)])
+          + f"; it also slides on its king pin and squeezes strut {i} (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
+          [("Turn", 14 if front else -8, STEER), ("Slide", DIVE[0], f"Travel{i}"), ("Slide", SAGGED, LOAD), ("Bob", PLAY, RIDDEN)])
         m(f"Gondel{i}", "turn", X, -14, 14, ("front" if front else "rear") + " cushion on its gimbal, + tips its front edge down: forward on throttle, back on braking",
           [("Turn", 12 if front else 9, THROTTLE), ("Turn", -12 if front else -9, BRAKE), ("Sway", 1.5, ALWAYS)])
         m(f"Schweber{i}", "spin", Y, 0, 1400, "rotor; even numbers turn the other way (mirror row)", [("Spin", 90, ALWAYS), ("Spin", 380, RIDDEN), ("Spin", 800, SPEED)])
@@ -1062,21 +1094,23 @@ RUN = {"Gondel0": 12, "Gondel1": 12, "Gondel2": 9, "Gondel3": 9, "Traeger0": 14,
 STOP = {"Gondel0": -14, "Gondel1": -14, "Gondel2": -14, "Gondel3": -14, "Traeger0": -16, "Traeger1": -16, "Traeger2": 9, "Traeger3": 9, "Steuerhorn": -60, "Lid_L": 68, "Lid_R": 68, "Strahlkopf": -60, "Hebel_L": -30, "Hebel_R": -10,
         "Pedal_L": 18, "Kieme_R": -35, "Kieme_L": 35, "Bremsklappe_R": -55, "Bremsklappe_L": 55, "Suchscheinwerfer": -28, "Zeiger": -60, "Drehzahl": -90}
 PARK = {"Stuetze0": -90, "Stuetze1": -90, "Stuetze2": 90, "Stuetze3": 90, "Trittstufe_R": 90, "Trittstufe_L": -90, "Lid_L": 40, "Lid_R": 40, "Zeiger": -120, "Drehzahl": -120}
-SAG = {f"Traeger{i}": up(0.040) for i in range(4)}
-REBOUND = {f"Traeger{i}": up(-0.030) for i in range(4)}
+SAG = {f"Traeger{i}": up(DIVE[0] + SAGGED + PLAY) for i in range(4)}                    # everything that can add up
+REBOUND = {f"Traeger{i}": up(-DIVE[1] - PLAY) for i in range(4)}
 POSES = {
     "fahrt": dict(turns=RUN, slides={**CORES, **SAG, "Ladung": up(0.42), "Ladung_Mitte": up(0.21), "Fuellpegel_L": up(0.33), "Fuellpegel_R": up(0.33), "Strahlmast": up(0.26), "Ladeanzeige": tuple(DASH_V * 0.060)}),
     "bremst": dict(turns={**STOP, **LEAVES}, slides={**FULL, **SAG, "Strahlmast": up(0.26)}),
     "ausgefedert": dict(turns={**STOP, "Gondel0": 14, "Gondel1": 14, "Gondel2": 14, "Gondel3": 14}, slides=REBOUND),
     "laedt_ab": dict(turns={**PARK, **OUT, "Gondel0": 14, "Gondel1": -14, "Gondel2": 14, "Gondel3": -14}, slides={**FULL, **SAG}),
+    "feder_ein": dict(turns={}, slides={f"Traeger{i}": up(DIVE[0]) for i in range(4)}),
+    "feder_aus": dict(turns={}, slides={f"Traeger{i}": up(-DIVE[1]) for i in range(4)}),
     "geparkt": dict(turns=PARK, slides={"Schubkern_L": (0, 0, 0.034), "Schubkern_R": (0, 0, 0.034)}),
 }
 MOVING = tuple(sorted({n for p in POSES.values() for part in ("turns", "slides") for n in p[part]}))
-CLEAR = [(pose, part, others) for pose in ("fahrt", "bremst", "ausgefedert", "laedt_ab") for part, others in (
+CLEAR = [(pose, part, others) for pose in ("fahrt", "bremst", "ausgefedert", "laedt_ab", "feder_ein", "feder_aus") for part, others in (
     [(f"Gondel{i}", ("Rumpf", f"Traeger{i}", f"Stuetze{i}")) for i in range(4)] + [("Traeger0", ("Stuetze0", "Kieme_L")), ("Traeger1", ("Stuetze1", "Kieme_R")), ("Traeger2", ("Stuetze2", "Seitenbunker_L")), ("Traeger3", ("Stuetze3", "Seitenbunker_R"))]
     + [("Ladung", ("Rumpf", "Ladeklappe_L", "Ladeklappe_R", "Heckklappe", "Strahlmast")), ("Heckklappe", ("Rumpf", "Schubklappe_L0", "Schubklappe_R0", "Fuellpegel_L", "Fuellpegel_R")),
        ("Ladeklappe_R", ("Rumpf", "Booster", "Transferstrahl", "Strahlkopf", "Strahler", "Fangblatt0", "Fangblatt3", "Ladeklappe_L")), ("Strahler", ("Rumpf", "Transferstrahl")), ("Steuerhorn", ("Rumpf", "Zeiger", "Drehzahl"))])]
-AUDIT_GROUPS = ({"name": "Zusammenspiel", "poses": ("fahrt", "bremst", "ausgefedert", "laedt_ab", "geparkt"), "parts": MOVING},)
+AUDIT_GROUPS = ({"name": "Zusammenspiel", "poses": ("fahrt", "bremst", "ausgefedert", "laedt_ab", "feder_ein", "feder_aus", "geparkt"), "parts": MOVING},)
 AUDIT_ALLOW = (
     ("motion", "Ladung", "Ladung_Mitte", None, 0, "nested layers of one ore heap: the lower one slides out of the upper one like a drawer"),
     ("motion", "Ladung_Mitte", "Ladung", None, 0, "nested layers of one ore heap: the lower one slides out of the upper one like a drawer"),
@@ -1106,11 +1140,19 @@ SHOTS = (
     ("geparkt", dict(target=MID, yaw=232, pitch=8, distance=9.0, stage=0, pose="geparkt")),
     ("fahrer", dict(target=(0, 1.55, 0.0), yaw=-118, pitch=10, distance=5.4, stage=0, dummy=True)),
     ("unten", dict(target=(0, 0.80, 0), eye=(3.8, 0.12, 4.8), fov=40, stage=0)),
+    ) + tuple((f"feder_{place}_{state}", dict(view, stage=0, pose=pose)) for state, pose in (("ruhe", None), ("ein", "feder_ein"), ("aus", "feder_aus")) for place, view in (
+        ("seite", dict(target=MID, yaw=-90, pitch=3, distance=9.0)),
+        ("vorn", dict(target=(1.15, 0.85, 2.05), yaw=-118, pitch=5, distance=2.7)),
+        ("hinten", dict(target=(1.15, 0.85, -2.02), yaw=-62, pitch=8, distance=2.7)),
+        ("fern", dict(target=MID, yaw=-130, pitch=8, distance=11.0)))) + (
+    ("feder_lenkt", dict(target=(1.15, 0.85, 2.05), yaw=-118, pitch=5, distance=2.7, stage=0, pose="bremst")),
     ("lod1", dict(target=MID, yaw=142, pitch=18, distance=9.0, stage=4, level=1)),
     ("lod2", dict(target=MID, yaw=142, pitch=18, distance=9.0, stage=4, level=2)),
     ("lod1_hinten", dict(target=MID, yaw=38, pitch=20, distance=9.0, stage=4, level=1)),
     ("lod2_seite", dict(target=MID, yaw=-90, pitch=6, distance=9.0, stage=0, level=2)),
 )
+# The sprung body: heavy, a slow swing that dies soon
+SUSPENSION = dict(frequency=1.4, damping=0.40, heave=0.070, pitch=2.0, roll=2.6, dive=1.3, lean=1.8)
 # Numbers the game needs besides the motion table
 RIG = {"groundClearance": 0.293, "strutFootY": 0.007, "petals": 4, "nozzles": 2, "needleZero": -120, "needleFull": 120, "seat": [0, 1.14, -0.23], "eye": [0, 1.85, 0],
        "yokeAxis": [round(c, 4) for c in YOKE_AXIS], "dialAxis": [round(c, 4) for c in GAUGE_AXIS], "oreRise": HEAP,

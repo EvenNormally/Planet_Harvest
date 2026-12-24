@@ -56,26 +56,20 @@
      0.0
     ],
     "rest": 0,
-    "min": -0.03,
-    "max": 0.03,
+    "min": -0.064,
+    "max": 0.084,
     "unit": "m",
-    "hint": "front suspension, + pushes the cushion up into the fork (springs dive into their cups)",
+    "hint": "front suspension, + pushes the cushion up into the fork: the stanchions slide, the springs shorten",
     "drive": [
      {
       "move": "Slide",
-      "amount": 0.024,
-      "signal": "Brake",
-      "ease": 9
-     },
-     {
-      "move": "Slide",
-      "amount": -0.012,
-      "signal": "Throttle",
-      "ease": 9
+      "amount": 0.08,
+      "signal": "Travel0",
+      "ease": 30
      },
      {
       "move": "Bob",
-      "amount": 0.006,
+      "amount": 0.004,
       "signal": "Ridden",
       "rate": 1.3
      }
@@ -215,26 +209,20 @@
      0.0
     ],
     "rest": 0,
-    "min": -4.2,
-    "max": 4.2,
+    "min": -7.0,
+    "max": 9.2,
     "unit": "deg",
-    "hint": "rear suspension with the springs, + lifts the cushion towards the body: squats on throttle",
+    "hint": "rear suspension, + lifts the cushion towards the body and shortens the shock (8.8 degrees = 0.080 m at the cushion)",
     "drive": [
      {
       "move": "Turn",
-      "amount": 3.5,
-      "signal": "Throttle",
-      "ease": 7
-     },
-     {
-      "move": "Turn",
-      "amount": -3,
-      "signal": "Brake",
-      "ease": 7
+      "amount": 8.8,
+      "signal": "Travel1",
+      "ease": 30
      },
      {
       "move": "Sway",
-      "amount": 0.6,
+      "amount": 0.4,
       "signal": "Ridden",
       "rate": 1.1
      }
@@ -256,10 +244,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -14,
-    "max": 14,
+    "min": -19,
+    "max": 17,
     "unit": "deg",
-    "hint": "rear cushion, like Gondel0 with about 70 % of its angle",
+    "hint": "rear cushion, like Gondel0 with about 70 % of its angle; turns back what the swing arm turns, so it stays level over its travel",
     "drive": [
      {
       "move": "Turn",
@@ -272,6 +260,12 @@
       "amount": -9,
       "signal": "Brake",
       "ease": 7
+     },
+     {
+      "move": "Turn",
+      "amount": -8.8,
+      "signal": "Travel1",
+      "ease": 30
      },
      {
       "move": "Sway",
@@ -1718,9 +1712,121 @@
      }
     ]
    }
+  },
+  "Federbein0_Zylinder": {
+   "pivot": [
+    -0.48,
+    0.945,
+    0.8
+   ],
+   "parent": "Lenkgabel"
+  },
+  "Federbein0_Stange": {
+   "pivot": [
+    -0.48,
+    0.535,
+    0.8
+   ],
+   "parent": "Tauchgabel"
+  },
+  "Federbein0_Spirale": {
+   "pivot": [
+    -0.48,
+    0.756,
+    0.8
+   ],
+   "parent": "Federbein0_Zylinder"
+  },
+  "Federbein1_Zylinder": {
+   "pivot": [
+    0.48,
+    0.945,
+    0.8
+   ],
+   "parent": "Lenkgabel"
+  },
+  "Federbein1_Stange": {
+   "pivot": [
+    0.48,
+    0.535,
+    0.8
+   ],
+   "parent": "Tauchgabel"
+  },
+  "Federbein1_Spirale": {
+   "pivot": [
+    0.48,
+    0.756,
+    0.8
+   ],
+   "parent": "Federbein1_Zylinder"
+  },
+  "Federbein2_Zylinder": {
+   "pivot": [
+    0.3,
+    0.93,
+    -0.43
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein2_Stange": {
+   "pivot": [
+    0.405,
+    0.602,
+    -0.555
+   ],
+   "parent": "Schwinge"
+  },
+  "Federbein2_Spirale": {
+   "pivot": [
+    0.3224,
+    0.8602,
+    -0.4566
+   ],
+   "parent": "Federbein2_Zylinder"
   }
  },
  "anchors": {
+  "Federbein0_Sitz": {
+   "point": [
+    -0.48,
+    0.571,
+    0.8
+   ],
+   "parent": "Federbein0_Stange"
+  },
+  "Federbein1_Sitz": {
+   "point": [
+    0.48,
+    0.571,
+    0.8
+   ],
+   "parent": "Federbein1_Stange"
+  },
+  "Federbein2_Sitz": {
+   "point": [
+    0.3884,
+    0.6539,
+    -0.5352
+   ],
+   "parent": "Federbein2_Stange"
+  },
+  "Federpunkt0": {
+   "point": [
+    0.0,
+    0.3795,
+    0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Federpunkt1": {
+   "point": [
+    0.0,
+    0.3795,
+    -0.79
+   ],
+   "parent": "Rumpf"
+  },
   "Sitzpunkt": {
    "point": [
     0,
@@ -1835,24 +1941,24 @@
   }
  },
  "size": [
-  1.057,
+  1.058,
   1.13,
   2.484
  ],
  "lo": [
-  -0.528,
+  -0.529,
   0.38,
   -1.249
  ],
  "hi": [
-  0.528,
+  0.529,
   1.51,
   1.234
  ],
  "triangles": [
-  35990,
-  12419,
-  2680
+  37712,
+  12492,
+  2684
  ],
  "moving": [
   {
@@ -1926,26 +2032,20 @@
     0.0
    ],
    "rest": 0,
-   "min": -0.03,
-   "max": 0.03,
+   "min": -0.064,
+   "max": 0.084,
    "unit": "m",
-   "hint": "front suspension, + pushes the cushion up into the fork (springs dive into their cups)",
+   "hint": "front suspension, + pushes the cushion up into the fork: the stanchions slide, the springs shorten",
    "drive": [
     {
      "move": "Slide",
-     "amount": 0.024,
-     "signal": "Brake",
-     "ease": 9
-    },
-    {
-     "move": "Slide",
-     "amount": -0.012,
-     "signal": "Throttle",
-     "ease": 9
+     "amount": 0.08,
+     "signal": "Travel0",
+     "ease": 30
     },
     {
      "move": "Bob",
-     "amount": 0.006,
+     "amount": 0.004,
      "signal": "Ridden",
      "rate": 1.3
     }
@@ -2007,10 +2107,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -14,
-   "max": 14,
+   "min": -19,
+   "max": 17,
    "unit": "deg",
-   "hint": "rear cushion, like Gondel0 with about 70 % of its angle",
+   "hint": "rear cushion, like Gondel0 with about 70 % of its angle; turns back what the swing arm turns, so it stays level over its travel",
    "drive": [
     {
      "move": "Turn",
@@ -2023,6 +2123,12 @@
      "amount": -9,
      "signal": "Brake",
      "ease": 7
+    },
+    {
+     "move": "Turn",
+     "amount": -8.8,
+     "signal": "Travel1",
+     "ease": 30
     },
     {
      "move": "Sway",
@@ -2196,26 +2302,20 @@
     0.0
    ],
    "rest": 0,
-   "min": -4.2,
-   "max": 4.2,
+   "min": -7.0,
+   "max": 9.2,
    "unit": "deg",
-   "hint": "rear suspension with the springs, + lifts the cushion towards the body: squats on throttle",
+   "hint": "rear suspension, + lifts the cushion towards the body and shortens the shock (8.8 degrees = 0.080 m at the cushion)",
    "drive": [
     {
      "move": "Turn",
-     "amount": 3.5,
-     "signal": "Throttle",
-     "ease": 7
-    },
-    {
-     "move": "Turn",
-     "amount": -3,
-     "signal": "Brake",
-     "ease": 7
+     "amount": 8.8,
+     "signal": "Travel1",
+     "ease": 30
     },
     {
      "move": "Sway",
-     "amount": 0.6,
+     "amount": 0.4,
      "signal": "Ridden",
      "rate": 1.1
     }
@@ -3471,6 +3571,100 @@
    ]
   }
  ],
+ "struts": [
+  {
+   "n": 0,
+   "body": "Lenkgabel",
+   "mover": "Tauchgabel",
+   "a": [
+    -0.48,
+    0.945,
+    0.8
+   ],
+   "b": [
+    -0.48,
+    0.535,
+    0.8
+   ],
+   "in": 0.084,
+   "out": 0.064,
+   "seats": [
+    0.189,
+    0.036
+   ],
+   "spring": true
+  },
+  {
+   "n": 1,
+   "body": "Lenkgabel",
+   "mover": "Tauchgabel",
+   "a": [
+    0.48,
+    0.945,
+    0.8
+   ],
+   "b": [
+    0.48,
+    0.535,
+    0.8
+   ],
+   "in": 0.084,
+   "out": 0.064,
+   "seats": [
+    0.189,
+    0.036
+   ],
+   "spring": true
+  },
+  {
+   "n": 2,
+   "body": "Rumpf",
+   "mover": "Schwinge",
+   "a": [
+    0.3,
+    0.93,
+    -0.43
+   ],
+   "b": [
+    0.405,
+    0.602,
+    -0.555
+   ],
+   "in": 0.042,
+   "out": 0.031,
+   "seats": [
+    0.078,
+    0.058
+   ],
+   "spring": true
+  }
+ ],
+ "stations": [
+  {
+   "n": 0,
+   "at": [
+    0.0,
+    0.3795,
+    0.8
+   ],
+   "in": 0.08,
+   "out": 0.06,
+   "signal": "Travel0",
+   "hint": "front cushion, middle of its underside"
+  },
+  {
+   "n": 1,
+   "at": [
+    0.0,
+    0.3795,
+    -0.79
+   ],
+   "in": 0.08,
+   "out": 0.06,
+   "signal": "Travel1",
+   "hint": "rear cushion, middle of its underside"
+  }
+ ],
  "stages": {
   "1": [
    "Abblasklappe_L",
@@ -3513,7 +3707,16 @@
    -0.5101
   ]
  },
+ "suspension": {
+  "frequency": 2.0,
+  "damping": 0.32,
+  "heave": 0.055,
+  "pitch": 4.0,
+  "roll": 5.0,
+  "dive": 2.6,
+  "lean": 7.0
+ },
  "contract": "ok",
  "audit": "ok",
- "sha256": "313ab87a5e5eac04dfcc003078fbfd56980daf6e9b61d390258a12ca3b33f744"
+ "sha256": "126c49d31e2af05ac30b3056664784f74a5e4abc8fb13abbcd0e776e198a6430"
 }
