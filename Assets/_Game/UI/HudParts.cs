@@ -144,7 +144,14 @@ namespace PlanetHarvest.UI
             if (contract == null) note.text = Localization.Text("hud.freeMiningHint");
             string opens = contract == null ? string.Empty : StageUnlocks.Headline(contracts.Completed + 1);
             unlocks.gameObject.SetActive(opens.Length > 0);
-            if (opens.Length > 0) unlocks.text = Localization.Format("hud.unlocks", opens);
+            if (opens.Length > 0)
+            {
+                // Long names ("Präzisionsroboter, Vermessungsstation, P…"): name fewer and count the rest instead of cutting one.
+                string line = Localization.Format("hud.unlocks", opens);
+                for (int most = 2; most >= 1 && unlocks.GetPreferredValues(line).x > Width - 20; most--)
+                    line = Localization.Format("hud.unlocks", StageUnlocks.Headline(contracts.Completed + 1, most));
+                unlocks.text = line;
+            }
             int used = 0;
             if (contract != null)
             {
@@ -268,7 +275,7 @@ namespace PlanetHarvest.UI
         /// <summary>Credits: the number counts up to <paramref name="value"/>.</summary>
         public void SetCredits(long value, string pattern)
         {
-            Set(HudChip.Credits, string.Format(pattern, value), UiKit.Paper);
+            Set(HudChip.Credits, string.Format(pattern, Localization.Number(value)), UiKit.Paper);
             chips[(int)HudChip.Credits].Counter.Set(value, pattern);
         }
 

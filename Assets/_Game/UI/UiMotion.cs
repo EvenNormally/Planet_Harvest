@@ -131,7 +131,7 @@ namespace PlanetHarvest.UI
             transform.localScale = Vector3.one * (1 + .07f * Mathf.Sin(punch * Mathf.PI));
         }
 
-        private void Write() => label.text = string.Format(format, (long)System.Math.Round(shown));
+        private void Write() => label.text = string.Format(format, Localization.Number((long)System.Math.Round(shown)));
     }
 
     /// <summary>One-shot lift for a panel that has news (contract done, quota jump): grows 4 % and settles, no wobble.</summary>

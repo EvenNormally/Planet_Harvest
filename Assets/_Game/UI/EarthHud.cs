@@ -172,7 +172,7 @@ namespace PlanetHarvest.UI
                 if (seenContracts >= 0 && freight.CompletedContracts > seenContracts)
                 {
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
-                    toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
+                    toaster.Show(Localization.Format("hud.contractDone", Localization.Number(done.BonusCredits)), true);
                     contractStrip.Celebrate();
                     // The larger the shot, the longer the strip celebrates.
                     encores = PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade - 1;
@@ -191,7 +191,7 @@ namespace PlanetHarvest.UI
                 if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
                 {
                     var arrival = freight.LastArrival;
-                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.volume / HarvestInventory.CubicMetre),
+                    toaster.Show(Localization.Format("hud.arrival", Localization.Number(arrival.credits), Localization.Number(arrival.volume / HarvestInventory.CubicMetre)),
                         PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade >= PlanetHarvest.Logistics.ShotProfile.CameraCut);
                 }
                 seenArrivals = freight.Arrivals;

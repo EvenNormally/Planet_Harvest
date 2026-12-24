@@ -192,6 +192,10 @@ namespace PlanetHarvest.UI
             tile.Pips = ScreenKit.Pips(box, 46, 28, SkillCatalog.Nodes[tile.Index].MaxLevel, 20);
             tile.Effect = Text(box, "Wirkung", 14, 41, Column - 28, 33, 12, UiKit.Paper, false);
             tile.Requirement = Text(box, "Voraussetzung", 14, 74, Column - 14 - PriceWidth - 22, 28, 12, UiKit.Muted, false);
+            // Predecessor and stage in one line ("Benötigt: Flinke Fühler · nach Stufe 4") are wider than the column: shrink, never cut.
+            tile.Requirement.enableAutoSizing = true;
+            tile.Requirement.fontSizeMin = 9;
+            tile.Requirement.fontSizeMax = 12;
             tile.PricePlate = UiKit.Box(box, Column - PriceWidth - 14, 76, PriceWidth, 23, UiKit.Ink);
             tile.PricePlate.name = "Preisplatte";
             UiKit.Round(tile.PricePlate, 8);

@@ -122,5 +122,15 @@ namespace PlanetHarvest.Tests
             StringAssert.Contains("<b>Esc</b>", chips);
             StringAssert.DoesNotContain("[", chips);
         }
+
+        [Test]
+        public void LargeNumbersAreGroupedFromFiveDigitsOn()
+        {
+            Assert.AreEqual("0", Localization.Number(0));
+            Assert.AreEqual("9999", Localization.Number(9999), "four digits stay together, as a year does");
+            Assert.AreEqual("10\u00A0000", Localization.Number(10000));
+            Assert.AreEqual("2\u00A0209\u00A0354", Localization.Number(2209354));
+            Assert.AreEqual("-1\u00A0875\u00A0000", Localization.Number(-1875000));
+        }
     }
 }

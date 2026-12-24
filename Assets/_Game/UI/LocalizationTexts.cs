@@ -551,7 +551,7 @@ namespace PlanetHarvest.UI
             ["inv.keysBlueprints"] = ("[Q]/[R] Reiter   [E] Bauen   [Esc] Zurück", "[Q]/[R] Tabs   [E] Build   [Esc] Back"),
             ["inv.badge"] = ("{0} m³", "{0} m³"),
             ["inv.pack"] = ("RUCKSACK  {0} / {1} m³", "BACKPACK  {0} / {1} m³"),
-            ["inv.slotPack"] = ("Rucksack{1} · {0} m³", "Backpack{1} · {0} m³"),
+            ["inv.slotPack"] = ("Rucksack{1}\n{0} m³", "Backpack{1}\n{0} m³"),
             ["inv.slotScanner"] = ("Restscanner", "Residue scanner"),
             ["inv.slotSoon"] = ("Scanner · bald verfügbar", "Scanner · coming soon"),
             ["inv.emptyTitle"] = ("RUCKSACK LEER", "BACKPACK EMPTY"),
