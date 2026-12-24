@@ -441,7 +441,7 @@ namespace PlanetHarvest.Tests
             long before = state.Booked(MaterialId.Water);
             state.Upgrade(TestFreight.Act1());
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(33, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics) → 25 (water lines) → 26 (vehicle modes) → 27 (chain ids) → 28 (storage rules) → 29 (cargo dock) → 30 (mast starts) → 31 (orbital cannon) → 32 (excavation sites, flora) → 33 (stage list, sea plan, licences)");
+            Assert.AreEqual(34, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics) → 25 (water lines) → 26 (vehicle modes) → 27 (chain ids) → 28 (storage rules) → 29 (cargo dock) → 30 (mast starts) → 31 (orbital cannon) → 32 (excavation sites, flora) → 33 (stage list, sea plan, licences) → 34 (sorter modes, sea bed)");
             Assert.IsNull(state.water);
             Assert.AreEqual(13 * Unit, WaterWorks.Drawn(state.waterWorks));
             Assert.AreEqual(before, 13 * Unit, "the old tank was never a booked line of its own here");
