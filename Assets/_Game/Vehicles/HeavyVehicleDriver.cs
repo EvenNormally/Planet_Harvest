@@ -56,6 +56,8 @@ namespace PlanetHarvest.Vehicles
         private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, LiftRate = 8;
         /// <summary>Borer on its bore line: how far below <see cref="Snap"/> the ground is still looked for (m), to let it down gently.</summary>
         private const float LineReach = 1;
+        /// <summary>Steepest ground (rise per metre) the height follows at once instead of softly.</summary>
+        private const float MaxLeadSlope = 1.2f;
         /// <summary>Excavator, pendulum: sideways input from which the hand takes the boom over.</summary>
         private const float PendulumHand = .25f;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
@@ -84,6 +86,8 @@ namespace PlanetHarvest.Vehicles
         private RadialPlayer player;
         private Transform eyes;
         private Transform seatAnchor, cameraAnchor;
+        /// <summary>Excavator: the rig that shows the slew; the rider's view turns with it.</summary>
+        private BucketWheelRig slewRig;
         private Predicate<Vector3Int> protectedCell;
         /// <summary>Gate predicates created once (no closure per job): excavator level rule and ramp box.</summary>
         private Predicate<Vector3Int> stripProtect, rampProtect;
@@ -102,6 +106,8 @@ namespace PlanetHarvest.Vehicles
         private Vector3 autopilot;
         private bool autopilotDig;
         private float fallSpeed, slopeTilt, floorRadius;
+        /// <summary>Eased motion (#471): speed along and across the heading (m/s), turning rate (°/s), lift along the up (m/s), slope and pitch rates (°/s).</summary>
+        private float driveNow, sideNow, turnNow, liftSpeed, slopeSpeed, pitchSpeed;
         private bool floorSet, wasFull, seated, focused, wasTooHard;
         private int lastRider = -1;
         private Vector3 eyesHome;
@@ -338,6 +344,9 @@ namespace PlanetHarvest.Vehicles
             seatAnchor = seat;
             cameraAnchor = view;
         }
+
+        /// <summary>Excavator: the rig whose shown slew turns the rider's view.</summary>
+        internal void SetSlewRig(BucketWheelRig rig) => slewRig = rig;
 
         /// <summary>Middle of the rider's capsule over the seat or the roof (m).</summary>
         private const float SeatRise = .9f;
@@ -713,10 +722,16 @@ namespace PlanetHarvest.Vehicles
             // bucket wheel's tracks stand still in work mode (A / D slew the boom by hand there).
             bool turnable = movable && !(strip && work);
             float turnRate = walker ? HeavyControl.WalkerTurnRate : tunnel && dig ? HeavyControl.BoreTurnRate : HeavyControl.TrackTurnRate;
-            if (turnable && Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * turnRate * dt, up) * heading;
-
-            // A new rider takes the machine as it lies (its own tunnel, a slope), not at a pitch of its own.
-            if (rider != lastRider) { lastRider = rider; if (tunnel) Pitch = PoseTilt(up, rotation); }
+            // A new rider takes the machine as it lies (its own tunnel, a slope), not at a pitch of its own, and from rest.
+            if (rider != lastRider)
+            {
+                lastRider = rider;
+                if (tunnel) Pitch = PoseTilt(up, rotation);
+                driveNow = sideNow = turnNow = slopeSpeed = pitchSpeed = 0;
+            }
+            // Turning runs up and out instead of starting and stopping within one frame.
+            turnNow = HeavyControl.Ramp(turnNow, turnable && Mathf.Abs(move.x) > .01f ? move.x * turnRate : 0, turnRate, HeavyControl.TurnRamp, dt);
+            if (Mathf.Abs(turnNow) > 1e-3f) heading = Quaternion.AngleAxis(turnNow * dt, up) * heading;
             // What the rider asks for: the drill's head runs on F at any time (no bore mode, #464), the wheel runs on F in
             // work mode, the crawler's swath on F.
             bool asked = tunnel ? dig
@@ -773,6 +788,10 @@ namespace PlanetHarvest.Vehicles
                 if (walker) side = strafe * (Digging ? stage.DigSpeed : stage.DriveSpeed) * HeavyControl.StrafeShare;
             }
             if ((Mathf.Abs(speed) > .05f || Mathf.Abs(side) > .05f) && Unloading) Unloading = false;
+            // Pulling away and stopping take a moment (the creep in work mode is reached at once: the ramp is that of the drive speed).
+            float top = Mathf.Max(stage.DriveSpeed, stage.DigSpeed);
+            speed = driveNow = HeavyControl.Ramp(driveNow, speed, top, HeavyControl.DriveRamp, dt);
+            side = sideNow = HeavyControl.Ramp(sideNow, side, top, HeavyControl.DriveRamp, dt);
             Vector3 next = p;
             Vector3 velocity = (tunnel ? forward : heading) * speed + right * side;
             if (velocity.sqrMagnitude > 1e-4f)
@@ -780,6 +799,7 @@ namespace PlanetHarvest.Vehicles
                 float step = velocity.magnitude * dt;
                 Vector3 along = velocity.normalized;
                 if (!Blocked(p, along, localUp, heading, step)) next = p + along * step;
+                else driveNow = sideNow = 0;
             }
             next = FollowGround(p, next, heading, dt, boring);
 
@@ -787,13 +807,14 @@ namespace PlanetHarvest.Vehicles
             Vector3 nextHeading = Vector3.ProjectOnPlane(heading, nextUp);
             if (nextHeading.sqrMagnitude < 1e-6f) nextHeading = heading;
             nextHeading.Normalize();
-            if (!tunnel && (next - p).sqrMagnitude > 1e-6f) UpdateSlope(next, nextUp, nextHeading, dt);
+            if (!tunnel) UpdateSlope(next, nextUp, nextHeading, dt);
             rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-(tunnel ? Pitch : slopeTilt), 0, 0);
             bay.SetPose(kind, next, rotation);
             transform.SetPositionAndRotation(next, rotation);
 
             if (strip) UpdateBoom(work, movable, pattern, stage, dt);
-            if (Digging && Time.time >= nextDig && (job == null || !job.Running))
+            // The pendulum waits at a turning point for the cut that takes the end of its arc: that job starts at once.
+            if (Digging && (Time.time >= nextDig || (strip && sweep.AtEdge)) && (job == null || !job.Running))
             {
                 if (strip) DigStrip(next, nextHeading, stage, rider);
                 else Dig(next, rotation, nextUp, nextHeading, centre, stage, rider);
@@ -831,32 +852,65 @@ namespace PlanetHarvest.Vehicles
             {
                 // No ground within reach: fall along gravity (the next frame looks further).
                 fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
+                liftSpeed = 0;
                 return next - up * fallSpeed * dt;
             }
             if (distance < .05f)
             {
                 // Embedded (a wall higher than one step): stay; if even the old pose is buried, climb out.
                 fallSpeed = 0;
+                liftSpeed = 0;
                 return next == from ? from + up * Mathf.Min(LiftRate * dt, .5f) : from;
             }
             if (onLine && distance >= climb - Snap && distance <= climb + Snap + LineReach)
             {
                 fallSpeed = 0;
+                liftSpeed = 0;
                 return next - up * Mathf.Clamp(distance - climb - Snap, 0, LiftRate * 1.5f * dt);
             }
             if (distance > climb + Snap)
             {
                 fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
+                liftSpeed = 0;
                 return next - up * Mathf.Min(fallSpeed * dt, distance - climb);
             }
+            // Landing: the soft following takes over at the speed of the fall instead of stopping it in one frame.
+            if (fallSpeed > 0) liftSpeed = -Mathf.Min(fallSpeed, LiftRate);
             fallSpeed = 0;
-            float sum = distance;
+            // The height is the mean over the footprint: three rows of nine probes, each row set off along the heading so
+            // the rows do not cross the edges of the cells together. A probe that crosses an edge moves the mean by a
+            // twenty-seventh of the step, and the body follows it like a sprung mass, not at once. The probes count in
+            // pairs opposite each other about the middle, and only if both find ground: on a slope (and in the drill's own
+            // tunnel) the mean is then the height under the middle, not pulled down by the side that falls away.
+            float sum = distance, lever = 0, leverAll = 0, lean = 0;
             int count = 1;
-            float half = spec.Footprint.y * .35f;
-            if (VoxelRay(next + heading * half + up * climb, -up, climb + Snap, out float nose) && nose > .05f) { sum += nose; count++; }
-            if (VoxelRay(next - heading * half + up * climb, -up, climb + Snap, out float tail) && tail > .05f) { sum += tail; count++; }
+            float half = spec.Footprint.y * .35f, wide = spec.Footprint.x * .3f;
+            Vector3 across = Vector3.Cross(up, heading).normalized;
+            for (int row = 0; row <= 1; row++)
+            for (int step = row == 0 ? 1 : -4; step <= 4; step++)
+            {
+                float ahead = half * (step * .25f + row * .083f);
+                Vector3 offset = heading * ahead + across * (wide * row);
+                leverAll += 2 * ahead * ahead;
+                if (!VoxelRay(next + offset + up * climb, -up, climb + Snap, out float front) || front <= .05f) continue;
+                if (!VoxelRay(next - offset + up * climb, -up, climb + Snap, out float back) || back <= .05f) continue;
+                sum += front + back;
+                count += 2;
+                // Least squares for the slope along the heading: the ground ahead is higher where its probe is shorter.
+                lean += ahead * (back - front);
+                lever += 2 * ahead * ahead;
+            }
             float rise = climb - sum / count;
-            return next + up * Mathf.Clamp(rise, -LiftRate * 1.5f * dt, LiftRate * dt);
+            // What the slope alone lifts the machine on this step is taken at once; only the rest is followed softly.
+            // Without it the body hung behind on a climb, in the ground. The slope comes from all probes together and
+            // hardly moves when one crosses an edge, so it brings no steps.
+            // With few pairs left (a steep bank, an edge) the slope counts for less, and a step that climbs by itself (the
+            // drill along its nose) gets none: there the probes say little and the soft following does the work.
+            Vector3 moved = next - from;
+            float climbed = Vector3.Dot(moved, up);
+            float slope = Mathf.Clamp(lean / Mathf.Max(lever, .5f * leverAll, .01f), -MaxLeadSlope, MaxLeadSlope);
+            float lead = Mathf.Abs(climbed) > .05f * moved.magnitude ? 0 : Mathf.Clamp(slope * Vector3.Dot(moved, heading), -LiftRate * dt, LiftRate * dt);
+            return next + up * (lead + Mathf.SmoothDamp(0, rise - lead, ref liftSpeed, HeavyControl.LiftTime(Stage.DriveSpeed), LiftRate, dt));
         }
 
         /// <summary>Visual tilt along the slope from two ground probes under nose and tail (driving, not boring).</summary>
@@ -865,7 +919,7 @@ namespace PlanetHarvest.Vehicles
             float half = spec.Footprint.y * .4f;
             if (!GroundHeight(p + heading * half, up, out float front) || !GroundHeight(p - heading * half, up, out float back)) return;
             float target = Mathf.Clamp(Mathf.Atan2(front - back, half * 2) * Mathf.Rad2Deg, -35, 35);
-            slopeTilt = Mathf.LerpAngle(slopeTilt, target, 1 - Mathf.Exp(-6 * dt));
+            slopeTilt = Mathf.SmoothDampAngle(slopeTilt, target, ref slopeSpeed, HeavyControl.SlopeEase, Mathf.Infinity, dt);
         }
 
         /// <summary>Nose angle of a pose over the local horizon in degrees.</summary>
@@ -887,7 +941,7 @@ namespace PlanetHarvest.Vehicles
             VoxelRay(p - forward * half + normal * above, -normal, reach, out float back);
             // Smaller distance = higher ground at that end.
             float target = Mathf.Clamp(Pitch + Mathf.Atan2(back - front, half * 2) * Mathf.Rad2Deg, -SlopeLimit, SlopeLimit);
-            Pitch = Mathf.LerpAngle(Pitch, target, 1 - Mathf.Exp(-6 * dt));
+            Pitch = Mathf.SmoothDampAngle(Pitch, target, ref pitchSpeed, HeavyControl.SlopeEase, Mathf.Infinity, dt);
         }
 
         private bool GroundHeight(Vector3 point, Vector3 up, out float height)
@@ -945,8 +999,8 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>
         /// Boom of the excavator (host): in work mode Space / C raise and lower the cut over the working level and A / D slew
-        /// the boom by hand, in both patterns; the pendulum swings on its own while the wheel runs and nobody slews. In drive
-        /// mode the boom swings back to the middle.
+        /// the boom by hand all the way round, in both patterns; the pendulum swings on its own, frame by frame, while the
+        /// wheel runs and nobody slews. In drive mode the boom swings back to straight ahead, the shorter way round.
         /// </summary>
         private void UpdateBoom(bool work, bool movable, DigPattern pattern, VehicleStage stage, float dt)
         {
@@ -958,7 +1012,7 @@ namespace PlanetHarvest.Vehicles
                 // A / D slew by hand in both patterns (#466); the pendulum only swings while the wheel runs and nobody slews.
                 // A stick that is a little off centre while creeping forward must not stop the pendulum.
                 if (Mathf.Abs(move.x) > (sweep.Manual ? .01f : PendulumHand)) sweep.Turn(move.x * stage.SlewRate * dt);
-                else if (!sweep.Manual && Digging) sweep.Accumulate(dt);
+                else if (!sweep.Manual && Digging) sweep.Swing(dt);
             }
             else if (movable) sweep.Home(HeavyControl.StowSlewRate * dt);
             bay.SetSlew(kind, sweep.Angle);
@@ -1014,9 +1068,8 @@ namespace PlanetHarvest.Vehicles
         }
 
         /// <summary>
-        /// One excavator job: the bench must still hold, then the slew advances (pendulum, at most 10°) or stays where the
-        /// rider slewed it (manual), and the wheel cuts a capsule from the last hub to the new one at the cut height over
-        /// the level. Cells below the job's level and protected cells stay (<see cref="StripProtected"/>), too hard cells
+        /// One excavator job: the bench must still hold, then the wheel cuts a capsule from the hub of the last cut to where
+        /// the slew stands now (pendulum or hand) at the cut height over the level. Cells below the job's level and protected cells stay (<see cref="StripProtected"/>), too hard cells
         /// stay through the gate.
         /// </summary>
         private void DigStrip(Vector3 p, Vector3 heading, VehicleStage stage, int rider)
@@ -1415,6 +1468,8 @@ namespace PlanetHarvest.Vehicles
             if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(transform.up, up);
             if (heading.sqrMagnitude < 1e-6f) return;
             heading.Normalize();
+            // Excavator: the view turns with the superstructure, so the wheel stays in front all the way round.
+            if (slewRig) heading = Quaternion.AngleAxis(slewRig.ShownSlew, up) * heading;
             if (profile.Steering == Steering.Tracks) lookYaw = Mathf.Repeat(lookYaw + yaw, 360);
             else
             {
@@ -1434,10 +1489,21 @@ namespace PlanetHarvest.Vehicles
             Vector3 pivot = FreePivot(player.transform.TransformPoint(pivotLocal));
             pivotLocal = player.transform.InverseTransformPoint(pivot);
             Vector3 back = player.transform.rotation * (eyes.localRotation * Vector3.back);
+            float wall = distance;
             if (Physics.SphereCast(pivot, .4f, back, out var hit, distance, GroundLayer.GroundMask & ~(1 << 2), QueryTriggerInteraction.Ignore))
-                distance = Mathf.Max(1, hit.distance - .2f);
-            // Never through a wall, but no jump outwards either when the wall is gone.
-            cameraDistance = cameraDistance < 0 ? distance : Mathf.Min(distance, cameraDistance + CameraEase * Time.deltaTime);
+                distance = Mathf.Max(1, hit.distance - CameraBack);
+            else wall = float.MaxValue;
+            // Never through a wall, but no jump either: ground that passes behind the camera moves the hit from frame to
+            // frame, so the camera is damped towards a point well short of it and only held to the wall itself (the cast
+            // is 0.4 m wide, which leaves that much room).
+            if (cameraDistance < 0) cameraDistance = distance;
+            else
+            {
+                float eased = Mathf.SmoothDamp(cameraDistance, distance, ref cameraSpeed, distance < cameraDistance ? CameraPull : CameraRelease);
+                float limit = wall < float.MaxValue ? Mathf.Max(1, hit.distance + CameraSlack) : distance;
+                if (eased > limit) { eased = limit; cameraSpeed = Mathf.Min(cameraSpeed, 0); }
+                cameraDistance = Mathf.Min(eased, cameraDistance + CameraEase * Time.deltaTime);
+            }
             eyes.localPosition = pivotLocal + eyes.localRotation * Vector3.back * cameraDistance;
         }
 
@@ -1447,7 +1513,9 @@ namespace PlanetHarvest.Vehicles
         private const int PivotSteps = 8;
         private const float PivotClearance = .8f;
         /// <summary>Shown camera distance (negative: none yet) and how far its centre has slid towards the body (0 … 1).</summary>
-        private float cameraDistance = -1, pivotShift;
+        private float cameraDistance = -1, pivotShift, cameraSpeed;
+        /// <summary>Seconds the camera takes towards a nearer wall and back out, and how far past the cast's stop it may lag (m).</summary>
+        private const float CameraPull = .2f, CameraRelease = .4f, CameraSlack = .15f, CameraBack = 1;
 
         /// <summary>
         /// The point the camera turns round: <paramref name="wanted"/>, or the nearest free point on the way from there to
@@ -1507,17 +1575,19 @@ namespace PlanetHarvest.Vehicles
             return planet.Data.IsSolid(Vector3Int.FloorToInt(local));
         }
 
-        /// <summary>Ray on the voxel data (world units); distance along the ray to the first solid cell, negative inside rock.</summary>
+        /// <summary>Ray on the voxel data (world units); distance along the ray to the face of the first solid cell, 0 inside rock.</summary>
         private bool VoxelRay(Vector3 origin, Vector3 direction, float maxDistance, out float distance)
         {
             Vector3 localOrigin = planet.transform.InverseTransformPoint(origin);
             Vector3 localDirection = planet.transform.InverseTransformDirection(direction).normalized;
-            if (!planet.TryVoxelRay(localOrigin, localDirection, maxDistance, out var point, out _, out _))
+            if (!planet.TryVoxelRay(localOrigin, localDirection, maxDistance, out var point, out _, out var cell))
             {
                 distance = maxDistance;
                 return false;
             }
-            distance = Vector3.Dot(point - localOrigin, localDirection);
+            // The exact face of the cell, not the 0.2 m step the ray found it with (see HeavyControl.CellEntry).
+            float size = planet.CellSize;
+            distance = HeavyControl.CellEntry(localOrigin / size, localDirection, cell, Vector3.Dot(point - localOrigin, localDirection) / size) * size;
             return true;
         }
 

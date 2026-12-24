@@ -38,6 +38,10 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Gebäude (g01–g19, auch Wasser und Logistik) und Strahlgeräte (s01–s05): `… --python Tools/Blender/gebaeude/build_gebaeude.py --
   <modul> --out DIR`, danach `python3 Tools/Blender/gebaeude/build_gebaeude.py -- <modul> --out DIR --install` (kopiert nur). Bewegungszeilen
   aus dem Manifest: `fahrzeuge/manifest_to_cs.py`. Roboter: `Tools/Blender/roboter`. Import über `RobotModelImport` + `BuildingModelImport`.
+- Bauteile der Spieler (k01–k10): `… --python Tools/Blender/konstruktion/build_konstruktion.py -- all --out DIR [--house DIR]`, danach
+  `python3 … -- all --out DIR --install` (kopiert nur) und **Planet Harvest → Modelle → Gebäudemodelle importieren**. Immer `all`: Die
+  Fugenprüfung stellt jedes Paar aneinander und sperrt Export und `--install`. Maße und Achsen sind Vertrag (#480).
+- Icons: **Planet Harvest → Icons backen** (alles), danach **Icons → Kontrollblatt schreiben** (`Logs/icon-sheet-N.png`) durchsehen.
 - **Netzprüfung (#441):** In den Kits Gebäude, Fahrzeuge und Werkzeuge sperren offene Befunde Export und `--install`; Ausnahmen nur als
   `AUDIT_ALLOW` mit Grund im Modul. Fertige FBX: `… --python Tools/Blender/common/mesh_audit.py -- --fbx DATEI --report DIR`
   (`Tools/Blender/common/README.md`).
@@ -110,6 +114,9 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
 - **Platzierung:** Alles, was auf dem Planeten steht (Elevator, Trichter, Masten, Roboter, Fahrzeuge, Deko), läuft über
   `Planets/Placement` (`PlacementService`, `PlacementCatalog`, Ghost im Baumodus `Mining/BuildPlanner`).
+- **Bausatz (#476–#481):** Bauteile schnappen ins 4-m-Modulraster, dessen Lage das nächste stehende Deck vorgibt (`ModuleRules.AddressFor`,
+  `ModuleLedger.PhaseAt`). Kantenteile decken genau eine Modulkante und werden gewendet, nicht gedreht. Pfosten sind reine Ableitung
+  (`Construction/ModuleJoints`), nie gespeichert oder gesendet.
 - **Montage (#454–#456):** Jeder Weg folgt allein aus dem Auftragsfortschritt (`Vehicles/AssemblyPlan`, rein), nie aus der Zeit; so
   zeigen Laden und Gast dasselbe ohne neue Daten. Kran, Arme und Drehteller der Werkstatt treibt `AssemblyView.Drive` nach dem
   Rig-Vertrag in `Buildings/WorkshopLayout`.
@@ -144,7 +151,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   hat genau ein „Gesicht“ (`DevicePart`, 416×404, gewählt über `BuildingSheet.Part`), das seine Funktion als große Grafik
   zeigt (Bausteine in `UI/UiFaces`); keine Übersichts- oder Verbindungslisten. Die Logistikübersicht ist die Weltkarte
   (`UI/LogisticsScreen` + `WorldMap*`, Globus aus `Art/PlanetGlobe`, #359). Schilder in der Welt bekommen ihre Platte
-  über `UI/WorldLabel`.
+  über `UI/WorldLabel`. Icons: Bilder aus `GameIcons` (gebacken von `Editor/IconBaker` mit dem Finish des Spiels), Symbole aus `IconKit`;
+  Ding-Symbole kommen aus dem Umriss ihres Modells (`Glyph_*.png`), nie eine Form für mehrere Dinge (#482–#484).
 - **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Technikkonturen, Punktraster, abgenutztes Metall,
   Schatten, Licht, Farben) stehen in `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an.
   Linien bekommen nur das Gelände (Pass `PHTerrainMask` in `EarthTerrain.shader`) und die Technik (Pass `PHInkMask`, nur in

@@ -2067,6 +2067,17 @@ namespace PlanetHarvest.Core
                     miner.Vehicles.TryMount((Vehicles.VehicleKind)p.choice, m.Seat, p.position);
                 return;
             }
+            if (p.kind == "vehicle_stow" || p.kind == "vehicle_take")
+            {
+                // Backpack ↔ open hold (#475): choice = vehicle, contact.x = material (0 = everything). The host checks reach and room.
+                if (m.Location == Station.CrewLocation.Planet && (uint)p.choice < Vehicles.VehicleBay.Count)
+                {
+                    long moved = miner.Vehicles.MoveHold((Vehicles.VehicleKind)p.choice, m.Seat, m.Pack, p.position, (MaterialId)p.contact.x,
+                        p.kind == "vehicle_stow", out string result);
+                    Notice(m, result, (moved / HarvestInventory.CubicMetre).ToString());
+                }
+                return;
+            }
             if (p.kind == "vehicle_dismount")
             {
                 // Heavy vehicles: E unloads near a beam hopper, otherwise the guest climbs off (same call as the host's E).
@@ -2860,13 +2871,20 @@ namespace PlanetHarvest.Core
         private void PlaceMember(CrewMember member)
         {
             if (!member.Avatar) return;
+            // Poses arrive ten times a second; between them the avatar moves on evenly (in the station in its own frame).
+            if (member.ShownLocation != (int)member.Location)
+            {
+                member.Shown.Reset();
+                member.ShownLocation = (int)member.Location;
+            }
+            member.Shown.Follow(member.Position, member.Rotation, Time.unscaledTime, out var position, out var rotation);
             if (member.Location == Station.CrewLocation.Station)
-                member.Avatar.SetPositionAndRotation(miner.Hub.ToWorld(member.Position), miner.Hub.ToWorld(member.Rotation));
+                member.Avatar.SetPositionAndRotation(miner.Hub.ToWorld(position), miner.Hub.ToWorld(rotation));
             // In a closed cab the figure kneels with the machine, not with the view of its player.
             else if ((member.Act & ActRiding) != 0 && miner.Vehicles && miner.Vehicles.RiddenBy(member.Seat) is { } ridden &&
                      miner.Vehicles.Driver(ridden) is { } machine && machine && machine.CabPose(out var place, out var facing))
                 member.Avatar.SetPositionAndRotation(place, facing);
-            else member.Avatar.SetPositionAndRotation(member.Position, member.Rotation);
+            else member.Avatar.SetPositionAndRotation(position, rotation);
         }
 
         private void LateUpdate()

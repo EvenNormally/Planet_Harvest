@@ -5,7 +5,8 @@ namespace PlanetHarvest.Vehicles
 {
     /// <summary>
     /// Presentation of the bucket-wheel excavator (display only, no rules): slews the superstructure ("Oberbau") by the
-    /// replicated slew angle, luffs the boom ("Ausleger") so the wheel sits at the hub of the working level, and spins
+    /// replicated slew angle, all the way round and eased (<see cref="ShownSlew"/>: guests get the angle ten times a
+    /// second), luffs the boom ("Ausleger") so the wheel sits at the hub of the working level, and spins
     /// the wheel ("Schaufelrad") while it digs or slews. Seat and camera anchors ("BW_Seat", "BW_Cam") follow the
     /// superstructure. The two luffing cylinders ("Hubzylinder_*" on the tower, "Hubstange_*" on the boom) point at each
     /// other's pivot at every luff, the pinions ("Schwenkritzel*") roll on the ring gear. Every node is posed in the
@@ -13,9 +14,16 @@ namespace PlanetHarvest.Vehicles
     /// the nodes (placeholder body, older model) nothing moves and one warning is logged. In drive mode the boom is
     /// raised to its travel position and the wheel stands; the change-over to work mode lowers it onto the hub (#254).
     /// </summary>
+    [DefaultExecutionOrder(-5)] // poses seat and camera anchors before the driver places the rider in its LateUpdate
     public sealed class BucketWheelRig : MonoBehaviour
     {
         public const float SpinDegreesPerSecond = 40, MaxLuff = 30;
+        /// <summary>Seconds the shown slew takes to follow the replicated one.</summary>
+        public const float SlewEase = .1f;
+        /// <summary>A larger jump of the slew (load, reset) is shown at once (degrees).</summary>
+        public const float SlewSnap = 45;
+        /// <summary>Seconds the shown luff takes to follow the hub.</summary>
+        public const float LuffEase = .15f;
         /// <summary>Boom raise in drive mode (degrees over the rest pose).</summary>
         public const float TravelLuff = 20;
         /// <summary>
@@ -45,10 +53,30 @@ namespace PlanetHarvest.Vehicles
         // Luffing cylinders (barrel and rod of the same index belong together) and slewing pinions, two of each.
         private readonly Node[] barrels = new Node[2], rods = new Node[2], pinions = new Node[2];
         private float restElevation, spin, lastSlew;
+        private float shownSlew, slewSpeed, shownLuff, luffSpeed;
+        private bool shown, luffShown;
         /// <summary>Shown share of work mode (0 travel … 1 work), eased over the change-over time.</summary>
         private float work;
         private bool ready;
         private static bool warned;
+
+        /// <summary>Slew as shown this frame (degrees, eased towards the replicated angle the shorter way round).</summary>
+        public float ShownSlew => shownSlew;
+
+        /// <summary>
+        /// Shown angle one frame on: eased towards <paramref name="target"/> the shorter way round, at once on a jump larger
+        /// than <see cref="SlewSnap"/>.
+        /// </summary>
+        public static float Ease(float shown, float target, ref float speed, float seconds)
+        {
+            if (!(seconds > 0)) return shown;
+            if (Mathf.Abs(Mathf.DeltaAngle(shown, target)) > SlewSnap)
+            {
+                speed = 0;
+                return BucketWheelSweep.Wrap(target);
+            }
+            return BucketWheelSweep.Wrap(Mathf.SmoothDampAngle(shown, target, ref speed, SlewEase, Mathf.Infinity, seconds));
+        }
 
         /// <summary>Seat anchor of the model (follows the slew), null without one.</summary>
         public Transform Seat => seat;
@@ -109,7 +137,14 @@ namespace PlanetHarvest.Vehicles
         private void LateUpdate()
         {
             if (bay == null) return;
-            float slew = bay.Slew(kind);
+            float raw = bay.Slew(kind);
+            if (!shown)
+            {
+                shownSlew = raw;
+                shown = true;
+            }
+            else shownSlew = Ease(shownSlew, raw, ref slewSpeed, Time.deltaTime);
+            float slew = shownSlew;
             if (house) house.localRotation = Quaternion.AngleAxis(slew, Vector3.up);
             if (!ready) return;
             Quaternion s = Quaternion.AngleAxis(slew, Vector3.up);
@@ -133,11 +168,15 @@ namespace PlanetHarvest.Vehicles
                 float cut = Mathf.Clamp(Elevation(unslewed - auslegerPos) - restElevation, -MaxLuff, MaxLuff);
                 luff = Mathf.Lerp(TravelLuff, cut, work);
             }
+            // The hub follows the ground under the wheel in steps of a cell: the boom takes them softly.
+            shownLuff = luffShown ? Mathf.SmoothDamp(shownLuff, luff, ref luffSpeed, LuffEase) : luff;
+            luffShown = true;
+            luff = shownLuff;
             Quaternion l = Quaternion.AngleAxis(-luff, Vector3.right);
             Set(ausleger, Slewed(auslegerPos, s), s * l * auslegerRot);
             for (int i = 0; i < barrels.Length; i++) Reach(barrels[i], rods[i], s, l);
             if (!rad) return;
-            bool turning = (driver && driver.ShownDigging) || Mathf.Abs(slew - lastSlew) > 1e-3f;
+            bool turning = (driver && driver.ShownDigging) || Mathf.Abs(Mathf.DeltaAngle(lastSlew, slew)) > 1e-3f;
             lastSlew = slew;
             if (turning) spin = Mathf.Repeat(spin + SpinDegreesPerSecond * Time.deltaTime, 360);
             Vector3 wheel = l * (radPos - auslegerPos) + auslegerPos;
@@ -170,10 +209,12 @@ namespace PlanetHarvest.Vehicles
         private void Set(Transform node, Vector3 position, Quaternion rotation) =>
             node.SetPositionAndRotation(transform.TransformPoint(position), transform.rotation * rotation);
 
-        /// <summary>World hub: the host's last job, otherwise from the replicated slew and level (guests, idle).</summary>
+        /// <summary>
+        /// World hub under the shown slew, from the replicated level and cut height: the same on host and guest, and it
+        /// moves with the boom instead of jumping from job to job.
+        /// </summary>
         private Vector3 HubWorld(float slew)
         {
-            if (driver && driver.HasHub) return driver.HubWorld;
             var planet = bay.Planet;
             var stage = bay.Stage(kind);
             if (!planet) return transform.TransformPoint(radPos);

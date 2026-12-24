@@ -10,7 +10,9 @@ Ein Prüfkern für alle Kits. Jeder Export wird geprüft, offene Befunde verhind
 | `fbx_audit.py` | prüft fertige FBX-Dateien |
 | `kit_install.py` | Prüfstempel im Manifest und `--install` |
 
-Anbindung der Kits: `fahrzeuge/fahrzeug_audit.py`, `gebaeude/gebaeude_audit.py`, `werkzeuge/werkzeug_audit.py`.
+Anbindung der Kits: `fahrzeuge/fahrzeug_audit.py`, `gebaeude/gebaeude_audit.py`, `werkzeuge/werkzeug_audit.py`. Das Kit `konstruktion`
+(Bauteile der Spieler) nutzt Läufer und Netzprüfung des Gebäude-Kits und prüft dazu die Fugen (`konstruktion/k_fugen.py`,
+`konstruktion/KIT_READY.md`).
 
 ## Befehle
 

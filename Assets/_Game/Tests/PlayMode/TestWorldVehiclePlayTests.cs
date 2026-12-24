@@ -30,7 +30,7 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(station.Notes, id);
         }
 
-        /// <summary>Station 29: the cargo dock unloads and loads the hauler on its pad, stops when it leaves, waits when full (#305).</summary>
+        /// <summary>Station 29: the cargo dock unloads and loads the hauler on its pad, also with a rider on it, stops when it leaves, waits when full (#305, #474).</summary>
         [UnityTest, Timeout(300000)]
         public IEnumerator TwvCargoDockUnloadsLoadsAndStops()
         {
@@ -45,7 +45,17 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(miner.OpenDevice(PlanetHarvest.Mining.DeviceTarget.Building(dock)));
             yield return GameDriver.Evidence("frachtdock", .3f);
             miner.CloseMenu();
-            yield return Drive("29", 30, "load", "away", "full");
+            yield return Drive("29", 30, "load");
+            // With a rider on the hauler the dock works just the same, and shows it: samples fly from the hold to the beam head.
+            var station = TestWorldDriver.Station("29");
+            TestWorldDriver.Run(station, "ridden");
+            yield return new WaitForSeconds(1.5f);
+            Assert.Greater(miner.Buildings.DockLumps, 0, "samples on their way between hauler and dock");
+            yield return GameDriver.Evidence("frachtdock-entlaedt", .1f);
+            yield return TestWorldDriver.Until(station, () => !station.Busy, 30, "ridden ends");
+            yield return TestWorldDriver.Until(station, () => station.Report.State == StationState.Ok, 8, "ridden as expected");
+            TestContext.WriteLine("ridden: " + TestWorldDriver.Describe(station));
+            yield return Drive("29", 30, "away", "full");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
         }
 

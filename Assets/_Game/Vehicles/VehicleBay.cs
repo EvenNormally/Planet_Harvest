@@ -90,6 +90,8 @@ namespace PlanetHarvest.Vehicles
         public bool Heavy => Dig != VehicleDig.None;
         /// <summary>Hover vehicle with a hold that gathers full backpacks (drift collector).</summary>
         public bool Collector => CollectRange > 0;
+        /// <summary>The hold can be reached by hand: stow the backpack into it and take material out (<see cref="HoldAccess"/>, #475).</summary>
+        public bool OpenHold => Kind == VehicleKind.HoverHauler;
         /// <summary>Has a cargo hold as bought (the hover bike gets saddlebags at stage 2, see <see cref="CargoCapacityAt"/>).</summary>
         public bool HasCargo => CargoCubicMetres > 0;
         public long CargoCapacity => CargoCubicMetres * HarvestInventory.CubicMetre;
@@ -290,6 +292,8 @@ namespace PlanetHarvest.Vehicles
         public int Revision { get; private set; }
         /// <summary>Returns the transform of a rider (crew seat: 0 host, 1–3 guests) on this machine, or null if not present.</summary>
         public Func<int, Transform> RiderTransform { get; set; }
+        /// <summary>Metres a ridden hover vehicle floats over the ground (the rider's capsule rides a spring, <see cref="Player.RadialPlayer.HoverRide"/>).</summary>
+        public const float HoverClearance = .3f;
         /// <summary>Planet the vehicles drive on (rig, benchmark).</summary>
         public VoxelPlanet Planet => planet;
 
@@ -967,7 +971,7 @@ namespace PlanetHarvest.Vehicles
             else
             {
                 Vector3 up = (position - planet.transform.position).normalized;
-                s.position = position - up * 1.1f;
+                s.position = position - up * (1.1f + HoverClearance);
                 s.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(rotation * Vector3.forward, up), up);
             }
             Revision++;
@@ -1079,7 +1083,8 @@ namespace PlanetHarvest.Vehicles
                 var stage = VehicleUpgrades.Stage((VehicleKind)i, s.level);
                 float share = collector ? stage.CollectShare : StowShare;
                 float range = collector ? stage.CollectRange : float.MaxValue;
-                if (miner.Location == Station.CrewLocation.Planet && (collector || s.rider == miner.RiderId))
+                if (miner.Location == Station.CrewLocation.Planet && (collector || s.rider == miner.RiderId) &&
+                    !LeftAlone(miner.RiderId, miner.Inventory, share))
                 {
                     long moved = Gather(miner.Inventory, miner.transform.position, at, holds[i], share, range);
                     if (moved > 0)
@@ -1090,12 +1095,26 @@ namespace PlanetHarvest.Vehicles
                 {
                     if (!collector && s.rider != seat) continue;
                     var partner = miner.Crew.PackOnPlanet(seat, out Vector3 partnerAt);
-                    if (partner == null) continue;
+                    if (partner == null || LeftAlone(seat, partner, share)) continue;
                     long moved = Gather(partner, partnerAt, collector ? at : partnerAt, holds[i], share, range);
                     if (moved > 0) miner.Crew.NoticeTo(seat, collector ? "collector.took" : "vehicle.stowed", (moved / HarvestInventory.CubicMetre).ToString());
                 }
             }
         }
+
+        /// <summary>
+        /// A backpack its owner filled from a hold by hand is not gathered again: taking out from the saddle would be undone
+        /// half a second later. The automatic comes back once the pack has been below <paramref name="share"/> (#485).
+        /// </summary>
+        private bool LeftAlone(int seat, HarvestInventory pack, float share)
+        {
+            if ((uint)seat >= (uint)filledByHand.Length || !filledByHand[seat]) return false;
+            if (pack.Capacity <= 0 || pack.Amount < pack.Capacity * share) filledByHand[seat] = false;
+            return filledByHand[seat];
+        }
+
+        /// <summary>Seats whose backpack was filled from a hold by hand (host only, not saved: it lasts until the pack empties).</summary>
+        private readonly bool[] filledByHand = new bool[Core.CrewRoster.MaxPlayers];
 
         /// <summary>Moves a nearly full pack into the collector hold, material by material (stage 0 rule). Pure, also for tests.</summary>
         public static long Gather(HarvestInventory pack, Vector3 packAt, Vector3 collectorAt, HarvestInventory hold) =>
@@ -1151,6 +1170,47 @@ namespace PlanetHarvest.Vehicles
             if (state[b].owned && holds[b] != null && excavator.TransferRate > 0 && (hauler.rider >= 0 || stage.PassiveIntake))
                 Transload(holds[b], WorldPosition(b), hold, haulerAt, excavator.TransferRange, excavator.TransferRate, TransferInterval);
         }
+
+        /// <summary>
+        /// The vehicle whose hold this crew member can reach by hand (<see cref="HoldAccess"/>): the one they ride, else the
+        /// nearest one in reach on foot; null when there is none.
+        /// </summary>
+        public VehicleKind? HoldInReach(int seat, Vector3 at)
+        {
+            float best = float.MaxValue;
+            VehicleKind? found = null;
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (!s.owned || holds[i] == null || !Catalog[i].OpenHold) continue;
+                if (s.rider == seat) return (VehicleKind)i;
+                Vector3 vehicle = WorldPosition(i);
+                float d = (vehicle - at).sqrMagnitude;
+                if (d < best && HoldAccess.InReach((VehicleKind)i, false, at, vehicle)) { best = d; found = (VehicleKind)i; }
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Host: a crew member moves material between their backpack and an open hold, one material or everything
+        /// (<see cref="MaterialId.None"/>). The same check for the local player and for a guest's request: owned, open, in
+        /// reach. Returns the moved volume and the text key that says what happened.
+        /// </summary>
+        public long MoveHold(VehicleKind kind, int seat, HarvestInventory pack, Vector3 at, MaterialId material, bool stow, out string result)
+        {
+            result = "hold.far";
+            if ((uint)kind >= (uint)state.Length || pack == null || (uint)material >= HarvestInventory.MaterialSlots) return 0;
+            var s = state[(int)kind];
+            var hold = holds[(int)kind];
+            if (!s.owned || hold == null || !HoldAccess.InReach(kind, s.rider == seat, at, WorldPosition((int)kind))) return 0;
+            long moved = stow ? HoldAccess.Stow(pack, hold, material) : HoldAccess.Take(hold, pack, material);
+            if (moved > 0 && (uint)seat < (uint)filledByHand.Length) filledByHand[seat] = !stow;
+            result = HoldAccess.ResultKey(moved, stow, pack, hold);
+            return moved;
+        }
+
+        /// <summary>Where a vehicle is now, also while someone rides it (cargo docks, hold access).</summary>
+        public Vector3 LivePosition(VehicleKind kind) => WorldPosition((int)kind);
 
         /// <summary>Where a vehicle is now: its rider for ridden hover vehicles, else the confirmed pose.</summary>
         private Vector3 WorldPosition(int index)
@@ -1397,6 +1457,7 @@ namespace PlanetHarvest.Vehicles
                 var rig = root.gameObject.AddComponent<BucketWheelRig>();
                 rig.Initialize(this, (VehicleKind)index, driver, house);
                 driver.SetAnchors(rig.Seat, rig.CameraAnchor);
+                driver.SetSlewRig(rig);
             }
         }
 
@@ -1423,8 +1484,10 @@ namespace PlanetHarvest.Vehicles
                 var rider = s.rider >= 0 ? RiderTransform?.Invoke(s.rider) : null;
                 if (rider)
                 {
-                    // The model hovers under the rider's feet (capsule centre 1.1 m above the ground).
-                    body.SetPositionAndRotation(rider.position - rider.up * (1.05f - hover), rider.rotation);
+                    // The model hovers under the rider's feet (capsule centre 1.1 m above its lower end). The local rider
+                    // turns with the view, which moves every frame; the body itself turns in physics steps (#472).
+                    Quaternion facing = rider.TryGetComponent<Player.RadialPlayer>(out var local) ? local.ViewRotation : rider.rotation;
+                    body.SetPositionAndRotation(rider.position - facing * Vector3.up * (1.05f - hover), facing);
                 }
                 else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
                 float now = Time.time;
@@ -1655,7 +1718,7 @@ namespace PlanetHarvest.Vehicles
                 if (!StripBench.IsPlausible(s.workLevel) || s.workLevel > Core.MinerSnapshot.MaxPoseDistance ||
                     (s.workLevel != 0 && (!s.owned || Catalog[i].Dig != VehicleDig.Strip)))
                     throw new InvalidDataException("Ungültige Arbeitsebene.");
-                if (float.IsNaN(s.slew) || Mathf.Abs(s.slew) > 90) throw new InvalidDataException("Ungültiger Schwenkwinkel.");
+                if (float.IsNaN(s.slew) || Mathf.Abs(s.slew) > 180.01f) throw new InvalidDataException("Ungültiger Schwenkwinkel.");
                 VehicleOrders.Validate(s);
                 ValidateCargo(s, Catalog[i]);
                 if (!s.owned) { if (s.rider >= 0) throw new InvalidDataException("Ungültiges Fahrzeug."); continue; }

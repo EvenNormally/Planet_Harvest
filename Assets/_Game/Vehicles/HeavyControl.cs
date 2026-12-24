@@ -130,6 +130,48 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Bucket wheel: how fast the slew returns to the middle in drive mode (degrees per second).</summary>
         public const float StowSlewRate = 20;
 
+        /// <summary>Seconds a heavy vehicle takes to reach its drive speed and to stop again, and its turning rate likewise.</summary>
+        public const float DriveRamp = .3f, TurnRamp = .2f;
+        /// <summary>Seconds the height over the ground and the shown slope take to follow the probes (#471).</summary>
+        public const float LiftEase = .16f, LiftEaseSlow = .3f, SlopeEase = .25f;
+
+        /// <summary>
+        /// Seconds the height takes to follow the ground: a slow machine crosses the edges of the cells more slowly and
+        /// rises more slowly on a slope, so it can take longer without sinking in (the excavator at 3 m/s: 0.3 s).
+        /// </summary>
+        public static float LiftTime(float driveSpeed) => Mathf.Clamp(1 / Mathf.Max(.1f, driveSpeed), LiftEase, LiftEaseSlow);
+
+        /// <summary>Speed one frame on: towards <paramref name="wanted"/>, reaching <paramref name="top"/> from rest in <paramref name="ramp"/> seconds.</summary>
+        public static float Ramp(float speed, float wanted, float top, float ramp, float dt)
+        {
+            if (!(ramp > 0) || !(top > 0)) return wanted;
+            return Mathf.MoveTowards(speed, wanted, top / ramp * Mathf.Max(0, dt));
+        }
+
+        /// <summary>
+        /// Distance along a ray (cell units) to the point where it enters <paramref name="cell"/>: 0 from inside, and
+        /// <paramref name="otherwise"/> when it passes the cell. The voxel ray itself steps 0.2 m from its own origin, so
+        /// its hit moves in steps as the origin moves; a vehicle that set its height by it hunted up and down every frame.
+        /// </summary>
+        public static float CellEntry(Vector3 origin, Vector3 direction, Vector3Int cell, float otherwise)
+        {
+            float enter = 0, leave = float.MaxValue;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                float o = origin[axis], d = direction[axis], low = cell[axis], high = cell[axis] + 1;
+                if (Mathf.Abs(d) < 1e-6f)
+                {
+                    if (o < low || o > high) return otherwise;
+                    continue;
+                }
+                float a = (low - o) / d, b = (high - o) / d;
+                if (a > b) (a, b) = (b, a);
+                if (a > enter) enter = a;
+                if (b < leave) leave = b;
+            }
+            return enter <= leave ? enter : otherwise;
+        }
+
         /// <summary>Crystal crawler pulse: full charge (s), crater radius at no charge (m), the stage radius × this factor at full charge, and the pause after a pulse (s).</summary>
         public const float PulseChargeSeconds = 2.5f, PulseMinRadius = 4, PulseRadiusFactor = 3.2f, PulseCooldown = 1.2f;
         /// <summary>Crystal crawler pulse: crater centre in front of the crawler (share of the radius) and above the ground (share of the radius).</summary>

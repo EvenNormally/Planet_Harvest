@@ -444,7 +444,8 @@ Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschicht
 Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
 **Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit eigener Kamera nur bei offenem
 Rucksack-Reiter), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
-Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Blender-Modellen); `IconKit` zeichnet Rückfall-,
+Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
+Ding-Symbole aus dem gebackenen Umriss ihres Modells und dazu Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.
 
 **Schilder in der Welt** (Stufenkapseln, Trichterfilter, Ports an der Orbitalkanone, Verbindungs- und Logistikanzeige) bekommen
@@ -1253,3 +1254,32 @@ Entscheidungen #441–#462. Bodenbruch und Montagebild sind reine Anzeige: Voxel
   die Lampen am Rohr sinken über `SpaceElevatorRig.SinkBarrelLamps` mit. `RecoilTravel` und `k_layout.RECOIL` müssen gleich bleiben.
 - **Prüfbilder (#457):** `Tests/PlayMode/ModelReviewPlayTests` nimmt Fahrzeuge, Werkzeuge, Gebäude, Strahlköpfe, Montage und Bruchstile
   im Spiel auf, nur wenn `Temp/ph-evidence` existiert.
+
+## Bagger rundum, ruhige Fahrzeuge, Frachtdock, Laderaum, Bausatz und Icons (Stand 24.12.2026 b, Spielstand v32 unverändert)
+
+Entscheidungen #470–#486, Messung `Docs/Reports/QA-031-Fahrzeuge-Ruckeln.md`. Kein neues Spielstand- oder Netzfeld; neu sind nur die
+Absichten `vehicle_stow` und `vehicle_take`.
+
+- **Schaufelradbagger (#470):** `BucketWheelSweep` (rein) führt den Schwenk je Bild: Hand ohne Anschlag, Pendel um eine Mitte mit weichen
+  Wendepunkten. Jeder Abbauauftrag schneidet die Kapsel vom Nabenpunkt des letzten Schnitts zum jetzigen; das Pendel läuft höchstens
+  `MaxStepDegrees` vor dem letzten Schnitt her und wartet am Rand auf ihn (`AtEdge`). `BucketWheelRig` glättet die Anzeige, beim Gast über
+  die 10-Hz-Werte.
+- **Bodenfolge (#471, #472):** Schwere Fahrzeuge mitteln 27 Proben über die Standfläche und führen die Höhe weich nach
+  (`HeavyControl.CellEntry`, `LiftTime`); Fahren und Lenken haben Rampen. Hover-Fahrzeuge schweben an einer Feder über dem Mittel aus
+  fünf Proben längs des Wegs (`RadialPlayer.HoverGap`, `HoverAhead`, `HoverPush`); die Sicht dreht je Bild (`ViewRotation`). Eine Probe
+  voraus ohne Boden ist eine Kante, ein Hang oder eine Wand, `HoverAhead` unterscheidet sie mit einem Strahl (#485).
+- **Mitspieler (#473):** `Core/PoseBuffer` führt gezeigte Lagen zwischen den Netzlagen weiter. Nur Anzeige.
+- **Frachtdock (#474):** `DockRules.Activity` ist die eine Quelle für Bewegung, Materialstrom, Meldung und HUD-Zeile. `TryDocked` prüft
+  `VehicleBay.LivePosition`, also auch ein Fahrzeug mit Fahrer.
+- **Laderaum (#475):** `Vehicles/HoldAccess` (rein) regelt Reichweite und Menge; `VehicleBay.MoveHold` ist der eine Weg für Solo, Host und
+  die Absichten der Gäste. `EarthMining.TapOrStow` trennt kurz und lang auf E und zählt nur einen Druck, der dort begann. Ein von Hand
+  gefüllter Rucksack bleibt von der Sammelautomatik ausgenommen, bis er einmal unter der Schwelle war (`VehicleBay.LeftAlone`).
+- **Bausatz (#476–#481):** `ModuleRules.AddressFor` schnappt jedes Teil ins Modulraster (`ConstructionCatalog.ModuleCells` = 2 Zellen =
+  4 m); die Lage des Rasters liefert `ModuleLedger.PhaseAt` aus dem nächsten stehenden Deck. Kantenteile tragen ihre Seite in `Turns`
+  (`ModuleAddress.Canonical`). Treppen und Rampen (`ModuleEntry.Sloped`) werden am Fuß angezielt und stehen auf ihrer Ebene.
+  `ModuleJoints.Collect` leitet die Pfosten aus dem Bestand ab, `ModuleRegistry.SyncPosts` zeigt sie. Die Modelle baut
+  `Tools/Blender/konstruktion` samt Fugenprüfung; ihr Manifest-Ordner steht in `Editor/RobotModelImport`.
+- **Icons (#482–#486):** `Editor/IconBaker` schreibt Bilder (`Material_*`, `Tool_*`, `Vehicle_*`, `Build_*`, `Scanner`, `Dynamite`,
+  `Tool_Blueprint`) und Umrisse (`Glyph_<Icon>`) nach `Art/Icons` und füllt `IconLibrary` aus dem Ordner. `GameIcons` liefert Bilder mit
+  Rückfall, `GameIcons.Symbol` das einfarbige Symbol eines Werkzeugs oder Fahrzeugs, `IconKit.Get` zeichnet es aus dem Umriss
+  (`FromModel`) oder aus seiner flachen Form. `Editor/IconSheet` schreibt das Kontrollblatt.

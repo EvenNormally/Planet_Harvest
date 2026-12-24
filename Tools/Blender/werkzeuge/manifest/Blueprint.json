@@ -1,0 +1,67 @@
+{
+ "name": "Blueprint",
+ "description": "Bauplan: Blaupause mit Raster, Grundriss und Maßlinien auf einer Klemmplatte, linkes Ende aufgerollt, Zeichenstift quer darüber. Unbewegtes Requisit des Baumodus; Ursprung = Mitte der Platte, die Zeichnung schaut nach -Z und oben.",
+ "fbx": "Assets/_Game/Art/Models/Tools/Blueprint.fbx",
+ "blend": "../blend/Blueprint.blend",
+ "parts": [
+  "Gehaeuse",
+  "Blatt",
+  "Stift"
+ ],
+ "clips": [],
+ "fps": 24,
+ "size": [
+  0.338,
+  0.219,
+  0.248
+ ],
+ "triangles": 2972,
+ "triangles_lod": [
+  2972,
+  1960,
+  624
+ ],
+ "slots": [
+  "PH_finish"
+ ],
+ "pivots": {
+  "Gehaeuse": [
+   0,
+   0,
+   0
+  ],
+  "Blatt": [
+   0,
+   0,
+   0
+  ],
+  "Stift": [
+   0.105,
+   -0.03361,
+   -0.05989
+  ]
+ },
+ "sha256": "5bc2c128fef3ce22c8b0804262ee1ce1229689f90a85c5e2c63ae23456222b6e",
+ "game_model": "Blueprint",
+ "view_tags": [
+  "1_icon",
+  "2_seite",
+  "3_rueckseite"
+ ],
+ "view_yaw": [
+  -12.0,
+  90.0,
+  155.0
+ ],
+ "view_pitch": [
+  24.0,
+  2.0,
+  10.0
+ ],
+ "profile": {},
+ "hand": {},
+ "rig": [],
+ "module": "t13_bauplan",
+ "contract": "ok",
+ "audit": "ok"
+}

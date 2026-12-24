@@ -168,27 +168,37 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(8, speed, 1e-4f, "opening the maw slows it to the dig speed");
         }
 
+        /// <summary>One cut where the slew stands, as a job of the driver takes it.</summary>
+        private static void Cut(BucketWheelSweep sweep) => sweep.NextCut(new Vector3(0, 100, 0), Vector3.forward, 100, 16, 5, 1);
+
         [Test]
-        public void ManualSlewStaysInsideTheLimitAndThePendulumDoesNotMoveIt()
+        public void ManualSlewTurnsAllTheWayRoundAndThePendulumDoesNotMoveIt()
         {
             var sweep = new BucketWheelSweep();
             sweep.Configure(35, 14);
             sweep.Manual = true;
             Assert.AreEqual(20, sweep.Turn(20), 1e-5f);
-            Assert.AreEqual(15, sweep.Turn(30), 1e-5f, "stops at the limit");
-            Assert.AreEqual(35, sweep.Angle, 1e-5f);
-            sweep.Accumulate(5);
-            Assert.AreEqual(0, sweep.Step(), "the manual pattern does not swing on its own");
-            Assert.AreEqual(35, sweep.Angle, 1e-5f);
-            sweep.Turn(-80);
-            Assert.AreEqual(-35, sweep.Angle, 1e-5f);
-            sweep.Home(10);
-            Assert.AreEqual(-25, sweep.Angle, 1e-5f, "drive mode swings it back to the middle");
-            sweep.Home(100);
-            Assert.AreEqual(0, sweep.Angle, 1e-5f);
+            Assert.AreEqual(0, sweep.Centre, 1e-5f, "inside the pendulum arc the arc stays");
+            Assert.AreEqual(30, sweep.Turn(30), 1e-5f, "no stop at the end of the arc");
+            Assert.AreEqual(50, sweep.Angle, 1e-4f);
+            Assert.AreEqual(15, sweep.Centre, 1e-4f, "the hand drags the arc along");
+            sweep.Turn(140);
+            Assert.AreEqual(-170, sweep.Angle, 1e-3f, "past straight behind the angle runs on in (-180, 180]");
+            Cut(sweep);
+            Assert.AreEqual(0, sweep.Swing(5), "the manual pattern does not swing on its own");
+            Assert.AreEqual(-170, sweep.Angle, 1e-3f);
+            sweep.Home(30);
+            Assert.AreEqual(-140, sweep.Angle, 1e-3f, "drive mode swings it back to straight ahead, the shorter way round");
+            sweep.Turn(-70);
+            Assert.AreEqual(150, sweep.Angle, 1e-3f);
+            sweep.Home(30);
+            Assert.AreEqual(120, sweep.Angle, 1e-3f, "from the right half through the right");
+            sweep.Home(1000);
+            Assert.AreEqual(0, sweep.Angle, 1e-4f);
+            Assert.AreEqual(0, sweep.Centre, 1e-4f, "and the pendulum arc lies straight ahead again");
             sweep.Manual = false;
-            sweep.Accumulate(.5f);
-            Assert.AreEqual(7, sweep.Step(), 1e-4f, "the pendulum swings again");
+            Cut(sweep);
+            Assert.AreEqual(7, sweep.Swing(.5f), 1e-4f, "the pendulum swings again");
         }
 
         /// <summary>The rider may slew in the pendulum pattern too: the swing goes on from there, in the direction of the hand.</summary>
@@ -197,15 +207,194 @@ namespace PlanetHarvest.Tests
         {
             var sweep = new BucketWheelSweep();
             sweep.Configure(35, 14);
-            sweep.Accumulate(.5f);
-            Assert.AreEqual(7, sweep.Step(), 1e-4f, "swings right on its own");
-            sweep.Accumulate(.4f);
+            Assert.AreEqual(0, sweep.Swing(.5f), "nothing to connect to yet: the pendulum waits for the first cut");
+            Cut(sweep);
+            Assert.AreEqual(7, sweep.Swing(.5f), 1e-4f, "swings right on its own");
             Assert.AreEqual(-12, sweep.Turn(-12), 1e-5f, "the hand slews left");
             Assert.AreEqual(-5, sweep.Angle, 1e-5f);
-            Assert.AreEqual(0, sweep.Step(), "the time gathered before the hand came is dropped: no jump when it lets go");
-            sweep.Accumulate(.5f);
-            Assert.AreEqual(7, sweep.Step(), 1e-4f);
+            Assert.AreEqual(7, sweep.Swing(.5f), 1e-4f);
             Assert.AreEqual(-12, sweep.Angle, 1e-4f, "and goes on to the left");
+            Assert.AreEqual(0, sweep.Centre, 1e-5f);
+            // Past the end of the arc the hand takes the arc with it; the pendulum then swings about the new middle.
+            sweep.Turn(-60);
+            Assert.AreEqual(-72, sweep.Angle, 1e-4f);
+            Assert.AreEqual(-37, sweep.Centre, 1e-4f);
+            Cut(sweep);
+            Assert.AreEqual(0, sweep.Swing(.1f), "it stands at the left end of the arc");
+            Assert.IsTrue(sweep.AtEdge);
+            Cut(sweep);
+            Assert.AreEqual(1, sweep.Direction, "the cut took the end of the arc: back to the right");
+            Assert.Greater(sweep.Swing(.1f), 0);
+        }
+
+        /// <summary>
+        /// The pendulum moves every frame, not from job to job (it used to jump 7–9° twice a second): it runs up, keeps its
+        /// rate, brakes before the turning point and waits there for the cut. Without cuts it stops a step ahead of the last.
+        /// </summary>
+        [Test]
+        public void ThePendulumSwingsFrameByFrameAndWaitsForTheCut()
+        {
+            const float frame = 1f / 60;
+            var sweep = new BucketWheelSweep();
+            sweep.Configure(35, 14);
+            Cut(sweep);
+            float before = sweep.Angle, last = 0, largest = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                float step = sweep.Swing(frame);
+                Assert.GreaterOrEqual(step, last - 1e-5f, $"frame {i}: it runs up");
+                Assert.LessOrEqual(step, 14 * frame + 1e-5f, $"frame {i}: never faster than its rate");
+                last = step;
+            }
+            Assert.Greater(sweep.Angle, before);
+            // No cut for a long time (the job hangs): it waits one step ahead instead of leaving a gap.
+            for (int i = 0; i < 600; i++) sweep.Swing(frame);
+            Assert.AreEqual(BucketWheelSweep.MaxStepDegrees, sweep.Angle, 1e-3f);
+            Assert.IsFalse(sweep.AtEdge);
+            // Cuts twice a second: it reaches the end of the arc smoothly, stands, and turns once a cut took the end.
+            float time = 0, nextCut = 0;
+            int turns = 0, direction = sweep.Direction;
+            float shown = sweep.Angle;
+            for (int i = 0; i < 60 * 30; i++, time += frame)
+            {
+                if (time >= nextCut || sweep.AtEdge)
+                {
+                    if (sweep.AtEdge) Assert.AreEqual(35, Mathf.Abs(sweep.Angle), 1e-3f, "the end of the arc is cut exactly");
+                    Cut(sweep);
+                    nextCut = time + BucketWheelSweep.JobInterval;
+                }
+                sweep.Swing(frame);
+                largest = Mathf.Max(largest, Mathf.Abs(sweep.Angle - shown));
+                shown = sweep.Angle;
+                if (sweep.Direction != direction) { turns++; direction = sweep.Direction; }
+                Assert.LessOrEqual(Mathf.Abs(sweep.Angle), 35 + 1e-3f);
+            }
+            Assert.GreaterOrEqual(turns, 4, "it swings to and fro");
+            Assert.LessOrEqual(largest, 14 * frame + 1e-4f, "no frame moves it further than its rate allows");
+        }
+
+        /// <summary>An arc that lies across straight behind: the pendulum swings through ±180° without a jump.</summary>
+        [Test]
+        public void ThePendulumSwingsAcrossStraightBehind()
+        {
+            const float frame = 1f / 30;
+            var sweep = new BucketWheelSweep();
+            sweep.Configure(50, 18);
+            sweep.Turn(120);
+            sweep.Turn(110);
+            Assert.AreEqual(-130, sweep.Angle, 1e-3f);
+            Assert.AreEqual(180, Mathf.Abs(sweep.Centre), 1e-3f);
+            float time = 0, nextCut = 0, shown = sweep.Angle;
+            bool right = false, left = false;
+            for (int i = 0; i < 30 * 30; i++, time += frame)
+            {
+                if (time >= nextCut || sweep.AtEdge) { Cut(sweep); nextCut = time + BucketWheelSweep.JobInterval; }
+                sweep.Swing(frame);
+                Assert.LessOrEqual(Mathf.Abs(Mathf.DeltaAngle(shown, sweep.Angle)), 18 * frame + 1e-3f, $"frame {i}");
+                Assert.GreaterOrEqual(Mathf.Abs(sweep.Angle), 130 - 1e-3f, "it stays inside its arc");
+                shown = sweep.Angle;
+                right |= sweep.Angle > 0;
+                left |= sweep.Angle < 0;
+            }
+            Assert.IsTrue(right && left, "both sides of straight behind");
+        }
+
+        /// <summary>The shown slew follows the replicated one the shorter way round and takes a large jump at once.</summary>
+        [Test]
+        public void TheShownSlewFollowsTheShorterWayRound()
+        {
+            float speed = 0;
+            float shown = BucketWheelRig.Ease(170, -170, ref speed, 1f / 60);
+            float moved = Mathf.DeltaAngle(170, shown);
+            Assert.Greater(moved, 0, "through straight behind, not back through the front");
+            Assert.Less(moved, 20);
+            for (int i = 0; i < 120; i++) shown = BucketWheelRig.Ease(shown, -170, ref speed, 1f / 60);
+            Assert.AreEqual(0, Mathf.DeltaAngle(shown, -170), .05f, "it arrives");
+            speed = 3;
+            Assert.AreEqual(90, BucketWheelRig.Ease(0, 90, ref speed, 1f / 60), 1e-4f, "a jump (load, reset) is shown at once");
+            Assert.AreEqual(0, speed);
+            // Ten values a second, as a guest gets them: the shown angle never stands still and never jumps.
+            float target = 0, last = 0;
+            shown = 0;
+            speed = 0;
+            for (int i = 0; i < 240; i++)
+            {
+                if (i % 6 == 0) target += 1.8f;
+                shown = BucketWheelRig.Ease(shown, target, ref speed, 1f / 60);
+                if (i > 60)
+                {
+                    Assert.Greater(shown - last, .05f, $"frame {i}: keeps moving between two values");
+                    Assert.Less(shown - last, .6f, $"frame {i}: no step");
+                }
+                last = shown;
+            }
+        }
+
+        /// <summary>
+        /// The ground under a heavy vehicle is measured to the face of the cell (#471): the distance changes by exactly as
+        /// much as the origin moves. The voxel ray alone steps 0.2 m from its origin, so its hit jumped with the vehicle.
+        /// </summary>
+        [Test]
+        public void TheGroundDistanceFollowsTheOriginWithoutSteps()
+        {
+            var cell = new Vector3Int(3, 10, -2);
+            float last = HeavyControl.CellEntry(new Vector3(3.4f, 14, -1.5f), Vector3.down, cell, -1);
+            Assert.AreEqual(3, last, 1e-5f, "down onto the top face at y 11");
+            for (int i = 1; i <= 40; i++)
+            {
+                float distance = HeavyControl.CellEntry(new Vector3(3.4f, 14 - i * .013f, -1.5f), Vector3.down, cell, -1);
+                Assert.AreEqual(last - .013f, distance, 1e-4f, $"step {i}");
+                last = distance;
+            }
+            Assert.AreEqual(0, HeavyControl.CellEntry(new Vector3(3.5f, 10.5f, -1.5f), Vector3.down, cell, -1), "inside the cell");
+            Assert.AreEqual(-1, HeavyControl.CellEntry(new Vector3(5.5f, 14, -1.5f), Vector3.down, cell, -1), "beside the cell: the caller's value");
+            Vector3 slanted = new Vector3(1, -1, 0).normalized;
+            Assert.AreEqual(Mathf.Sqrt(2), HeavyControl.CellEntry(new Vector3(2.5f, 12, -1.5f), slanted, cell, -1), 1e-4f, "a slanted ray enters through the top");
+        }
+
+        /// <summary>Heavy vehicles pull away and stop over a moment (#471), at any frame rate in the same time.</summary>
+        [Test]
+        public void HeavyVehiclesPullAwayAndStopOverAMoment()
+        {
+            foreach (float frame in new[] { 1f / 144, 1f / 60, 1f / 20 })
+            {
+                float speed = 0, time = 0;
+                while (speed < 6 && time < 2) { speed = HeavyControl.Ramp(speed, 6, 6, HeavyControl.DriveRamp, frame); time += frame; }
+                Assert.AreEqual(HeavyControl.DriveRamp, time, frame + 1e-4f, $"frame {frame}: full speed after the ramp");
+                Assert.AreEqual(6, speed, 1e-5f, "never past the wanted speed");
+                Assert.Less(HeavyControl.Ramp(6, 0, 6, HeavyControl.DriveRamp, frame), 6, "and it brakes the same way");
+            }
+            Assert.AreEqual(.5f, HeavyControl.Ramp(0, .5f, 6, HeavyControl.DriveRamp, 1f / 30), 1e-5f, "the creep in work mode is there at once");
+            Assert.AreEqual(3, HeavyControl.Ramp(0, 3, 0, HeavyControl.DriveRamp, 1f / 30), "without a top speed there is no ramp");
+        }
+
+        /// <summary>
+        /// The hover spring (#472) holds the clearance: too low it lifts, too high it lets the machine down no faster than
+        /// its sink rate, at rest at the clearance it does nothing, and it settles without swinging.
+        /// </summary>
+        [Test]
+        public void TheHoverSpringSettlesAtItsClearanceWithoutSwinging()
+        {
+            const float ride = VehicleBay.HoverClearance, gravity = 9.81f, tick = .02f;
+            Assert.AreEqual(0, PlanetHarvest.Player.RadialPlayer.HoverPush(ride, ride, 0, gravity), 1e-5f);
+            Assert.Greater(PlanetHarvest.Player.RadialPlayer.HoverPush(0, ride, 0, gravity), 0, "on the ground: up");
+            Assert.Less(PlanetHarvest.Player.RadialPlayer.HoverPush(ride + .5f, ride, 0, gravity), 0, "too high: down");
+            Assert.GreaterOrEqual(PlanetHarvest.Player.RadialPlayer.HoverPush(ride + 1, ride, -10, gravity), 0, "falling fast: it catches the machine");
+            foreach (float start in new[] { 0f, ride + 1 })
+            {
+                float gap = start, rise = start > ride ? -6 : 0, turns = 0, lastSide = 0;
+                for (int i = 0; i < 150; i++)
+                {
+                    rise += PlanetHarvest.Player.RadialPlayer.HoverPush(gap, ride, rise, gravity) * tick;
+                    gap += rise * tick;
+                    float side = Mathf.Abs(gap - ride) < .005f ? 0 : Mathf.Sign(gap - ride);
+                    if (side != 0 && lastSide != 0 && side != lastSide) turns++;
+                    if (side != 0) lastSide = side;
+                    Assert.Greater(gap, -.6f, $"from {start}: it never goes far into the ground");
+                }
+                Assert.AreEqual(ride, gap, .01f, $"from {start}: settled after three seconds");
+                Assert.LessOrEqual(turns, 1, $"from {start}: no swinging about the clearance");
+            }
         }
 
         [Test]

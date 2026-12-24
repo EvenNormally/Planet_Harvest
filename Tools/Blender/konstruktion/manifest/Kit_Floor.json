@@ -1,0 +1,79 @@
+{
+ "name": "Kit_Floor",
+ "description": "Bodenplatte 4 x 4 m, 0,3 m stark, Oberseite bei y = 0: Randtraeger, Trapezblech auf drei Traegern, vier Riffelblechfelder.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_Floor.fbx",
+ "module": "k01_boden",
+ "parts": {
+  "Platte": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  4.0,
+  0.3,
+  4.0
+ ],
+ "lo": [
+  -2.0,
+  -0.3,
+  -2.0
+ ],
+ "hi": [
+  2.0,
+  0.0,
+  2.0
+ ],
+ "triangles": [
+  960,
+  200,
+  68
+ ],
+ "colliders": {
+  "COL_Box_Platte": {
+   "centre": [
+    0.0,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    4.0,
+    0.3,
+    4.0
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -2.0,
+   -0.3,
+   -2.0
+  ],
+  "hi": [
+   2.0,
+   0.0,
+   2.0
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "b2a8da103b8159d598871c66f89b488fdadeafddc50a1d8e26ed24927502a282",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3"
+ }
+}

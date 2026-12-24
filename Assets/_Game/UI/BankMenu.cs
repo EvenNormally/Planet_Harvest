@@ -415,7 +415,7 @@ namespace PlanetHarvest.UI
             if (card == null) return;
             bool open = MiningTools.ScannerUnlocked(freight);
             int level = tools.ScannerLevel, price = tools.ScannerUpgradePrice;
-            Head(card, IconKit.Get(Icon.Radius), Localization.Text("bank.scanner"), open);
+            Head(card, GameIcons.Scanner, Localization.Text("bank.scanner"), open);
             if (open) Stages(card, level, HandToolCatalog.ScannerMaxLevel);
             else Status(card, Localization.Format("bank.lockedAfter", HandToolCatalog.ScannerUnlockContracts), UiKit.Muted);
             card.Effect.text = BankToolCards.ScannerEffect(level);
@@ -439,7 +439,7 @@ namespace PlanetHarvest.UI
         {
             int bundle = stock.NextBundle(kind), price = stock.NextBundlePrice(kind);
             bool open = Consumables.Unlocked(kind, freight);
-            Head(card, IconKit.Get(Icon.Dynamite), Localization.Text("bank.dynamite"), open);
+            Head(card, GameIcons.Dynamite, Localization.Text("bank.dynamite"), open);
             if (open) Status(card, Localization.Format("bank.dynamiteStock", stock.Count(kind), Consumables.MaxStack), UiKit.Mint);
             else Status(card, Localization.Format("bank.lockedAfter", Consumables.RequiredContracts(kind)), UiKit.Muted);
             string throwKey = InputHints.Chip(ActionGuide.Fire);
@@ -473,9 +473,7 @@ namespace PlanetHarvest.UI
                 var kind = (VehicleKind)i;
                 var spec = VehicleBay.Spec(kind);
                 bool owned = mining.Vehicles.Owned(kind), unlocked = VehicleBay.Unlocked(kind, freight);
-                Head(card, IconKit.Get(kind == VehicleKind.HoverBike ? Icon.Bike
-                    : kind == VehicleKind.DriftCollector ? Icon.Collector : kind == VehicleKind.CrystalCrawler ? Icon.Crawler
-                    : spec.Heavy ? Icon.Machine : Icon.Hauler), spec.Name, owned || unlocked);
+                Head(card, GameIcons.VehiclePicture(kind), spec.Name, owned || unlocked);
                 if (owned && spec.Upgradable)
                 {
                     // Plan 3.4: the card sells the next stage of this one vehicle type (price, contract gate, effect).
@@ -556,7 +554,7 @@ namespace PlanetHarvest.UI
 
         private void FillRobot(Card robot)
         {
-            Head(robot, IconKit.Get(Icon.Machine), Localization.Text("bank.robot"), true);
+            Head(robot, GameIcons.Build("robot"), Localization.Text("bank.robot"), true);
             Status(robot, Localization.Format("bank.price", mining.Elevator.RobotSettings.Price), UiKit.Selection);
             robot.Effect.text = Localization.Text("bank.robotInfo");
             Offer(robot, Localization.Text("bank.placeThere"), false, PlaceKey(GuideKey.Robot));
@@ -566,7 +564,7 @@ namespace PlanetHarvest.UI
         private void FillGiant(Card giant)
         {
             bool open = mining.Fleet != null && mining.Fleet.Unlocked;
-            Head(giant, IconKit.Get(Icon.Machine), Localization.Text("bank.giantRobot"), open);
+            Head(giant, GameIcons.Build("giant"), Localization.Text("bank.giantRobot"), open);
             if (open) Status(giant, Localization.Format("bank.price", Machines.RobotCatalog.Giant.Price), UiKit.Selection);
             else Status(giant, Localization.Format("bank.lockedAfter", Machines.RobotCatalog.Giant.UnlockAfterContracts), UiKit.Muted);
             giant.Effect.text = Localization.Text("bank.giantRobotHint");

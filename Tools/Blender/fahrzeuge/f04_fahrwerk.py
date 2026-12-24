@@ -21,8 +21,8 @@ JACKS = {"VL": (-1, 1), "VR": (1, 1), "HL": (-1, -1), "HR": (1, -1)}
 JACK_X, JACK_Z = 1.55, {1: 7.25, -1: 6.95}
 JACK_DROP = 0.56
 FOOT_Y = 0.57                               # sole of the raised jacks: 1 cm above the ground when pressed down
-REEL = Vector((0, 1.62, -7.72))
-REEL_R = 0.66
+REEL = Vector((0, 1.17, -7.72))             # low enough for the lowered boom to pass over it when the superstructure looks backwards
+REEL_R = 0.58
 
 
 # ====================================================================== pedestal
@@ -127,7 +127,8 @@ def spine(r, u):
         w = span(s, 0.80, 0.94)
         side.plate(side.out((-6.90, 1.24), (-6.90, 1.96), (REEL.z, REEL.y, 0.30)), *w, "graphite", 0.03, lv=2)
         joint(b, (s * 0.94, REEL.y, REEL.z), (s, 0, 0), 0.22, 0.07, "safety", bolts=0, lv=1)
-    b.hose([(0.05, REEL.y - REEL_R + 0.05, REEL.z), (0.05, 0.40, REEL.z - 0.35), (0.12, 0.085, REEL.z - 0.95), (0.55, 0.078, REEL.z - 1.25)], 0.075, "hose", 0.35, 8, lv=1)
+    # the trailing cable curls to the side: it stays inside the circle of the lowered wheel
+    b.hose([(0.05, REEL.y - REEL_R + 0.05, REEL.z), (0.05, 0.34, REEL.z - 0.22), (0.18, 0.085, REEL.z - 0.50), (0.62, 0.078, REEL.z - 0.66)], 0.075, "hose", 0.35, 8, lv=1)
     # cable tray on the spine
     b.box((0, 2.02, -3.6), (0.50, 0.12, 4.2), "iron", bevel=0, lv=1)
     for x in (-0.14, 0.0, 0.14):

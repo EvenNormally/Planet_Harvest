@@ -140,7 +140,7 @@ namespace PlanetHarvest.UI
 
             bool docked = mining.Buildings.TryDocked(dock, out var kind);
             var cargo = docked ? mining.Vehicles.Cargo(kind) : null;
-            vehicleIcon.sprite = IconKit.Get(docked ? WorkshopScreen.IconOf(kind) : Icon.StateQuestion);
+            vehicleIcon.sprite = docked ? GameIcons.VehiclePicture(kind) : IconKit.Get(Icon.StateQuestion);
             vehicleIcon.color = docked ? Color.white : (Color)UiKit.Steel;
             vehicle.text = docked ? VehicleBay.Spec(kind).Name : Localization.Text("fleet.noVehicle");
             vehicle.color = docked ? UiKit.Paper : UiKit.Muted;

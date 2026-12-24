@@ -1,0 +1,79 @@
+{
+ "name": "Kit_Corner",
+ "description": "Eckteil 0,3 x 0,3 x 1,1 m auf einem Rasterknoten, traegt zwei Gelaender ueber Eck.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_Corner.fbx",
+ "module": "k08_eckteil",
+ "parts": {
+  "Pfosten": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  0.3,
+  1.095,
+  0.3
+ ],
+ "lo": [
+  -0.15,
+  -0.002,
+  -0.15
+ ],
+ "hi": [
+  0.15,
+  1.094,
+  0.15
+ ],
+ "triangles": [
+  392,
+  72,
+  30
+ ],
+ "colliders": {
+  "COL_Box_Pfosten": {
+   "centre": [
+    0.0,
+    0.55,
+    0.0
+   ],
+   "size": [
+    0.3,
+    1.1,
+    0.3
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -0.15,
+   -0.0015,
+   -0.15
+  ],
+  "hi": [
+   0.15,
+   1.094,
+   0.15
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "305f906ac7b36b49d6749b34e74de83da38b84c1f6c585d3b96486b2ae276b9e",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3"
+ }
+}

@@ -85,6 +85,18 @@ namespace PlanetHarvest.UI
         private readonly Image[][] upgradePips = new Image[UpgradeCatalog.AxisCount][];
         private Image[] toolPips;
         private Image detailIcon, detailFrame, detailColour;
+        // Hold of the vehicle in reach (#475): takes the place of the upgrade list while it can be reached.
+        private const int HoldChips = 5;
+        private RectTransform upgradeGroup, holdGroup;
+        private TextMeshProUGUI holdHeading, holdLoad, stowAllLabel, stowOneLabel, takeAllLabel;
+        private UiShape holdBar;
+        private Button stowAll, stowOne, takeAll;
+        private readonly Button[] holdChips = new Button[HoldChips];
+        private readonly Image[] holdChipIcons = new Image[HoldChips];
+        private readonly TextMeshProUGUI[] holdChipLabels = new TextMeshProUGUI[HoldChips];
+        private readonly MaterialId[] holdChipMaterials = new MaterialId[HoldChips];
+        /// <summary>The hold panel is shown (tests).</summary>
+        public bool HoldShown => holdGroup && holdGroup.gameObject.activeSelf;
         private UiShape packBar;
         private RawImage figure;
         private InventoryPreview preview;
@@ -134,7 +146,7 @@ namespace PlanetHarvest.UI
             title = UiKit.Label(card, UiKit.Font, 96, 12, TabLeft - 102, 38, 30, UiKit.Paper, TextRole.Title, true);
             subtitle = UiKit.Label(card, UiKit.Font, 98, 51, TabLeft - 104, 18, 11, UiKit.Muted, TextRole.Caption, true);
             subtitle.characterSpacing = 18;
-            Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Machine, UiKit.Paper) };
+            Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Blueprint, UiKit.Paper) };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
@@ -242,20 +254,22 @@ namespace PlanetHarvest.UI
                     TextRole.Body, true);
             }
             toolPips = ScreenKit.Pips(right, 352, 84, MiningTools.MaxStage, 14);
-            upgradesHeading = ScreenKit.Heading(right, IconKit.Get(Icon.Speed, UiKit.Cyan), 16, 230, 300);
+            upgradeGroup = Group(right, "Aktive Upgrades");
+            upgradesHeading = ScreenKit.Heading(upgradeGroup, IconKit.Get(Icon.Speed, UiKit.Cyan), 16, 230, 300);
             var upgrades = mining.Equipment.Upgrades;
             Icon[] axisIcons = { Icon.Radius, Icon.Speed, Icon.Backpack };
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
             {
                 float y = 262 + i * 32;
-                upgradeIcons[i] = UiKit.Box(right, 18, y, 26, 26, Color.white);
+                upgradeIcons[i] = UiKit.Box(upgradeGroup, 18, y, 26, 26, Color.white);
                 upgradeIcons[i].name = "Upgrade-Symbol";
                 upgradeIcons[i].sprite = IconKit.Get(axisIcons[i]);
-                upgradeNames[i] = UiKit.Label(right, UiKit.Font, 52, y, 230, 26, 14, UiKit.Paper, TextRole.Value, true);
+                upgradeNames[i] = UiKit.Label(upgradeGroup, UiKit.Font, 52, y, 230, 26, 14, UiKit.Paper, TextRole.Value, true);
                 int levels = Mathf.Max(1, upgrades.Catalog.MaxLevel((UpgradeAxis)i));
                 float pip = Mathf.Min(22, (150 - 4 * (levels - 1)) / (float)levels);
-                upgradePips[i] = ScreenKit.Pips(right, 292, y + 8, levels, pip);
+                upgradePips[i] = ScreenKit.Pips(upgradeGroup, 292, y + 8, levels, pip);
             }
+            BuildHold(right);
             detailFrame = UiKit.Box(right, 16, 362, RightWidth - 32, 100, UiKit.DeepTile);
             detailFrame.name = "Detailkarte";
             UiKit.Round(detailFrame, 16);
@@ -268,6 +282,110 @@ namespace PlanetHarvest.UI
             detailName = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 6, 300, 26, 17, UiKit.Paper, TextRole.Heading, true);
             detailText = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 34, 306, 62, 12, UiKit.Muted, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
+        }
+
+        /// <summary>Empty layer over a panel, so a block of it can be shown and hidden as one.</summary>
+        private static RectTransform Group(RectTransform parent, string name)
+        {
+            var group = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            group.SetParent(parent, false);
+            group.anchorMin = group.anchorMax = group.pivot = new Vector2(0, 1);
+            group.anchoredPosition = Vector2.zero;
+            group.sizeDelta = parent.sizeDelta;
+            return group;
+        }
+
+        /// <summary>
+        /// The hold of the vehicle in reach: fill by material, its largest contents as chips (a click takes that material
+        /// into the backpack) and the three moves "stow all", "stow the selected material" and "take all".
+        /// </summary>
+        private void BuildHold(RectTransform right)
+        {
+            holdGroup = Group(right, "Laderaum");
+            holdHeading = ScreenKit.Heading(holdGroup, IconKit.Get(Icon.Hauler, UiKit.Cyan), 16, 230, 290);
+            holdLoad = UiKit.Label(holdGroup, UiKit.Font, 300, 230, RightWidth - 316, 30, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
+            holdBar = UiGauges.Stack(holdGroup, "Laderaum-Füllung", 16, 264, RightWidth - 32, 12);
+            const float chipW = 82, chipGap = 5.5f;
+            for (int i = 0; i < HoldChips; i++)
+            {
+                int index = i;
+                var chip = UiKit.Box(holdGroup, 16 + i * (chipW + chipGap), 284, chipW, 34, UiKit.DeepTile);
+                chip.name = "Laderaum-Material";
+                UiKit.Round(chip, 10);
+                chip.raycastTarget = true;
+                holdChips[i] = chip.gameObject.AddComponent<Button>();
+                holdChips[i].targetGraphic = chip;
+                UiKit.Tint(holdChips[i]);
+                holdChips[i].onClick.AddListener(() => MoveHold(holdChipMaterials[index], false));
+                holdChipIcons[i] = UiKit.Box(chip.rectTransform, 3, 3, 28, 28, Color.white);
+                holdChipIcons[i].name = "Symbol";
+                holdChipIcons[i].preserveAspect = true;
+                holdChipLabels[i] = UiKit.Label(chip.rectTransform, UiKit.Font, 32, 0, chipW - 36, 34, 13, UiKit.Paper, TextRole.Value, true,
+                    TextAlignmentOptions.MidlineRight);
+            }
+            const float pillW = 140, pillGap = 6;
+            (stowAll, stowAllLabel) = ScreenKit.Pill(holdGroup, 16, 324, pillW, 30, 12, () => MoveHold(MaterialId.None, true));
+            (stowOne, stowOneLabel) = ScreenKit.Pill(holdGroup, 16 + pillW + pillGap, 324, pillW, 30, 12, () => MoveHold(selected, true));
+            (takeAll, takeAllLabel) = ScreenKit.Pill(holdGroup, 16 + 2 * (pillW + pillGap), 324, pillW, 30, 12, () => MoveHold(MaterialId.None, false));
+            holdGroup.gameObject.SetActive(false);
+        }
+
+        private void MoveHold(MaterialId material, bool stow)
+        {
+            mining.MoveHold(material, stow);
+            Refresh();
+        }
+
+        /// <summary>Shows the hold of the vehicle in reach in place of the upgrade list; without one the list is back.</summary>
+        private void RefreshHold(EarthFreight freight, HarvestInventory pack)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var kind = mining.HoldInReach;
+            var hold = kind != null ? mining.Vehicles.Cargo(kind.Value) : null;
+            bool shown = hold != null;
+            if (holdGroup.gameObject.activeSelf != shown) holdGroup.gameObject.SetActive(shown);
+            if (upgradeGroup.gameObject.activeSelf == shown) upgradeGroup.gameObject.SetActive(!shown);
+            if (!shown) return;
+            holdHeading.text = Localization.Format("hold.title", Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind.Value).Name));
+            holdLoad.text = Localization.Format("hold.load", hold.Amount / unit, hold.Capacity / unit);
+            holdLoad.color = hold.Free < unit ? UiKit.Selection : UiKit.Paper;
+            float whole = System.Math.Max(1, System.Math.Max(hold.Capacity, hold.Amount));
+            int used = 0;
+            foreach (var spec in freight.Program.Materials)
+            {
+                long amount = hold.AmountOf(spec.Id);
+                if (amount > 0 && used < UiShape.MaxParts) holdBar.SetPart(used++, amount / whole, IconKit.MaterialColor(spec.Id));
+            }
+            holdBar.TrimParts(used);
+            // The largest contents first; what does not fit on five chips still comes out with "take all".
+            for (int i = 0; i < HoldChips; i++) holdChipMaterials[i] = MaterialId.None;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                long amount = hold.AmountOf((MaterialId)m);
+                if (amount <= 0) continue;
+                var candidate = (MaterialId)m;
+                for (int i = 0; i < HoldChips; i++)
+                {
+                    if (holdChipMaterials[i] != MaterialId.None && hold.AmountOf(holdChipMaterials[i]) >= hold.AmountOf(candidate)) continue;
+                    (holdChipMaterials[i], candidate) = (candidate, holdChipMaterials[i]);
+                    if (candidate == MaterialId.None) break;
+                }
+            }
+            for (int i = 0; i < HoldChips; i++)
+            {
+                bool filled = holdChipMaterials[i] != MaterialId.None;
+                holdChips[i].gameObject.SetActive(filled);
+                if (!filled) continue;
+                holdChipIcons[i].sprite = GameIcons.Material(holdChipMaterials[i]);
+                holdChipLabels[i].text = Localization.Format("inv.badge", hold.AmountOf(holdChipMaterials[i]) / unit);
+                holdChips[i].interactable = pack.FreeFor(holdChipMaterials[i]) > 0;
+            }
+            stowAllLabel.text = Localization.Text("hold.stowAll");
+            stowOneLabel.text = Localization.Text("hold.stowOne");
+            takeAllLabel.text = Localization.Text("hold.takeAll");
+            stowAll.interactable = pack.Amount > 0 && hold.Free > 0;
+            stowOne.interactable = selected != MaterialId.None && pack.AmountOf(selected) > 0 && hold.FreeFor(selected) > 0;
+            takeAll.interactable = hold.Amount > 0 && pack.Free > 0;
         }
 
         private Tile MakeTile(int index)
@@ -496,6 +614,7 @@ namespace PlanetHarvest.UI
                     : upgrades.Catalog.Name(axis).ToUpperInvariant();
                 ScreenKit.SetPips(upgradePips[i], upgrades.Level(axis));
             }
+            RefreshHold(freight, pack);
             detailFrame.gameObject.SetActive(true);
             if (selected == MaterialId.None)
             {
@@ -725,7 +844,7 @@ namespace PlanetHarvest.UI
                         entryId = "robot";
                         break;
                     default:
-                        view.Icon.sprite = GameIcons.Library && GameIcons.Library.Pump ? GameIcons.Library.Pump : IconKit.Get(Icon.Machine);
+                        view.Icon.sprite = GameIcons.Build("pump");
                         view.Name.text = Localization.Text("inv.bpPump");
                         view.Line1.text = Localization.Text("inv.bpPumpText");
                     {

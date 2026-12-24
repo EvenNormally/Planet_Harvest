@@ -17,32 +17,43 @@ using Object = UnityEngine.Object;
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Renders the UI icons from the game's own Blender models (Art/Models: resource samples, hand tools, scanner,
-    /// buildings) in one isolated preview scene with the same camera angle, key/fill light, the field finish shader,
-    /// a dark cartoon outline and a soft drop shadow. Writes Art/Icons/*.png (sprites) and fills the IconLibrary
-    /// asset, which the ModelLibrary references. Menu: Planet Harvest/Icons backen.
-    /// <para>Build plan pictures (Build_&lt;id&gt;.png, 256²): one three-quarter view per entry of the building catalogue
-    /// (display-only entries included), the beam licence card and every construction part, built through the same
-    /// model builders as the build preview and the placed object (<c>BuildingModels.Build</c>,
-    /// <see cref="ModuleModels.Build"/>, the device models of the ghost). Stored in the IconLibrary as id → sprite.
-    /// Menu: Planet Harvest/Bauplan-Bilder backen (only these). No camera exists at runtime.</para>
+    /// Renders the pictures of the interface from the game's own models, in one isolated preview scene: the same camera
+    /// angle and light for all, the finish of the game (<see cref="ModelLibrary.Spawn(GameObject, Transform, Material, bool)"/>
+    /// with the worn metal of <see cref="IndustrialPalette"/> and the factory look, #482), a dark outline and no drop
+    /// shadow (#328). Every picture is fitted to what was actually drawn: the whole model lies in the frame and fills
+    /// <see cref="Fill"/> of its longer side. Writes Art/Icons/*.png (sprites) and fills the IconLibrary asset, which the
+    /// ModelLibrary references. Menu: Planet Harvest/Icons backen.
+    /// <para>Pictures: materials (Material_*), all hand tools in the pose the player holds them (Tool_*), the scanner, the
+    /// dynamite stick as it is thrown, the build plan (Tool_Blueprint, a sheet with a pen), vehicles (Vehicle_*) and one
+    /// three-quarter view per build plan entry (Build_&lt;id&gt;: building catalogue, beam licence, construction kit),
+    /// built through the same model builders as the build preview and the placed object.</para>
+    /// <para>Silhouettes (Glyph_&lt;Icon&gt;.png, 96 px, readable): one per thing symbol of <see cref="Icon"/>, taken from
+    /// the same render (red: shade of the model, green: body with outline, alpha: body). <see cref="IconKit"/> draws its
+    /// one-colour symbols from them.</para>
+    /// No camera exists at runtime.
     /// </summary>
     public static class IconBaker
     {
         private const string Folder = "Assets/_Game/Art/Icons";
         private const string LibraryPath = "Assets/_Game/ScriptableObjects/IconLibrary.asset";
         private const string ModelLibraryPath = "Assets/_Game/ScriptableObjects/ModelLibrary.asset";
+        /// <summary>The build plan prop (Tools/Blender/werkzeuge/t13_bauplan.py): only pictured, never spawned in the game.</summary>
+        private const string BlueprintModel = "Assets/_Game/Art/Models/Tools/Blueprint.fbx";
         /// <summary>File prefix of the build plan pictures.</summary>
         public const string BuildPrefix = "Build_";
+        /// <summary>File prefix of the silhouettes behind the thing symbols.</summary>
+        public const string GlyphPrefix = "Glyph_";
+        /// <summary>File prefix of the vehicle pictures (workshop cards).</summary>
+        public const string VehiclePrefix = "Vehicle_";
+        public const string BlueprintName = "Tool_Blueprint", DynamiteName = "Dynamite", ScannerName = "Scanner";
         /// <summary>Card of the beam licence in the build panel (no catalogue entry; pictured with the tractor mast).</summary>
         public const string LicenceId = "beam";
         private const int Size = 256;
+        /// <summary>Share of the frame the drawn model fills along its longer side (outline included).</summary>
+        public const float Fill = .86f;
         /// <summary>Grid buildings and robots face +z: turned so the front with its door, lamp and console faces the camera.</summary>
-        private const float BuildingYaw = 145, ModuleYaw = 35, DeviceYaw = -30, RobotYaw = 145;
-        private static readonly Color32 Outline = new Color32(20, 18, 48, 255);
-
-        private static readonly GameModel[] ToolModels =
-            { GameModel.HandDrill, GameModel.LaserPick, GameModel.DrillGlove, GameModel.SuctionTrunk, GameModel.PlasmaDrill, GameModel.TwinRotorDrill };
+        private const float BuildingYaw = 145, ModuleYaw = 35, DeviceYaw = -30, RobotYaw = 145, VehicleYaw = 145, ToolYaw = 120;
+        private static readonly Color32 Outline = UiKit.InkLine;
 
         /// <summary>One picture: builds its model under the given root (returns false when there is nothing to show).</summary>
         private readonly struct Job
@@ -50,12 +61,24 @@ namespace PlanetHarvest.Editor
             public readonly string Name;
             public readonly Func<Transform, bool> Build;
             public readonly float Yaw;
+            /// <summary>Thing symbol whose silhouette this render also gives, or null.</summary>
+            public readonly Icon? Glyph;
+            /// <summary>False: only the silhouette is written (a thing without a picture of its own).</summary>
+            public readonly bool Picture;
+            /// <summary>True: only the lower part is pictured, as wide as it is high (the cannon with its barrel).</summary>
+            public readonly bool Foot;
+            /// <summary>Degrees the model is tipped towards the camera (a flat thing that lies on a table: the build plan).</summary>
+            public readonly float Tip;
 
-            public Job(string name, Func<Transform, bool> build, float yaw)
+            public Job(string name, Func<Transform, bool> build, float yaw, Icon? glyph = null, bool picture = true, bool foot = false, float tip = 0)
             {
+                Tip = tip;
                 Name = name;
                 Build = build;
                 Yaw = yaw;
+                Glyph = glyph;
+                Picture = picture;
+                Foot = foot;
             }
         }
 
@@ -64,29 +87,10 @@ namespace PlanetHarvest.Editor
         {
             var models = LoadModels();
             var jobs = new List<Job>();
-            for (int i = 1; i < HarvestInventory.MaterialSlots; i++)
-            {
-                var material = (MaterialId)i;
-                var prefab = models.Resource(material);
-                if (prefab) jobs.Add(PrefabJob("Material_" + material, prefab, models, -30));
-            }
-            for (int i = 0; i < ToolModels.Length; i++) jobs.Add(PrefabJob("Tool_" + (MiningTool)i, models.Prefab(ToolModels[i]), models, 120));
-            jobs.Add(PrefabJob("Scanner", models.Prefab(GameModel.ResidueScanner), models, 200));
-            jobs.Add(PrefabJob("Hopper", models.Prefab(GameModel.BeamHopper), models, -30));
-            jobs.Add(PrefabJob("Mast", models.Prefab(GameModel.TractorMast), models, -30));
-            jobs.Add(PrefabJob("Robot", models.Prefab(GameModel.DrillRobot), models, RobotYaw));
-            jobs.Add(PrefabJob("Pump", models.Prefab(GameModel.Pump), models, -30));
-            var buildIds = new List<string>();
-            AddBuildJobs(models, jobs, buildIds);
-
-            var written = Render(jobs);
-            AssetDatabase.Refresh();
-            foreach (var path in written.Values) ImportAsSprite(path);
-            var library = LoadOrCreateLibrary();
-            AssignBasics(library, written);
-            AssignBuild(library, written, buildIds);
-            Store(models, library);
-            Debug.Log($"IconBaker: {written.Count} Icons nach {Folder} gebacken.");
+            AddBasicJobs(models, jobs);
+            AddBuildJobs(models, jobs);
+            AddVehicleJobs(models, jobs);
+            Finish(models, Render(jobs), "Icons");
         }
 
         /// <summary>Bakes only the build plan pictures (Build_&lt;id&gt;.png) and stores them in the IconLibrary.</summary>
@@ -95,15 +99,8 @@ namespace PlanetHarvest.Editor
         {
             var models = LoadModels();
             var jobs = new List<Job>();
-            var buildIds = new List<string>();
-            AddBuildJobs(models, jobs, buildIds);
-            var written = Render(jobs);
-            AssetDatabase.Refresh();
-            foreach (var path in written.Values) ImportAsSprite(path);
-            var library = LoadOrCreateLibrary();
-            AssignBuild(library, written, buildIds);
-            Store(models, library);
-            Debug.Log($"IconBaker: {written.Count} Bauplan-Bilder nach {Folder} gebacken.");
+            AddBuildJobs(models, jobs);
+            Finish(models, Render(jobs), "Bauplan-Bilder");
         }
 
         /// <summary>Bakes only the build plan pictures that do not exist yet (a new card), the others stay as they are.</summary>
@@ -112,21 +109,10 @@ namespace PlanetHarvest.Editor
         {
             var models = LoadModels();
             var jobs = new List<Job>();
-            var buildIds = new List<string>();
-            AddBuildJobs(models, jobs, buildIds);
+            AddBuildJobs(models, jobs);
             jobs.RemoveAll(job => File.Exists($"{Folder}/{job.Name}.png"));
-            var written = Render(jobs);
-            AssetDatabase.Refresh();
-            foreach (var path in written.Values) ImportAsSprite(path);
-            var library = LoadOrCreateLibrary();
-            AssignBuild(library, written, buildIds);
-            Store(models, library);
-            Debug.Log($"IconBaker: {written.Count} fehlende Bauplan-Bilder nach {Folder} gebacken.");
+            Finish(models, Render(jobs), "fehlende Bauplan-Bilder");
         }
-
-        /// <summary>File prefix of the vehicle pictures (workshop cards).</summary>
-        public const string VehiclePrefix = "Vehicle_";
-        private const float VehicleYaw = 145;
 
         /// <summary>Bakes one picture per vehicle from its model (Vehicle_&lt;Kind&gt;.png) and stores them in the IconLibrary.</summary>
         [MenuItem("Planet Harvest/Fahrzeug-Bilder backen")]
@@ -134,24 +120,20 @@ namespace PlanetHarvest.Editor
         {
             var models = LoadModels();
             var jobs = new List<Job>();
-            int count = Vehicles.VehicleBay.Count;
-            for (int i = 0; i < count; i++)
-                jobs.Add(PrefabJob(VehiclePrefix + (Vehicles.VehicleKind)i, models.Prefab(Vehicles.VehicleBay.Spec((Vehicles.VehicleKind)i).Model), models, VehicleYaw));
-            var written = Render(jobs);
+            AddVehicleJobs(models, jobs);
+            Finish(models, Render(jobs), "Fahrzeug-Bilder");
+        }
+
+        /// <summary>Imports what was written and fills the library from every picture that lies in the folder.</summary>
+        private static void Finish(ModelLibrary models, List<string> written, string what)
+        {
             AssetDatabase.Refresh();
-            foreach (var path in written.Values) ImportAsSprite(path);
-            var sprites = new Sprite[count];
-            for (int i = 0; i < count; i++)
-            {
-                string name = VehiclePrefix + (Vehicles.VehicleKind)i;
-                sprites[i] = Load(written, name);
-                if (!sprites[i]) sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>($"{Folder}/{name}.png");
-                if (!sprites[i]) Debug.LogWarning($"IconBaker: kein Fahrzeugbild für {(Vehicles.VehicleKind)i}.");
-            }
+            foreach (var path in written) Import(path);
             var library = LoadOrCreateLibrary();
-            library.AssignVehicles(sprites);
+            Assign(library);
             Store(models, library);
-            Debug.Log($"IconBaker: {written.Count} Fahrzeug-Bilder nach {Folder} gebacken.");
+            IconKit.Clear();
+            Debug.Log($"IconBaker: {written.Count} {what} nach {Folder} gebacken.");
         }
 
         /// <summary>Every id the build panel shows a picture for, in panel order (catalogue, licence, construction kit).</summary>
@@ -174,34 +156,67 @@ namespace PlanetHarvest.Editor
 
         // ------------------------------------------------------------------ jobs
 
-        /// <summary>A plain model prefab on the shared finish (glow slots kept), tools in the pose the player holds them.</summary>
-        private static Job PrefabJob(string name, GameObject prefab, ModelLibrary models, float yaw) =>
+        /// <summary>
+        /// A model prefab with the finish it has in the game; tools in the pose the player sees while holding them (hidden
+        /// effect parts stay hidden).
+        /// </summary>
+        private static Job PrefabJob(string name, GameObject prefab, ModelLibrary models, float yaw, Icon? glyph = null, bool picture = true, float tip = 0) =>
             new Job(name, root =>
             {
-                if (!prefab) return false;
-                var instance = Object.Instantiate(prefab, root, false);
-                instance.hideFlags = HideFlags.HideAndDontSave;
-                instance.transform.localPosition = Vector3.zero;
-                instance.transform.localRotation = Quaternion.identity;
-                ApplyFinish(instance, finishMaterial);
-                // v3 tools show the pose the player sees while holding them (hidden effect parts stay hidden)
+                var instance = ModelLibrary.Spawn(prefab, root, finishMaterial);
+                if (!instance) return false;
+                instance.localPosition = Vector3.zero;
+                instance.localRotation = Quaternion.identity;
                 foreach (GameModel model in Enum.GetValues(typeof(GameModel)))
                     if (models.Prefab(model) == prefab && ToolRigs.For(model) is { } rig)
-                        ToolRigBinding.ApplyIdle(rig, instance.transform);
+                        ToolRigBinding.ApplyIdle(rig, instance);
                 return true;
-            }, yaw);
+            }, yaw, glyph, picture, false, tip);
+
+        /// <summary>Materials, every hand tool, the scanner, the dynamite stick, the build plan and the transport drone.</summary>
+        private static void AddBasicJobs(ModelLibrary models, List<Job> jobs)
+        {
+            for (int i = 1; i < HarvestInventory.MaterialSlots; i++)
+            {
+                var material = (MaterialId)i;
+                var prefab = models.Resource(material);
+                if (prefab) jobs.Add(PrefabJob("Material_" + material, prefab, models, -30));
+            }
+            for (int i = 0; i < MiningTools.Count; i++)
+            {
+                var tool = (MiningTool)i;
+                jobs.Add(PrefabJob("Tool_" + tool, models.Prefab(FieldEquipment.HandModel(tool).model), models, ToolYaw, GameIcons.Symbol(tool)));
+            }
+            jobs.Add(PrefabJob(ScannerName, models.Prefab(GameModel.ResidueScanner), models, 200));
+            jobs.Add(new Job(DynamiteName, root =>
+            {
+                var stick = FieldEquipment.DynamiteStick(root, finishMaterial);
+                stick.SetActive(true);
+                return true;
+            }, 0, Icon.Dynamite));
+            jobs.Add(PrefabJob(BlueprintName, AssetDatabase.LoadAssetAtPath<GameObject>(BlueprintModel), models, 192, Icon.Blueprint, true, 42));
+            jobs.Add(PrefabJob("Drone", models.Prefab(GameModel.TowDrone), models, RobotYaw, Icon.Drone, false));
+        }
+
+        private static void AddVehicleJobs(ModelLibrary models, List<Job> jobs)
+        {
+            for (int i = 0; i < Vehicles.VehicleBay.Count; i++)
+            {
+                var kind = (Vehicles.VehicleKind)i;
+                jobs.Add(PrefabJob(VehiclePrefix + kind, models.Prefab(Vehicles.VehicleBay.Spec(kind).Model), models, VehicleYaw, GameIcons.Symbol(kind)));
+            }
+        }
 
         /// <summary>
         /// One job per build plan entry through the builders of preview and placed object: grid buildings with
         /// <c>BuildingModels.Build</c> (level 1, no colliders),
         /// devices with the model the build ghost shows (<c>BuildPlanner</c>), construction parts with
-        /// <see cref="ModuleModels.Build"/>.
+        /// <see cref="ModuleModels.Build"/>. The precision robot and the teleporter also give the silhouettes of their symbols.
         /// </summary>
-        private static void AddBuildJobs(ModelLibrary models, List<Job> jobs, List<string> ids)
+        private static void AddBuildJobs(ModelLibrary models, List<Job> jobs)
         {
             foreach (var entry in BuildingCatalog.Entries)
             {
-                ids.Add(entry.Id);
                 var kind = entry.Kind;
                 if (kind != BuildingKind.None)
                 {
@@ -209,7 +224,7 @@ namespace PlanetHarvest.Editor
                     {
                         var built = BuildingModels.Build(kind, 0, root, finishMaterial, models, string.Empty, false, out _);
                         return built && built.GetComponentInChildren<Renderer>();
-                    }, BuildingYaw));
+                    }, BuildingYaw, entry.Id == "teleporter" ? Icon.Teleport : (Icon?)null));
                     continue;
                 }
                 if (entry.Id == "route")
@@ -225,13 +240,12 @@ namespace PlanetHarvest.Editor
                 }
                 var device = model.Value;
                 jobs.Add(new Job(BuildPrefix + entry.Id, root => models.Spawn(device, root, finishMaterial) != null,
-                    entry.Id == "robot" || entry.Id == "sweeper" || entry.Id == "giant" ? RobotYaw : DeviceYaw));
+                    entry.Id == "robot" || entry.Id == "sweeper" || entry.Id == "giant" ? RobotYaw : DeviceYaw,
+                    entry.Id == "robot" ? Icon.Robot : (Icon?)null, true, device == GameModel.SpaceElevator));
             }
-            ids.Add(LicenceId);
             jobs.Add(new Job(BuildPrefix + LicenceId, root => models.Spawn(GameModel.TractorMast, root, finishMaterial) != null, 30));
             foreach (var module in ConstructionCatalog.Entries)
             {
-                ids.Add(module.Id);
                 var kind = module.Kind;
                 jobs.Add(new Job(BuildPrefix + module.Id, root =>
                 {
@@ -295,10 +309,15 @@ namespace PlanetHarvest.Editor
 
         private static Material finishMaterial;
 
-        private static Dictionary<string, string> Render(List<Job> jobs)
+        /// <summary>Renders the jobs and returns the asset paths that were written (pictures and silhouettes).</summary>
+        private static List<string> Render(List<Job> jobs)
         {
             var scene = EditorSceneManager.NewPreviewScene();
             finishMaterial = new Material(Resources.Load<Shader>("FieldFinish")) { hideFlags = HideFlags.HideAndDontSave };
+            // The pictures show the look the game ships with, not the one this machine happens to have chosen.
+            var chosen = ShaderLook.Current.Clone();
+            ShaderLook.Load(ShaderLook.Factory);
+            ShaderLook.Push();
             // The target must use the sample count of the active pipeline asset: URP refuses to resolve into a target with
             // more samples than it renders with (4 on the Mac quality level), and the picture stays empty.
             var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
@@ -318,7 +337,7 @@ namespace PlanetHarvest.Editor
             key.intensity = 1.25f;
             key.shadows = LightShadows.None;
             key.transform.rotation = Quaternion.Euler(42, -35, 0);
-            var written = new Dictionary<string, string>();
+            var written = new List<string>();
             try
             {
                 foreach (var job in jobs)
@@ -336,15 +355,32 @@ namespace PlanetHarvest.Editor
                             built = false;
                         }
                         if (!built) { Debug.LogWarning($"IconBaker: Modell für {job.Name} fehlt."); continue; }
-                        root.transform.rotation = Quaternion.Euler(0, job.Yaw, 0);
+                        root.transform.rotation = Quaternion.Euler(job.Tip, 0, 0) * Quaternion.Euler(0, job.Yaw, 0);
                         NearestDetailOnly(root);
-                        if (!Frame(camera, root)) { Debug.LogWarning($"IconBaker: {job.Name} hat nichts Sichtbares."); continue; }
+                        bool whole = !job.Foot;
+                        if (!Frame(camera, root, whole)) { Debug.LogWarning($"IconBaker: {job.Name} hat nichts Sichtbares."); continue; }
                         camera.Render();
-                        string path = $"{Folder}/{job.Name}.png";
-                        var texture = Finish(target);
-                        File.WriteAllBytes(path, texture.EncodeToPNG());
-                        Object.DestroyImmediate(texture);
-                        written[job.Name] = path;
+                        var pixels = Read(target);
+                        // Fit to what was drawn: twice, the second pass corrects what the perspective changed in the first.
+                        for (int pass = 0; whole && pass < 2; pass++)
+                        {
+                            if (!Refit(camera, pixels, target.width)) break;
+                            camera.Render();
+                            pixels = Read(target);
+                        }
+                        if (!Drawn(pixels)) { Debug.LogWarning($"IconBaker: {job.Name} blieb leer."); continue; }
+                        if (job.Picture)
+                        {
+                            string path = $"{Folder}/{job.Name}.png";
+                            Write(path, Picture(pixels, target.width), Size);
+                            written.Add(path);
+                        }
+                        if (job.Glyph is Icon glyph)
+                        {
+                            string path = $"{Folder}/{GlyphPrefix}{glyph}.png";
+                            Write(path, Silhouette(pixels, target.width), IconKit.Size);
+                            written.Add(path);
+                        }
                     }
                     finally { Object.DestroyImmediate(root); }
                 }
@@ -359,6 +395,8 @@ namespace PlanetHarvest.Editor
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(finishMaterial);
                 finishMaterial = null;
+                ShaderLook.Load(chosen);
+                ShaderLook.Push();
             }
             return written;
         }
@@ -379,45 +417,75 @@ namespace PlanetHarvest.Editor
             }
         }
 
-        /// <summary>Plain renderers on the shared finish; glow slots keep the shared glow material.</summary>
-        private static void ApplyFinish(GameObject instance, Material finish)
+        /// <summary>
+        /// Three-quarter view from above on the renderer bounds, as a first guess (<see cref="Refit"/> then fits the frame
+        /// to what was drawn). Without <paramref name="whole"/> the model is framed on its lower part, as wide as it is
+        /// high (the cannon with its barrel). False without visible renderers.
+        /// </summary>
+        private static bool Frame(Camera camera, GameObject instance, bool whole)
         {
+            bool any = false;
+            var bounds = new Bounds();
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
             {
-                var source = renderer.sharedMaterials;
-                var slots = new Material[Mathf.Max(1, source.Length)];
-                for (int i = 0; i < slots.Length; i++) slots[i] = i < source.Length && ModelLibrary.IsGlow(source[i]) ? ModelLibrary.Glow : finish;
-                renderer.sharedMaterials = slots;
+                if (!renderer.enabled) continue;
+                if (any) bounds.Encapsulate(renderer.bounds);
+                else bounds = renderer.bounds;
+                any = true;
             }
-        }
-
-        /// <summary>
-        /// Three-quarter view from above that fits the renderer bounds with a margin. Very tall models (the space
-        /// elevator with its tether) are framed on their lower part, as wide as they are high. False without renderers.
-        /// </summary>
-        private static bool Frame(Camera camera, GameObject instance)
-        {
-            var renderers = instance.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return false;
-            var bounds = renderers[0].bounds;
-            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+            if (!any) return false;
             float wide = Mathf.Max(bounds.size.x, bounds.size.z);
-            if (wide > .01f && bounds.size.y > wide * 1.6f)
+            if (!whole && wide > .01f && bounds.size.y > wide * 1.2f)
             {
                 var low = bounds.min;
                 bounds = new Bounds(new Vector3(bounds.center.x, low.y + wide * .6f, bounds.center.z), new Vector3(bounds.size.x, wide * 1.2f, bounds.size.z));
             }
             float radius = Mathf.Max(.05f, bounds.extents.magnitude);
-            float distance = radius / Mathf.Sin(camera.fieldOfView * .5f * Mathf.Deg2Rad) * .8f;
+            float distance = radius / Mathf.Sin(camera.fieldOfView * .5f * Mathf.Deg2Rad) * (whole ? 1 : .8f);
             camera.transform.position = bounds.center + Quaternion.Euler(24, 0, 0) * Vector3.back * distance;
             camera.transform.LookAt(bounds.center);
             camera.nearClipPlane = Mathf.Max(.01f, distance - radius * 2);
             camera.farClipPlane = distance + radius * 2;
+            frameCentre = bounds.center;
+            frameRadius = radius;
             return true;
         }
 
-        /// <summary>Downsamples 2×, adds the dark outline (alpha dilation) and a soft shadow below.</summary>
-        private static Texture2D Finish(RenderTexture source)
+        private static Vector3 frameCentre;
+        private static float frameRadius;
+
+        /// <summary>
+        /// Moves the camera so that what the last render drew lies in the middle and fills <see cref="Fill"/> of the frame
+        /// along its longer side (less the outline that is added afterwards). False when nothing was drawn.
+        /// </summary>
+        private static bool Refit(Camera camera, Color32[] pixels, int width)
+        {
+            int minX = width, minY = width, maxX = -1, maxY = -1;
+            for (int y = 0; y < width; y++)
+            for (int x = 0; x < width; x++)
+            {
+                if (pixels[y * width + x].a < 24) continue;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+            if (maxX < 0) return false;
+            var view = camera.transform;
+            float distance = Vector3.Dot(frameCentre - view.position, view.forward);
+            float perPixel = 2 * distance * Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad) / width;
+            Vector3 shift = view.right * (((minX + maxX + 1) * .5f - width * .5f) * perPixel) + view.up * (((minY + maxY + 1) * .5f - width * .5f) * perPixel);
+            float drawn = Mathf.Max(maxX - minX + 1, maxY - minY + 1) / (float)width;
+            float wanted = Fill - 2f * Rim / Size;
+            float closer = distance * drawn / wanted;
+            frameCentre += shift;
+            view.position = frameCentre - view.forward * closer;
+            camera.nearClipPlane = Mathf.Max(.01f, closer - frameRadius * 2);
+            camera.farClipPlane = closer + frameRadius * 2;
+            return true;
+        }
+
+        private static Color32[] Read(RenderTexture source)
         {
             var previous = RenderTexture.active;
             RenderTexture.active = source;
@@ -425,66 +493,141 @@ namespace PlanetHarvest.Editor
             big.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
             big.Apply();
             RenderTexture.active = previous;
-            var hi = big.GetPixels32();
+            var pixels = big.GetPixels32();
             Object.DestroyImmediate(big);
-            int n = Size, w = source.width;
+            return pixels;
+        }
+
+        private static bool Drawn(Color32[] pixels)
+        {
+            int solid = 0;
+            for (int i = 0; i < pixels.Length; i++)
+                if (pixels[i].a > 128) solid++;
+            return solid > pixels.Length / 400;
+        }
+
+        /// <summary>Width of the dark outline in pixels of the finished picture.</summary>
+        private const int Rim = 4;
+
+        /// <summary>Averages the render down to <paramref name="n"/> pixels a side (colour weighted by coverage).</summary>
+        private static Color[] Shrink(Color32[] hi, int width, int n)
+        {
             var colour = new Color[n * n];
+            float step = width / (float)n;
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
+                int x0 = Mathf.FloorToInt(x * step), x1 = Mathf.Max(x0 + 1, Mathf.FloorToInt((x + 1) * step));
+                int y0 = Mathf.FloorToInt(y * step), y1 = Mathf.Max(y0 + 1, Mathf.FloorToInt((y + 1) * step));
                 Color sum = Color.clear;
-                for (int dy = 0; dy < 2; dy++)
-                for (int dx = 0; dx < 2; dx++)
+                int count = 0;
+                for (int sy = y0; sy < y1 && sy < width; sy++)
+                for (int sx = x0; sx < x1 && sx < width; sx++)
                 {
-                    Color c = hi[(y * 2 + dy) * w + x * 2 + dx];
+                    Color c = hi[sy * width + sx];
                     sum += new Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
+                    count++;
                 }
-                sum /= 4;
+                if (count > 0) sum /= count;
                 colour[y * n + x] = sum.a > 0 ? new Color(sum.r / sum.a, sum.g / sum.a, sum.b / sum.a, sum.a) : Color.clear;
             }
+            return colour;
+        }
+
+        /// <summary>Largest coverage within <paramref name="rim"/> pixels: the body grown by its outline.</summary>
+        private static float Near(Color[] colour, int n, int x, int y, int rim)
+        {
+            float near = 0;
+            for (int dy = -rim; dy <= rim && near < 1; dy++)
+            for (int dx = -rim; dx <= rim; dx++)
+            {
+                if (dx * dx + dy * dy > rim * rim) continue;
+                int sx = x + dx, sy = y + dy;
+                if (sx < 0 || sy < 0 || sx >= n || sy >= n) continue;
+                near = Mathf.Max(near, colour[sy * n + sx].a);
+            }
+            return near;
+        }
+
+        /// <summary>The picture: the render at half size with the dark outline around it. No drop shadow (#328).</summary>
+        private static Color32[] Picture(Color32[] hi, int width)
+        {
+            int n = Size;
+            var colour = Shrink(hi, width, n);
             // The camera clears to transparent black; anything drawn has alpha 1 from the opaque shader.
             var result = new Color32[n * n];
-            const int rim = 4;
+            Color outline = Outline;
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 Color c = colour[y * n + x];
-                float near = 0;
-                for (int dy = -rim; dy <= rim && near < 1; dy++)
-                for (int dx = -rim; dx <= rim; dx++)
-                {
-                    if (dx * dx + dy * dy > rim * rim) continue;
-                    int sx = x + dx, sy = y + dy;
-                    if (sx < 0 || sy < 0 || sx >= n || sy >= n) continue;
-                    near = Mathf.Max(near, colour[sy * n + sx].a);
-                }
-                float shadow = 0;
-                int shy = y + 6;
-                if (shy < n) shadow = colour[shy * n + Mathf.Clamp(x - 3, 0, n - 1)].a * .28f;
-                Color under = near > 0 ? (Color)Outline : new Color(Outline.r / 255f, Outline.g / 255f, Outline.b / 255f, shadow);
-                float underAlpha = near > 0 ? near : shadow;
-                Color mixed = Color.Lerp(new Color(under.r, under.g, under.b, 1), new Color(c.r, c.g, c.b, 1), c.a);
-                mixed.a = Mathf.Max(underAlpha, c.a);
+                float near = Near(colour, n, x, y, Rim);
+                Color mixed = Color.Lerp(new Color(outline.r, outline.g, outline.b, 1), new Color(c.r, c.g, c.b, 1), c.a);
+                mixed.a = Mathf.Max(near, c.a);
                 result[y * n + x] = mixed;
             }
+            return result;
+        }
+
+        /// <summary>
+        /// The silhouette for <see cref="IconKit"/>: red is the shade of the model (its brightness, spread between the dark
+        /// and the bright tenth of the body), green the body with its outline, alpha the body.
+        /// </summary>
+        private static Color32[] Silhouette(Color32[] hi, int width)
+        {
+            int n = IconKit.Size;
+            var colour = Shrink(hi, width, n);
+            var levels = new List<float>();
+            for (int i = 0; i < colour.Length; i++)
+                if (colour[i].a > .5f) levels.Add(colour[i].grayscale);
+            levels.Sort();
+            float dark = levels.Count > 0 ? levels[levels.Count / 10] : 0, bright = levels.Count > 0 ? levels[levels.Count * 9 / 10] : 1;
+            if (bright - dark < .02f) bright = dark + .02f;
+            int rim = Mathf.Max(2, Mathf.RoundToInt(Rim * n / (float)Size * 1.6f));
+            var result = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                Color c = colour[y * n + x];
+                float shade = Mathf.Clamp01((c.grayscale - dark) / (bright - dark));
+                result[y * n + x] = new Color(shade, Mathf.Max(Near(colour, n, x, y, rim), c.a), 0, c.a);
+            }
+            return result;
+        }
+
+        private static void Write(string path, Color32[] pixels, int n)
+        {
             var texture = new Texture2D(n, n, TextureFormat.RGBA32, false, false);
-            texture.SetPixels32(result);
+            texture.SetPixels32(pixels);
             texture.Apply();
-            return texture;
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
         }
 
         // ------------------------------------------------------------------ assets
 
-        private static void ImportAsSprite(string path)
+        /// <summary>Pictures become plain sprites; silhouettes stay readable and keep their channels as written.</summary>
+        private static void Import(string path)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (!importer) return;
+            bool glyph = Path.GetFileName(path).StartsWith(GlyphPrefix, StringComparison.Ordinal);
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
-            importer.alphaIsTransparency = true;
+            importer.alphaIsTransparency = !glyph;
+            importer.sRGBTexture = !glyph;
+            importer.isReadable = glyph;
             importer.mipmapEnabled = false;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = Size;
+            importer.maxTextureSize = glyph ? IconKit.Size : Size;
+            if (glyph)
+            {
+                // The outline lies outside the body: a tight sprite mesh would cut it away for anyone who draws the sprite.
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.spriteMeshType = SpriteMeshType.FullRect;
+                importer.SetTextureSettings(settings);
+            }
             importer.SaveAndReimport();
         }
 
@@ -497,34 +640,51 @@ namespace PlanetHarvest.Editor
             return library;
         }
 
-        private static Sprite Load(Dictionary<string, string> written, string name) =>
-            written.TryGetValue(name, out var path) ? AssetDatabase.LoadAssetAtPath<Sprite>(path) : null;
-
-        private static void AssignBasics(IconLibrary library, Dictionary<string, string> written)
-        {
-            var materials = new Sprite[HarvestInventory.MaterialSlots];
-            for (int i = 1; i < materials.Length; i++) materials[i] = Load(written, "Material_" + (MaterialId)i);
-            var tools = new Sprite[MiningTools.Count];
-            for (int i = 0; i < tools.Length; i++) tools[i] = Load(written, "Tool_" + (MiningTool)i);
-            library.Assign(materials, tools, Load(written, "Scanner"), Load(written, "Hopper"), Load(written, "Mast"), Load(written, "Robot"),
-                Load(written, "Pump"));
-        }
+        private static Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"{Folder}/{name}.png");
 
         /// <summary>
-        /// Stores the build pictures as id → sprite. A picture that failed this time keeps an earlier baked file if one
-        /// exists (Build_&lt;id&gt;.png), so a missing model never wipes a working picture.
+        /// Fills the library from the pictures in the folder, whichever bake wrote them: a bake of one group never empties
+        /// another, and a picture that failed this time keeps the file of an earlier bake.
         /// </summary>
-        private static void AssignBuild(IconLibrary library, Dictionary<string, string> written, List<string> ids)
+        private static void Assign(IconLibrary library)
         {
+            var materials = new Sprite[HarvestInventory.MaterialSlots];
+            for (int i = 1; i < materials.Length; i++) materials[i] = Load("Material_" + (MaterialId)i);
+            var tools = new Sprite[MiningTools.Count];
+            for (int i = 0; i < tools.Length; i++)
+            {
+                tools[i] = Load("Tool_" + (MiningTool)i);
+                if (!tools[i]) Debug.LogWarning($"IconBaker: kein Bild für das Werkzeug {(MiningTool)i}.");
+            }
+            library.Assign(materials, tools, Load(ScannerName), Load(BlueprintName), Load(DynamiteName));
+
+            var ids = BuildIds();
             var sprites = new Sprite[ids.Count];
             for (int i = 0; i < ids.Count; i++)
             {
-                string name = BuildPrefix + ids[i];
-                sprites[i] = Load(written, name);
-                if (!sprites[i]) sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>($"{Folder}/{name}.png");
+                sprites[i] = Load(BuildPrefix + ids[i]);
                 if (!sprites[i]) Debug.LogWarning($"IconBaker: kein Bauplan-Bild für {ids[i]}.");
             }
             library.AssignBuild(ids.ToArray(), sprites);
+
+            var vehicles = new Sprite[Vehicles.VehicleBay.Count];
+            for (int i = 0; i < vehicles.Length; i++)
+            {
+                vehicles[i] = Load(VehiclePrefix + (Vehicles.VehicleKind)i);
+                if (!vehicles[i]) Debug.LogWarning($"IconBaker: kein Fahrzeugbild für {(Vehicles.VehicleKind)i}.");
+            }
+            library.AssignVehicles(vehicles);
+
+            var names = new List<string>();
+            var glyphs = new List<Sprite>();
+            foreach (Icon icon in Enum.GetValues(typeof(Icon)))
+            {
+                var sprite = Load(GlyphPrefix + icon);
+                if (!sprite) continue;
+                names.Add(icon.ToString());
+                glyphs.Add(sprite);
+            }
+            library.AssignGlyphs(names.ToArray(), glyphs.ToArray());
         }
 
         private static void Store(ModelLibrary models, IconLibrary library)

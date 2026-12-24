@@ -72,7 +72,7 @@ namespace PlanetHarvest.UI
         private static readonly Key[] DigitKeys =
             { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
         /// <summary>Symbols of the category tabs, in the order of <see cref="CategoryIds"/>.</summary>
-        private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Crawler, Icon.ActMine, Icon.Machine, Icon.ActBuild };
+        private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Robot, Icon.ActMine, Icon.Building, Icon.ActBuild };
 
         private sealed class FactView
         {
@@ -1075,17 +1075,17 @@ namespace PlanetHarvest.UI
 
         private static Icon KindIcon(FactKind kind) => kind switch
         {
-            FactKind.Size => Icon.Machine,
+            FactKind.Size => Icon.Measure,
             FactKind.Area => Icon.Radius,
-            FactKind.Rate => Icon.Drill,
-            FactKind.Range => Icon.Teleport,
+            FactKind.Rate => Icon.ActMine,
+            FactKind.Range => Icon.ActFlow,
             FactKind.Capacity => Icon.Backpack,
             FactKind.Count => Icon.Star,
             FactKind.Speed => Icon.Speed,
-            FactKind.Depth => Icon.Drill,
+            FactKind.Depth => Icon.ActMine,
             FactKind.Rise => Icon.Speed,
             FactKind.Radius => Icon.Radius,
-            FactKind.Height => Icon.Machine,
+            FactKind.Height => Icon.Measure,
             _ => Icon.Star
         };
 

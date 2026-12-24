@@ -128,7 +128,7 @@ namespace PlanetHarvest.UI
             newButton = mainButtons[1] = MenuButton(mainPage, Icon.ActMine, "title.new", StartNew);
             mainButtons[2] = MenuButton(mainPage, Icon.ActLoad, "title.expeditions", () => OpenSlots(false));
             mainButtons[3] = MenuButton(mainPage, Icon.ActLink, "title.multiplayer", () => OpenSlots(true));
-            mainButtons[4] = MenuButton(mainPage, Icon.Glove, "title.character", () => mining.OpenMenu(FieldMenu.Character));
+            mainButtons[4] = MenuButton(mainPage, Icon.Figure, "title.character", () => mining.OpenMenu(FieldMenu.Character));
             mainButtons[5] = MenuButton(mainPage, Icon.ActList, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
             mainButtons[6] = MenuButton(mainPage, Icon.StateQuestion, "title.info", () => ShowPage(Page.Info));
             mainButtons[7] = MenuButton(mainPage, Icon.ActPower, "title.quit", Application.Quit);

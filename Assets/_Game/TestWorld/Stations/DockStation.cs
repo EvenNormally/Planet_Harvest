@@ -9,20 +9,21 @@ namespace PlanetHarvest.TestWorld.Stations
 {
     /// <summary>
     /// 29: cargo dock (ENTSCHEIDUNGEN.md #305). A dock with a chain from its outlet into a buffer store; the hauler is put on
-    /// its pad. Unload, load, drive away (boarding it ends the transfer at once) and a full buffer that holds the rest in the
-    /// hold. Hold, buffer, chain and port must always add up to what was conjured.
+    /// its pad. Unload, load, unload with a rider on it (#474), drive away (leaving the pad ends the transfer at once) and a
+    /// full buffer that holds the rest in the hold. Hold, buffer, chain and port must always add up to what was conjured.
     /// </summary>
     internal sealed class DockStation : DriveStation
     {
         private const VehicleKind Hauler = VehicleKind.HoverHauler;
         private const MaterialId Titanium = MaterialId.Titanium;
-        private double unloaded = -1, loaded = -1, keptAway = -1, keptFull = -1, toLoad;
-        private bool stopsAway, blocked;
+        private double unloaded = -1, loaded = -1, keptAway = -1, keptFull = -1, ridden = -1, toLoad;
+        private bool stopsAway, blocked, shownRidden;
 
         public DockStation() : base("29")
         {
             Scenario("unload", Unload);
             Scenario("load", Load);
+            Scenario("ridden", Ridden);
             Scenario("away", Away);
             Scenario("full", Full);
         }
@@ -33,7 +34,7 @@ namespace PlanetHarvest.TestWorld.Stations
 
         internal override void OnBuild()
         {
-            unloaded = loaded = keptAway = keptFull = -1;
+            unloaded = loaded = keptAway = keptFull = ridden = -1;
             int id = Kit.Place(BuildingKind.CargoDock, Place, -2, 0);
             if (id == 0) { Notes.Add("Frachtdock abgelehnt: " + Kit.LastReason); return; }
             int store = Kit.Place(BuildingKind.Buffer, Place, 11, -4);
@@ -95,21 +96,39 @@ namespace PlanetHarvest.TestWorld.Stations
             Mode(DockMode.Unload);
         }
 
-        /// <summary>Boarding the hauler ends the transfer: its hold keeps what it still has.</summary>
+        /// <summary>A hauler somebody sits on is unloaded like a parked one, and the dock shows that it works.</summary>
+        private IEnumerator Ridden()
+        {
+            if (!Mode(DockMode.Unload) || !Park(300)) yield break;
+            var hold = Bay.Cargo(Hauler);
+            int seat = Board(Hauler);
+            if (seat < 0) yield break;
+            shownRidden = false;
+            for (float end = Time.time + 20; Time.time < end && hold.Amount > 0;)
+            {
+                shownRidden |= Miner.Buildings.DockingOf(Hauler) == DockActivity.Unloading && Miner.Buildings.DockLumps > 0;
+                yield return null;
+            }
+            ridden = 300 - Metres(hold.Amount);
+            Bay.Pose(Hauler, out var at, out var turn);
+            Bay.Dismount(seat, at + Kit.Up(at) * 1.1f, turn);
+        }
+
+        /// <summary>Leaving the pad ends the transfer: the hold keeps what it still has.</summary>
         private IEnumerator Away()
         {
             if (!Mode(DockMode.Unload) || !Park(1200)) yield break;
             var hold = Bay.Cargo(Hauler);
             for (float end = Time.time + .6f; Time.time < end;) yield return null;
-            int seat = Board(Hauler);
-            if (seat < 0) yield break;
+            // Twelve metres beside the pad, as if driven off (its hold stays as it is).
+            Vector2 at = Where(Hauler);
+            Bay.Pose(Hauler, out var pose, out var turn);
+            Bay.SetPose(Hauler, pose + At(at.x - 12, at.y) - At(at.x, at.y), turn);
             yield return null;
             long left = hold.Amount;
             for (float end = Time.time + 2; Time.time < end;) yield return null;
-            stopsAway = hold.Amount == left && left > 0;
+            stopsAway = hold.Amount == left && left > 0 && Miner.Buildings.DockingOf(Hauler) == DockActivity.Idle;
             keptAway = Metres(hold.Amount);
-            Bay.Pose(Hauler, out var at, out var turn);
-            Bay.Dismount(seat, at + Kit.Up(at) * 1.1f, turn);
         }
 
         /// <summary>A nearly full buffer: the dock fills it, then the rest waits in the hold.</summary>
@@ -142,6 +161,11 @@ namespace PlanetHarvest.TestWorld.Stations
             report.Info("testworld.row.inHold", Metres(Bay.Cargo(Hauler).Amount), StationUnit.CubicMetres);
             if (unloaded >= 0) report.Compare("testworld.row.dockUnloaded", 600, unloaded);
             if (loaded >= 0) report.Compare("testworld.row.dockLoaded", toLoad, loaded);
+            if (ridden >= 0)
+            {
+                report.Compare("testworld.row.dockUnloadedRidden", 300, ridden);
+                report.Check("testworld.row.dockShowsWork", shownRidden);
+            }
             if (keptAway >= 0) report.Check("testworld.row.dockStopsAway", stopsAway);
             if (keptFull >= 0) report.Check("testworld.row.dockWaitsFull", blocked);
         }

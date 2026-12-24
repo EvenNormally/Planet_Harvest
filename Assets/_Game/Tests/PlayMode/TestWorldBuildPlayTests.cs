@@ -30,6 +30,26 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        /// <summary>
+        /// The house of station 54 from three sides (pictures only with Temp/ph-evidence): the whole house, a wall corner with
+        /// its post from near, and the roof with railings where stairs and ramp arrive.
+        /// </summary>
+        private static IEnumerator HousePictures(GameDriver game)
+        {
+            var modules = game.Miner.Modules;
+            Transform ramp = null;
+            foreach (var module in modules.Ledger.All)
+                if (module.Kind == PlanetHarvest.Construction.ModuleKind.Ramp) ramp = modules.RootOf(module.Id);
+            Assert.NotNull(ramp, "the ramp of the house");
+            Assert.Greater(modules.PostCount, 8, "posts stand at the ends of walls and railings");
+            // The ramp rises towards the house; its corner lies 4 m ahead and 6 m to the right of the ramp's middle.
+            Vector3 p = ramp.position, f = ramp.forward, r = ramp.right, u = ramp.up;
+            Vector3 corner = p + f * 4 + r * 6;
+            yield return game.EvidenceFrom("konstruktion_haus", p - f * 9 + r * 17 + u * 9, p + f * 8 + r * 2 + u * 2.5f);
+            yield return game.EvidenceFrom("konstruktion_haus_ecke", corner - f * 4.5f + r * 4.5f + u * 2.6f, corner + u * 2.2f);
+            yield return game.EvidenceFrom("konstruktion_haus_dach", p + f * 8 - r * 13 + u * 12, p + f * 8 + r * 2 + u * 4);
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator TwbBuildingRulesHoldOnSlopesInvalidPlacesAndDecks()
         {
@@ -41,6 +61,7 @@ namespace PlanetHarvest.Tests
             yield return Drive("52", 5, "tour");
             yield return Drive("53", 5, "tour");
             yield return Drive("54", 5, "deck", "height");
+            yield return HousePictures(game);
             yield return Drive("61", 5, "tour", "tour");
             yield return Drive("64", 110, "sell", "fire");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");

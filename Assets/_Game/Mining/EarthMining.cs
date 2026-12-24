@@ -1306,6 +1306,73 @@ namespace PlanetHarvest.Mining
             Crew.ShowGesture(Characters.Gesture.Deliver);
         }
 
+        /// <summary>Hold of the interact key at a vehicle with an open hold, 0 … 1 (ring in the HUD).</summary>
+        public float StowProgress { get; private set; }
+        private float stowHeld;
+        private bool stowDone, stowWas, stowArmed;
+        private int stowFrame = -1;
+
+        /// <summary>The vehicle whose hold the local player can reach by hand now (riding it or next to it), or null.</summary>
+        public global::PlanetHarvest.Vehicles.VehicleKind? HoldInReach =>
+            Location == Station.CrewLocation.Planet && Vehicles ? Vehicles.HoldInReach(RiderId, transform.position) : null;
+
+        /// <summary>
+        /// Moves material between the backpack and the open hold in reach: one material or everything
+        /// (<see cref="MaterialId.None"/>). Solo and host move at once, a guest asks the host.
+        /// </summary>
+        public void MoveHold(MaterialId material, bool stow)
+        {
+            if (!(HoldInReach is { } kind)) return;
+            if (Crew.IsGuest)
+            {
+                Crew.Request(stow ? "vehicle_stow" : "vehicle_take", (int)kind, new Vector3Int((int)material, 0, 0));
+                return;
+            }
+            long moved = Vehicles.MoveHold(kind, RiderId, Inventory, transform.position, material, stow, out string result);
+            Notify(UI.Localization.Format(result, moved / HarvestInventory.CubicMetre));
+        }
+
+        /// <summary>
+        /// The interact key at a vehicle with an open hold: a short press uses the vehicle (true on release), holding it
+        /// stows the whole backpack once.
+        /// </summary>
+        private bool TapOrStow()
+        {
+            // A press only counts when it began here: one that is still down from something else (getting off the excavator
+            // next to the hauler) or was begun before a menu took the keys is neither a tap nor a hold.
+            if (Time.frameCount - stowFrame > 1) ResetStow();
+            stowFrame = Time.frameCount;
+            if (player.InteractPressed) stowArmed = true;
+            bool held = player.InteractHeld && stowArmed, tapped = false;
+            if (held && !stowDone)
+            {
+                stowHeld += Time.deltaTime;
+                StowProgress = Mathf.Clamp01((stowHeld - global::PlanetHarvest.Vehicles.HoldAccess.TapSeconds) /
+                    (global::PlanetHarvest.Vehicles.HoldAccess.HoldSeconds - global::PlanetHarvest.Vehicles.HoldAccess.TapSeconds));
+                if (stowHeld >= global::PlanetHarvest.Vehicles.HoldAccess.HoldSeconds)
+                {
+                    stowDone = true;
+                    StowProgress = 0;
+                    MoveHold(MaterialId.None, true);
+                    Crew.ShowGesture(Characters.Gesture.Deliver);
+                }
+            }
+            else if (!held)
+            {
+                tapped = stowWas && !stowDone;
+                ResetStow();
+            }
+            stowWas = held;
+            return tapped;
+        }
+
+        private void ResetStow()
+        {
+            stowHeld = 0;
+            StowProgress = 0;
+            stowDone = stowWas = stowArmed = false;
+        }
+
         private void ResetUnload()
         {
             unloadHeld = 0;
@@ -3176,6 +3243,8 @@ namespace PlanetHarvest.Mining
             }
             var riding = Riding;
             player.SpeedFactor = riding != null ? Vehicles.SpeedFactor(riding.Value) : 1;
+            // Hover vehicles float on a spring over the ground (heavy ones carry a seated rider themselves).
+            player.HoverRide = riding != null && !global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).Heavy ? global::PlanetHarvest.Vehicles.VehicleBay.HoverClearance : 0;
             player.Acceleration = riding != null ? global::PlanetHarvest.Vehicles.VehicleBay.Handling(riding.Value) : RadialPlayer.WalkAcceleration;
             // Hover bike stage 3 (afterburner): the vehicle's sprint factor replaces the walking sprint factor, the
             // sprint skill still applies on top.
@@ -3185,7 +3254,11 @@ namespace PlanetHarvest.Mining
             {
                 // Riding: no mining, E parks the vehicle (heavy vehicles: E unloads near a beam hopper, else parks).
                 Equipment.gameObject.SetActive(false);
-                if (player.InteractPressed)
+                // An open hold (hover hauler): a short press gets off, holding the key stows the backpack.
+                bool use;
+                if (global::PlanetHarvest.Vehicles.HoldAccess.Open(riding.Value)) use = TapOrStow();
+                else { ResetStow(); use = player.InteractPressed; }
+                if (use)
                 {
                     if (Crew.IsGuest) Crew.Request("vehicle_dismount", (int)riding.Value);
                     else
@@ -3205,7 +3278,13 @@ namespace PlanetHarvest.Mining
             }
             if (!Equipment.gameObject.activeSelf) Equipment.gameObject.SetActive(true);
             NearVehicle = Location == Station.CrewLocation.Planet ? Vehicles.Nearby(transform.position) : null;
-            if (NearVehicle != null && player.InteractPressed)
+            // An open hold (hover hauler): a short press gets on, holding the key stows the backpack.
+            bool openNear = NearVehicle != null && global::PlanetHarvest.Vehicles.HoldAccess.Open(NearVehicle.Value);
+            bool mount;
+            if (openNear) mount = TapOrStow();
+            else { ResetStow(); mount = NearVehicle != null && player.InteractPressed; }
+            if (openNear && !mount && player.InteractHeld) return;
+            if (mount)
             {
                 if (Crew.IsGuest) Crew.Request("vehicle_mount", (int)NearVehicle.Value);
                 else Notify(Vehicles.TryMount(NearVehicle.Value, RiderId, transform.position)

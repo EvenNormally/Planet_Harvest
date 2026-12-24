@@ -63,6 +63,51 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(empty, "empty pictures (bake again: Planet Harvest/Bauplan-Bilder backen): " + string.Join(", ", empty));
         }
 
+        /// <summary>
+        /// Every hand tool (the alien ones too), every vehicle, the scanner, the dynamite and the build plan have a picture
+        /// from their model, and the build plan is a sheet with a pen of its own, not the post that stood for ten things (#483).
+        /// </summary>
+        [Test]
+        public void ToolsVehiclesAndTheBuildPlanHavePicturesFromTheirModels()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            Assert.IsNotNull(library, LibraryPath);
+            for (int i = 0; i < PlanetHarvest.Player.MiningTools.Count; i++)
+                Assert.IsNotNull(library.Tool((PlanetHarvest.Player.MiningTool)i), ((PlanetHarvest.Player.MiningTool)i).ToString());
+            for (int i = 0; i < PlanetHarvest.Vehicles.VehicleBay.Count; i++)
+                Assert.IsNotNull(library.Vehicle((PlanetHarvest.Vehicles.VehicleKind)i), ((PlanetHarvest.Vehicles.VehicleKind)i).ToString());
+            Assert.IsNotNull(library.Scanner);
+            Assert.IsNotNull(library.Dynamite);
+            Assert.IsNotNull(library.Blueprint);
+            StringAssert.EndsWith("Tool_Blueprint.png", AssetDatabase.GetAssetPath(library.Blueprint));
+
+            var before = GameIcons.Library;
+            GameIcons.Library = library;
+            try
+            {
+                var plan = GameIcons.Entry(PlanetHarvest.Player.HotbarEntry.BuildTool, true);
+                Assert.AreSame(library.Blueprint, plan, "key 7 shows the build plan");
+                Assert.AreNotSame(IconKit.Get(Icon.Machine), IconKit.Get(Icon.Blueprint));
+                // Every symbol draws; the things come from the silhouette of their model.
+                foreach (Icon icon in System.Enum.GetValues(typeof(Icon))) Assert.IsNotNull(IconKit.Get(icon), icon.ToString());
+                var things = new List<Icon> { Icon.Dynamite, Icon.Teleport, Icon.Robot, Icon.Blueprint, Icon.Drone };
+                for (int i = 0; i < PlanetHarvest.Player.MiningTools.Count; i++) things.Add(GameIcons.Symbol((PlanetHarvest.Player.MiningTool)i));
+                for (int i = 0; i < PlanetHarvest.Vehicles.VehicleBay.Count; i++) things.Add(GameIcons.Symbol((PlanetHarvest.Vehicles.VehicleKind)i));
+                foreach (var icon in things)
+                {
+                    var glyph = library.Glyph(icon);
+                    Assert.IsNotNull(glyph, $"no silhouette for {icon} (bake: Planet Harvest/Icons backen)");
+                    Assert.IsTrue(glyph.texture.isReadable, $"{icon}: the silhouette must stay readable");
+                    Assert.AreEqual(IconKit.Size, glyph.texture.width, icon.ToString());
+                }
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                IconKit.Clear();
+            }
+        }
+
         [Test]
         public void BuildPicturesAreSpriteAssetsNamedAfterTheirEntry()
         {

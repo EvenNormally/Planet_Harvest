@@ -33,7 +33,13 @@ namespace PlanetHarvest.Construction
             public int Seen;
         }
 
+        /// <summary>Scene object name of the posts the kit sets by itself (<see cref="ModuleJoints"/>).</summary>
+        public const string PostName = "Pfosten";
+
         private readonly Dictionary<int, View> views = new Dictionary<int, View>(64);
+        private readonly List<ModuleJoint> joints = new List<ModuleJoint>(64), goneJoints = new List<ModuleJoint>(16);
+        private readonly Dictionary<ModuleJoint, Transform> posts = new Dictionary<ModuleJoint, Transform>(64);
+        private readonly HashSet<ModuleJoint> wanted = new HashSet<ModuleJoint>();
         private readonly List<int> stale = new List<int>(16);
         private readonly List<DeckLoad> loads = new List<DeckLoad>(16);
         private readonly RaycastHit[] hits = new RaycastHit[AimHits];
@@ -48,6 +54,8 @@ namespace PlanetHarvest.Construction
         /// <summary>Changes with every change of the ledger (build, removal, load).</summary>
         public int Revision => Ledger.Revision;
         public int Count => Ledger.Count;
+        /// <summary>Posts standing at the ends of the edge parts (display only; tests).</summary>
+        public int PostCount => posts.Count;
         /// <summary>Localization key of the last refusal of a local call (null after a success) and its argument.</summary>
         public string LastReason { get; private set; }
         public object LastArgument { get; private set; }
@@ -76,6 +84,9 @@ namespace PlanetHarvest.Construction
             foreach (var pair in views)
                 if (pair.Value.Root) Destroy(pair.Value.Root.gameObject);
             views.Clear();
+            foreach (var pair in posts)
+                if (pair.Value) Destroy(pair.Value.gameObject);
+            posts.Clear();
             if (finish) Destroy(finish);
         }
 
@@ -151,7 +162,46 @@ namespace PlanetHarvest.Construction
                 }
                 views.Remove(stale[i]);
             }
+            SyncPosts(sitesChanged);
             loadsFrame = -1;
+        }
+
+        /// <summary>
+        /// The posts at the ends of the edge parts (<see cref="ModuleJoints"/>): derived from the ledger, so host, guest and a
+        /// loaded save show the same without any data of their own. Only posts that came, went or changed size are touched.
+        /// </summary>
+        private void SyncPosts(bool sitesChanged)
+        {
+            ModuleJoints.Collect(Ledger, joints);
+            wanted.Clear();
+            for (int i = 0; i < joints.Count; i++) wanted.Add(joints[i]);
+            goneJoints.Clear();
+            foreach (var pair in posts)
+                if (!wanted.Contains(pair.Key)) goneJoints.Add(pair.Key);
+            for (int i = 0; i < goneJoints.Count; i++)
+            {
+                if (posts[goneJoints[i]]) Destroy(posts[goneJoints[i]].gameObject);
+                posts.Remove(goneJoints[i]);
+            }
+            var models = miner.Elevator ? miner.Elevator.Models : null;
+            for (int i = 0; i < joints.Count; i++)
+            {
+                var joint = joints[i];
+                bool fresh = !posts.TryGetValue(joint, out var root) || !root;
+                if (fresh)
+                {
+                    root = new GameObject(PostName).transform;
+                    root.SetParent(transform, false);
+                    ModuleModels.BuildPost(joint.Tall, root, finish, models);
+                    posts[joint] = root;
+                }
+                if (!fresh && !sitesChanged) continue;
+                bool known = Sites.TryGet(joint.Site, out var site);
+                root.gameObject.SetActive(known);
+                if (!known) continue;
+                ModuleJoints.Pose(site, joint, out Vector3 position, out Quaternion rotation);
+                root.SetPositionAndRotation(planet.TransformPoint(position), planet.rotation * rotation);
+            }
         }
 
         private View CreateView(Module module)

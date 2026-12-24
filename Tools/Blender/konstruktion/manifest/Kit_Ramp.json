@@ -1,0 +1,118 @@
+{
+ "name": "Kit_Ramp",
+ "description": "Rampe 4 x 8 m, 4 m Hoehengewinn von -z (y = 0) nach +z (y = 4): Randtraeger mit Bordkante, Querrippen in zwei Spuren, Pfeile.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_Ramp.fbx",
+ "module": "k04_rampe",
+ "parts": {
+  "Rampe": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  4.0,
+  4.277,
+  8.0
+ ],
+ "lo": [
+  -2.0,
+  0.0,
+  -4.0
+ ],
+ "hi": [
+  2.0,
+  4.277,
+  4.0
+ ],
+ "triangles": [
+  2098,
+  566,
+  96
+ ],
+ "colliders": {
+  "COL_Box_Lauf": {
+   "centre": [
+    0.0,
+    1.8882,
+    0.0559
+   ],
+   "size": [
+    4.0,
+    0.25,
+    8.9443
+   ],
+   "unity_euler": [
+    -26.5651,
+    0,
+    0
+   ]
+  },
+  "COL_Box_Kante0": {
+   "centre": [
+    -1.93,
+    2.175,
+    0.0
+   ],
+   "size": [
+    0.14,
+    0.313,
+    8.7877
+   ],
+   "unity_euler": [
+    -26.5651,
+    0,
+    0
+   ]
+  },
+  "COL_Box_Kante1": {
+   "centre": [
+    1.93,
+    2.175,
+    0.0
+   ],
+   "size": [
+    0.14,
+    0.313,
+    8.7877
+   ],
+   "unity_euler": [
+    -26.5651,
+    0,
+    0
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -2.0,
+   0.0,
+   -4.0
+  ],
+  "hi": [
+   2.0,
+   5.0,
+   4.0
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "232ac78e0bb3cfc3deb96325e975b497f34c85e70add2ac7742f16b39ec512bb",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3"
+ }
+}

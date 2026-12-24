@@ -199,8 +199,8 @@ namespace PlanetHarvest.Player
             drill.SetActive(false);
         }
 
-        /// <summary>Hand model of a dynamite stick: red tube, dark cap, short fuse.</summary>
-        private static GameObject DynamiteStick(Transform parent, Material finish)
+        /// <summary>Hand model of a dynamite stick: red tube, dark cap, short fuse (also what its icon is baked from). Starts hidden.</summary>
+        public static GameObject DynamiteStick(Transform parent, Material finish)
         {
             var stick = new GameObject("Dynamitstange");
             stick.transform.SetParent(parent, false);

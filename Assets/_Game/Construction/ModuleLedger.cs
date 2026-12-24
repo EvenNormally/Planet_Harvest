@@ -107,15 +107,64 @@ namespace PlanetHarvest.Construction
         }
 
         /// <summary>
-        /// Vertical interval (heights above the site's tangent plane) of a module at <paramref name="level"/>: floor slot
-        /// [level − plate, level + height], edge and vertex slot [level, level + height].
+        /// Vertical interval (heights above the site's tangent plane) of a module at <paramref name="level"/>: plates
+        /// [level − plate, level], stairs and ramps [level, level + height] (they stand on their level, so also on a plate
+        /// of that level, #478), edge and vertex slot [level, level + height].
         /// </summary>
         public static void Interval(ModuleEntry entry, int level, out float bottom, out float top)
         {
             float at = level * ConstructionCatalog.LevelStep;
             float height = entry != null ? entry.Height : 0;
-            bottom = entry != null && entry.Slot == ModuleSlot.Floor ? at - ConstructionCatalog.PlateThickness : at;
+            bottom = entry != null && entry.Slot == ModuleSlot.Floor && !entry.Sloped ? at - ConstructionCatalog.PlateThickness : at;
             top = at + height;
+        }
+
+        /// <summary>
+        /// Phase of the module raster at a point of a site (plane coordinates in cells; each component 0 …
+        /// <see cref="ConstructionCatalog.ModuleCells"/> − 1): that of the nearest deck, without a deck that of the nearest
+        /// edge or corner part, on an empty site the origin (0, 0). So everything joins what already stands, also parts of
+        /// older saves that stand off the raster of the origin. Ties: the older part. No allocation.
+        /// </summary>
+        public Vector2Int PhaseAt(int site, double u, double v)
+        {
+            if (!bySite.TryGetValue(site, out var index)) return Vector2Int.zero;
+            Module best = null;
+            double nearest = double.MaxValue;
+            bool bestDeck = false;
+            for (int i = 0; i < index.Modules.Count; i++)
+            {
+                var module = index.Modules[i];
+                var entry = module.Entry;
+                bool deck = entry.IsDeck;
+                // Stairs and ramps follow the raster of their decks, they never set it; edges only while no deck stands.
+                if (!deck && (bestDeck || entry.Slot == ModuleSlot.Floor)) continue;
+                var cell = module.Address.Cell;
+                double x1 = cell.x, y1 = cell.y;
+                if (deck)
+                {
+                    x1 += module.Cells.width;
+                    y1 += module.Cells.height;
+                }
+                else if (entry.Slot == ModuleSlot.Edge)
+                {
+                    if (module.Address.Edge == 2) x1 += Math.Max(1, entry.Cells.x);
+                    else y1 += Math.Max(1, entry.Cells.x);
+                }
+                double dx = Math.Max(Math.Max(cell.x - u, u - x1), 0), dy = Math.Max(Math.Max(cell.y - v, v - y1), 0);
+                double distance = dx * dx + dy * dy;
+                if (best != null && deck == bestDeck && distance >= nearest) continue;
+                best = module;
+                nearest = distance;
+                bestDeck = deck;
+            }
+            return best == null ? Vector2Int.zero : new Vector2Int(Residue(best.Address.Cell.x), Residue(best.Address.Cell.y));
+        }
+
+        /// <summary>Non-negative remainder of a cell coordinate in the module raster.</summary>
+        public static int Residue(int cell)
+        {
+            int r = cell % ConstructionCatalog.ModuleCells;
+            return r < 0 ? r + ConstructionCatalog.ModuleCells : r;
         }
 
         /// <summary>
@@ -227,6 +276,16 @@ namespace PlanetHarvest.Construction
         /// <summary>Id of the floor or platform whose top is at <paramref name="level"/> in a cell, or 0.</summary>
         public int FloorAt(int site, Vector2Int cell, int level) =>
             bySite.TryGetValue(site, out var index) ? DeckIn(index, cell.x, cell.y, level) : 0;
+
+        /// <summary>Id of the corner post on a grid vertex whose foot is at <paramref name="level"/>, or 0.</summary>
+        public int VertexAt(int site, Vector2Int node, int level)
+        {
+            if (!bySite.TryGetValue(site, out var index) || !index.Slots.TryGetValue(new SlotKey(node.x, node.y, VertexLayer), out var list))
+                return 0;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i].Address.Level == level) return list[i].Id;
+            return 0;
+        }
 
         // ------------------------------------------------------------------ deck levels (DeckGround)
 

@@ -5,7 +5,7 @@ namespace PlanetHarvest.Construction
 {
     /// <summary>
     /// Models of the construction kit: the Blender parts of <see cref="BuildingModelSet"/> ("Kit_Floor" …, built by
-    /// Tools/Blender/buildings/models_buildings.py) when the library has them, otherwise boxes of the rule volume
+    /// Tools/Blender/konstruktion, #480) when the library has them, otherwise boxes of the rule volume
     /// (<see cref="ModuleRules.Bounds"/>; tests, old libraries). Origin and axes are those of
     /// <see cref="ModuleRules.Pose"/>: plates have their top at y = 0, stairs and ramps rise from −z to +z, edge parts
     /// run along x with the origin in the middle of the edge, the corner post stands on the origin. The same call
@@ -70,6 +70,27 @@ namespace PlanetHarvest.Construction
             }
             else
                 Part(root, "Körper", (min + max) * .5f, max - min, entry.Slot == ModuleSlot.Floor ? Deck : Frame, finish, colliders);
+            return root;
+        }
+
+        /// <summary>
+        /// Builds a post of <see cref="ModuleJoints"/> under <paramref name="parent"/> (foot on the origin, no colliders: it
+        /// stands inside the ends of its edge parts) and returns its root.
+        /// </summary>
+        public static Transform BuildPost(bool tall, Transform parent, Material finish, ModelLibrary models)
+        {
+            var root = new GameObject("Modell").transform;
+            root.SetParent(parent, false);
+            var set = models ? models.Buildings : null;
+            var authored = set ? set.Spawn(ModuleJoints.ModelName(tall), root, finish, false) : null;
+            if (authored)
+            {
+                authored.localPosition = Vector3.zero;
+                authored.localRotation = Quaternion.identity;
+                return root;
+            }
+            float height = ModuleJoints.Height(tall);
+            Part(root, "Körper", new Vector3(0, height * .5f, 0), new Vector3(ModuleJoints.Thickness, height, ModuleJoints.Thickness), Frame, finish, false);
             return root;
         }
 

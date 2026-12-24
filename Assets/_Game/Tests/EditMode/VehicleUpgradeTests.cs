@@ -223,6 +223,13 @@ namespace PlanetHarvest.Tests
             all[(int)VehicleKind.GiantDrill].workLevel = 0;
             all[(int)VehicleKind.BucketWheel].slew = float.NaN;
             Assert.Throws<InvalidDataException>(() => VehicleBay.Validate(all), "slew must be a number");
+            all[(int)VehicleKind.BucketWheel].slew = 181;
+            Assert.Throws<InvalidDataException>(() => VehicleBay.Validate(all), "slew runs in ±180°");
+            foreach (float round in new[] { -180f, -120f, 95f, 180f })
+            {
+                all[(int)VehicleKind.BucketWheel].slew = round;
+                Assert.DoesNotThrow(() => VehicleBay.Validate(all), $"the superstructure turns all the way round: {round}°");
+            }
             all[(int)VehicleKind.BucketWheel].slew = 0;
             all[(int)VehicleKind.BucketWheel].cargo = Cargo(6001);
             Assert.Throws<InvalidDataException>(() => VehicleBay.Validate(all), "more than the stage-0 hold");

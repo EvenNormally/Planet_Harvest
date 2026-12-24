@@ -72,6 +72,8 @@ namespace PlanetHarvest.Construction
 
         /// <summary>Floor or platform: a walkable deck whose top lies exactly at its level (ground for buildings).</summary>
         public bool IsDeck => Kind == ModuleKind.Floor || Kind == ModuleKind.Platform;
+        /// <summary>Stairs or ramp: rises from its back (−forward) to its front edge and stands on its level instead of hanging below it.</summary>
+        public bool Sloped => Rise > 0;
 
         public override string ToString() => Id;
     }
@@ -84,8 +86,9 @@ namespace PlanetHarvest.Construction
     /// <para>Edge slot: <see cref="Edge"/> 0..3 = side of <see cref="Cell"/> (0 = +y, 1 = +x, 2 = −y, 3 = −x, the
     /// <see cref="PlanetHarvest.Planets.Placement.SurfaceGrid.ForwardAxis"/> of that number); the module runs
     /// <see cref="ModuleEntry.Cells"/>.x cells from <see cref="Cell"/> along the positive grid axis of that side. Canonical form:
-    /// side 2 (horizontal grid line y = Cell.y) or 3 (vertical grid line x = Cell.x), <see cref="Turns"/> = <see cref="Edge"/>
-    /// (the module's forward is the outward normal of that side).</para>
+    /// side 2 (horizontal grid line y = Cell.y) or 3 (vertical grid line x = Cell.x). <see cref="Turns"/> says which way its
+    /// front looks (#477): <see cref="Edge"/> (the outward normal of that side, the form of every older save) or the
+    /// opposite quarter turn (the part turned over).</para>
     /// <para>Vertex slot: <see cref="Cell"/> names the grid vertex at the min corner of that cell; canonical
     /// <see cref="Turns"/> = <see cref="Edge"/> = 0.</para>
     /// <para><see cref="Level"/> = height of the module in <see cref="ConstructionCatalog.LevelStep"/> steps above the
@@ -135,7 +138,9 @@ namespace PlanetHarvest.Construction
                         edge = 3;
                     }
                     a.Edge = edge;
-                    a.Turns = edge;
+                    // The front looks along the normal of the line, one way or the other; anything else means "not turned over".
+                    int turns = a.Turns & 3;
+                    a.Turns = ((turns ^ edge) & 1) == 0 ? turns : edge;
                     return a;
                 default:
                     a.Turns = 0;
@@ -184,6 +189,11 @@ namespace PlanetHarvest.Construction
         public const float LevelStep = 1f;
         /// <summary>Levels per storey (4 m).</summary>
         public const int Storey = 4;
+        /// <summary>
+        /// Cells of one module (4 m): the raster every part snaps to (#476). Plates cover whole modules, edge parts exactly
+        /// one module side, corner posts stand on module corners.
+        /// </summary>
+        public const int ModuleCells = 2;
         /// <summary>Thickness of a deck plate; it hangs below its level so its top surface lies exactly at the level.</summary>
         public const float PlateThickness = .3f;
         /// <summary>Thickness of walls, door frames, railings and corner posts (bounds and display).</summary>
