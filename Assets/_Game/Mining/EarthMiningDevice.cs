@@ -168,6 +168,7 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.Sorter:
                     facts.StuckOutlet = Buildings.StuckOutlet(id, out var stuck);
                     facts.StuckMaterial = stuck.Name();
+                    facts.Splits = SorterRules.Splits(building.Config);
                     break;
                 case BuildingKind.DroneSender:
                     facts.Problem = CourierRules.Problem(ledger, building);

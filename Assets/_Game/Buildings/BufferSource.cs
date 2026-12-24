@@ -11,7 +11,7 @@ namespace PlanetHarvest.Buildings
     /// the outlets of a store (<see cref="StorageRules"/>, #297) or one of the three outlets of a sorter (#238). Linked chain hoppers within <see cref="BufferRules.IntakeRadius"/> of the
     /// outlet are fed from the building's content, only with what their target takes, never a chain that ends at this same
     /// building (the network compares the ids). A sorter outlet hands out only the materials its rules give it, shared
-    /// with the other outlets by weight (<see cref="SorterSplit"/>). The scene sets <see cref="OutletPosition"/> from the
+    /// with the other outlets in their ratio (<see cref="SorterSplit"/>). The scene sets <see cref="OutletPosition"/> from the
     /// model's <c>Port_Out</c> points (world) whenever the building is placed, moved or lowered. Not available while the
     /// building is paused (moving, switched off, without support).
     /// </summary>
@@ -153,13 +153,14 @@ namespace PlanetHarvest.Buildings
             limit = Math.Min(limit, waiting - split.Reserved(config, Outlet, material, now));
             var mode = SorterRules.Mode(config, Outlet);
             long allowance = building.Outflow.Allowance(Outlet + 1, SorterRules.Rate(config, Outlet), now);
-            long step = SorterSplit.StepFor(hopper.Capacity, SorterRules.Alone(config, Outlet, material) || mode == SorterMode.Priority || spill);
+            double weight = mode == SorterMode.Share ? SorterRules.ShareWeight(config, Outlet) : 1;
+            long step = SorterSplit.StepFor(hopper.Capacity, SorterRules.Alone(config, Outlet, material) || mode == SorterMode.Priority || spill, weight);
             long asked = Math.Min(Math.Min(limit, step), hopper.FreeFor(material)), take = Math.Min(asked, allowance);
             long moved = BufferRules.Supply(building.Content, hopper, material, take);
             split.Served(Outlet, material, take, moved, now);
             if (allowance < asked) split.HoldBack(Outlet, material, now);
             // Only shares keep score: what an outlet took in order or as overflow is no debt of the others.
-            split.Note(Outlet, mode == SorterMode.Share ? moved : 0, SorterRules.Weight(config, Outlet), material, now,
+            split.Note(Outlet, mode == SorterMode.Share ? moved : 0, weight, material, now,
                 allowance < asked && !SorterRules.Waits(config, Outlet));
             if (moved > 0) split.Handed(Outlet);
             building.Outflow.Note(Outlet + 1, 1, material, 0, moved, now);

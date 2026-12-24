@@ -157,6 +157,19 @@ namespace PlanetHarvest.Tests
                 for (float end = Time.realtimeSinceStartup + 1; Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
                 Assert.AreSame(before, sorter.Config, "a sorter takes no storage rules");
 
+                // Its own rules arrive as "building_sorter": both modes, and nonsense changes nothing.
+                // Unlike store rules they need the guest beside the sorter.
+                var splitting = SorterRules.WithSplit(before, 70, 30, 0);
+                var root = miner.Buildings.RootOf(sorter.Id);
+                Vector3 beside = root.position, above = (beside - planet.position).normalized;
+                guest.SendText("building_sorter", sorter.Id, SorterConfigText.Format(splitting), beside, above);
+                yield return Until(guest, () => SorterRules.Splits(sorter.Config) && SorterRules.Percent(sorter.Config, 0) == 70, "the guest's ratio arrives");
+                guest.SendText("building_sorter", sorter.Id, SorterConfigText.Format(splitting).Replace("70,30,0", "0,0,0"), beside, above);
+                for (float end = Time.realtimeSinceStartup + 1; Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+                Assert.AreEqual(70, SorterRules.Percent(sorter.Config, 0), "a split without any part is refused");
+                guest.SendText("building_sorter", sorter.Id, SorterConfigText.Format(SorterRules.WithDevice(sorter.Config, false)), beside, above);
+                yield return Until(guest, () => !SorterRules.Splits(sorter.Config), "and sorts again");
+
                 // Merger rules travel the same way.
                 var merger = Of(BuildingKind.Merger);
                 var inlets = MergerRules.WithMode(null, MergerMode.Priority);

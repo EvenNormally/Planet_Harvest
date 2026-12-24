@@ -83,6 +83,17 @@ namespace PlanetHarvest.Tests
                     yield return null;
                 }
 
+                if (GameDriver.Find(SorterScreen.SplitButton) != null)
+                {
+                    // The sorter has a page for each of its two modes.
+                    GameDriver.Click(SorterScreen.SplitButton);
+                    yield return null;
+                    CheckTexts(hud, $"{language} {name} split", problems);
+                    if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Splitten", .1f);
+                    GameDriver.Click(SorterScreen.SortButton);
+                    yield return null;
+                }
+
                 // Every symbol of the action row explains itself while the pointer is on it.
                 foreach (string symbol in Symbols)
                 {

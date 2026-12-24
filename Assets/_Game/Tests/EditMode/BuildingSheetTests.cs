@@ -30,7 +30,7 @@ namespace PlanetHarvest.Tests
                     Kind = kind, Pump = pump, Moving = Bit(0) && Bit(1) && Bit(2), SupportLost = Bit(0) && Bit(1), SupportShare = .4f,
                     SwitchedOff = Bit(0) && Bit(2), In = Bit(3) ? 1 : 0, Out = Bit(4) ? 1 : 0, OutWorks = Bit(5), Capacity = 100,
                     Stored = Bit(6) ? Bit(7) ? 100 : 40 : 0, Count = Bit(7) ? 2 : 0, Working = 1, Rate = 100, BodyRemaining = 5000,
-                    StuckOutlet = Bit(8) ? 1 : -1, StuckMaterial = "Eisenerz", Line = Bit(8) ? "2 Drohnen" : null
+                    StuckOutlet = Bit(8) ? 1 : -1, StuckMaterial = "Eisenerz", Splits = Bit(5), Line = Bit(8) ? "2 Drohnen" : null
                 });
             }
             for (int bits = 0; bits < 1024; bits++)

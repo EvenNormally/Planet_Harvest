@@ -361,7 +361,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Geb02_ESorterOpensItsRulesAndAPresetSplitsFiftyFifty()
+        public IEnumerator Geb02_ESorterOpensItsRulesAndSwitchesBetweenSortingAndSplitting()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -374,17 +374,76 @@ namespace PlanetHarvest.Tests
             int id = game.Miner.Device.Id;
             var sorter = game.Miner.Buildings.Ledger.Find(id);
             Assert.IsNotNull(sorter);
-            GameDriver.Require("Sortierer:5050").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            Assert.IsFalse(SorterRules.Splits(sorter.Config), "a new sorter sorts");
+            Assert.IsNull(GameDriver.Find(PlanetHarvest.UI.SorterScreen.RatioName), "no slider while it sorts");
+
+            // Sorting: B names the first material, then takes the rest from A.
+            GameDriver.Click(PlanetHarvest.UI.SorterScreen.MaterialPrefix + "1:0");
             yield return null;
-            Assert.AreEqual(SorterMode.Share, SorterRules.Mode(sorter.Config, 0));
-            Assert.AreEqual(SorterMode.Share, SorterRules.Mode(sorter.Config, 1));
-            Assert.AreEqual(SorterMode.Off, SorterRules.Mode(sorter.Config, 2));
-            GameDriver.Require("SorterMode:2").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 1), "a click on a material names it");
+            Assert.AreNotEqual(0, SorterRules.Mask(sorter.Config, 1));
+            GameDriver.Click(PlanetHarvest.UI.SorterScreen.RestPrefix + 1);
             yield return null;
-            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 2), "the mode button cycles off → filter");
-            yield return GameDriver.Evidence("Geb02_Sortierregeln");
+            Assert.AreEqual(SorterMode.Rest, SorterRules.Mode(sorter.Config, 1));
+            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 0), "one outlet takes the rest");
+            yield return GameDriver.Evidence("Geb02_Sortieren");
+
+            // Splitting: half and half, then the handles by key and by pointer.
+            GameDriver.Click(PlanetHarvest.UI.SorterScreen.SplitButton);
+            yield return null;
+            Assert.IsTrue(SorterRules.Splits(sorter.Config));
+            Assert.IsNull(GameDriver.Find(PlanetHarvest.UI.SorterScreen.RestPrefix + 1), "the lanes of sorting are gone");
+            AssertRatio(sorter, 50, 50, 0);
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            var right = new UnityEngine.EventSystems.AxisEventData(events) { moveDir = UnityEngine.EventSystems.MoveDirection.Right };
+            UnityEngine.EventSystems.ExecuteEvents.Execute(GameDriver.Require(PlanetHarvest.UI.RatioBar.HandlePrefix + 0), right,
+                UnityEngine.EventSystems.ExecuteEvents.moveHandler);
+            yield return null;
+            AssertRatio(sorter, 55, 45, 0);
+            Drag(1, .8f);
+            yield return null;
+            AssertRatio(sorter, 55, 25, 20);
+            Drag(0, .7f);
+            yield return null;
+            AssertRatio(sorter, 70, 10, 20);
+            Assert.AreEqual(PlanetHarvest.UI.Localization.Format("unit.percent", 70), GameDriver.Child(GameDriver.Require("Seite:Splitten"), "Prozent")
+                .GetComponent<TMPro.TextMeshProUGUI>().text);
+            yield return GameDriver.Evidence("Geb02_Splitten");
+            GameDriver.Click(PlanetHarvest.UI.SorterScreen.ThirdsButton);
+            yield return null;
+            AssertRatio(sorter, 34, 33, 33);
+
+            GameDriver.Click(PlanetHarvest.UI.SorterScreen.SortButton);
+            yield return null;
+            Assert.IsFalse(SorterRules.Splits(sorter.Config));
+            Assert.AreEqual(SorterMode.Rest, SorterRules.Mode(sorter.Config, 1), "the sorting rules came back");
             yield return game.Press(Key.Escape);
             Assert.AreEqual(FieldMenu.Closed, game.Miner.Menu);
+        }
+
+        private static void AssertRatio(Building sorter, int a, int b, int c)
+        {
+            Assert.AreEqual(a, SorterRules.Percent(sorter.Config, 0), "outlet A");
+            Assert.AreEqual(b, SorterRules.Percent(sorter.Config, 1), "outlet B");
+            Assert.AreEqual(c, SorterRules.Percent(sorter.Config, 2), "outlet C");
+        }
+
+        /// <summary>Takes a handle of the ratio slider with the pointer and lets go at a place on the bar (0 … 1).</summary>
+        private static void Drag(int handle, float place)
+        {
+            var slider = GameDriver.Require(PlanetHarvest.UI.SorterScreen.RatioName);
+            var bar = (RectTransform)GameDriver.Child(slider, "Leiste").transform;
+            Vector2 At(float x) => RectTransformUtility.WorldToScreenPoint(null, bar.TransformPoint(bar.rect.xMin + x * bar.rect.width, bar.rect.center.y, 0));
+            var grip = (RectTransform)GameDriver.Require(PlanetHarvest.UI.RatioBar.HandlePrefix + handle).transform;
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+            {
+                button = UnityEngine.EventSystems.PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, grip.TransformPoint(grip.rect.center))
+            };
+            UnityEngine.EventSystems.ExecuteEvents.Execute(slider, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler);
+            pointer.position = At(place);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(slider, pointer, UnityEngine.EventSystems.ExecuteEvents.dragHandler);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(slider, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler);
         }
 
         [UnityTest]

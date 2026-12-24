@@ -3,6 +3,7 @@ using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression;
+using PlanetHarvest.UI;
 using UnityEngine;
 
 namespace PlanetHarvest.Tests
@@ -71,6 +72,188 @@ namespace PlanetHarvest.Tests
             Assert.IsNull(SorterConfigText.Parse("a,0,1,0,0,1,0,0,1"));
             Assert.IsNull(SorterConfigText.Parse("2,0,99,0,0,1,0,0,1"));
             Assert.IsNull(SorterConfigText.Parse(null));
+        }
+
+        /// <summary>Rules as saved between version 28 and the mode of the device: 16 numbers.</summary>
+        private static int[] Saved16(int[] nine, int rateB = 0, bool waitsA = false, bool contractFirst = false)
+        {
+            var saved = new int[SorterRules.OutletLength];
+            nine.CopyTo(saved, 0);
+            saved[SorterRules.OldLength + 1] = rateB;
+            saved[SorterRules.OldLength + SorterRules.Outlets] = waitsA ? 1 : 0;
+            saved[SorterRules.OutletLength - 1] = contractFirst ? 1 : 0;
+            return saved;
+        }
+
+        [Test]
+        public void OlderRulesKeepTheirMeaningAndOnlySharesOpenAsASplit()
+        {
+            Assert.AreEqual(9, SorterRules.OldLength, "save format");
+            Assert.AreEqual(16, SorterRules.OutletLength, "save format");
+            Assert.AreEqual(20, SorterRules.ConfigLength, "save format");
+            int iron = SorterRules.Bit(MaterialId.IronOre);
+            var shares = Rules(SorterMode.Share, 0, 1, SorterMode.Share, 0, 2);
+            var sorts = new[]
+            {
+                Rules(SorterMode.Rest, 0, 1, SorterMode.Off, 0, 1), Rules(SorterMode.Filter, iron, 1, SorterMode.Share, 0, 1, SorterMode.Share),
+                Rules(SorterMode.Priority, 0, 1, SorterMode.Priority, 0, 2), Rules(SorterMode.Off, 0, 1, SorterMode.Off, 0, 1),
+                Rules(SorterMode.Space, 0, 1, SorterMode.Space, 0, 1), Rules(SorterMode.Rest, 0, 1, SorterMode.Overflow, 0, 1)
+            };
+            foreach (var config in new[] { shares, Saved16(shares), SorterRules.Lift(shares) })
+            {
+                Assert.IsTrue(SorterRules.Valid(config));
+                Assert.IsTrue(SorterRules.Splits(config));
+                Assert.AreEqual(1 | 2, SorterRules.Candidates(config, MaterialId.Stone));
+                Assert.AreEqual(1, SorterRules.Part(config, 0));
+                Assert.AreEqual(2, SorterRules.Part(config, 1), "the exact old ratio, not a rounded one");
+                Assert.AreEqual(33, SorterRules.Percent(config, 0));
+                Assert.AreEqual(67, SorterRules.Percent(config, 1));
+                Assert.AreEqual(0, SorterRules.Percent(config, 2));
+            }
+            foreach (var nine in sorts)
+                foreach (var config in new[] { nine, Saved16(nine), SorterRules.Lift(nine) })
+                {
+                    Assert.IsTrue(SorterRules.Valid(config));
+                    Assert.IsFalse(SorterRules.Splits(config));
+                    for (int o = 0; o < SorterRules.Outlets; o++) Assert.AreEqual((SorterMode)nine[o * SorterRules.Fields], SorterRules.Mode(config, o));
+                }
+            Assert.IsFalse(SorterRules.Splits(null), "a new sorter sorts");
+            var lifted = SorterRules.Lift(Saved16(shares, 240, true, true));
+            Assert.AreEqual(240, SorterRules.Rate(lifted, 1));
+            Assert.IsTrue(SorterRules.Waits(lifted, 0) && SorterRules.ContractFirst(lifted));
+            CollectionAssert.AreEqual(Saved16(shares, 240), SorterConfigText.Parse(SorterConfigText.Format(Saved16(shares, 240))), "both lengths still travel");
+            Assert.IsNull(SorterConfigText.Parse(SorterConfigText.Format(new int[17])));
+        }
+
+        [Test]
+        public void TheDeviceSwitchesBetweenSortingAndSplittingAndForgetsNeither()
+        {
+            int iron = SorterRules.Bit(MaterialId.IronOre);
+            var sort = SorterRules.WithWaits(SorterRules.With(SorterRules.With(null, 0, SorterMode.Filter, iron, 1), 1, SorterMode.Rest, 0, 1), 1, true);
+            Assert.IsNull(SorterRules.WithDevice(sort, false), "it sorts already");
+            var split = SorterRules.WithDevice(sort, true);
+            Assert.IsTrue(SorterRules.Splits(split));
+            Assert.AreEqual(50, SorterRules.Percent(split, 0));
+            Assert.AreEqual(50, SorterRules.Percent(split, 1), "half and half to begin with");
+            Assert.AreEqual(1 | 2, SorterRules.Candidates(split, MaterialId.IronOre), "the filter does not count now");
+            Assert.AreEqual(SorterMode.Off, SorterRules.Mode(split, 2));
+            Assert.IsTrue(SorterRules.Waits(split, 1), "limits and waiting belong to both modes");
+
+            split = SorterRules.WithSplit(split, 70, 0, 30);
+            Assert.AreEqual(1 | 4, SorterRules.Candidates(split, MaterialId.Stone), "an outlet at 0 % is off");
+            Assert.IsFalse(SorterRules.Serves(split, 1, MaterialId.Stone));
+            Assert.AreEqual(1.4, SorterRules.ShareWeight(split, 0), 1e-9);
+            Assert.AreEqual(.6, SorterRules.ShareWeight(split, 2), 1e-9);
+            CollectionAssert.AreEqual(split, SorterConfigText.Parse(SorterConfigText.Format(split)), "travels as text");
+
+            var back = SorterRules.WithDevice(split, false);
+            Assert.IsFalse(SorterRules.Splits(back));
+            Assert.AreEqual(1, SorterRules.Candidates(back, MaterialId.IronOre));
+            Assert.AreEqual(2, SorterRules.Candidates(back, MaterialId.Stone));
+            var again = SorterRules.WithDevice(back, true);
+            Assert.AreEqual(70, SorterRules.Percent(again, 0));
+            Assert.AreEqual(30, SorterRules.Percent(again, 2));
+
+            // Shares of an older save: sorting starts like a new sorter, and the old ratio comes back.
+            var old = Rules(SorterMode.Share, 0, 1, SorterMode.Share, 0, 2);
+            var sorting = SorterRules.WithDevice(old, false);
+            Assert.IsFalse(SorterRules.Splits(sorting));
+            Assert.AreEqual(1, SorterRules.Candidates(sorting, MaterialId.Stone));
+            var shares = SorterRules.WithDevice(sorting, true);
+            Assert.AreEqual(2 * SorterRules.Part(shares, 0), SorterRules.Part(shares, 1));
+
+            Assert.IsNull(SorterRules.WithSplit(null, 0, 0, 0), "somebody has to take it");
+            Assert.IsNull(SorterRules.WithSplit(null, 105, 0, 0));
+            Assert.IsNull(SorterRules.WithSplit(null, 105, -5, 0));
+            var wrong = SorterRules.Lift(split);
+            wrong[SorterRules.OutletLength] = 3;
+            Assert.IsFalse(SorterRules.Valid(wrong), "unknown mode of the device");
+            Assert.IsNull(SorterConfigText.Parse(SorterConfigText.Format(wrong)), "the host refuses it");
+            Assert.IsFalse(SorterRules.Splits(SorterRules.With(split, 0, SorterMode.Priority, 0, 1)), "a rule of one outlet counts again");
+        }
+
+        [Test]
+        public void PercentagesAlwaysAddUpToAHundred()
+        {
+            var thirds = SorterRules.WithSplit(null, 1, 1, 1);
+            Assert.AreEqual(34, SorterRules.Percent(thirds, 0));
+            Assert.AreEqual(33, SorterRules.Percent(thirds, 1));
+            Assert.AreEqual(33, SorterRules.Percent(thirds, 2));
+            for (int a = 0; a <= 9; a++) for (int b = 0; b <= 9; b++) for (int c = a + b == 0 ? 1 : 0; c <= 9; c++)
+            {
+                var config = SorterRules.WithSplit(null, a, b, c);
+                Assert.AreEqual(100, SorterRules.Percent(config, 0) + SorterRules.Percent(config, 1) + SorterRules.Percent(config, 2), $"{a}:{b}:{c}");
+                if (a == 0) Assert.AreEqual(0, SorterRules.Percent(config, 0));
+            }
+        }
+
+        [Test]
+        public void TheSliderSnapsAndItsHandlesNeverPassEachOther()
+        {
+            Assert.AreEqual(0, RatioSlider.Snap(-.3f));
+            Assert.AreEqual(70, RatioSlider.Snap(.71f));
+            Assert.AreEqual(75, RatioSlider.Snap(.73f));
+            Assert.AreEqual(100, RatioSlider.Snap(1.2f));
+            Assert.AreEqual(35, RatioSlider.Next(33, 1), "from an old ratio onto the steps");
+            Assert.AreEqual(30, RatioSlider.Next(33, -1));
+            Assert.AreEqual(25, RatioSlider.Next(30, -1));
+            Assert.AreEqual(35, RatioSlider.Next(30, 1));
+            Assert.AreEqual(0, RatioSlider.Next(0, -1));
+            Assert.AreEqual(100, RatioSlider.Next(100, 1));
+
+            int first = 50, second = 80;
+            RatioSlider.Move(ref first, ref second, 0, 95);
+            Assert.AreEqual(80, first, "the second handle stops the first");
+            RatioSlider.Move(ref first, ref second, 1, 20);
+            Assert.AreEqual(80, second);
+            RatioSlider.Move(ref first, ref second, 0, 70);
+            RatioSlider.Move(ref first, ref second, 1, 90);
+            Assert.AreEqual(70, RatioSlider.Share(first, second, 0));
+            Assert.AreEqual(20, RatioSlider.Share(first, second, 1));
+            Assert.AreEqual(10, RatioSlider.Share(first, second, 2));
+
+            Assert.AreEqual(0, RatioSlider.Nearest(30, 80, 50));
+            Assert.AreEqual(1, RatioSlider.Nearest(30, 80, 60));
+            Assert.AreEqual(0, RatioSlider.Nearest(60, 60, 55), "both at one place: the side decides");
+            Assert.AreEqual(1, RatioSlider.Nearest(60, 60, 65));
+            Assert.AreEqual(-1, RatioSlider.Nearest(60, 60, 61), "right on them the first movement does");
+            Assert.AreEqual(0, RatioSlider.Nearest(100, 100, 100), "at the ends only one can move");
+            Assert.AreEqual(1, RatioSlider.Nearest(0, 0, 0));
+        }
+
+        [Test]
+        public void SortingAClickNamesAMaterialAndOneOutletTakesTheRest()
+        {
+            const MaterialId iron = MaterialId.IronOre, stone = MaterialId.Stone, soil = MaterialId.Soil;
+            var rules = SorterRules.WithMaterial(null, 1, iron);
+            Assert.AreEqual(2, SorterRules.Candidates(rules, iron), "B names iron");
+            Assert.AreEqual(1, SorterRules.Candidates(rules, stone), "A keeps the rest");
+            rules = SorterRules.WithMaterial(rules, 2, iron);
+            Assert.AreEqual(2 | 4, SorterRules.Candidates(rules, iron), "two outlets may name the same material");
+            Assert.IsNull(SorterRules.WithMaterial(rules, 0, stone), "the rest outlet has it already");
+            var fetched = SorterRules.WithMaterial(rules, 0, iron);
+            Assert.AreEqual(1, SorterRules.Candidates(fetched, iron), "a click on the rest outlet fetches it back");
+            Assert.AreEqual(1, SorterRules.Candidates(SorterRules.WithMaterial(SorterRules.WithMaterial(rules, 1, iron), 2, iron), iron), "unnamed again");
+
+            var moved = SorterRules.WithRest(rules, 1);
+            Assert.AreEqual(SorterMode.Rest, SorterRules.Mode(moved, 1));
+            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(moved, 0), "only one outlet takes the rest");
+            Assert.AreEqual(2, SorterRules.Candidates(moved, soil));
+            Assert.AreEqual(4, SorterRules.Candidates(moved, iron));
+            var none = SorterRules.WithRest(moved, 1);
+            Assert.AreEqual(0, SorterRules.Candidates(none, soil), "without a rest outlet the sorter refuses it");
+            Assert.AreEqual(2 | 4, SorterRules.Candidates(none, iron), "B names what it named before");
+
+            // Modes of older saves: a click replaces them, and no old share swallows the rest.
+            var old = Rules(SorterMode.Filter, SorterRules.Bit(iron), 1, SorterMode.Share, SorterRules.Bit(stone), 1, SorterMode.Share);
+            var rest = SorterRules.WithRest(old, 2);
+            Assert.AreEqual(4, SorterRules.Candidates(rest, soil));
+            Assert.AreEqual(4, SorterRules.Candidates(rest, stone));
+            var named = SorterRules.WithMaterial(old, 1, soil);
+            Assert.AreEqual(SorterRules.Bit(soil), SorterRules.Mask(named, 1), "a hidden old choice does not come back");
+            var split = SorterRules.WithSplit(null, 50, 50, 0);
+            Assert.IsNull(SorterRules.WithMaterial(split, 0, iron), "splitting knows no materials");
+            Assert.IsNull(SorterRules.WithRest(split, 0));
         }
 
         [Test]

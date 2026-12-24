@@ -53,7 +53,7 @@ namespace PlanetHarvest.Buildings
         /// <summary>Version 19 (optional): level of the deck top it stands on (<see cref="Construction.ConstructionCatalog"/> range); 0 when not on a deck.</summary>
         public int deckLevel;
         /// <summary>
-        /// Version 24 (optional): sorter rules (<see cref="SorterRules.ConfigLength"/> numbers: mode, mask, weight per outlet),
+        /// Version 24 (optional): sorter rules (<see cref="SorterRules.ConfigLength"/> numbers, older saves have fewer),
         /// drone sender settings (<see cref="CourierRules"/>), from version 28 storage rules (<see cref="StorageRules"/>);
         /// empty or null for every other kind and in older saves (the sorter then sends everything to outlet A).
         /// </summary>

@@ -153,11 +153,8 @@ namespace PlanetHarvest.UI
             ["rules.blocked"] = ("blockiert", "blocked"),
             ["rules.blocked.skip"] = ("Blockade: überspringen", "If blocked: skip"),
             ["rules.blocked.wait"] = ("Blockade: warten", "If blocked: wait"),
-            ["rules.sorter.0"] = ("gibt nichts ab", "hands out nothing"),
             ["rules.sorter.1"] = ("nur die gewählten Materialien", "only the chosen materials"),
             ["rules.sorter.3"] = ("alles, was kein anderer bekommt", "all that no other outlet gets"),
-            ["rules.sorter.5"] = ("dorthin, wo mehr Platz ist", "to where there is more room"),
-            ["rules.sorter.6"] = ("nur, was die anderen nicht nehmen", "only what the others do not take"),
             // --- device parts: rules (storage, merger, junction, sorter)
             ["fleet.buffer"] = ("Puffer", "Buffer"),
             ["fleet.noVehicle"] = ("Kein Fahrzeug", "No vehicle"),
