@@ -5,8 +5,8 @@ import math
 from mathutils import Vector
 
 import station_layout as L
-from sta_innen import WALL, bundle, rack, room_shell, section
-from station_kit import Pen, Y, Z, bone_frame, end_pen, room_pen, trs, wall_pen
+from sta_innen import WALL, bundle, corners, label, latch, quilt, rack, room_shell, section, smooth
+from station_kit import X, Y, Z, bone_frame, end_pen, room_pen, trs, wall_pen
 
 
 def hexagon(apothem, y=0.0):
@@ -33,6 +33,54 @@ def panels(q):
     return out
 
 
+REVEAL = (0.018, 0.024)         # the inner sleeve of a window ends this far outside the clear radius, the outer frame starts here
+
+
+def dome_inside(q):
+    """What is seen of the dome from inside: lining, sleeves through the openings, frames, joints. The outer shell stands on ST_Hull
+    (sta_huelle.dome) and begins 2 mm behind the lining, so the light of the room falls on this part only."""
+    room = L.CUPOLA
+    for i, (frame, outline, radius, ring) in enumerate(panels(q)):
+        frame.pierced(outline, (0, 0), radius + 0.03, 0.0, LINING, "st_shell", 36, lv=1)
+        frame.hoop((0, 0, 0), Z, radius, radius + REVEAL[1], -0.02, SHELL + 0.078, "st_dark", 36, 0.0, lv=1)
+        frame.hoop((0, 0, 0), (0, 0, -1), radius - 0.003, radius + 0.095, -0.02, 0.055, "st_shade", 36, 0.012, lv=1)
+        if frame.lod:
+            continue
+        g = frame.sub(trs((0, 0, 0), (0, 180, 0)))              # z into the room, y towards the middle of the dome
+        g.hoop((0, 0, 0), Z, radius + 0.018, radius + 0.042, 0.04, 0.064, "st_seam", 36)            # seal
+        for k in range(12):
+            a = math.radians(30 * k + 15)
+            g.screw((math.cos(a) * (radius + 0.067), math.sin(a) * (radius + 0.067), 0.055), Z, 0.011, "st_seam")
+        if not ring:
+            for k in range(6):
+                a = math.radians(60 * k)
+                g.screw((math.cos(a) * 0.545, math.sin(a) * 0.545, 0.0), Z, 0.013, "st_seam")
+            continue
+        for x, y in ((-0.63, -0.445), (0.63, -0.445), (-0.25, 0.445), (0.25, 0.445)):
+            g.screw((x, y, 0.0), Z, 0.013, "st_seam")
+        s = -1 if i % 2 else 1                                  # crank of the shutter, placard, handhold
+        c = Vector((s * 0.50, -0.36, 0))
+        g.tube(c - Vector((0, 0, 0.004)), c + Vector((0, 0, 0.020)), 0.052, "st_shade", 12, chamfer=0)
+        g.tube(c, c + Vector((0, 0, 0.042)), 0.018, "st_dark", 8, chamfer=0)
+        h = g.sub(trs(tuple(c + Vector((0, 0, 0.045))), (0, 0, 35 * s)))
+        h.box((0, 0.045, 0), (0.024, 0.115, 0.014), "st_metal", bevel=0)
+        h.tube((0, 0.088, 0.0), (0, 0.088, 0.050), 0.013, "st_orange", 8, chamfer=0)
+        label(g, -s * 0.50, -0.38, 0.0, ("st_mint", "st_orange")[i % 2], 0.13, 0.05)
+        g.handle((-0.17, -0.45, 0.0), (0.17, -0.45, 0.0), (0, 0, 0.055), 0.013, "st_orange" if i % 3 == 0 else "st_metal")
+    if q.lod > 1:
+        return
+    k = 2 / math.sqrt(3)
+    f = q.move(0, L.DOME_Y, room.b)
+    o, i = L.DOME_OUT * k, L.DOME_IN * k
+    for a in range(0, 360, 60):                                 # strips over the joints of the lining
+        c, s, c2, s2 = (g(math.radians(b)) for b in (a, a + 60) for g in (math.cos, math.sin))
+        f.rail([(c * o * 0.99, s * o * 0.99, 0.005), (c * i, s * i, L.DOME_DEPTH)], 0.020, "st_shade", 0, 6, 1)
+        f.rail([(c * i, s * i, L.DOME_DEPTH), (c2 * i, s2 * i, L.DOME_DEPTH)], 0.016, "st_shade", 0, 6, 1)
+
+
+LINING, SHELL = 0.050, 0.11     # thickness of the inner lining, outer face of the dome shell
+
+
 def build(r):
     room = L.CUPOLA
     p = r.part("ST_In_Cupola")
@@ -41,18 +89,20 @@ def build(r):
     for i, (frame, _, _, _) in enumerate(panels(q)):
         c, n = frame.at((0, 0, 0.05)), frame.turn @ Vector(Z)
         r.anchor(f"ST_Window_{i + 1:02d}", c, p, n)
-    e = end_pen(p, room, room.b, True)
+    dome_inside(q)
+    wall = end_pen(p, room, room.b, True)
+    if q.lod < 2:                                           # padded rim in one piece: closed corners between wall and lining
+        wall.pierced(hexagon(L.DOME_OUT + 0.087, L.DOME_Y), (0, L.DOME_Y), hexagon(L.DOME_OUT - 0.003, L.DOME_Y), -0.045, 0.045, "st_shade", lv=1)
     if q.lod == 0:
         k = 2 / math.sqrt(3) * (L.DOME_OUT + 0.042)
-        for i in range(6):                                  # padded rim with a light line
+        for i in range(6):                                  # light line round the rim
             a, b = (Vector((k * math.cos(math.radians(60 * j)), L.DOME_Y + k * math.sin(math.radians(60 * j)), 0.0)) for j in (i, i + 1))
-            e.beam_box(a, b, 0.09, "st_shade", 0)
             d = (b - a).normalized()
             m = Vector((0, L.DOME_Y, 0))
             up = ((a + b) / 2 - m).normalized()
-            e.beam_box(a + d * 0.12 + up * 0.06 + Vector((0, 0, 0.012)), b - d * 0.12 + up * 0.06 + Vector((0, 0, 0.012)), 0.022, "glow_mint", 0)
+            wall.beam_box(a + d * 0.12 + up * 0.06 + Vector((0, 0, 0.012)), b - d * 0.12 + up * 0.06 + Vector((0, 0, 0.012)), 0.022, "glow_mint", 0)
         for s in (-1, 1):
-            e.text(("ZENITH", "NADIR")[s < 0], 0.05, "st_seam", 0.004, 0.004, (s * 1.93, 1.6, 0.0))
+            wall.text(("ZENITH", "NADIR")[s < 0], 0.05, "st_seam", 0.004, 0.004, (s * 1.93, 1.6, 0.0))
     # rail
     w = L.RAIL_W
     q.rail([(-2.16, 0.98, w), (2.16, 0.98, w)], 0.030, "st_orange", 0, 10, 1)
@@ -60,6 +110,16 @@ def build(r):
     for u in (-2.0, -0.7, 0.7, 2.0):
         q.tube((u, -0.02, w), (u, 0.98, w), 0.024, "st_metal", 8, chamfer=0, lv=1)
         q.tube((u, -0.03, w), (u, 0.02, w), 0.07, "st_shade", 12, chamfer=0, lv=0)
+        if q.lod == 0:
+            for k in range(4):
+                a = math.radians(90 * k + 45)
+                q.screw((u + math.cos(a) * 0.049, 0.02, w + math.sin(a) * 0.049), Y, 0.010, "st_dark")
+            q.tube((u, 0.925, w), (u, 0.965, w), 0.036, "st_dark", 10, chamfer=0)
+    if q.lod == 0:
+        for u in (-1.35, 0.0, 1.35):                        # soft grips on the rail
+            q.tube((u - 0.24, 0.98, w), (u + 0.24, 0.98, w), 0.039, "st_black", 12, chamfer=0)
+            for e in (-1, 1):
+                q.tube((u + e * 0.24 - 0.012, 0.98, w), (u + e * 0.24 + 0.012, 0.98, w), 0.045, "st_metal", 12, chamfer=0)
     # racks and benches along the walls
     for s in (-1, 1):
         for i, kind in enumerate((("instruments", "bags"), ("locker", "vent"))[s > 0]):
@@ -72,8 +132,20 @@ def build(r):
             n = 3
             for k in range(n):
                 u0, u1 = -long / 2 + long / n * k + 0.012, -long / 2 + long / n * (k + 1) - 0.012
-                f.box(((u0 + u1) / 2, 0.465, 0.24), (u1 - u0, 0.11, 0.46), "st_seam", bevel=0.03, seg=2)
-                f.box(((u0 + u1) / 2, 0.78, 0.035), (u1 - u0, 0.42, 0.11), "st_seam", (-6, 0, 0), bevel=0.03, seg=2)
+                m = (u0 + u1) / 2
+                f.box((m, 0.445, 0.235), (u1 - u0 - 0.02, 0.07, 0.44), "st_dark", bevel=0)                      # tray with the seat on it
+                g = f.sub(bone_frame((m, 0.478, 0.245), X, (0, 0, -1), Y))
+                quilt(g, ((u0 - u1) / 2, (u1 - u0) / 2), (-0.225, 0.225), (-0.01, 0.052), 3, 2, "st_cloth_dark", 0.004, 0.030)
+                g = f.sub(trs((m, 0.78, 0.062), (-6, 0, 0)))
+                g.box((0, 0, -0.030), (u1 - u0 - 0.026, 0.396, 0.09), "st_dark", bevel=0)
+                quilt(g, ((u0 - u1) / 2, (u1 - u0) / 2), (-0.21, 0.21), (0.005, 0.052), 3, 2, "st_cloth_dark", 0.004, 0.030)
+                for e in (-1, 1):                                                                       # belt with its buckle
+                    f.box((m + e * 0.13, 0.532, 0.30), (0.045, 0.012, 0.22), "st_dark", (0, -e * 14, 0), bevel=0)
+                f.box((m, 0.537, 0.375), (0.085, 0.018, 0.055), "st_metal", bevel=0)
+                f.box((m, 0.543, 0.375), (0.034, 0.016, 0.030), "st_orange", bevel=0)
+                corners(f, (u0 + 0.04, u1 - 0.04), (0.14, 0.38), 0.474, 0.009, inset=0.03)
+                latch(f, u1 - 0.12, 0.26, 0.474)
+                label(f, u0 + 0.16, 0.20, 0.474, ("st_mint", "st_orange")[k % 2])
                 f.span((u0 + 0.04, u1 - 0.04), (0.14, 0.38), (0.45, 0.474), "st_shell", 0.008)
                 f.box(((u0 + u1) / 2, 0.34, 0.474), (0.16, 0.022, 0.02), "st_orange", bevel=0)
                 f.panel((u0, u1), (1.06, 2.34), (-0.01, 0.028), "st_white", bevel=0.01, rivets=True)
@@ -81,14 +153,31 @@ def build(r):
             bundle(f, [(-long / 2 + 0.05, 2.20, 0.055), (long / 2 - 0.05, 2.20, 0.055)], f"cupola{s}")
     # pedestal of the globe
     c = (0, 0, L.HOLO_W)
-    q.lathe(c, Y, [(0.44, -0.02), (0.44, 0.05), (0.34, 0.10), (0.24, 0.22), (0.21, 0.55), (0.27, 0.72), (0.40, 0.84), (0.44, 0.86), (0.44, 0.915), (0.40, 0.935), (0, 0.935)], "st_white", 36, lv=1)
+    smooth(q, c, Y, [(0.44, -0.02), (0.44, 0.05), (0.34, 0.10), (0.24, 0.22), (0.21, 0.55), (0.27, 0.72), (0.40, 0.84), (0.44, 0.86), (0.44, 0.915), (0.40, 0.935), (0, 0.935)], "st_white", 40, lv=1)
     if q.lod == 0:
-        q.ring((0, 0.93, L.HOLO_W), Y, 0.31, 0.345, -0.01, 0.014, "glow_mint", 36, 0.0)
-        q.lathe((0, 0.93, L.HOLO_W), Y, [(0.27, -0.01), (0.27, 0.010), (0.23, 0.020), (0, 0.020)], "st_screen", 32)
+        q.hoop((0, 0.93, L.HOLO_W), Y, 0.31, 0.345, -0.01, 0.014, "glow_mint", 40)
+        smooth(q, (0, 0.93, L.HOLO_W), Y, [(0.27, -0.01), (0.27, 0.010), (0.23, 0.020), (0, 0.020)], "st_screen", 36)
+        for e in (0.09, 0.16):                                  # lens rings and sights of the projector
+            q.hoop((0, 0.95, L.HOLO_W), Y, e, e + 0.008, -0.004, 0.004, "st_seam", 28)
+        q.tube((0, 0.945, L.HOLO_W), (0, 0.960, L.HOLO_W), 0.035, "glow_mint", 12, chamfer=0)
+        for k in range(24):
+            a = math.radians(15 * k + 7.5)
+            q.box((0.374 * math.sin(a), 0.935, L.HOLO_W + 0.374 * math.cos(a)), (0.007, 0.007, 0.030 if k % 6 else 0.045), "st_dark", (0, math.degrees(a), 0), bevel=0)
+        for k in range(3):                                      # leads from the floor to the head
+            a = math.radians(120 * k + 30)
+            s, t = math.sin(a), math.cos(a)
+            q.rail([(d * s, y, L.HOLO_W + d * t) for d, y in ((0.355, 0.055), (0.355, 0.115), (0.262, 0.235), (0.225, 0.52), (0.228, 0.585))], 0.013, ("st_black", "st_orange", "st_black")[k], 0.05, 6)
+        g = q.sub(bone_frame((0, 0.40, L.HOLO_W - 0.228), (-1, 0, 0), Y, (0, 0, -1)))      # service panel towards the door
+        g.box((0, 0, 0.0), (0.17, 0.22, 0.06), "st_shade", bevel=0)
+        g.box((0, 0.035, 0.030), (0.12, 0.08, 0.012), "st_screen", bevel=0)
+        for k in range(3):
+            g.box((-0.02 + 0.012 * k, 0.055 - 0.02 * k, 0.036), (0.06 - 0.024 * k, 0.008, 0.007), "glow_mint", bevel=0)
+            g.box((-0.04 + 0.04 * k, -0.045, 0.030), (0.026, 0.026, 0.014), ("st_orange", "st_white", "st_mint")[k], bevel=0)
+        corners(g, (-0.085, 0.085), (-0.11, 0.11), 0.030, 0.007, inset=0.014)
         for k in range(8):
             a = math.radians(45 * k + 22.5)
             q.box((0.40 * math.sin(a), 0.888, L.HOLO_W + 0.40 * math.cos(a)), (0.16, 0.022, 0.09), "st_shade", (0, math.degrees(a), 0), bevel=0)
-        q.ring((0, 0.60, L.HOLO_W), Y, 0.20, 0.26, -0.012, 0.012, "st_orange", 28, 0.0)
+        q.hoop((0, 0.60, L.HOLO_W), Y, 0.20, 0.26, -0.012, 0.012, "st_orange", 36)
         for k in range(12):
             a = math.radians(30 * k)
             q.screw((0.40 * math.sin(a), 0.058, L.HOLO_W + 0.40 * math.cos(a)), Y, 0.016, "st_seam")
@@ -100,4 +189,6 @@ def screen(f, long):
     draw(f, 0, 1.62, 1.3, 0.62, 0.05, f"cupola{f.at((0, 0, 0)).x:.0f}")
     for e in (-1, 1):
         f.box((e * (long / 2 - 0.42), 1.62, 0.036), (0.44, 0.60, 0.03), "st_shell", bevel=0.0)
+        corners(f, (e * (long / 2 - 0.42) - 0.22, e * (long / 2 - 0.42) + 0.22), (1.32, 1.92), 0.051, 0.012, inset=0.04)
+        label(f, e * (long / 2 - 0.42) + 0.10, 1.38, 0.051, "st_mint")
         f.handle((e * (long / 2 - 0.42), 1.42, 0.05), (e * (long / 2 - 0.42), 1.82, 0.05), (0, 0, 0.06), 0.016, "st_orange")

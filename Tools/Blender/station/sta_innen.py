@@ -4,10 +4,105 @@ import math
 from mathutils import Vector
 
 import station_layout as L
-from station_kit import Pen, X, Y, Z, bone_frame, dice, end_pen, room_pen, trs, wall_pen
+from station_kit import K, Pen, X, Y, Z, axis_frame, bone_frame, dice, end_pen, room_pen, trs, wall_pen
 
 WALL = 0.06
 DW, DH = L.DOOR_W / 2, L.DOOR_H
+FANS = {"tools": {2: "ST_Fan_01", 7: "ST_Fan_04"}, "cupola": {1: "ST_Fan_02"}, "quarters": {3: "ST_Fan_03"}}      # room key: {bay of the ceiling: rotor}
+FAN_R, FAN_UP = 0.245, 0.12             # rotor, height of its middle above the ceiling
+
+
+# ------------------------------------------------------------------ small things: frame with z out of the surface
+def pillow(f, u, v, w, color, soft=0.035, lv=0):
+    """Cushion or quilted field: block whose front is rounded with one step; w = (foot, front)."""
+    d = w[1] - w[0]
+    f.loft([[(u[0] + e, v[0] + e, z), (u[1] - e, v[0] + e, z), (u[1] - e, v[1] - e, z), (u[0] + e, v[1] - e, z)]
+            for e, z in ((0, w[0]), (soft * 0.15, w[0] + d * 0.62), (soft, w[1]))], color, 0.0, lv=lv)
+
+
+def quilt(f, u, v, w, cols, rows, color, gap=0.008, soft=0.03, lv=0):
+    """Field of pillows."""
+    du, dv = (u[1] - u[0]) / cols, (v[1] - v[0]) / rows
+    for i in range(cols):
+        for k in range(rows):
+            pillow(f, (u[0] + du * i + gap / 2, u[0] + du * (i + 1) - gap / 2), (v[0] + dv * k + gap / 2, v[0] + dv * (k + 1) - gap / 2), w, color, soft, lv)
+
+
+def smooth(f, c, axis, profile, color, n=36, lv=None):
+    """Turned body with all the segments asked for (the pen itself gives a radius below half a metre only 16)."""
+    f.put(K.geo_lathe_z(profile, n if f.lod == 0 else 14), f.m @ axis_frame(Vector(c), Vector(axis)), color, lv=lv)
+
+
+def corners(f, u, v, w, r=0.012, color="st_seam", inset=0.03):
+    """A screw in every corner of a field."""
+    if f.lod == 0:
+        for a in (u[0] + inset, u[1] - inset):
+            for b in (v[0] + inset, v[1] - inset):
+                f.screw((a, b, w), Z, r, color)
+
+
+def label(f, x, y, z, accent="st_orange", wide=0.12, high=0.045):
+    """Placard: white plate, coloured field, two dark lines. z = surface it sits on."""
+    if f.lod:
+        return
+    f.box((x, y, z - 0.001), (wide, high, 0.010), "st_white", bevel=0)
+    f.box((x + wide * 0.36, y, z + 0.0025), (wide * 0.18, high * 0.7, 0.010), accent, bevel=0)
+    for k in (-1, 1):
+        f.box((x - wide * 0.10, y + k * high * 0.17, z + 0.0025), (wide * 0.55, high * 0.12, 0.010), "st_dark", bevel=0)
+
+
+def pull(f, a, b, out, r, color):
+    """Plain handle of a drawer: square bar with mitred corners, a third of the triangles of Pen.handle."""
+    a, b, o = Vector(a), Vector(b), Vector(out)
+    s = o.normalized() * 0.01
+    f.rail([a - s, a + o, b + o, b - s], r, color, 0, 4)
+
+
+def latch(f, x, y, z, turn=0, color="st_dark"):
+    """Quarter turn latch: base, tongue, orange key."""
+    if f.lod:
+        return
+    g = f.sub(trs((x, y, z), (0, 0, turn)))
+    g.box((0, 0, 0.004), (0.036, 0.062, 0.014), color, bevel=0)
+    g.box((0, 0.010, 0.013), (0.016, 0.050, 0.014), "st_metal", bevel=0)
+
+
+def bays(a, b, step):
+    """Stretches of the ceiling between a and b."""
+    n = max(1, round((b - a) / step))
+    d = (b - a) / n
+    return [(a + d * i, a + d * (i + 1)) for i in range(n)]
+
+
+def fan_well(f, w0, w1):
+    """Opening in the ceiling with a shaft, the grille in front of it (frame of the ceiling: z down); the rotor is a part of its own."""
+    m = (w0 + w1) / 2
+    f.holed((-0.338, 0.338), (w0 + 0.012, w1 - 0.012), (-0.02, 0.040), (0, m), 0.285, "st_shell", 36, lv=0)
+    f.hoop((0, m, 0), Z, 0.262, 0.31, -0.30, 0.018, "st_shade", 36, lv=0)
+    f.tube((0, m, -0.31), (0, m, -0.285), 0.30, "st_black", 16, chamfer=0, lv=0)
+    f.tube((0, m, -0.29), (0, m, -0.19), 0.06, "st_dark", 12, chamfer=0, lv=0)
+    for k in range(3):                                      # the motor hangs on three struts behind the rotor
+        g = f.sub(trs((0, m, -0.24), (0, 0, 120 * k + 30)))
+        g.box((0.165, 0, 0), (0.23, 0.035, 0.03), "st_seam", bevel=0, lv=0)
+    f.tube((0, m, 0.012), (0, m, 0.043), 0.048, "st_shade", 12, chamfer=0, lv=0)
+    for k in range(8):
+        g = f.sub(trs((0, m, 0.026), (0, 0, 45 * k)))
+        g.box((0.167, 0, 0), (0.25, 0.012, 0.013), "st_seam", bevel=0, lv=0)
+    for r in (0.115, 0.185, 0.25):
+        f.hoop((0, m, 0.026), Z, r, r + 0.008, -0.0035, 0.0035, "st_seam", 24, lv=0)
+    corners(f, (-0.338, 0.338), (w0 + 0.012, w1 - 0.012), 0.040, 0.016, inset=0.06)
+    corners(f, (-0.255, 0.255), (m - 0.255, m + 0.255), 0.040, 0.013, inset=0.0)
+    f.box((0.0, w1 - 0.09, 0.041), (0.10, 0.022, 0.012), "glow_mint", bevel=0, lv=0)
+    label(f, -0.20, w1 - 0.09, 0.040, "st_mint")
+
+
+def fans(r, room, key):
+    """Rotors behind the grilles: ST_Fan_nn, free about y, joint = middle of the rotor."""
+    spans = bays(room.a + 0.02, room.b - 0.02, 1.45)
+    for i, name in sorted(FANS.get(key, {}).items()):
+        w = sum(spans[i]) / 2
+        t = r.moving(name, L.place(room, 0, room.high + FAN_UP, w), None, "Spin", Y, 240.0, "fan", "ceiling fan, runs while there is somebody on board")
+        room_pen(t, room).fan((0, room.high + FAN_UP, w), (0, -1, 0), FAN_R, 7, "st_dark", "st_orange", 0.08, lv=0)
 
 
 def section(hw, h, ch, low=-0.02):
@@ -19,20 +114,27 @@ def cross_wall(q, hw, h, ch, w, door=True, back=1):
     """Wall across a room at w, `back` = side its thickness lies on; with or without the door."""
     w0, w1 = sorted((w, w + back * WALL))
     if not door:
-        q.plate(section(hw, h, ch), w0, w1, "st_shell", 0.0, lv=1)
+        deep = [(u, v if v > 0.001 else -0.05) for u, v in section(hw, h, ch)]      # down into the sub-floor: closed joint
+        q.plate(deep, w0, w1, "st_shell", 0.0, lv=1)
         return
     a = DW + 0.03
     for s in (-1, 1):
-        side = [(s * a, -0.02), (s * hw, -0.02), (s * hw, h - ch)] + ([(s * (hw - ch), h)] if ch else []) + [(s * a, h)]
+        top = h if ch else h + 0.03                          # reaches past the edge of a flat ceiling: no crack in the corner
+        side = [(s * a, -0.02), (s * hw, -0.02), (s * hw, top - ch)] + ([(s * (hw - ch), h)] if ch else []) + [(s * a, top)]
         q.plate(side, w0, w1, "st_shell", 0.0, lv=1)
-    q.span((-a, a), (DH + 0.03, h), (w0 + 0.004, w1 - 0.004), "st_shell", 0.0, lv=1)
+    q.span((-a, a), (DH + 0.03, h if ch else h + 0.027), (w0 + 0.004, w1 - 0.004), "st_shell", 0.0, lv=1)
 
 
-def lining(q, hw, h, ch, a, b, floor_step=1.2, cols=4):
-    """Floor with plates, side walls, sloped edges and ceiling of a room between a and b."""
+def lining(q, hw, h, ch, a, b, floor_step=1.2, cols=4, wells=(), rich=False):
+    """Floor with plates, side walls, sloped edges and ceiling of a room between a and b; wells = middles of the fan shafts."""
     q.span((-hw - WALL + 0.01, hw + WALL - 0.01), (-0.16, -0.035), (a - 0.04, b + 0.04), "st_floor_dark", 0.0, lv=1)
     n = max(1, round((b - a) / floor_step))
     dw, du = (b - a) / n, 2 * hw / cols
+    if q.lod == 0 and rich:                                 # lifting slots of the plates that are walked on
+        for i in range(n):
+            for k in range(1, cols - 1):
+                for e in (0.11, dw - 0.11):
+                    q.box((-hw + du * (k + 0.5), 0.0, a + dw * i + e), (0.12, 0.014, 0.024), "st_floor_dark", bevel=0)
     if q.lod == 0:
         for i in range(n):
             for k in range(cols):
@@ -46,7 +148,16 @@ def lining(q, hw, h, ch, a, b, floor_step=1.2, cols=4):
         q.span((s * hw, s * (hw + WALL)), (-0.10, vw + 0.01), (a - 0.05, b + 0.05), "st_shell", 0.0, lv=1)
         if ch:
             q.plate([(s * hw, vw - 0.012), (s * (hw - ch - 0.012), h), (s * (hw - ch + 0.03), h + 0.06), (s * (hw + 0.05), vw + 0.03)], a - 0.05, b + 0.05, "st_white", 0.0, lv=1)
-    q.span((-(hw - ch), hw - ch), (h, h + WALL), (a - 0.05, b + 0.05), "st_shell", 0.0, lv=1)
+    if q.lod or not wells:
+        q.span((-(hw - ch), hw - ch), (h, h + WALL), (a - 0.05, b + 0.05), "st_shell", 0.0, lv=1)
+        return
+    f = q.sub(bone_frame((0, h, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0)))
+    low = a - 0.05
+    for m in wells:
+        f.span((-(hw - ch), hw - ch), (low, m - 0.4), (-WALL, 0), "st_shell", 0.0)
+        f.holed((-(hw - ch), hw - ch), (m - 0.4, m + 0.4), (-WALL, 0), (0, m), 0.30, "st_shell", 36)
+        low = m + 0.4
+    f.span((-(hw - ch), hw - ch), (low, b + 0.05), (-WALL, 0), "st_shell", 0.0)
 
 
 def slope_pen(q, hw, h, ch, s):
@@ -71,7 +182,11 @@ def light_bands(q, hw, h, ch, a, b, step=1.45, gaps=()):
             for e in (-1, 1):
                 f.box((m, 0.03 + e * 0.105, 0.065), (2 * half - 0.08, 0.02, 0.05), "st_shade", bevel=0.0, lv=0)
                 f.box((m + e * (half - 0.03), 0.03, 0.068), (0.03, 0.24, 0.045), "st_shade", bevel=0.0, lv=0)
+                f.box((m + e * half * 0.36, 0.03, 0.074), (0.014, 0.21, 0.024), "st_shade", bevel=0.0, lv=0)     # lamellae over the light
+                f.screw((m + e * (half - 0.05), 0.03 + e * 0.145, 0.055), Z, 0.012, "st_seam")
             f.box((m + half + 0.05, 0.03, 0.02), (0.05, 0.40, 0.09), "st_seam", bevel=0.0, lv=0)
+            for e in (-0.16, 0.16):
+                f.screw((m + half + 0.05, 0.03 + e, 0.065), Z, 0.012, "st_dark")
             if i % 2 == 0:
                 f.handle((m - half + 0.2, -0.27, 0.0), (m + half - 0.2, -0.27, 0.0), (0, -0.02, 0.075), 0.017, "st_orange" if i % 4 == 2 else "st_metal")
 
@@ -85,14 +200,23 @@ def ceiling(q, hw, h, ch, a, b, key, step=1.45, keep=()):
     f = q.sub(bone_frame((0, h, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0)))         # x across, y along w, z down
     for i in range(n):
         w0, w1 = a + d * i, a + d * (i + 1)
+        if i in FANS.get(key, {}) and q.lod == 0:
+            for e in (-1, 1):
+                f.panel(tuple(sorted((e * 0.36, e * half))), (w0, w1), (-0.02, 0.028), "st_white", bevel=0.008, rivets=True, lv=0)
+            fan_well(f, w0, w1)
+            rnd.random()
+            continue
         if any(w1 > k0 and w0 < k1 for k0, k1 in keep):
             f.panel((-half, half), (w0, w1), (-0.02, 0.022), "st_white", bevel=0.008, lv=0)
             continue
         f.panel((-half, -0.36), (w0, w1), (-0.02, 0.028), "st_white", bevel=0.008, rivets=True, lv=0)
         if rnd.random() < 0.5:
             f.louvre((-0.34, 0.34), (w0 + 0.06, w1 - 0.06), (0.0, 0.055), 14, "st_shade", "st_white", "st_black")
+            corners(f, (-0.34, 0.34), (w0 + 0.06, w1 - 0.06), 0.055, 0.012, inset=0.0225)
         else:
             f.panel((-0.35, 0.35), (w0, w1), (-0.02, 0.040), "st_shell", bevel=0.01, lv=0)
+            corners(f, (-0.338, 0.338), (w0 + 0.012, w1 - 0.012), 0.040, 0.014, inset=0.05)
+            label(f, 0.20, w0 + 0.10, 0.040, ("st_mint", "st_orange")[i % 2])
             f.ring((0, (w0 + w1) / 2, 0.03), Z, 0.17, 0.24, 0.0, 0.05, "st_shade", 24, 0.01, lv=0)
             f.tube((0, (w0 + w1) / 2, 0.035), (0, (w0 + w1) / 2, 0.052), 0.172, "st_black", 20, chamfer=0, lv=0)
             for k in range(5):
@@ -146,6 +270,8 @@ def rack(f, wide, high, kind, key, deep=L.RACK):
         f.span((s * (hw - 0.045), s * hw), (0.105, high - 0.006), (z - 0.02, deep), "st_shade", 0.0)
         for k in range(4):
             f.box((s * (hw - 0.022), 0.3 + k * (high - 0.5) / 3, deep), (0.018, 0.05, 0.012), "st_dark", bevel=0)
+        for y in (0.16, 0.42 + (high - 0.5) / 3, high - 0.06):
+            f.screw((s * (hw - 0.0225), y, deep), Z, 0.010, "st_seam")
     iw = hw - 0.055
     lo, hi = 0.13, high - 0.03
     {"drawers": _drawers, "bags": _bags, "instruments": _instruments, "locker": _locker, "vent": _vent, "power": _power, "plants": _plants}[kind](f, rnd, iw, lo, hi, z)
@@ -163,9 +289,12 @@ def _drawers(f, rnd, iw, lo, hi, z):
             b = a + 2 * iw / parts
             f.span((a + 0.008, b - 0.008), (y + 0.008, y + h - 0.008), (z - 0.01, z + 0.022), "st_shell" if rnd.random() < 0.3 else "st_white", 0.008)
             m, g = (a + b) / 2, min(0.16, (b - a) * 0.28)
-            f.handle((m - g, y + h * 0.5, z + 0.022), (m + g, y + h * 0.5, z + 0.022), (0, 0, 0.045), 0.011, "st_metal")
+            pull(f, (m - g, y + h * 0.5, z + 0.022), (m + g, y + h * 0.5, z + 0.022), (0, 0, 0.045), 0.011, "st_metal")
             f.box((a + 0.09, y + h - 0.05, z + 0.022), (0.10, 0.035, 0.012), rnd.choice(("st_mint", "st_orange", "st_shade", "st_shade")), bevel=0)
             f.box((b - 0.05, y + h * 0.5, z + 0.022), (0.035, 0.06, 0.018), "st_dark", bevel=0)
+            f.box((b - 0.05, y + h * 0.5 + 0.012, z + 0.032), (0.014, 0.026, 0.012), "st_metal", bevel=0)
+            for c in (a + 0.028, b - 0.028):
+                f.screw((c, y + 0.030, z + 0.022), Z, 0.008, "st_seam")
         y += h
 
 
@@ -182,6 +311,9 @@ def _bags(f, rnd, iw, lo, hi, z):
             f.box((s * iw * 0.52, y + h / 2, z + out + 0.026), (0.045, h - 0.03, 0.012), "st_dark", bevel=0)
             f.box((s * iw * 0.52, y + h * 0.42, z + out + 0.034), (0.07, 0.05, 0.014), "st_seam", bevel=0)
         f.box((0, y + h * 0.62, z + out + 0.026), (0.20, 0.10, 0.008), "st_white" if color != "st_white" else "st_shade", bevel=0)
+        f.box((0, y + h * 0.24, z + out + 0.027), (0.24, 0.020, 0.012), "st_seam", bevel=0)         # zip with its pull, loop to carry
+        f.box((0.10, y + h * 0.24 - 0.022, z + out + 0.029), (0.014, 0.036, 0.012), "st_orange", bevel=0)
+        f.rail([(-0.07, y + h * 0.86, z + out + 0.015), (-0.07, y + h * 0.86, z + out + 0.055), (0.07, y + h * 0.86, z + out + 0.055), (0.07, y + h * 0.86, z + out + 0.015)], 0.009, "st_dark", 0.02, 4)
         f.box((-0.045, y + h * 0.62, z + out + 0.031), (0.07, 0.05, 0.008), rnd.choice(("st_orange", "st_mint")), bevel=0)
 
 
@@ -193,6 +325,10 @@ def screen(f, x, y, w, h, z, key, glow="glow_screen", tilt=0):
     g.box((0, 0, 0.024), (w - 0.05, h - 0.05, 0.012), "st_screen", bevel=0, lv=1)
     if f.lod:
         return
+    for s in (-1, 1):                                       # screws and a small lamp in the frame
+        for e in (-1, 1):
+            g.screw((s * (w / 2 - 0.0135), e * (h / 2 - 0.0135), 0.025), Z, 0.006, "st_seam")
+    g.box((w * 0.3, -h / 2 + 0.0125, 0.025), (0.03, 0.008, 0.008), "glow_mint", bevel=0)
     a, b, t = -w / 2 + 0.05, w / 2 - 0.05, h / 2 - 0.05
     g.box(((a + b) / 2, t - 0.012, 0.0325), (b - a, 0.016, 0.006), glow, bevel=0)
     rows = max(2, int((h - 0.14) / 0.045))
@@ -237,6 +373,9 @@ def _instruments(f, rnd, iw, lo, hi, z):
         f.tube((x, lo + 1.03, c - 0.005), (x, lo + 1.03, c + 0.03), 0.036, "st_dark", 10, chamfer=0)
         f.box((x, lo + 1.045, c + 0.03), (0.010, 0.03, 0.012), "st_white", bevel=0)
         f.box((x, lo + 0.91, c), (0.05, 0.02, 0.012), rnd.choice(("glow_mint", "glow_orange", "glow_mint")), bevel=0)
+    corners(f, (-iw + 0.006, iw - 0.006), (lo + 0.007, lo + 0.413), c, 0.009, inset=0.028)
+    corners(f, (-iw + 0.006, iw - 0.006), (lo + 0.427, lo + 0.793), c, 0.009, inset=0.028)
+    label(f, iw * 0.5, lo + 0.755, c, "st_mint", 0.14, 0.034)
     if blocks[3][1] - blocks[3][0] > 0.35:
         screen(f, 0, (blocks[3][0] + blocks[3][1]) / 2, 2 * iw - 0.10, blocks[3][1] - blocks[3][0] - 0.08, c + 0.015, rnd.random())
 
@@ -249,6 +388,14 @@ def _locker(f, rnd, iw, lo, hi, z):
             z + 0.02, z + 0.044, "st_shell", 0.008)
     m = (lo + hi) / 2
     f.box((iw - 0.12, m, z + 0.036), (0.10, 0.30, 0.03), "st_shade", bevel=0)
+    for e in (-1, 1):
+        f.screw((iw - 0.12, m + e * 0.128, z + 0.051), Z, 0.009, "st_dark")
+    for x, y in ((-iw * 0.55, lo + 0.70), (iw * 0.55, lo + 0.70), (-iw * 0.55, lo + 0.19), (iw * 0.55, lo + 0.19)):
+        f.screw((x, y, z + 0.044), Z, 0.010, "st_seam")
+    for k in range(3):                                      # air slots
+        f.box((iw * 0.40, hi - 0.40 - 0.035 * k, z + 0.034), (iw * 0.40, 0.012, 0.010), "st_dark", bevel=0)
+    for y in (lo + 0.60, hi - 0.60):
+        latch(f, iw - 0.075, y, z + 0.034)
     f.handle((iw - 0.12, m - 0.10, z + 0.05), (iw - 0.12, m + 0.10, z + 0.05), (0, 0, 0.04), 0.013, "st_orange")
     for y in (lo + 0.25, m, hi - 0.25):
         f.tube((-iw + 0.03, y - 0.06, z + 0.03), (-iw + 0.03, y + 0.06, z + 0.03), 0.018, "st_seam", 8, chamfer=0)
@@ -262,8 +409,8 @@ def _vent(f, rnd, iw, lo, hi, z):
     f.span((-iw + 0.006, iw - 0.006), (m, hi), (z - 0.01, z + 0.018), "st_white", 0.007)
     c = (0, (m + hi) / 2 + 0.08, z + 0.018)
     r = min(iw * 0.62, 0.34)
-    f.ring(c, Z, r, r + 0.06, -0.01, 0.055, "st_shade", 28, 0.01)
-    f.tube((c[0], c[1], z + 0.012), (c[0], c[1], z + 0.024), r + 0.005, "st_black", 24, chamfer=0)
+    f.hoop(c, Z, r, r + 0.06, -0.01, 0.055, "st_shade", 32, 0.01)
+    f.tube((c[0], c[1], z + 0.012), (c[0], c[1], z + 0.024), r + 0.02, "st_black", 24, chamfer=0)
     for k in range(3):
         a = math.radians(60 * k + 15)
         d = Vector((math.cos(a), math.sin(a), 0)) * (r + 0.02)
@@ -271,6 +418,10 @@ def _vent(f, rnd, iw, lo, hi, z):
     for q in (0.42, 0.74):
         f.ring((c[0], c[1], c[2] + 0.032), Z, r * q, r * q + 0.018, -0.009, 0.009, "st_metal", 20, 0.0)
     f.box((0, m + 0.10, z + 0.018), (0.36, 0.07, 0.014), "st_mint", bevel=0)
+    corners(f, (-iw + 0.006, iw - 0.006), (m, hi), z + 0.018, 0.011, inset=0.04)
+    for k in range(8):
+        a = math.radians(45 * k + 22.5)
+        f.screw((c[0] + math.cos(a) * (r + 0.03), c[1] + math.sin(a) * (r + 0.03), c[2] + 0.055), Z, 0.010, "st_seam")
 
 
 def _power(f, rnd, iw, lo, hi, z):
@@ -282,6 +433,10 @@ def _power(f, rnd, iw, lo, hi, z):
         for s in (-1, 1):
             f.tube((s * iw * 0.55, y + 0.15, z + 0.045), (s * iw * 0.55, y + 0.15, z + 0.075), 0.04, "st_dark", 8, chamfer=0)
         f.box((0, y + 0.15, z + 0.055), (0.16, 0.07, 0.01), "st_white", bevel=0)
+        for s in (-1, 1):                                   # belts over the battery, lead between the terminals
+            f.box((s * iw * 0.28, y + 0.15, z + 0.052), (0.03, 0.29, 0.012), "st_foil_dark", bevel=0)
+        f.rail([(-iw * 0.55, y + 0.15, z + 0.07), (-iw * 0.55, y + 0.15, z + 0.10), (-iw * 0.55, y + 0.24, z + 0.10), (iw * 0.55, y + 0.24, z + 0.10), (iw * 0.55, y + 0.15, z + 0.10), (iw * 0.55, y + 0.15, z + 0.07)],
+               0.010, ("st_orange", "st_black", "st_orange")[i], 0.03, 5)
     top = lo + 1.17
     f.span((-iw + 0.03, iw - 0.03), (top, hi - 0.03), (z - 0.005, z + 0.03), "st_white", 0.01)
     rows = max(1, int((hi - top - 0.2) / 0.17))
@@ -326,8 +481,17 @@ def door_frame(f, glow="glow_mint", accent="st_mint"):
         f.plate([(s * (out - 0.004), 0.004), (s * (out + 0.055), 0.004), (s * (out + 0.055), DH - 0.05), (s * (out - 0.004), DH + 0.006)], -0.02, 0.035, "st_dark", 0.0, lv=0)
         f.box((s * (a + 0.055), 1.25, 0.066), (0.022, 1.9, 0.012), glow, bevel=0, lv=0)
         f.box((s * (a + 0.062), 0.16, 0.070), (0.085, 0.22, 0.018), accent, bevel=0, lv=0)
+        for k in range(6):                                  # bolts of the frame, foot of the accent plate
+            f.screw((s * (a + 0.100), 0.42 + 0.38 * k, 0.065), Z, 0.010, "st_dark")
+        for x, y in ((0.032, 0.075), (0.092, 0.075), (0.032, 0.245), (0.092, 0.245)):
+            f.screw((s * (a + x), y, 0.079), Z, 0.007, "st_dark")
+        for y in (0.72, 1.60):                              # hinge blocks on the dark side strip
+            f.box((s * (out + 0.026), y, 0.036), (0.034, 0.16, 0.022), "st_seam", bevel=0, lv=0)
     f.span((-out, out), (top - 0.001, DH + 0.10), (-0.03, 0.07), "st_shade", 0.012, lv=1)
     f.box((0, DH + 0.05, 0.070), (1.5, 0.022, 0.014), glow, bevel=0, lv=0)
+    for s in (-1, 1):
+        for x in (0.80, 0.98):
+            f.screw((s * x, DH + 0.053, 0.070), Z, 0.012, "st_dark")
 
 
 def tunnel(q, a, b):
@@ -343,6 +507,10 @@ def tunnel(q, a, b):
             for i in range(4):                                  # ribs of the bellows, let into the wall
                 w = a + 0.22 + i * (b - a - 0.44) / 3
                 q.span((s * (DW - 0.004), s * (DW + 0.02)), (0.02, DH - 0.02), (w - 0.035, w + 0.035), "st_shade", 0.0)
+        if q.lod == 0:
+            for i in range(3):                                  # guide light between the ribs
+                w = a + 0.22 + (i + 0.5) * (b - a - 0.44) / 3
+                q.span((s * (DW - 0.003), s * (DW + 0.02)), (0.10, 0.14), (w - 0.12, w + 0.12), "glow_mint", 0.0)
     q.span((-DW, DW), (DH, DH + 0.09), (a, b), "st_white", 0.0, lv=1)
     q.box((0, DH - 0.004, (a + b) / 2), (0.5, 0.02, (b - a) * 0.7), "glow_panel", bevel=0, lv=0)
 
@@ -354,13 +522,17 @@ def sign_plate(f, wide=1.75, accent="st_mint"):
     f.box((0, y, 0.033), (wide - 0.05, 0.22, 0.02), "st_screen", bevel=0, lv=1)
     for s in (-1, 1):
         f.box((s * (wide / 2 + 0.035), y, 0.015), (0.05, 0.27, 0.05), accent, bevel=0, lv=0)
+        for e in (-0.09, 0.09):
+            f.screw((s * (wide / 2 + 0.035), y + e, 0.040), Z, 0.009, "st_dark")
 
 
 def room_shell(r, p, room, key, end="wall", keep=(), cols=4):
     """Everything of a room that is the same everywhere. end = wall | open (the caller builds the far wall)."""
     q = room_pen(p, room)
     a, b = room.a, room.b
-    lining(q, room.half, room.high, room.chamfer, a, b, cols=cols)
+    wells = [sum(bays(a + 0.02, b - 0.02, 1.45)[i]) / 2 for i in sorted(FANS.get(key, {}))]
+    lining(q, room.half, room.high, room.chamfer, a, b, cols=cols, wells=wells, rich=room is not L.UPGRADES)
+    fans(r, room, key)
     cross_wall(q, room.half, room.high, room.chamfer, a, True, -1)
     if end == "wall":
         cross_wall(q, room.half, room.high, room.chamfer, b, False, 1)
@@ -375,6 +547,15 @@ def room_shell(r, p, room, key, end="wall", keep=(), cols=4):
             for y0, y1 in ((0.02, 0.90), (0.90, 1.75), (1.75, min(2.36, room.high - room.chamfer - 0.02))):
                 f.panel((lo, hi), (y0, y1), (-0.01, 0.024), "st_white", bevel=0.008, rivets=True)
             f.handle((s * (DW + 0.30), 1.02, 0.024), (s * (DW + 0.30), 1.62, 0.024), (0, 0, 0.065), 0.018, "st_orange")
+            if room is not L.UPGRADES:
+                label(f, s * (DW + 0.72), 1.62, 0.024, "st_mint")
+                f.louvre(tuple(sorted((s * (DW + 0.52), s * (DW + 0.94)))), (0.16, 0.42), (0.014, 0.056), 5, "st_seam", "st_shade", "st_black")
+                f.box((s * (DW + 0.72), 1.32, 0.030), (0.16, 0.24, 0.036), "st_shade", bevel=0)            # wall box with a switch and two lamps
+                f.box((s * (DW + 0.72), 1.33, 0.050), (0.05, 0.09, 0.016), "st_dark", bevel=0)
+                f.box((s * (DW + 0.72), 1.345, 0.061), (0.022, 0.034, 0.018), "st_orange", bevel=0)
+                for e in (-1, 1):
+                    f.box((s * (DW + 0.72) + e * 0.035, 1.415, 0.049), (0.018, 0.012, 0.010), ("glow_orange", "glow_mint")[e > 0], bevel=0)
+                f.rail([(s * (DW + 0.72), 1.21, 0.034), (s * (DW + 0.72), 0.62, 0.034)], 0.013, "st_dark", 0, 5)
     return q
 
 
@@ -392,6 +573,13 @@ def hatch(f, y=1.25, r=0.78, accent="st_orange"):
         a = math.radians(60 * k)
         d = Vector((math.cos(a), math.sin(a), 0))
         f.rail([Vector(c) + d * 0.30 + Vector((0, 0, 0.10)), Vector(c) + d * (r - 0.09) + Vector((0, 0, 0.062))], 0.028, "st_shade", 0, 6)
+    for k in range(8):                                      # dogs that hold the lid, hinge on the left
+        a = math.radians(45 * k + 11.25)
+        g = f.sub(trs((math.cos(a) * (r + 0.01), y + math.sin(a) * (r + 0.01), 0.05), (0, 0, math.degrees(a))))
+        g.box((0.0, 0, 0.018), (0.17, 0.055, 0.085), "st_metal", bevel=0)
+        g.box((-0.045, 0, 0.066), (0.045, 0.034, 0.024), accent, bevel=0)
+    for e in (-1, 1):
+        label(f, e * 0.34, y - r - 0.24, 0.0, accent, 0.20, 0.07)
     f.ring(c, Z, 0.21, 0.25, 0.15, 0.19, accent, 24, 0.008)
     f.tube((0, y, 0.09), (0, y, 0.19), 0.05, "st_dark", 12)
     for k in range(3):
