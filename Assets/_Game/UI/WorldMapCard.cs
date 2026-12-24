@@ -140,6 +140,12 @@ namespace PlanetHarvest.UI
                         known ? Localization.Format("site.percent", Mathf.FloorToInt(share * 100)) : string.Empty);
                     break;
                 }
+                case MapMarkerKind.Find:
+                {
+                    string model = mining.Finds.PlaceOf(markers.NumberOf(index)).Model;
+                    Write(FindText.Name(model), FindText.About(model), UiKit.Cyan, -1, string.Empty);
+                    break;
+                }
                 case MapMarkerKind.Mate:
                     Write(mining.Crew.NameOf(markers.NumberOf(index)), Localization.Text("map.mate"), UiKit.Muted, -1, string.Empty);
                     break;

@@ -1,0 +1,12 @@
+{
+  "model": "Sea_PearlShell",
+  "half": [6.32, 5.25],
+  "height": 7.09,
+  "foundation": 3.0,
+  "bury": 2.8,
+  "site": false,
+  "interior": [],
+  "tris": [39824, 14852, 2458],
+  "extra_tris": {"reveal": 0, "lines": 836},
+  "colliders": 4
+}

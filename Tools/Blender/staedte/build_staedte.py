@@ -41,7 +41,7 @@ ALLOW = (
     ("near", "*:growth", "*:growth", None, 0, "strands and leaves of one plant grow into each other"),
     ("graze", "*:rubble", "*", None, 0, "fallen blocks and drifts of sediment lie slightly sunk in the floor and in each other"),
 )
-MODULES = ("hafen", "schleuse", "hochstadt", "wildnis")
+MODULES = ("hafen", "schleuse", "hochstadt", "wildnis", "meeresgrund_a", "meeresgrund_b")
 # Models with findings left from the clean-up of 23.12.2026: the audit reports them, but does not stop their export. Take a name
 # out as soon as the model is clean; every model that is not listed here is blocked by a finding. After the second pass only
 # Lock_Portal is left (LOD1, one `near` between a root strand and a water line).

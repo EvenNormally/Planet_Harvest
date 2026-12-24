@@ -170,7 +170,8 @@ namespace PlanetHarvest.UI
             if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry) && !LogisticsTexts.TryGetValue(key, out entry) &&
                 !DeviceTexts.TryGetValue(key, out entry) && !LookTexts.TryGetValue(key, out entry) && !FieldTexts.TryGetValue(key, out entry) &&
                 !TestWorldTexts.TryGetValue(key, out entry) && !BeamTexts.TryGetValue(key, out entry) && !WindowTexts.TryGetValue(key, out entry) &&
-                !MapTexts.TryGetValue(key, out entry) && !SiteTexts.TryGetValue(key, out entry)) return key;
+                !MapTexts.TryGetValue(key, out entry) && !SiteTexts.TryGetValue(key, out entry) &&
+                !FindTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
 
@@ -205,6 +206,7 @@ namespace PlanetHarvest.UI
                 foreach (var entry in WindowTexts) yield return entry;
                 foreach (var entry in MapTexts) yield return entry;
                 foreach (var entry in SiteTexts) yield return entry;
+                foreach (var entry in FindTexts) yield return entry;
             }
         }
     }

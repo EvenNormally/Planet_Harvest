@@ -819,6 +819,7 @@ namespace PlanetHarvest.Mining
             landscape.Populate(planet, view, Elevator.Models, Placement);
             Elevator.WaterLines = landscape.Water;
             PrepareSites();
+            PrepareFinds();
             Placement.Water = landscape.InLake;
             Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
             PrepareLicenses();
@@ -3049,6 +3050,7 @@ namespace PlanetHarvest.Mining
             CheckEnding();
             CheckWorkshopGrant();
             StepSites();
+            StepFinds();
             RideLift();
             FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.

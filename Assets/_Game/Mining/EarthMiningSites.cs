@@ -142,6 +142,7 @@ namespace PlanetHarvest.Mining
         /// </summary>
         internal void RestoreExcavated(int[] done, bool full)
         {
+            if (full) SettleFinds();
             if (Digs == null) return;
             Digs.Restore(done);
             if (full) Digs.Recount();

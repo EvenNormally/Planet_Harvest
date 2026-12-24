@@ -50,6 +50,10 @@ namespace PlanetHarvest.UI
         /// <summary>Dug share of the site in whole percent, −1 while its cells are still being counted.</summary>
         public int SitePercent;
         public bool SiteDone;
+        /// <summary>Landmark of the sea floor under the crosshair (null = none), its description or what is left to do.</summary>
+        public string FindName, FindText;
+        /// <summary>The water has fallen below the landmark's top.</summary>
+        public bool FindKnown;
 
         /// <summary>What is unlocked or built, so the list never offers a key that does nothing.</summary>
         public bool Scanner, Sonar, Collector, Beams, Robots, GiantRobots, Removable, Skills, Dynamite, Dash, Thrust;
@@ -239,6 +243,10 @@ namespace PlanetHarvest.UI
         /// </summary>
         public static bool ShowsSite(in GuideContext c) => c.OnPlanet && c.SiteName != null && c.Spot == GuideSpot.None &&
             !c.AimsPlant && !c.AimsHeart && !(c.SiteDone && c.AimsRock);
+
+        /// <summary>The aim card names the landmark of the sea floor in front of the player; anything of the crew's goes first.</summary>
+        public static bool ShowsFind(in GuideContext c) => c.OnPlanet && c.FindName != null && c.SiteName == null && c.Spot == GuideSpot.None &&
+            !c.AimsPlant && !c.AimsHeart;
 
         /// <summary>The key of an action as it is bound for the device used last.</summary>
         public static string KeyOf(in GuideAction action) =>
