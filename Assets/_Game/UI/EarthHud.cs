@@ -166,7 +166,7 @@ namespace PlanetHarvest.UI
             if (unloadRing)
             {
                 // One ring for both holds: unloading at the hopper and firing at the console.
-                float hold = mining ? Mathf.Max(mining.UnloadProgress, mining.FireProgress) : 0;
+                float hold = mining ? Mathf.Max(mining.UnloadProgress, Mathf.Max(mining.FireProgress, mining.StowProgress)) : 0;
                 unloadRing.gameObject.SetActive(hold > 0 && mining.Menu == FieldMenu.Closed);
                 unloadRing.fillAmount = hold;
             }
@@ -583,6 +583,8 @@ namespace PlanetHarvest.UI
 
         private readonly System.Text.StringBuilder vehicleBuilder = new System.Text.StringBuilder(192);
         private string vehicleShown;
+        private int hoverSeen = int.MinValue;
+        private static readonly string[] dockCardKeys = { null, "dock.card.1", "dock.card.2", "dock.card.3", "dock.card.4", "dock.card.5" };
 
         /// <summary>The vehicle card: name, and for heavy vehicles mode, pattern and what the machine reports.</summary>
         private void RefreshVehicle()
@@ -591,11 +593,29 @@ namespace PlanetHarvest.UI
             bool show = riding != null;
             if (vehicleCard.gameObject.activeSelf != show) vehicleCard.gameObject.SetActive(show);
             ores.Lift = show ? vehicleCard.sizeDelta.y + 6 : 0;
-            if (!show) { vehicleShown = null; return; }
+            if (!show) { vehicleShown = null; hoverSeen = int.MinValue; return; }
             var driver = mining.Vehicles.Driver(riding.Value);
+            var hold = driver == null ? mining.Vehicles.Cargo(riding.Value) : null;
+            var docking = mining.Buildings ? mining.Buildings.DockingOf(riding.Value) : global::PlanetHarvest.Buildings.DockActivity.Idle;
+            if (driver == null)
+            {
+                // Hover vehicles: the card only changes with the hold and with what a dock does, so it is only written then.
+                int seen = unchecked((((int)riding.Value * 31 + (hold != null ? hold.Revision : -1)) * 31 + (int)docking) * 31 + Localization.Revision);
+                if (seen == hoverSeen && vehicleShown != null) return;
+                hoverSeen = seen;
+            }
             var text = vehicleBuilder;
             text.Length = 0;
             text.Append("<b>").Append(Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).Name)).Append("</b>");
+            if (hold != null && hold.Capacity > 0)
+                text.Append('\n').Append(UiKit.MutedTag).Append(Localization.Format("heavy.cargo", hold.Amount / HarvestInventory.CubicMetre,
+                    hold.Capacity / HarvestInventory.CubicMetre)).Append(UiKit.EndTag);
+            if (docking != global::PlanetHarvest.Buildings.DockActivity.Idle)
+            {
+                // What the cargo dock under the vehicle does: the driver sees it without getting off.
+                bool waits = docking == global::PlanetHarvest.Buildings.DockActivity.Blocked || docking == global::PlanetHarvest.Buildings.DockActivity.Paused;
+                text.Append('\n').Append(waits ? UiKit.WarnTag : UiKit.MutedTag).Append(Localization.Text(dockCardKeys[(int)docking])).Append(UiKit.EndTag);
+            }
             if (driver != null)
             {
                 string mode = Localization.Text(driver.StateKey);
@@ -712,7 +732,7 @@ namespace PlanetHarvest.UI
                     if (driver != null) ActionGuide.Parse(Localization.Text(driver.HintKey), guideRows, out plain);
                     else
                     {
-                        ActionGuide.Riding(null, guideActions);
+                        ActionGuide.Riding(null, guideActions, global::PlanetHarvest.Vehicles.HoldAccess.Open(mining.Riding.Value));
                         ActionGuide.Resolve(guideActions, guideRows);
                     }
                     break;
@@ -861,6 +881,7 @@ namespace PlanetHarvest.UI
             {
                 context.Spot = GuideSpot.Vehicle;
                 context.SpotName = Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
+                context.SpotHold = global::PlanetHarvest.Vehicles.HoldAccess.Open(mining.NearVehicle.Value);
             }
             else if (mining.AtLift != 0) context.Spot = mining.AtLift == 1 ? GuideSpot.LiftToRim : GuideSpot.LiftToDeck;
             else if (mining.AtWorkshop) context.Spot = GuideSpot.Bank;

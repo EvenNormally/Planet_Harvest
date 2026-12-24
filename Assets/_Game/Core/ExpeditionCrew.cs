@@ -2067,6 +2067,17 @@ namespace PlanetHarvest.Core
                     miner.Vehicles.TryMount((Vehicles.VehicleKind)p.choice, m.Seat, p.position);
                 return;
             }
+            if (p.kind == "vehicle_stow" || p.kind == "vehicle_take")
+            {
+                // Backpack ↔ open hold (#475): choice = vehicle, contact.x = material (0 = everything). The host checks reach and room.
+                if (m.Location == Station.CrewLocation.Planet && (uint)p.choice < Vehicles.VehicleBay.Count)
+                {
+                    long moved = miner.Vehicles.MoveHold((Vehicles.VehicleKind)p.choice, m.Seat, m.Pack, p.position, (MaterialId)p.contact.x,
+                        p.kind == "vehicle_stow", out string result);
+                    Notice(m, result, (moved / HarvestInventory.CubicMetre).ToString());
+                }
+                return;
+            }
             if (p.kind == "vehicle_dismount")
             {
                 // Heavy vehicles: E unloads near a beam hopper, otherwise the guest climbs off (same call as the host's E).

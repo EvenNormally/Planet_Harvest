@@ -90,6 +90,8 @@ namespace PlanetHarvest.Vehicles
         public bool Heavy => Dig != VehicleDig.None;
         /// <summary>Hover vehicle with a hold that gathers full backpacks (drift collector).</summary>
         public bool Collector => CollectRange > 0;
+        /// <summary>The hold can be reached by hand: stow the backpack into it and take material out (<see cref="HoldAccess"/>, #475).</summary>
+        public bool OpenHold => Kind == VehicleKind.HoverHauler;
         /// <summary>Has a cargo hold as bought (the hover bike gets saddlebags at stage 2, see <see cref="CargoCapacityAt"/>).</summary>
         public bool HasCargo => CargoCubicMetres > 0;
         public long CargoCapacity => CargoCubicMetres * HarvestInventory.CubicMetre;
@@ -1152,6 +1154,43 @@ namespace PlanetHarvest.Vehicles
             var excavator = VehicleUpgrades.Stage(VehicleKind.BucketWheel, state[b].level);
             if (state[b].owned && holds[b] != null && excavator.TransferRate > 0 && (hauler.rider >= 0 || stage.PassiveIntake))
                 Transload(holds[b], WorldPosition(b), hold, haulerAt, excavator.TransferRange, excavator.TransferRate, TransferInterval);
+        }
+
+        /// <summary>
+        /// The vehicle whose hold this crew member can reach by hand (<see cref="HoldAccess"/>): the one they ride, else the
+        /// nearest one in reach on foot; null when there is none.
+        /// </summary>
+        public VehicleKind? HoldInReach(int seat, Vector3 at)
+        {
+            float best = float.MaxValue;
+            VehicleKind? found = null;
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (!s.owned || holds[i] == null || !Catalog[i].OpenHold) continue;
+                if (s.rider == seat) return (VehicleKind)i;
+                Vector3 vehicle = WorldPosition(i);
+                float d = (vehicle - at).sqrMagnitude;
+                if (d < best && HoldAccess.InReach((VehicleKind)i, false, at, vehicle)) { best = d; found = (VehicleKind)i; }
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Host: a crew member moves material between their backpack and an open hold, one material or everything
+        /// (<see cref="MaterialId.None"/>). The same check for the local player and for a guest's request: owned, open, in
+        /// reach. Returns the moved volume and the text key that says what happened.
+        /// </summary>
+        public long MoveHold(VehicleKind kind, int seat, HarvestInventory pack, Vector3 at, MaterialId material, bool stow, out string result)
+        {
+            result = "hold.far";
+            if ((uint)kind >= (uint)state.Length || pack == null || (uint)material >= HarvestInventory.MaterialSlots) return 0;
+            var s = state[(int)kind];
+            var hold = holds[(int)kind];
+            if (!s.owned || hold == null || !HoldAccess.InReach(kind, s.rider == seat, at, WorldPosition((int)kind))) return 0;
+            long moved = stow ? HoldAccess.Stow(pack, hold, material) : HoldAccess.Take(hold, pack, material);
+            result = HoldAccess.ResultKey(moved, stow, pack, hold);
+            return moved;
         }
 
         /// <summary>Where a vehicle is now, also while someone rides it (cargo docks, hold access).</summary>

@@ -168,6 +168,30 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void AVehicleWithAnOpenHoldOffersStowingOnTheHeldInteractKey()
+        {
+            // On foot next to the hauler: a press gets on, holding the same key stows the backpack (#475).
+            ActionGuide.OnFoot(new GuideContext { OnPlanet = true, Spot = GuideSpot.Vehicle, SpotName = "Hoverhauler", SpotHold = true }, actions);
+            var ride = actions.Find(a => a.Text == "guide.ride");
+            var stow = actions.Find(a => a.Text == "guide.stow");
+            Assert.IsFalse(ride.Hold);
+            Assert.IsTrue(stow.Hold, "held");
+            Assert.AreEqual(GuideTier.Spot, stow.Tier);
+            Assert.AreEqual(ActionGuide.KeyOf(ride), ActionGuide.KeyOf(stow), "the same key");
+            Assert.AreNotEqual(Localization.Text("guide.stow"), "guide.stow", "worded");
+
+            ActionGuide.OnFoot(new GuideContext { OnPlanet = true, Spot = GuideSpot.Vehicle, SpotName = "Hoverbike" }, actions);
+            Assert.IsFalse(actions.Exists(a => a.Text == "guide.stow"), "other vehicles do not offer it");
+
+            // In the saddle: get off, or hold to stow.
+            ActionGuide.Riding("Hoverhauler", actions, true);
+            Assert.IsTrue(actions.Exists(a => a.Text == "guide.stow" && a.Hold));
+            Assert.IsTrue(actions.Exists(a => a.Text == "guide.dismount" && !a.Hold));
+            ActionGuide.Riding("Hoverbike", actions);
+            Assert.IsFalse(actions.Exists(a => a.Text == "guide.stow"));
+        }
+
+        [Test]
         public void TheKeysFollowTheDeviceAndKeysTheGamepadLacksAreLeftOut()
         {
             ActionGuide.OnFoot(Everything(GuideSpot.Device, GuideHand.Tool), actions);

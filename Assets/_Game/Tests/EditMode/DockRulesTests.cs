@@ -178,6 +178,51 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void TheActivityTellsWhatTheDockDoesWithTheHold()
+        {
+            var dock = Dock();
+            Assert.AreEqual(DockActivity.Idle, DockRules.Activity(dock, null, program), "no vehicle");
+            var hold = Hold(100, Stone, 60);
+            Assert.AreEqual(DockActivity.Unloading, DockRules.Activity(dock, hold, program));
+            Assert.IsTrue(DockRules.Runs(DockRules.Activity(dock, hold, program)));
+            Assert.AreEqual(Stone, DockRules.Shown(dock, hold, program, MaterialId.None));
+
+            // The activity says exactly whether the next step moves something.
+            while (DockRules.Activity(dock, hold, program) == DockActivity.Unloading)
+                Assert.Greater(DockRules.Transfer(dock, hold, program, DockRules.StepSeconds), 0);
+            Assert.AreEqual(0, hold.Amount);
+            Assert.AreEqual(DockActivity.Done, DockRules.Activity(dock, hold, program));
+            Assert.AreEqual(MaterialId.None, DockRules.Shown(dock, hold, program, Stone));
+
+            // A full buffer: the rest waits.
+            Assert.IsTrue(dock.Content.TryAdd(Iron, dock.Content.Free));
+            var second = Hold(100, Stone, 10);
+            Assert.AreEqual(DockActivity.Blocked, DockRules.Activity(dock, second, program));
+            Assert.AreEqual(0, DockRules.Transfer(dock, second, program, 1));
+
+            ledger.SetSwitchedOff(1, true);
+            Assert.AreEqual(DockActivity.Paused, DockRules.Activity(dock, second, program));
+        }
+
+        [Test]
+        public void LoadingIsShownTheOtherWayAndAMixedHoldShowsItsMaterialsInTurn()
+        {
+            var dock = Dock(0, DockRules.WithMode(DockRules.Default(), DockMode.Load));
+            var hold = Hold(100);
+            Assert.AreEqual(DockActivity.Blocked, DockRules.Activity(dock, hold, program), "an empty buffer: the vehicle waits");
+            Assert.IsTrue(dock.Content.TryAdd(Stone, 20 * Unit));
+            Assert.IsTrue(dock.Content.TryAdd(Iron, 20 * Unit));
+            Assert.AreEqual(DockActivity.Loading, DockRules.Activity(dock, hold, program));
+            var first = DockRules.Shown(dock, hold, program, MaterialId.None);
+            var next = DockRules.Shown(dock, hold, program, first);
+            Assert.AreNotEqual(first, next, "both materials are shown");
+            Assert.AreEqual(first, DockRules.Shown(dock, hold, program, next), "in turn");
+
+            var full = Hold(10, Stone, 10);
+            Assert.AreEqual(DockActivity.Done, DockRules.Activity(dock, full, program), "a full hold is finished");
+        }
+
+        [Test]
         public void TheVehicleMustStandOnThePad()
         {
             var pad = new RectInt(10, 20, 4, 4);

@@ -43,7 +43,11 @@ namespace PlanetHarvest.Logistics
         /// Sends <paramref name="count"/> samples from a world point to a moving target (container or buyer hatch), one
         /// after another. <paramref name="up"/> is the local planet up for the arc.
         /// </summary>
-        public void Send(MaterialId material, Vector3 from, Transform target, Vector3 targetOffset, Vector3 up, int count)
+        public void Send(MaterialId material, Vector3 from, Transform target, Vector3 targetOffset, Vector3 up, int count) =>
+            Send(material, from, target, targetOffset, up, count, 1);
+
+        /// <summary>As above, with the height of the arc as a share of the usual one (short ways under a boom: flatter).</summary>
+        public void Send(MaterialId material, Vector3 from, Transform target, Vector3 targetOffset, Vector3 up, int count, float arc)
         {
             for (int i = 0; i < count && flights.Count < MaxFlying; i++)
             {
@@ -53,7 +57,7 @@ namespace PlanetHarvest.Logistics
                 flights.Add(new Flight
                 {
                     Lump = lump, Material = material, From = from, To = targetOffset, Target = target,
-                    Lift = up * (1.6f + .25f * Vector3.Distance(from, to)), Start = Time.time + i * .11f
+                    Lift = up * ((1.6f + .25f * Vector3.Distance(from, to)) * arc), Start = Time.time + i * .11f
                 });
                 lump.gameObject.SetActive(false);
             }

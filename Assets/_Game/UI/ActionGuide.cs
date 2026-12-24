@@ -28,6 +28,8 @@ namespace PlanetHarvest.UI
         public long SpotAmount;
         /// <summary>The spot action is not possible right now; <see cref="SpotReason"/> says why.</summary>
         public bool SpotBlocked;
+        /// <summary>The vehicle at the spot has a hold that can be reached by hand: holding the interact key stows the backpack.</summary>
+        public bool SpotHold;
         public string SpotReason;
 
         public GuideHand Hand;
@@ -155,10 +157,12 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>Riding a light vehicle (heavy vehicles bring their own key line, see <see cref="Parse"/>).</summary>
-        public static void Riding(string vehicle, List<GuideAction> into)
+        public static void Riding(string vehicle, List<GuideAction> into, bool openHold = false)
         {
             into.Clear();
             into.Add(new GuideAction(Interact, GuideKey.None, Icon.ActMount, "guide.dismount", GuideTier.Spot));
+            // An open hold (hover hauler): holding the same key stows the backpack.
+            if (openHold) into.Add(new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.stow", GuideTier.Spot, null, true));
             into.Add(new GuideAction(Sprint, GuideKey.None, Icon.Speed, "guide.sprint", GuideTier.Hand, null, true));
             into.Add(new GuideAction(null, GuideKey.Inventory, Icon.Backpack, "guide.inventory", GuideTier.Common));
             into.Add(new GuideAction(null, GuideKey.Help, Icon.ActList, "guide.help", GuideTier.Common));
@@ -188,6 +192,8 @@ namespace PlanetHarvest.UI
                 default: return;
             }
             into.Add(c.SpotBlocked ? action.Blocked(c.SpotReason ?? "guide.reason.notNow") : action);
+            if (c.Spot == GuideSpot.Vehicle && c.SpotHold)
+                into.Add(new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.stow", GuideTier.Spot, null, true));
         }
 
         private static void Hand(in GuideContext c, List<GuideAction> into)

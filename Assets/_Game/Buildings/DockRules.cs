@@ -15,12 +15,28 @@ namespace PlanetHarvest.Buildings
         Load = 1
     }
 
+    /// <summary>What a cargo dock does with the vehicle on its pad (display and notices; derived, never saved or sent).</summary>
+    public enum DockActivity
+    {
+        /// <summary>No vehicle with a hold on the pad.</summary>
+        Idle = 0,
+        Unloading = 1,
+        Loading = 2,
+        /// <summary>Material waits: the buffer is full (unload) or empty (load).</summary>
+        Blocked = 3,
+        /// <summary>Nothing left to move for this vehicle.</summary>
+        Done = 4,
+        /// <summary>The dock is switched off.</summary>
+        Paused = 5
+    }
+
     /// <summary>
-    /// Cargo dock (plan LOGISTIKNETZ §5.2 and §11.4, ENTSCHEIDUNGEN.md #305), pure: a 4 × 4 building with a free 4 × 4 pad on its
-    /// left. A player parks a vehicle with a hold on the pad; the dock then moves material between the hold and its own
-    /// buffer at the rate of its level, one way only (<see cref="DockMode"/>), optionally one material only. Nothing drives
-    /// by itself: the dock waits for a vehicle a player brought, and stops as soon as it is driven away. Every transfer is
-    /// one <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>, so nothing is booked twice.
+    /// Cargo dock (plan LOGISTIKNETZ §5.2 and §11.4, ENTSCHEIDUNGEN.md #305, #474), pure: a 4 × 4 building with a free 4 × 4 pad
+    /// on its left. A vehicle with a hold on the pad, parked or with its rider still on it, is served at once: the dock moves
+    /// material between the hold and its own buffer at the rate of its level, one way only (<see cref="DockMode"/>),
+    /// optionally one material only. Nothing drives by itself: the dock waits for a vehicle a player brought, and stops as
+    /// soon as it leaves the pad. Every transfer is one
+    /// <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>, so nothing is booked twice.
     /// </summary>
     public static class DockRules
     {
@@ -135,6 +151,54 @@ namespace PlanetHarvest.Buildings
                 if (from.AmountOf(material) > 0 && Passes(program, dock.Config, material) && (unload || hold.FreeFor(material) > 0)) return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// The next <see cref="Transfer"/> would move something: a material the dock passes lies on the giving side and the
+        /// taking side has room for it. The same on host and guest, from the replicated hold and buffer.
+        /// </summary>
+        public static bool Moves(Building dock, HarvestInventory hold, FreightProgram program)
+        {
+            if (dock == null || dock.Content == null || hold == null || dock.Paused) return false;
+            bool unload = Mode(dock.Config) == DockMode.Unload;
+            var from = unload ? hold : dock.Content;
+            var to = unload ? dock.Content : hold;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                if (from.AmountOf(material) > 0 && Passes(program, dock.Config, material) && to.FreeFor(material) > 0) return true;
+            }
+            return false;
+        }
+
+        /// <summary>What the dock does with the hold on its pad (<paramref name="hold"/> null: no vehicle).</summary>
+        public static DockActivity Activity(Building dock, HarvestInventory hold, FreightProgram program)
+        {
+            if (dock == null || hold == null) return DockActivity.Idle;
+            if (dock.Paused) return DockActivity.Paused;
+            if (Moves(dock, hold, program)) return Mode(dock.Config) == DockMode.Unload ? DockActivity.Unloading : DockActivity.Loading;
+            // A buffer that is full (unload) or empty (load) keeps the vehicle waiting; anything else is finished.
+            return Blocked(dock, hold, program) || !Done(dock, hold, program) ? DockActivity.Blocked : DockActivity.Done;
+        }
+
+        /// <summary>Material is on its way between vehicle and dock.</summary>
+        public static bool Runs(DockActivity activity) => activity == DockActivity.Unloading || activity == DockActivity.Loading;
+
+        /// <summary>
+        /// The material a dock shows on its way now: the next one after <paramref name="last"/> that the giving side holds
+        /// and the dock passes (so a mixed hold shows all its materials in turn), None when nothing moves.
+        /// </summary>
+        public static MaterialId Shown(Building dock, HarvestInventory hold, FreightProgram program, MaterialId last)
+        {
+            if (dock == null || dock.Content == null || hold == null) return MaterialId.None;
+            var from = Mode(dock.Config) == DockMode.Unload ? hold : dock.Content;
+            int slots = HarvestInventory.MaterialSlots;
+            for (int step = 1; step < slots; step++)
+            {
+                int m = ((int)last + step - 1) % (slots - 1) + 1;
+                if (from.AmountOf((MaterialId)m) > 0 && Passes(program, dock.Config, (MaterialId)m)) return (MaterialId)m;
+            }
+            return MaterialId.None;
         }
 
         /// <summary>Why a docked transfer does not run: the buffer is full (unload) or empty (load).</summary>

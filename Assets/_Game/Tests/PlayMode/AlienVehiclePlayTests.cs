@@ -112,6 +112,72 @@ namespace PlanetHarvest.Tests
             Assert.Greater(Quaternion.Angle(Quaternion.identity, valve.localRotation), 15, "the valve opens while the hold empties");
         }
 
+        /// <summary>
+        /// The hover hauler's hold by hand (#475): next to it and in the saddle a held E stows the backpack and a short E gets
+        /// on and off; the inventory shows the hold and takes material out again. Nothing is lost on the way.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Avh07_TheHaulersHoldIsReachedByHand()
+        {
+            const VehicleKind hauler = VehicleKind.HoverHauler;
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(hauler));
+            yield return null;
+            var body = miner.Vehicles.Body(hauler);
+            Assert.NotNull(body);
+            var hold = miner.Vehicles.Cargo(hauler);
+            Assert.NotNull(hold, "the hauler has a hold");
+            miner.Place(Station.CrewLocation.Planet, body.position + body.right * 2.5f + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(hauler, miner.NearVehicle);
+            Assert.AreEqual(hauler, miner.HoldInReach, "in reach on foot");
+
+            // On foot: holding E stows the backpack and does not get on.
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, 12 * GameDriver.Unit));
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.IronOre, 6 * GameDriver.Unit));
+            long total = miner.Inventory.Amount + hold.Amount;
+            yield return game.HoldFor(HoldAccess.HoldSeconds + .25f, Key.E);
+            Assert.AreEqual(0, miner.Inventory.Amount, "the backpack went into the hold");
+            Assert.AreEqual(total, hold.Amount);
+            Assert.IsNull(miner.Riding, "holding does not get on");
+
+            // The inventory shows the hold next to the backpack; a material comes back out.
+            yield return game.Press(Key.Tab);
+            var screen = Object.FindAnyObjectByType<PlanetHarvest.UI.InventoryScreen>();
+            Assert.NotNull(screen);
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.IsTrue(screen.HoldShown, "the hold is shown while the hauler is in reach");
+            yield return GameDriver.Evidence("laderaum-inventar", .3f);
+            miner.MoveHold(MaterialId.IronOre, false);
+            Assert.AreEqual(6 * GameDriver.Unit, miner.Inventory.AmountOf(MaterialId.IronOre), "taken out by material");
+            Assert.AreEqual(total, miner.Inventory.Amount + hold.Amount, "nothing lost, nothing doubled");
+            miner.CloseMenu();
+            yield return null;
+
+            // A short E gets on; in the saddle holding E stows again, a short E gets off.
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(hauler, miner.Riding, "a short press gets on");
+            Assert.AreEqual(hauler, miner.HoldInReach, "in reach from the saddle");
+            yield return game.HoldFor(HoldAccess.HoldSeconds + .25f, Key.E);
+            Assert.AreEqual(hauler, miner.Riding, "holding does not get off");
+            Assert.AreEqual(0, miner.Inventory.Amount, "stowed from the saddle");
+            Assert.AreEqual(total, hold.Amount);
+            yield return null;
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.IsNull(miner.Riding, "a short press gets off");
+
+            // Out of reach there is no hold to move to.
+            miner.Place(Station.CrewLocation.Planet, body.position + body.right * 30 + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.3f);
+            Assert.IsNull(miner.HoldInReach);
+            miner.MoveHold(MaterialId.None, false);
+            Assert.AreEqual(total, hold.Amount, "nothing moves from far away");
+        }
+
         [UnityTest]
         public IEnumerator Avh04_TheLeviathanDivesIntoTheRockAndItsMawSendsEveryCellToOrbit()
         {

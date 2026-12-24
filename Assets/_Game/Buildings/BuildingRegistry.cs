@@ -90,6 +90,15 @@ namespace PlanetHarvest.Buildings
             public float WorkingUntil;
             /// <summary>Where the hand-over beam of a floating pump starts (null for the other kinds).</summary>
             public Transform Emitter;
+            /// <summary>Cargo dock: what it does with the vehicle on its pad, and which one that is (-1: none).</summary>
+            public DockActivity Dock;
+            public int DockVehicle = -1;
+            /// <summary>Cargo dock: what this stay on the pad has been announced already (bits of <see cref="DockTold"/>).</summary>
+            public int DockTold;
+            public float NextLump;
+            public MaterialId LumpMaterial;
+            /// <summary>Cargo dock: the emitter head at the tip of its boom (null: the intake port stands in).</summary>
+            public Transform Head;
         }
 
         private sealed class SurveySlot
@@ -316,6 +325,7 @@ namespace PlanetHarvest.Buildings
             StepRigs(Time.deltaTime);
             StepCouriers(Time.deltaTime);
             StepDocks();
+            ShowDocks();
             StepCollectors(Time.deltaTime);
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
@@ -589,6 +599,8 @@ namespace PlanetHarvest.Buildings
                 if (building.Content.Capacity > 0) input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
             }
             input.Working = input.Powered && Time.time < view.WorkingUntil;
+            // A dock works for as long as it serves the vehicle on its pad: gate, boom, beam head, signal rollers, beacon.
+            if (building.Kind == BuildingKind.CargoDock) input.Working |= input.Powered && DockRules.Runs(view.Dock);
             if (building.Kind == BuildingKind.PumpHub)
             {
                 if (hubEffort < 0) hubEffort = HubEffort();
@@ -913,6 +925,7 @@ namespace PlanetHarvest.Buildings
             view.SeenContent = -1;
             view.RigTime = 0;
             view.Emitter = building.Kind == BuildingKind.FloatPump ? Art.ModelLibrary.Find(view.Model, "Emitter") : null;
+            view.Head = building.Kind == BuildingKind.CargoDock ? Art.ModelLibrary.Find(view.Model, "Strahlkopf") : null;
             if (PumpRig.Has(building.Kind))
             {
                 var rig = new PumpRig(building.Kind, view.Model);
@@ -1128,9 +1141,94 @@ namespace PlanetHarvest.Buildings
             }
         }
 
+        private const int DockToldStart = 1, DockToldEnd = 2, DockToldWait = 4;
+        /// <summary>Seconds between two samples of the material stream at a dock, and how near a player hears of it (m).</summary>
+        private const float DockLumpSeconds = .22f, DockNoticeRange = 30;
+        private Logistics.CargoStream dockStream;
+
+        /// <summary>Samples on their way between docks and vehicles (tests, pictures).</summary>
+        public int DockLumps => dockStream ? dockStream.Flying : 0;
+
+        /// <summary>What the dock serving this vehicle does (Idle: it stands on no pad).</summary>
+        public DockActivity DockingOf(VehicleKind kind)
+        {
+            for (int i = 0; i < views.Count; i++)
+                if (views[i].Kind == BuildingKind.CargoDock && views[i].DockVehicle == (int)kind) return views[i].Dock;
+            return DockActivity.Idle;
+        }
+
         /// <summary>
-        /// The vehicle with a hold that stands on a dock's pad: parked, or a heavy vehicle whose driver stopped there (a hover
-        /// vehicle someone rides is not docked). Its height must be near the dock's, so a vehicle in a tunnel below is not.
+        /// What every dock does with the vehicle on its pad, shown the same on host and guest (#474): the rig works, samples of
+        /// the material fly between the vehicle and the beam head, and a player on the vehicle or near the dock is told when
+        /// it starts, when it is finished and when the buffer makes it wait. All from replicated state, nothing sent.
+        /// </summary>
+        private void ShowDocks()
+        {
+            if (Ledger.CountOf(BuildingKind.CargoDock) == 0) return;
+            var bay = miner.Vehicles;
+            if (!bay) return;
+            float now = Time.time;
+            for (int i = 0; i < views.Count; i++)
+            {
+                var view = views[i];
+                if (view.Kind != BuildingKind.CargoDock) continue;
+                var dock = Ledger.Find(view.Id);
+                if (dock == null) continue;
+                var activity = DockActivity.Idle;
+                int vehicle = -1;
+                HarvestInventory hold = null;
+                if (TryDocked(dock, out var kind))
+                {
+                    vehicle = (int)kind;
+                    hold = bay.Cargo(kind);
+                    activity = DockRules.Activity(dock, hold, Wallet.Program);
+                }
+                if (vehicle != view.DockVehicle) view.DockTold = 0;
+                view.DockVehicle = vehicle;
+                view.Dock = activity;
+                if (vehicle < 0) continue;
+                Announce(view, dock, kind, activity);
+                if (!DockRules.Runs(activity) || now < view.NextLump || !view.Model) continue;
+                view.NextLump = now + DockLumpSeconds;
+                view.LumpMaterial = DockRules.Shown(dock, hold, Wallet.Program, view.LumpMaterial);
+                if (view.LumpMaterial == MaterialId.None) continue;
+                if (!dockStream)
+                {
+                    dockStream = new GameObject("Dockstrom").AddComponent<Logistics.CargoStream>();
+                    dockStream.transform.SetParent(transform, false);
+                    dockStream.Initialize(miner.Elevator ? miner.Elevator.Models : null, finish);
+                }
+                // Between the hold of the vehicle and the beam head over it; loading runs the other way.
+                var body = bay.Body(kind);
+                var head = view.Head ? view.Head : view.Points.PortIn ? view.Points.PortIn : view.Model;
+                Vector3 at = bay.LivePosition(kind), up = (at - planet.transform.position).normalized;
+                if (activity == DockActivity.Unloading) dockStream.Send(view.LumpMaterial, (body ? body.position : at) + up * 1.2f, head, Vector3.zero, up, 1, .35f);
+                else if (body) dockStream.Send(view.LumpMaterial, head.position, body, body.InverseTransformVector(up * 1.2f), up, 1, .35f);
+            }
+        }
+
+        /// <summary>One notice per stay on the pad for its start, its end and a wait, for those who are there.</summary>
+        private void Announce(View view, Building dock, VehicleKind kind, DockActivity activity)
+        {
+            bool unload = DockRules.Mode(dock.Config) == DockMode.Unload, began = (view.DockTold & DockToldStart) != 0;
+            // Loading ends when the buffer has given all it had: that is "loaded", not a wait.
+            int tell = DockRules.Runs(activity) ? DockToldStart
+                : began && (activity == DockActivity.Done || (!unload && activity == DockActivity.Blocked)) ? DockToldEnd
+                : activity == DockActivity.Blocked ? DockToldWait : 0;
+            if (tell == 0 || (view.DockTold & tell) != 0) return;
+            view.DockTold |= tell;
+            if (miner.Riding != kind && (!view.Model || (miner.transform.position - view.Model.position).sqrMagnitude > DockNoticeRange * DockNoticeRange))
+                return;
+            string name = UI.Localization.Data(VehicleBay.Spec(kind).Name);
+            string key = tell == DockToldStart ? (unload ? "dock.notice.unload" : "dock.notice.load")
+                : tell == DockToldEnd ? (unload ? "dock.notice.unloaded" : "dock.notice.loaded")
+                : unload ? "dock.notice.full" : "dock.notice.empty";
+            miner.Notify(UI.Localization.Format(key, name));
+        }
+
+        /// <summary>
+        /// The vehicle with a hold on a dock's pad, parked or with its rider on it, at the place it is now (#474; a ridden
+        /// hover vehicle used to be left out). Its height must be near the dock's, so a vehicle in a tunnel below is not.
         /// </summary>
         public bool TryDocked(Building dock, out VehicleKind kind)
         {
@@ -1145,9 +1243,7 @@ namespace PlanetHarvest.Buildings
             {
                 var candidate = (VehicleKind)i;
                 if (!bay.Owned(candidate) || bay.Cargo(candidate) == null) continue;
-                if (bay.Rider(candidate) >= 0 && !VehicleBay.Spec(candidate).Heavy) continue;
-                bay.Pose(candidate, out var position, out _);
-                Vector3 local = planet.transform.InverseTransformPoint(position);
+                Vector3 local = planet.transform.InverseTransformPoint(bay.LivePosition(candidate));
                 if (Mathf.Abs(SurfaceGrid.HeightAbovePlane(site, local) - floor) > DockRules.PadHeight) continue;
                 if (!DockRules.OnPad(pad, SurfaceGrid.PlanePoint(site, local))) continue;
                 kind = candidate;

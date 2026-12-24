@@ -141,6 +141,58 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// A guest next to the hover hauler stows its backpack into the hold and takes a material out again (#475): the host
+        /// checks reach and room with the same rule as for itself, and nothing is lost or doubled.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AGuestStowsIntoTheHaulersHoldAndTakesOutAgain()
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            const Vehicles.VehicleKind hauler = Vehicles.VehicleKind.HoverHauler;
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(hauler));
+            yield return null;
+            miner.Crew.Host(JoinPort);
+            Assert.IsTrue(miner.Crew.Hosting);
+            try
+            {
+                using var guest = new GuestProbe(miner.Planet, "laderaum-probe", miner.Beams.Settings);
+                const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+                guest.Join(JoinPort);
+                yield return Until(guest, () => guest.Ready, "the guest has the world");
+                var member = ((CrewMember[])typeof(ExpeditionCrew).GetField("members", hidden).GetValue(miner.Crew))[guest.Seat];
+                var hold = miner.Vehicles.Cargo(hauler);
+                Vector3 at = miner.Vehicles.LivePosition(hauler);
+                Vector3 up = (at - miner.Planet.transform.position).normalized;
+                Vector3 aside = Vector3.Cross(up, Mathf.Abs(up.x) < .9f ? Vector3.right : Vector3.forward).normalized;
+                EarthEquipmentTests.Harvest(miner.Planet, member.Pack, MaterialId.Stone, 12);
+                EarthEquipmentTests.Harvest(miner.Planet, member.Pack, MaterialId.IronOre, 6);
+                long total = member.Pack.Amount + hold.Amount;
+                Assert.AreEqual(18 * unit, member.Pack.Amount);
+
+                // choice = vehicle, contact.x = material (0 = everything), as ExpeditionCrew.Request packs it.
+                guest.SendBeamNode("vehicle_stow", (int)hauler, 0, 0, 0, at + aside * 40, up);
+                yield return Until(guest, () => guest.Notice == "hold.far", "from far away the host refuses");
+                Assert.AreEqual(18 * unit, member.Pack.Amount);
+
+                guest.SendBeamNode("vehicle_stow", (int)hauler, (int)MaterialId.IronOre, 0, 0, at + aside * 2, up);
+                yield return Until(guest, () => member.Pack.AmountOf(MaterialId.IronOre) == 0, "one material goes into the hold");
+                Assert.AreEqual(12 * unit, member.Pack.AmountOf(MaterialId.Stone), "the rest stays in the backpack");
+                guest.SendBeamNode("vehicle_stow", (int)hauler, 0, 0, 0, at + aside * 2, up);
+                yield return Until(guest, () => member.Pack.Amount == 0, "then everything");
+                Assert.AreEqual(total, hold.Amount);
+
+                guest.SendBeamNode("vehicle_take", (int)hauler, (int)MaterialId.Stone, 0, 0, at + aside * 2, up);
+                yield return Until(guest, () => member.Pack.AmountOf(MaterialId.Stone) == 12 * unit, "a material comes back out");
+                yield return Until(guest, () => guest.Notice == "hold.taken", "and the guest is told");
+                Assert.AreEqual(total, member.Pack.Amount + hold.Amount, "nothing lost, nothing doubled");
+            }
+            finally { miner.Crew.StopSession(); }
+        }
+
+        /// <summary>
         /// The editor hosts, a raw guest joins over TCP. The guest unloads at the hopper and presses the firing button; the
         /// host decides (place, stage loaded, one shot), and the state it sends shows the same stage on both sides.
         /// </summary>

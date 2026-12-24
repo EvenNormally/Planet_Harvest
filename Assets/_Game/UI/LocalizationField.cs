@@ -25,6 +25,7 @@ namespace PlanetHarvest.UI
             ["guide.destinations"] = ("Ziel wählen", "Choose destination"),
             ["guide.ride"] = ("{0} fahren", "Ride {0}"),
             ["guide.dismount"] = ("Absteigen", "Get off"),
+            ["guide.stow"] = ("Rucksack in den Laderaum", "Backpack into the hold"),
             ["guide.liftRim"] = ("Zum Grubenrand", "To the pit rim"),
             ["guide.liftDeck"] = ("Zur Plattform", "To the platform"),
             ["guide.bank"] = ("Upgrade-Bank", "Upgrade bank"),
