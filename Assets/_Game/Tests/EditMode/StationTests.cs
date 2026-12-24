@@ -215,6 +215,77 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void AFittingWeldsOnceAndLightsOneLampForEveryStage()
+        {
+            for (int level = 0; level <= 7; level++)
+            {
+                int expected = Mathf.Clamp(level, 1, UpgradeBayRules.HighestLevel), stages = Mathf.Min(level, UpgradeBayRules.HighestLevel);
+                Assert.AreEqual(expected, UpgradeBayRules.Bursts(level));
+                int seen = 0, last = -1, lit = 0;
+                bool paused = true;
+                float solid = 0;
+                Assert.AreEqual(0, UpgradeBayRules.Lit(0, level));
+                Assert.AreEqual(0, UpgradeBayRules.Solid(0));
+                Assert.AreEqual(0, UpgradeBayRules.Appear(0));
+                Assert.AreEqual(0, UpgradeBayRules.Flash(0));
+                for (int step = 0; step <= 2000; step++)
+                {
+                    float t = step / 2000f;
+                    int burst = UpgradeBayRules.Burst(t, level);
+                    if (burst >= 0)
+                    {
+                        Assert.IsTrue(UpgradeBayRules.Welding(t), "bursts lie inside the welding window");
+                        Assert.AreEqual(1, UpgradeBayRules.Reach(t), 1e-4f, "the arms weld only in the checked pose");
+                        if (paused) { seen++; Assert.AreEqual(last + 1, burst, "one after the other, a pause between"); }
+                        else Assert.AreEqual(last, burst);
+                        last = burst;
+                    }
+                    paused = burst < 0;
+                    int now = UpgradeBayRules.Lit(t, level);
+                    Assert.GreaterOrEqual(now, lit, "a lamp that is lit stays lit");
+                    lit = now;
+                    float real = UpgradeBayRules.Solid(t);
+                    Assert.GreaterOrEqual(real, solid);
+                    solid = real;
+                    Assert.That(UpgradeBayRules.Scan(t), Is.EqualTo(-1).Or.InRange(0f, 1f));
+                }
+                Assert.AreEqual(expected, seen, $"stage {level}");
+                Assert.AreEqual(stages, lit, $"stage {level}");
+                Assert.AreEqual(stages, UpgradeBayRules.Lit(1, level));
+                Assert.AreEqual(1, solid);
+                Assert.AreEqual(0, UpgradeBayRules.Flash(1));
+                Assert.AreEqual(-1, UpgradeBayRules.Scan(1));
+                Assert.AreEqual(0, UpgradeBayRules.Table(0, level), 1e-3f);
+                Assert.AreEqual(0, Mathf.DeltaAngle(0, UpgradeBayRules.Table(1, level)), 1e-2f, "the table ends on a whole turn");
+            }
+            Assert.AreEqual(1, UpgradeBayRules.Appear(1));
+        }
+
+        [Test]
+        public void EveryThingOfTheUpgradeRoomHasItsOwnName()
+        {
+            foreach (StationDesk desk in System.Enum.GetValues(typeof(StationDesk)))
+            {
+                int count = UpgradeBay.Subjects(desk);
+                if (desk == StationDesk.Tools) Assert.AreEqual(0, count, "the tool wall shows its own mounts");
+                else Assert.Greater(count, 0, desk.ToString());
+                var names = new System.Collections.Generic.HashSet<string>();
+                for (int i = 0; i < count; i++)
+                {
+                    string name = UpgradeBay.SubjectName(desk, i);
+                    Assert.IsFalse(string.IsNullOrWhiteSpace(name), $"{desk} {i}");
+                    Assert.IsTrue(names.Add(name), $"{desk} {i}: {name}");
+                }
+                Assert.IsFalse(string.IsNullOrWhiteSpace(UpgradeBay.SubjectName(desk, -1)));
+            }
+            var lines = Buildings.BuildingCatalog.UpgradeLines;
+            for (int i = 0; i < lines.Count; i++) Assert.AreEqual(i, UpgradeBay.LineIndex(lines[i]));
+            Assert.AreEqual(-1, UpgradeBay.LineIndex("nothing"));
+            Assert.AreEqual(3, UpgradeBay.StageOf(StationDesk.Machines, 2), "the bare device is stage 1");
+            Assert.AreEqual(2, UpgradeBay.StageOf(StationDesk.Vehicles, 2));
+        }
+
+        [Test]
         public void EveryLicenceHasItsDesk()
         {
             Assert.AreEqual(StationDesks.Count, System.Enum.GetValues(typeof(StationDesk)).Length);
@@ -241,6 +312,105 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(Quaternion.identity, planet.FrameTurn);
             }
             finally { Object.DestroyImmediate(frame.gameObject); }
+        }
+
+        [Test]
+        public void TheTeleporterRestsBeforeAndAfterAJumpAndItsRingsStayUnderTheCeiling()
+        {
+            float column = 0;
+            for (int step = 0; step <= 200; step++)
+            {
+                float t = step / 200f;
+                for (int ring = 0; ring < TeleportPadRules.RingCount; ring++)
+                {
+                    float lift = TeleportPadRules.RingLift(ring, t);
+                    Assert.That(lift, Is.InRange(0f, TeleportPadRules.MaxLift + 1e-4f), $"ring {ring + 1} at {t}");
+                    if (ring > 0) Assert.LessOrEqual(lift, TeleportPadRules.RingLift(ring - 1, t) + 1e-4f, $"ring {ring + 1} never passes the one before it at {t}");
+                }
+                Assert.That(TeleportPadRules.Iris(t), Is.InRange(-60f, 60f));
+                Assert.That(TeleportPadRules.Column(t), Is.InRange(0f, 1f));
+                Assert.That(TeleportPadRules.Flash(t), Is.InRange(0f, 1f));
+                Assert.GreaterOrEqual(TeleportPadRules.Lamp(step * .1f, t), 0);
+                column = Mathf.Max(column, TeleportPadRules.Column(t));
+            }
+            Assert.LessOrEqual(TeleportPadRules.MaxLift, 1.9f);
+            Assert.Greater(column, .9f, "the column stands");
+            Assert.AreEqual(TeleportPadRules.MaxLift, TeleportPadRules.RingLift(0, TeleportPadRules.HoldStart), 1e-3f, "all rings hang when the hold begins");
+            foreach (float end in new[] { 0f, 1f })
+            {
+                for (int ring = 0; ring < TeleportPadRules.RingCount; ring++)
+                {
+                    Assert.AreEqual(0, TeleportPadRules.RingLift(ring, end), 1e-5f);
+                    Assert.AreEqual(0, TeleportPadRules.RingSpin(ring, end), 1e-3f);
+                }
+                Assert.AreEqual(0, TeleportPadRules.Iris(end), 1e-4f);
+                Assert.AreEqual(0, TeleportPadRules.Column(end), 1e-5f);
+                Assert.AreEqual(0, TeleportPadRules.Flash(end), 1e-5f);
+                Assert.IsFalse(TeleportPadRules.Sparks(end));
+            }
+        }
+
+        [Test]
+        public void TheStandInHasNoneOfTheOptionalPartsAndStillWorks()
+        {
+            var layout = StationLayout.Fallback();
+            Assert.IsFalse(layout.FromModel);
+            Assert.IsFalse(layout.HasPadRings);
+            Assert.AreEqual(TeleportPadRules.RingCount, layout.PadRings.Length);
+            Assert.IsTrue(layout.PadIris == null);
+            Assert.IsEmpty(layout.PadLamp);
+            Assert.IsFalse(layout.HasPadTop);
+            Assert.AreEqual(TeleportPadRules.StationColumn, layout.PadTop.position.y - layout.Pad.position.y, 1e-4f);
+            Assert.AreEqual(5, layout.Levels.Length);
+            foreach (var level in layout.Levels) Assert.IsTrue(level == null);
+            Assert.IsEmpty(layout.Fans);
+            Assert.IsEmpty(layout.Doors);
+            var needed = new System.Collections.Generic.HashSet<string>(StationLayout.AnchorNames());
+            needed.UnionWith(StationLayout.PartNames());
+            foreach (string name in StationLayout.OptionalPartNames()) Assert.IsFalse(needed.Contains(name), name + " must not be asked for by the import");
+        }
+
+        [Test]
+        public void DoorsShutToTheMiddleAndOpenAgain()
+        {
+            var model = new GameObject("Station").transform;
+            try
+            {
+                model.SetPositionAndRotation(new Vector3(30, 5, -8), Quaternion.Euler(20, 70, 0));
+                Transform Leaf(float x)
+                {
+                    var leaf = new GameObject("Leaf").transform;
+                    leaf.SetParent(model, false);
+                    leaf.localPosition = new Vector3(x, 0, 3.4f);
+                    return leaf;
+                }
+                Transform left = Leaf(-1.35f), right = Leaf(1.35f);
+                var door = StationDoor.Read(model, left, right);
+                Assert.That(door.Centre, Is.EqualTo(new Vector3(0, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
+                door.Move(1);
+                Assert.That(left.localPosition, Is.EqualTo(new Vector3(-.45f, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
+                Assert.That(right.localPosition, Is.EqualTo(new Vector3(.45f, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
+                door.Move(0);
+                Assert.That(left.localPosition, Is.EqualTo(new Vector3(-1.35f, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
+                Assert.IsNull(StationDoor.Read(model, left, null), "a single leaf is no door");
+            }
+            finally { Object.DestroyImmediate(model.gameObject); }
+        }
+
+        [Test]
+        public void SolarWingsTurnTheirCellsToTheSunWithinTheirRange()
+        {
+            Assert.AreEqual(0, StationLayout.WingAngle(Vector3.forward), 1e-3f);
+            Assert.AreEqual(0, StationLayout.WingAngle(Vector3.back), 1e-3f, "cells on both sides");
+            Assert.AreEqual(0, StationLayout.WingAngle(Vector3.right), 1e-3f, "along the axis no angle is better");
+            for (int degrees = 0; degrees < 360; degrees += 5)
+            {
+                Vector3 sun = Quaternion.AngleAxis(degrees, Vector3.right) * Vector3.forward + Vector3.right * .4f;
+                float angle = StationLayout.WingAngle(sun);
+                Assert.That(angle, Is.InRange(-60f, 60f));
+                Vector3 cells = Quaternion.AngleAxis(angle, Vector3.right) * Vector3.forward;
+                if (Mathf.Abs(angle) < 59.9f) Assert.Greater(Mathf.Abs(Vector3.Dot(cells, new Vector3(0, sun.y, sun.z))), .999f, $"sun at {degrees}°");
+            }
         }
     }
 }

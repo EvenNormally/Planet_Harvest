@@ -822,6 +822,7 @@ namespace PlanetHarvest.Mining
             Placement.Water = landscape.InLake;
             Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
             PrepareLicenses();
+            Hub.BindStock(Vehicles, Licenses);
             player.Water = landscape.TryWaterDepth;
             // Construction modules (plan §6) before the buildings: their decks are ground for buildings, hoppers and masts
             // (Placement.BuildGround) and their volumes block buildings.
@@ -2690,7 +2691,7 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
             if (Vehicles.TryUpgrade(kind, Elevator.Freight, true, level))
             {
-                Hub.PlayUpgrade(Station.StationDesk.Vehicles, Vehicles.Level(kind));
+                Hub.PlayUpgrade(Station.StationDesk.Vehicles, Vehicles.Level(kind), (int)kind);
                 Notify(VehicleStageText(kind, Vehicles.Level(kind)));
                 return true;
             }
@@ -2828,7 +2829,7 @@ namespace PlanetHarvest.Mining
             if (!BuysAt(Station.StationDesk.Pack)) return false;
             if (Crew.IsGuest) { Crew.Request("upgrade", (int)axis); return true; }
             bool bought = Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
-            if (bought) Hub.PlayUpgrade(Station.StationDesk.Pack, Equipment.Upgrades.Level(axis));
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.Pack, Equipment.Upgrades.Level(axis), (int)axis);
             return bought;
         }
 
@@ -2843,7 +2844,7 @@ namespace PlanetHarvest.Mining
             bool bought = Equipment.Tools.Upgrade(tool, Elevator.Freight, true);
             if (bought)
             {
-                Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Tools.Level(tool));
+                Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Tools.Level(tool), (int)tool);
                 Notify(UI.Localization.Format("tool.stageBought", MiningTools.Spec(tool).Name, Equipment.Tools.Level(tool)));
             }
             return bought;
@@ -3017,6 +3018,8 @@ namespace PlanetHarvest.Mining
             Target = MaterialId.None;
             Bin = null;
             AtWorkshop = false;
+            // The mount looked at in the frame before: its tool comes forward on the wall of the station.
+            if (Hub && Hub.Tools) Hub.Tools.Look(Spot ? Spot.Place : -1);
             Spot = null;
             AtPad = false;
             AtLift = 0;

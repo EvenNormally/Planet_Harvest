@@ -49,6 +49,16 @@ namespace PlanetHarvest.Editor
             var group = asset.GetComponent<LODGroup>();
             Debug.Log($"Raumstation: {ModelPath} importiert, {colliders} Kollider, " +
                 $"{(group ? group.lodCount : 0)} Detailstufen, {StationLayout.AnchorNames().Count()} Plätze gefunden.");
+            var extra = Optional(asset.transform);
+            Debug.Log($"Raumstation: {extra.Count} von {StationLayout.OptionalPartNames().Count()} wahlfreien Teilen vorhanden" +
+                (extra.Count > 0 ? ": " + string.Join(", ", extra) : string.Empty) + ".");
+        }
+
+        /// <summary>Optional parts (teleporter rings, stage lamps, fans, doors …) the model has; without them they do not move.</summary>
+        public static List<string> Optional(Transform model)
+        {
+            var names = new HashSet<string>(model.GetComponentsInChildren<Transform>(true).Select(t => t.name));
+            return StationLayout.OptionalPartNames().Where(names.Contains).ToList();
         }
 
         /// <summary>Names <see cref="StationLayout"/> reads that the model does not have.</summary>

@@ -29,8 +29,12 @@ namespace PlanetHarvest.Station
     {
         public const int ScannerPlace = 12, ExplosivePlace = 13;
         /// <summary>Width a sign wraps at and its type size (world units × 10): the longest name fits one line.</summary>
-        private const float SignWidth = 1.2f, SignFont = .8f;
+        private const float SignWidth = 1.2f, SignFont = .8f, SignHeight = .99f;
         private const float OpenAngle = 90, ClampSpeed = 140;
+        /// <summary>The tool looked at comes this far out of its niche (metres) and turns its side up by some degrees.</summary>
+        private const float LiftOut = .08f, LiftTilt = 6, LiftSpeed = 5;
+        /// <summary>Seconds the lamp of a mount flashes after a purchase.</summary>
+        private const float FlashSeconds = .6f;
         private static readonly int TintId = Shader.PropertyToID("_Tint");
 
         private StationLayout layout;
@@ -42,6 +46,14 @@ namespace PlanetHarvest.Station
         private MaterialPropertyBlock block;
         private int language = -1;
         private bool written;
+        private readonly Transform[] items = new Transform[StationLayout.ToolPlaces];
+        private readonly Quaternion[] itemRest = new Quaternion[StationLayout.ToolPlaces];
+        private readonly float[] lift = new float[StationLayout.ToolPlaces];
+        private int looked = -1, preview = -1, flashing = -1;
+        private float flash;
+        // What the last refresh was asked with: a preview redraws the wall at once.
+        private MiningTools seenTools;
+        private EarthFreight seenWallet;
 
         /// <summary>
         /// State of a place for a crew member (pure). <paramref name="gate"/> = completed stages the thing asks for,
@@ -92,21 +104,23 @@ namespace PlanetHarvest.Station
                 var holder = new GameObject("Werkzeugplatz " + (i + 1)).transform;
                 holder.SetParent(transform, false);
                 holder.SetLocalPositionAndRotation(pose.position, pose.rotation);
-                Hang(i, holder, models, finish);
+                items[i] = Hang(i, holder, models, finish);
+                itemRest[i] = items[i].localRotation;
                 // A thin box in front of the wall: the tools hang in a niche, the solid wall of the model closes it flat
                 // 22 cm before the mount, so the interaction ray has to meet the spot before that. Tall enough for a look
                 // straight ahead (eyes at 1.9 m) as well as one down at the tool.
                 StationSpot.Create(transform, "Werkzeugwahl " + (i + 1), StationDesk.Tools, i, pose, new Vector3(0, .15f, .3f), new Vector3(1.4f, 1.9f, .12f));
                 // Flat on the wall above the mount and narrower than the 1.6 m from mount to mount: fourteen signs that
-                // turned to the camera would cover each other along the aisle.
-                signs[i] = WorldLabel.CreateFixed(holder, "Schild", new Vector3(0, .8f, .24f), Quaternion.identity, SignWidth, SignFont);
+                // turned to the camera would cover each other along the aisle. High enough to leave the lamp of the mount
+                // (0.73 m above it) in view below the plate instead of shining through it.
+                signs[i] = WorldLabel.CreateFixed(holder, "Schild", new Vector3(0, SignHeight, .24f), Quaternion.identity, SignWidth, SignFont);
                 lamps[i] = layout.Lamps[i] ? layout.Lamps[i].GetComponentsInChildren<Renderer>(true) : new Renderer[0];
                 shown[i] = (MountState)(-1);
                 shownLevel[i] = -1;
             }
         }
 
-        private static void Hang(int place, Transform holder, ModelLibrary models, Material finish)
+        private static Transform Hang(int place, Transform holder, ModelLibrary models, Material finish)
         {
             // The tool lies along the wall, grip to the door, so its outline is seen from the aisle.
             var along = Quaternion.Euler(0, 90, 0);
@@ -129,6 +143,7 @@ namespace PlanetHarvest.Station
             item.name = "Werkzeug";
             item.SetLocalPositionAndRotation(Vector3.zero, along);
             item.localScale = Vector3.one * scale;
+            return item;
         }
 
         /// <summary>Brings signs, lamps and bars up to the crew member's state. Writes only what changed.</summary>
@@ -138,24 +153,66 @@ namespace PlanetHarvest.Station
             bool retell = language != Localization.Revision || !written;
             language = Localization.Revision;
             written = true;
+            // Loading a stand or another crew member's tools changes many mounts at once, a purchase exactly one.
+            bool sameCrew = tools == seenTools && preview < 0;
+            seenTools = tools;
+            seenWallet = wallet;
+            int bought = -1, changes = 0;
             for (int i = 0; i < StationLayout.ToolPlaces; i++)
             {
                 var state = State(i, tools, wallet, out int gate, out int level);
+                if (preview >= 0) state = (MountState)preview;
+                if (sameCrew && shown[i] == MountState.Offered && state == MountState.Owned) { bought = i; changes++; }
                 if (!retell && state == shown[i] && level == shownLevel[i]) continue;
                 shown[i] = state;
                 shownLevel[i] = level;
-                Color accent = state == MountState.Locked ? UiKit.Pink : state == MountState.Owned ? UiKit.Mint : UiKit.Orange;
+                Color accent = Accent(state);
                 WorldLabel.Write(signs[i], WorldLabel.TwoLines(NameOf(i), Note(i, state, gate, level, wallet)));
                 WorldLabel.Accent(signs[i], accent);
-                foreach (var lamp in lamps[i])
-                {
-                    if (!lamp) continue;
-                    lamp.GetPropertyBlock(block);
-                    block.SetColor(TintId, accent);
-                    lamp.SetPropertyBlock(block);
-                }
+                Light(i, accent);
                 enabled = true;
             }
+            if (changes != 1) return;
+            if (flashing >= 0) Light(flashing, Accent(shown[flashing]));
+            flashing = bought;
+            flash = FlashSeconds;
+            enabled = true;
+        }
+
+        private static Color Accent(MountState state) =>
+            state == MountState.Locked ? UiKit.Pink : state == MountState.Owned ? UiKit.Mint : UiKit.Orange;
+
+        private void Light(int place, Color colour)
+        {
+            foreach (var lamp in lamps[place])
+            {
+                if (!lamp) continue;
+                lamp.GetPropertyBlock(block);
+                block.SetColor(TintId, colour);
+                lamp.SetPropertyBlock(block);
+            }
+        }
+
+        /// <summary>
+        /// Shows every mount as <paramref name="state"/> (the number of a <see cref="MountState"/>), -1 = the real state again.
+        /// Display only, for the developer mode: signs, lamps and bars; what can be bought stays as it is.
+        /// </summary>
+        public void Preview(int state)
+        {
+            state = Mathf.Clamp(state, -1, (int)MountState.Owned);
+            if (state == preview) return;
+            // Going back from a shown "offered" to a tool that is owned is no purchase: every mount is written anew.
+            for (int i = 0; i < shown.Length; i++) shown[i] = (MountState)(-1);
+            preview = state;
+            Refresh(seenTools, seenWallet);
+        }
+
+        /// <summary>The mount the crew member of this machine looks at (within reach), -1 = none: its tool comes forward.</summary>
+        public void Look(int place)
+        {
+            if (place == looked || layout == null) return;
+            looked = place;
+            enabled = true;
         }
 
         /// <summary>What sign and look card say below the name: the stage that opens it, its price, or that it is owned.</summary>
@@ -177,17 +234,39 @@ namespace PlanetHarvest.Station
             return contracts != null && gate >= 1 && gate <= contracts.Count ? contracts[gate - 1].Title : string.Empty;
         }
 
-        /// <summary>The bars swing to their place; the component sleeps once all are there.</summary>
+        /// <summary>
+        /// The bars swing to their place, the tool looked at comes forward, the lamp of a bought one flashes; the component
+        /// sleeps once all is still.
+        /// </summary>
         private void Update()
         {
             if (layout == null) { enabled = false; return; }
+            float seconds = Time.deltaTime;
             bool moving = false;
             for (int i = 0; i < StationLayout.ToolPlaces; i++)
             {
                 float target = shown[i] == MountState.Locked ? 0 : OpenAngle;
-                if (Mathf.Approximately(angle[i], target)) continue;
-                angle[i] = Mathf.MoveTowards(angle[i], target, ClampSpeed * Time.deltaTime);
-                if (layout.Clamps[i]) layout.Clamps[i].localRotation = Quaternion.AngleAxis(angle[i], Vector3.right);
+                if (!Mathf.Approximately(angle[i], target))
+                {
+                    angle[i] = Mathf.MoveTowards(angle[i], target, ClampSpeed * seconds);
+                    if (layout.Clamps[i]) layout.Clamps[i].localRotation = Quaternion.AngleAxis(angle[i], Vector3.right);
+                    moving = true;
+                }
+                // A locked tool stays behind its bar; an opened one waits until the bar is out of the way.
+                float forward = i == looked && target > 0 && angle[i] >= OpenAngle ? 1 : 0;
+                if (lift[i] == forward) continue;
+                lift[i] = Mathf.MoveTowards(lift[i], forward, LiftSpeed * seconds);
+                float eased = Mathf.SmoothStep(0, 1, lift[i]);
+                if (items[i])
+                    items[i].SetLocalPositionAndRotation(Vector3.forward * (LiftOut * eased),
+                        Quaternion.AngleAxis(-LiftTilt * eased, Vector3.right) * itemRest[i]);
+                moving = true;
+            }
+            if (flashing >= 0)
+            {
+                flash -= seconds;
+                Light(flashing, Accent(shown[flashing]) * (1 + 3 * Mathf.Clamp01(flash / FlashSeconds)));
+                if (flash <= 0) flashing = -1;
                 moving = true;
             }
             if (!moving) enabled = false;

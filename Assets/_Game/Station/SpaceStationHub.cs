@@ -38,6 +38,8 @@ namespace PlanetHarvest.Station
         private VoxelPlanet planet;
         private EarthFreight freight;
         private FieldEquipment equipment;
+        private Vehicles.VehicleBay vehicles;
+        private UpgradeLicenses licenses;
         private Rigidbody body;
         private Vector3 axisA, axisB, normal;
         private Material finish;
@@ -46,6 +48,11 @@ namespace PlanetHarvest.Station
         private readonly TextMeshPro[] deskSigns = new TextMeshPro[StationDesks.Count], roomSigns = new TextMeshPro[StationLayout.SignNames.Length];
         private readonly TextMeshPro[] arcadeSigns = new TextMeshPro[StationLayout.ArcadePlaces];
         private int signLanguage = -1, signKeys = -1;
+        /// <summary>Numbers on the desk signs: stages or licences the crew has, and all there are.</summary>
+        private readonly int[] deskHave = new int[StationDesks.Count], deskAll = new int[StationDesks.Count];
+        /// <summary>A guest's last look at the stages of every thing, per desk (<see cref="FollowPurchases"/>).</summary>
+        private int[][] followed;
+        private float followedAt = float.NegativeInfinity;
         private Animator[] crew = new Animator[0];
         private Characters.CharacterRig[] crewRigs = new Characters.CharacterRig[0];
         private float cheerUntil;
@@ -94,6 +101,14 @@ namespace PlanetHarvest.Station
         public void BindCrew(FieldEquipment own)
         {
             equipment = own;
+            nextBoard = 0;
+        }
+
+        /// <summary>What the crew shares: the desks of vehicles, machines and beam show its stages and licences.</summary>
+        public void BindStock(Vehicles.VehicleBay crewVehicles, UpgradeLicenses crewLicenses)
+        {
+            vehicles = crewVehicles;
+            licenses = crewLicenses;
             nextBoard = 0;
         }
 
@@ -163,12 +178,14 @@ namespace PlanetHarvest.Station
 
         /// <summary>
         /// Shows the purchase at <paramref name="desk"/>; <paramref name="level"/> = the stage that was bought (0 = a new
-        /// thing). The upgrade room fits it with its arms; at the tool wall the bar of the mount swings open.
+        /// thing), <paramref name="subject"/> = which thing (<see cref="UpgradeBay.Subjects"/>: tool, vehicle, upgrade line,
+        /// beam tier; -1 = unknown). The upgrade room fits it with its arms; at the tool wall the bar of the mount swings open.
         /// </summary>
-        public void PlayUpgrade(StationDesk desk, int level)
+        public void PlayUpgrade(StationDesk desk, int level, int subject = -1)
         {
             if (desk == StationDesk.Tools) RefreshTools();
-            else if (Bay) Bay.Play(desk, level);
+            else if (Bay) Bay.Play(desk, level, subject);
+            nextBoard = 0;
         }
 
         private void FixedUpdate()
@@ -197,16 +214,17 @@ namespace PlanetHarvest.Station
             padRoot.SetParent(transform, false);
             padRoot.SetLocalPositionAndRotation(layout.Pad.position, Quaternion.identity);
             Pad = padRoot.gameObject.AddComponent<TeleportPad>();
-            Pad.Assemble(CrewLocation.Station, models, finish);
+            Pad.Assemble(CrewLocation.Station, layout, models, RoomFinish);
+            doorShut = new float[layout.Doors.Length];
 
             var rooms = new GameObject("Werkzeugraum").transform;
             rooms.SetParent(transform, false);
             Tools = rooms.gameObject.AddComponent<ToolRoom>();
-            Tools.Build(transform, layout, models, finish);
+            Tools.Build(transform, layout, models, RoomFinish);
             var bay = new GameObject("Ausbauraum").transform;
             bay.SetParent(transform, false);
             Bay = bay.gameObject.AddComponent<UpgradeBay>();
-            Bay.Build(transform, layout, finish);
+            Bay.Build(transform, layout, RoomFinish, models);
             for (int i = 1; i < StationDesks.Count; i++)
             {
                 var desk = (StationDesk)i;
@@ -238,27 +256,50 @@ namespace PlanetHarvest.Station
         /// <summary>
         /// The rooms have their own lamps: every part of the inside (rooms, arms, mounts; all detail stages) takes the room
         /// light of the finish instead of the sun, so the white walls stay white on the shadow side of the orbit. The hull
-        /// outside keeps the sun. One more material for the whole station.
+        /// outside keeps the sun. Both show the surface textures of <see cref="StationTextures"/>. Lamps and screens inside
+        /// get a glow of the station's own, so its screens can run; the shared finish and glow stay untouched.
         /// </summary>
         private void LightRooms(Transform model)
         {
-            roomFinish = new Material(finish) { name = finish.name + " (Raumlicht)" };
-            roomFinish.EnableKeyword(RoomKeyword);
+            roomFinish = Surface(finish, finish.name + " (Raumlicht)", RoomKeyword);
+            hullFinish = Surface(finish, finish.name + " (Hülle)", HullKeyword);
+            var glow = ModelLibrary.Glow;
+            // Keeps the first word of its name: ModelLibrary.IsGlow knows glow materials by it.
+            stationGlow = Surface(glow, "FieldGlow (Station)", RoomKeyword);
             var slots = new System.Collections.Generic.List<Material>(4);
             foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (!Inside(renderer.transform, model)) continue;
+                bool inside = Inside(renderer.transform, model);
                 renderer.GetSharedMaterials(slots);
                 bool changed = false;
                 for (int i = 0; i < slots.Count; i++)
-                    if (slots[i] == finish) { slots[i] = roomFinish; changed = true; }
+                {
+                    if (slots[i] == finish) slots[i] = inside ? roomFinish : hullFinish;
+                    else if (inside && slots[i] == glow) slots[i] = stationGlow;
+                    else continue;
+                    changed = true;
+                }
                 if (changed) renderer.SetSharedMaterials(slots);
             }
         }
 
         /// <summary>Keyword of <c>Resources/FieldFinish.shader</c> for a room with its own lamps.</summary>
         public const string RoomKeyword = "_PH_ROOM";
-        private Material roomFinish;
+        /// <summary>Keyword of the same shader for the outside of the station: surface textures in the light of the sun.</summary>
+        public const string HullKeyword = "_PH_STATION";
+        private Material roomFinish, hullFinish, stationGlow;
+
+        /// <summary>The finish of things that stand in the rooms; the plain finish while there is no station model.</summary>
+        public Material RoomFinish => roomFinish ? roomFinish : finish;
+
+        /// <summary>A copy of a finish for the station: its keyword and the texture array on top (destroyed with the station).</summary>
+        private static Material Surface(Material source, string name, string keyword)
+        {
+            var copy = new Material(source) { name = name, enableInstancing = source.enableInstancing };
+            copy.EnableKeyword(keyword);
+            StationTextures.Apply(copy);
+            return copy;
+        }
 
         /// <summary>Inside is every part of the model but the ones the contract names as the outside (hull, truss, wings).</summary>
         private static bool Inside(Transform part, Transform model)
@@ -280,17 +321,115 @@ namespace PlanetHarvest.Station
         /// <summary>Signs of the desks, rooms and arcade machines: written again when the language or the key changed.</summary>
         private void RefreshSigns()
         {
-            if (signLanguage == Localization.Revision && signKeys == InputHints.Revision) return;
+            bool retell = signLanguage != Localization.Revision || signKeys != InputHints.Revision;
             signLanguage = Localization.Revision;
             signKeys = InputHints.Revision;
-            string key = InputHints.Key("Player/Interact");
+            string key = null;
             for (int i = 1; i < deskSigns.Length; i++)
-                if (deskSigns[i])
-                    WorldLabel.Write(deskSigns[i], Localization.Format("station.deskSign", Localization.Text(StationDesks.NameKey((StationDesk)i)).ToUpperInvariant(), key));
+            {
+                CountDesk((StationDesk)i, out int have, out int all);
+                if (!deskSigns[i] || (!retell && have == deskHave[i] && all == deskAll[i])) continue;
+                deskHave[i] = have;
+                deskAll[i] = all;
+                key ??= InputHints.Key("Player/Interact");
+                WorldLabel.Write(deskSigns[i], Localization.Format("station.deskSign",
+                    Localization.Text(StationDesks.NameKey((StationDesk)i)).ToUpperInvariant(), key,
+                    all > 0 ? Localization.Format(DeskStockKeys[i], have, all) : Localization.Text("station.desk.none")));
+            }
+            if (!retell) return;
+            key ??= InputHints.Key("Player/Interact");
             for (int i = 0; i < roomSigns.Length; i++)
                 if (roomSigns[i]) roomSigns[i].text = Localization.Text(StationLayout.SignNames[i].key);
             if (arcadeSigns[0]) WorldLabel.Write(arcadeSigns[0], Localization.Format("station.scrapballSign", key));
             if (arcadeSigns[1]) WorldLabel.Write(arcadeSigns[1], Localization.Format("station.sorterSign", key));
+        }
+
+        /// <summary>Second line of the desk signs, by <see cref="StationDesk"/>.</summary>
+        private static readonly string[] DeskStockKeys =
+        {
+            null, "station.desk.toolStages", "station.desk.pack", "station.desk.vehicles", "station.desk.machines", "station.desk.beam"
+        };
+
+        /// <summary>
+        /// What is bought at a desk and how much there is to buy: stages of the owned tools and vehicles, sizes of the
+        /// backpack, licences of all lines. Tools and backpack are those of the crew member of this machine.
+        /// </summary>
+        private void CountDesk(StationDesk desk, out int have, out int all)
+        {
+            have = all = 0;
+            for (int i = 0; i < ThingsAt(desk); i++)
+            {
+                int level = LevelAt(desk, i, out int highest);
+                if (level < 0) continue;
+                have += level;
+                all += highest;
+            }
+        }
+
+        /// <summary>Things whose stages a desk counts (<see cref="UpgradeBay.Subjects"/>; the beam tiers are one thing).</summary>
+        private static int ThingsAt(StationDesk desk) => desk == StationDesk.Beam ? 1 : UpgradeBay.Subjects(desk);
+
+        /// <summary>Stage of a thing of a desk and its highest one; -1 for a thing the crew does not have or that is no part of the desk.</summary>
+        private int LevelAt(StationDesk desk, int index, out int highest)
+        {
+            highest = 0;
+            switch (desk)
+            {
+                case StationDesk.ToolStages:
+                    if (!equipment || !equipment.Tools.Owns((MiningTool)index)) return -1;
+                    highest = MiningTools.MaxLevel((MiningTool)index);
+                    return equipment.Tools.Level((MiningTool)index);
+                case StationDesk.Pack:
+                    if (!equipment || equipment.Upgrades == null) return -1;
+                    highest = equipment.Upgrades.Catalog.MaxLevel(UpgradeAxis.Capacity);
+                    return equipment.Upgrades.Level(UpgradeAxis.Capacity);
+                case StationDesk.Vehicles:
+                    var kind = (Vehicles.VehicleKind)index;
+                    if (!vehicles || !vehicles.Owned(kind)) return -1;
+                    highest = Vehicles.VehicleBay.MaxLevelOf(kind);
+                    return vehicles.Level(kind);
+                case StationDesk.Machines:
+                case StationDesk.Beam:
+                    string line = desk == StationDesk.Beam ? UpgradeLicenses.BeamLine : Buildings.BuildingCatalog.UpgradeLines[index];
+                    if (licenses == null || StationDesks.ForLicence(line) != desk) return -1;
+                    highest = UpgradeLicenses.Highest(line);
+                    return licenses.Level(line);
+                default:
+                    return -1;
+            }
+        }
+
+        /// <summary>
+        /// A guest aboard sees a purchase of the crew by its result: exactly one thing went up exactly one stage since the
+        /// last look half a second ago. More at once is a state that was loaded, not a purchase; after a pause (away from
+        /// the station) the first look only takes note. The host shows its purchases itself, nothing extra is sent (#499).
+        /// </summary>
+        private void FollowPurchases()
+        {
+            if (!Replica) { followed = null; return; }
+            bool known = followed != null && Time.unscaledTime - followedAt < 2;
+            followedAt = Time.unscaledTime;
+            if (followed == null)
+            {
+                followed = new int[StationDesks.Count][];
+                for (int i = 1; i < followed.Length; i++) followed[i] = new int[ThingsAt((StationDesk)i)];
+            }
+            int changes = 0, bought = 0, thing = -1;
+            var at = StationDesk.Tools;
+            for (int i = 1; i < followed.Length; i++)
+                for (int k = 0; k < followed[i].Length; k++)
+                {
+                    int level = LevelAt((StationDesk)i, k, out _), before = followed[i][k];
+                    if (level == before) continue;
+                    followed[i][k] = level;
+                    // A thing that is new to the crew comes from the tool wall or the workshop.
+                    if (before < 0) continue;
+                    changes += level == before + 1 ? 1 : 2;
+                    at = (StationDesk)i;
+                    bought = level;
+                    thing = at == StationDesk.Beam ? level : k;
+                }
+            if (known && changes == 1) PlayUpgrade(at, bought, thing);
         }
 
         /// <summary>The tool wall follows what the crew member of this machine owns and what the stages have opened.</summary>
@@ -412,14 +551,55 @@ namespace PlanetHarvest.Station
             if (Time.unscaledTime >= nextBoard && watched) RefreshBoard();
         }
 
-        /// <summary>The slow life of the outside: the dish searches, the solar wings follow the light a little.</summary>
+        /// <summary>
+        /// The slow life of the station: the dish searches, the solar wings follow the sun, the ceiling fans turn, the doors
+        /// open for whoever comes near.
+        /// </summary>
         private void Idle()
         {
             float time = Time.time;
             if (layout.Dish) layout.Dish.localRotation = Quaternion.AngleAxis(Mathf.Sin(time * .11f) * 120, Vector3.up);
-            float tilt = Mathf.Sin(time * .05f) * 25;
+            // Not while the game stands still: SmoothDamp divides by the time step.
+            if (Time.deltaTime > 0) wingTurn = Mathf.SmoothDamp(wingTurn, WingTarget(time), ref wingSpeed, WingEase, WingSpeed);
+            var wing = Quaternion.AngleAxis(wingTurn, Vector3.right);
             for (int i = 0; i < layout.Wings.Length; i++)
-                if (layout.Wings[i]) layout.Wings[i].localRotation = Quaternion.AngleAxis(tilt, Vector3.right);
+                if (layout.Wings[i]) layout.Wings[i].localRotation = wing;
+            for (int i = 0; i < layout.Fans.Length; i++)
+                if (layout.Fans[i])
+                    layout.Fans[i].localRotation = Quaternion.AngleAxis(Mathf.Repeat(time * (150 + 35 * i), 360) * ((i & 1) == 0 ? 1 : -1), Vector3.up);
+            SlideDoors();
+        }
+
+        /// <summary>Seconds the wings take to come round, and their highest speed (degrees per second).</summary>
+        private const float WingEase = 3, WingSpeed = 8;
+        /// <summary>Metres (in the floor plane) from a doorway within which its door stands open, and seconds it takes to slide.</summary>
+        private const float DoorReach = 3.5f, DoorSeconds = .45f;
+        private float wingTurn, wingSpeed;
+        private float[] doorShut = System.Array.Empty<float>();
+
+        /// <summary>One angle for all wings, as the model asks for: towards the sun, without one a slow sway.</summary>
+        private float WingTarget(float time)
+        {
+            var sun = RenderSettings.sun;
+            return sun ? StationLayout.WingAngle(transform.InverseTransformDirection(-sun.transform.forward)) : Mathf.Sin(time * .05f) * 25;
+        }
+
+        /// <summary>The doors shut behind the viewer and open before them. Only a picture: nothing of a door is solid.</summary>
+        private void SlideDoors()
+        {
+            var view = Camera.main;
+            if (!view || layout.Doors.Length == 0) return;
+            Vector3 eye = ToLocal(view.transform.position);
+            float step = Time.deltaTime / DoorSeconds;
+            for (int i = 0; i < layout.Doors.Length; i++)
+            {
+                var door = layout.Doors[i];
+                float x = eye.x - door.Centre.x, z = eye.z - door.Centre.z;
+                float target = x * x + z * z < DoorReach * DoorReach ? 0 : 1;
+                if (doorShut[i] == target) continue;
+                doorShut[i] = Mathf.MoveTowards(doorShut[i], target, step);
+                door.Move(Mathf.SmoothStep(0, 1, doorShut[i]));
+            }
         }
 
         /// <summary>Metres from the camera within which hologram, board, signs and the outside are kept alive.</summary>
@@ -459,6 +639,7 @@ namespace PlanetHarvest.Station
             nextBoard = Time.unscaledTime + .5f;
             RefreshSigns();
             RefreshTools();
+            FollowPurchases();
             if (!board || planet == null) return;
             var progress = PlanetProgress.Measure(planet.Data.InitialCount, freight, 0);
             var contract = freight.Contracts.Current;
@@ -486,6 +667,8 @@ namespace PlanetHarvest.Station
         {
             if (finish) Destroy(finish);
             if (roomFinish) Destroy(roomFinish);
+            if (hullFinish) Destroy(hullFinish);
+            if (stationGlow) Destroy(stationGlow);
         }
     }
 }
