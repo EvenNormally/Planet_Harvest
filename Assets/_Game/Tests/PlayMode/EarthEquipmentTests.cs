@@ -110,15 +110,23 @@ namespace PlanetHarvest.Tests
             finally { InputSystem.RemoveDevice(pad); }
         }
 
-        /// <summary>Teleports to the station and stands in front of the upgrade bank, looking at it.</summary>
-        internal static IEnumerator TeleportToBank(EarthMining mining)
+        /// <summary>
+        /// Teleports to the station and stands in front of a desk, looking at it: by default the tool wall (first mount), else
+        /// the desk of the upgrade room that sells what the test buys next.
+        /// </summary>
+        internal static IEnumerator TeleportToBank(EarthMining mining, Station.StationDesk desk = Station.StationDesk.Tools)
         {
             mining.ArriveAt(Station.CrewLocation.Station);
             yield return new WaitForFixedUpdate();
-            var bank = mining.Hub.Bank.transform;
-            mining.Place(Station.CrewLocation.Station, bank.position - bank.forward * 2.8f + bank.up * 1.2f,
-                Quaternion.LookRotation(bank.forward, bank.up));
+            StandAt(mining, desk);
             yield return new WaitForSeconds(.2f);
+        }
+
+        /// <summary>Puts a player who is aboard in front of a desk at once (no frame passes).</summary>
+        internal static void StandAt(EarthMining mining, Station.StationDesk desk)
+        {
+            var stand = mining.Hub.StandPose(desk);
+            mining.Place(Station.CrewLocation.Station, stand.position, stand.rotation);
         }
 
         [UnityTest]
@@ -147,9 +155,13 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
                 Assert.IsTrue(mining.GetComponent<RadialPlayer>().Captured);
                 var freight = mining.Elevator.Freight;
-                CannonDriver.Fill(freight);
-                CannonDriver.Settle(freight);
-                Assert.AreEqual(1, freight.CompletedContracts);
+                // The drill glove is sold from the tool forge stage on, and its shot pays for it.
+                for (int stage = 0; stage < Progression.StageGate.ToolForge; stage++)
+                {
+                    CannonDriver.Fill(freight);
+                    CannonDriver.Settle(freight);
+                }
+                Assert.AreEqual(Progression.StageGate.ToolForge, freight.CompletedContracts);
                 long earned = freight.Credits;
                 yield return TeleportToBank(mining);
                 Assert.IsTrue(mining.AtWorkshop);
@@ -210,7 +222,8 @@ namespace PlanetHarvest.Tests
                 CannonDriver.CompleteStage(mining);
                 Assert.AreEqual(1, freight.CompletedContracts);
                 long earned = freight.Credits;
-                yield return TeleportToBank(mining);
+                // The backpack desk; the desk for tool stages stands beside it, within reach.
+                yield return TeleportToBank(mining, Station.StationDesk.Pack);
                 Assert.IsTrue(mining.AtWorkshop);
                 yield return Press(pad, GamepadButton.North);
                 Assert.AreEqual(FieldMenu.Workshop, mining.Menu);

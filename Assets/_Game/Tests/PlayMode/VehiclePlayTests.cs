@@ -11,7 +11,7 @@ using UnityEngine.TestTools;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>New purchases of the hub round: tool tiers and the hover bike, bought only at the station bank.</summary>
+    /// <summary>The station sells tools but no vehicles; a hover bike delivered to the base is parked there and ridden.</summary>
     public class VehiclePlayTests
     {
         private static IEnumerator Prepare(EarthMining mining, int contracts, long credits)
@@ -25,23 +25,31 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator HoverBikeIsBoughtAtTheBankParkedAtTheBaseAndRidden()
+        public IEnumerator TheStationSellsNoVehicleAndABikeOrderedToTheBaseIsParkedAndRidden()
         {
             yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
             yield return new WaitForSeconds(.3f);
             var mining = Object.FindFirstObjectByType<EarthMining>();
-            yield return Prepare(mining, 2, 500);
-            Assert.GreaterOrEqual(mining.Elevator.Freight.CompletedContracts, 2);
-            Assert.IsFalse(mining.ChooseVehicle(VehicleKind.HoverBike), "Not outside the bank");
-            yield return EarthEquipmentTests.TeleportToBank(mining);
-            mining.OpenMenu(FieldMenu.Workshop);
-            Assert.IsFalse(mining.ChooseVehicle(VehicleKind.HoverHauler), "Hauler unlocks later (Akt 4)");
-            Assert.IsTrue(mining.ChooseVehicle(VehicleKind.HoverBike));
-            Assert.IsTrue(mining.Vehicles.Owned(VehicleKind.HoverBike));
+            int gate = VehicleBay.Spec(VehicleKind.HoverBike).RequiredContracts;
+            yield return Prepare(mining, gate, 500);
+            Assert.GreaterOrEqual(mining.Elevator.Freight.CompletedContracts, gate);
+            Assert.IsFalse(mining.OrderVehicle(VehicleKind.HoverBike), "Only at a workshop");
+            yield return EarthEquipmentTests.TeleportToBank(mining, StationDesk.Vehicles);
+            mining.OpenDesk(StationDesk.Vehicles);
+            Assert.IsFalse(mining.OrderVehicle(VehicleKind.HoverBike), "The station sells no vehicles");
+            Assert.IsFalse(mining.Vehicles.Owned(VehicleKind.HoverBike));
+            Assert.IsFalse(mining.Vehicles.OrderOpen(VehicleKind.HoverBike));
+            Assert.AreEqual(500, mining.Elevator.Freight.Credits);
+            // The order at the workshop itself is played in BuildPanelPlayTests (Wrk01); here the vehicle goes to the base.
+            Assert.IsTrue(mining.Vehicles.TryOrder(VehicleKind.HoverBike, mining.Elevator.Freight, true, 0, true));
             Assert.AreEqual(500 - VehicleBay.Spec(VehicleKind.HoverBike).Price, mining.Elevator.Freight.Credits);
-            // Tool tier bought at the same bank: the laser pick is unlocked from the start.
+            for (float end = Time.time + 3; Time.time < end && !mining.Vehicles.Owned(VehicleKind.HoverBike);) yield return null;
+            Assert.IsTrue(mining.Vehicles.Owned(VehicleKind.HoverBike));
+            // Tool bought at the tool wall: the laser pick came with the tool forge.
+            EarthEquipmentTests.StandAt(mining, StationDesk.Tools);
+            mining.OpenDesk(StationDesk.Tools);
             Assert.IsTrue(mining.ChooseTool(MiningTool.ProspectingPick));
-            Assert.IsFalse(mining.ChooseTool(MiningTool.TwinRotorDrill), "Twin rotor needs seven contracts (Plan 3.3)");
+            Assert.IsFalse(mining.ChooseTool(MiningTool.TwinRotorDrill), "Twin rotor comes with the open pit");
             mining.CloseMenu();
             mining.ArriveAt(CrewLocation.Planet);
             yield return new WaitForSeconds(.5f);

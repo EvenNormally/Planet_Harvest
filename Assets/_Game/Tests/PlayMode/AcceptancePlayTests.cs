@@ -300,7 +300,7 @@ namespace PlanetHarvest.Tests
             var miner = game.Miner;
             var registry = miner.Buildings;
             var planet = miner.Planet.transform;
-            DrillRobotPlayTests.FulfilContracts(miner, 3);
+            DrillRobotPlayTests.FulfilContracts(miner, StageGate.RobotWorks);
             Pay(miner.Elevator.Freight, 2000);
             // The build plan (V) opens the panel; choosing the hopper starts the build mode (ENTSCHEIDUNGEN.md #174: no
             // build tool in hand any more, the preview is the build mode).
@@ -424,7 +424,7 @@ namespace PlanetHarvest.Tests
             var registry = miner.Buildings;
             var freight = miner.Elevator.Freight;
             var planet = miner.Planet.transform;
-            DrillRobotPlayTests.FulfilContracts(miner, 3);
+            DrillRobotPlayTests.FulfilContracts(miner, StageGate.RobotWorks);
             Pay(freight, 2000);
             yield return null;
 
@@ -475,7 +475,7 @@ namespace PlanetHarvest.Tests
             var miner = game.Miner;
             var registry = miner.Buildings;
             var freight = miner.Elevator.Freight;
-            DrillRobotPlayTests.FulfilContracts(miner, 3);
+            DrillRobotPlayTests.FulfilContracts(miner, StageGate.RobotWorks);
             Pay(freight, 1000);
             yield return null;
             long credits = freight.Credits;
@@ -619,7 +619,7 @@ namespace PlanetHarvest.Tests
             var beams = miner.Beams;
             var freight = miner.Elevator.Freight;
             var planet = miner.Planet.transform;
-            DrillRobotPlayTests.FulfilContracts(miner, 3);
+            DrillRobotPlayTests.FulfilContracts(miner, StageGate.RobotWorks);
             Pay(freight, 8000);
             yield return null;
 
@@ -751,7 +751,7 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             var moon = miner.Planet;
             var program = freight.Program;
-            DrillRobotPlayTests.FulfilContracts(miner, 3);
+            DrillRobotPlayTests.FulfilContracts(miner, StageGate.RobotWorks);
             Pay(freight, 6000);
             yield return null;
 

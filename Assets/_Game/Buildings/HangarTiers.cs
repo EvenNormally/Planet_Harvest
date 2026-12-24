@@ -1,4 +1,5 @@
 using System;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Buildings
 {
@@ -43,9 +44,9 @@ namespace PlanetHarvest.Buildings
 
         private static readonly HangarTier[] tiers =
         {
-            new HangarTier(2, 200, 14, 90, 30, 3, 6000, 10),
-            new HangarTier(4, 400, 20, 240, 80, 4, 40000, 13),
-            new HangarTier(6, float.PositiveInfinity, 28, 600, 200, 5, 150000, 15)
+            new HangarTier(2, 200, 14, 90, 30, 3, 6000, Gate.GreatEbb),
+            new HangarTier(4, 400, 20, 240, 80, 4, 40000, Gate.DrySea),
+            new HangarTier(6, float.PositiveInfinity, 28, 600, 200, 5, 150000, Gate.CoreBore)
         };
 
         /// <summary>Level 0..2 (clamped).</summary>
@@ -66,7 +67,7 @@ namespace PlanetHarvest.Buildings
         }
     }
 
-    /// <summary>Field teleporter limits (plan §4): one pad, two from contract 10. The logic comes later.</summary>
+    /// <summary>Field teleporter limits (plan §4): one pad, two after the Great Ebb stage (BuildingCatalog.SecondTeleporterContracts). The logic comes later.</summary>
     public static class TeleporterRules
     {
         public static int Limit(int completedContracts) =>

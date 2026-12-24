@@ -414,16 +414,21 @@ namespace PlanetHarvest.Buildings
             var works = Works;
             if (works == null) return;
             bool host = !Guest;
+            // The sea sinks only as far as the stages of the cannon allow (SeaPlan); lakes have no reserve.
+            int sea = miner.Planet && miner.Planet.Earth != null ? miner.Planet.Earth.SeaIndex : -1;
+            long seaReserve = sea >= 0 && Wallet != null
+                ? Progression.SeaPlan.Reserve(Wallet.Program, Wallet.CompletedContracts, works.Capacity(sea)) : 0;
             for (int i = 0; i < pumps.Count; i++)
             {
                 var slot = pumps[i];
                 var building = Ledger.Find(slot.Id);
                 if (building == null) continue;
                 long moved = 0;
+                long reserve = slot.Spot.Body == sea ? seaReserve : 0;
                 double rate = PumpRules.Rate(building.Kind, building.Level, hubLevel);
                 if (host && !building.Paused && slot.Spot.Found)
-                    moved = PumpRules.Advance(works, slot.Spot.Body, slot.Spot.FloorFill, building.Content, rate, seconds, ref slot.Carry);
-                slot.Status = PumpRules.StatusOf(building, works, slot.Spot);
+                    moved = PumpRules.Advance(works, slot.Spot.Body, slot.Spot.FloorFill, building.Content, rate, seconds, ref slot.Carry, reserve);
+                slot.Status = PumpRules.StatusOf(building, works, slot.Spot, reserve);
                 // Effort: the host knows what moved; a guest reads the status (a full tank that drains keeps pumping).
                 float target = host ? (rate * seconds > 0 ? Mathf.Clamp01((float)(moved / (rate * seconds))) : 0)
                     : slot.Status == PumpStatus.Pumping ? 1 : 0;
@@ -1455,7 +1460,7 @@ namespace PlanetHarvest.Buildings
                     break;
                 case "hovernode":
                     if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
-                    // The hover node needs the Mk IV licence (bought on the beam licence card).
+                    // The hover node needs the Mk IV licence (bought aboard the station).
                     if (miner.Beams && miner.Beams.License < Logistics.BeamTiers.MkIV)
                     {
                         argument = Logistics.BeamTiers.Numeral(Logistics.BeamTiers.MkIV);
@@ -1494,7 +1499,7 @@ namespace PlanetHarvest.Buildings
 
         // ------------------------------------------------------------------ upgrade lines (BuildingUpgrade:<id>)
 
-        /// <summary>Building the upgrade line raises next (lowest level first), 0 for the beam licence or none.</summary>
+        /// <summary>Building the upgrade line raises next (lowest level first), 0 for the beam line or none.</summary>
         public int UpgradeTarget(string line)
         {
             if (line == "beam" || !BuildingCatalog.TryGet(line, out var entry) || !entry.IsGrid) return 0;
@@ -1518,7 +1523,10 @@ namespace PlanetHarvest.Buildings
             return building != null ? building.Entry.Price(building.Level + 1) : 0;
         }
 
-        /// <summary>Why the next step of a line cannot be bought (key and argument), or null.</summary>
+        /// <summary>
+        /// Why the next step of a line cannot be bought on the ground (key and argument), or null. The beam line has no step
+        /// here: its licence is sold aboard the station (<see cref="UpgradeLicenses"/>).
+        /// </summary>
         public string UpgradeProblem(string line, out object argument)
         {
             argument = null;
@@ -1529,8 +1537,7 @@ namespace PlanetHarvest.Buildings
                 if (!beams) return "place.invalid";
                 if (beams.License >= BeamTiers.Highest) return "building.maxLevel";
                 if (wallet.CompletedContracts < beams.NextLicenseContracts) { argument = beams.NextLicenseContracts; return "place.lockedAfter"; }
-                if (wallet.Credits < beams.NextLicensePrice) { argument = beams.NextLicensePrice; return "place.credits"; }
-                return null;
+                return UpgradeLicenses.NeededKey;
             }
             if (!BuildingCatalog.TryGet(line, out var entry) || !entry.Upgradeable) return "place.invalid";
             var building = Ledger.Find(UpgradeTarget(line));
@@ -1539,13 +1546,12 @@ namespace PlanetHarvest.Buildings
                 if (Ledger.CountOf(entry.Kind) == 0) { argument = UI.Localization.Text(entry.NameKey); return "building.noneStanding"; }
                 return "building.maxLevel";
             }
-            return BuildRules.UpgradeProblem(building, wallet.CompletedContracts, wallet.Credits, out argument);
+            return BuildRules.UpgradeProblem(building, miner.Licenses, wallet.CompletedContracts, wallet.Credits, out argument);
         }
 
-        /// <summary>Buys the next step of an upgrade line (beam licence, or the line's target building).</summary>
+        /// <summary>Raises the target building of an upgrade line; the beam line is refused with its reason.</summary>
         public bool TryUpgradeLine(string line)
         {
-            if (line == "beam") return miner.BuyBeamLicense();
             int target = UpgradeTarget(line);
             if (target > 0) return TryUpgrade(target);
             string problem = UpgradeProblem(line, out object argument);
@@ -1640,7 +1646,7 @@ namespace PlanetHarvest.Buildings
             if (Guest)
             {
                 if (building == null) return Refuse(miner.RiderId, "place.invalid", null);
-                string problem = BuildRules.UpgradeProblem(building, Wallet.CompletedContracts, Wallet.Credits, out object argument);
+                string problem = BuildRules.UpgradeProblem(building, miner.Licenses, Wallet.CompletedContracts, Wallet.Credits, out object argument);
                 if (problem != null) return Refuse(miner.RiderId, problem, argument);
                 miner.Crew.RequestBuildingAction("building_upgrade", id, building.Level);
                 return Accept();
@@ -1805,7 +1811,7 @@ namespace PlanetHarvest.Buildings
             var building = Ledger.Find(id);
             if (building == null) return Refuse(owner, "place.invalid", null);
             if (seenLevel >= 0 && building.Level != seenLevel) return Refuse(owner, "place.gridChanged", null);
-            if (!BuildRules.Upgrade(id, Ledger, Wallet, out string reason, out object argument)) return Refuse(owner, reason, argument);
+            if (!BuildRules.Upgrade(id, Ledger, miner.Licenses, Wallet, out string reason, out object argument)) return Refuse(owner, reason, argument);
             Sync();
             Report(owner, "building.upgraded", UI.Localization.Text(building.Entry.NameKey), building.Level + 1);
             return Accept(owner);

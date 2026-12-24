@@ -182,7 +182,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(4, ledger.Count, pair.Key + ": a refused restore changes nothing");
             }
 
-            // Limits: at most two field teleporters can ever stand (from contract 10), five sorters.
+            // Limits: at most two field teleporters can ever stand (after the Great Ebb stage), five sorters.
             var teleporters = new BuildingsSnapshot
             {
                 nextId = 4,

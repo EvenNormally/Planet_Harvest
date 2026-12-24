@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// F10 settings: volume, graphics quality, UI scale, language, reduced motion and rebinding of the interact action.
+    /// F10 settings: volume, graphics quality, UI scale, language, reduced motion, shot camera and rebinding of the interact action.
     /// Changes apply at once and are stored in settings.json beside the save games.
     /// Stepped values show a segment bar under their text, switches are one tile whose light strip is on or off, the
     /// language is a pair of tiles with the chosen one lit.
@@ -25,7 +25,7 @@ namespace PlanetHarvest.UI
         private const float Width = 520, Side = 22, Inner = Width - 2 * Side, ControlX = 232, ControlW = Width - Side - ControlX,
             FirstRow = 58, RowStep = 40, RowHeight = 34, StepW = 40, RebindW = 262;
         /// <summary>Height of the two vegetation rows: everything below them sits this much lower.</summary>
-        private const float Lower = 2 * RowStep;
+        private const float Lower = 3 * RowStep;
         private const int VolumeSteps = 10;
         private const float ScaleStep = .125f;
 
@@ -43,7 +43,7 @@ namespace PlanetHarvest.UI
 
         private TextMeshProUGUI title, languageName, rebind, reset, close, hint, shader;
         private Step volume, quality, scale, autosave, frame, floraReach, floraPreload;
-        private Switch bloom, motion, german, english;
+        private Switch bloom, motion, shotCamera, german, english;
         private RectTransform rebindKey;
         private int hints = -1;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
@@ -85,6 +85,9 @@ namespace PlanetHarvest.UI
             // Vegetation: drawing range and how much of it stays in memory (Planets/Flora/FloraRange.cs).
             floraReach = Stepper(8, Planets.Flora.FloraRange.Count, () => StepFloraReach(-1), () => StepFloraReach(1));
             floraPreload = Stepper(9, 3, () => StepFloraPreload(-1), () => StepFloraPreload(1));
+            // Camera cut to the cannon for large stages (UI/ShotShow).
+            shotCamera = Toggle(10, ControlX, ControlW, ToggleShotCamera);
+            shotCamera.Name = RowName(10);
             UiGauges.Seam(panel, Side, 383 + Lower, Inner).name = "Trenner";
             // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
             shader = FrameKit.Tile(panel, Side, 392 + Lower, Inner, 36, 15, Icon.ActScan, () => mining.OpenMenu(FieldMenu.Shader)).label;
@@ -149,6 +152,12 @@ namespace PlanetHarvest.UI
         public void ToggleMotion()
         {
             Settings.reduceMotion = !Settings.reduceMotion;
+            Apply(true);
+        }
+
+        public void ToggleShotCamera()
+        {
+            Settings.shotCamera = !Settings.shotCamera;
             Apply(true);
         }
 
@@ -223,6 +232,7 @@ namespace PlanetHarvest.UI
             Localization.Language = Settings.language;
             Art.PostEffects.Apply(mining.View, Settings.bloom);
             UiMotion.Reduced = Settings.reduceMotion;
+            ShotShow.CameraOn = Settings.shotCamera;
             Planets.Flora.FloraQuality.Reach = Settings.floraReach;
             Planets.Flora.FloraQuality.Preload = Settings.floraPreload;
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
@@ -265,6 +275,8 @@ namespace PlanetHarvest.UI
                 (System.Array.IndexOf(FramePacing.Choices, Settings.frameLimit) + 1) / (float)FramePacing.Choices.Length);
             motion.Name.text = Localization.Text("settings.motion");
             Show(motion, Settings.reduceMotion ? "settings.on" : "settings.off", Settings.reduceMotion);
+            shotCamera.Name.text = Localization.Text("settings.shotCamera");
+            Show(shotCamera, Settings.shotCamera ? "settings.on" : "settings.off", Settings.shotCamera);
             Show(floraReach, "settings.floraReach", Localization.Text(ReachKeys[(int)Settings.floraReach]),
                 ((int)Settings.floraReach + 1) / (float)Planets.Flora.FloraRange.Count);
             Show(floraPreload, "settings.floraPreload", Localization.Text(PreloadKeys[(int)Settings.floraPreload]), ((int)Settings.floraPreload + 1) / 3f);

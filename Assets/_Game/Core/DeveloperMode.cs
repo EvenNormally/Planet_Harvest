@@ -212,6 +212,8 @@ namespace PlanetHarvest.Core
             GUILayout.EndHorizontal();
             if (GUILayout.Button(Localization.Text("dev.digPlatform"))) DigUnderPlatform(4);
             if (GUILayout.Button(Localization.Text("finale.devPlay"))) PlayFinale();
+            DrawShots("dev.testShot", Logistics.ShotKind.Solid);
+            DrawShots("dev.testWaterShot", Logistics.ShotKind.Water);
             DrawCatalog();
             GUI.enabled = true;
 
@@ -398,7 +400,8 @@ namespace PlanetHarvest.Core
         /// <summary>
         /// Blueprints unlock with contracts, so the campaign advances as far as the last building needs: every level of
         /// every catalogue entry (<see cref="Buildings.BuildingCatalog"/>), the beam licences (<see cref="Logistics.BeamTiers"/>)
-        /// and the systems' own settings, capped at the campaign's contract count.
+        /// and the systems' own settings, capped at the campaign's contract count. The licences of the building stages come
+        /// along free of charge (<see cref="Progression.UpgradeLicenses"/>).
         /// </summary>
         public bool UnlockBuildings()
         {
@@ -407,6 +410,7 @@ namespace PlanetHarvest.Core
                 Mathf.Max(miner.Precision.Spec.UnlockAfterContracts, Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump).UnlockContracts(0)));
             needed = Mathf.Max(needed, HighestBuildingUnlock());
             needed = Mathf.Min(needed, miner.Elevator.Freight.Program.Contracts.Count);
+            miner.Licenses.GrantAll();
             return SetCampaignStage(Mathf.Max(needed, miner.Elevator.Freight.CompletedContracts));
         }
 
@@ -446,7 +450,9 @@ namespace PlanetHarvest.Core
             equipment.Upgrades.Skills.SetAll(id == "end");
             equipment.Upgrades.Restore(levels, miner.Inventory);
             for (int v = 0; v < VehicleBay.Count; v++) miner.Vehicles.SetOwned((VehicleKind)v, id == "end");
+            miner.Licenses.Restore(null);
             SetCampaignStage(stage);
+            if (id != "start") miner.Licenses.GrantAll(miner.Elevator.Freight.CompletedContracts);
             SetCredits(id == "start" ? 0 : id == "mid" ? 1000 : 20000);
             return Cheated(Localization.Format("dev.preset", Localization.Text("dev.preset." + id)));
         }
@@ -531,6 +537,27 @@ namespace PlanetHarvest.Core
             Tainted = true;
             Report(Localization.Text("finale.devPlay"));
             miner.RehearseFinale();
+            return true;
+        }
+
+        private void DrawShots(string label, Logistics.ShotKind kind)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Localization.Text(label), GUILayout.Width(110));
+            for (int grade = 1; grade <= Logistics.ShotProfile.Grades; grade++)
+                if (GUILayout.Button(grade.ToString())) TestShot(kind, grade);
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>
+        /// Shows a shot of any grade without touching the freight (pictures, measuring): only picture, sound and shake on
+        /// this machine, so the session is not marked. False while a real shot or the finale is under way.
+        /// </summary>
+        public bool TestShot(Logistics.ShotKind kind, int grade)
+        {
+            if (!miner.Elevator || (miner.Finale && miner.Finale.Playing) ||
+                !miner.Elevator.StageShot(Logistics.ShotProfile.OfGrade(kind, grade))) return false;
+            Show(false);
             return true;
         }
 

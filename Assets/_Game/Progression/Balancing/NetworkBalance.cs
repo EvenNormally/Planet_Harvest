@@ -31,11 +31,11 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Plan 11.3, 11.4, 11.5.</summary>
         public static readonly StoreRow[] Stores =
         {
-            new StoreRow("buffer", new[] { 400, 1600, 6400 }, new[] { 250, 1500, 9000 }, new[] { 3, 6, 10 }),
-            new StoreRow("silo", new[] { 1600, 6400, 25600 }, new[] { 400, 2400, 14000 }, new[] { 4, 7, 11 }),
-            new StoreRow("greatstore", new[] { 40000, 160000 }, new[] { 60000, 250000 }, new[] { 12, 15 }),
-            new StoreRow("dock", new[] { 2000, 8000, 30000 }, new[] { 1200, 9000, 60000 }, new[] { 5, 8, 11 }),
-            new StoreRow("collector", new[] { 240, 1000, 4000 }, new[] { 2000, 12000, 50000 }, new[] { 5, 8, 11 })
+            new StoreRow("buffer", new[] { 400, 1600, 6400 }, new[] { 250, 1500, 9000 }, new[] { StageGate.RobotWorks, StageGate.OpenPit, StageGate.AlloySmelter }),
+            new StoreRow("silo", new[] { 1600, 6400, 25600 }, new[] { 400, 2400, 14000 }, new[] { StageGate.RobotWorks, StageGate.GreatEbb, StageGate.DrySea }),
+            new StoreRow("greatstore", new[] { 40000, 160000 }, new[] { 60000, 250000 }, new[] { StageGate.DrySea, StageGate.CoreBore }),
+            new StoreRow("dock", new[] { 2000, 8000, 30000 }, new[] { 1200, 9000, 60000 }, new[] { StageGate.OpenPit, StageGate.AlloySmelter, StageGate.DrySea }),
+            new StoreRow("collector", new[] { 240, 1000, 4000 }, new[] { 2000, 12000, 50000 }, new[] { StageGate.OpenPit, StageGate.AlloySmelter, StageGate.DrySea })
         };
 
         /// <summary>Dock transfer per level (m³/s, plan 11.4).</summary>

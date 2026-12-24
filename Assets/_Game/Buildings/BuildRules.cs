@@ -842,22 +842,30 @@ namespace PlanetHarvest.Buildings
             ReleaseSite(ledger, sites, site, modules);
         }
 
-        /// <summary>Why a building cannot be raised to its next level (key; argument fills it), or null.</summary>
-        public static string UpgradeProblem(Building building, int completedContracts, long credits, out object argument)
+        /// <summary>
+        /// Why a building cannot be raised to its next level (key; argument fills it), or null: gate of the level, then its
+        /// licence (<see cref="UpgradeLicenses"/>, bought aboard the station), then the price. Null licences = none bought.
+        /// </summary>
+        public static string UpgradeProblem(Building building, UpgradeLicenses licenses, int completedContracts, long credits,
+            out object argument)
         {
             argument = null;
             if (building == null) return "place.invalid";
             int next = building.Level + 1;
             if (next >= building.Entry.Tiers) return "building.maxLevel";
-            return CatalogProblem(building.Entry, next, completedContracts, credits, 0, -1, out argument);
+            string problem = CatalogProblem(building.Entry, next, completedContracts, credits, 0, -1, out argument);
+            if ((problem != null && problem != "place.credits") || (licenses != null && licenses.Covers(building.Entry.Id, next))) return problem;
+            argument = null;
+            return UpgradeLicenses.NeededKey;
         }
 
         /// <summary>Raises a building to its next level for that level's price (booked once); storage grows with it.</summary>
-        public static bool Upgrade(int id, BuildingLedger ledger, EarthFreight wallet, out string reason, out object argument)
+        public static bool Upgrade(int id, BuildingLedger ledger, UpgradeLicenses licenses, EarthFreight wallet, out string reason,
+            out object argument)
         {
             if (wallet == null) throw new ArgumentNullException(nameof(wallet));
             var building = ledger.Find(id);
-            reason = UpgradeProblem(building, wallet.CompletedContracts, wallet.Credits, out argument);
+            reason = UpgradeProblem(building, licenses, wallet.CompletedContracts, wallet.Credits, out argument);
             if (reason != null) return false;
             int next = building.Level + 1;
             int price = building.Entry.Price(next);

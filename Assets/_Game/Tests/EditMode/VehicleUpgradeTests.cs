@@ -137,7 +137,7 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(VehicleUpgrades.TryPurchase(kind, all[(int)kind], wallet, true, 2), "a level from the future");
             Assert.IsTrue(VehicleUpgrades.TryPurchase(kind, all[(int)kind], wallet, true, 1));
             Assert.AreEqual(2, all[(int)kind].level);
-            Assert.IsFalse(VehicleUpgrades.TryPurchase(kind, all[(int)kind], wallet, false, 2), "only at the bank");
+            Assert.IsFalse(VehicleUpgrades.TryPurchase(kind, all[(int)kind], wallet, false, 2), "only at the vehicle desk of the station");
             var notOwned = new VehicleSnapshot();
             Assert.IsFalse(VehicleUpgrades.TryPurchase(kind, notOwned, wallet, true, 0), "not owned");
             Assert.AreEqual(UpgradeBlock.NotOwned, VehicleUpgrades.Check(kind, notOwned, wallet, true));

@@ -29,10 +29,8 @@ namespace PlanetHarvest.Tests
             var works = miner.Water;
             var registry = miner.Buildings;
             var entry = BuildingCatalog.Get(BuildingKind.ShorePump);
-            Assert.AreEqual("place.lockedAfter", registry.Problem(entry, out _), "the pump comes with the first contract");
-            CannonDriver.Harvest(miner);
-            CannonDriver.Sell(miner, MaterialId.Stone, 12);
-            CannonDriver.Settle(freight);
+            Assert.AreEqual("place.lockedAfter", registry.Problem(entry, out _), "the pump comes with the suction stage");
+            DrillRobotPlayTests.FulfilContracts(miner, Progression.StageGate.Suction);
             long credits = freight.Credits;
             yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
             int id = PumpDriver.Built;

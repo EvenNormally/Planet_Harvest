@@ -37,7 +37,7 @@ namespace PlanetHarvest.UI
     /// as a filterable tile grid with amount badges and the backpack bar (m³), on the right the crew figure (3D
     /// preview), equipment slots, active upgrades and the detail card of the selected tile; the other tabs show
     /// cards. The hotbar stays visible below, key chips on the right. Q/R or the shoulder buttons switch tabs,
-    /// E acts on the selection (equip, build), Esc/B closes. Purchases stay at the upgrade bank.
+    /// E acts on the selection (equip, build), Esc/B closes. Purchases stay at the desks of the station.
     /// </summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
@@ -291,7 +291,8 @@ namespace PlanetHarvest.UI
             group.SetParent(parent, false);
             group.anchorMin = group.anchorMax = group.pivot = new Vector2(0, 1);
             group.anchoredPosition = Vector2.zero;
-            group.sizeDelta = parent.sizeDelta;
+            // No area of its own: the parts carry their places, and a group as large as the panel would lie over its neighbours.
+            group.sizeDelta = Vector2.zero;
             return group;
         }
 

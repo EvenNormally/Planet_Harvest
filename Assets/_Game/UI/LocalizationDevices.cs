@@ -68,6 +68,7 @@ namespace PlanetHarvest.UI
             ["sheet.pump.tooDeep"] = ("Wasserspiegel zu tief: näher oder tiefer ans Wasser", "Water line too low: move closer to or lower at the water"),
             ["sheet.pump.noWater"] = ("Kein Wasser in Reichweite", "No water within reach"),
             ["sheet.pump.empty"] = ("Dieses Gewässer ist leer", "This water is gone"),
+            ["sheet.pump.reserved"] = ("Pegelgrenze erreicht: Das Meer sinkt mit der nächsten Meeres-Stufe weiter", "Level limit reached: the sea sinks further with the next sea stage"),
             ["sheet.store.empty"] = ("Leer: Strahl verbinden oder Rucksack einlagern", "Empty: connect a beam or store your backpack"),
             ["sheet.store.holds"] = ("Lagert {0} von {1} m³", "Holds {0} of {1} m³"),
             ["sheet.store.fullNoBeam"] = ("Voll, und kein Strahl holt etwas ab", "Full, and no beam draws from it"),

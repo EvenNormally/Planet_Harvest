@@ -4,6 +4,7 @@ using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Tests
 {
@@ -148,24 +149,24 @@ namespace PlanetHarvest.Tests
                     Assert.AreEqual(unlocks[i], entry.UnlockContracts(i), $"{id} level {i + 1}");
                 }
             }
-            Levels("hopper", new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 });
-            Levels("mast", new[] { 40, 160, 640, 2560 }, new[] { 1, 4, 9, 12 });
-            Levels("hovernode", new[] { 2560 }, new[] { 12 });
-            Levels("workshop", new[] { 120 }, new[] { 2 });
-            Levels("robot", new[] { 80 }, new[] { 3 });
-            Levels("survey", new[] { 350, 2500 }, new[] { 3, 9 });
-            Levels("buffer", new[] { 250, 1500, 9000 }, new[] { 3, 6, 10 });
-            Levels("teleporter", new[] { 500 }, new[] { 4 });
-            Levels("depot", new[] { 400, 4000 }, new[] { 4, 8 });
-            Levels("pump", new[] { 60 }, new[] { 1 });
-            Levels("pumphub", new[] { 300, 1200 }, new[] { 4, 7 });
-            Levels("floatpump", new[] { 1500, 8000 }, new[] { 6, 10 });
-            Levels("suctiontower", new[] { 12000, 45000 }, new[] { 9, 12 });
-            Levels("balltank", new[] { 200, 1500 }, new[] { 2, 6 });
-            Levels("sweeper", new[] { 600 }, new[] { 5 });
-            Levels("sorter", new[] { 600 }, new[] { 3 });
-            Levels("giant", new[] { 1200 }, new[] { 6 });
-            Levels("hangar", new[] { 6000, 40000, 150000 }, new[] { 10, 13, 15 });
+            Levels("hopper", new[] { 30, 120, 480, 1920 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea });
+            Levels("mast", new[] { 40, 160, 640, 2560 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea });
+            Levels("hovernode", new[] { 2560 }, new[] { Gate.DrySea });
+            Levels("workshop", new[] { 120 }, new[] { Gate.Workshop });
+            Levels("robot", new[] { 300 }, new[] { Gate.RobotWorks });
+            Levels("survey", new[] { 350, 2500 }, new[] { Gate.RobotWorks, Gate.GreatEbb });
+            Levels("buffer", new[] { 250, 1500, 9000 }, new[] { Gate.RobotWorks, Gate.OpenPit, Gate.AlloySmelter });
+            Levels("teleporter", new[] { 500 }, new[] { Gate.Workshop });
+            Levels("depot", new[] { 400, 4000 }, new[] { Gate.Workshop, Gate.OpenPit });
+            Levels("pump", new[] { 60 }, new[] { Gate.Suction });
+            Levels("pumphub", new[] { 300, 1200 }, new[] { Gate.FirstEbb, Gate.GreatEbb });
+            Levels("floatpump", new[] { 1500, 8000 }, new[] { Gate.FirstEbb, Gate.GreatEbb });
+            Levels("suctiontower", new[] { 12000, 45000 }, new[] { Gate.GreatEbb, Gate.DrySea });
+            Levels("balltank", new[] { 200, 1500 }, new[] { Gate.Suction, Gate.FirstEbb });
+            Levels("sweeper", new[] { 600 }, new[] { Gate.RobotWorks });
+            Levels("sorter", new[] { 600 }, new[] { Gate.RobotWorks });
+            Levels("giant", new[] { 3000 }, new[] { Gate.RobotWorks });
+            Levels("hangar", new[] { 6000, 40000, 150000 }, new[] { Gate.GreatEbb, Gate.DrySea, Gate.CoreBore });
             Assert.IsTrue(BuildingCatalog.TryGet("sweeper", out var sweeper));
             Assert.IsTrue(sweeper.NeedsDepot);
             var buffer = BuildingCatalog.Get(BuildingKind.Buffer);
@@ -197,10 +198,10 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(BuildingCatalog.TryGet(id, out var entry), id);
                 return BuildingCatalog.Limit(entry, contracts, depot);
             }
-            Assert.AreEqual(1, Limit("teleporter", 9, -1));
-            Assert.AreEqual(2, Limit("teleporter", 10, -1));
+            Assert.AreEqual(1, Limit("teleporter", Gate.GreatEbb - 1, -1));
+            Assert.AreEqual(2, Limit("teleporter", Gate.GreatEbb, -1));
             Assert.AreEqual(8, Limit("sorter", 0, -1));
-            Assert.AreEqual(2, Limit("hangar", 15, 1));
+            Assert.AreEqual(2, Limit("hangar", Gate.Count, 1));
             Assert.AreEqual(1024, Limit("mast", 0, -1));
             Assert.AreEqual(1, Limit("robot", 0, -1));
             Assert.AreEqual(3, Limit("robot", 0, 0));

@@ -52,7 +52,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void AnOrderChargesOnceAndDeliversAfterTheBuildTime()
         {
-            var wallet = HandToolTests.Wallet(2, 1000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
             var state = new VehicleSnapshot();
             var site = new Site();
             Assert.AreEqual(OrderBlock.Ok, VehicleOrders.Check(Bike, state, wallet, true));
@@ -85,12 +85,12 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ASecondOrderWhileOneIsOpenChargesNothing()
         {
-            var wallet = HandToolTests.Wallet(2, 1000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
             var state = new VehicleSnapshot();
             Assert.IsTrue(VehicleOrders.TryOrder(Bike, state, wallet, true, VehicleOrders.Duration(Bike), false));
             Assert.AreEqual(OrderBlock.Pending, VehicleOrders.Check(Bike, state, wallet, true), "buy button locked");
             Assert.IsFalse(VehicleOrders.TryOrder(Bike, state, wallet, true, VehicleOrders.Duration(Bike), false), "double click");
-            Assert.IsFalse(VehicleOrders.TryOrder(Bike, state, wallet, true, 0, true), "bank while the workshop builds");
+            Assert.IsFalse(VehicleOrders.TryOrder(Bike, state, wallet, true, 0, true), "base order while the workshop builds");
             Assert.AreEqual(1000 - Price, wallet.Credits, "charged exactly once");
             Assert.AreEqual(Price, state.orderPaid);
         }
@@ -99,13 +99,13 @@ namespace PlanetHarvest.Tests
         public void OrdersNeedTheShopTheUnlockAndTheCredits()
         {
             var state = new VehicleSnapshot();
-            var rich = HandToolTests.Wallet(2, 1000);
+            var rich = HandToolTests.Wallet(StageGate.Workshop, 1000);
             Assert.AreEqual(OrderBlock.NotAtShop, VehicleOrders.Check(Bike, state, rich, false));
             Assert.IsFalse(VehicleOrders.TryOrder(Bike, state, rich, false, 0, false));
-            var early = HandToolTests.Wallet(1, 1000);
+            var early = HandToolTests.Wallet(StageGate.Workshop - 1, 1000);
             Assert.AreEqual(OrderBlock.Locked, VehicleOrders.Check(Bike, state, early, true));
             Assert.IsFalse(VehicleOrders.TryOrder(Bike, state, early, true, 0, false));
-            var poor = HandToolTests.Wallet(2, Price - 1);
+            var poor = HandToolTests.Wallet(StageGate.Workshop, Price - 1);
             Assert.AreEqual(OrderBlock.Credits, VehicleOrders.Check(Bike, state, poor, true));
             Assert.IsFalse(VehicleOrders.TryOrder(Bike, state, poor, true, 0, false));
             Assert.AreEqual(Price - 1, poor.Credits);
@@ -118,7 +118,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ABlockedSiteHoldsTheOrderAndDeliversOnceItIsFree()
         {
-            var wallet = HandToolTests.Wallet(2, 1000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
             var state = new VehicleSnapshot();
             var site = new Site { Free = false };
             Assert.IsTrue(VehicleOrders.TryOrder(Bike, state, wallet, true, VehicleOrders.Duration(Bike), false));
@@ -144,7 +144,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void CancellingRefundsInFullUntilDelivery()
         {
-            var wallet = HandToolTests.Wallet(2, 1000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
             var state = new VehicleSnapshot();
             var site = new Site { Free = false };
             Assert.IsFalse(VehicleOrders.Cancel(state, wallet), "no order");
@@ -168,7 +168,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void AnOrderSurvivesSaveAndLoadAndDeliversExactlyOnce()
         {
-            var wallet = HandToolTests.Wallet(2, 1000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
             var all = Fleet();
             var site = new Site();
             Assert.IsTrue(VehicleOrders.TryOrder(Bike, all[(int)Bike], wallet, true, VehicleOrders.Duration(Bike), false));
@@ -303,7 +303,7 @@ namespace PlanetHarvest.Tests
                 "placed without an order");
 
             // Delivery and cancel clear every order field, so the entry validates as "no order" again.
-            var wallet = HandToolTests.Wallet(2, 1000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
             var state = new VehicleSnapshot();
             Assert.IsTrue(VehicleOrders.TryOrder(Bike, state, wallet, true, VehicleOrders.Duration(Bike), false));
             state.orderWorkshop = 4;
@@ -319,12 +319,12 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ABankPurchaseOnAFreeSiteIsOwnedAtOnce()
+        public void ABaseOrderOnAFreeSiteIsOwnedAtOnce()
         {
-            var wallet = HandToolTests.Wallet(2, 500);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 500);
             var state = new VehicleSnapshot();
             var site = new Site();
-            // VehicleBay.TryBuy: an order with build time 0 at the base parking site, advanced in the same call.
+            // An order with build time 0 at the base parking site (open bank orders of older saves), advanced in the same call.
             Assert.IsTrue(VehicleOrders.TryOrder(Bike, state, wallet, true, 0, true));
             Assert.IsTrue(state.orderAtBase);
             Assert.AreEqual(OrderStep.Delivered, VehicleOrders.Advance(Bike, state, 0, site.At));
@@ -333,7 +333,7 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(state.orderAtBase);
 
             var blocked = new VehicleSnapshot();
-            var other = HandToolTests.Wallet(2, 500);
+            var other = HandToolTests.Wallet(StageGate.Workshop, 500);
             Assert.IsTrue(VehicleOrders.TryOrder(Bike, blocked, other, true, 0, true));
             Assert.AreEqual(OrderStep.Waiting, VehicleOrders.Advance(Bike, blocked, 0, new Site { Free = false }.At));
             Assert.IsFalse(blocked.owned, "a blocked parking site waits instead of using the fallback pose");
@@ -370,7 +370,7 @@ namespace PlanetHarvest.Tests
         public void AWorkshopOrderQueuesGetsItsPlaceBuildsAndIsReleasedExactlyOnce()
         {
             int price = Price;
-            var wallet = HandToolTests.Wallet(2, 5000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 5000);
             var state = new VehicleSnapshot();
             Assert.AreEqual(OrderBlock.Ok, VehicleOrders.Check(Bike, state, wallet, true), "precondition: unlocked and affordable");
             Assert.IsFalse(VehicleOrders.TryOrderAt(Bike, state, wallet, true, 0), "needs a workshop");
@@ -432,7 +432,7 @@ namespace PlanetHarvest.Tests
         {
             foreach (int stage in new[] { 0, 1, 2 })
             {
-                var wallet = HandToolTests.Wallet(2, 1000);
+                var wallet = HandToolTests.Wallet(StageGate.Workshop, 1000);
                 var state = new VehicleSnapshot();
                 Assert.IsTrue(VehicleOrders.TryOrderAt(Bike, state, wallet, true, 3));
                 if (stage >= 1) Assert.IsTrue(VehicleOrders.Assign(state, Place));
@@ -448,7 +448,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void AnOrderWhoseWorkshopIsGoneFinishesAtTheBase()
         {
-            var wallet = HandToolTests.Wallet(2, 100000);
+            var wallet = HandToolTests.Wallet(StageGate.Workshop, 100000);
             var state = new VehicleSnapshot();
             Assert.IsTrue(VehicleOrders.TryOrderAt(Bike, state, wallet, true, 4));
             long paid = wallet.Credits;

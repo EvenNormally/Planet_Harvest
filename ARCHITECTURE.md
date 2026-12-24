@@ -482,11 +482,11 @@ ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel`
   Herzkammer an; Deko über `PlanetDecoration.ScatterUnderground`.
 - **Planetenherz:** `MaterialId.PlanetHeart` (14), Radius `EarthPlanetField.PlanetHeartRadius` (20 m, #200): fest, nicht
   abbaubar (`VoxelData.TryRemove`), nicht in `InitialCount`. Eigene leuchtende Terrainschicht.
-- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) **und** die Plattform der Kanone steht auf dem Herz (#200) → `EarthMining.StartFinale` → Paket
+- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,99 (`CampaignModel.FinaleShare`, #495; Schutzzellen abgezogen) **und** die Plattform der Kanone steht auf dem Herz (#200) → `EarthMining.StartFinale` → Paket
   `finale` an den Gast, `UI/FinaleCutscene` nach `Progression/FinaleSequence`, danach `EndingScreen`. Flag `finaleDone`
   im Spielstand verhindert eine Wiederholung beim Laden.
-- **Weg zum Finale (#126):** `Progression/FinaleCommentary` (rein) legt Quotenschwellen (25 … 99,49 %), die fehlende
-  Planetenmasse bis 99,5 % und den sichtbaren Quotensprung (≥ 0,005 Prozentpunkte je HUD-Takt) fest. `EarthHud.ObserveQuota`
+- **Weg zum Finale (#126):** `Progression/FinaleCommentary` (rein) legt Quotenschwellen (25 … 98,9 %), die fehlende
+  Planetenmasse bis 99 % und den sichtbaren Quotensprung (≥ 0,005 Prozentpunkte je HUD-Takt) fest. `EarthHud.ObserveQuota`
   zeigt den Kommentar der Kanone als Toast, ab 95 % mit `ViewShake`, und lässt die Planetenanzeige pulsieren. Jede Maschine
   rechnet aus ihrem eigenen Terrain, kein Netzpaket. `EarthMining.WorldLoads` (je voller Zustand: Laden, Beitritt,
   zurück zu Solo) setzt die Beobachtung neu, statt den Sprung zu kommentieren. Der Leviathan-Schlund rumpelt
@@ -655,7 +655,7 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   („Planet Harvest/Modelle/Roboter importieren“): verschachtelte Gelenke, Teile `__L1`/`__L2` in einer LODGroup, keine Clips.
 - **Fahrzeugaufträge:** `Vehicles/VehicleOrders` (rein: Dauer, Wartezustand, Storno) im `VehicleSnapshot`;
   `VehicleBay.TryOrder/Cancel/CompleteOrders`. Seit v19 hat ein Werkstattauftrag einen gespeicherten Platz (Bucht in
-  der Halle bzw. Montagezone davor, `VehicleBay.OrderPlace`); Aufträge der Stationsbank und alter Stände enden am
+  der Halle bzw. Montagezone davor, `VehicleBay.OrderPlace`); Aufträge alter Stände enden am
   Basisstellplatz. Das frühere Lieferfeld gibt es nicht mehr (#178).
 - **Frachtkapseln:** `Logistics/SalvageCapsules` (rein) + `SalvageCapsuleView`; `EarthMining.RemoveWithLoad` ist der
   gemeinsame Rückbauweg (Rucksack zuerst, Rest als Kapsel, Erstattung).
@@ -879,7 +879,7 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v32 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v33 (`ExpeditionSnapshot.CurrentVersion`; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
 „Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
 (`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
@@ -1283,3 +1283,54 @@ Absichten `vehicle_stow` und `vehicle_take`.
   `Tool_Blueprint`) und Umrisse (`Glyph_<Icon>`) nach `Art/Icons` und füllt `IconLibrary` aus dem Ordner. `GameIcons` liefert Bilder mit
   Rückfall, `GameIcons.Symbol` das einfarbige Symbol eines Werkzeugs oder Fahrzeugs, `IconKit.Get` zeichnet es aus dem Umriss
   (`FromModel`) oder aus seiner flachen Form. `Editor/IconSheet` schreibt das Kontrollblatt.
+
+## Kampagne in zwölf Stufen, Meeresplan, Schussklassen, Finale und Raumstation (Stand 24.12.2026 c, Spielstand v33)
+
+Entscheidungen #487–#501.
+
+- **Stufen und Schwellen:** Die Stufenliste steht allein in `ScriptableObjects/ElevatorContracts_Akt1.asset` (zwölf Stufen).
+  Jede Schwelle im Code nennt ihre Stufe über `Progression/StageGate` (`StageGate.Suction` statt `3`; „nach *n* erfüllten
+  Stufen“). `Progression/StageUnlocks` leitet aus den Katalogen ab, was eine Stufe öffnet (Auftragsleiste, Werkzeugraum,
+  Test); eine zweite Tabelle gibt es nicht. Wer die Liste ändert, friert vorher die bisherige neben `LegacyProgram.V32` ein,
+  denn Spielstände speichern nur den Index der Stufe.
+- **Balance:** `Progression/Balancing/CampaignModel` rechnet je Stufe mit den Mengen des Assets und den Preisen der Kataloge;
+  Zielzeiten und Preisregeln sichern `CampaignModelTests`, `ProgressionBalanceTests`, `LogisticsTierTests`
+  (`Docs/Balancing/PROGRESSION.md`).
+- **Meeresplan (`Progression/SeaPlan`, rein):** Meeres-Stufe ist jede Stufe aus `SeaPlan.StageIds`. `Allowance` = Wasser aller
+  Meeres-Stufen bis zur laufenden plus 2 %; `Reserve` = Meer − Allowance. `BuildingRegistry.StepPumps` gibt die Reserve an
+  `PumpRules.Advance`/`StatusOf` (Zustand `PumpStatus.Reserved`). Nur das Meer (`Earth.SeaIndex`) ist begrenzt. Gäste rechnen
+  dasselbe aus Stufe und Wasserabschnitt. `WaterIntake.SumpShare`: Ein Rest unter 2 % des Beckens unter einer Pumpe gilt als leer.
+- **Spielstand v33 (`ExpeditionSnapshot.UpgradeToV33`):** Stufenabbildung über `LegacyProgram.StageAfterV32`
+  (`EarthFreight.UpgradeToStageList`: fliegender Schuss kommt zuerst an, Ladung füllt die neue Stufe oder wird verkauft),
+  Meeresvorschuss (`FreightSnapshot.CreditSeaWater` → `seaAdvance`, wird beim Beginn einer Meeres-Stufe zu deren Vorschuss),
+  Lizenzen aus stehenden Stufen (`GrantLegacyLicenses`), Crew an Bord auf den Teleporter (`MoveStationCrewToPad`).
+- **Schuss (`Logistics/ShotProfile`, rein):** Art (Fels, Wasser, Kern), Stärke und Klasse 1–5 folgen aus Programm und Stufe,
+  nie aus der Ladung; Host, Gast und geladener Stand zeigen deshalb dasselbe ohne Netzfeld. `CannonBlast` (Fels), `WaterShot`
+  (Wassersäule, Regen, Regenbogen), `Art/ShotSky` (Wolkenloch, Himmelsring), `UI/ShotShow` (Kameraschnitt nur im Bild, nah unter
+  dem Rauchring, die größten Schüsse enden weit; Banner),
+  `Audio/CannonVoice`. `FiringSequence` und ihre Zeiten sind unverändert. Probeschüsse im Entwicklermodus rühren die Fracht
+  nicht an.
+- **Finale:** `Progression/FinaleSequence` (rein, 41,5 s): Klammern → Einsaugen → Überladen → Schuss → Flug → Explosion →
+  Druckwelle → Abblende. `UI/FinaleCutscene` führt Kamera und Himmel, `UI/FinaleStage` Herz, Klammern, Explosion; die Kanone
+  spielt ihre eigene Schussfolge. Auslöser `CampaignModel.FinaleShare` = 0,99. Ton aus `Audio/FinaleVoice` (synthetisiert).
+- **Raumstation:** Modell `Art/Models/Station/OrbitalStation.fbx` aus `Tools/Blender/station` (Import
+  `Editor/StationModelImport`, Menü „Planet Harvest → Modelle → Raumstation importieren“). `Station/StationLayout` liest alle
+  Plätze (`ST_Pad`, `ST_Tool_NN`, `ST_Desk_*`, `ST_Turntable`, `ST_Window_NN` …) und beweglichen Teile (`ST_Clamp_NN`,
+  `ST_ArmA_*`, `ST_SolarWing_NN` …) aus dem Modell; fehlt ein Name, steht der Ersatzaufbau (`StationLayout.Fallback`), mit dem
+  auch die EditMode-Tests rechnen. Die Station steht nicht in der Industrieliste (`IndustrialPalette`): schlichtes Finish, kein
+  Verschleiß, kein Konturpass. `SpaceStationHub`: Bahn 900 m über dem Landeplatz, 600 s je Umlauf; an Bord hebt
+  `EarthMining.Place` die Far-Clip-Ebene auf `SpaceStationHub.FarClip`.
+  `Station/ToolRoom` zeigt 14 Halter (zwölf Werkzeuge in der Reihenfolge von `MiningTool`, Restscanner, Sprengmittel) im Zustand
+  gesperrt / zu kaufen / im Besitz; der Zustand ist der des lokalen Crewmitglieds und wird weder gespeichert noch gesendet.
+  `Station/UpgradeBay` spielt die Montage nach `UpgradeBayRules` (rein: Dauer, Armwinkel, Drehteller, Probestrahl innerhalb der
+  Gelenkgrenzen des Modells). Blickziele sind `Station/StationSpot` (Pult oder Halter) → `EarthMining.OpenDesk(pult, karte)`.
+  Die Blickkästen liegen **vor** den Kollisionswänden des Modells (Wand 0,22 m vor dem Halter, Pultfront 0,16 m vor dem Pult),
+  sonst trifft der Blick die Wand. Schilder hängen fest (`WorldLabel.CreateFixed`, kein Billboard). Die Innenteile
+  (alles außer `StationLayout.IsOutside`) bekommen eine Kopie des schlichten Finishs mit dem Schalter `_PH_ROOM`
+  (`SpaceStationHub.LightRooms`): gleichmäßiges Raumlicht statt Sonne, Schattenfarbe und Raster; nur `FieldFinish.shader`
+  kennt den Schalter. An Bord schaltet `PlanetAtmosphere.SetSpace(1)` den Himmel auf offenen Weltraum (`_PH_SkySpace` in
+  `EarthSky.shader`). Die Spielautomaten sind Teil von `ST_In_Quarters` samt Kollider; der Code setzt dort nur Schild und Platz.
+- **Käufe:** `Station/StationDesk` nennt die sechs Pulte; `EarthMining.BuysAt` verlangt für jeden Kauf den Stand am passenden
+  Pult (`StationLayout.NearDesk`, 5 m), der Host prüft Gäste genauso. `Progression/UpgradeLicenses` (rein) hält die Lizenzen
+  je Ausbaulinie (`BuildingCatalog.UpgradeLines`, Strahl über `BeamNetwork.License`); Abschnitt `CrewSections.Licenses`,
+  Absicht `license_buy`. Fahrzeuge bestellt nur die Werkstatt am Boden.

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a15f07ed209486aafb046f620575057, type: 3}
   m_Name: DrillRobot
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Machines.RobotSettings
-  price: 80
-  unlockAfterContracts: 3
+  price: 300
+  unlockAfterContracts: 6
   hopperCubicMetres: 48
   cubicMetresPerMinute: 240
   protectedRadius: 11

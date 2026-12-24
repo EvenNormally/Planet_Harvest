@@ -17,7 +17,7 @@ namespace PlanetHarvest.Tests
             var thresholds = FinaleCommentary.Thresholds;
             for (int i = 1; i < thresholds.Length; i++) Assert.Greater(thresholds[i], thresholds[i - 1]);
             Assert.Less(thresholds[thresholds.Length - 1], ExpeditionEnding.MinedThreshold, "The last comment comes before the finale.");
-            Assert.Less(ExpeditionEnding.MinedThreshold - thresholds[thresholds.Length - 1], .0001, "The last comment is in the last crumbs.");
+            Assert.Less(ExpeditionEnding.MinedThreshold - thresholds[thresholds.Length - 1], .0011, "The last comment is in the last crumbs.");
             Assert.AreEqual(.95, thresholds[FinaleCommentary.FinalStretch]);
         }
 
@@ -28,7 +28,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, FinaleCommentary.Crossed(.2499, .25));
             Assert.AreEqual(-1, FinaleCommentary.Crossed(.25, .26), "No second comment for the same threshold.");
             Assert.AreEqual(4, FinaleCommentary.Crossed(.1, .96), "A singularity over several thresholds: one comment, the highest.");
-            Assert.AreEqual(8, FinaleCommentary.Crossed(.99, .99495));
+            Assert.AreEqual(8, FinaleCommentary.Crossed(.98, .98905));
             Assert.AreEqual(-1, FinaleCommentary.Crossed(.96, .5), "Falling quota (loaded world) never comments.");
             Assert.AreEqual(-1, FinaleCommentary.Crossed(double.NaN, double.NaN));
             Assert.AreEqual(0, FinaleCommentary.Level(double.NaN));
@@ -38,12 +38,12 @@ namespace PlanetHarvest.Tests
         [Test]
         public void MissingMassCountsDownToTheFinaleAndNeverBelowZero()
         {
-            Assert.AreEqual(99.5, FinaleCommentary.MissingPercent(0), 1e-9);
-            Assert.AreEqual(4.5, FinaleCommentary.MissingPercent(.95), 1e-9);
-            Assert.AreEqual(.0001, FinaleCommentary.MissingPercent(.994999), 1e-9);
-            Assert.AreEqual(0, FinaleCommentary.MissingPercent(.996));
+            Assert.AreEqual(99, FinaleCommentary.MissingPercent(0), 1e-9);
+            Assert.AreEqual(4, FinaleCommentary.MissingPercent(.95), 1e-9);
+            Assert.AreEqual(.0001, FinaleCommentary.MissingPercent(.989999), 1e-9);
+            Assert.AreEqual(0, FinaleCommentary.MissingPercent(.991));
             Assert.AreEqual(0, FinaleCommentary.MissingPercent(1));
-            Assert.AreEqual(99.5, FinaleCommentary.MissingPercent(double.NaN), 1e-9);
+            Assert.AreEqual(99, FinaleCommentary.MissingPercent(double.NaN), 1e-9);
         }
 
         [Test]
@@ -86,7 +86,7 @@ namespace PlanetHarvest.Tests
                     {
                         string key = FinaleCommentary.Key(i);
                         Assert.AreNotEqual(key, Localization.Text(key), key + " is missing");
-                        string line = Localization.Format("finale.commentLine", Localization.Text(key), FinaleCommentary.MissingPercent(.994999));
+                        string line = Localization.Format("finale.commentLine", Localization.Text(key), FinaleCommentary.MissingPercent(.989999));
                         StringAssert.StartsWith(language == GameLanguage.German ? "Kanone: " : "Cannon: ", line);
                         StringAssert.Contains(Localization.Text(key), line);
                         StringAssert.Contains(.0001.ToString("0.####"), line);

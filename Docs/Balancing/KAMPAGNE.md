@@ -1,8 +1,9 @@
-# Balancing-Modell der Kampagne (Paket 1)
+# Balancing-Modell der Kampagne
 
-> **Maßgeblich (B-21, 05.12.2026):** Das gebaute Spiel ist die Küstenwelt mit **r 340 m** (Abschnitt „Küstenwelt r 340 m“
-> unten). Die Abschnitte zu r 120 m (Paket 1) und r 150 m (Umstellung 03.12.) sind **historische Modellstände** und
-> bleiben nur als Vergleich stehen.
+> **Maßgeblich (24.12.2026):** Das gebaute Spiel ist die Küstenwelt mit **r 340 m** und **12 Kanonenstufen**. Ergebnis: **25,2 h solo,
+> 15,0 h zu viert** (Leviathan wie gemessen: 29,7 / 19,1 h) [Sim, in Unity gerechnet]. Stufentabelle, Meilensteine, Ausrüstung und
+> Schritte stehen in `PROGRESSION.md`, die Regeln der Küstenwelt im letzten Abschnitt hier. Alles zu r 120 m und r 150 m und alle Tabellen
+> mit sechs Akten sind **historische Modellstände** zum Vergleich.
 
 Code: `Assets/_Game/Progression/Balancing/CampaignModel.cs`, Test: `Tests/EditMode/CampaignModelTests.cs`
 (schreibt `KAMPAGNE_TABELLE.md` und `KAMPAGNE_RADIEN.csv` neu, wenn `PLANET_HARVEST_BALANCING_REPORT` auf diesen
@@ -17,7 +18,12 @@ Vergleich stehen.
 mehr. Küstenwelt jetzt 22,1 h solo und 12,8 h zu viert (gemessener Leviathan 26,8 / 17,1 h), `Default()` bei r 150 m
 27,3 / 16,7 h [Sim]. Alle Kabinenwerte in den älteren Ergebnissen unten sind abgelöst.
 
-## Rechenweg
+**Umstellung 24.12.2026 (12 Stufen):** `CampaignModel.CoastWorld(program)` rechnet einen Schritt je Stufe statt eines Akts, dazu den
+Rückbau bis zum Finale (99 %), und liest die Mengen aus dem Auftrags-Asset. Neu sind Pumpzeiten (Wasser läuft neben dem Graben, nur der Rest
+wird gewartet) und die Zeit je Stufe (`CampaignEstimate.StageMinutes`). `Default()` bleibt ein Vergleichsmodell mit seinen eigenen
+24 Aufträgen in sechs Akten und hat mit der Stufenliste des Spiels nichts zu tun.
+
+## Rechenweg (`Default()`, sechs Akte)
 
 Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 
@@ -35,7 +41,7 @@ Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 - **Mehrere Spieler**: Rucksäcke × Spielerzahl; Suchen/Bauen ÷ (1 + 0,5 × weitere Spieler); Maschinenleistung
   × (1 + 0,5 × weitere Spieler); das Terrain-Budget bleibt gemeinsam. „Zu viert“ ist eine Modellrechnung;
   das Spiel hat Host + einen Gast.
-- **Meilensteine (neu)**: erster Kauf = Handbohrer Stufe 1 (15 Cr) nach 18 m³ Stein (12 m³ Kapsel, 6 m³
+- **Meilensteine (Stand 22.12.2026, für das Spiel ersetzt durch `PROGRESSION.md` §3)**: erster Kauf = Handbohrer Stufe 1 (15 Cr) nach 18 m³ Stein (12 m³ Kapsel, 6 m³
   Sofortverkauf = 15 Cr, aus dem Auftrags-Asset gelesen) + 1 min Station, in aktiven Minuten; erste größere Maschine = Bohrroboter
   nach Auftrag 3 für 80 Cr; dazu erste gesperrte Schicht, Saugrüssel, Uplink U1, H3, Rampe, Tagebau, H4, Finale
   (`PROGRESSION.md`, Abschnitt 3). Vor der Umstellung: Einführung 9 min + Landevertrag (50 m³, 90 Credits, feste
@@ -95,11 +101,32 @@ Radius 120 m · Planetenvolumen 7.238.229 m³ · 4 Spieler · **11,7 h**
 
 Erstes Upgrade nach 11,2 min, erste größere Maschine nach 29 min.
 
-## Küstenwelt r 340 m (ab 02.12.2026, ENTSCHEIDUNGEN.md #124)
+## Küstenwelt r 340 m, 12 Stufen (maßgeblich, 24.12.2026)
+
+Code: `CampaignModel.CoastWorld(program)`. Tests: `ProgressionBalanceTests.EveryStageLandsNearItsTargetTime`,
+`LogisticsTierTests.TheCoastWorldCampaignReachesTheFinaleInFifteenToThirtyHours` (schreibt `KAMPAGNE_KUESTENWELT.md`, wenn
+`PLANET_HARVEST_BALANCING_REPORT` gesetzt ist).
+
+| Akt | Stufen | Volumen m³ (ohne Wasser) | Wasser m³ | solo min | zu viert min |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1–2 | 979 | – | 53 | 20 |
+| 2 | 3–5 | 6 116 | 12 000 | 185 | 104 |
+| 3 | 6–7 | 26 600 | – | 177 | 64 |
+| 4 | 8–9 | 160 060 | 60 000 | 243 | 112 |
+| 5 | 10–11 | 5 697 900 | 160 000 | 342 | 174 |
+| 6 | 12 und Rückbau | 163 200 345 | – | 511 | 425 |
+
+- **Planetenvolumen** 170,8 Mio m³ (gebackene Zellzahl von `StarterEarth`), Finale bei 99 %.
+- **Räumung:** Stufe 11 räumt nebenbei 3 % des Planeten; der Rückbau nach Stufe 12 trägt 93 % des Planeten und gut 6 h.
+- **Orbit-direkt:** Singularität ab Stufe 11 60 000 m³/min, Leviathan im Rückbau 450 000 m³/min (Plan) oder 245 000 (gemessen, QA-008).
+- **Wasser:** 200 m³/min in Stufe 5 (zwei Uferpumpen), 1 470 in Stufe 9. In Stufe 5 bestimmt die Pumpe die Dauer, sonst nicht.
+- **Knapp:** Mit dem gemessenen Leviathan liegt das Finale solo bei 29,7 h. Längere Stufen oder ein langsamerer Rückbau reißen die 30 h.
+
+## Küstenwelt r 340 m, sechs Akte (historisch, 02.12.2026, ENTSCHEIDUNGEN.md #124)
 
 Code: `CampaignModel.CoastWorld()`, Test: `LogisticsTierTests.TheCoastWorldCampaignReachesTheFinaleInFifteenToThirtyHours`
 (schreibt `KAMPAGNE_KUESTENWELT.md`, wenn `PLANET_HARVEST_BALANCING_REPORT` gesetzt ist). Die Tabellen oben
-(r 120/150, `Default()`) bleiben als Vergleich stehen; maßgeblich für das gebaute Spiel ist dieser Abschnitt.
+(r 120/150, `Default()`) bleiben als Vergleich stehen; maßgeblich ist seit dem 24.12.2026 der Abschnitt darüber.
 
 Neu gegenüber `Default()`:
 
@@ -115,8 +142,7 @@ Neu gegenüber `Default()`:
 
 **Nach der Umstellung (03.12.2026, noch mit Kabine; aktuelle Werte oben) [Sim]:** 22,6 h solo, 15,1 h zu viert (Leviathan wie geplant); mit dem gemessenen
 Leviathan-Durchsatz aus QA-008 (245 000 statt 450 000 m³/min) 27,4 h solo, 19,4 h zu viert. Erster Kauf nach 2,0 min
-aktiv, Bohrroboter (ab Auftrag 3) nach 60 min. Akttabelle, Ausrüstung je Akt und Abweichungen vom Plan:
-`PROGRESSION.md`, Abschnitte 3, 5, 7 und 9. Bewegung in den Akten 2–6 jetzt HoverBike 10,4 m/s (vorher 9,6 m/s).
+aktiv, Bohrroboter (ab Auftrag 3) nach 60 min. Bewegung in den Akten 2–6 jetzt HoverBike 10,4 m/s (vorher 9,6 m/s).
 
 Die folgende Tabelle ist **vor der Umstellung** gerechnet:
 

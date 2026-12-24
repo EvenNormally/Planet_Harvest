@@ -9,6 +9,7 @@ using PlanetHarvest.Core;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
+using PlanetHarvest.Progression;
 using PlanetHarvest.Vehicles;
 using TMPro;
 using UnityEngine;
@@ -104,7 +105,7 @@ namespace PlanetHarvest.Tests
             GameDriver.Require("Abbauen");
             foreach (var category in CategoryIds) GameDriver.Require("BuildCategory:" + category);
             // No card for water lines: a chain takes its medium from its source, the mast card builds both.
-            var all = BuildingCatalog.Entries.Where(e => e.Offered).Select(e => e.Id).Append(UI.BuildPanel.LicenceId)
+            var all = BuildingCatalog.Entries.Where(e => e.Offered).Select(e => e.Id)
                 .Concat(ConstructionCatalog.Entries.Select(m => m.Id)).ToArray();
             for (int c = 0; c < CategoryIds.Length; c++)
             {
@@ -140,8 +141,9 @@ namespace PlanetHarvest.Tests
                 foreach (var child in new[] { "Zweck", "Kosten", "Freischaltung", "Stellfläche" })
                     Assert.IsNotEmpty(GameDriver.TextOf(detail, child), $"{id}: detail {child}");
             }
-            // The beam licence is a logistics card with its upgrade; the elevator is display only.
-            GameDriver.SelectBuild(UI.BuildPanel.LicenceId);
+            // The beam licence is sold aboard the station: no card, and the mast names that place. The elevator is display only.
+            Assert.IsNull(GameDriver.Find("BuildEntry:beam"), "no licence card");
+            GameDriver.SelectBuild("mast");
             yield return null;
             GameDriver.Require("BuildingUpgrade:beam");
             GameDriver.SelectBuild("elevatorBase");
@@ -428,10 +430,32 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
+            // The hub's second level opens later than the "mid" state ends.
+            Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().SetCampaignStage(UpgradeLicenses.LicenseContracts("pumphub", 1)));
             yield return Build(game, "pumphub");
             yield return null;
             Assert.AreEqual(0, game.Miner.Buildings.HubLevel);
             long credits = game.Miner.Elevator.Freight.Credits;
+            // Without the licence the building names the upgrade room of the station and sells nothing.
+            game.Miner.Licenses.Restore(null);
+            var ledger = game.Miner.Buildings.Ledger;
+            int id = Enumerable.Range(0, ledger.Count).Select(i => ledger[i]).First(b => b.Kind == BuildingKind.PumpHub).Id;
+            Assert.IsFalse(game.Miner.Buildings.TryUpgrade(id), "licence missing");
+            Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits);
+            Assert.AreEqual(0, game.Miner.Buildings.HubLevel);
+            Vector3 position = game.Player.transform.position;
+            Quaternion rotation = game.Player.transform.rotation;
+            Assert.IsFalse(game.Miner.ChooseLicense("pumphub"), "not on the planet");
+            yield return EarthEquipmentTests.TeleportToBank(game.Miner, Station.StationDesk.Machines);
+            game.Miner.OpenDesk(Station.StationDesk.Machines);
+            yield return null;
+            Assert.IsTrue(game.Miner.ChooseLicense("pumphub"), game.Miner.BuildMessage);
+            Assert.AreEqual(credits - UpgradeLicenses.LicensePrice("pumphub", 1), game.Miner.Elevator.Freight.Credits);
+            Assert.AreEqual(0, game.Miner.Buildings.HubLevel, "the licence alone changes no device");
+            game.Miner.CloseMenu();
+            game.Miner.Place(Station.CrewLocation.Planet, position, rotation);
+            yield return new WaitForSeconds(.5f);
+            credits = game.Miner.Elevator.Freight.Credits;
             // The upgrade sits in the building's own window as well as in the build plan.
             yield return UseBuilding(game, "pumphub");
             GameDriver.Click(UI.BuildingScreen.UpgradeButton);
@@ -452,11 +476,15 @@ namespace PlanetHarvest.Tests
             var throughput = beams.GetType().GetProperty("LumpsPerMinute");
             Assert.IsNotNull(throughput, "BeamNetwork.LumpsPerMinute fehlt (Vergleich V1/V2)");
             float rate = (float)throughput.GetValue(beams);
-            yield return OpenPanel(game);
-            // The licence is a logistics card; its upgrade keeps the line id "beam".
-            GameDriver.SelectBuild(UI.BuildPanel.LicenceId);
+            // The licence is sold at the beam desk of the station, nowhere else.
+            int license = beams.License;
+            Assert.IsFalse(game.Miner.ChooseLicense("beam"), "not on the planet");
+            yield return EarthEquipmentTests.TeleportToBank(game.Miner, Station.StationDesk.Beam);
+            game.Miner.OpenDesk(Station.StationDesk.Beam);
             yield return null;
-            GameDriver.Click("BuildingUpgrade:beam");
+            Assert.IsTrue(game.Miner.ChooseLicense("beam"), game.Miner.BuildMessage);
+            Assert.AreEqual(license + 1, beams.License);
+            game.Miner.CloseMenu();
             yield return null;
             Assert.Greater(beams.PortRange, range * 1.2f);
             Assert.Greater((float)throughput.GetValue(beams), rate * 1.2f);
@@ -571,7 +599,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Wrk05_AVehicleStageIsBoughtAtTheConsoleOnceAndTheCardShowsIt()
+        public IEnumerator Wrk05_AVehicleStageIsBoughtAboardTheStationAndTheWorkshopCardShowsIt()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -592,19 +620,31 @@ namespace PlanetHarvest.Tests
             int price = VehicleBay.Spec(kind).UpgradePrice(level);
             Assert.Greater(price, 0, "a next stage exists");
 
-            // At the console the same button buys the next stage: once, even with a double click.
+            // The workshop sells no stages: the card names the upgrade room and its button does nothing.
             yield return OpenWorkshop(game);
             var card = GameDriver.Require("Fahrzeugkarte:" + kind);
-            string stage = GameDriver.TextOf(card, "Stufe");
+            Assert.AreEqual(UI.Localization.Text("vehicle.stagesAboard"), GameDriver.TextOf(card, "Stufe"));
+            string stage = GameDriver.TextOf(card, "Besitz");
             long credits = freight.Credits;
-            yield return new WaitForSeconds(.6f);
-            GameDriver.Click("Vehicle:HoverBike");
-            GameDriver.Click("Vehicle:HoverBike");
+            Assert.IsFalse(GameDriver.Require("Vehicle:HoverBike").GetComponent<Button>().interactable, "owned: nothing to buy here");
+            Assert.IsFalse(game.Miner.UpgradeVehicle(kind), "stages are sold aboard the station");
+            Assert.AreEqual(level, bay.Level(kind));
+            Assert.AreEqual(credits, freight.Credits);
+            yield return game.Press(Key.Escape);
+
+            yield return EarthEquipmentTests.TeleportToBank(game.Miner, Station.StationDesk.Vehicles);
+            game.Miner.OpenDesk(Station.StationDesk.Vehicles);
             yield return null;
-            yield return null;
-            Assert.AreEqual(level + 1, bay.Level(kind), $"one stage more: {game.Miner.BuildMessage}");
+            Assert.IsFalse(game.Miner.OrderVehicle(VehicleKind.HoverHauler), "no vehicle is sold aboard");
+            Assert.IsTrue(game.Miner.UpgradeVehicle(kind), game.Miner.BuildMessage);
+            Assert.AreEqual(level + 1, bay.Level(kind));
             Assert.AreEqual(credits - price, freight.Credits, "charged once");
-            Assert.AreNotEqual(stage, GameDriver.TextOf(card, "Stufe"), "the card shows the new stage");
+            game.Miner.CloseMenu();
+            game.Miner.ArriveAt(Station.CrewLocation.Planet);
+            yield return new WaitForSeconds(.5f);
+            yield return OpenWorkshop(game);
+            Assert.AreNotEqual(stage, GameDriver.TextOf(GameDriver.Require("Fahrzeugkarte:" + kind), "Besitz"), "the card shows the new stage");
+            yield return game.Press(Key.Escape);
         }
 
         [UnityTest]
@@ -695,7 +735,10 @@ namespace PlanetHarvest.Tests
             yield return Rich(game);
             var developer = game.Miner.GetComponent<DeveloperMode>();
             const VehicleKind kind = VehicleKind.GiantDrill;
-            if (!VehicleBay.Unlocked(kind, game.Miner.Elevator.Freight)) Assert.IsTrue(developer.ApplyPreset("end"));
+            // Only the stage: the "end" state would already own every vehicle.
+            var stages = game.Miner.Elevator.Freight;
+            for (int stage = stages.CompletedContracts + 1; !VehicleBay.Unlocked(kind, stages) && stage <= stages.Program.Contracts.Count; stage++)
+                Assert.IsTrue(developer.SetCampaignStage(stage));
             developer.SetCredits(100000);
             yield return null;
             Assert.IsTrue(VehicleBay.Unlocked(kind, game.Miner.Elevator.Freight), "the giant drill is unlocked");
@@ -1050,10 +1093,16 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.5f);
             yield return game.Press(Key.E);
             Assert.AreEqual(0, game.Miner.Vehicles.Rider(kind), "boarded with E");
-            // Both switch from drive to work mode with R first (#254); the excavator sets its level there.
-            yield return game.Press(Key.R);
-            yield return new WaitForSeconds(HeavyControl.Profile(kind).ArmSeconds + .4f);
-            Assert.AreEqual(HeavyMode.Work, game.Miner.Vehicles.Mode(kind), "R sets up work mode");
+            // Only the bucket wheel changes from drive to work mode with R first (#254) and sets its level there; the
+            // giant drill has no modes and digs as it stands.
+            if (HeavyControl.Profile(kind).Modes)
+            {
+                yield return game.Press(Key.R);
+                yield return new WaitForSeconds(HeavyControl.Profile(kind).ArmSeconds + .4f);
+                Assert.AreEqual(HeavyMode.Work, game.Miner.Vehicles.Mode(kind), "R sets up work mode");
+            }
+            // The drill drives along its nose (#464): on the level meadow it has to point into the ground first.
+            if (!HeavyControl.Profile(kind).Modes) yield return game.HoldFor(2.5f, Key.C);
             var before = game.Miner.Planet.Data.Removed.ToHashSet();
             long cargo = game.Miner.Vehicles.Cargo(kind).Amount;
             yield return game.HoldFor(6, Key.F, Key.W);

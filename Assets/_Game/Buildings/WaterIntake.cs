@@ -35,6 +35,11 @@ namespace PlanetHarvest.Buildings
         public const float Margin = .05f;
         /// <summary>A reached bed this close to the body's deepest point counts as the deepest point.</summary>
         public const float DeepestTolerance = 1.5f;
+        /// <summary>
+        /// A pump whose floor would leave at most this share of its body can empty it: the last puddles run together
+        /// (ENTSCHEIDUNGEN.md #490). Without it the stage that empties the sea would hang on finding the one deepest spot.
+        /// </summary>
+        public const float SumpShare = .02f;
 
         /// <summary>
         /// Probes the surroundings of a pump at <paramref name="position"/> (planet-local, its foot) with a horizontal
@@ -81,6 +86,11 @@ namespace PlanetHarvest.Buildings
             if (!float.IsPositiveInfinity(lift)) floor = Mathf.Max(floor, footRadius - lift);
             spot.FloorLevel = floor;
             spot.FloorFill = float.IsNegativeInfinity(floor) ? 0 : water.FillAt(spot.Body, floor);
+            if (spot.FloorFill > 0 && spot.FloorFill <= SumpShare)
+            {
+                spot.FloorFill = 0;
+                spot.FloorLevel = float.NegativeInfinity;
+            }
             return spot;
         }
 

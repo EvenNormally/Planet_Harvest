@@ -21,7 +21,7 @@ namespace PlanetHarvest.Progression
             freight.Contracts.AllComplete || minedFraction >= MinedShare;
 
         /// <summary>
-        /// Plan 3.3: the scanner works from contract 12 with a limited search radius (stage 0) and planet-wide once the
+        /// Plan 3.3: the scanner works after the alloy smelter stage (StageGate.AlloySmelter) with a limited search radius (stage 0) and planet-wide once the
         /// old rule (<see cref="Unlocked"/>) holds.
         /// </summary>
         public static bool Available(EarthFreight freight, double minedFraction = 0) => freight != null &&

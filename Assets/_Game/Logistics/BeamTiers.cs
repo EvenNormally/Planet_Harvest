@@ -1,5 +1,6 @@
 using System;
 using PlanetHarvest.Progression;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Logistics
 {
@@ -21,7 +22,7 @@ namespace PlanetHarvest.Logistics
         public const int Highest = Count - 1;
 
         // Index 0 (Mk I) is a placeholder; Mk I values come from BeamSettings / BeamChain.Lump.
-        // Mk IV (#197): 40 m³ per step = 4 800 m³/min, reach 20 m, hopper and prices × 4 of Mk III, licence after contract 12.
+        // Mk IV (#197): 40 m³ per step = 4 800 m³/min, reach 20 m, hopper and prices × 4 of Mk III, licence after the Dry Sea stage.
         private static readonly int[] StepFactors = { 1, 4, 16, 40 };
         /// <summary>A water line carries this many times the volume of a solid line of the same tier (#244).</summary>
         public const int WaterFactor = 5;
@@ -31,7 +32,7 @@ namespace PlanetHarvest.Logistics
         private static readonly int[] MastPrices = { 0, 160, 640, 2560 };
         private static readonly int[] HopperPrices = { 0, 120, 480, 1920 };
         private static readonly int[] LicensePrices = { 0, 600, 6000, 40000 };
-        private static readonly int[] LicenseContractCounts = { 0, 4, 9, 12 };
+        private static readonly int[] LicenseContractCounts = { 0, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea };
         private static readonly string[] Numerals = { "I", "II", "III", "IV" };
 
         public static bool IsValid(int tier) => tier >= 0 && tier <= Highest;

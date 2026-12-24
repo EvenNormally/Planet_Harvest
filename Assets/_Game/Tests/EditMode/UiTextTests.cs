@@ -99,7 +99,7 @@ namespace PlanetHarvest.Tests
                     foreach (Match m in literal.Matches(lines[i]))
                     {
                         string raw = m.Groups[1].Value;
-                        // Localization keys ("bank.title", "compass.") are the right way.
+                        // Localization keys ("bank.tools", "compass.") are the right way.
                         if (Regex.IsMatch(raw, @"^[a-z]+(\.[A-Za-z0-9]*)+$")) continue;
                         // Interpolation code and rich-text tags are not wording; fragments between inner quotes may
                         // start or end inside a {...} hole.

@@ -67,7 +67,7 @@ namespace PlanetHarvest.Tests
                     required[(int)requirement.Material] += requirement.Volume;
             var available = EstimatedVolumes(new EarthPlanetField(7219));
             var water = AssetDatabase.LoadAssetAtPath<WaterSettings>("Assets/_Game/ScriptableObjects/WaterAndPump.asset");
-            available[(int)MaterialId.Water] = water.LakeCubicMetres * Unit;
+            available[(int)MaterialId.Water] = (water.LakeCubicMetres + (long)water.SeaCubicMetres) * Unit; // the sea stages ask for the sea
             for (int m = 1; m < required.Length; m++)
             {
                 if ((MaterialId)m == MaterialId.Biomass) continue; // plants are checked in the scene test

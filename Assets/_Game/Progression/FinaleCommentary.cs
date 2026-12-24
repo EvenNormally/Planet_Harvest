@@ -12,7 +12,7 @@ namespace PlanetHarvest.Progression
     public static class FinaleCommentary
     {
         /// <summary>Mined shares at which the elevator speaks, ascending and all below the finale trigger.</summary>
-        public static readonly double[] Thresholds = { .25, .50, .75, .90, .95, .98, .99, .994, .9949 };
+        public static readonly double[] Thresholds = { .25, .50, .75, .90, .95, .97, .98, .985, .989 };
 
         /// <summary>Index of the first comment that shakes the view (95 %).</summary>
         public const int FinalStretch = 4;

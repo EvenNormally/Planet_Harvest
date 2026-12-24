@@ -16,7 +16,7 @@ MonoBehaviour:
   otherLakeCubicMetres: 250
   seaCubicMetres: 240000
   pumpPrice: 60
-  unlockAfterContracts: 1
+  unlockAfterContracts: 3
   pumpSeconds: 1.5
   tankCubicMetres: 10
   unloadRange: 7

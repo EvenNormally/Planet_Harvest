@@ -156,6 +156,7 @@ namespace PlanetHarvest.Core
 
         private void Licences()
         {
+            miner.Licenses.GrantAll();
             var beams = miner.Beams;
             // Up to Mk III: the measured scenario stays comparable to QA-010 (Mk IV has its own case, QA-012).
             for (int i = 0; i < BeamTiers.MkIII && beams.License < BeamTiers.MkIII; i++)

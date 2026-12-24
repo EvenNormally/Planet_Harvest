@@ -1,161 +1,198 @@
 # Progression · Spielerweg, Stufen und Durchsatz
 
-Stand 03.12.2026, Branch `feature/gameplay-progression`. Grundlage ist der freigegebene Plan „Gameplay, Abbau und
-Progression“ (Abschnitte 3 und 4). Dieses Dokument ist die maßgebliche Stelle für alle Stufentabellen;
-`KAMPAGNE.md`, `DURCHSATZ.md` und `AUSRUESTUNG.md` verweisen hierher.
+Stand 24.12.2026, Branch `feature/kampagne-station-finale`: **12 Kanonenstufen statt 18 Aufträge.** Dieses Dokument ist die
+maßgebliche Stelle für alle Stufentabellen; `KAMPAGNE.md`, `DURCHSATZ.md`, `GEOLOGIE.md` und `AUSRUESTUNG.md` verweisen hierher.
 
-Code: `Assets/_Game/Progression/Balancing/CampaignModel.cs` (Kampagnenmodell),
-`Assets/_Game/Progression/Balancing/ProgressionBalance.cs` (Zielwerte, Vertragsboden, erster Kauf, Härtewege).
-Tests: `Tests/EditMode/ProgressionBalanceTests.cs`, `CampaignModelTests.cs`, `LogisticsTierTests.cs`.
+Ziel der Umstellung: Die erste Stufe geht schnell, die zweite dauert spürbar länger, insgesamt weniger, aber längere Stufen; auf
+Werkzeuge arbeitet man hin, und jede Stufe hat mit dem zu tun, was sie freischaltet.
+
+Code: `Progression/StageGate.cs` (benannte Stufen), `ScriptableObjects/ElevatorContracts_Akt1.asset` (Mengen, Boni),
+`Progression/StageUnlocks.cs` (was eine Stufe freischaltet), `Progression/Balancing/CampaignModel.cs` (Kampagnenmodell),
+`Progression/Balancing/ProgressionBalance.cs` (Vertragsboden, Stufenlohn, Härtewege).
+Tests (EditMode): `ProgressionBalanceTests`, `CampaignModelTests`, `StageUnlocksTests`, `ProgressionMirrorTests`, `LogisticsTierTests`.
 
 **Kennzeichnung jeder Zahl:**
-**[Code]** steht so im Repo (Asset oder Quelltext) · **[gemessen]** aus einem Messbericht unter `Docs/Reports` ·
-**[Sim]** mit den Formeln des Kampagnenmodells gerechnet · **[Ziel]** Vorgabe des Plans, im Code noch nicht oder nicht
-vollständig umgesetzt.
+**[Code]** steht so im Repo (Asset oder Quelltext) · **[gemessen]** aus einem Messbericht unter `Docs/Reports` oder in der Welt
+gezählt · **[Sim]** mit dem Kampagnenmodell gerechnet, am 24.12.2026 in Unity ausgegeben · **[Ziel]** Vorgabe.
 
-**Hinweis zu den [Sim]-Werten:** Die Tabellen in diesem Dokument sind von Hand mit genau den Formeln aus
-`CampaignModel` gerechnet. Die EditMode-Tests sind bei Abfassung **nicht gelaufen**. Maßgeblich sind die Tabellen, die
-die Tests schreiben, wenn `PLANET_HARVEST_BALANCING_REPORT` auf einen Ordner zeigt (`PROGRESSION_KAMPAGNE.md`,
-`PROGRESSION_RECHENBEISPIELE.md`, `KAMPAGNE_KUESTENWELT.md`). Weichen sie ab, gelten die geschriebenen Tabellen.
-
-**Stand 22.12.2026 (Orbitalkanone, ENTSCHEIDUNGEN #362 ff.):** Die Kabine ist als Engpass entfallen, Stufenmaterial zahlt erst mit
-dem Schuss. Die Modellwerte in den Abschnitten 2, 3, 6, 7 und 9 sind mit dem geänderten `CampaignModel` neu berechnet.
+„ab n“ heißt überall: nach n gefeuerten Stufen kaufbar (`EarthFreight.CompletedContracts`).
 
 ## 1. Rechenweg
 
-- **Rucksack-Rundlauf eines Spielers** (ohne Uplink): Füllzeit = Kapazität C / Rohrate R des Werkzeugs der Phase;
-  Runde = C/R + 2d/v + 1,55 s Abladen; Lieferung = C / Runde. [Sim]
+- **Ein Schritt je Stufe** (dazu der Rückbau bis zum Finale), jeder mit eigener Ausrüstung, Weg, Such- und Bauzeit. Das Modell
+  liest die Mengen aus dem Auftrags-Asset und verweigert eine Liste mit anderer Stufenzahl.
+- **Rucksack-Rundlauf eines Spielers** (ohne Uplink): Füllzeit = Kapazität C / Rohrate R; Runde = C/R + 2d/v + 1,55 s Abladen;
+  Lieferung = C / Runde. [Sim]
 - **Mit Uplink U** (m³/s, `PackUplink`): Hält der Uplink mit (R ≤ U), liefert der Spieler R. Sonst das Bessere aus
-  „stehen“ (U) und „pendeln“ (R·C / (C + (R − U)·T), T = 2d/v + 1,55 s). Pendeln lohnt, wenn C > U·T. [Sim]
-- **Akt:** Durchsatz = Spieler × Lieferung + Ketten × 120 m³/min + Großmaschinen + Orbit-direkt, begrenzt durch das
-  Terrain-Budget. Die Orbitalkanone nimmt ohne Grenze an [Code].
+  „stehen“ (U) und „pendeln“ (R·C / (C + (R − U)·T), T = 2d/v + 1,55 s). [Sim]
+- **Schritt:** Durchsatz = Spieler × Lieferung + Ketten + Großmaschinen + Orbit-direkt, begrenzt durch das Terrain-Budget. Die
+  Orbitalkanone nimmt ohne Grenze an [Code].
+- **Wasser:** Pumpen laufen neben dem Graben und Bauen; nur der Rest der Pumpzeit wird gewartet. [Sim]
 - **Mehrere Spieler:** Lieferung × Spielerzahl; Suchen/Bauen ÷ (1 + 0,5 × weitere Spieler); Maschinenleistung
-  × (1 + 0,5 × weitere Spieler). **„Zu viert“ ist eine Modellrechnung:** Das Spiel hat einen Host und einen Gast
-  (`Core/ExpeditionCrew.cs`); vier Spieler lassen sich nicht messen.
-- **Vertragsboden:** Volumen-Credits der Mindestmengen (je Material auf die kumulierte Menge, abgerundet wie
-  `MaterialSpec.CreditsFor`) plus Boni der erfüllten Aufträge, ohne Abraum. [Code, aus dem Auftrags-Asset gerechnet]
-- **Meilensteine:** Auftrag n gilt nach n/Akt-Aufträgen der Akt-Dauer als erfüllt (gleichmäßig verteilt), plus
-  1 min Weg zur Station (Teleport, Kauf). Die ersten beiden Meilensteine sind **aktive** Minuten ohne Einführung.
+  × (1 + 0,5 × weitere Spieler). „Zu viert“ ist gerechnet, nicht gemessen.
+- **Vertragsboden:** Volumen-Credits der Mindestmengen plus Boni der gefeuerten Stufen, ohne Abraum. [Code]
+- **Stufenlohn:** Stufenmaterial zahlt erst mit dem Schuss; was die Stufe nicht braucht, wird sofort verkauft. [Code]
+- **Meilensteine:** Zeitpunkt des Schusses der Stufe plus 1 min Weg zur Station.
 
-## 2. Die ersten zehn Minuten (solo, aktive Zeit)
+## 2. Stufentabelle
 
-| Zeit | Was passiert | Guthaben | Herkunft |
-|---|---|---|---|
-| 0:00 | Landung. Ein Klick setzt einen 1-m³-Einstich; Halten wiederholt nicht. | 0 | [Ziel] |
-| ≈ 0:30–0:55 | 24 Klicks bei 50 Klicks/min, Rucksack voll (24 m³) | 0 | [Sim] 28,8 s Füllzeit |
-| ≈ 0:50–1:15 | Abladen: 12 m³ Stein füllen die Kapsel, 6 m³ darüber werden sofort verkauft | +15 | [Code] Stein 2,5 Cr/m³, Kapsel 12 m³ |
-| ≈ 1:50 | Station, Bank: **Handbohrer Stufe 1 (15 Cr)** | 0 | [Sim] 1,8 min; Preis [Ziel] |
-| 3–6 | Landevertrag gefeuert (20 Erde + 12 Stein): 50 Cr Volumen + 10 Bonus mit der Ankunft des Schusses | ≈ 60 | [Code] |
-| ≈ 4,1 | Trichtergrube bis 4 m: erste Sperre „Sedimentfels · Härte 2“ | – | [Sim] Kegel 45°, 67 m³ |
-| 4–8 | Handbohrer Stufe 2 (40 Cr) oder Laserpickel (25 Cr, H2) | – | [Ziel] |
-| 6–10 | Rucksack 32 m³ (20 Cr) | – | [Code] |
+### 2.1 Mengen, Lohn, Zeit
 
-Modell für den ersten Kauf [Sim]: 18 m³ / 21,9 m³/min (Akt-1-Lieferung, 71 m Weg) + 1 min Station = **1,8 min**. Nah an der
-Basis (25 m) liefert ein Spieler 33,6 m³/min [Sim]; dann wären es 1,5 min. Zwei Wege führen zum Geld
-(`ProgressionBalance.FirstPurchase`, es gilt das kleinere Volumen):
+Mengen und Boni [Code]. Zeiten [Sim], kumuliert bis zum Schuss, ohne die 21 s der Schussfolge.
 
-- **Überschuss (gilt für das ausgelieferte Programm):** 12 m³ Stein füllen die Kapsel, 6 m³ werden sofort verkauft = 15 Cr.
-- **Schuss:** die ganze erste Stufe, 32 m³ = 60 Cr, dazu die Zeit für Lader und Flug (`EarthFreight.StageLaunchSeconds`).
-
-Das Modell nimmt an, dass man gezielt Stein abbaut. Wer nur Erde bringt, braucht 35 m³ oder feuert die Stufe.
-
-## 3. Meilensteine (Küstenwelt r 340 m)
-
-„Plan“ = Zeitkorridor aus Plan Abschnitt 4 [Ziel]. „Modell“ = `CampaignModel.CoastWorld` mit dem geplanten
-Leviathan-Tempo [Sim]. Vertragsboden [Code] aus dem Auftrags-Asset; Modell-Credits [Sim] enthalten den Abraum.
-
-| Meilenstein | ab Auftrag | Kosten Cr | Vertragsboden Cr | Modell-Credits | Plan solo | Modell solo | Plan zu viert | Modell zu viert |
+| # | Stufe (Akt) | Lieferung in m³ | Bonus Cr | Stufenlohn Cr | Vertragsboden Cr | Ziel solo | Modell solo | zu viert |
 |---|---|---|---|---|---|---|---|---|
-| Erster Kauf: Handbohrer St. 1 | – | 15 [Ziel] | 15 (Überschuss Stein) | 15 | 1,5–3 min aktiv | 1,8 min | gleich | 1,8 min |
-| Erste gesperrte Schicht (S2) | – | 25 Laserpickel [Ziel] | 60 | 60 | 4–10 min | 4,1 min | gleich | 4,1 min |
-| Erstes Dauersaugen: Saugrüssel | 2 | 90 [Ziel] | 150 | 408 | 20–45 min | 40,5 min | 15–25 min | 18,8 min |
-| Erste größere Maschine: Bohrroboter | 3 | 80 [Code] | 240 | 612 | – | 60,2 min | – | 27,7 min |
-| Automatischer Transfer: Uplink U1 | 3 | 350 [Code] | 240 | 612 | 50–80 min | 60,2 min | 30–45 min | 27,7 min |
-| Härte 3: Plasmabohrer | 5 | 220 [Ziel] | 654 | 8 224 | 1,5–2,5 h | 2,38 h | 1–1,5 h | 1,03 h |
-| Rampe: Riesenbohrer St. 1 | 6 | 900 + 1 800 [Ziel] | 891 | 15 632 | ≈ 3,5 h | 3,42 h | ≈ 1,5 h | 1,45 h |
-| Tagebau: Schaufelradbagger | 8 | 6 000 [Ziel] | 1 216 | 159 249 | 6–8 h | **5,69 h** | 3,5–4,5 h | **2,36 h** |
-| Härte 4 (Gold, Alien): Plasmabohrer St. 3 | 9 | 1 370 [Ziel] | 1 662 | 231 057 | ≈ 7–8 h | 6,82 h | ≈ 4 h | **2,81 h** |
-| Finale (99,5 % entfernt) | 18 | – | 2 548 182 | – | 23–28 h | **22,1 h** | 15–20 h | **12,8 h** |
-| Finale, Leviathan wie gemessen (QA-008) | 18 | – | – | – | ≈ 27,7 h | 26,8 h | – | 17,1 h |
+| 1 | Landevertrag (1) | Erde 20 · Stein 12 | 10 | 60 | 60 | 8 min | 7 min | 6 min |
+| 2 | Werkzeugschmiede (1) | Stein 420 · Kupfer 40 · Eisen 12 | 60 | 1 725 | 1 785 | 55 min | 53 min | 20 min |
+| 3 | Absaugtechnik (2) | Erde 900 · Stein 500 · Kupfer 60 | 120 | 2 990 | 4 775 | 1 h 50 | 1 h 43 | 37 min |
+| 4 | Werkstatthalle (2) | Eisen 160 · Kupfer 120 · Quarz 40 | 200 | 4 506 | 9 281 | 3 h | 2 h 50 | 1 h 01 |
+| 5 | Erste Ebbe (2) | Wasser 12 000 · Eisen 100 | 300 | 4 425 | 13 706 | 4 h | 3 h 58 | 2 h 04 |
+| 6 | Roboterwerk (3) | Eisen 400 · Kupfer 300 · Quarz 100 · Biomasse 40 | 450 | 11 377 | 25 083 | 5 h 30 | 5 h 27 | 2 h 34 |
+| 7 | Kristallresonator (3) | Kristall 200 · Quarz 300 · Kupfer 200 | 600 | 19 001 | 44 084 | 7 h | 6 h 55 | 3 h 08 |
+| 8 | Tagebauwerk (4) | Titan 800 · Eisen 3 000 · Kupfer 1 500 | 900 | 76 650 | 120 734 | 9 h | 8 h 58 | 3 h 57 |
+| 9 | Große Ebbe (4) | Wasser 60 000 · Titan 500 | 1 200 | 31 200 | 151 934 | 11 h | 10 h 58 | 5 h 00 |
+| 10 | Legierungsschmelze (5) | Alien-Legierung 500 · Gold 300 · Titan 1 500 | 1 800 | 139 800 | 291 734 | 14 h | 13 h 59 | 6 h 12 |
+| 11 | Trockenes Meer (5) | Wasser 160 000 | 2 500 | 42 500 | 334 234 | 17 h | 16 h 39 | 7 h 55 |
+| 12 | Kernbohrung (6) | Stein 400 000 · Erde 150 000 · Kern 3 000 · Gold 2 000 | 5 000 | 1 875 000 | 2 209 234 | 20 h | 19 h 07 | 9 h 21 |
+| – | Finale (99 % entfernt) | Rest des Planeten | – | – | – | 15–30 h | **25,2 h** | **15,0 h** |
+| – | Finale, Leviathan wie gemessen (QA-008) | – | – | – | – | 15–30 h | 29,7 h | 19,1 h |
 
-Fett = außerhalb des Plankorridors. Die Abweichungen und ihre Ursachen stehen in Abschnitt 9.
+Prüfung: `EveryStageLandsNearItsTargetTime` (±20 % solo), `TheCoastWorldCampaignReachesTheFinaleInFifteenToThirtyHours`.
+
+- **Wasser** der Meeresstufen 5, 9 und 11 ist an das Meer gebunden (`Progression/SeaPlan`, `SeaPlanTests`): Die drei Mengen dürfen
+  nur zusammen geändert werden.
+- **Wasserpreis 0,25 Cr/m³** [Code `Water.asset`] (vorher 1): Mit 1 Cr zahlte Stufe 5 auf einen Schlag 13 425 Cr, mehr als alle vier
+  Stufen davor zusammen (9 281). Prüfung: `TheSeaDoesNotPayMoreThanEverythingBefore`.
+
+### 2.2 Was jede Stufe freischaltet [Code, aus den Katalogen über `StageUnlocks.Collect`]
+
+| # | Neue Dinge | Weitere Stufen |
+|---|---|---|
+| Start | Handbohrer | – |
+| 1 | Trichter, Mast, Konstruktionen (Strahl Mk I) | Handbohrer St. 1–3 (St. 3 bricht H2), Rucksack 32 und 44 |
+| 2 | Laserpickel, Bohrhandschuh | Handbohrer St. 4, Rucksack 60 und 85 |
+| 3 | Saugrüssel, Uferpumpe, Kugeltank | Rucksack 120 |
+| 4 | Werkstatt, Schwebe-Bike, Schwebe-Sammler, Teleporter, Roboterdepot, Dynamit | Seitenschub, Schubdüsen, Erzpeilung je St. 1, zweite Uferpumpe, Rucksack 170 |
+| 5 | Strahl Mk II, Pumpwerk, Schwimmpumpe | Bike St. 2, Kugeltank St. 2 |
+| 6 | Bohrroboter, Flächenräumer, Großroboter, Vermessung, Pufferlager, Silo, Sortierer, Zusammenführer | Uplink U1 und U2, Erzfach St. 1, Rucksack 250 |
+| 7 | Plasmabohrer, Resonanzgabel, Plasma-Peitsche, Gravitationsgreifer, Kristall-Krabbler | **Härte 3**, Bike St. 3, Seitenschub und Schubdüsen St. 2 |
+| 8 | Riesenbohrer samt Rampe, Schaufelradbagger, Doppelrotor, Frachtdock, Sammelstation, Drohnensender und -empfänger | **Härte 4**, Depot St. 2, Uplink U3, Erzfach und Erzpeilung St. 2, Rucksack 400 |
+| 9 | Strahl Mk III, Transporter, Drohnenhangar, Saugturm | Riesenbohrer H3, Bagger St. 1, Uplink U4, zweiter Teleporter, Rucksack 650 |
+| 10 | Phasen-Zerleger, Nanit-Schwarm, Singularität (dazu 500 m³ Alien-Legierung geliefert), Restscanner | **Härte 5** (Singularität St. 1), Riesenbohrer H4, Bagger H3 |
+| 11 | Strahl Mk IV mit Schwebeknoten, Großlager | Riesenbohrer H5, Krabbler H4, Uplink U5, Rucksack 1 100 |
+| 12 | Leviathan (dazu 200 m³ Kernmaterial geliefert) | Transporter und Bagger St. 4, Hangar St. 3, Rucksack 2 000 |
+
+Prüfung: `StageUnlocksTests` (jede Stufe bringt mindestens ein neues Ding; keine Schwelle über 12; IDs und Reihenfolge wie im Asset;
+jede Stufe ist ohne ihre eigene Freischaltung lieferbar; die Sonderbedingungen sind durch die Stufen davor erfüllt).
+
+### 2.3 Die erste Stunde (solo)
+
+| Zeit | Was passiert | Herkunft |
+|---|---|---|
+| 0:00 | Landung, Handbohrer: ein Klick, ein Einstich von 1 m³ | [Code] |
+| ≈ 3 min | erste Sperre „Sedimentfels · Härte 2“ in 4 m Tiefe | [Sim] |
+| ≈ 7 min | Landevertrag gefeuert, 60 Cr mit der Ankunft des Schusses | [Sim] |
+| ≈ 8 min | erster Kauf: **Handbohrer Stufe 1 (15 Cr)**, dazu Rucksack 32 (20 Cr) | [Sim], Preise [Code] |
+| 8–53 min | Werkzeugschmiede: rund 940 m³ samt Abraum. Überschuss bezahlt Handbohrer St. 2 (40) und St. 3 (200, bricht H2) | [Sim] |
+| ≈ 53 min | erstes neues Werkzeug: Laserpickel (180 Cr) oder Bohrhandschuh (240 Cr) | [Sim], Preise [Code] |
+
+Vor dem ersten Schuss gibt es nichts zu kaufen, auch wenn verkaufter Überschuss schon Credits bringt.
+
+## 3. Meilensteine (Küstenwelt r 340 m) [Sim, Preise und Boden Code]
+
+| Meilenstein | ab Stufe | Kosten Cr | Vertragsboden Cr | Modell-Credits | solo | zu viert |
+|---|---|---|---|---|---|---|
+| Erster Kauf: Handbohrer St. 1 | 1 | 15 | 60 | 65 | 8,1 min | 6,6 min |
+| Erstes neues Werkzeug: Laserpickel | 2 | 180 | 1 785 | 2 498 | 53,5 min | 20,6 min |
+| Erstes Dauersaugen: Saugrüssel | 3 | 450 | 4 775 | 6 802 | 104 min | 38 min |
+| Erste größere Maschine: Bohrroboter | 6 | 300 | 25 083 | 47 270 | 5,46 h | 2,58 h |
+| Automatischer Transfer: Uplink U1 | 6 | 350 | 25 083 | 47 270 | 5,46 h | 2,58 h |
+| Härte 3: Laserpickel St. 3 (samt Stufen davor) | 7 | 1 000 | 44 084 | 101 271 | 6,93 h | 3,15 h |
+| Rampe: Riesenbohrer St. 1 | 8 | 2 700 | 120 734 | 358 121 | 8,99 h | 3,97 h |
+| Tagebau: Schaufelradbagger | 8 | 6 000 | 120 734 | 358 121 | 8,99 h | 3,97 h |
+| Härte 4 (Gold, Alien-Legierung): Plasmabohrer St. 3 | 8 | 7 800 | 120 734 | 358 121 | 8,99 h | 3,97 h |
+| Finale (99 % entfernt) | 12 | – | 2 209 234 | 4 187 841 | 25,2 h | 15,0 h |
+
+Modell-Credits sind die Summe aller Einnahmen samt Abraum, ohne Ausgaben. Prüfung: `MilestonesMakeThePlayerWorkForTheTools`.
 
 ## 4. Stufentabellen
 
-### 4.1 Rucksack (Bank, Kapazitätsachse) [Code `ScriptableObjects/ToolUpgrades.asset`]
+### 4.0 Preisregel der Handwerkzeuge
 
-| Stufe | m³ | Preis Cr | ab Auftrag | Stufe | m³ | Preis Cr | ab Auftrag |
+Die Werkzeugpreise sind mit den Stufen gestiegen, weil ein Schuss jetzt viel mehr zahlt als früher ein Auftrag: Mit den alten Preisen
+wäre alles im Moment der Freischaltung mehrfach bezahlt gewesen. `TheToolsOfAStageCostMostOfItsPay` hält für die Werkzeugstufen 2, 3 und
+7 fest, dass die dort freigeschalteten Werkzeuge samt Stufen mindestens 60 % des Stufenlohns kosten; man wählt also und spart auf den Rest. Der Handbohrer St. 1 (15 Cr)
+und St. 2 (40 Cr) und die Singularität sind unverändert.
+
+### 4.1 Rucksack (Bank) [Code `ScriptableObjects/ToolUpgrades.asset`]
+
+| Stufe | m³ | Preis Cr | ab | Stufe | m³ | Preis Cr | ab |
 |---|---|---|---|---|---|---|---|
 | 0 | 24 | – | – | 6 | 170 | 700 | 4 |
-| 1 | 32 | 20 | 0 | 7 | 250 | 1 500 | 6 |
-| 2 | 44 | 45 | 0 | 8 | 400 | 4 000 | 8 |
-| 3 | 60 | 90 | 1 | 9 | 650 | 10 000 | 9 |
-| 4 | 85 | 180 | 2 | 10 | 1 100 | 25 000 | 12 |
-| 5 | 120 | 350 | 3 | 11 | 2 000 | 60 000 | 14 |
+| 1 | 32 | 20 | 1 | 7 | 250 | 1 500 | 6 |
+| 2 | 44 | 45 | 1 | 8 | 400 | 4 000 | 8 |
+| 3 | 60 | 90 | 2 | 9 | 650 | 10 000 | 9 |
+| 4 | 85 | 180 | 2 | 10 | 1 100 | 25 000 | 11 |
+| 5 | 120 | 350 | 3 | 11 | 2 000 | 60 000 | 12 |
 
-Endgröße 2 000 m³ ≈ 83 × Start (1,9 Größenordnungen) [Code]: fasst den größten Schwarm (1 600 Zellen [Ziel]), bleibt
-unter Bagger (6 000 m³ [Ziel]) und Transporter Stufe 1 (4 000 m³ [Ziel]). Prüfung:
-`PackTiers_PriceAndCapacityRiseMonotonically`, `PackEndCapacityIsTwoMagnitudesAboveStart`.
+Endgröße 2 000 m³ ≈ 83 × Start. Prüfung: `PackTiers_PriceAndCapacityRiseMonotonically`, `PackEndCapacityIsTwoMagnitudesAboveStart`.
 
 ### 4.2 Rucksack-Uplink [Code `Progression/PackUplink.cs`, Skill `carry.remote` in `Progression/SkillTree.cs`]
 
-| Stufe | m³/s | m³/min | Preis Cr | ab Auftrag | eine Kette der besten Lizenz m³/min | Anteil |
+| Stufe | m³/s | m³/min | Preis Cr | ab | eine Kette der besten Lizenz m³/min | Anteil |
 |---|---|---|---|---|---|---|
-| U1 | 0,5 | 30 | 350 | 3 | 120 | 25 % |
-| U2 | 2 | 120 | 1 500 | 4 | 480 | 25 % |
-| U3 | 5 | 300 | 6 000 | 6 | 480 | 63 % |
+| U1 | 0,5 | 30 | 350 | 6 | 480 | 6 % |
+| U2 | 2 | 120 | 1 500 | 6 | 480 | 25 % |
+| U3 | 5 | 300 | 6 000 | 8 | 480 | 63 % |
 | U4 | 12,5 | 750 | 30 000 | 9 | 1 920 | 39 % |
-| U5 | 40 | 2 400 | 120 000 | 12 | 4 800 | 50 % |
+| U5 | 40 | 2 400 | 120 000 | 11 | 4 800 | 50 % |
 
 Takt 0,25 s, höchstens 4 Takte je Frame, Auftragsmaterial zuerst, kein Stoß nach Rückstau [Code]. Prüfung:
 `UplinkRateStaysBelowOneBeamChainOfItsTime` (ersetzt den Vergleich „höchstens ein Viertel der Kabine“, #362).
 
 ### 4.2a Strahllizenzen [Code `Logistics/BeamTiers.cs`, Details `LOGISTIK.md` §2]
 
-| Lizenz | Preis | ab Auftrag | Leistung je Kette | Besonderheit |
+| Lizenz | Preis | ab | Leistung je Kette | Besonderheit |
 |---|---|---|---|---|
-| Mk I | – | 1 | 120 m³/min | Strahl ab Auftrag 1 |
-| Mk II | 600 | 4 | 480 m³/min | |
+| Mk I | – | 1 | 120 m³/min | |
+| Mk II | 600 | 5 | 480 m³/min | |
 | Mk III | 6 000 | 9 | 1 920 m³/min | |
-| Mk IV | 40 000 | 12 (Beginn Akt 5) | 4 800 m³/min | Schwebeknoten: sinkt nie, bis 12 m über dem Boden (#197) |
+| Mk IV | 40 000 | 11 | 4 800 m³/min | Schwebeknoten: sinkt nie, bis 12 m über dem Boden (#197) |
 
-Die Mk-IV-Lizenz liegt in der Preisliga der anderen Akt-5-Käufe (Rucksack 25 000, Uplink U5 120 000) und ist bei
-den Guthaben zu Akt 5 aus Abschnitt 7 in wenigen Aufträgen bezahlbar [Rechnung, nicht im Spieltest geprüft].
+**Ausbaulizenzen:** Weitere Stufen von Gebäuden und Maschinen brauchen zusätzlich eine einmalige Lizenz an Bord der Station zum
+4-Fachen des Stufenpreises [Code `Progression/UpgradeLicenses.cs`]. Das Modell rechnet sie **nicht** mit (Abschnitt 9).
 
-### 4.3 Bewegung und Komfort (Charakter-Bildschirm K)
-
-Preise und Auftragsschwellen [Code `SkillCatalog`]; Wirkungen [Ziel] (Umsetzung `Player/MovementBoost.cs`,
-`Progression/OreBearing.cs`), außer dem Erzfach-Anteil [Code `SkillSet.OreCompartmentShareAt`].
+### 4.3 Bewegung und Komfort (Charakter-Bildschirm K) [Code `SkillCatalog`]
 
 | Upgrade | Stufe 1 | Stufe 2 | Stufe 3 |
 |---|---|---|---|
-| Seitenschub `move.dash` (Q) | 4 m in 0,22 s, 2,5 s Abklingzeit · 100 Cr, ab 2 | 5 m, 2 Ladungen · 900, ab 6 | 6 m, 1,2 s · 2 500, ab 9 |
-| Schubdüsen `move.thrust` (Leertaste in der Luft) | 3 m/s, 1,2 s ≈ 5 m · 200, ab 3 | 4 m/s, 2,0 s ≈ 10 m · 1 200, ab 6 | 5 m/s, 3,0 s ≈ 17 m · 3 500, ab 10 |
-| Erzpeilung `sense.bearing` (X) | Richtung + Tiefe, 8 s · 250, ab 3 | bevorzugt Auftragsmaterial · 1 000, ab 7 | – |
-| Erzfach `carry.ore` | +15 % für Nicht-Schüttgut · 150, ab 3 | +30 % · 1 200, ab 7 | +50 % · 3 000, ab 11 |
+| Seitenschub `move.dash` (Q) | 4 m in 0,22 s, 2,5 s Abklingzeit · 100 Cr, ab 4 | 5 m, 2 Ladungen · 900, ab 7 | 6 m, 1,2 s · 2 500, ab 9 |
+| Schubdüsen `move.thrust` (Leertaste in der Luft) | 3 m/s, 1,2 s ≈ 5 m · 200, ab 4 | 4 m/s, 2,0 s ≈ 10 m · 1 200, ab 7 | 5 m/s, 3,0 s ≈ 17 m · 3 500, ab 10 |
+| Erzpeilung `sense.bearing` (X) | Richtung + Tiefe, 8 s · 250, ab 4 | bevorzugt Auftragsmaterial · 1 000, ab 8 | – |
+| Erzfach `carry.ore` | +15 % für Nicht-Schüttgut · 150, ab 6 | +30 % · 1 200, ab 8 | +50 % · 3 000, ab 10 |
 
 ### 4.4 Handwerkzeuge [Code `Player/HandToolCatalog.cs`; Rohraten [Sim]]
 
-Jede Stufe wird je Werkzeug gekauft. „ab“ = erfüllte Aufträge; Stufe 0 ist der Kauf. Rohraten [Sim] bei 50 Einsätzen/min.
+Jede Stufe wird je Werkzeug gekauft. Stufe 0 ist der Kauf; Zahlen nach „·“ sind Preise in Cr. Rohraten bei 50 Einsätzen/min.
 
 | Werkzeug · Bedienung | ab / Preis | Stufe 0 | Stufe 1 | Stufe 2 | Stufe 3 | Stufe 4 |
 |---|---|---|---|---|---|---|
-| Handbohrer · Tap, 5 m | 0 / Start | 1 Zelle, H1, ≈ 50 m³/min | 2 Zellen · 15 | 7 Zellen · 40 | **H2** · 90 (ab 1) | Formkopf · 160 |
-| Laserpickel · Tap, 10 m | 0 / 25 | Linie 3 Zellen, **H2** | Linie 4, 14 m · 30 | Durchschuss · 70 | **H3** · 140 (ab 5) | Doppelimpuls · 260 |
-| Bohrhandschuh · Tap + Folgetreffer, 3 m | 1 / 45 | Riss 7 Zellen, H2 | 19 Zellen · 60 | **H3** · 120 (ab 5) | Kettenriss · 220 | 27 Zellen · 400 |
-| Saugrüssel · Continuous, 3,5 m | 2 / 90 | 4 m³/s, H1 | 6 m³/s · 120 | **H2** · 220 | 9 m³/s, 5 m · 380 | Sortierklappe · 600 |
-| Resonanzgabel · Tap, 8 m | 3 / 140 | ≈ 6 m³ spröde, H2 | ≈ 12 m³ · 160 | **H3** · 300 (ab 5) | **H4 nur spröder Fels** · 550 (ab 9) | Stimmgabel · 900 |
-| Plasma-Peitsche · Sweep, 12 m | 4 / 260 | Graben 8 m ≈ 9 m³, H2 | 12 m · 300 | **H3** · 480 (ab 5) | Bogenschlag · 750 | ≈ 41 m³ · 1 100 |
-| Plasmabohrer · Charge, 6 m | 5 / 220 | 1/7/19 Zellen, **H3 ab 75 %** | 1,1 s · 200 | Restwärme · 350 | **H4 ab 95 %** · 600 (ab 9) | Lanze · 900 |
-| Gravitationsgreifer · Charge, 18 m | 6 / 380 | ≈ 14 m³, H2 | ≈ 28 m³ · 450 | **H3** · 700 | 3 Ziele · 1 100 | ≈ 75 m³ · 1 800 |
-| Doppelrotor · Continuous, 4 m | 7 / 520 | 12 m³/s, H2 | 15 m³/s · 400 | **H3** · 650 | Seitenführung · 900 | 22 m³/s · 1 400 |
-| Phasen-Zerleger · Plan, 12 m | 8 / 900 | Tunnel ≈ 25–49 m³, H3 | 12 m · 1 200 | Profilwahl · 1 800 | **H4** · 2 700 (ab 9) | ≈ 240 m³ · 4 000 |
-| Nanit-Schwarm · Tap, autonom | 11 / 1 800 | 400 Zellen, H3 | 800 · 2 400 | Aderbrücke · 3 600 | 1 600, **H4** · 5 400 | 2 Schwärme · 8 000 |
-| Singularität · Throw | 14 + 500 m³ Alien / 12 000 | r 16 m, **H4**, Orbit | r 20 m, **H5** · 30 000 | Zünder · 45 000 | 6 s · 60 000 | r 24 m · 96 000 |
-| Restscanner · Tap (Z) | 12 / frei | 120 m | Filter · 600 | Schicht/Härte · 1 200 | 3 Marker · 2 400 | – |
+| Handbohrer · Tap, 5 m | 0 / Start | 1 Zelle, H1, ≈ 50 m³/min | 2 Zellen · 15 (ab 1) | 7 Zellen · 40 (ab 1) | **H2** · 200 (ab 1) | Formkopf · 280 (ab 2) |
+| Laserpickel · Tap, 10 m | 2 / 180 | Linie 3 Zellen, **H2** | Linie 4, 14 m · 120 | Durchschuss · 200 | **H3** · 500 (ab 7) | Doppelimpuls · 900 |
+| Bohrhandschuh · Tap + Folgetreffer, 3 m | 2 / 240 | Riss 7 Zellen, H2 | 19 Zellen · 160 | **H3** · 600 (ab 7) | Kettenriss · 1 000 | 27 Zellen · 1 600 |
+| Saugrüssel · Continuous, 3,5 m | 3 / 450 | 4 m³/s, H1 | 6 m³/s · 250 | **H2** · 420 | 9 m³/s, 5 m · 650 | Sortierklappe · 1 000 |
+| Resonanzgabel · Tap, 8 m | 7 / 900 | ≈ 6 m³ spröde, H2 | ≈ 12 m³ · 1 000 | **H3** · 1 800 | **H4 nur spröder Fels** · 3 300 (ab 8) | Stimmgabel · 5 400 |
+| Plasmabohrer · Charge, 6 m | 7 / 1 100 | 1/7/19 Zellen, **H3 ab 75 %** | 1,1 s · 1 200 | Restwärme · 2 000 | **H4 ab 95 %** · 3 500 (ab 8) | Lanze · 5 500 |
+| Plasma-Peitsche · Sweep, 12 m | 7 / 1 300 | Graben 8 m ≈ 9 m³, H2 | 12 m · 1 500 | **H3** · 2 400 | Bogenschlag · 3 800 | ≈ 41 m³ · 5 500 |
+| Gravitationsgreifer · Charge, 18 m | 7 / 1 900 | ≈ 14 m³, H2 | ≈ 28 m³ · 2 200 | **H3** · 3 500 | 3 Ziele · 5 500 | ≈ 75 m³ · 9 000 |
+| Doppelrotor · Continuous, 4 m | 8 / 3 000 | 12 m³/s, H2 | 15 m³/s · 2 400 | **H3** · 3 900 | Seitenführung · 5 400 | 22 m³/s · 8 400 |
+| Phasen-Zerleger · Plan, 12 m | 10 / 4 500 | Tunnel ≈ 25–49 m³, H3 | 12 m · 6 000 | Profilwahl · 9 000 | **H4** · 13 500 | ≈ 240 m³ · 20 000 |
+| Nanit-Schwarm · Tap, autonom | 10 / 9 000 | 400 Zellen, H3 | 800 · 12 000 | Aderbrücke · 18 000 | 1 600, **H4** · 27 000 | 2 Schwärme · 40 000 |
+| Singularität · Throw | 10 + 500 m³ Alien / 12 000 | r 16 m, **H4**, Orbit | r 20 m, **H5** · 30 000 | Zünder · 45 000 | 6 s · 60 000 | r 24 m · 96 000 |
+| Restscanner · Tap (Z) | 10 / frei | 120 m | Filter · 600 | Schicht/Härte · 1 200 | 3 Marker · 2 400 | – |
 
 Stufenmechaniken (Code, reine Regeln in `Mining/AlienToolRules.cs`, `Mining/VeinJob.cs`, `Progression/ResidueScanner.cs`;
-Prüfung `HandToolMechanicsTests`, im Editor noch nicht ausgeführt):
+Prüfung `HandToolMechanicsTests`):
 
 - **Bogenschlag** (Plasma-Peitsche St. 3): Halten zeichnet bis zu 4 Knickpunkte auf (Abstand ≥ Länge/5, mind. 1,5 m;
   St. 3: 2,4 m, St. 4: 3,2 m), Loslassen schließt ab. Höchstens 6 Punkte, Gesamtlänge = Stufenlänge (12/16 m), Radius
@@ -175,120 +212,118 @@ Prüfung `HandToolMechanicsTests`, im Editor noch nicht ausgeführt):
 
 | Fahrzeug | ab / Preis | Stufe 0 | Stufe 1 | Stufe 2 | Stufe 3 | Stufe 4 |
 |---|---|---|---|---|---|---|
-| HoverBike | 2 / 150 [Code] | ×2,6 = 10,4 m/s [Code] | Schubdüsen ×3,2 · 200 | Satteltaschen 120 m³ · 450 (ab 4) | Nachbrenner · 1 000 (ab 6) | – |
-| Transporter | 10 / 420 [Code] | 1 500 m³ | 4 000 m³ · 900 | Umschlagstrahl · 2 000 (ab 11) | 12 000 m³ · 5 000 (ab 13) | 30 000 m³ · 12 000 (ab 15) |
-| Schwebe-Sammler | 4 / 350 [Code] | 400 m³ | 800 m³ · 1 050 [Code] | 1 600 m³ · 2 800 [Code] | 25 %, 50 m · 4 000 (ab 8) | 4 000 m³ · 9 000 (ab 12) |
-| Riesenbohrer | 5 / 900 [Code] | r 4 m, H2 | Rampenprofil · 1 800 (ab 6) | **H3** · 3 600 (ab 7) | **H4** · 7 200 (ab 11) | **H5** · 15 000 (ab 13) |
-| Schaufelradbagger | 8 / 6 000 | Ø 10 m, ≈ 5 600 m³/min [Sim], H2 | ±50° · 4 000 (ab 9) | **H3** · 12 000 (ab 10) | Ø 13 m · 30 000 (ab 12; freigegeben nach QA-009, #154) | Strahlabwurf · 60 000 (ab 14) |
-| Kristall-Krabbler | 10 + 200 m³ Kristall / 2 400 [Code] | H3 | 12 000 m³ · 7 200 [Code] | 24 000 m³ · 19 200 [Code] | **H4** · 30 000 (ab 13) | – |
-| Leviathan | 16 + 200 m³ Kern / 60 000 [Code] | r 16 m, H5, Orbit | r 20 m · 180 000 [Code] | r 24 m · 480 000 [Code] | 15/10 m/s · 600 000 (ab 17) | – |
+| Schwebe-Bike | 4 / 150 | ×2,6 = 10,4 m/s | Schubdüsen ×3,2 · 200 | Satteltaschen 120 m³ · 450 (ab 5) | Nachbrenner · 1 000 (ab 7) | – |
+| Schwebe-Sammler | 4 / 350 | 400 m³ | 800 m³ · 1 050 | 1 600 m³ · 2 800 | 25 %, 50 m · 4 000 (ab 8) | 4 000 m³ · 9 000 (ab 11) |
+| Kristall-Krabbler | 7 + 200 m³ Kristall / 2 400 | H3 | 12 000 m³ · 7 200 | 24 000 m³ · 19 200 | **H4** · 30 000 (ab 11) | – |
+| Riesenbohrer | 8 / 900 | r 4 m, H2 | Rampenprofil · 1 800 (ab 8) | **H3** · 3 600 (ab 9) | **H4** · 7 200 (ab 10) | **H5** · 15 000 (ab 11) |
+| Schaufelradbagger | 8 / 6 000 | Ø 10 m, ≈ 5 600 m³/min [Sim], H2 | ±50° · 4 000 (ab 9) | **H3** · 12 000 (ab 10) | Ø 13 m · 30 000 (ab 11) | Strahlabwurf · 60 000 (ab 12) |
+| Transporter | 9 / 420 | 1 500 m³ | 4 000 m³ · 900 | Umschlagstrahl · 2 000 (ab 10) | 12 000 m³ · 5 000 (ab 11) | 30 000 m³ · 12 000 (ab 12) |
+| Leviathan | 12 + 200 m³ Kern / 60 000 | r 16 m, H5, Orbit | r 20 m · 180 000 | r 24 m · 480 000 | 15/10 m/s · 600 000 | – |
 
-Maschinen: Bohrroboter H2, 80 Cr ab Auftrag 3 [Code `DrillRobot.asset`], Großroboter H3
-(1 200 Cr ab 6 [Code]), Dynamit H2 (12 Cr je Stange ab Auftrag 3, Startbestand 0 [Code]).
+Maschinen [Code `Machines/RobotCatalog.cs`]: Bohrroboter 300 Cr (vorher 80), Flächenräumer 600 Cr (braucht Depot), Großroboter 3 000 Cr
+(vorher 1 200), alle ab 6. Der Großroboter gräbt H3 erst ab Stufe 7, davor H2. Dynamit H2, 12 Cr je Stange ab 4, Startbestand 0.
+Gebäude: Tabelle in `LOGISTIK.md` §5.
 
-## 5. Ausrüstungsannahme je Akt (Kampagnenmodell)
+## 5. Ausrüstungsannahme je Stufe [Sim]
 
-Eine Annahme je Akt, gewählt nach Plan 3.2–3.4 und Abschnitt 4: was ab Aktbeginn kaufbar ist und vom Akt-Guthaben
-bezahlt werden kann. Wege bei r 340 m (Autorenwert bei r 120 m × 2,83). [Sim]; Rohraten [Ziel]. Prüfung:
-`ActEquipmentIsOnSaleWhenTheActStarts` (Rucksackstufe und Uplink zu Aktbeginn kaufbar).
+Was zu Beginn der Stufe kaufbar ist und bezahlt werden kann. Prüfung: `StageEquipmentIsOnSaleWhenTheStageStarts`.
 
-| Akt | Werkzeug | Rohrate m³/min | Rucksack m³ | Uplink | Bewegung | Weg m | je Spieler m³/min | Engpass Spieler |
+| Stufe | Werkzeug | Rohrate m³/min | Rucksack m³ | Uplink | Bewegung | Weg m | je Spieler m³/min | Engpass Spieler |
 |---|---|---|---|---|---|---|---|---|
-| 1 Landung und Prüfung | Handbohrer St. 0 | 50 | 24 | – | zu Fuß 4 m/s | 71 | 21,9 | Weg |
-| 2 Logistik aufbauen | Saugrüssel St. 0 | 240 | 85 | U1 | HoverBike 10,4 m/s | 128 | 115,7 | Uplink |
-| 3 Flüssigkeiten erschließen | Saugrüssel St. 3 | 540 | 250 | U3 | HoverBike | 170 | 348,9 | Uplink |
-| 4 Industrielle Expansion | Doppelrotor St. 1 | 900 | 650 | U4 | HoverBike | 198 | 780,8 | Uplink |
-| 5 Alien-Technik | Doppelrotor St. 4 | 1 320 | 1 100 | U5 | HoverBike | 227 | 1 320 | Abbau |
-| 6 Planetenvernichtung | Doppelrotor St. 4 | 1 320 | 2 000 | U5 | HoverBike | 227 | 1 320 | Abbau |
+| 1 | Handbohrer St. 0 | 50 | 24 | – | zu Fuß | 71 | 22 | Weg |
+| 2 | Handbohrer St. 1 | 100 | 32 | – | zu Fuß | 71 | 34 | Weg |
+| 3 | Handbohrer St. 3 | 350 | 60 | – | zu Fuß zur Kette | 34 | 125 | Weg |
+| 4 | Saugrüssel St. 0 | 240 | 120 | – | zu Fuß zur Kette | 34 | 148 | Abbau |
+| 5 | Saugrüssel St. 0 | 240 | 120 | – | Schwebe-Bike zur Kette | 85 | 150 | Abbau |
+| 6 | Saugrüssel St. 3 | 540 | 170 | – | Schwebe-Bike | 128 | 227 | Weg |
+| 7, 8 | Saugrüssel St. 3 | 540 | 250 | U2 | Schwebe-Bike | 170 | 276 | Uplink |
+| 9 | Doppelrotor St. 1 | 900 | 400 | U3 | Schwebe-Bike | 170 | 485 | Uplink |
+| 10 | Doppelrotor St. 1 | 900 | 650 | U4 | Schwebe-Bike | 198 | 781 | Uplink |
+| 11 | Doppelrotor St. 4 | 1 320 | 650 | U4 | Schwebe-Bike | 227 | 795 | Uplink |
+| 12 | Doppelrotor St. 4 | 1 320 | 1 100 | U5 | Schwebe-Bike | 227 | 1 320 | Abbau |
+| Rückbau | Doppelrotor St. 4 | 1 320 | 2 000 | U5 | Schwebe-Bike | 227 | 1 320 | Abbau |
 
-Ketten, Großmaschinen und Orbit-direkt-Geräte je Akt sind unverändert aus dem bisherigen Modell übernommen
-(`KAMPAGNE.md`).
+## 6. Rechenbeispiele früh / mittel / Ende [Sim]
 
-## 6. Rechenbeispiele früh / mittel / Ende
+Prüfung: `EarlyMidLateThroughput_SoloAndFour`.
 
-Prüfung: `EarlyMidLateThroughput_SoloAndFour` (Toleranz ±15 % gegen die Planwerte, Engpass exakt).
-
-| | Früh (Akt 1) | Mittel (Akt 3) | Ende (Akt 5) |
+| | Früh (Stufe 1) | Mittel (Stufe 9) | Ende (Stufe 12) |
 |---|---|---|---|
-| Ausrüstung | Handbohrer St. 0, Rucksack 24, zu Fuß 25 m | Saugrüssel St. 3 (9 m³/s), Rucksack 250, U3, Bike 170 m | Doppelrotor St. 4 (22 m³/s), Rucksack 1 100, U5 |
-| Rohabbau [Ziel] | 50 m³/min (vor der Umstellung 1 292 [gemessen DURCHSATZ.md]) | 540 m³/min | 1 320 m³/min |
-| Füllzeit [Sim] | 28,8 s | 27,8 s ohne, 62,5 s mit Uplink | Uplink ≥ Abbau, Rucksack nur Puffer |
-| Lieferung solo [Sim] | 33,6 m³/min | 241,9 ohne, 300 stehend, **348,9** pendelnd | 1 320 m³/min |
-| Engpass solo [Sim] | Abbau (nah); im Modell-Akt 1 mit 71 m der Weg | Uplink (zwischen U und R) | Abbau |
-| Zu viert (Modell) [Sim] | 134,4: Abbau | 1 395,5: Uplink | 5 280 + Bagger 5 600 = 10 880: Maschinen |
-| Nächster Kauf [Ziel] | Stufe 2 (40 Cr) | Rucksack 400 (4 000 Cr) | U5 / Rucksack 2 000 über Prämien |
+| Ausrüstung | Handbohrer St. 0, Rucksack 24, zu Fuß 25 m | Doppelrotor St. 1, Rucksack 400, U3, Bike 170 m | Doppelrotor St. 4, Rucksack 1 100, U5, Bagger |
+| Rohabbau | 50 m³/min | 900 m³/min | 1 320 m³/min |
+| Füllzeit | 29 s | 27 s ohne, 40 s mit Uplink | Uplink hält mit |
+| Lieferung solo | 34 m³/min | 394 ohne, 300 stehend, **485** pendelnd | 1 320 m³/min |
+| Engpass solo | Abbau (nah) | Uplink | Abbau |
+| Zu viert | 134 | 1 940 | 10 880 mit Bagger |
 
-## 7. Kampagne Küstenwelt (r 340 m, 170,8 Mio m³ [Code]) [Sim]
+## 7. Kampagne Küstenwelt (r 340 m, 170,8 Mio m³) [Sim]
 
-Solo, Leviathan wie geplant (450 000 m³/min):
+Solo, Leviathan wie geplant (450 000 m³/min). Volumen samt Abraum und Räumung, ohne Wasser.
 
-| Akt | Volumen m³ | je Spieler m³/min | Durchsatz m³/min | Engpass | Fördern min | Suchen/Bauen min | Summe min |
+| Schritt | Volumen m³ | Durchsatz m³/min | Engpass | Fördern min | Suchen/Bauen min | Pumpen min | Summe min |
 |---|---|---|---|---|---|---|---|
-| 1 | 204 | 21,9 | 21,9 | Weg | 9,3 | 69,7 | 79,0 |
-| 2 | 9 260 | 115,7 | 235,7 | Ketten/Maschinen | 39 | 86 | 125 |
-| 3 | 86 170 | 348,9 | 1 309 | Ketten/Maschinen | 66 | 138 | 204 |
-| 4 | 343 956 | 780,8 | 3 781 | Ketten/Maschinen | 91 | 168 | 258 |
-| 5 | 5 273 600 | 1 320 | 68 280 | Orbit-direkt | 77 | 139 | 216 |
-| 6 | 164 232 810 | 1 320 | 461 280 | Orbit-direkt | 356 | 87 | 443 |
-| **Summe** | | | | | | | **22,1 h** |
+| 1 Landevertrag | 35 | 22 | Weg | 2 | 6 | – | 7 |
+| 2 Werkzeugschmiede | 944 | 34 | Weg | 28 | 18 | – | 45 |
+| 3 Absaugtechnik | 2 336 | 125 | Weg | 19 | 32 | – | 51 |
+| 4 Werkstatthalle | 2 880 | 148 | Abbau | 19 | 47 | – | 67 |
+| 5 Erste Ebbe | 900 | 150 | Abbau | 6 | 25 | 60 | 68 |
+| 6 Roboterwerk | 8 400 | 227 | Weg | 37 | 52 | – | 89 |
+| 7 Kristallresonator | 18 200 | 796 | Ketten/Maschinen | 23 | 65 | – | 88 |
+| 8 Tagebauwerk | 95 400 | 1 416 | Ketten/Maschinen | 67 | 56 | – | 124 |
+| 9 Große Ebbe | 64 660 | 1 795 | Ketten/Maschinen | 36 | 83 | 41 | 119 |
+| 10 Legierungsschmelze | 573 900 | 6 381 | Ketten/Maschinen | 90 | 91 | – | 181 |
+| 11 Trockenes Meer | 5 124 000 | 65 555 | Orbit-direkt | 78 | 83 | 25 | 161 |
+| 12 Kernbohrung | 4 825 000 | 71 280 | Orbit-direkt | 68 | 80 | – | 147 |
+| Rückbau bis zum Finale | 158 375 345 | 461 280 | Orbit-direkt | 343 | 20 | – | 363 |
+| **Summe** | | | | | | | **25,2 h** |
 
-Zu viert (Modellrechnung): Akte 36 / 50 / 82 / 102 / 121 / 378 min = **12,8 h**; Akt 1 Weg, Akt 2 Uplink, Akte 3–4
-Ketten/Maschinen, Akte 5–6 Orbit-direkt.
+Zu viert dauern die Schritte 6 / 14 / 17 / 24 / 63 / 30 / 34 / 49 / 63 / 72 / 103 / 86 / 339 min = **15,0 h**. Mit dem gemessenen Leviathan
+(245 000 m³/min, QA-008 [gemessen]) sind es **29,7 h** solo und 19,1 h zu viert: solo knapp unter der Grenze von 30 h.
 
-Leviathan wie gemessen (245 000 m³/min, QA-008 [gemessen]): **26,8 h** solo, **17,1 h** zu viert.
-
-Mit der Kabine (bis 22.12.2026) waren es 22,6 / 15,1 h geplant und 27,3 / 19,4 h gemessen; sie begrenzte solo die Akte 3–4, zu viert
-die Akte 2–4.
-
-Vergleich r 120 m (gleiche Akte, Kugelvolumen 7,24 Mio m³): **≈ 6,4 h** solo, **≈ 2,8 h** zu viert [Sim]. Auf r 120
-wäre die Kampagne weit unter dem Korridor 15–30 h; maßgeblich bleibt r 340.
-
-Vorher (Modell vor der Umstellung, `KAMPAGNE.md`): 22,9 h solo, 15,2 h zu viert. Die Gesamtdauer ändert sich kaum,
-weil Handwerkzeug, Rucksack und Uplink unter 0,5 % des Planeten bewegen; verschoben haben sich die Engpässe in den
-Akten 1–4.
+Zum Vergleich der Stand mit 18 Aufträgen (22.12.2026): 22,1 / 12,8 h geplant, 26,8 / 17,1 h gemessen.
 
 ## 8. Härte und Sackgassen
 
-Siehe `GEOLOGIE.md`. Kurz: Aufträge 1–8 brauchen H1, Auftrag 9 und 11 H2 (Kristall), 10, 12 und 15 H3 (Titan),
-13 und 14 H4 (Gold, Alien-Legierung), 16 und 18 H5 (Kern). Der billigste Pflichtweg liegt überall unter 70 % des
-Vertragsbodens [Sim].
+Tabelle je Stufe in `GEOLOGIE.md` §4. Kurz: Stufen 1–6 brauchen H1, 7 H2 (Kristall), 8 und 9 H3 (Titan), 10 H4 (Gold, Alien-Legierung),
+12 H5 (Kern). Untergrenzen: **H3 ab 7, H4 ab 8, H5 ab 10** (vorher 5 / 9 / 13). Der billigste Pflichtweg liegt überall unter 70 % des
+Vertragsbodens (`NoDeadEndBeforeHardnessGates`).
 
-## 9. Abweichungen des Modells vom Plan [Sim]
+In der Welt gezählt (`StarterEarth`, 24.12.2026 [gemessen]):
 
-| Punkt | Plan | Modell | Ursache |
-|---|---|---|---|
-| Tagebau (Auftrag 8) | 6–8 h solo, 3,5–4,5 h zu viert | 5,69 h / 2,36 h | keine Kabine mehr: Akt 3 dauert solo 204, zu viert 82 min |
-| Uplink U1 zu viert | 30–45 min | 27,7 min | Akt 1 zu viert 35,6 min; drei Viertel davon bis Auftrag 3 |
-| H4 für Gold/Alien | Resonanzgabel bis St. 3, 1 150 Cr | Plasmabohrer St. 3, 1 370 Cr | Gold und Alien-Legierung sind kein spröder Fels (`Clearance.IsBrittle`); die Gabel schneidet H4 nur in Stein, Quarz, Kristall, Regolith |
-| Finale solo | 23–28 h | 22,1 h (geplanter Leviathan), 26,8 h (gemessen) | Plan 22,9 / 27,7 h stammen aus dem alten Modell |
-| Finale zu viert | 15–20 h | 12,8 h (geplanter Leviathan), 17,1 h (gemessen) | ohne Kabine zählt die volle Leistung von vier Spielern und ihren Maschinen |
-| Vertragsboden Auftrag 8 / 9 | 1 297 / 1 743 | 1 216 / 1 662 | das Spiel rundet je Material ab; Wasser bringt 1 statt 3 Cr/m³ (#244) |
-| Erste größere Maschine | – | 60 min solo (vorher 21 min) | Bohrroboter ab Auftrag 3 statt 1 |
-| Erster Kauf | – | 1,8 min aktiv | Überschuss Stein wird sofort verkauft (Abschnitt 2) |
+- **Eisen für Stufe 2:** In H1 liegen im Umkreis von 60 m nur 25 m³ Eisen, alle in einem Ausbiss; bis 90 m kommt nichts dazu. In H2 sind es
+  567 m³. Darum verlangt Stufe 2 nur 12 m³, und Handbohrer St. 3 (H2) ist schon ab Stufe 1 kaufbar: Wer das Eisen des Ausbisses
+  verkauft hat, kommt mit dem Startwerkzeug weiter. Die Dauer der Stufe kommt aus dem Stein.
+- **Kupfer** in H1: 389 m³ bis 60 m. **Quarz** in H1: 139 m³.
+- **Kristall für Stufe 7:** In H2 der Kristallsteppe 844 m³ in 67 verdeckten Nestern von höchstens 20 m³, 10–13 m tief, meist 150–290 m
+  von der Basis. 200 m³ sind also rund elf Funde.
+- **Biomasse für Stufe 6:** 0,2–0,5 m³ je Baum, 40 m³ sind etwa 115–120 Bäume.
+
+## 9. Was das Modell nicht belegt
+
+- Such- und Bauzeiten sind geschätzt und machen bis Stufe 7 mehr als die Hälfte der Zeit aus.
+- Die Ausbaulizenzen (4-facher Stufenpreis, Abschnitt 4.2a) fehlen in den Ausgaben.
+- Das Modell prüft Käufe gegen den Stufenlohn und den Vertragsboden, simuliert aber kein Konto über die ganze Kampagne.
+- „Zu viert“ ist eine Rechnung mit gleich guter Ausrüstung für alle.
 
 ## 10. Abgleich Modell ↔ Spiel
 
-`ProgressionBalance` spiegelt Preise, Auftragsschwellen, Härtestufen und Raten des Plans für das Kampagnenmodell und die
-Sackgassen-Prüfung. `Tests/EditMode/ProgressionMirrorTests.cs` vergleicht jeden gespiegelten Wert mit den Katalogen, die
-das Spiel benutzt (gelaufen am 03.12.2026, 5 Tests grün):
-
-- alle Härtewege (Werkzeug bzw. Fahrzeug, Stufe, kumulierter Preis, Auftragsschwelle, Härte, Härte für spröden Fels)
-  gegen `HandToolCatalog`, `VehicleUpgrades`/`VehicleBay`, `DrillRobot.asset`, `GiantRobotSpec`, `Consumables`;
-- jede Stufe im Spiel, die die Härte anhebt, steht auch im Modell;
-- Untergrenzen H3 ab Auftrag 5, H4 ab 9, H5 ab 13 gelten in den echten Katalogen;
-- Meilensteine (erster Kauf 15 Cr, Laserpickel 25, Saugrüssel 90 ab Auftrag 2, Bohrroboter 80 ab 3, Rampe 2 700 ab 6,
-  Bagger 6 000 ab 8), Laderäume, Schwarmgröße und Dauerraten;
-- spröder Fels = Stein, Quarz, Kristall, Regolith (`Clearance.IsBrittle`).
+`ProgressionBalance` liest Preise, Schwellen und Härtestufen seit dem 24.12.2026 direkt aus den Katalogen (`HandToolCatalog`,
+`RobotCatalog`, `VehicleBay`, `VehicleUpgrades`, `Consumables`) und die Stufen aus `StageGate`; gespiegelt ist nur noch die Rucksacktabelle,
+weil sie in einem Asset liegt. `ProgressionMirrorTests` vergleicht sie mit `ToolUpgrades.asset` und prüft Untergrenzen, Laderäume,
+Schwarmgröße, Dauerraten und den spröden Fels (`Clearance.IsBrittle`).
 
 Nicht abgeglichen, weil nur gerechnet: Rohraten der Tap-Werkzeuge bei 50 Einsätzen/min und die Aufnahme des Baggers
 (≈ 5 600 m³/min [Sim]; im Autopilot gemessen 1 485 m³/min, siehe `Docs/Reports/QA-009-Bildrate-Tagebau.md`).
 
 ## 11. Offener Spieltest (braucht Menschen)
 
-- Erste zehn Minuten mit Stoppuhr: erster Kauf nach 1,5–3 min, erste Sperre nach 4–10 min.
-- Ermüdung bei rund 200 Klicks in Akt 1 (204 m³ bei 1 m³ je Klick).
-- Zeit bis zum Saugrüssel (Modell 40 min solo) und Gefühl des Dauersaugens.
-- Such- und Bauzeiten je Akt (Hauptanteil der Akte 1–4, nur geschätzt).
+- Stoppuhr für Stufe 1 bis 4: 8 min, 55 min, 1 h 50, 3 h?
+- Stufe 2: Ermüden rund 940 m³ mit dem Handbohrer? Findet man die 12 m³ Eisen ohne Hilfe?
+- Stufe 5: Wie fühlt sich die Pumpzeit an (60 min mit zwei Uferpumpen, davon solo gut die Hälfte neben anderer Arbeit)? Zu viert wartet man
+  fast die ganze Stunde.
+- Stufe 6: Sind rund 120 Bäume für 40 m³ Biomasse zu viel?
+- Stufe 7: Findet man elf Kristallnester mit Sonar, Erzpeilung und Vermessung in vertretbarer Zeit?
+- Sind die Werkzeugpreise samt Ausbaulizenzen ein Ziel oder eine Wand?
+- Finale solo mit dem echten Leviathan-Tempo: bleibt es unter 30 h?
+- Koop zu zweit: persönliche Käufe aus einer gemeinsamen Kasse.
 - Schwenk- und Vorschubgefühl des Baggers; Rampenzugang.
-- Koop zu zweit: persönliche Käufe aus einer gemeinsamen Kasse (Akt 1 laut Plan ≈ 1,4-mal langsamer bis zum gleichen
-  Ausbau [Sim, Plan]).

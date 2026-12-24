@@ -16,9 +16,9 @@ namespace PlanetHarvest.Core
     /// </summary>
     public static class CrewSections
     {
-        public const int Freight = 1, Vehicles = 2, Fleet = 4, Precision = 8, Sweepers = 16, Water = 32;
-        /// <summary>Sections before the kits (bits 0 to 5).</summary>
-        internal const int Count = 6;
+        public const int Freight = 1, Vehicles = 2, Fleet = 4, Precision = 8, Sweepers = 16, Water = 32, Licenses = 64;
+        /// <summary>Sections before the kits (bits 0 to 6).</summary>
+        internal const int Count = 7;
         private const int KitShift = 8;
 
         /// <summary>Bit of a crew seat's kit: backpack, tools, stages, skills, consumables and pins.</summary>
@@ -58,11 +58,13 @@ namespace PlanetHarvest.Core
         // JsonUtility takes no bare arrays.
         [Serializable] private sealed class Robots { public RobotSnapshot[] list; }
         [Serializable] private sealed class Garage { public VehicleSnapshot[] list; }
+        [Serializable] private sealed class LicenseList { public Progression.LicenseSnapshot[] list; }
 
         private readonly string[] sections = new string[CrewSections.Count];
         private readonly string[] kits = new string[CrewRoster.MaxPlayers];
         private readonly Robots robots = new Robots();
         private readonly Garage garage = new Garage();
+        private readonly LicenseList licenses = new LicenseList();
         private readonly MinerSnapshot probe = new MinerSnapshot();
 
         /// <summary>The next update carries every section (a guest joined, a send failed).</summary>
@@ -86,8 +88,11 @@ namespace PlanetHarvest.Core
             if (Unchanged(ref sections[3], Text(state.precision))) { same |= CrewSections.Precision; state.precision = null; }
             if (Unchanged(ref sections[4], Text(state.sweepers))) { same |= CrewSections.Sweepers; state.sweepers = null; }
             if (Unchanged(ref sections[5], JsonUtility.ToJson(state.waterWorks))) { same |= CrewSections.Water; state.waterWorks = null; }
+            licenses.list = state.licenses;
+            if (Unchanged(ref sections[6], JsonUtility.ToJson(licenses))) { same |= CrewSections.Licenses; state.licenses = null; }
             garage.list = null;
             robots.list = null;
+            licenses.list = null;
             same |= StripKit(state.host);
             if (state.guests != null)
                 foreach (var member in state.guests) same |= StripKit(member);
@@ -127,6 +132,7 @@ namespace PlanetHarvest.Core
         private VehicleSnapshot[] vehicles;
         private RobotSnapshot[] fleet, precision, sweepers;
         private Logistics.WaterWorksSnapshot water;
+        private Progression.LicenseSnapshot[] licenses;
         private readonly MinerSnapshot[] kits = new MinerSnapshot[CrewRoster.MaxPlayers];
         /// <summary>Sections that arrived since the last <see cref="Clear"/>.</summary>
         private int known;
@@ -146,6 +152,7 @@ namespace PlanetHarvest.Core
             if (Carried(same, CrewSections.Precision)) precision = state.precision; else state.precision = precision;
             if (Carried(same, CrewSections.Sweepers)) sweepers = state.sweepers; else state.sweepers = sweepers;
             if (Carried(same, CrewSections.Water)) water = state.waterWorks; else state.waterWorks = water;
+            if (Carried(same, CrewSections.Licenses)) licenses = state.licenses; else state.licenses = licenses;
             FillKit(state.host, same);
             if (state.guests != null)
                 foreach (var member in state.guests) FillKit(member, same);

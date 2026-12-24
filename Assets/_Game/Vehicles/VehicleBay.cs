@@ -5,6 +5,7 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Voxel;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Vehicles
 {
@@ -47,7 +48,7 @@ namespace PlanetHarvest.Vehicles
         public readonly int CargoCubicMetres;
         public readonly Vector3 Size;
         public readonly float DriveSpeed, DigSpeed, CutRadius;
-        /// <summary>Alien vehicles: delivery threshold before the bank sells it (a threshold, nothing is used up).</summary>
+        /// <summary>Alien vehicles: delivery threshold before it is sold (a threshold, nothing is used up).</summary>
         public readonly MaterialId DeliveredMaterial;
         public readonly int DeliveredCubicMetres;
         /// <summary>Drift collector: full backpacks within this distance empty into the hold (m), 0 for other vehicles.</summary>
@@ -220,7 +221,7 @@ namespace PlanetHarvest.Vehicles
     }
 
     /// <summary>
-    /// The crew's vehicles: bought at the station bank with shared credits, parked beside the base pad, ridden with E.
+    /// The crew's vehicles: ordered at a workshop with shared credits, their stages sold aboard the station, parked beside the base pad, ridden with E.
     /// Hover vehicles use the player's own radial-gravity physics with a speed boost; the model hovers under the rider.
     /// Heavy mining vehicles (<see cref="VehicleSpec.Heavy"/>) are driven by <see cref="HeavyVehicleDriver"/>: the rider
     /// sits on the roof, the host simulates pose, digging and unloading. Each type has its own upgrade stages
@@ -235,22 +236,22 @@ namespace PlanetHarvest.Vehicles
         public const int MaxLevel = 4;
         private static readonly VehicleSpec[] Catalog =
         {
-            new VehicleSpec("HoverBike", "Schwebe-Bike · 2,6× Tempo", 150, 2, 2.6f, GameModel.HoverBike).With(VehicleKind.HoverBike),
-            new VehicleSpec("HoverHauler", "Schwerer Schwebe-Transporter · 2× Tempo", 420, 10, 2f, GameModel.HoverHauler,
+            new VehicleSpec("HoverBike", "Schwebe-Bike · 2,6× Tempo", 150, Gate.Workshop, 2.6f, GameModel.HoverBike).With(VehicleKind.HoverBike),
+            new VehicleSpec("HoverHauler", "Schwerer Schwebe-Transporter · 2× Tempo", 420, Gate.GreatEbb, 2f, GameModel.HoverHauler,
                 VehicleDig.None, 1500, new Vector3(3.3f, 1.9f, 6.3f), 0, 0, 0).With(VehicleKind.HoverHauler),
             new VehicleSpec("Riesenbohrer", "Tunnelbohrer · 1500 m³",
-                900, 5, 1, GameModel.DrillTank, VehicleDig.Tunnel, 1500, new Vector3(5.5f, 4.5f, 10f), 6, 2.5f, 4).With(VehicleKind.GiantDrill),
+                900, Gate.OpenPit, 1, GameModel.DrillTank, VehicleDig.Tunnel, 1500, new Vector3(5.5f, 4.5f, 10f), 6, 2.5f, 4).With(VehicleKind.GiantDrill),
             new VehicleSpec("Schaufelradbagger", "Tagebau-Bagger · 6000 m³",
-                6000, 8, 1, GameModel.BucketWheelDrill, VehicleDig.Strip, 6000, new Vector3(12f, 15f, 30f), 3, .5f, 5)
+                6000, Gate.OpenPit, 1, GameModel.BucketWheelDrill, VehicleDig.Strip, 6000, new Vector3(12f, 15f, 30f), 3, .5f, 5)
                 .With(VehicleKind.BucketWheel, new Vector2(9, 12), 2),
             new VehicleSpec("Schwebe-Sammler", "Sammelt Rucksäcke · 2,4× Tempo",
-                350, 4, 2.4f, GameModel.AlienDriftCollector, VehicleDig.None, 400, new Vector3(4.4f, .9f, 3.6f), 0, 0, 0,
+                350, Gate.Workshop, 2.4f, GameModel.AlienDriftCollector, VehicleDig.None, 400, new Vector3(4.4f, .9f, 3.6f), 0, 0, 0,
                 collectRange: CollectRange).With(VehicleKind.DriftCollector),
             new VehicleSpec("Kristall-Krabbler", "Läufer · Schneise 14 m · 6000 m³",
-                2400, 10, 1, GameModel.AlienCrystalCrawler, VehicleDig.Field, 6000, new Vector3(9f, 4.5f, 10f), 5, 3, 2.5f,
+                2400, Gate.Resonator, 1, GameModel.AlienCrystalCrawler, VehicleDig.Field, 6000, new Vector3(9f, 4.5f, 10f), 5, 3, 2.5f,
                 MaterialId.Crystal, 200).With(VehicleKind.CrystalCrawler, default, HeavyVehicleDriver.CrawlerClimb),
             new VehicleSpec("Leviathan", "Schwimmt durch Fels · Schlund",
-                60000, 16, 1, GameModel.AlienLeviathan, VehicleDig.Maw, 0, new Vector3(26f, 18f, 60f), 12, 8, 16,
+                60000, Gate.CoreBore, 1, GameModel.AlienLeviathan, VehicleDig.Maw, 0, new Vector3(26f, 18f, 60f), 12, 8, 16,
                 MaterialId.CoreMaterial, 200).With(VehicleKind.Leviathan),
         };
         /// <summary>Drift collector at stage 0: reach of the gathering beam (m), backpack share that counts as full, seconds per check.</summary>
@@ -555,12 +556,12 @@ namespace PlanetHarvest.Vehicles
         public UpgradeBlock UpgradeState(VehicleKind kind, EarthFreight wallet, bool atShop) =>
             (uint)kind < (uint)Catalog.Length ? VehicleUpgrades.Check(kind, state[(int)kind], wallet, atShop) : UpgradeBlock.NotOwned;
 
-        /// <summary>Bank: next stage of an owned vehicle at its current level (host decides).</summary>
-        public bool TryUpgrade(VehicleKind kind, EarthFreight wallet, bool atBank) =>
-            (uint)kind < (uint)Catalog.Length && TryUpgrade(kind, wallet, atBank, state[(int)kind].level);
+        /// <summary>Station: next stage of an owned vehicle at its current level (host decides).</summary>
+        public bool TryUpgrade(VehicleKind kind, EarthFreight wallet, bool atShop) =>
+            (uint)kind < (uint)Catalog.Length && TryUpgrade(kind, wallet, atShop, state[(int)kind].level);
 
         /// <summary>
-        /// Bank or guest intent <c>vehicle_upgrade</c>: buys the stage after <paramref name="expectedLevel"/> if the
+        /// Vehicle desk of the station or guest intent <c>vehicle_upgrade</c>: buys the stage after <paramref name="expectedLevel"/> if the
         /// vehicle is still at that level (a repeated click or a stale request buys nothing), the contract gate is met
         /// and the credits suffice. Only this type changes; its hold grows to the new stage.
         /// </summary>
@@ -582,18 +583,6 @@ namespace PlanetHarvest.Vehicles
             else holds[index].Expand(capacity);
         }
 
-        /// <summary>
-        /// Bank purchase (host decides): an order with build time 0 at the base parking site. With a free site the
-        /// vehicle is owned and parked beside the base pad at once (as before); with a blocked site the paid order waits
-        /// and delivers as soon as the site is free (<see cref="OrderWaiting"/>). True when the purchase was charged.
-        /// </summary>
-        public bool TryBuy(VehicleKind kind, EarthFreight wallet, bool atBank)
-        {
-            if (!atBank || !TryOrder(kind, wallet, true, 0, true)) return false;
-            TickOrder((int)kind, 0);
-            return true;
-        }
-
         // ------------------------------------------------------------------ build orders (Plan 4.1)
 
         /// <summary>State of the build order of a type (none, building, waiting for a free site).</summary>
@@ -609,7 +598,7 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Built, but the delivery site is blocked ("exit blocked", amber lamp).</summary>
         public bool OrderWaiting(VehicleKind kind) => (uint)kind < (uint)Catalog.Length && VehicleOrders.Waiting(state[(int)kind]);
 
-        /// <summary>The order came from the station bank and delivers at the base parking site.</summary>
+        /// <summary>The order delivers at the base parking site (bank orders of older saves, orders without a workshop).</summary>
         public bool OrderAtBase(VehicleKind kind) => (uint)kind < (uint)Catalog.Length && state[(int)kind].orderAtBase;
 
         /// <summary>Shop card state of an order (why it cannot be bought now, or Ok).</summary>

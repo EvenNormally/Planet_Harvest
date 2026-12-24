@@ -9,7 +9,7 @@ namespace PlanetHarvest.Tests
 {
     /// <summary>
     /// Every build plan card has a baked three-quarter picture ("Planet Harvest/Icons backen" or "Bauplan-Bilder backen"):
-    /// all <see cref="BuildingCatalog"/> entries (display-only ones too), the tractor beam licence card and all
+    /// all <see cref="BuildingCatalog"/> entries (display-only ones too), the beam licence of the station menu and all
     /// <see cref="ConstructionCatalog"/> parts.
     /// </summary>
     public class IconCoverageTests
@@ -20,7 +20,7 @@ namespace PlanetHarvest.Tests
         {
             var ids = new List<string>();
             foreach (var entry in BuildingCatalog.Entries) ids.Add(entry.Id);
-            ids.Add(BuildPanel.LicenceId);
+            ids.Add(BuildCardFacts.BeamLine);
             foreach (var module in ConstructionCatalog.Entries) ids.Add(module.Id);
             return ids;
         }

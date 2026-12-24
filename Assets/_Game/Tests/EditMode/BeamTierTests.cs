@@ -6,6 +6,7 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Tests
 {
@@ -64,11 +65,11 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(settings.MastPrice, BeamTiers.MastPrice(settings, BeamTiers.MkI));
                 Assert.AreEqual(settings.HopperPrice, BeamTiers.HopperPrice(settings, BeamTiers.MkI));
                 Assert.AreEqual(Buildings.BuildingCatalog.MastLimit, settings.MaximumMasts);
-                // Mk IV (hover node, #197): 40 m³ per step, reach 20 m, hopper and prices × 4, licence after contract 12.
+                // Mk IV (hover node, #197): 40 m³ per step, reach 20 m, hopper and prices × 4, licence with the dry sea (stage 11).
                 Assert.AreEqual(4, BeamTiers.Count);
                 float[] ranges = { 8, 12, 16, 20 }, portRanges = { 10, 13, 16, 20 };
                 int[] hoppers = { 6, 24, 96, 384 }, masts = { 40, 160, 640, 2560 }, hopperPrices = { 30, 120, 480, 1920 };
-                int[] amounts = { 1, 4, 16, 40 }, licences = { 0, 600, 6000, 40000 }, contracts = { 0, 4, 9, 12 };
+                int[] amounts = { 1, 4, 16, 40 }, licences = { 0, 600, 6000, 40000 }, contracts = { 0, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea };
                 float[] perMinute = { 120, 480, 1920, 4800 };
                 for (int tier = 0; tier < BeamTiers.Count; tier++)
                 {
@@ -485,33 +486,33 @@ namespace PlanetHarvest.Tests
         {
             var program = TwelveContracts();
             int license = BeamTiers.MkI;
-            var early = Freight(program, 3, 10000);
+            var early = Freight(program, Gate.FirstEbb - 1, 10000);
             Assert.IsFalse(BeamTiers.TryBuyLicense(early, ref license, out string problem, out object argument));
             Assert.AreEqual("bank.lockedAfter", problem);
-            Assert.AreEqual(4, argument);
+            Assert.AreEqual(Gate.FirstEbb, argument);
             Assert.AreEqual(10000, early.Credits);
-            var poor = Freight(program, 4, 599);
+            var poor = Freight(program, Gate.FirstEbb, 599);
             Assert.IsFalse(BeamTiers.TryBuyLicense(poor, ref license, out problem, out argument));
             Assert.AreEqual("place.credits", problem);
             Assert.AreEqual(600, argument);
             Assert.AreEqual(599, poor.Credits);
-            var wallet = Freight(program, 4, 1000);
+            var wallet = Freight(program, Gate.FirstEbb, 1000);
             Assert.IsTrue(BeamTiers.TryBuyLicense(wallet, ref license, out problem, out _));
             Assert.IsNull(problem);
             Assert.AreEqual(BeamTiers.MkII, license);
             Assert.AreEqual(400, wallet.Credits, "Booked exactly once");
-            Assert.IsFalse(BeamTiers.TryBuyLicense(wallet, ref license, out problem, out argument), "Mk III needs 9 contracts");
+            Assert.IsFalse(BeamTiers.TryBuyLicense(wallet, ref license, out problem, out argument), "Mk III needs the great ebb");
             Assert.AreEqual("bank.lockedAfter", problem);
-            Assert.AreEqual(9, argument);
+            Assert.AreEqual(Gate.GreatEbb, argument);
             Assert.AreEqual(400, wallet.Credits);
-            var rich = Freight(program, 9, 6000);
+            var rich = Freight(program, Gate.GreatEbb, 6000);
             Assert.IsTrue(BeamTiers.TryBuyLicense(rich, ref license, out _, out _));
             Assert.AreEqual(BeamTiers.MkIII, license);
             Assert.AreEqual(0, rich.Credits);
-            Assert.IsFalse(BeamTiers.TryBuyLicense(rich, ref license, out problem, out argument), "Mk IV needs 12 contracts");
+            Assert.IsFalse(BeamTiers.TryBuyLicense(rich, ref license, out problem, out argument), "Mk IV needs the dry sea");
             Assert.AreEqual("bank.lockedAfter", problem);
-            Assert.AreEqual(12, argument);
-            var richer = Freight(program, 12, 40000);
+            Assert.AreEqual(Gate.DrySea, argument);
+            var richer = Freight(program, Gate.DrySea, 40000);
             Assert.IsTrue(BeamTiers.TryBuyLicense(richer, ref license, out _, out _));
             Assert.AreEqual(BeamTiers.MkIV, license);
             Assert.AreEqual(0, richer.Credits);
@@ -528,7 +529,7 @@ namespace PlanetHarvest.Tests
             {
                 var network = host.AddComponent<BeamNetwork>();
                 Assert.AreEqual(BeamTiers.MkI, network.License);
-                var wallet = Freight(TwelveContracts(), 4, 700);
+                var wallet = Freight(TwelveContracts(), Gate.FirstEbb, 700);
                 Assert.IsTrue(network.TryBuyLicense(wallet, out string reason), reason);
                 Assert.AreEqual(BeamTiers.MkII, network.License);
                 Assert.AreEqual(BeamTiers.MkII, network.BuildTier, "New nodes default to the best licensed tier");

@@ -119,7 +119,7 @@ namespace PlanetHarvest.Buildings
     {
         public const int RadiusField = 0, ThresholdField = 1, MaterialField = 2, ModeField = 3, ListStart = 4;
         public const int MaxListed = 16;
-        public const int Limit = 3, LateLimit = 4, LateLimitContracts = 12;
+        public const int Limit = 3, LateLimit = 4, LateLimitContracts = Progression.StageGate.DrySea;
         public const int DefaultThreshold = 50;
         /// <summary>Flight height above the higher end of a leg (m).</summary>
         public const float CruiseHeight = 10;

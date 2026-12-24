@@ -168,7 +168,7 @@ namespace PlanetHarvest.Tests
                 Assert.NotNull(Part(name + "_LOD1"), name);
                 Assert.NotNull(Part(name + "_LOD2"), name);
             }
-            // The muzzle of the full barrel stays more than 20 m below the station orbit (planet radius + 150 m).
+            // The muzzle of the full barrel stays far below the station orbit (900 m above the landing ground).
             float top = Part("SE_Tower_Crown").localPosition.y + Part("SE_Tower_Crown").GetComponent<ModelPart>().Bounds.max.y;
             Assert.AreEqual(84f, top, .1f);
             Assert.Less(top, Station.SpaceStationHub.OrbitAltitude - 20);

@@ -5,6 +5,7 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression.Balancing;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Machines
 {
@@ -166,13 +167,14 @@ namespace PlanetHarvest.Machines
         }
 
         /// <summary>
-        /// Hardness the robot cuts at a depot level after <paramref name="completedContracts"/>: depot stage 2 raises it as far
-        /// as the contract floors of decision #143 allow (H3 from 5, H4 from 9, H5 from 13).
+        /// Hardness the robot cuts at a depot level after <paramref name="completedContracts"/>: depot stage 2 raises it. No
+        /// robot goes beyond the floors per class (<see cref="ProgressionBalance.MinimumContracts"/>), so the giant robot of the
+        /// robot works stage digs H2 until the crystal resonator is up and H3 from then on.
         /// </summary>
         public int HardnessAt(int depotLevel, int completedContracts)
         {
             int hardness = RobotCatalog.ClampDepot(depotLevel) >= RobotCatalog.MaxDepotLevel ? DepotHardness : Hardness;
-            while (hardness > Hardness && completedContracts < ProgressionBalance.MinimumContracts(hardness)) hardness--;
+            while (hardness > 1 && completedContracts < ProgressionBalance.MinimumContracts(hardness)) hardness--;
             return hardness;
         }
 
@@ -222,19 +224,19 @@ namespace PlanetHarvest.Machines
         // Zone sizes in grid fields (3–4.2 m at the surface): 2 = 6–8 m, 4 = 12–17 m, 8 = 24–33 m, 16 = 47–67 m.
         public static readonly RobotSpec Precision = new RobotSpec(RobotClass.Precision,
             new[] { "build.robot", "robot.started", "robot.halted", "precision.finished", "precision.removed", "place.lockedAfter", "place.limit" },
-            2, 16, new[] { 2 }, new[] { 8, 16, 32, RobotSpec.Unlimited }, new ZonePlan(1, 1), PrecisionRate, 48, 7, 2, 4, true, 80, 3, false,
+            2, 16, new[] { 2 }, new[] { 8, 16, 32, RobotSpec.Unlimited }, new ZonePlan(1, 1), PrecisionRate, 48, 7, 2, 4, true, 300, Gate.RobotWorks, false,
             new[] { 1, 3, 5 }, 12, GameModel.DrillRobot, PlaceableKind.DrillRobot, new Vector3(1.9f, 1.9f, 1.6f), 1.6f,
             new Color(.38f, .84f, .68f));
 
         public static readonly RobotSpec Sweeper = new RobotSpec(RobotClass.Sweeper,
             new[] { "sweeper.name", "sweeper.started", "sweeper.halted", "sweeper.finished", "sweeper.removed", "place.lockedAfter", "place.limit" },
-            8, 8, new[] { 4, 8 }, new[] { 4, 8, 16, RobotSpec.Unlimited }, new ZonePlan(2, 1), SweeperRate, 80, 12, 2, 4, false, 600, 5, true,
+            8, 8, new[] { 4, 8 }, new[] { 4, 8, 16, RobotSpec.Unlimited }, new ZonePlan(2, 1), SweeperRate, 80, 12, 2, 4, false, 600, Gate.RobotWorks, true,
             new[] { 0, 2, 4 }, 20, GameModel.AreaSweeper, PlaceableKind.Sweeper, new Vector3(3, 2.6f, 3.6f), 2.4f,
             new Color(.62f, .38f, .95f));
 
         public static readonly RobotSpec Giant = new RobotSpec(RobotClass.Giant,
             new[] { "giant.name", "giant.started", "giant.halted", "giant.finished", "giant.removed", "giant.locked", "giant.fleetFull" },
-            16, 32, new[] { 8, 16 }, new[] { 16, 32, 64, RobotSpec.Unlimited }, new ZonePlan(4, 2), GiantRate, 600, 16, 3, 4, false, 1200, 6,
+            16, 32, new[] { 8, 16 }, new[] { 16, 32, 64, RobotSpec.Unlimited }, new ZonePlan(4, 2), GiantRate, 600, 16, 3, 4, false, 3000, Gate.RobotWorks,
             false, new[] { GiantLimit, GiantLimit, GiantLimit }, 200, GameModel.MiningMech, PlaceableKind.GiantRobot, new Vector3(8, 9, 8), 3,
             new Color(1f, .72f, .2f));
 

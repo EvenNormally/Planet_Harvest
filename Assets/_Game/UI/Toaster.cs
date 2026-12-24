@@ -136,7 +136,7 @@ namespace PlanetHarvest.UI
         {
             "teleport.blocked", "device.tooFar", "link.tooFar", "link.none", "demolish.none", "panel.nothingAimed", "panel.noUpgrade",
             "panel.displayOnly", "unload.nothing", "fire.loading", "fire.arm", "fire.held", "fire.inFlight", "fire.noStage", "stage.nothing", "dynamite.empty", "tool.overheat",
-            "tool.tooHardAll", "tool.notCharged", "heavy.full", "hint.packFull", "capsule.full", "stage.full", "beam.licenseNeeded", "module.limit",
+            "tool.tooHardAll", "tool.notCharged", "heavy.full", "hint.packFull", "capsule.full", "stage.full", "beam.licenseNeeded", "license.needed", "station.deskFar", "vehicle.buyAtWorkshop", "module.limit",
             "msg.dismountFirst"
         };
         private static readonly List<(string head, string tail, bool done)> tones = new List<(string, string, bool)>();

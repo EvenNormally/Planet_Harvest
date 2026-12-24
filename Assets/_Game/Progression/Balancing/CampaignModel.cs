@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using PlanetHarvest.Buildings;
 using PlanetHarvest.Planets;
 
 namespace PlanetHarvest.Progression.Balancing
@@ -27,7 +28,7 @@ namespace PlanetHarvest.Progression.Balancing
     public enum MilestoneKind
     {
         FirstPurchase,
-        FirstLockedLayer,
+        FirstNewTool,
         FirstSuction,
         FirstMachine,
         Uplink,
@@ -43,10 +44,10 @@ namespace PlanetHarvest.Progression.Balancing
     {
         public readonly MilestoneKind Kind;
         public readonly string Name;
-        /// <summary>Completed contracts it needs (0 for the first active minutes).</summary>
+        /// <summary>Completed contracts it needs.</summary>
         public readonly int Contracts;
         public readonly double Price;
-        /// <summary>Wall-clock minutes from the landing (the first two milestones: active minutes, see the model).</summary>
+        /// <summary>Wall-clock minutes from the landing.</summary>
         public readonly double Minutes;
         /// <summary>Credits the contracts pay for sure by then (<see cref="ProgressionBalance.ContractFloor"/>); NaN without program.</summary>
         public readonly double ContractFloor;
@@ -69,15 +70,18 @@ namespace PlanetHarvest.Progression.Balancing
     }
 
     /// <summary>
-    /// Plan of one campaign act for the balancing model (Spieldesign §8). Distances and search times are authored for
-    /// the reference radius and scale with the planet; volumes are contract minimums plus the spoil that has to be dug
-    /// (and shipped) to reach them, plus a share of the whole planet that the act clears.
+    /// Plan of one step of the campaign for the balancing model (Spieldesign §8): one stage of the cannon on the coast world
+    /// (<see cref="Act"/> groups them), one whole act in <see cref="CampaignModel.Default"/>. Distances and search times are
+    /// authored for the reference radius and scale with the planet; volumes are contract minimums plus the spoil that has to
+    /// be dug (and shipped) to reach them, plus a share of the whole planet that the step clears.
     /// </summary>
     public sealed class ActPlan
     {
         public string Name;
+        /// <summary>Act of the step (1–6); 0 = the step is an act of its own.</summary>
+        public int Act;
         public int Contracts;
-        /// <summary>Sum of the minimum deliveries of the act's contracts (m³).</summary>
+        /// <summary>Sum of the minimum deliveries of the act's contracts (m³), without water.</summary>
         public double ContractCubicMetres;
         /// <summary>Spoil per m³ of contract material that is dug out and shipped as well (rock above ores, cave walls).</summary>
         public double Overburden;
@@ -113,9 +117,18 @@ namespace PlanetHarvest.Progression.Balancing
         public double DirectCubicMetresPerMinute;
         /// <summary>Equipment that sets the pace of the act (for the table).</summary>
         public string Equipment = string.Empty;
+        /// <summary>Water the step's contracts ask for (m³). Pumped beside digging and searching, no part of the planet's volume.</summary>
+        public double WaterCubicMetres;
+        /// <summary>Pumps of the step, all together with their hub (m³/min). The crew shares them.</summary>
+        public double PumpCubicMetresPerMinute;
+        /// <summary>
+        /// What the step's contracts pay (volume credits and bonuses); <see cref="CreditsPerCubicMetre"/> then only counts the
+        /// spoil. NaN (default) = every shipped m³ pays <see cref="CreditsPerCubicMetre"/>.
+        /// </summary>
+        public double ContractCredits = double.NaN;
         /// <summary>
         /// Beam tier of the act's chains when <see cref="CampaignModel.MachinesThroughChains"/> is set: -1 (default) takes
-        /// the best licence the contracts completed before the act allow (Mk II from 4, Mk III from 9).
+        /// the best licence the contracts completed before the act allow (<see cref="PlanetHarvest.Logistics.BeamTiers"/>).
         /// </summary>
         public int ChainTier = -1;
 
@@ -141,10 +154,12 @@ namespace PlanetHarvest.Progression.Balancing
         public readonly double ChainCapacity;
         /// <summary>Beam tier the act's chains were computed with (-1 in the old rule).</summary>
         public readonly int ChainTier;
+        /// <summary>Minutes the pumps run for the step's water, and the part of it nothing else fills.</summary>
+        public readonly double WaterMinutes, WaitMinutes;
 
         public ActEstimate(string name, double cubicMetres, double throughput, double haulMinutes, double manualMinutes,
             double otherMinutes, double credits, double playerRate = 0, Bottleneck limit = Bottleneck.Mining,
-            double automated = 0, double chainCapacity = double.NaN, int chainTier = -1)
+            double automated = 0, double chainCapacity = double.NaN, int chainTier = -1, double waterMinutes = 0, double waitMinutes = 0)
         {
             Automated = automated;
             ChainCapacity = chainCapacity;
@@ -155,7 +170,9 @@ namespace PlanetHarvest.Progression.Balancing
             HaulMinutes = haulMinutes;
             ManualMinutes = manualMinutes;
             OtherMinutes = otherMinutes;
-            Minutes = haulMinutes + otherMinutes;
+            WaterMinutes = waterMinutes;
+            WaitMinutes = waitMinutes;
+            Minutes = haulMinutes + otherMinutes + waitMinutes;
             Credits = credits;
             PlayerRate = playerRate;
             Limit = limit;
@@ -171,11 +188,12 @@ namespace PlanetHarvest.Progression.Balancing
         public int Players;
         public readonly List<ActEstimate> Acts = new List<ActEstimate>();
         /// <summary>
-        /// Active minutes until the first purchase (hand drill stage 1, see
-        /// <see cref="ProgressionBalance.FirstPurchase(FreightProgram, long, out double, out long, out bool)"/>) and until the first locked
-        /// layer; NaN without a contract program. Wall-clock minutes until the first larger machine.
+        /// Minutes until the first purchase (hand drill stage 1, on sale once the landing contract has been fired), active
+        /// digging minutes until the first locked layer, minutes until the first larger machine. NaN without a contract program.
         /// </summary>
         public double FirstUpgradeMinutes = double.NaN, FirstLockedLayerMinutes = double.NaN, FirstMachineMinutes;
+        /// <summary>Minutes from the landing until each stage's shot (index = completed stages, 0 = the landing).</summary>
+        public double[] StageMinutes = { 0 };
         public readonly List<Milestone> Milestones = new List<Milestone>();
         public double TotalMinutes
         {
@@ -268,7 +286,7 @@ namespace PlanetHarvest.Progression.Balancing
         /// Mined share of the minable planet that starts the finale (ExpeditionEnding, ENTSCHEIDUNGEN.md #104). The model
         /// assumes everything mined is hauled, so it also stands for the hauled share here.
         /// </summary>
-        public const double FinaleShare = .995;
+        public const double FinaleShare = .99;
         /// <summary>
         /// Unloading a full backpack at the intake: E held 0.35 s plus 1.2 s × fill (DURCHSATZ.md §2). Mining itself is
         /// no longer part of the handling time; it is the fill time capacity / raw rate.
@@ -286,11 +304,11 @@ namespace PlanetHarvest.Progression.Balancing
         /// </summary>
         public double EngineCubicMetresPerMinute = 20000;
         public double OnboardingMinutes = 9;
-        /// <summary>Teleport to the station, buy and return (plan section 4: credits at about 1:00–1:45, purchase at 1:30–2:40).</summary>
+        /// <summary>Teleport to the station, buy and return.</summary>
         public double BankTripMinutes = 1;
         /// <summary>First large machine (drill robot): unlocked after this many contracts, price in credits.</summary>
-        public int MachineUnlockContracts = ProgressionBalance.DrillRobotContracts;
-        public double MachinePrice = ProgressionBalance.DrillRobotPrice;
+        public readonly int MachineUnlockContracts = ProgressionBalance.DrillRobotContracts;
+        public readonly double MachinePrice = ProgressionBalance.DrillRobotPrice;
         /// <summary>
         /// Contract program for the milestones (first purchase, contract floors); null leaves the program-based milestones
         /// out. Tests pass the shipped ElevatorContracts_Akt1 asset.
@@ -388,16 +406,16 @@ namespace PlanetHarvest.Progression.Balancing
         }
 
         /// <summary>
-        /// The three worked examples of plan section 4. The middle and the end use the coast world's acts 3 and 5
-        /// (distances at r 340 m); the early one is the near case of the landing (25 m to the intake).
+        /// Three worked examples. The middle and the end carry the equipment of the coast world's stages 9 and 12 (distances at
+        /// r 340 m); the early one is the near case of the landing (25 m to the intake).
         /// </summary>
         public static ThroughputExample[] PlanExamples() => new[]
         {
-            new ThroughputExample("Früh (Akt 1)", "Handbohrer St. 0, Rucksack 24, zu Fuß 25 m", 24,
+            new ThroughputExample("Früh (Stufe 1)", "Handbohrer St. 0, Rucksack 24, zu Fuß 25 m", 24,
                 ProgressionBalance.HandDrillRate, 25, ProgressionBalance.WalkSpeed, 0),
-            new ThroughputExample("Mittel (Akt 3)", "Saugrüssel St. 3, Rucksack 250, U3, HoverBike 170 m", 250,
-                ProgressionBalance.SuctionTrunkStage3Rate, 60 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 3),
-            new ThroughputExample("Ende (Akt 5)", "Doppelrotor St. 4, Rucksack 1 100, U5, Schaufelradbagger", 1100,
+            new ThroughputExample("Mittel (Stufe 9)", "Doppelrotor St. 1, Rucksack 400, U3, HoverBike 170 m", 400,
+                ProgressionBalance.TwinRotorStage1Rate, 60 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 3),
+            new ThroughputExample("Ende (Stufe 12)", "Doppelrotor St. 4, Rucksack 1 100, U5, Schaufelradbagger", 1100,
                 ProgressionBalance.TwinRotorStage4Rate, 80 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 5,
                 ProgressionBalance.BucketWheelCubicMetresPerMinute)
         };
@@ -437,11 +455,20 @@ namespace PlanetHarvest.Progression.Balancing
                 // Hand carrying moves its share of the volume; that time is what feels like farming.
                 double manualMinutes = handsAndMachines > 0 ? haul * Math.Min(1, manual / handsAndMachines) : 0;
                 double other = (act.ExploreMinutes * scale + act.BuildMinutes) / searchSplit + (i == 0 ? OnboardingMinutes : 0);
-                var result = new ActEstimate(act.Name, cubicMetres, throughput, haul, manualMinutes, other,
-                    cubicMetres * act.CreditsPerCubicMetre, player, limit, automated, chainCapacity, chainTier);
+                // The pumps run while the crew digs and searches; building the water line comes before that.
+                double water = act.WaterCubicMetres > 0
+                    ? act.PumpCubicMetresPerMinute > 0 ? act.WaterCubicMetres / act.PumpCubicMetresPerMinute : double.PositiveInfinity : 0;
+                double wait = Math.Max(0, water - haul - act.ExploreMinutes * scale / searchSplit);
+                double credits = double.IsNaN(act.ContractCredits) ? cubicMetres * act.CreditsPerCubicMetre
+                    : act.ContractCredits + Math.Max(0, cubicMetres - act.ContractCubicMetres) * act.CreditsPerCubicMetre;
+                var result = new ActEstimate(act.Name, cubicMetres, throughput, haul, manualMinutes, other, credits, player, limit,
+                    automated, chainCapacity, chainTier, water, wait);
                 estimate.Acts.Add(result);
                 shipped += cubicMetres;
             }
+            int all = ContractsBefore(Acts.Count);
+            estimate.StageMinutes = new double[all + 1];
+            for (int stage = 1; stage <= all; stage++) estimate.StageMinutes[stage] = ContractCompleted(estimate, stage);
             if (Acts.Count > 0) AddMilestones(estimate, radius, scale);
             return estimate;
         }
@@ -449,31 +476,20 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Milestones of plan section 4 (Spieldesign §8: first upgrade, first larger machine and the rest).</summary>
         private void AddMilestones(CampaignEstimate estimate, double radius, double scale)
         {
-            // The first minutes are one player's own pace in act 1 (every crew member brings the first load alone).
             double solo = PlayerRate(Acts[0], scale, out _);
             if (Program != null && solo > 0)
             {
-                if (ProgressionBalance.FirstPurchase(Program, ProgressionBalance.FirstPurchaseCredits, out double firstVolume,
-                    out long firstCredits, out bool byShot))
-                {
-                    // A sale on the spot pays at once; only the stage's shot has to be loaded, fired and arrive.
-                    double launch = byShot ? EarthFreight.StageLaunchSeconds(Program.Contracts[0].Requirements.Count) / 60.0 : 0;
-                    estimate.FirstUpgradeMinutes = firstVolume / solo + launch + BankTripMinutes;
-                    // A funnel pit with 45° walls down to the first layer bound: there the topsoil ends (plan section 4).
-                    double floor1 = StrataProfile.For((float)radius).Floor1;
-                    double pit = Math.PI / 3 * floor1 * floor1 * floor1;
-                    estimate.FirstLockedLayerMinutes = estimate.FirstUpgradeMinutes + Math.Max(0, pit - firstVolume) / solo;
-                }
-                else
-                {
-                    estimate.FirstUpgradeMinutes = estimate.FirstLockedLayerMinutes = double.PositiveInfinity;
-                    firstCredits = 0;
-                }
-                estimate.Milestones.Add(new Milestone(MilestoneKind.FirstPurchase, "Erster Kauf: Handbohrer Stufe 1", 0,
-                    ProgressionBalance.FirstPurchaseCredits, estimate.FirstUpgradeMinutes, firstCredits, firstCredits));
-                double landing = ProgressionBalance.ContractFloor(Program, 1);
-                estimate.Milestones.Add(new Milestone(MilestoneKind.FirstLockedLayer, "Erste gesperrte Schicht (S2): Laserpickel", 1,
-                    ProgressionBalance.LaserPickPrice, estimate.FirstLockedLayerMinutes, landing, landing));
+                // Surplus of the landing stage already sells on the spot, but the bank opens the first drill stage with the shot.
+                estimate.FirstUpgradeMinutes = ContractCompleted(estimate, ProgressionBalance.FirstPurchaseContracts) + BankTripMinutes;
+                if (ProgressionBalance.ContractFloor(Program, ProgressionBalance.FirstPurchaseContracts) < ProgressionBalance.FirstPurchaseCredits)
+                    estimate.FirstUpgradeMinutes = double.PositiveInfinity;
+                // A funnel pit with 45° walls down to the first layer bound: there the topsoil ends (plan section 4).
+                double floor1 = StrataProfile.For((float)radius).Floor1;
+                estimate.FirstLockedLayerMinutes = Math.PI / 3 * floor1 * floor1 * floor1 / solo;
+                AddContractMilestone(estimate, MilestoneKind.FirstPurchase, "Erster Kauf: Handbohrer Stufe 1",
+                    ProgressionBalance.FirstPurchaseContracts, ProgressionBalance.FirstPurchaseCredits);
+                AddContractMilestone(estimate, MilestoneKind.FirstNewTool, "Erstes neues Werkzeug: Laserpickel",
+                    ProgressionBalance.LaserPickContracts, ProgressionBalance.LaserPickPrice);
             }
             estimate.FirstMachineMinutes = ContractCompleted(estimate, MachineUnlockContracts) + BankTripMinutes;
             if (CreditsUntil(estimate, MachineUnlockContracts) < MachinePrice) estimate.FirstMachineMinutes = double.PositiveInfinity;
@@ -492,7 +508,7 @@ namespace PlanetHarvest.Progression.Balancing
             AddHardnessMilestone(estimate, MilestoneKind.Hardness4, 4, "Härte 4 (Gold, Alien-Legierung)");
             int all = 0;
             foreach (var act in Acts) all += act.Contracts;
-            estimate.Milestones.Add(new Milestone(MilestoneKind.Finale, "Finale (99,5 % entfernt)", all, 0, estimate.TotalMinutes,
+            estimate.Milestones.Add(new Milestone(MilestoneKind.Finale, string.Format(German, "Finale ({0:0.#} % entfernt)", FinaleShare * 100), all, 0, estimate.TotalMinutes,
                 Program != null ? ProgressionBalance.ContractFloor(Program, all) : double.NaN, CreditsUntil(estimate, all)));
         }
 
@@ -563,6 +579,8 @@ namespace PlanetHarvest.Progression.Balancing
             return minutes < 120 ? string.Format(German, "{0:0.0} min", minutes) : string.Format(German, "{0:0.00} h", minutes / 60);
         }
 
+        private static string Water(ActEstimate act) => act.WaterMinutes > 0 ? string.Format(German, "{0:N0}", act.WaterMinutes) : "–";
+
         private static string Credits(double credits) =>
             double.IsNaN(credits) ? "–" : double.IsInfinity(credits) ? "∞" : string.Format(German, "{0:N0}", credits);
 
@@ -575,12 +593,16 @@ namespace PlanetHarvest.Progression.Balancing
                 estimate.Radius, estimate.PlanetCubicMetres, estimate.Players,
                 estimate.Players > 2 ? " (Modellrechnung; das Spiel hat Host + einen Gast)" : string.Empty, estimate.TotalHours));
             text.AppendLine();
-            text.AppendLine("| Akt | Volumen m³ | je Spieler m³/min | Durchsatz m³/min | Engpass | Fördern min | davon von Hand | Suchen/Bauen min | Summe min | Credits |");
-            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            text.AppendLine("| Schritt | Volumen m³ | je Spieler m³/min | Durchsatz m³/min | Engpass | Fördern min | davon von Hand | Suchen/Bauen min | Pumpen min | Summe min | kumuliert | Credits |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            double elapsed = 0;
             foreach (var act in estimate.Acts)
-                text.AppendLine(string.Format(c, "| {0} | {1:N0} | {2:N0} | {3:N0} | {4} | {5:N0} | {6:P0} | {7:N0} | {8:N0} | {9:N0} |",
+            {
+                elapsed += act.Minutes;
+                text.AppendLine(string.Format(c, "| {0} | {1:N0} | {2:N0} | {3:N0} | {4} | {5:N0} | {6:P0} | {7:N0} | {8} | {9:N0} | {10} | {11:N0} |",
                     act.Name, act.CubicMetres, act.PlayerRate, act.Throughput, Label(act.Limit), act.HaulMinutes, act.ManualShare,
-                    act.OtherMinutes, act.Minutes, act.Credits));
+                    act.OtherMinutes, Water(act), act.Minutes, Minutes(elapsed), act.Credits));
+            }
             if (estimate.Milestones.Count > 0)
             {
                 text.AppendLine();
@@ -590,7 +612,7 @@ namespace PlanetHarvest.Progression.Balancing
                     text.AppendLine(string.Format(c, "| {0} | {1} | {2} | {3} | {4} | {5} |", m.Name, m.Contracts, Credits(m.Price),
                         Credits(m.ContractFloor), Credits(m.ModelCredits), Minutes(m.Minutes)));
             }
-            text.AppendLine(string.Format(c, "\nErster Kauf nach {0} aktiv, erste gesperrte Schicht nach {1} aktiv, erste größere Maschine nach {2}.",
+            text.AppendLine(string.Format(c, "\nErster Kauf nach {0}, erste gesperrte Schicht nach {1} aktivem Abbau, erste größere Maschine nach {2}.",
                 Minutes(estimate.FirstUpgradeMinutes), Minutes(estimate.FirstLockedLayerMinutes), Minutes(estimate.FirstMachineMinutes)));
             return text.ToString();
         }
@@ -601,7 +623,7 @@ namespace PlanetHarvest.Progression.Balancing
             var c = German;
             double scale = radius / ReferenceRadius;
             var text = new StringBuilder();
-            text.AppendLine("| Akt | Werkzeug | Rohrate m³/min | Rucksack m³ | Uplink | Bewegung | Weg m | je Spieler m³/min | Engpass Spieler |");
+            text.AppendLine("| Schritt | Werkzeug | Rohrate m³/min | Rucksack m³ | Uplink | Bewegung | Weg m | je Spieler m³/min | Engpass Spieler |");
             text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             foreach (var act in Acts)
             {
@@ -640,50 +662,124 @@ namespace PlanetHarvest.Progression.Balancing
         public const double CoastWorldRadius = 340;
 
         /// <summary>
-        /// The coast world as it is built (ENTSCHEIDUNGEN.md #124): r 340 m, 18 contracts in six acts. Distances and search times
-        /// are authored at the reference radius like Default() and scale with the planet (factor 2.83). Search times are
-        /// shorter than in Default(): the baked world places the act-1 veins round the base and the alien tools (resonance
-        /// fork, grapple) and vehicles reach deposits from afar.
-        /// Equipment per act (tool and raw rate, backpack, uplink, movement) follows plan sections 3.2–3.4 and 4.
-        /// Act 6 is carried by the singularity launcher and the leviathan, which send their mass straight to orbit; with
-        /// <paramref name="measuredLeviathan"/> act 6 uses the pace measured in QA-008 instead of the planned one.
+        /// The coast world as it is built (r 340 m): one step per stage of the cannon (<see cref="StageGate"/>), grouped into
+        /// six acts, then the dismantling of the rest with the Leviathan, which only comes with the last stage. Material and
+        /// credits of a stage come from the shipped program. Distances and search times are authored at the reference radius
+        /// and scale with the planet (factor 2.83).
+        /// Equipment per stage: what is on sale when the stage starts and its shots so far have paid for. In stages 1–5 a beam
+        /// chain shortens the way (the player digs beside its funnel) instead of adding throughput, because nothing else feeds it;
+        /// from the robots on, chains and machines add theirs. The water of the three sea stages runs beside digging and
+        /// searching at the pumps that are allowed then. Stages 11 and 12 clear part of the planet with the singularity
+        /// launcher, the rest falls to the Leviathan; with <paramref name="measuredLeviathan"/> at the pace measured in QA-008.
         /// </summary>
-        public static CampaignModel CoastWorld(FreightProgram program = null, bool measuredLeviathan = false)
+        public static CampaignModel CoastWorld(FreightProgram program, bool measuredLeviathan = false)
         {
-            var model = new CampaignModel { EngineCubicMetresPerMinute = 1.2e6, Program = program };
-            model.Acts.Add(new ActPlan { Name = "1 Landung und Prüfung", Contracts = 4, ContractCubicMetres = 68, Overburden = 2,
-                Equipment = "Handbohrer, Laserpickel", BackpackCubicMetres = 24, TripMetres = 25, MoveSpeed = ProgressionBalance.WalkSpeed,
-                ExploreMinutes = 20, BuildMinutes = 4, CreditsPerCubicMetre = 4 });
-            model.Acts.Add(new ActPlan { Name = "2 Logistik aufbauen", Contracts = 2, ContractCubicMetres = 144, Overburden = 4,
-                ClearanceShare = 5e-5, Equipment = "Saugrüssel, Schwebe-Sammler, Ketten", BackpackCubicMetres = 85,
-                TripMetres = 45, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 1,
-                ExploreMinutes = 25, BuildMinutes = 15, CreditsPerCubicMetre = 1.6 });
-            model.Acts.Add(new ActPlan { Name = "3 Flüssigkeiten erschließen", Contracts = 3, ContractCubicMetres = 70, Overburden = 10,
-                ClearanceShare = 5e-4, Equipment = "Saugrüssel, Phasen-Zerleger, Riesenbohrer, Schaufelradbagger", BackpackCubicMetres = 250,
-                TripMetres = 60, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 3, MachineCubicMetresPerMinute = 600,
-                ExploreMinutes = 40, BuildMinutes = 25, CreditsPerCubicMetre = 2.5 });
-            model.Acts.Add(new ActPlan { Name = "4 Industrielle Expansion", Contracts = 3, ContractCubicMetres = 76, Overburden = 30,
-                ClearanceShare = 2e-3, Equipment = "Doppelrotor, Kristall-Krabbler, Nanit-Schwarm, Großroboter", BackpackCubicMetres = 650,
-                TripMetres = 70, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 5, MachineCubicMetresPerMinute = 2400,
-                ExploreMinutes = 45, BuildMinutes = 40, CreditsPerCubicMetre = 1.2 });
-            model.Acts.Add(new ActPlan { Name = "5 Alien-Technik", Contracts = 3, ContractCubicMetres = 74800, Overburden = 1,
-                ClearanceShare = .03, Equipment = "Singularitäts-Werfer, Krabbler-Stufen, Schaufelradbagger", BackpackCubicMetres = 1100,
-                TripMetres = 80, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 8, MachineCubicMetresPerMinute = 6000,
-                DirectCubicMetresPerMinute = 60000,
-                ExploreMinutes = 35, BuildMinutes = 40, CreditsPerCubicMetre = .3 });
-            model.Acts.Add(new ActPlan { Name = "6 Planetenvernichtung", Contracts = 3, ContractCubicMetres = 557000, Overburden = 0,
-                Equipment = "Leviathan, Singularitäts-Werfer", BackpackCubicMetres = 2000, TripMetres = 80,
-                MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 8, MachineCubicMetresPerMinute = 9000,
-                DirectCubicMetresPerMinute = measuredLeviathan ? MeasuredLeviathanCubicMetresPerMinute : PlannedLeviathanCubicMetresPerMinute,
-                ExploreMinutes = 20, BuildMinutes = 30, CreditsPerCubicMetre = .02 });
-            ApplyHandEquipment(model);
+            if (program == null) throw new ArgumentNullException(nameof(program));
+            if (program.Contracts.Count != StageGate.Count)
+                throw new ArgumentException($"Das Modell kennt {StageGate.Count} Stufen, das Programm {program.Contracts.Count}.", nameof(program));
+            const double walk = ProgressionBalance.WalkSpeed, bike = ProgressionBalance.HoverBikeSpeed;
+            var model = new CampaignModel { EngineCubicMetresPerMinute = 1.2e6, Program = program, OnboardingMinutes = 5 };
+            ActPlan Step(int stage, double overburden, double clearance, double explore, double build, double spoilCredits)
+            {
+                var plan = new ActPlan
+                {
+                    Name = $"{stage} {program.Contracts[stage - 1].Title}", Contracts = 1, Overburden = overburden, ClearanceShare = clearance,
+                    ExploreMinutes = explore, BuildMinutes = build, CreditsPerCubicMetre = spoilCredits,
+                    ContractCredits = ProgressionBalance.StagePay(program, stage)
+                };
+                while (plan.Act < StageGate.ActStarts.Length && StageGate.ActStarts[plan.Act] < stage) plan.Act++;
+                foreach (var need in program.Contracts[stage - 1].Requirements)
+                {
+                    double volume = need.Volume / (double)Mining.HarvestInventory.CubicMetre;
+                    if (need.Material == Mining.MaterialId.Water) plan.WaterCubicMetres += volume;
+                    else plan.ContractCubicMetres += volume;
+                }
+                model.Acts.Add(plan);
+                return plan;
+            }
+            void Hands(ActPlan plan, string tool, double rate, double pack, int uplink, string movement, double speed, double trip)
+            {
+                plan.Tool = tool;
+                plan.MiningCubicMetresPerMinute = rate;
+                plan.BackpackCubicMetres = pack;
+                plan.UplinkLevel = uplink;
+                plan.Movement = movement;
+                plan.MoveSpeed = speed;
+                plan.TripMetres = trip;
+            }
+            void Machines(ActPlan plan, string equipment, int chains, double machines, double direct = 0)
+            {
+                plan.Equipment = equipment;
+                plan.Chains = chains;
+                plan.MachineCubicMetresPerMinute = machines;
+                plan.DirectCubicMetresPerMinute = direct;
+            }
+
+            // Act 1: hand drill on foot. Stage 2 takes the stages the landing contract opened.
+            var step = Step(StageGate.Landing, .1, 0, 0, .5, 1.5);
+            Hands(step, "Handbohrer St. 0", ProgressionBalance.HandDrillRate, 24, 0, "zu Fuß", walk, 25);
+            step = Step(StageGate.ToolForge, 1, 0, 4.5, 5, 1.5);
+            Hands(step, "Handbohrer St. 1", ProgressionBalance.HandDrillStage1Rate, 32, 0, "zu Fuß", walk, 25);
+
+            // Act 2: the first chain stands beside the pit.
+            step = Step(StageGate.Suction, .6, 0, 7, 12, 1.5);
+            Hands(step, "Handbohrer St. 3", ProgressionBalance.HandDrillStage3Rate, 60, 0, "zu Fuß, Kette", walk, 12);
+            step = Step(StageGate.Workshop, 8, 0, 11, 16, 1.5);
+            Hands(step, "Saugrüssel St. 0", ProgressionBalance.SuctionTrunkRate, 120, 0, "zu Fuß, Kette", walk, 12);
+            step = Step(StageGate.FirstEbb, 8, 0, 6, 8, 1.5);
+            Hands(step, "Saugrüssel St. 0", ProgressionBalance.SuctionTrunkRate, 120, 0, "HoverBike, Kette", bike, 30);
+            step.PumpCubicMetresPerMinute = Pumps(StageGate.Workshop, 0, 0, 0, -1);
+
+            // Act 3: robots feed the chains.
+            step = Step(StageGate.RobotWorks, 9, 0, 13, 15, 2);
+            Hands(step, "Saugrüssel St. 3", ProgressionBalance.SuctionTrunkStage3Rate, 170, 0, "HoverBike", bike, 45);
+            step = Step(StageGate.Resonator, 25, 0, 16, 20, 2);
+            Hands(step, "Saugrüssel St. 3", ProgressionBalance.SuctionTrunkStage3Rate, 250, 2, "HoverBike", bike, 60);
+            Machines(step, "Bohrroboter, Sweeper", 1, 400);
+
+            // Act 4: open pit.
+            step = Step(StageGate.OpenPit, 17, 0, 11, 25, 2);
+            Hands(step, "Saugrüssel St. 3", ProgressionBalance.SuctionTrunkStage3Rate, 250, 2, "HoverBike", bike, 60);
+            Machines(step, "Großroboter, Kristall-Krabbler", 2, 900);
+            step = Step(StageGate.GreatEbb, 60, 2e-4, 10, 55, 2);
+            Hands(step, "Doppelrotor St. 1", ProgressionBalance.TwinRotorStage1Rate, 400, 3, "HoverBike", bike, 60);
+            Machines(step, "Riesenbohrer, Schaufelradbagger", 3, 950);
+            step.PumpCubicMetresPerMinute = Pumps(StageGate.OpenPit, 3, 0, 0, 0);
+
+            // Act 5: alien technology; the singularity sends its mass straight to orbit, which pays no volume credits.
+            step = Step(StageGate.AlloySmelter, 100, 2e-3, 18, 40, 2);
+            Hands(step, "Doppelrotor St. 1", ProgressionBalance.TwinRotorStage1Rate, 650, 4, "HoverBike", bike, 70);
+            Machines(step, "Schaufelradbagger, Krabbler-Stufen", 5, 5000);
+            step = Step(StageGate.DrySea, 0, .03, 8, 60, .05);
+            Hands(step, "Doppelrotor St. 4", ProgressionBalance.TwinRotorStage4Rate, 650, 4, "HoverBike", bike, 80);
+            Machines(step, "Singularitäts-Werfer, Saugturm", 8, 3800, 60000);
+            step.PumpCubicMetresPerMinute = Pumps(StageGate.AlloySmelter, 3, 1, 1, 1);
+
+            // Act 6: down to the core, then the rest of the planet.
+            step = Step(StageGate.CoreBore, 0, .025, 14, 40, .05);
+            Hands(step, "Doppelrotor St. 4", ProgressionBalance.TwinRotorStage4Rate, 1100, 5, "HoverBike", bike, 80);
+            Machines(step, "Riesenbohrer St. 4, Singularitäts-Werfer", 8, 9000, 60000);
+            var rest = new ActPlan { Name = "Rückbau bis zum Finale", Act = 6, BuildMinutes = 20, CreditsPerCubicMetre = .02 };
+            Hands(rest, "Doppelrotor St. 4", ProgressionBalance.TwinRotorStage4Rate, 2000, 5, "HoverBike", bike, 80);
+            Machines(rest, "Leviathan, Singularitäts-Werfer", 8, 9000,
+                measuredLeviathan ? MeasuredLeviathanCubicMetresPerMinute : PlannedLeviathanCubicMetresPerMinute);
+            model.Acts.Add(rest);
             return model;
         }
 
         /// <summary>
+        /// Water a crew pumps (m³/min) with every shore pump allowed after <paramref name="completed"/> stages, the given
+        /// floating pumps and suction towers and a pump hub (level -1 = none).
+        /// </summary>
+        private static double Pumps(int completed, int floats, int floatLevel, int towers, int hubLevel) =>
+            PumpRules.ShoreLimit(completed) * PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, hubLevel)
+            + floats * PumpRules.CubicMetresPerMinute(BuildingKind.FloatPump, floatLevel, hubLevel)
+            + towers * PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 0, hubLevel);
+
+        /// <summary>
         /// The campaign plan of the large world (radius 120 m, ENTSCHEIDUNGEN.md #67): six acts with the contract
         /// volumes of ElevatorContracts_Kampagne, tools, vehicles, chains and machines as designed. Kept as the
-        /// comparison model of the radius choice; it uses the same hand equipment per act as the coast world.
+        /// comparison model of the radius choice with its own 24 contracts; its stage numbers are not the game's.
         /// </summary>
         public static CampaignModel Default(FreightProgram program = null)
         {

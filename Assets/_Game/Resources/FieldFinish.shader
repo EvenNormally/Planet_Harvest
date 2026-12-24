@@ -12,6 +12,7 @@ Shader "Planet Harvest/Field Finish"
     // Forward pass in Assets/_Game/Art/Shaders/FieldFinish.hlsl (shared with Field Finish Worn), lighting from
     // Assets/_Game/Art/Shaders/PlanetToon.hlsl.
     // _Glow lifts colours for crystals and status lights (bloom).
+    // Keyword _PH_ROOM: a room with its own lamps (inside the station) instead of the sun, see FieldFinish.hlsl.
     Properties
     {
         _Tint ("Tint", Color) = (1,1,1,1)
@@ -42,6 +43,9 @@ Shader "Planet Harvest/Field Finish"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            // Room light (the station inside, Station/SpaceStationHub): compiled always, because the material that
+            // switches it on is made at run time and a shader_feature would be stripped from the build.
+            #pragma multi_compile_local_fragment _ _PH_ROOM
             #include "Assets/_Game/Art/Shaders/FieldFinish.hlsl"
             ENDHLSL
         }

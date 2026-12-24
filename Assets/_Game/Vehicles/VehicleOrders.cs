@@ -26,7 +26,7 @@ namespace PlanetHarvest.Vehicles
     public enum OrderBlock
     {
         Ok = 0,
-        /// <summary>Not at a workshop or the station bank.</summary>
+        /// <summary>Not at a workshop.</summary>
         NotAtShop = 1,
         /// <summary>One vehicle per type: this one is already owned.</summary>
         Owned = 2,
@@ -112,7 +112,7 @@ namespace PlanetHarvest.Vehicles
         /// <summary>
         /// Orders a vehicle (host decides; also the guest's intent): checks unlock, credits, ownership and that no order
         /// is open, charges the price once and starts the build. <paramref name="duration"/> is the build time
-        /// (<see cref="Duration(VehicleKind)"/> at a workshop, 0 at the station bank), clamped to 0 … <see cref="MaxSeconds"/>.
+        /// (<see cref="Duration(VehicleKind)"/> at a workshop, 0 for a delivery at the base), clamped to 0 … <see cref="MaxSeconds"/>.
         /// <paramref name="atBase"/> marks bank orders, which always deliver at the base parking site.
         /// </summary>
         public static bool TryOrder(VehicleKind kind, VehicleSnapshot state, EarthFreight wallet, bool atShop, float duration, bool atBase)

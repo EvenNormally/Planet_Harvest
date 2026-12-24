@@ -74,17 +74,21 @@ namespace PlanetHarvest.Progression
             // Retired: the backpack is bought on the bank capacity axis only.
             new SkillNode("carry.pack", -1, LegacyPackPrices, null, true),
             // Backpack uplink U1–U5 (PackUplink); was the one-level remote unload.
-            new SkillNode("carry.remote", -1, new[] { 350, 1500, 6000, 30000, 120000 }, new[] { 3, 4, 6, 9, 12 }, false),
+            new SkillNode("carry.remote", -1, new[] { 350, 1500, 6000, 30000, 120000 },
+                new[] { StageGate.RobotWorks, StageGate.RobotWorks, StageGate.OpenPit, StageGate.GreatEbb, StageGate.DrySea }, false),
             // Retired: tool stages are bought per tool.
             new SkillNode("tool.speed", -1, LegacyToolSpeedPrices, null, true),
             new SkillNode("tool.reach", ToolSpeed, LegacyToolReachPrices, null, true),
             new SkillNode("tool.radius", ToolSpeed, LegacyToolRadiusPrices, null, true),
             new SkillNode("tool.sonar", -1, 160),
             new SkillNode("tool.sonarrange", ToolSonar, 120, 260),
-            new SkillNode("move.dash", MoveSpeed, new[] { 100, 900, 2500 }, new[] { 2, 6, 9 }, false),
-            new SkillNode("move.thrust", MoveJump, new[] { 200, 1200, 3500 }, new[] { 3, 6, 10 }, false),
-            new SkillNode("carry.ore", -1, new[] { 150, 1200, 3000 }, new[] { 3, 7, 11 }, false),
-            new SkillNode("sense.bearing", ToolSonar, new[] { 250, 1000 }, new[] { 3, 7 }, false),
+            new SkillNode("move.dash", MoveSpeed, new[] { 100, 900, 2500 },
+                new[] { StageGate.Workshop, StageGate.Resonator, StageGate.GreatEbb }, false),
+            new SkillNode("move.thrust", MoveJump, new[] { 200, 1200, 3500 },
+                new[] { StageGate.Workshop, StageGate.Resonator, StageGate.AlloySmelter }, false),
+            new SkillNode("carry.ore", -1, new[] { 150, 1200, 3000 },
+                new[] { StageGate.RobotWorks, StageGate.OpenPit, StageGate.AlloySmelter }, false),
+            new SkillNode("sense.bearing", ToolSonar, new[] { 250, 1000 }, new[] { StageGate.Workshop, StageGate.OpenPit }, false),
         };
 
         public static int Count => Nodes.Length;

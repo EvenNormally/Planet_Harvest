@@ -55,9 +55,17 @@ namespace PlanetHarvest.Tests
             var tools = miner.Equipment.Tools;
             int price = tools.UpgradePrice(MiningTool.Pick);
             Assert.Greater(price, 0);
-            Assert.GreaterOrEqual(credits, price, "the first surplus pays for the first upgrade");
+            Assert.GreaterOrEqual(credits, price, "the first surplus would pay for the first upgrade");
             int cellsBefore = HandToolCatalog.PatternCells(tools.Current(MiningTool.Pick).Pattern, tools.Current(MiningTool.Pick).Cells);
-            miner.OpenMenu(FieldMenu.Workshop);
+            yield return EarthEquipmentTests.TeleportToBank(miner, Station.StationDesk.ToolStages);
+            miner.OpenDesk(Station.StationDesk.ToolStages);
+            Assert.IsFalse(miner.ChooseToolLevel(MiningTool.Pick), "but it is sold only after the landing contract");
+            Assert.AreEqual(credits, freight.Credits);
+            CannonDriver.CompleteStage(miner);
+            Assert.AreEqual(1, freight.CompletedContracts);
+            Assert.AreEqual(credits + freight.LastArrival.credits, freight.Credits, "the shot pays the stage");
+            credits = freight.Credits;
+            long delivered = freight.TotalDelivered;
             Assert.IsTrue(miner.ChooseToolLevel(MiningTool.Pick));
             Assert.AreEqual(credits - price, freight.Credits, "charged exactly once");
             Assert.AreEqual(1, tools.Level(MiningTool.Pick));
@@ -67,6 +75,8 @@ namespace PlanetHarvest.Tests
             if (left < tools.UpgradePrice(MiningTool.Pick)) Assert.IsFalse(miner.ChooseToolLevel(MiningTool.Pick));
             Assert.AreEqual(left, freight.Credits);
             miner.CloseMenu();
+            miner.ArriveAt(Station.CrewLocation.Planet);
+            yield return null;
 
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
@@ -79,8 +89,9 @@ namespace PlanetHarvest.Tests
                     miner.Crew.Load(path);
                     yield return null;
                     Assert.AreEqual(left, freight.Credits, "reload neither pays nor charges again");
-                    Assert.AreEqual(8 * Unit, freight.TotalDelivered);
-                    Assert.AreEqual(12 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone) - freight.TotalDelivered, "the stage keeps its container");
+                    Assert.AreEqual(delivered, freight.TotalDelivered);
+                    Assert.AreEqual(1, freight.CompletedContracts);
+                    Assert.AreEqual(20 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone), "12 m³ in the shot, 8 sold");
                     Assert.AreEqual(1, miner.Equipment.Tools.Level(MiningTool.Pick));
                     Assert.AreEqual(0, miner.Inventory.Amount);
                 }

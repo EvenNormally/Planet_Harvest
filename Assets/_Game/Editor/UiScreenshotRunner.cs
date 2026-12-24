@@ -56,13 +56,12 @@ namespace PlanetHarvest.Editor
                 {
                     mining.CloseMenu();
                     mining.ArriveAt(Station.CrewLocation.Station);
-                    var desk = mining.Hub.Bank.transform;
-                    mining.Place(Station.CrewLocation.Station, desk.position - desk.forward * 2.8f + desk.up * 1.2f,
-                        Quaternion.LookRotation(desk.forward, desk.up));
+                    var stand = mining.Hub.StandPose(Station.StationDesk.Tools);
+                    mining.Place(Station.CrewLocation.Station, stand.position, stand.rotation);
                 });
-                Add(1.5f, () => { mining.OpenMenu(FieldMenu.Workshop); bank.ShowTab(0); });
+                Add(1.5f, () => { mining.OpenDesk(Station.StationDesk.Tools); });
                 Capture(1.2f, $"upgradebank_werkzeuge_{suffix}");
-                Add(.2f, () => bank.ShowTab(2));
+                Add(.2f, () => bank.ShowDesk(Station.StationDesk.Vehicles));
                 Capture(1f, $"upgradebank_fahrzeuge_{suffix}");
                 Add(.2f, () => { mining.CloseMenu(); mining.ArriveAt(Station.CrewLocation.Planet); });
             }

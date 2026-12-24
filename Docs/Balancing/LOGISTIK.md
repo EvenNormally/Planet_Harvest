@@ -55,14 +55,14 @@ Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II–IV aus den Tabellen
 | Trichter dieser Stufe | 6 m³ | 24 m³ | 96 m³ | 384 m³ | `hopperCubicMetres` / `HopperSizes` [Code] |
 | Preis Mast / Trichter | 40 / 30 Cr | 160 / 120 Cr | 640 / 480 Cr | 2 560 / 1 920 Cr | `mastPrice`, `hopperPrice` / `MastPrices`, `HopperPrices` [Code] |
 | Aufrüsten am Objekt (Differenz) | – | + 120 / + 90 Cr | + 480 / + 360 Cr (von Mk II) | + 1 920 / + 1 440 Cr (von Mk III) | `BeamTiers.UpgradePrice` [Code] |
-| Lizenz (einmalig) | – (Strahl ab Auftrag 1) | 600 Cr, ab Auftrag 4 | 6 000 Cr, ab Auftrag 9 | 40 000 Cr, ab Auftrag 12 | `LicensePrices`, `LicenseContractCounts`, `unlockAfterContracts` [Code] |
+| Lizenz (einmalig) | – (Strahl ab Stufe 1) | 600 Cr, ab Stufe 5 | 6 000 Cr, ab Stufe 9 | 40 000 Cr, ab Stufe 11 | `LicensePrices`, `LicenseContractCounts`, `unlockAfterContracts` [Code] |
 | Schwebt (sinkt nie) | nein | nein | nein | ja, Anker 0–12 m über dem Boden | `BeamTiers.Hovers`, `HoverMaxHeight` [Code] |
 | Masten insgesamt | 1 024 | | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code], #295 |
 
 - **Mk IV, Begründung der Zahlen:** In Akt 5 liefert ein Großroboter rund 6 100 m³/min roh. Eine Mk-III-Kette deckt
   31 % davon, eine Mk-IV-Kette 79 %. 4 800 m³/min liegen unter den Großmaschinen von Akt 5 (6 000 m³/min), mehrere
   Ketten bleiben also sinnvoll. Preise und Trichter folgen dem Muster × 4; die Kosten je m³/min steigen (Senke im
-  Spätspiel: 64 Knoten ≈ 164 000 Cr). Lizenz in der Liga des Rucksacks (25 000) und Uplinks U5 (120 000) ab Auftrag 12.
+  Spätspiel: 64 Knoten ≈ 164 000 Cr). Lizenz in der Liga des Rucksacks (25 000) und Uplinks U5 (120 000), alle ab Stufe 11.
 - Die Lizenz Mk IV ändert die Baustufe für Trichter und Mast nicht über Mk III; Mk IV baut die eigene Karte
   „Schwebeknoten“. Mit **U** wechselt man nur zwischen Mk I–III. [Code `BeamNetwork.TryBuyLicense`, `BuildPlanner.CycleTier`]
 
@@ -102,10 +102,10 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 | Puffer | 48 m³ [Code] | 80 m³ [Code] | 600 m³ [Code] |
 | Weiterarbeiten ab freiem Platz | 12 m³ [Code] | 20 m³ [Code] | 200 m³ [Code] |
 | Entladereichweite (seitlich ab Zonenrand) | 7 m [Code] | 12 m [Code] | 16 m [Code] |
-| Härte ohne / mit Depot St. 2 | H2 / H4 [Code] | H2 / H4 [Code] | H3 / H4; Untergrenzen #143 gelten für alle: H3 ab Auftrag 5, H4 ab 9 [Code] |
+| Härte ohne / mit Depot St. 2 | H2 / H4 [Code] | H2 / H4 [Code] | H3 / H4; Untergrenzen gelten für alle: H3 ab Stufe 7, H4 ab 8 (davor gräbt auch der Großroboter nur H2) [Code] |
 | Materialfilter | ja [Code] | nein [Code] | nein [Code] |
-| Preis | 80 Cr [Code] | 600 Cr [Code] | 1 200 Cr [Code] |
-| Freischaltung | Auftrag 3 [Code] | Auftrag 5, braucht Depot [Code] | Auftrag 6 [Code] |
+| Preis | 300 Cr [Code] | 600 Cr [Code] | 3 000 Cr [Code] |
+| Freischaltung | Stufe 6 [Code] | Stufe 6, braucht Depot [Code] | Stufe 6 [Code] |
 | Limit ohne / Depot St. 1 / St. 2 | 1 / 3 / 5 (erster Präzisionsroboter mitgezählt) [Code] | 0 / 2 / 4 [Code] | 6 / 6 / 6 [Code] |
 
 - Der Puffer steht als Roboterkiste neben der Zone (#237). Er wird nur auf drei Wegen leer: verknüpfte Kette, deren erster Mast
@@ -114,29 +114,29 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 
 ## 5. Gebäudekatalog
 
-`BuildingCatalog.cs`. Rasterzelle 2 m (`SurfaceGrid.CellSize`). Preise und „ab Auftrag“ je Stufe in Klammern
-getrennt durch „/“. Alle Werte [Code].
+`BuildingCatalog.cs`. Rasterzelle 2 m (`SurfaceGrid.CellSize`). Preise und „ab“ (gefeuerte Kanonenstufen, Stand 24.12.2026) je
+Ausbaustufe getrennt durch „/“. Alle Werte [Code]. Ausbaustufen brauchen dazu eine einmalige Lizenz an der Station (4-facher Stufenpreis).
 
-| Gebäude | Zellen (m) | Hang / Fundament / Freiraum | Preis je Stufe | ab Auftrag | Limit | Speicher / Wirkung |
+| Gebäude | Zellen (m) | Hang / Fundament / Freiraum | Preis je Stufe | ab | Limit | Speicher / Wirkung |
 |---|---|---|---|---|---|---|
-| Werkstatt | 4 × 5 (8 × 10) + Ausfahrt 4 × 3 | 15° / 2,5 m / 6 m | 120 | 2 | 2 | Fertigungsaufträge (Abschnitt 6) |
-| Vermessung | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 350 / 2 500 | 3 / 9 | 2 | Suchradius 40 / 64 m (`SurveyFinds`) |
-| Pufferlager | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 250 / 1 500 / 9 000 | 3 / 6 / 10 | 16 (#298) | 400 / 1 600 / 6 400 m³, Annahme 12 m, 1/2/3 Ein- und 1/2/2 Ausgänge |
-| Materialsilo (#298) | 2 × 2 (4 × 4) | 20° / 1,8 m / 10 m | 400 / 2 400 / 14 000 | 4 / 7 / 11 | 12 | 1 600 / 6 400 / 25 600 m³, ein Material, 2 Ein- und 1/2/2 Ausgänge |
-| Industrie-Großlager (#298) | 4 × 4 (8 × 8) | 18° / 2,4 m / 10 m | 60 000 / 250 000 | 12 / 15 | 3 | 40 000 / 160 000 m³, 4 Ein- und 4 Ausgänge |
-| Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
+| Werkstatt | 4 × 5 (8 × 10) + Ausfahrt 4 × 3 | 15° / 2,5 m / 6 m | 120 | 4 | 2 | Fertigungsaufträge (Abschnitt 6) |
+| Vermessung | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 350 / 2 500 | 6 / 9 | 2 | Suchradius 40 / 64 m (`SurveyFinds`) |
+| Pufferlager | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 250 / 1 500 / 9 000 | 6 / 8 / 10 | 16 (#298) | 400 / 1 600 / 6 400 m³, Annahme 12 m, 1/2/3 Ein- und 1/2/2 Ausgänge |
+| Materialsilo (#298) | 2 × 2 (4 × 4) | 20° / 1,8 m / 10 m | 400 / 2 400 / 14 000 | 6 / 9 / 11 | 12 | 1 600 / 6 400 / 25 600 m³, ein Material, 2 Ein- und 1/2/2 Ausgänge |
+| Industrie-Großlager (#298) | 4 × 4 (8 × 8) | 18° / 2,4 m / 10 m | 60 000 / 250 000 | 11 / 12 | 3 | 40 000 / 160 000 m³, 4 Ein- und 4 Ausgänge |
+| Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Stufe 9: 2 | – |
 | Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
-| Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
-| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 8 | ein Eingang, drei Auslässe mit Filter, Anteil, Vorrang, Nach Platz, Überlauf oder Rest (#238, #299), je Auslass eine Höchstmenge; Warteraum 200 m³ je Material |
-| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 3 / 7 | 16 | vier Eingänge, ein Auslass (#238), gleichmäßig, nach Vorrang oder Anteil (#299); 40 / 160 m³ |
-| Kugeltank | 2 × 2 (4 × 4) | 22° / 1,6 m / 6 m | 200 / 1 500 | 2 / 6 | – | nur Wasser, 500 / 2 500 m³ (#239) |
-| Drohnensender | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 500 / 6 000 / 18 000 | 5 / 8 / 11 | 6 | 80 / 240 / 480 m³ (#240) |
-| Drohnenempfänger | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 000 / 4 000 / 12 000 | 5 / 8 / 11 | 6 | 120 / 400 / 800 m³ (#240) |
-| Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 10 / 13 / 15 | 2 | Abschnitt 7 |
+| Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 5 / 9 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
+| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 6 | 8 | ein Eingang, drei Auslässe mit Filter, Anteil, Vorrang, Nach Platz, Überlauf oder Rest (#238, #299), je Auslass eine Höchstmenge; Warteraum 200 m³ je Material |
+| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 6 / 8 | 16 | vier Eingänge, ein Auslass (#238), gleichmäßig, nach Vorrang oder Anteil (#299); 40 / 160 m³ |
+| Kugeltank | 2 × 2 (4 × 4) | 22° / 1,6 m / 6 m | 200 / 1 500 | 3 / 5 | – | nur Wasser, 500 / 2 500 m³ (#239) |
+| Drohnensender | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 500 / 6 000 / 18 000 | 8 / 10 / 11 | 6 | 80 / 240 / 480 m³ (#240) |
+| Drohnenempfänger | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 000 / 4 000 / 12 000 | 8 / 10 / 11 | 6 | 120 / 400 / 800 m³ (#240) |
+| Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 9 / 11 / 12 | 2 | Abschnitt 7 |
 
-Geräte (kein Raster): Trichter 1,8 × 1,8 m (30 / 120 / 480 Cr, ab 1 / 4 / 9), Mast 1 × 1 m (40 / 160 / 640 Cr,
-ab 1 / 4 / 9), Präzisionsroboter 1,4 × 1,6 m (80 Cr, ab 3), Flächenräumer 3 × 3 m (600 Cr, ab 5), Großroboter
-7 × 7 m (1 200 Cr, ab 6), Pumpe 2,2 × 2,2 m (60 Cr, ab 1). [Code]
+Geräte (kein Raster): Trichter 1,8 × 1,8 m (30 / 120 / 480 Cr, ab 1 / 5 / 9), Mast 1 × 1 m (40 / 160 / 640 Cr,
+ab 1 / 5 / 9), Präzisionsroboter 1,4 × 1,6 m (300 Cr, ab 6), Flächenräumer 3 × 3 m (600 Cr, ab 6), Großroboter
+7 × 7 m (3 000 Cr, ab 6), Uferpumpe 2,2 × 2,2 m (60 Cr, ab 3; zweite ab 4, dritte ab 9). [Code]
 
 - Pumptakt-Basis 1,5 s aus `WaterAndPump.asset pumpSeconds`; Pumpwerk-Stufen aus `PumpHubRules.Seconds`. [Code]
 - Höchstens 256 Gebäude im Spielstand (`BuildingLedger.MaxBuildings`). [Code]
@@ -155,11 +155,11 @@ Beispiele [Rechnung]: Schwebe-Bike 150 Cr → 0,79 s · 6 000 Cr → 2,25 s · a
 
 `HangarTiers.cs`, `DroneSettings.cs`.
 
-| Hangarstufe | Drohnen | Suchradius | Flug | Abbau je Drohne | Puffer | Härte | Preis | ab Auftrag |
+| Hangarstufe | Drohnen | Suchradius | Flug | Abbau je Drohne | Puffer | Härte | Preis | ab Stufe |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 2 | 200 m | 14 m/s | 90 m³/min | 30 m³ | H3 | 6 000 Cr | 10 |
-| 2 | 4 | 400 m | 20 m/s | 240 m³/min | 80 m³ | H4 | 40 000 Cr | 13 |
-| 3 | 6 | planetweit | 28 m/s | 600 m³/min | 200 m³ | H5 | 150 000 Cr | 15 |
+| 1 | 2 | 200 m | 14 m/s | 90 m³/min | 30 m³ | H3 | 6 000 Cr | 9 |
+| 2 | 4 | 400 m | 20 m/s | 240 m³/min | 80 m³ | H4 | 40 000 Cr | 11 |
+| 3 | 6 | planetweit | 28 m/s | 600 m³/min | 200 m³ | H5 | 150 000 Cr | 12 |
 
 Alle Werte [Code]. Flottenlimit 2 Hangars (`HangarTiers.MaxHangars`) → höchstens 12 Drohnen, 12 × 600 =
 7 200 m³/min [Rechnung]. Regeln [Code]: Reiseflughöhe 10 m über dem höchsten Gelände der Route, Schwebehöhe 3 m,
@@ -171,7 +171,7 @@ eine Drohne je angefangene 500 m³ eines Ziels, neues Ziel spätestens alle 2 s,
 > **Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.):** Es gibt keine Kabine und keine Durchsatzgrenze der Anlage
 > mehr, und der Logistikfaktor vergrößert keinen Container (#364). Die Tabelle bleibt nur als Vergleich stehen.
 
-Logistikfaktor nach Aufträgen 0 / 4 / 6 / 9 / 12 / 15: 1 / 4 / 10 / 25 / 100 / 250 (`LogisticsTiers.Steps`) [Code].
+Logistikfaktor nach Stufen 0 / 2 / 5 / 7 / 9 / 11 (bis 24.12.2026 nach Aufträgen 0 / 4 / 6 / 9 / 12 / 15): 1 / 4 / 10 / 25 / 100 / 250 (`LogisticsTiers.Steps`) [Code].
 Kabine 10 Fahrten/min (2 × 3 s). Containergrößen aus
 `ScriptableObjects/Materials/*.asset containerCubicMetres` [Code]: Erde 20, Stein 12, Eisen 4, Kupfer 5 m³.
 
@@ -196,7 +196,7 @@ Ohne Paketlaufzeit (Modell), in Klammern mit den 8,5 s Laufzeit des Plans.
 | Präzision ohne Filter, 2 Ketten Mk I | Kette Stein 120 | 160 / 120 = 1,33 min (1,47) | ≈ 3,9 min | **schneller als der Plan:** wie oben, Kabine geteilt [Rechnung] |
 | Dasselbe Akt 3, Filter, Mk II | Roboter 240 | 0,40 min = 24 s (32,5 s) | ≈ 33 s | stimmt [Rechnung] |
 
-Kosten der dritten Zeile [Code]: Roboter 80 Cr, Trichter Mk II 120 Cr, 3 Masten Mk II 480 Cr, Lizenz Mk II 600 Cr.
+Kosten der dritten Zeile [Code, Roboter seit 24.12.2026 300 statt 80 Cr]: Roboter 300 Cr, Trichter Mk II 120 Cr, 3 Masten Mk II 480 Cr, Lizenz Mk II 600 Cr.
 
 ### 9.2 Plan 5.2, Feld B · Abraumfeld 32 × 32 × 2 m = 2 048 m³ Erde (Akt 2)
 
@@ -207,13 +207,12 @@ Kosten der dritten Zeile [Code]: Roboter 80 Cr, Trichter Mk II 120 Cr, 3 Masten 
 | Flächenräumer, Mk I | Kette 120 | **17,07 min** | 17,1 min | stimmt [Rechnung, Test] |
 | Flächenräumer, Mk I + Pufferlager 400 m³ | Kette 120 | geliefert 17,07 min, Roboter frei nach (2 048 − 400 − 80) / 120 = **13,07 min** | 17,1 / 13,1 min | stimmt [Rechnung, Test] |
 | Flächenräumer, Mk II | Kette 480 | **4,27 min** | 4,3 min | stimmt [Rechnung, Test] |
-| Flächenräumer, Mk III (erst ab Auftrag 9) | Roboter 900 | **2,28 min** | 2,3 min | stimmt [Rechnung, Test] |
+| Flächenräumer, Mk III (erst ab Stufe 9) | Roboter 900 | **2,28 min** | 2,3 min | stimmt [Rechnung, Test] |
 
 - **Mk III auf Feld B:** Die frühere Grenze durch die Kabine (Erde 800 m³/min, 2,56 min) ist entfallen. Mk III gibt es erst
-  ab Auftrag 9 (Akt 4); in Akt 2 begrenzt also die beste lizenzierte Kette (Mk II, 480 m³/min, 4,27 min).
+  ab Stufe 9 (Akt 4); in Akt 3 begrenzt also die beste lizenzierte Kette (Mk II, 480 m³/min, 4,27 min).
   [Code `LicenseContractCounts`, Test]
-- Der Flächenräumer braucht ein Depot (ab Auftrag 4) und ist ab Auftrag 5 frei; in Akt 2 (Aufträge 4–5) also
-  frühestens nach dem fünften Auftrag. [Code]
+- Der Flächenräumer braucht ein Depot (ab Stufe 4) und ist ab Stufe 6 frei, also in Akt 3. [Code]
 
 ### 9.3 Plan 6.3 · gemischte Kette Mk III → Mk I → Mk II (Port Stein, Akt 4)
 
@@ -238,6 +237,8 @@ Quelle: Flächenräumer 900 m³/min, Puffer 80 m³.
   + 480 je Mast. [Code `UpgradePrice`]
 
 ## 10. Kampagnenmodell: Roboter über Ketten (Küstenwelt, solo)
+
+> Tabelle nach dem Modell mit sechs Akten (bis 24.12.2026). `CoastWorld` rechnet jetzt je Stufe; Durchsätze in `PROGRESSION.md` §7.
 
 Automatik je Akt in m³/min, Stufe nach Lizenz (Aufträge vor dem Akt: 0 / 4 / 6 / 9 / 12 / 15). Alle Werte [Rechnung]
 aus den Aktdaten von `CampaignModel.CoastWorld` (Ketten, Maschinen) und den Formeln aus Abschnitt 1.
@@ -275,10 +276,10 @@ Werte aus dem Code (`MergerRules`, `SorterRules`, `CourierRules`, `BuildingCatal
 | --- | --- | --- |
 | Kette | bis 8 Quellen, genau 1 Ziel | 8 reicht für einen Robotergürtel mit Lagern; ein Ziel hält Rückstau und Anzeige eindeutig. Vereinen nur per Zusammenführer, Aufteilen nur per Sortierer (Nutzerwunsch). |
 | Roboterkiste | Größe = bisheriger Robotertrichter, Reichweite zur Kette 12 m, höchstens 24 m neben der Zone | Kein neuer Speicher, also keine neue Bilanzzeile; 12 m wie Pufferlager. |
-| Zusammenführer | 2 × 2 Zellen, Lager 40 / 160 m³, 300 / 1 800 Credits, ab Auftrag 3 / 7, Limit 12, bis 4 Eingänge | Kleiner Puffer: er soll vereinen, nicht lagern. 4 Eingänge = eine Seite je Richtung. |
+| Zusammenführer | 2 × 2 Zellen, Lager 40 / 160 m³, 300 / 1 800 Credits, ab Stufe 6 / 8, Limit 12, bis 4 Eingänge | Kleiner Puffer: er soll vereinen, nicht lagern. 4 Eingänge = eine Seite je Richtung. |
 | Sortierer | 1 Eingang, 3 Auslässe A/B/C, Anteile in 2-m³-Schritten, Wartemenge 200 m³ | Drei Auslässe decken „Filter / Rest / Überlauf“ und 50/50-Teilungen ab; ein Auslass, der 1,5 s nicht fragt, zählt nicht mit, damit ein voller Ausgang nicht alles stoppt (Voreinstellung, umstellbar auf „andere warten“, #299). |
-| Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Bei 22 m/s und 2 s Andocken braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
-| Drohnenempfänger | 3 × 3 Zellen, Lager 120 / 400 / 800 m³, 1 000 / 4 000 / 12 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Größer als der Sender, damit Ankünfte bei kurzem Rückstau der abgehenden Kette nicht warten. |
+| Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Stufe 8 / 10 / 11, Limit 6 | Bei 22 m/s und 2 s Andocken braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
+| Drohnenempfänger | 3 × 3 Zellen, Lager 120 / 400 / 800 m³, 1 000 / 4 000 / 12 000 Credits, ab Stufe 8 / 10 / 11, Limit 6 | Größer als der Sender, damit Ankünfte bei kurzem Rückstau der abgehenden Kette nicht warten. |
 | Wasserstrahl | Stufen, Preise und Lizenz der Traktorstrahlen; Pumpe/Tank → Saugmast 12 m, Schwimmpumpe 64 m | Keine zweite Lizenzleiter; 64 m wie die frühere Schwimmpumpen-Übergabe. |
 | Wasseranschluss | 1 je Kanone; Wasser füllt die Kapsel einer Wasserstufe, sonst wird es sofort verkauft (#366, vorher „kein Container“ #239) | Nutzerwunsch („geht sofort weg“) gilt weiter für alles, was die Stufe nicht braucht. |
 
@@ -289,13 +290,13 @@ Nicht gemessen: echter Durchsatz der Kurierdrohnen im Spiel und Bildrate mit vie
 Tabellen als Code in `Progression/Balancing/NetworkBalance`; `NetworkBalanceTests` gleicht sie mit Katalog und Regeln ab.
 Entscheidung `ENTSCHEIDUNGEN.md` #307.
 
-| Gebäude | Volumen je Stufe (m³) | Preis (Credits) | ab Auftrag | Begründung |
+| Gebäude | Volumen je Stufe (m³) | Preis (Credits) | ab Stufe | Begründung |
 | --- | --- | --- | --- | --- |
-| Pufferlager | 400 / 1 600 / 6 400 | 250 / 1 500 / 9 000 | 3 / 6 / 10 | Bestand; Grenze 16 |
-| Silo | 1 600 / 6 400 / 25 600 | 400 / 2 400 / 14 000 | 4 / 7 / 11 | Vierfaches Volumen für den 1,6-fachen Preis: Sortieren lohnt sich |
-| Großlager | 40 000 / 160 000 | 60 000 / 250 000 | 12 / 15 | Nimmt ganze Fahrzeugladungen auf |
-| Frachtdock | 2 000 / 8 000 / 30 000 | 1 200 / 9 000 / 60 000 | 5 / 8 / 11 | Puffer = größte Fahrzeugladung der Zeit |
-| Sammelstation | 240 / 1 000 / 4 000 | 2 000 / 12 000 / 50 000 | 5 / 8 / 11 | Platz für 12 / 20 / 36 Drohnenladungen |
+| Pufferlager | 400 / 1 600 / 6 400 | 250 / 1 500 / 9 000 | 6 / 8 / 10 | Bestand; Grenze 16 |
+| Silo | 1 600 / 6 400 / 25 600 | 400 / 2 400 / 14 000 | 6 / 9 / 11 | Vierfaches Volumen für den 1,6-fachen Preis: Sortieren lohnt sich |
+| Großlager | 40 000 / 160 000 | 60 000 / 250 000 | 11 / 12 | Nimmt ganze Fahrzeugladungen auf |
+| Frachtdock | 2 000 / 8 000 / 30 000 | 1 200 / 9 000 / 60 000 | 8 / 10 / 11 | Puffer = größte Fahrzeugladung der Zeit |
+| Sammelstation | 240 / 1 000 / 4 000 | 2 000 / 12 000 / 50 000 | 8 / 10 / 11 | Platz für 12 / 20 / 36 Drohnenladungen |
 
 **Frachtdock:** Es lädt 40 / 150 / 500 m³/s um. Die größte Fahrzeugladung seiner Zeit (2 000 / 8 000 / 30 000 m³) ist damit in
 50 / 53 / 60 s umgeladen. Der Plan verlangt 40 bis 60 s, damit ein Fahrzeug kurz hält und nicht steht.
@@ -314,7 +315,7 @@ Messung. Damit liefert jede Stufe weniger als die Ketten des Akts, in dem es sie
 Drohnen räumen Kisten, die Ketten tragen die Masse.
 
 **Ketten je Port (E3):** 1 / 1 / 2 / 2 / 3 / 4 nach Logistikstufe (`LogisticsTiers.LinesPerPort`). Die Obergrenze eines Ports
-ist Ketten × Kettenleistung der lizenzierten Stufe: ab Auftrag 12 drei Ketten Mk IV zu je 4 800 m³/min, ab Auftrag 15 vier,
+ist Ketten × Kettenleistung der lizenzierten Stufe: ab Stufe 11 vier Ketten Mk IV zu je 4 800 m³/min,
 zusammen 19 200 m³/min.
 
 **E4 (Mk V):** nicht nötig. Ein einziger Port trägt in jedem Akt die Großmaschinen des Modells: Akt 3 960 zu 600, Akt 4 3 840 zu

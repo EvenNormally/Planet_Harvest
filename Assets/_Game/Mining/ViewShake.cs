@@ -51,6 +51,9 @@ namespace PlanetHarvest.Mining
                 rest + new Vector3(Mathf.PerlinNoise(t, .3f) - .5f, Mathf.PerlinNoise(.7f, t) - .5f, 0) * (2 * strength * fade);
         }
 
+        /// <summary>Local position of a view without the offset of a running shake (for whoever borrows the camera).</summary>
+        public static Vector3 RestOf(Transform target) => view == target && target.localPosition == written ? rest : target.localPosition;
+
         public static void Restore()
         {
             if (view && view.localPosition == written) view.localPosition = rest;

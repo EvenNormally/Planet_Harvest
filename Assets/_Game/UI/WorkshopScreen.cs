@@ -9,9 +9,9 @@ namespace PlanetHarvest.UI
 {
     /// <summary>
     /// Vehicle orders of a workshop (part of the building window): one card per vehicle type with its symbol in a ring (the
-    /// progress of an open order, closed and green once owned), level pips, what it does, what the next stage brings and
-    /// one tile that orders it or buys the next stage. Orders and stages go through <see cref="EarthMining"/> (a guest asks
-    /// the host); the buyer stands at the workshop.
+    /// progress of an open order, closed and green once owned), level pips, what it does and one tile that orders it. Orders
+    /// go through <see cref="EarthMining"/> (a guest asks the host); the buyer stands at the workshop. Stages are sold in the
+    /// upgrade room of the station: an owned vehicle names that place.
     /// </summary>
     public sealed class WorkshopScreen : DevicePart
     {
@@ -53,7 +53,7 @@ namespace PlanetHarvest.UI
             // The baked view of the model; the flat symbol only where none was baked.
             result.Picture = UiKit.Picture(box, "Bild", GameIcons.Vehicle(kind) ?? IconKit.Get(IconOf(kind)), 11, 10, 34, 34);
 
-            // First line: name and level pips; second: what it does; third: the next stage or the open order.
+            // First line: name and level pips; second: what it does; third: where its stages are sold or the open order.
             float action = w - ActionWidth - 8, middle = action - 8 - TextX;
             int levels = VehicleBay.Spec(kind).MaxLevel;
             float pips = levels * PipStep;
@@ -75,15 +75,14 @@ namespace PlanetHarvest.UI
             return result;
         }
 
-        /// <summary>Order a vehicle that is not owned, or buy the next stage of an owned one; a double click acts once.</summary>
+        /// <summary>Orders a vehicle that is not owned yet; a double click acts once.</summary>
         private void Act(Card card)
         {
             if (Time.unscaledTime - card.LastClick < DoubleClickSeconds) return;
             card.LastClick = Time.unscaledTime;
             var bay = mining.Vehicles;
-            if (bay.OrderOpen(card.Kind)) return;
-            if (!bay.Owned(card.Kind)) mining.OrderVehicle(card.Kind);
-            else if (VehicleBay.Spec(card.Kind).Upgradable) mining.UpgradeVehicleAtWorkshop(card.Kind);
+            if (bay.OrderOpen(card.Kind) || bay.Owned(card.Kind)) return;
+            mining.OrderVehicle(card.Kind);
             window.Redraw();
         }
 
@@ -143,8 +142,10 @@ namespace PlanetHarvest.UI
             if (card.Cancel.gameObject.activeSelf != ordered) card.Cancel.gameObject.SetActive(ordered);
             card.CancelLabel.text = Localization.Text("bank.cancelOrder");
 
+            // An owned vehicle with a stage left says where it is sold; one not owned yet shows what its first stage brings.
             bool maxed = owned && level >= max;
-            string stage = ordered || !spec.Upgradable ? string.Empty : StageText(kind, maxed ? level : owned ? level + 1 : 1);
+            string stage = ordered || !spec.Upgradable ? string.Empty
+                : owned && !maxed ? Localization.Text("vehicle.stagesAboard") : StageText(kind, maxed ? level : 1);
             card.Stage.text = stage;
             card.Stage.color = maxed ? UiKit.Muted : UiKit.Paper;
             bool staged = stage.Length > 0;
@@ -158,16 +159,7 @@ namespace PlanetHarvest.UI
             }
             if (owned)
             {
-                if (!spec.Upgradable)
-                {
-                    SetAction(card, Icon.StateTick, Localization.Text("garage.ownedPlain"), false);
-                    return;
-                }
-                var block = bay.UpgradeState(kind, freight, true);
-                if (maxed || block == UpgradeBlock.MaxLevel) SetAction(card, Icon.StateTick, Localization.Text("fleet.maxed"), false);
-                else if (block == UpgradeBlock.Contracts)
-                    SetAction(card, Icon.Lock, Localization.Format("fleet.contract", spec.UpgradeContracts(level)), false);
-                else SetPrice(card, Icon.ActUpgrade, spec.UpgradePrice(level), block == UpgradeBlock.Ok, freight);
+                SetAction(card, Icon.StateTick, Localization.Text(maxed && spec.Upgradable ? "fleet.maxed" : "garage.ownedPlain"), false);
                 return;
             }
             if (unlocked) SetPrice(card, Icon.ActBuild, spec.Price, freight.Credits >= spec.Price, freight);

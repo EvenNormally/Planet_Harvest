@@ -105,7 +105,7 @@ namespace PlanetHarvest.Editor
             });
             Add(.3f, () =>
             {
-                mining.Vehicles.TryBuy(Vehicles.VehicleKind.HoverBike, mining.Elevator.Freight, true);
+                mining.Vehicles.TryOrder(Vehicles.VehicleKind.HoverBike, mining.Elevator.Freight, true, 0, true);
             });
             Shot("fahrzeug_geparkt", () =>
             {

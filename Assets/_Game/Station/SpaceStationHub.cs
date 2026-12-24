@@ -1,6 +1,9 @@
+using System.Text;
 using PlanetHarvest.Art;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
+using PlanetHarvest.UI;
 using PlanetHarvest.Voxel;
 using TMPro;
 using UnityEngine;
@@ -8,43 +11,58 @@ using UnityEngine;
 namespace PlanetHarvest.Station
 {
     /// <summary>
-    /// The orbital hub: a walkable station circling the planet (one orbit in four minutes, 150 m from the centre, so
-    /// the whole 48 m planet fills the panorama). It carries the second teleporter pad, the upgrade bank, a
-    /// hologram of the live planet with a status board, and two crew members who cheer when a contract is done.
-    /// The station's own up axis is the orbit normal; its -Z side always faces the planet.
+    /// The orbital station (ENTSCHEIDUNGEN.md #497): a white station of pressurised rooms on a long truss, circling the
+    /// planet 900 m above the ground in ten minutes. That is far beyond the reach of any tree (<c>FloraRange</c>, at most
+    /// 300 m), so the windows of the cupola show the whole planet and never a single plant. Arrival node with the
+    /// teleporter, tool room (<see cref="ToolRoom"/>), upgrade room (<see cref="UpgradeBay"/>), cupola with the hologram of
+    /// the live planet, quarters with the status wall and the two arcade machines. Every place comes from the model
+    /// (<see cref="StationLayout"/>). The station's own up axis is the orbit normal; its -Z side always faces the planet.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class SpaceStationHub : MonoBehaviour
     {
-        public const float OrbitSeconds = 240, DeckRadius = 7.9f;
-        /// <summary>Orbit height above the mean surface (prototype: 150 m from the centre of the 48-m planet = 102 m).</summary>
-        public const float OrbitAltitude = 150;
-        /// <summary>Orbit radius from the planet centre: planet radius plus <see cref="OrbitAltitude"/> (270 m on the large planet).</summary>
-        /// <remarks>Measured from the landing ground (the coast planet's plateau is 10 m above its radius), so the tether
-        /// on the platform keeps the same clearance to the orbit as before.</remarks>
+        /// <summary>One orbit. Together with <see cref="OrbitAltitude"/> the station moves as fast as the old deck did.</summary>
+        public const float OrbitSeconds = 600;
+        /// <summary>Orbit height above the landing ground.</summary>
+        public const float OrbitAltitude = 900;
+        /// <summary>Far plane of the camera aboard: the far side of the planet lies up to 1.6 km away.</summary>
+        public const float FarClip = 2600;
+        /// <summary>
+        /// Far plane of the camera on the ground: the station on the horizon is about 1.2 km away (√((r + h)² − r²) for the
+        /// coast planet, r = 340 m), plus half its truss.
+        /// </summary>
+        public const float GroundFarClip = 1300;
+        /// <summary>Orbit radius from the planet centre, measured from the landing ground (its plateau lies above the radius).</summary>
         public float OrbitRadius => (planet && planet.Earth != null ? planet.Earth.SurfaceRadius(planet.Earth.SpawnDirection) : 48) + OrbitAltitude;
-        public static readonly Vector3 PadLocal = new Vector3(0, 0, -5), BankLocal = new Vector3(0, 0, 5);
-        /// <summary>The two arcade machines aboard (station-local), each facing the open deck.</summary>
-        public static readonly Vector3 ScrapballLocal = new Vector3(-5.2f, 0, -2.4f), CargoSorterLocal = new Vector3(5.2f, 0, -3.2f);
-        public const float MinigameReach = 2.6f;
+
         private VoxelPlanet planet;
         private EarthFreight freight;
+        private FieldEquipment equipment;
         private Rigidbody body;
         private Vector3 axisA, axisB, normal;
         private Material finish;
-        private Transform ring, harvester, saucerRing;
-        private TextMeshPro board, bankScreen, scrapballSign, sorterSign;
+        private StationLayout layout;
+        private TextMeshPro board;
+        private readonly TextMeshPro[] deskSigns = new TextMeshPro[StationDesks.Count], roomSigns = new TextMeshPro[StationLayout.SignNames.Length];
+        private readonly TextMeshPro[] arcadeSigns = new TextMeshPro[StationLayout.ArcadePlaces];
         private int signLanguage = -1, signKeys = -1;
         private Animator[] crew = new Animator[0];
+        private Characters.CharacterRig[] crewRigs = new Characters.CharacterRig[0];
+        private float cheerUntil;
         private int cheeredContracts = -1;
         private int seenArrivals = -1;
         private string news = string.Empty;
         private float newsUntil, nextBoard;
         private string shownBoard;
+        private readonly StringBuilder text = new StringBuilder(256);
+
         public StationGravity Gravity { get; private set; }
         public TeleportPad Pad { get; private set; }
-        public UpgradeBank Bank { get; private set; }
         public StationHologram Hologram { get; private set; }
+        public ToolRoom Tools { get; private set; }
+        public UpgradeBay Bay { get; private set; }
+        /// <summary>The places of the station; before the model is there (or without one) the stand-in.</summary>
+        public StationLayout Layout => layout ??= StationLayout.Fallback();
         /// <summary>Orbit position 0..1. The host advances it; a guest follows the host's value.</summary>
         public float Phase { get; private set; } = .08f;
         public bool Replica { get; set; }
@@ -56,7 +74,7 @@ namespace PlanetHarvest.Station
             planet = moon;
             freight = wallet;
             finish = FieldProps.Finish();
-            // Orbit plane through the landing base: the station passes 100 m above it once per orbit.
+            // Orbit plane through the landing base: the station passes above it once per orbit.
             axisA = baseUp.normalized;
             normal = Vector3.Cross(axisA, planet.transform.right);
             if (normal.sqrMagnitude < .01f) normal = Vector3.Cross(axisA, planet.transform.forward);
@@ -70,6 +88,13 @@ namespace PlanetHarvest.Station
             Gravity = new StationGravity(transform);
             Gravity.Record(pose.position, pose.rotation, Time.fixedDeltaTime);
             Build(models);
+        }
+
+        /// <summary>The crew member of this machine: the tool wall shows what they own.</summary>
+        public void BindCrew(FieldEquipment own)
+        {
+            equipment = own;
+            nextBoard = 0;
         }
 
         /// <summary>World pose of the station at an orbit phase.</summary>
@@ -110,14 +135,40 @@ namespace PlanetHarvest.Station
         public Quaternion ToWorld(Quaternion local) => transform.rotation * local;
         public Quaternion ToLocal(Quaternion world) => Quaternion.Inverse(transform.rotation) * world;
 
-        /// <summary>True if a station-local position is close enough to buy at the bank (host check for guests).</summary>
-        public static bool NearBank(Vector3 local) => (local - BankLocal - Vector3.up).sqrMagnitude < UpgradeBank.ReachSquared;
+        /// <summary>
+        /// True if a station-local position is close enough to buy at <paramref name="desk"/> (solo, host and the host check
+        /// for guests): the tool wall for <see cref="StationDesk.Tools"/>, else the desk of the upgrade room.
+        /// </summary>
+        public bool NearDesk(StationDesk desk, Vector3 stationLocal) => Layout.NearDesk(desk, stationLocal);
+
+        /// <summary>
+        /// World pose of a crew member who stands in front of <paramref name="desk"/> and looks at it (the tool wall: at the
+        /// mount <paramref name="place"/>). Centre of the body; for tests, screenshots and the developer mode.
+        /// </summary>
+        public Pose StandPose(StationDesk desk, int place = 0)
+        {
+            Vector3 local = Layout.StandAt(desk, place);
+            Vector3 target = desk == StationDesk.Tools ? Layout.Tools[Mathf.Clamp(place, 0, StationLayout.ToolPlaces - 1)].position
+                : Layout.Desks[Mathf.Clamp((int)desk, 1, StationDesks.Count - 1)].position;
+            Vector3 look = target - local;
+            look.y = 0;
+            return new Pose(ToWorld(local), ToWorld(Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look.normalized : Vector3.forward, Vector3.up)));
+        }
 
         /// <summary>True if a station-local position stands on the station's teleporter pad.</summary>
-        public static bool OnPad(Vector3 local)
+        public bool OnPad(Vector3 stationLocal) => Layout.OnPad(stationLocal);
+
+        /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>
+        public int ArcadeAt(Vector3 stationLocal) => Layout.ArcadeAt(stationLocal);
+
+        /// <summary>
+        /// Shows the purchase at <paramref name="desk"/>; <paramref name="level"/> = the stage that was bought (0 = a new
+        /// thing). The upgrade room fits it with its arms; at the tool wall the bar of the mount swings open.
+        /// </summary>
+        public void PlayUpgrade(StationDesk desk, int level)
         {
-            Vector3 d = local - PadLocal;
-            return d.y > -.6f && d.y < 2.6f && new Vector2(d.x, d.z).sqrMagnitude < TeleportPad.Radius * TeleportPad.Radius;
+            if (desk == StationDesk.Tools) RefreshTools();
+            else if (Bay) Bay.Play(desk, level);
         }
 
         private void FixedUpdate()
@@ -131,193 +182,252 @@ namespace PlanetHarvest.Station
 
         private void Build(ModelLibrary models)
         {
-            var model = models ? models.Spawn(GameModel.SpaceStation, transform, finish) : null;
-            if (model) ModelLibrary.ApplyFollows(model, ("TeleporterRing", "Teleporter"), ("Hologramm", "Upgradebank"),
-                ("Statusleuchte", "Upgradebank"));
-            else FieldProps.Part(transform, "Deck", PrimitiveType.Cylinder, Vector3.down * .2f, new Vector3(16, .2f, 16),
-                new Color(.93f, .8f, .62f), finish);
-            ring = ModelLibrary.Find(model, "Ring");
-            Colliders();
+            var model = models ? models.Spawn(GameModel.OrbitalStation, transform, finish, true) : null;
+            layout = StationLayout.Read(model);
+            bool standIn = layout == null;
+            if (!standIn) LightRooms(model);
+            else
+            {
+                // No model, or a file without the places of the contract: the stand-in, on a plain floor.
+                if (model) Destroy(model.gameObject);
+                layout = StationLayout.Fallback();
+                StandIn();
+            }
             var padRoot = new GameObject("Teleporter (Station)").transform;
             padRoot.SetParent(transform, false);
-            padRoot.localPosition = PadLocal;
+            padRoot.SetLocalPositionAndRotation(layout.Pad.position, Quaternion.identity);
             Pad = padRoot.gameObject.AddComponent<TeleportPad>();
-            var builtIn = ModelLibrary.Find(model, "Teleporter");
-            Pad.Assemble(CrewLocation.Station, models, finish, builtIn ? model : null);
-            var bankRoot = new GameObject("Upgrade-Bank").transform;
-            bankRoot.SetParent(transform, false);
-            bankRoot.localPosition = BankLocal;
-            bankRoot.gameObject.AddComponent<BoxCollider>();
-            Bank = bankRoot.gameObject.AddComponent<UpgradeBank>();
-            Bank.Bind(model);
-            if (!model) FieldProps.Part(bankRoot, "Bank", PrimitiveType.Cube, new Vector3(0, .6f, .2f), new Vector3(3.2f, 1.2f, 1),
-                new Color(.13f, .6f, .62f), finish);
+            Pad.Assemble(CrewLocation.Station, models, finish);
+
+            var rooms = new GameObject("Werkzeugraum").transform;
+            rooms.SetParent(transform, false);
+            Tools = rooms.gameObject.AddComponent<ToolRoom>();
+            Tools.Build(transform, layout, models, finish);
+            var bay = new GameObject("Ausbauraum").transform;
+            bay.SetParent(transform, false);
+            Bay = bay.gameObject.AddComponent<UpgradeBay>();
+            Bay.Build(transform, layout, finish);
+            for (int i = 1; i < StationDesks.Count; i++)
+            {
+                var desk = (StationDesk)i;
+                var pose = layout.Desks[i];
+                // Encloses the desk (its solid box ends 16 cm before the anchor) up to the wall behind it: the interaction
+                // ray meets the spot first, whether the look goes over the desk or down on it.
+                StationSpot.Create(transform, "Pult " + desk, desk, -1, pose, new Vector3(0, .1f, -.22f), new Vector3(1.8f, 2.2f, .92f));
+                // On the wall above the desk's own screen, facing the room like the desk.
+                var sign = WorldLabel.CreateFixed(transform, "Pultschild " + desk, pose.position + pose.rotation * new Vector3(0, 1.38f, -.2f), pose.rotation, 1.5f, 1.15f);
+                WorldLabel.Accent(sign, i >= (int)StationDesk.Machines ? UiKit.Orange : UiKit.Mint);
+                deskSigns[i] = sign;
+            }
+
             var globe = new GameObject("Planet-Hologramm").transform;
             globe.SetParent(transform, false);
-            globe.localPosition = new Vector3(0, 2.05f, 0);
+            globe.localPosition = layout.Holo.position + Vector3.up * (StationHologram.GlobeRadius + .2f);
             Hologram = globe.gameObject.AddComponent<StationHologram>();
             Hologram.Initialize(planet.Data);
-            board = Text("Statusanzeige", new Vector3(0, 3.25f, 0), .85f, new Vector2(3.4f, 1.2f));
-            bankScreen = Text("Bankanzeige", new Vector3(0, 2.1f, 5.5f), 1.25f, new Vector2(2.6f, 1.2f));
+            // Screen of the status wall (2.5 × 1.18 m) and the dark plates over the doors (1.7 × .22 m) of the model.
+            board = Wall("Statusanzeige", layout.Status, .8f, new Vector2(2.3f, 1.02f));
+            for (int i = 0; i < roomSigns.Length; i++) roomSigns[i] = Wall("Raumschild " + i, layout.Signs[i], 1.5f, new Vector2(1.58f, .19f));
             SpawnCrew(models);
-            SpawnHarvester(models);
-            scrapballSign = Arcade("Minispiel:Schrottball", ScrapballLocal, new Color(.98f, .6f, .16f));
-            sorterSign = Arcade("Minispiel:Frachtsortierer", CargoSorterLocal, new Color(.38f, .84f, .68f));
+            arcadeSigns[0] = Arcade("Minispiel:Schrottball", layout.Arcades[0], new Color(.98f, .6f, .16f), standIn);
+            arcadeSigns[1] = Arcade("Minispiel:Frachtsortierer", layout.Arcades[1], new Color(.38f, .84f, .68f), standIn);
             RefreshSigns();
+            RefreshTools();
         }
 
-        /// <summary>Signs of the bank and the arcade machines: written again when the language or the key changed.</summary>
-        private void RefreshSigns()
+        /// <summary>
+        /// The rooms have their own lamps: every part of the inside (rooms, arms, mounts; all detail stages) takes the room
+        /// light of the finish instead of the sun, so the white walls stay white on the shadow side of the orbit. The hull
+        /// outside keeps the sun. One more material for the whole station.
+        /// </summary>
+        private void LightRooms(Transform model)
         {
-            if (signLanguage == UI.Localization.Revision && signKeys == UI.InputHints.Revision) return;
-            signLanguage = UI.Localization.Revision;
-            signKeys = UI.InputHints.Revision;
-            string key = UI.InputHints.Key("Player/Interact");
-            if (bankScreen) bankScreen.text = UI.Localization.Format("station.bankSign", key);
-            if (scrapballSign) scrapballSign.text = UI.Localization.Format("station.scrapballSign", key);
-            if (sorterSign) sorterSign.text = UI.Localization.Format("station.sorterSign", key);
+            roomFinish = new Material(finish) { name = finish.name + " (Raumlicht)" };
+            roomFinish.EnableKeyword(RoomKeyword);
+            var slots = new System.Collections.Generic.List<Material>(4);
+            foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!Inside(renderer.transform, model)) continue;
+                renderer.GetSharedMaterials(slots);
+                bool changed = false;
+                for (int i = 0; i < slots.Count; i++)
+                    if (slots[i] == finish) { slots[i] = roomFinish; changed = true; }
+                if (changed) renderer.SetSharedMaterials(slots);
+            }
         }
 
-        /// <summary>A simple cabinet with a sign; its forward points to the deck centre.</summary>
-        private TextMeshPro Arcade(string name, Vector3 local, Color colour)
+        /// <summary>Keyword of <c>Resources/FieldFinish.shader</c> for a room with its own lamps.</summary>
+        public const string RoomKeyword = "_PH_ROOM";
+        private Material roomFinish;
+
+        /// <summary>Inside is every part of the model but the ones the contract names as the outside (hull, truss, wings).</summary>
+        private static bool Inside(Transform part, Transform model)
         {
-            var root = new GameObject(name).transform;
-            root.SetParent(transform, false);
-            root.localPosition = local;
-            root.localRotation = Quaternion.LookRotation(new Vector3(-local.x, 0, -local.z).normalized, Vector3.up);
-            var box = root.gameObject.AddComponent<BoxCollider>();
-            box.center = Vector3.up * .8f;
-            box.size = new Vector3(1.1f, 1.6f, .7f);
-            FieldProps.Part(root, "Gehäuse", PrimitiveType.Cube, Vector3.up * .7f, new Vector3(1, 1.4f, .6f), colour, finish);
-            FieldProps.Part(root, "Bildschirm", PrimitiveType.Cube, new Vector3(0, 1.25f, .31f), new Vector3(.8f, .45f, .04f),
-                new Color(.1f, .14f, .26f), finish);
-            var sign = new GameObject("Schild").AddComponent<TextMeshPro>();
-            sign.transform.SetParent(root, false);
-            sign.transform.localPosition = new Vector3(0, 1.95f, .1f);
-            sign.transform.localRotation = Quaternion.Euler(0, 180, 0);
-            sign.rectTransform.sizeDelta = new Vector2(2.2f, .7f);
-            sign.fontSize = 1.4f;
-            sign.alignment = TextAlignmentOptions.Center;
-            sign.color = new Color(.85f, 1f, .95f);
-            return sign;
+            while (part.parent && part.parent != model) part = part.parent;
+            return !StationLayout.IsOutside(part.name);
         }
 
-        /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>
-        public static int ArcadeAt(Vector3 local)
-        {
-            local.y = 0;
-            if ((local - ScrapballLocal).sqrMagnitude < MinigameReach * MinigameReach) return 1;
-            return (local - CargoSorterLocal).sqrMagnitude < MinigameReach * MinigameReach ? 2 : 0;
-        }
-
-        private TextMeshPro Text(string label, Vector3 local, float size, Vector2 box)
-        {
-            var text = new GameObject(label).AddComponent<TextMeshPro>();
-            text.transform.SetParent(transform, false);
-            text.transform.localPosition = local;
-            text.rectTransform.sizeDelta = box;
-            text.fontSize = size;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = new Color(.85f, 1f, .95f);
-            text.textWrappingMode = TextWrappingModes.Normal;
-            return text;
-        }
-
-        private void Colliders()
+        /// <summary>Floor and deck of the stand-in (no station model): enough to stand, walk and test every rule.</summary>
+        private void StandIn()
         {
             var floor = new GameObject("Deck-Kollision").AddComponent<BoxCollider>();
             floor.transform.SetParent(transform, false);
-            floor.center = new Vector3(0, -.25f, 0);
-            floor.size = new Vector3(DeckRadius * 2 + .6f, .5f, DeckRadius * 2 + .6f);
-            // The parapet is 1 m high; invisible walls up to 3.2 m keep a jumping player aboard.
-            for (int i = 0; i < 24; i++)
-            {
-                var wall = new GameObject("Brüstung").AddComponent<BoxCollider>();
-                wall.transform.SetParent(transform, false);
-                wall.transform.localRotation = Quaternion.Euler(0, i * 15, 0);
-                wall.transform.localPosition = wall.transform.localRotation * new Vector3(0, 1.6f, DeckRadius - .1f);
-                wall.size = new Vector3(2.2f, 3.2f, .4f);
-            }
-            var pedestal = new GameObject("Globussockel").AddComponent<BoxCollider>();
-            pedestal.transform.SetParent(transform, false);
-            pedestal.center = new Vector3(0, .5f, 0);
-            pedestal.size = new Vector3(1.5f, 1f, 1.5f);
-            foreach (int side in new[] { -1, 1 })
-            {
-                var bench = new GameObject("Bank-Sitz").AddComponent<BoxCollider>();
-                bench.transform.SetParent(transform, false);
-                bench.transform.localPosition = new Vector3(side * 5.2f, .27f, 1.5f);
-                bench.transform.localRotation = Quaternion.Euler(0, side * 20, 0);
-                bench.size = new Vector3(.7f, .55f, 2.2f);
-            }
+            floor.center = new Vector3(0, -.25f, 16);
+            floor.size = new Vector3(24, .5f, 64);
+            FieldProps.Part(transform, "Deck", PrimitiveType.Cube, new Vector3(0, -.25f, 16), new Vector3(24, .5f, 64), new Color(.92f, .93f, .95f), finish);
         }
 
+        /// <summary>Signs of the desks, rooms and arcade machines: written again when the language or the key changed.</summary>
+        private void RefreshSigns()
+        {
+            if (signLanguage == Localization.Revision && signKeys == InputHints.Revision) return;
+            signLanguage = Localization.Revision;
+            signKeys = InputHints.Revision;
+            string key = InputHints.Key("Player/Interact");
+            for (int i = 1; i < deskSigns.Length; i++)
+                if (deskSigns[i])
+                    WorldLabel.Write(deskSigns[i], Localization.Format("station.deskSign", Localization.Text(StationDesks.NameKey((StationDesk)i)).ToUpperInvariant(), key));
+            for (int i = 0; i < roomSigns.Length; i++)
+                if (roomSigns[i]) roomSigns[i].text = Localization.Text(StationLayout.SignNames[i].key);
+            if (arcadeSigns[0]) WorldLabel.Write(arcadeSigns[0], Localization.Format("station.scrapballSign", key));
+            if (arcadeSigns[1]) WorldLabel.Write(arcadeSigns[1], Localization.Format("station.sorterSign", key));
+        }
+
+        /// <summary>The tool wall follows what the crew member of this machine owns and what the stages have opened.</summary>
+        private void RefreshTools()
+        {
+            if (Tools) Tools.Refresh(equipment ? equipment.Tools : null, freight);
+        }
+
+        /// <summary>A cabinet with a sign at a place on the floor; its screen looks into the room.</summary>
+        /// <summary>
+        /// The place of a minigame: the cabinet and its collider are part of the model (ST_In_Quarters at ST_Arcade_NN);
+        /// only the <paramref name="standIn"/> without a model gets a plain box.
+        /// </summary>
+        private TextMeshPro Arcade(string name, Pose place, Color colour, bool standIn)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(transform, false);
+            root.SetLocalPositionAndRotation(place.position, place.rotation);
+            if (standIn)
+            {
+                var box = root.gameObject.AddComponent<BoxCollider>();
+                box.center = Vector3.up * .8f;
+                box.size = new Vector3(1.1f, 1.6f, .7f);
+                FieldProps.Part(root, "Gehäuse", PrimitiveType.Cube, Vector3.up * .7f, new Vector3(1, 1.4f, .6f), colour, finish);
+                FieldProps.Part(root, "Bildschirm", PrimitiveType.Cube, new Vector3(0, 1.25f, .31f), new Vector3(.8f, .45f, .04f),
+                    new Color(.1f, .14f, .26f), finish);
+            }
+            // Above the cabinet, flat to the room; narrower than the 1.6 m between the two machines.
+            var sign = WorldLabel.CreateFixed(root, "Schild", new Vector3(0, 2.02f, .1f), Quaternion.identity, 1.15f, .75f);
+            WorldLabel.Accent(sign, colour);
+            return sign;
+        }
+
+        /// <summary>Lettering on a wall: read from the side its place looks to.</summary>
+        private TextMeshPro Wall(string label, Pose place, float size, Vector2 box)
+        {
+            var sign = new GameObject(label).AddComponent<TextMeshPro>();
+            sign.transform.SetParent(transform, false);
+            // A text is read against its own +z: turn it round, a finger's width in front of the wall.
+            sign.transform.SetLocalPositionAndRotation(place.position + place.rotation * Vector3.forward * .02f, place.rotation * Quaternion.Euler(0, 180, 0));
+            sign.rectTransform.sizeDelta = box;
+            sign.font = UiKit.Font;
+            // Never larger than its plate: long names of a room shrink instead of running over the edge.
+            sign.enableAutoSizing = true;
+            sign.fontSizeMax = size;
+            sign.fontSizeMin = size * .4f;
+            sign.alignment = TextAlignmentOptions.Center;
+            // The plates and screens of the station are dark: light type, like every screen of the game.
+            sign.color = UiKit.Paper;
+            sign.textWrappingMode = TextWrappingModes.Normal;
+            return sign;
+        }
+
+        /// <summary>
+        /// Two crew members of the station: people in the suits of the playable characters, standing at their places. Without
+        /// the character kit the old crew figure stands in.
+        /// </summary>
         private void SpawnCrew(ModelLibrary models)
         {
-            var controller = models ? models.CrewController : null;
-            var spots = new[] { new Vector3(-4.4f, 1.1f, 3.2f), new Vector3(4.6f, 1.1f, -1.2f) };
-            var list = new System.Collections.Generic.List<Animator>();
-            for (int i = 0; i < spots.Length; i++)
+            var animators = new System.Collections.Generic.List<Animator>();
+            var rigs = new System.Collections.Generic.List<Characters.CharacterRig>();
+            for (int i = 0; i < StationLayout.CrewPlaces; i++)
             {
-                var alien = models ? models.Spawn(GameModel.AlienCrew, transform, finish) : null;
-                if (!alien) continue;
-                alien.name = "Stationscrew";
-                alien.localPosition = spots[i];
-                alien.localRotation = Quaternion.LookRotation(new Vector3(-spots[i].x, 0, -spots[i].z), Vector3.up);
-                var animator = alien.GetComponent<Animator>();
-                if (!animator) animator = alien.gameObject.AddComponent<Animator>();
-                if (controller) animator.runtimeAnimatorController = controller;
-                list.Add(animator);
+                var place = layout.Crew[i];
+                if (models && models.Characters)
+                {
+                    // Characters 2 and 3: the two the title show does not put in front.
+                    int character = Mathf.Min(2 + i, Characters.CharacterLook.CharacterCount - 1);
+                    var avatar = Characters.CharacterAvatar.Create("Stationscrew", models, Characters.CharacterLook.Default(character), finish, transform, false);
+                    avatar.transform.SetLocalPositionAndRotation(place.position, place.rotation);
+                    if (avatar.Rig && avatar.Rig.Animator)
+                    {
+                        avatar.Rig.Animator.Update(i * .7f);
+                        avatar.Rig.PlantFeet(true, true);
+                        rigs.Add(avatar.Rig);
+                        continue;
+                    }
+                    Destroy(avatar.gameObject);
+                }
+                var figure = models ? models.Spawn(GameModel.AlienCrew, transform, finish) : null;
+                if (!figure) continue;
+                figure.name = "Stationscrew";
+                figure.SetLocalPositionAndRotation(place.position + Vector3.up * Characters.CharacterAvatar.CentreHeight, place.rotation);
+                var animator = figure.GetComponent<Animator>();
+                if (!animator) animator = figure.gameObject.AddComponent<Animator>();
+                if (models.CrewController) animator.runtimeAnimatorController = models.CrewController;
+                animators.Add(animator);
             }
-            crew = list.ToArray();
-        }
-
-        /// <summary>The orbital harvester saucer hovers beside the station as a glimpse of late-game machines.</summary>
-        private void SpawnHarvester(ModelLibrary models)
-        {
-            harvester = models ? models.Spawn(GameModel.OrbitalHarvester, transform, finish) : null;
-            if (!harvester) return;
-            harvester.name = "Orbital-Ernter (Ausblick)";
-            harvester.localPosition = new Vector3(-26, -6, -6);
-            harvester.localScale = Vector3.one * 1.4f;
-            saucerRing = harvester.Find("Ring");
+            crew = animators.ToArray();
+            crewRigs = rigs.ToArray();
         }
 
         private void Update()
         {
-            if (ring) ring.localRotation = Quaternion.Euler(0, Time.time * 1.5f, 0);
-            if (harvester)
-            {
-                harvester.localPosition = new Vector3(-26, -6 + Mathf.Sin(Time.time * .5f) * .8f, -6);
-                if (saucerRing) saucerRing.localRotation = Quaternion.Euler(0, Time.time * 30, 0);
-            }
-            // The hologram samples the whole planet again every few seconds while somebody mines: only where it can be seen.
             bool watched = Watched;
+            // The hologram samples the whole planet again every few seconds while somebody mines: only where it can be seen.
             if (Hologram && Hologram.enabled != watched) Hologram.enabled = watched;
+            if (watched) Idle();
+            if (cheerUntil > 0 && Time.unscaledTime >= cheerUntil)
+            {
+                cheerUntil = 0;
+                foreach (var rig in crewRigs) if (rig) rig.SetCheer(false);
+            }
             if (freight == null) return;
             if (cheeredContracts < 0) cheeredContracts = freight.CompletedContracts;
             if (freight.CompletedContracts > cheeredContracts)
             {
                 cheeredContracts = freight.CompletedContracts;
                 Cheer();
-                Announce("AUFTRAG ERFÜLLT!");
+                Announce(Localization.Text("station.news.stage"));
             }
             // The shot of a stage reached orbit (#362): the crew is told once per arrival.
             if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
             {
-                Announce($"Fracht angekommen: {freight.LastArrival.volume / HarvestInventory.CubicMetre} m³");
+                Announce(Localization.Format("station.news.cargo", freight.LastArrival.volume / HarvestInventory.CubicMetre));
                 CargoArrived?.Invoke(freight.LastArrival.material);
             }
             seenArrivals = freight.Arrivals;
             if (Time.unscaledTime >= nextBoard && watched) RefreshBoard();
         }
 
-        /// <summary>Metres from the camera within which hologram, board and signs are kept up to date.</summary>
-        private const float ReadingDistance = 80;
+        /// <summary>The slow life of the outside: the dish searches, the solar wings follow the light a little.</summary>
+        private void Idle()
+        {
+            float time = Time.time;
+            if (layout.Dish) layout.Dish.localRotation = Quaternion.AngleAxis(Mathf.Sin(time * .11f) * 120, Vector3.up);
+            float tilt = Mathf.Sin(time * .05f) * 25;
+            for (int i = 0; i < layout.Wings.Length; i++)
+                if (layout.Wings[i]) layout.Wings[i].localRotation = Quaternion.AngleAxis(tilt, Vector3.right);
+        }
+
+        /// <summary>Metres from the camera within which hologram, board, signs and the outside are kept alive.</summary>
+        private const float ReadingDistance = 140;
 
         /// <summary>
-        /// The camera is close enough to read the board. The orbit itself never rests: the station is seen from the ground
-        /// and its deck must be there the moment somebody arrives.
+        /// The camera is aboard or close. The orbit itself never rests: the station is seen from the ground and its rooms
+        /// must be there the moment somebody arrives.
         /// </summary>
         private bool Watched
         {
@@ -335,51 +445,47 @@ namespace PlanetHarvest.Station
             nextBoard = 0;
         }
 
-        /// <summary>The station crew throws their arms up (Cheer clip) when a contract is fulfilled.</summary>
+        /// <summary>The station crew throws their arms up when a stage is done (and for the great shots).</summary>
         public void Cheer()
         {
             foreach (var animator in crew)
                 if (animator && animator.runtimeAnimatorController) animator.Play("Cheer", 0, 0);
+            foreach (var rig in crewRigs) if (rig) rig.SetCheer(true);
+            cheerUntil = Time.unscaledTime + 3;
         }
 
         private void RefreshBoard()
         {
             nextBoard = Time.unscaledTime + .5f;
             RefreshSigns();
-            if (!board) return;
+            RefreshTools();
+            if (!board || planet == null) return;
             var progress = PlanetProgress.Measure(planet.Data.InitialCount, freight, 0);
             var contract = freight.Contracts.Current;
-            var text = new System.Text.StringBuilder();
-            text.Append($"<b>PLANET IM ORBIT  {progress.OrbitFraction * 100:F2} %</b>\n");
-            text.Append(contract == null ? "Alle Aufträge erfüllt\n"
-                : $"{contract.Title} · {freight.StageProgressTotal / HarvestInventory.CubicMetre}/{contract.RequiredVolume / HarvestInventory.CubicMetre} m³\n");
-            text.Append($"<color=#FFD23F>{freight.Credits} Credits</color>");
+            const long unit = HarvestInventory.CubicMetre;
+            text.Clear();
+            text.Append("<b>").Append(Localization.Format("station.board.title", (progress.OrbitFraction * 100).ToString("F2"))).Append("</b>\n");
+            if (contract == null) text.Append(Localization.Text("station.board.done")).Append('\n');
+            else text.Append(contract.Title).Append(" · ").Append(freight.StageProgressTotal / unit).Append('/').Append(contract.RequiredVolume / unit).Append(" m³\n");
+            text.Append(Localization.Format("station.board.credits", freight.Credits));
             int shown = 0;
             if (contract != null)
                 foreach (var requirement in contract.Requirements)
                 {
                     if (shown >= 3) break;
-                    text.Append(shown == 0 ? "\n" : "  ·  ").Append(
-                        $"{requirement.Material.Name()} {freight.StageProgress(requirement.Material) / HarvestInventory.CubicMetre}/{requirement.CubicMetres}");
+                    text.Append(shown == 0 ? "\n" : "  ·  ").Append(requirement.Material.Name()).Append(' ')
+                        .Append(freight.StageProgress(requirement.Material) / unit).Append('/').Append(requirement.CubicMetres);
                     shown++;
                 }
-            if (Time.unscaledTime < newsUntil) text.Append($"\n<color=#80E5BE>{news}</color>");
+            if (Time.unscaledTime < newsUntil) text.Append("\n<b>").Append(news).Append("</b>");
             string written = text.ToString();
             if (written != shownBoard) board.text = shownBoard = written;
-            var view = Camera.main;
-            if (view) board.transform.rotation = Quaternion.LookRotation(board.transform.position - view.transform.position, transform.up);
-        }
-
-        private void LateUpdate()
-        {
-            if (!board || !Watched) return;
-            var view = Camera.main;
-            board.transform.rotation = Quaternion.LookRotation(board.transform.position - view.transform.position, transform.up);
         }
 
         private void OnDestroy()
         {
             if (finish) Destroy(finish);
+            if (roomFinish) Destroy(roomFinish);
         }
     }
 }

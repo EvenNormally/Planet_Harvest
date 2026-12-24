@@ -815,6 +815,7 @@ namespace PlanetHarvest.Core
                 beamStamp = beamStamp, beamContent = beamContent,
                 fleet = miner.Fleet.Capture(),
                 waterWorks = miner.Water.Capture(),
+                licenses = miner.Licenses.Capture(),
                 // Version 32: the felled plants whole only in a full state; updates carry the new ones (CrewPacket.felled).
                 flora = full && flora != null ? flora.Capture() : null,
                 plantBiomass = miner.PlantBiomass
@@ -889,7 +890,8 @@ namespace PlanetHarvest.Core
         private void Apply(ExpeditionSnapshot state, bool full, bool guest)
         {
             var program = miner.Elevator.Freight.Program;
-            state.Upgrade(program, miner.Rules.Upgrades, miner.Rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre);
+            state.Upgrade(program, miner.Rules.Upgrades, miner.Rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre,
+                miner.Planet && miner.Planet.Earth != null ? miner.Planet.Earth.SeaIndex : -1);
             // Buildings and modules of an update that leaves the unchanged sites out are checked against the sites this side has.
             if (!full && miner.Sites != null && ((state.buildings != null && state.buildings.nextId > 0) || state.nextModule > 0) &&
                 (state.sites == null || state.sites.Length == 0))
@@ -934,6 +936,7 @@ namespace PlanetHarvest.Core
             miner.Precision.Restore(state.precision);
             miner.Sweepers.Restore(state.sweepers);
             miner.Water.Restore(state.waterWorks);
+            miner.Licenses.Restore(state.licenses);
             miner.Buildings.RefreshWater();
             // A loaded or joined game shows its water lines at once; updates let the surfaces follow smoothly.
             if (full && miner.Landscape) miner.Landscape.SnapWater();
@@ -1402,11 +1405,15 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
-        /// <summary>Guest: next beam licence; contact.x = the licence the guest saw (a repeated click buys nothing).</summary>
-        public void RequestBeamLicense(int seen)
+        /// <summary>
+        /// Guest: licence of a building or beam stage ("license_buy"): text = upgrade line, choice = the stage, contact.x =
+        /// the stage the guest saw as owned (a repeated click buys nothing).
+        /// </summary>
+        public void RequestLicense(string line, int level, int seen)
         {
             if (!link.Joined || !ready) return;
-            var command = Pose("beam_license");
+            var command = Pose("license_buy", level);
+            command.text = line;
             command.contact = new Vector3Int(seen, 0, 0);
             Send(command);
         }
@@ -2009,34 +2016,30 @@ namespace PlanetHarvest.Core
             m.Act = p.act & ActMask & ~ActToolOut | (miner.ToolOut(m.Seat, m.Pack, m.Tools.Active) ? ActToolOut : 0);
             ShowMember(m);
             if (p.kind == "pose") return;
-            bool atBank = m.Location == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
+            bool At(Station.StationDesk desk) => miner.NearDesk(desk, m.Location, p.position);
             if (p.kind == "vehicle_buy")
             {
-                // Buys only; stages come with "vehicle_upgrade".
-                if ((uint)p.choice < Vehicles.VehicleBay.Count &&
-                    miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank))
-                {
-                    miner.Hub.Bank.Celebrate();
-                    var bought = (Vehicles.VehicleKind)p.choice;
-                    Notice(m, miner.Vehicles.Owned(bought) ? "msg.vehicleParked" : "msg.vehicleWaiting", Vehicles.VehicleBay.Spec(bought).Name);
-                }
+                // No vehicle is sold aboard the station any more: the workshop on the planet builds them ("workshop_order").
+                Notice(m, "vehicle.buyAtWorkshop");
                 return;
             }
             if (p.kind == "workshop_order" || p.kind == "workshop_cancel")
             {
                 // choice = vehicle type. Where the guest stands is checked by the same hook as the host's own order
-                // (EarthMining.StandsAtWorkshop: a workshop on the planet, until then the station bank).
+                // (EarthMining.StandsAtWorkshop: a workshop on the planet).
                 if ((uint)p.choice >= Vehicles.VehicleBay.Count) return;
                 var kind = (Vehicles.VehicleKind)p.choice;
                 if (p.kind == "workshop_order") miner.OrderVehicle(kind, m.Location, p.position, m.Seat);
                 else miner.CancelVehicleOrder(kind, m.Location, p.position, m.Seat);
                 return;
             }
-            if (p.kind == "beam_license")
+            if (p.kind == "license_buy" || p.kind == "beam_license")
             {
-                // contact.x = the licence the guest saw: a repeated or stale click buys nothing.
-                if (p.contact.x != miner.Beams.License) return;
-                miner.BuyBeamLicense(m.Seat);
+                // text = line, choice = stage, contact.x = the stage the guest saw: a repeated or stale click buys nothing.
+                // "beam_license" is the older name for the beam line. Place, gate and price are checked in BuyLicense.
+                bool beam = p.kind == "beam_license";
+                miner.BuyLicense(beam ? Progression.UpgradeLicenses.BeamLine : p.text, beam ? p.contact.x + 1 : p.choice, p.contact.x,
+                    m.Location, p.position, m.Seat);
                 return;
             }
             if (p.kind == "vehicle_upgrade")
@@ -2044,16 +2047,14 @@ namespace PlanetHarvest.Core
                 // choice = vehicle type, contact.x = the level the guest saw (a stale or repeated request buys nothing).
                 if ((uint)p.choice >= Vehicles.VehicleBay.Count) return;
                 var kind = (Vehicles.VehicleKind)p.choice;
-                // Stages are sold at the station bank and at a field workshop (same check as the order).
-                bool atShop = atBank || miner.StandsAtWorkshop(m.Location, p.position);
-                if (miner.Vehicles.TryUpgrade(kind, miner.Elevator.Freight, atShop, p.contact.x))
+                if (!At(Station.StationDesk.Vehicles)) { Notice(m, "station.deskFar"); return; }
+                if (miner.Vehicles.TryUpgrade(kind, miner.Elevator.Freight, true, p.contact.x))
                 {
-                    if (atBank) miner.Hub.Bank.Celebrate();
                     int level = miner.Vehicles.Level(kind);
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Vehicles, level);
                     Notice(m, "tool.stageBought", Vehicles.VehicleBay.Spec(kind).Name + "|" + level);
                     return;
                 }
-                if (!atShop) return;
                 int current = miner.Vehicles.Level(kind);
                 var block = miner.Vehicles.UpgradeState(kind, miner.Elevator.Freight, true);
                 if (block == Vehicles.UpgradeBlock.Contracts)
@@ -2110,13 +2111,13 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "teleport")
             {
-                bool onPad = m.Location == Station.CrewLocation.Station ? Station.SpaceStationHub.OnPad(p.position)
+                bool onPad = m.Location == Station.CrewLocation.Station ? miner.Hub.OnPad(p.position)
                     : miner.BasePad.Contains(p.position);
                 if (!onPad || (uint)p.choice > 1 || p.choice == p.location) return;
                 m.Location = (Station.CrewLocation)p.choice;
                 if (m.Location == Station.CrewLocation.Station)
                 {
-                    m.Position = Station.SpaceStationHub.PadLocal + Vector3.up * 1.2f;
+                    m.Position = miner.Hub.Layout.Arrival;
                     m.Rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
                 }
                 else
@@ -2133,7 +2134,10 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "equip")
             {
-                if ((uint)p.choice < MiningTools.Count) m.Tools.Select((MiningTool)p.choice, miner.Elevator.Freight, atBank);
+                if ((uint)p.choice >= MiningTools.Count) return;
+                bool owned = m.Tools.Owns((MiningTool)p.choice);
+                if (m.Tools.Select((MiningTool)p.choice, miner.Elevator.Freight, At(Station.StationDesk.Tools)) && !owned)
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
                 return;
             }
             if (p.kind == "hotbar_pin")
@@ -2168,30 +2172,33 @@ namespace PlanetHarvest.Core
             if (p.kind == "upgrade")
             {
                 if ((uint)p.choice < UpgradeCatalog.AxisCount &&
-                    m.Upgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, atBank, m.Pack)) miner.Hub.Bank.Celebrate();
+                    m.Upgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, At(Station.StationDesk.Pack), m.Pack))
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Pack, m.Upgrades.Level((UpgradeAxis)p.choice));
                 return;
             }
             if (p.kind == "tool_upgrade")
             {
                 // Next stage of one owned tool of the guest: same call as the host's own purchase (contract gate, price).
-                if ((uint)p.choice < MiningTools.Count && m.Tools.Upgrade((MiningTool)p.choice, miner.Elevator.Freight, atBank))
+                if ((uint)p.choice < MiningTools.Count && m.Tools.Upgrade((MiningTool)p.choice, miner.Elevator.Freight, At(Station.StationDesk.ToolStages)))
                 {
-                    miner.Hub.Bank.Celebrate();
+                    miner.Hub.PlayUpgrade(Station.StationDesk.ToolStages, m.Tools.Level((MiningTool)p.choice));
                     Notice(m, "tool.stageBoughtGuest", MiningTools.Spec((MiningTool)p.choice).Name + " " + m.Tools.Level((MiningTool)p.choice));
                 }
                 return;
             }
             if (p.kind == "scanner_upgrade")
             {
-                if (m.Tools.UpgradeScanner(miner.Elevator.Freight, atBank)) miner.Hub.Bank.Celebrate();
+                if (m.Tools.UpgradeScanner(miner.Elevator.Freight, At(Station.StationDesk.Tools)))
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Tools, m.Tools.ScannerLevel);
                 return;
             }
             if (p.kind == "consumable_buy")
             {
                 // choice = ConsumableKind for a bundle, -1 for the next Sprengladung level.
+                bool atBank = At(Station.StationDesk.Tools);
                 bool bought = p.choice < 0 ? m.Consumables.TryBuyBlast(miner.Elevator.Freight, atBank)
                     : (uint)p.choice < Consumables.KindCount && m.Consumables.TryBuy((ConsumableKind)p.choice, miner.Elevator.Freight, atBank);
-                if (bought) miner.Hub.Bank.Celebrate();
+                if (bought) miner.Hub.PlayUpgrade(Station.StationDesk.Tools, p.choice < 0 ? m.Consumables.BlastLevel : 0);
                 return;
             }
             // Everything below acts on the planet surface.

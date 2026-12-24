@@ -281,6 +281,7 @@ namespace PlanetHarvest.UI
             ["testworld.scenario.39.stop"] = ("Beide Stationen ausschalten", "Switch both stations off"),
             ["testworld.scenario.29.unload"] = ("Transporter am Dock entladen", "Unload the hauler at the dock"),
             ["testworld.scenario.29.load"] = ("Transporter am Dock beladen", "Load the hauler at the dock"),
+            ["testworld.scenario.29.ridden"] = ("Heranfahren entlädt, ohne abzusteigen", "Driving up unloads without getting off"),
             ["testworld.scenario.29.away"] = ("Einsteigen beendet das Umladen", "Getting in ends the transfer"),
             ["testworld.scenario.29.full"] = ("Voller Puffer, Rest bleibt im Laderaum", "Full buffer, the rest stays aboard"),
             ["testworld.scenario.26.unload"] = ("Transporter entladen", "Unload the hauler"),

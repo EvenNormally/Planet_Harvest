@@ -48,6 +48,12 @@ namespace PlanetHarvest.Progression
         public float shotProgress;
         /// <summary>Version 31: credits and volume of everything sold on the spot so far.</summary>
         public long soldCredits, soldVolume;
+        /// <summary>
+        /// Version 33: sea water (cm³) an older save drew and sold before the sea was tied to stages (<see cref="SeaPlan"/>).
+        /// It is credited to the sea stages as they begin (an advance, paid once already), so no stage asks for water
+        /// the sea no longer holds.
+        /// </summary>
+        public long seaAdvance;
         /// <summary>Version 31: material of the latest sale on the spot (the stream to the buyer hatch), or None.</summary>
         public MaterialId soldMaterial;
 
@@ -110,22 +116,147 @@ namespace PlanetHarvest.Progression
                     waiting -= stored;
                     if (stored > 0 && stored == need - advanceByMaterial[slot]) ready.Add(slot);
                 }
-                if (waiting <= 0 || !program.Contains(material)) continue;
-                var spec = program.Material(material);
-                long earned = spec.CreditsFor(deliveredByMaterial[slot] + waiting) - spec.CreditsFor(deliveredByMaterial[slot]);
-                deliveredByMaterial[slot] += waiting;
-                credits += earned;
-                soldCredits += earned;
-                soldVolume += waiting;
+                if (waiting > 0 && program.Contains(material)) Sell(program.Material(material), waiting, 0);
             }
+            RestLoader(ready);
+            manualShipping = 0;
+            shot = false;
+            shotProgress = 0;
+        }
+
+        /// <summary>
+        /// Version 32 → 33 (12 instead of 18 stages, ENTSCHEIDUNGEN.md #487): <paramref name="legacy"/> is the frozen list
+        /// the save was written with (<see cref="LegacyProgram.V32"/>), <paramref name="program"/> the running one. A shot
+        /// under way arrives first, by the old list. Then the stage index moves to the new list, and what the old stage
+        /// had loaded (containers, loader arm, barrel) fills the containers of the new running stage as far as it asks for
+        /// it; the rest is sold on the spot. An advance stays one where the new stage asks for the material; it was
+        /// delivered and paid long ago. Unpaid device deliveries never earn volume credits, kept or sold. No credit is paid
+        /// twice, no cm³ is lost. Nothing happens when both programs are the same.
+        /// </summary>
+        public void UpgradeToStageList(FreightProgram legacy, FreightProgram program)
+        {
+            if (legacy == null) throw new ArgumentNullException(nameof(legacy));
+            if (program == null) throw new ArgumentNullException(nameof(program));
+            if (ReferenceEquals(legacy, program)) return;
+            // The conversion must not turn a damaged state into a valid one.
+            string error = EarthFreight.Check(legacy, this);
+            if (error != null) throw new System.IO.InvalidDataException(error);
+            if (shot) LandShot(legacy);
+            stage = LegacyProgram.StageAfterV32(stage);
+            rewardedContracts = LegacyProgram.StageAfterV32(rewardedContracts);
+            var contract = stage < program.Contracts.Count ? program.Contracts[stage] : null;
+            var ready = new List<int>();
+            for (int slot = 0; slot < HarvestInventory.MaterialSlots; slot++)
+            {
+                var material = (MaterialId)slot;
+                long load = loadsByMaterial[slot] + chamberByMaterial[slot] + (flying == material && !returning ? cabinLoad : 0);
+                long need = 0;
+                if (contract != null)
+                    foreach (var requirement in contract.Requirements)
+                        if (requirement.Material == material) need = requirement.Volume;
+                long ahead = Math.Min(need, advanceByMaterial[slot]);
+                long kept = Math.Min(load, need - ahead);
+                // Unpaid volume stays with the stage first, so the volume sold here is paid as far as possible.
+                long unpaid = unpaidByMaterial[slot], keptUnpaid = Math.Min(unpaid, kept);
+                loadsByMaterial[slot] = kept;
+                chamberByMaterial[slot] = 0;
+                advanceByMaterial[slot] = ahead;
+                unpaidByMaterial[slot] = keptUnpaid;
+                if (kept > 0 && kept == need - ahead) ready.Add(slot);
+                if (load > kept) Sell(program.Material(material), load - kept - (unpaid - keptUnpaid), unpaid - keptUnpaid);
+            }
+            RestLoader(ready);
+            var unlocks = new MaterialUnlocks(program);
+            unlocks.Restore(unlocked);
+            unlocks.Refresh(stage);
+            unlocked = unlocks.Mask;
+        }
+
+        /// <summary>
+        /// Migration to version 33 only, after <see cref="UpgradeToStageList"/>: <paramref name="drawnFromSea"/> is what
+        /// the save has drawn from the sea (cm³). What the finished sea stages and the load of the running stage do not
+        /// explain was sold before the sea plan existed: it becomes an advance on the sea stage that runs, the rest waits
+        /// in <see cref="seaAdvance"/> for the next ones. No credits and no volume move.
+        /// </summary>
+        public void CreditSeaWater(FreightProgram program, long drawnFromSea)
+        {
+            if (program == null) throw new ArgumentNullException(nameof(program));
+            if (advanceByMaterial == null || loadsByMaterial == null || chamberByMaterial == null) return;
+            int slot = (int)MaterialId.Water;
+            var contracts = program.Contracts;
+            long finished = 0, ahead = 0;
+            for (int i = 0; i < contracts.Count; i++)
+            {
+                if (!SeaPlan.IsSeaStage(contracts[i])) continue;
+                if (i < stage) finished += SeaPlan.WaterOf(contracts[i]);
+                else if (i > stage) ahead += SeaPlan.WaterOf(contracts[i]);
+            }
+            long held = loadsByMaterial[slot] + chamberByMaterial[slot] + (flying == MaterialId.Water && !returning ? cabinLoad : 0);
+            long credit = drawnFromSea - finished - held;
+            if (credit <= 0) return;
+            var contract = stage < contracts.Count ? contracts[stage] : null;
+            if (SeaPlan.IsSeaStage(contract) && chamberByMaterial[slot] == 0 && !(flying == MaterialId.Water && !returning))
+            {
+                // Only the part the open container does not hold already: its load must still fit what is left of the stage.
+                long room = SeaPlan.WaterOf(contract) - advanceByMaterial[slot] - loadsByMaterial[slot];
+                long now = Math.Max(0, Math.Min(credit, room));
+                advanceByMaterial[slot] += now;
+                credit -= now;
+            }
+            seaAdvance = Math.Min(credit, ahead);
+        }
+
+        /// <summary>Migration only: the flying shot arrives by the rules of the running game (stage, load, bonus, unlocks).</summary>
+        private void LandShot(FreightProgram program)
+        {
+            var freight = new EarthFreight(program);
+            freight.Restore(this);
+            freight.Advance(EarthFreight.ShotSeconds);
+            var landed = freight.Capture();
+            credits = landed.credits;
+            stage = landed.stage;
+            rewardedContracts = landed.rewardedContracts;
+            deliveredByMaterial = landed.deliveredByMaterial;
+            loadsByMaterial = landed.loadsByMaterial;
+            chamberByMaterial = landed.chamberByMaterial;
+            advanceByMaterial = landed.advanceByMaterial;
+            unpaidByMaterial = landed.unpaidByMaterial;
+            arrivals = landed.arrivals;
+            lastMaterial = landed.lastMaterial;
+            lastVolume = landed.lastVolume;
+            lastCredits = landed.lastCredits;
+            unlocked = landed.unlocked;
+            flying = landed.flying;
+            returning = landed.returning;
+            progress = landed.progress;
+            cabinLoad = landed.cabinLoad;
+            shot = landed.shot;
+            shotProgress = landed.shotProgress;
+        }
+
+        /// <summary>
+        /// Migration only: books volume as sold on the spot (as <c>EarthFreight.Sell</c>). <paramref name="unpaid"/> goes up
+        /// without volume credits and does not count as sold, as a device delivery beyond the stage.
+        /// </summary>
+        private void Sell(MaterialSpec spec, long paid, long unpaid)
+        {
+            int slot = (int)spec.Id;
+            long before = deliveredByMaterial[slot];
+            long earned = spec.CreditsFor(before + paid) - spec.CreditsFor(before);
+            deliveredByMaterial[slot] = before + paid + unpaid;
+            credits += earned;
+            soldCredits += earned;
+            soldVolume += paid;
+        }
+
+        /// <summary>Migration only: the loader arm stands empty at rest, the full containers wait for it.</summary>
+        private void RestLoader(List<int> ready)
+        {
             flying = MaterialId.None;
             returning = false;
             progress = 0;
             cabinLoad = 0;
             queue = ready.ToArray();
-            manualShipping = 0;
-            shot = false;
-            shotProgress = 0;
         }
     }
 
@@ -215,6 +346,8 @@ namespace PlanetHarvest.Progression
         /// <summary>By program index: the loader has fetched the container (it takes nothing more).</summary>
         private readonly bool[] taken;
         private readonly long[] chamber = new long[Slots], advance = new long[Slots], unpaid = new long[Slots];
+        /// <summary>Sea water of an older save that still waits to be credited to a sea stage (<see cref="FreightSnapshot.seaAdvance"/>).</summary>
+        public long SeaAdvance { get; private set; }
         /// <summary>Sold material passes through here on its way out of a backpack.</summary>
         private readonly HarvestInventory sink = new HarvestInventory(long.MaxValue / 4096);
         private readonly List<MaterialId> queue = new List<MaterialId>();
@@ -411,7 +544,7 @@ namespace PlanetHarvest.Progression
                 lastVolume = LastArrival.volume, lastCredits = LastArrival.credits,
                 chamberByMaterial = (long[])chamber.Clone(), advanceByMaterial = (long[])advance.Clone(),
                 unpaidByMaterial = (long[])unpaid.Clone(), shot = ShotFlying, shotProgress = ShotProgress,
-                soldCredits = SoldCredits, soldVolume = SoldVolume, soldMaterial = LastSale
+                soldCredits = SoldCredits, soldVolume = SoldVolume, soldMaterial = LastSale, seaAdvance = SeaAdvance
             };
             for (int i = 0; i < queue.Count; i++) state.queue[i] = (int)queue[i];
             for (int i = 0; i < bins.Length; i++)
@@ -433,7 +566,7 @@ namespace PlanetHarvest.Progression
                 return "Ungültiger Frachtzustand.";
             if (state.stage < 0 || state.stage > program.Contracts.Count || state.rewardedContracts < 0 || state.rewardedContracts > state.stage)
                 return "Ungültiger Auftragsstand.";
-            if (state.credits < 0 || state.soldCredits < 0 || state.soldVolume < 0 || state.cabinLoad < 0 ||
+            if (state.credits < 0 || state.soldCredits < 0 || state.soldVolume < 0 || state.cabinLoad < 0 || state.seaAdvance < 0 ||
                 !(state.progress >= 0 && state.progress <= 1) || !(state.shotProgress >= 0 && state.shotProgress <= 1))
                 return "Ungültiger Frachtzustand.";
             var contract = state.stage < program.Contracts.Count ? program.Contracts[state.stage] : null;
@@ -511,6 +644,7 @@ namespace PlanetHarvest.Progression
             LastArrival = (state.lastMaterial, state.lastVolume, state.lastCredits);
             SoldCredits = state.soldCredits;
             SoldVolume = state.soldVolume;
+            SeaAdvance = state.seaAdvance;
             LastSale = Program.Contains(state.soldMaterial) ? state.soldMaterial : MaterialId.None;
             Unlocks.Restore(state.unlocked);
             Unlocks.Refresh(Contracts.Completed);
@@ -808,6 +942,13 @@ namespace PlanetHarvest.Progression
             Array.Clear(chamber, 0, Slots);
             Array.Clear(advance, 0, Slots);
             Array.Clear(unpaid, 0, Slots);
+            // A sea stage begins: sea water an older save sold already counts for it (SeaPlan, version 33).
+            if (SeaAdvance > 0 && SeaPlan.IsSeaStage(Contracts.Current))
+            {
+                long credited = Math.Min(SeaAdvance, SeaPlan.WaterOf(Contracts.Current));
+                advance[(int)MaterialId.Water] = credited;
+                SeaAdvance -= credited;
+            }
             ShotFlying = false;
             ShotProgress = 0;
             queue.Clear();

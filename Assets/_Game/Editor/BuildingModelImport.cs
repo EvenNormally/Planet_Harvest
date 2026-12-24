@@ -26,7 +26,9 @@ namespace PlanetHarvest.Editor
             if (string.IsNullOrEmpty(path) || !path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)) return false;
             path = path.Replace('\\', '/');
             return path.StartsWith(BuildingFolder + "/", System.StringComparison.Ordinal) ||
-                path.StartsWith(KitFolder + "/", System.StringComparison.Ordinal);
+                path.StartsWith(KitFolder + "/", System.StringComparison.Ordinal) ||
+                // The orbital station brings collider proxies of the same kind (walls, floors, desks).
+                path == StationModelImport.ModelPath;
         }
 
         private void OnPreprocessModel()

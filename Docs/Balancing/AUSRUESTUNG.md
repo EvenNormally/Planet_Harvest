@@ -5,15 +5,46 @@ ScriptableObjects. Rohraten der Handwerkzeuge stammen aus `DURCHSATZ.md` (Zellen
 Status: **spielbar** = kaufbar und im Spiel nutzbar, **nur Modell** = FBX/Prefab vorhanden, aber kein Spielcode,
 **geplant** = Konzept dieses Auftrags (noch nicht gebaut).
 
+> **Aktueller Stand 24.12.2026 (12 Kanonenstufen).** Preise, Schwellen und Stufen aller Geräte stehen in `PROGRESSION.md` (§2.2 was jede
+> Stufe freischaltet, §4 Stufentabellen) und für Gebäude in `LOGISTIK.md` §5. Kurzfassung in Abschnitt 0; ab Abschnitt 1 folgt der
+> Bestand vom 02.12.2026 zum Vergleich, „ab Auftrag“ zählt dort die alte Liste mit 18 Aufträgen.
+>
 > **Stand vor der Umstellung (Progression, 03.12.2026).** Die Tabellen unten beschreiben den Code vom 02.12.2026.
 > Mit der Umstellung gelten Einzelstufen je Werkzeug und je Fahrzeug, Härteklassen, ein Rucksack bis 2 000 m³ und der
 > Rucksack-Uplink. Alle neuen Stufentabellen mit Preis und Auftragsschwelle stehen in `PROGRESSION.md` (Abschnitt 4),
 > Schichten und Härte in `GEOLOGIE.md`; sie werden hier nicht doppelt geführt. Korrekturen zu einzelnen Aussagen sind
 > unten als „Korrektur“ markiert.
 
-Freischaltung heißt überall „nach N erfüllten Elevator-Aufträgen“ (`EarthFreight.CompletedContracts`). Es gibt
-**18 Aufträge in sechs Akten** (`ScriptableObjects/ElevatorContracts_Akt1.asset` [Code]; die frühere Angabe „12 Aufträge
-in den Akten 1–4“ war veraltet).
+Freischaltung heißt überall „nach N gefeuerten Stufen“ (`EarthFreight.CompletedContracts`). Es gibt **12 Stufen in sechs Akten**
+(`ScriptableObjects/ElevatorContracts_Akt1.asset`, Namen in `Progression/StageGate.cs` [Code]); bis 24.12.2026 waren es 18 Aufträge.
+
+## 0. Preise und Schwellen heute [Code]
+
+| Gerät | ab Stufe | Preis Cr | vorher |
+|---|---|---|---|
+| Handbohrer St. 1 / 2 / 3 / 4 | 1 / 1 / 1 / 2 | 15 / 40 / 200 / 280 | St. 3 90, St. 4 160 |
+| Laserpickel | 2 | 180 | 25, ab 0 |
+| Bohrhandschuh | 2 | 240 | 45, ab 1 |
+| Saugrüssel | 3 | 450 | 90, ab 2 |
+| Resonanzgabel | 7 | 900 | 140, ab 3 |
+| Plasmabohrer | 7 | 1 100 | 220, ab 5 |
+| Plasma-Peitsche | 7 | 1 300 | 260, ab 4 |
+| Gravitationsgreifer | 7 | 1 900 | 380, ab 6 |
+| Doppelrotor | 8 | 3 000 | 520, ab 7 |
+| Phasen-Zerleger | 10 | 4 500 | 900, ab 8 |
+| Nanit-Schwarm | 10 | 9 000 | 1 800, ab 11 |
+| Singularität (+ 500 m³ Alien-Legierung) | 10 | 12 000 | ab 14 |
+| Restscanner | 10 | frei | ab 12 |
+| Dynamit | 4 | 12 je Stange | ab 3 |
+| Schwebe-Bike / Schwebe-Sammler | 4 | 150 / 350 | ab 2 / 4 |
+| Kristall-Krabbler (+ 200 m³ Kristall) | 7 | 2 400 | ab 10 |
+| Riesenbohrer / Schaufelradbagger | 8 | 900 / 6 000 | ab 5 / 8 |
+| Transporter | 9 | 420 | ab 10 |
+| Leviathan (+ 200 m³ Kernmaterial) | 12 | 60 000 | ab 16 |
+| Bohrroboter / Flächenräumer / Großroboter | 6 | 300 / 600 / 3 000 | 80 ab 3 / 600 ab 5 / 1 200 ab 6 |
+| Wasser (Verkauf) | – | 0,25 je m³ | 1 |
+
+Der Großroboter gräbt Härte 3 erst ab Stufe 7, vorher Härte 2.
 
 ## 1. Handwerkzeuge (`Player/MiningTools.cs`, Enum `MiningTool`)
 

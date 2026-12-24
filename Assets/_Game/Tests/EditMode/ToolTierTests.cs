@@ -29,11 +29,15 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(rate, lastRate, $"{tool} cuts more per second than the tier before");
                 lastRate = rate;
             }
-            Assert.AreEqual(0, MiningTools.Spec(MiningTool.ProspectingPick).RequiredContracts);
+            Assert.AreEqual(PlanetHarvest.Progression.StageGate.ToolForge, MiningTools.Spec(MiningTool.ProspectingPick).RequiredContracts,
+                "the first new tool has to be worked for");
             Assert.Greater(MiningTools.Spec(MiningTool.TwinRotorDrill).RequiredContracts, MiningTools.Spec(MiningTool.SuctionTrunk).RequiredContracts);
             var freight = new PlanetHarvest.Progression.EarthFreight(TestFreight.Act1());
             Assert.IsFalse(MiningTools.Unlocked(MiningTool.SuctionTrunk, freight));
+            Assert.IsFalse(MiningTools.Unlocked(MiningTool.ProspectingPick, freight));
+            TestFreight.Complete(freight, PlanetHarvest.Progression.StageGate.ToolForge);
             Assert.IsTrue(MiningTools.Unlocked(MiningTool.ProspectingPick, freight));
+            Assert.IsFalse(MiningTools.Unlocked(MiningTool.SuctionTrunk, freight));
         }
 
         [Test]
@@ -68,7 +72,7 @@ namespace PlanetHarvest.Tests
                 Assert.IsNotEmpty(entry.Value.de, entry.Key);
                 Assert.IsNotEmpty(entry.Value.en, entry.Key);
             }
-            StringAssert.Contains("Upgrade", Localization.Text("bank.title"));
+            Assert.AreNotEqual(Localization.Text("bank.toolRoom"), Localization.Text("bank.upgradeRoom"));
         }
     }
 }

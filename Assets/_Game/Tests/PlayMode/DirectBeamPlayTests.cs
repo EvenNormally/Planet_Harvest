@@ -42,10 +42,10 @@ namespace PlanetHarvest.Tests
             typeof(EarthFreight).GetMethod("Refund", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .Invoke(freight, new object[] { credits });
 
-        /// <summary>Three real contracts (stores are sold from the third on) and credits for the buildings.</summary>
+        /// <summary>Real contracts up to the robot works (stores are sold from there on) and credits for the buildings.</summary>
         private static IEnumerator Prepare(GameDriver game)
         {
-            DrillRobotPlayTests.FulfilContracts(game.Miner, 3);
+            DrillRobotPlayTests.FulfilContracts(game.Miner, Progression.StageGate.RobotWorks);
             Pay(game.Miner.Elevator.Freight, 6000);
             yield return null;
         }
@@ -344,6 +344,10 @@ namespace PlanetHarvest.Tests
                 var state = ExpeditionSnapshot.Read(path);
                 Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
                 state.version = 29;
+                // Version 29 kept one entry per harvested plant (1 m³ each); the robot works stage of the preparation took
+                // biomass, and without these entries the step to version 32 would book none and the balance would not hold.
+                state.plants = Enumerable.Range(0, (int)(state.plantBiomass / ExpeditionSnapshot.LegacyPlantVolume))
+                    .Select(i => new Vector3Int(i, 0, 0)).ToArray();
                 var saved = state.logistics.lines.Single(l => l.id == id);
                 Assert.IsFalse(saved.mastStart, "a funnel chain");
                 saved.linked = true;

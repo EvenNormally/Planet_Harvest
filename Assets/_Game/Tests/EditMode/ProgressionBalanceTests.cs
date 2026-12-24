@@ -17,7 +17,7 @@ namespace PlanetHarvest.Tests
     /// Economy checks of the progression overhaul (plan "Gameplay, Abbau und Progression", sections 3, 4 and 6): no dead
     /// end before a hardness gate, the first purchase, backpack and uplink tiers, the worked throughput examples and the
     /// campaign corridor of the coast world. Reads the shipped contract asset, ToolUpgrades.asset, PackUplink, the skill
-    /// catalog and the shipped field; values of catalogs still in progress come from ProgressionBalance (mirrors the plan).
+    /// catalog and the shipped field; hardness paths and prices come through ProgressionBalance from the catalogs.
     /// </summary>
     public class ProgressionBalanceTests
     {
@@ -98,19 +98,20 @@ namespace PlanetHarvest.Tests
             foreach (var path in ProgressionBalance.HardnessPaths)
                 Assert.GreaterOrEqual(path.Contracts, ProgressionBalance.MinimumContracts(path.Most), path.ToString());
 
-            Assert.IsFalse(ProgressionBalance.CheapestPath(3, false, 4, out _), "H3 not before contract 5 (plan decision 5)");
-            Assert.IsTrue(ProgressionBalance.CheapestPath(3, false, 5, out var h3));
-            Assert.AreEqual("Plasmabohrer", h3.Name);
-            Assert.AreEqual(220, h3.CumulativePrice);
-            Assert.IsFalse(ProgressionBalance.CheapestPath(4, false, 8, out _), "H4 not before contract 9");
-            Assert.IsTrue(ProgressionBalance.CheapestPath(4, true, 9, out var brittle));
+            Assert.IsFalse(ProgressionBalance.CheapestPath(3, false, StageGate.Resonator - 1, out _), "H3 not before the resonator");
+            Assert.IsTrue(ProgressionBalance.CheapestPath(3, false, StageGate.Resonator, out var h3));
+            Assert.AreEqual(1000, h3.CumulativePrice, "the next stage of a tool the crew already works with");
+            Assert.IsFalse(ProgressionBalance.CheapestPath(4, true, StageGate.OpenPit - 1, out _), "H4 not before the open pit");
+            Assert.IsTrue(ProgressionBalance.CheapestPath(4, true, StageGate.OpenPit, out var brittle));
             Assert.AreEqual("Resonanzgabel", brittle.Name, "brittle rock: resonance fork stage 3");
-            Assert.AreEqual(1150, brittle.CumulativePrice);
-            Assert.IsTrue(ProgressionBalance.CheapestPath(4, false, 9, out var ore));
+            Assert.AreEqual(7000, brittle.CumulativePrice);
+            Assert.IsTrue(ProgressionBalance.CheapestPath(4, false, StageGate.OpenPit, out var ore));
             Assert.AreEqual("Plasmabohrer", ore.Name, "gold and alien alloy are not brittle: the fork's H4 does not reach them");
-            Assert.AreEqual(1370, ore.CumulativePrice);
-            Assert.IsFalse(ProgressionBalance.CheapestPath(5, false, 12, out _), "H5 not before contract 13");
-            Assert.IsTrue(ProgressionBalance.CheapestPath(5, false, 13, out var h5));
+            Assert.AreEqual(7800, ore.CumulativePrice);
+            Assert.IsFalse(ProgressionBalance.CheapestPath(5, false, StageGate.AlloySmelter - 1, out _), "H5 not before the alloy smelter");
+            Assert.IsTrue(ProgressionBalance.CheapestPath(5, false, StageGate.AlloySmelter, out var h5));
+            Assert.AreEqual("Singularität", h5.Name);
+            Assert.IsTrue(ProgressionBalance.CheapestPath(5, false, StageGate.DrySea, out h5), "before the core bore asks for core material");
             Assert.AreEqual("Riesenbohrer", h5.Name);
 
             // The planned layers of the deep ores follow the generator's depth bands and the real profile at r 340.
@@ -131,72 +132,81 @@ namespace PlanetHarvest.Tests
             var program = ShippedProgram();
             Assert.AreEqual(0, ProgressionBalance.ContractFloor(program, 0));
             Assert.AreEqual(60, ProgressionBalance.ContractFloor(program, 1), "landing contract: 50 Cr volume + 10 bonus");
-            Assert.AreEqual(150, ProgressionBalance.ContractFloor(program, 2));
-            Assert.AreEqual(240, ProgressionBalance.ContractFloor(program, 3));
-            Assert.AreEqual(654, ProgressionBalance.ContractFloor(program, 5));
-            Assert.AreEqual(891, ProgressionBalance.ContractFloor(program, 6));
-            // Water pays 1 instead of 3 Cr/m³ (#244): 80 Cr below the plan from contract 8 on; the game floors credits per material.
-            Assert.AreEqual(1216, ProgressionBalance.ContractFloor(program, 8));
-            Assert.AreEqual(1662, ProgressionBalance.ContractFloor(program, 9));
+            // Volume credits (floored per material) and bonus of each stage; water pays 0.25 Cr/m³.
+            long[] pay = { 60, 1725, 2990, 4506, 4425, 11377, 19001, 76650, 31200, 139800, 42500, 1875000 };
+            Assert.AreEqual(StageGate.Count, pay.Length);
+            for (int stage = 1; stage <= pay.Length; stage++)
+                Assert.AreEqual(pay[stage - 1], ProgressionBalance.StagePay(program, stage), $"stage {stage}");
             for (int c = 1; c <= program.Contracts.Count; c++)
                 Assert.Greater(ProgressionBalance.ContractFloor(program, c), ProgressionBalance.ContractFloor(program, c - 1));
+        }
+
+        /// <summary>
+        /// The hand tools of the tool stages are not paid for the moment they open: with every stage of theirs that opens
+        /// there they cost most of what the shot pays, beside backpacks, buildings and skills.
+        /// </summary>
+        [Test]
+        public void TheToolsOfAStageCostMostOfItsPay()
+        {
+            var program = ShippedProgram();
+            foreach (int gate in new[] { StageGate.ToolForge, StageGate.Suction, StageGate.Resonator })
+            {
+                long sum = 0;
+                for (int t = 0; t < HandToolCatalog.ToolCount; t++)
+                    for (int stage = 0; stage <= HandToolCatalog.MaxStage; stage++)
+                        if (HandToolCatalog.EffectiveContracts((MiningTool)t, stage) == gate) sum += HandToolCatalog.Stage((MiningTool)t, stage).Price;
+                Assert.GreaterOrEqual(sum, .6 * ProgressionBalance.StagePay(program, gate), $"stage {gate}: {sum} Cr of tools");
+            }
+        }
+
+        /// <summary>The water of a sea stage pays at once with the shot and must not outweigh all stages before it.</summary>
+        [Test]
+        public void TheSeaDoesNotPayMoreThanEverythingBefore()
+        {
+            var program = ShippedProgram();
+            foreach (int stage in new[] { StageGate.FirstEbb, StageGate.GreatEbb, StageGate.DrySea })
+                Assert.Less(ProgressionBalance.StagePay(program, stage), ProgressionBalance.ContractFloor(program, stage - 1), $"stage {stage}");
         }
 
         // ------------------------------------------------------------------ first purchase
 
         [Test]
-        public void FirstPurchaseIsAffordableAfterFirstDelivery()
+        public void FirstPurchaseIsOpenAndPaidWithTheLandingContract()
         {
             var program = ShippedProgram();
             var landing = program.Contracts[0];
-            const int price = ProgressionBalance.FirstPurchaseCredits;
-            Assert.IsTrue(ProgressionBalance.FirstPurchase(program, price, out double volume, out long credits, out bool byShot));
-            Assert.IsFalse(byShot, "shipped program: surplus stone sold on the spot is less work than the whole stage");
-            Assert.AreEqual(18, volume, 1e-9, "12 m³ fill the stone container, 6 m³ are sold");
-            Assert.AreEqual(15, credits);
-
-            // The same load through the real freight rules: the container fills first, the surplus pays at once.
+            int price = ProgressionBalance.FirstPurchaseCredits;
+            Assert.AreEqual(StageGate.Landing, ProgressionBalance.FirstPurchaseContracts);
+            var tools = new MiningTools();
             var freight = new EarthFreight(program);
-            long load = (long)Math.Round(volume * Unit), container = freight.StageCapacity(MaterialId.Stone);
+
+            // Surplus stone sells at once (12 m³ fill the container, 6 m³ are sold), but nothing is on sale before the shot.
+            long load = 18 * Unit;
             Assert.LessOrEqual(load, Packs().CapacityAt(0), "one starting backpack");
             Assert.AreEqual(load, freight.Load(StonePack(load), MaterialId.Stone));
-            Assert.AreEqual(load - container, freight.SoldVolume);
-            Assert.AreEqual(MaterialId.Stone, freight.Flying, "the full container goes to the loader arm");
-            Assert.AreEqual(credits, freight.Credits, "paid without a shot");
-            Assert.LessOrEqual(price, freight.Credits, "hand drill stage 1 is affordable");
-            TestFreight.Settle(freight);
-            Assert.AreEqual(credits, freight.Credits, "stone in the barrel pays nothing before the shot");
-            Assert.AreEqual(0, freight.CompletedContracts);
+            Assert.AreEqual(load - freight.StageCapacity(MaterialId.Stone), freight.SoldVolume);
+            Assert.GreaterOrEqual(freight.Credits, price);
+            Assert.IsFalse(tools.Upgrade(MiningTool.Pick, freight, true), "the landing contract comes first");
 
-            // One cubic metre less is not enough.
-            var less = new EarthFreight(program);
-            less.Load(StonePack(load - Unit), MaterialId.Stone);
-            Assert.Less(less.Credits, price);
-
-            // The other way, the whole stage by its shot: no credit before the arrival, then volume credits and bonus.
+            // The shot alone pays the first drill stage: no credit before the arrival, then volume credits and bonus.
             var shot = new EarthFreight(program);
-            long stage = 0;
             foreach (var need in landing.Requirements)
             {
                 Assert.AreEqual(0, shot.Credits);
-                stage += need.Volume;
                 TestFreight.Deliver(shot, need.Material, (int)(need.Volume / Unit));
             }
             Assert.AreEqual(1, shot.CompletedContracts);
             Assert.AreEqual(ProgressionBalance.ContractFloor(program, 1), shot.Credits);
-            Assert.Greater(stage, load, "the model takes the smaller volume");
-            // Where the stage is the smaller volume, the model books exactly this shot.
-            Assert.IsTrue(ProgressionBalance.FirstPurchase(program, shot.Credits, out volume, out credits, out byShot));
-            Assert.IsTrue(byShot);
-            Assert.AreEqual(stage / (double)Unit, volume, 1e-9);
-            Assert.AreEqual(shot.Credits, credits);
+            Assert.IsTrue(tools.Upgrade(MiningTool.Pick, shot, true));
+            Assert.AreEqual(ProgressionBalance.ContractFloor(program, 1) - price, shot.Credits);
+            // The second drill stage as well; the third (H2) needs work beyond the contract.
+            Assert.IsTrue(tools.Upgrade(MiningTool.Pick, shot, true));
+            Assert.IsTrue(tools.NextUnlocked(MiningTool.Pick, shot));
+            Assert.IsFalse(tools.Upgrade(MiningTool.Pick, shot, true), "200 Cr are not there yet");
 
-            // The sale does not wait for the loader and the flight: digging, carrying and the way to the bank only.
             var model = CampaignModel.CoastWorld(program);
             var solo = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
-            double rate = CampaignModel.PlayerRate(model.Acts[0], CampaignModel.CoastWorldRadius / CampaignModel.ReferenceRadius, out _);
-            Assert.AreEqual(load / (double)Unit / rate + model.BankTripMinutes, solo.FirstUpgradeMinutes, 1e-9);
-            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), "plan section 4: 1.5-3 active minutes");
+            Assert.AreEqual(solo.StageMinutes[StageGate.Landing] + model.BankTripMinutes, solo.FirstUpgradeMinutes, 1e-9);
         }
 
         private static HarvestInventory StonePack(long volume)
@@ -221,7 +231,7 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(step.Value, before.Value, $"capacity of stage {level}");
                 if (level > 1) Assert.Greater(step.Price, before.Price, $"price of stage {level}");
                 Assert.GreaterOrEqual(step.RequiredContracts, before.RequiredContracts, $"contract threshold of stage {level}");
-                // Docs/Balancing/PROGRESSION.md shows the plan table; the asset must match it.
+                // Docs/Balancing/PROGRESSION.md shows the same table; the asset must match it.
                 Assert.AreEqual(ProgressionBalance.PlanPackCubicMetres[level], (int)step.Value, $"m³ of stage {level}");
                 Assert.AreEqual(ProgressionBalance.PlanPackPrices[level], step.Price, $"price of stage {level}");
                 Assert.AreEqual(ProgressionBalance.PlanPackContracts[level], step.RequiredContracts, $"threshold of stage {level}");
@@ -263,11 +273,11 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ActEquipmentIsOnSaleWhenTheActStarts()
+        public void StageEquipmentIsOnSaleWhenTheStageStarts()
         {
             var packs = Packs();
             var node = SkillCatalog.Nodes[SkillCatalog.CarryRemote];
-            var model = CampaignModel.CoastWorld();
+            var model = CampaignModel.CoastWorld(ShippedProgram());
             int completed = 0;
             foreach (var act in model.Acts)
             {
@@ -282,7 +292,10 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(act.MiningCubicMetresPerMinute, 0, $"{act.Name}: tool rate");
                 completed += act.Contracts;
             }
-            Assert.AreEqual(ShippedProgram().Contracts.Count, completed, "the acts cover every contract");
+            Assert.AreEqual(ShippedProgram().Contracts.Count, completed, "the steps cover every contract");
+            Assert.AreEqual(StageGate.Count, completed);
+            // Six acts of 2/3/2/2/2/1 stages, as the logistics tiers count them.
+            for (int i = 0; i < StageGate.Count; i++) Assert.AreEqual(LogisticsTiers.Tier(i) + 1, model.Acts[i].Act, model.Acts[i].Name);
         }
 
         // ------------------------------------------------------------------ throughput and campaign
@@ -300,24 +313,24 @@ namespace PlanetHarvest.Tests
             var middle = CampaignModel.Evaluate(examples[1]);
             var end = CampaignModel.Evaluate(examples[2]);
 
-            // Early (act 1): hand drill stage 0, backpack 24, on foot 25 m. Mining limits near the base.
+            // Early (stage 1): hand drill stage 0, backpack 24, on foot 25 m. Mining limits near the base.
             AssertNear(29, early.FillSeconds, "early fill time");
             AssertNear(34, early.Solo, "early solo");
             Assert.AreEqual(Bottleneck.Mining, early.SoloLimit);
             AssertNear(134, early.CrewHands, "early, four players");
             Assert.AreEqual(Bottleneck.Mining, early.CrewLimit, "nothing caps the crew: the hand drills limit");
 
-            // Middle (act 3): suction trunk stage 3, backpack 250, U3, HoverBike 170 m.
-            AssertNear(28, middle.FillSeconds, "middle fill time");
-            AssertNear(63, middle.FillSecondsWithUplink, "middle fill time with uplink");
-            AssertNear(242, middle.SoloWithoutUplink, "middle solo without uplink");
+            // Middle (stage 9): twin rotor stage 1 (15 m³/s), backpack 400, U3 (5 m³/s), HoverBike 170 m (way 34.2 s).
+            AssertNear(26.7, middle.FillSeconds, "middle fill time");
+            AssertNear(40, middle.FillSecondsWithUplink, "middle fill time with uplink");
+            AssertNear(394, middle.SoloWithoutUplink, "middle solo without uplink");
             AssertNear(300, middle.SoloStanding, "middle solo standing");
-            AssertNear(349, middle.Solo, "middle solo commuting");
+            AssertNear(485, middle.Solo, "middle solo commuting");
             Assert.AreEqual(Bottleneck.Uplink, middle.SoloLimit, "between uplink and tool");
-            AssertNear(1396, middle.CrewHands, "middle, four players");
+            AssertNear(1940, middle.CrewHands, "middle, four players");
             Assert.AreEqual(Bottleneck.Uplink, middle.CrewLimit);
 
-            // End (act 5): twin rotor stage 4, backpack 1 100, U5: the uplink keeps up, the backpack is a buffer.
+            // End (stage 12): twin rotor stage 4, backpack 1 100, U5: the uplink keeps up, the backpack is a buffer.
             AssertNear(1320, end.Solo, "end solo");
             Assert.AreEqual(Bottleneck.Mining, end.SoloLimit);
             Assert.IsTrue(double.IsPositiveInfinity(end.FillSecondsWithUplink), "U5 outpaces the twin rotor");
@@ -325,15 +338,17 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(end.CrewHands + ProgressionBalance.BucketWheelCubicMetresPerMinute, end.CrewTotal, 1e-6);
             Assert.AreEqual(Bottleneck.Machines, end.CrewLimit, "the excavator digs more than four twin rotors");
 
-            // The model's acts 3 and 5 carry exactly this equipment; act 1 is the far case (the way limits).
-            var coast = CampaignModel.CoastWorld();
+            // The model's stages 9 and 12 carry exactly this equipment; stage 1 is the far case (the way limits).
+            var coast = CampaignModel.CoastWorld(ShippedProgram());
             double scale = CampaignModel.CoastWorldRadius / CampaignModel.ReferenceRadius;
-            AssertSameEquipment(coast.Acts[2], examples[1], scale);
-            AssertSameEquipment(coast.Acts[4], examples[2], scale);
-            Assert.AreEqual(middle.Solo, CampaignModel.PlayerRate(coast.Acts[2], scale, out _), 1e-6);
-            Assert.AreEqual(end.Solo, CampaignModel.PlayerRate(coast.Acts[4], scale, out _), 1e-6);
+            var ninth = coast.Acts[StageGate.GreatEbb - 1];
+            var twelfth = coast.Acts[StageGate.CoreBore - 1];
+            AssertSameEquipment(ninth, examples[1], scale);
+            AssertSameEquipment(twelfth, examples[2], scale);
+            Assert.AreEqual(middle.Solo, CampaignModel.PlayerRate(ninth, scale, out _), 1e-6);
+            Assert.AreEqual(end.Solo, CampaignModel.PlayerRate(twelfth, scale, out _), 1e-6);
             CampaignModel.PlayerRate(coast.Acts[0], scale, out var far);
-            Assert.AreEqual(Bottleneck.Travel, far, "act 1 at 71 m: the way limits");
+            Assert.AreEqual(Bottleneck.Travel, far, "stage 1 at 71 m: the way limits");
             Assert.AreEqual(examples[0].BackpackCubicMetres, coast.Acts[0].BackpackCubicMetres);
             Assert.AreEqual(examples[0].MiningCubicMetresPerMinute, coast.Acts[0].MiningCubicMetresPerMinute);
 
@@ -360,7 +375,7 @@ namespace PlanetHarvest.Tests
             var crew = planned.Estimate(radius, 4, volume);
             var soloMeasured = measured.Estimate(radius, 1, volume);
             var crewMeasured = measured.Estimate(radius, 4, volume);
-            string tables = "## Ausrüstung je Akt\n\n" + planned.EquipmentTable(radius)
+            string tables = "## Ausrüstung je Stufe\n\n" + planned.EquipmentTable(radius)
                 + "\n## Leviathan wie geplant (450 000 m³/min)\n\n" + CampaignModel.Table(solo) + "\n" + CampaignModel.Table(crew)
                 + "\n## Leviathan wie gemessen (QA-008, 245 000 m³/min)\n\n" + CampaignModel.Table(soloMeasured) + "\n"
                 + CampaignModel.Table(crewMeasured);
@@ -383,24 +398,40 @@ namespace PlanetHarvest.Tests
             }
             Assert.Greater(soloMeasured.TotalHours, solo.TotalHours, "the measured leviathan is slower than planned");
 
-            // Milestone corridors of plan section 4 that the model reproduces (solo, active or wall-clock minutes).
-            Assert.That(solo.MilestoneOf(MilestoneKind.FirstPurchase).Minutes, Is.InRange(1.5, 3.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.FirstLockedLayer).Minutes, Is.InRange(4.0, 10.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.FirstSuction).Minutes, Is.InRange(20.0, 45.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.Uplink).Minutes, Is.InRange(50.0, 80.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.Hardness3).Minutes, Is.InRange(90.0, 150.0), tables);
-            Assert.That(crew.MilestoneOf(MilestoneKind.FirstSuction).Minutes, Is.InRange(15.0, 25.0), tables);
-            Assert.That(crew.MilestoneOf(MilestoneKind.Hardness3).Minutes, Is.InRange(60.0, 90.0), tables);
-            Assert.AreEqual(ProgressionBalance.DrillRobotContracts, solo.MilestoneOf(MilestoneKind.FirstMachine).Contracts,
-                "drill robot from contract 3 (plan decision 3)");
+            // Milestones the player notices (solo): the first new tool after about an hour, continuous digging after about two,
+            // the first machine after five to six and a half, hardness 3 with the resonator.
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstPurchase).Minutes, Is.InRange(6.0, 12.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstNewTool).Minutes, Is.InRange(45.0, 75.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstSuction).Minutes, Is.InRange(100.0, 140.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstMachine).Minutes, Is.InRange(300.0, 390.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.Hardness3).Minutes, Is.InRange(360.0, 480.0), tables);
+            Assert.AreEqual(StageGate.Resonator, solo.MilestoneOf(MilestoneKind.Hardness3).Contracts, "H3 after stage 7");
+            Assert.AreEqual(StageGate.OpenPit, solo.MilestoneOf(MilestoneKind.Hardness4).Contracts, "H4 after stage 8");
+            Assert.AreEqual(ProgressionBalance.DrillRobotContracts, solo.MilestoneOf(MilestoneKind.FirstMachine).Contracts);
 
-            // r 120 only as a comparison: the same acts on the small sphere.
+            // r 120 only as a comparison: the same stages on the small sphere.
             var small = planned.Estimate(CampaignModel.ReferenceRadius, 1);
             var smallCrew = planned.Estimate(CampaignModel.ReferenceRadius, 4);
             Assert.Less(small.TotalHours, solo.TotalHours);
             Debug.Log("[QA] " + tables);
             WriteReport("PROGRESSION_KAMPAGNE.md", tables + "\n## Vergleich r 120 m\n\n" + CampaignModel.Table(small) + "\n"
                 + CampaignModel.Table(smallCrew));
+        }
+
+        /// <summary>Wanted minutes from the landing to each stage's shot, solo (short first stage, long second).</summary>
+        private static readonly double[] StageTargets = { 8, 55, 110, 180, 240, 330, 420, 540, 660, 840, 1020, 1200 };
+
+        [Test]
+        public void EveryStageLandsNearItsTargetTime()
+        {
+            var estimate = CampaignModel.CoastWorld(ShippedProgram())
+                .Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
+            Assert.AreEqual(StageGate.Count, StageTargets.Length);
+            for (int stage = 1; stage <= StageGate.Count; stage++)
+                Assert.That(estimate.StageMinutes[stage], Is.InRange(StageTargets[stage - 1] * .8, StageTargets[stage - 1] * 1.2),
+                    $"stage {stage}\n{CampaignModel.Table(estimate)}");
+            double first = estimate.StageMinutes[1], second = estimate.StageMinutes[2] - first;
+            Assert.Greater(second, 4 * first, "the first stage is quick, the second is not");
         }
 
         // ------------------------------------------------------------------ helpers

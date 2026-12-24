@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 
@@ -12,24 +13,25 @@ namespace PlanetHarvest.Tests
         public void PhasesRunInOrderWithTheirDurations()
         {
             var finale = new FinaleSequence();
-            Assert.AreEqual(FinalePhase.Approach, finale.Phase);
             Assert.AreEqual(0, finale.PhaseProgress, 1e-6);
-            finale.Advance(FinaleSequence.ApproachSeconds * .5f);
-            Assert.AreEqual(FinalePhase.Approach, finale.Phase);
-            Assert.AreEqual(.5f, finale.PhaseProgress, 1e-4);
-            finale.Advance(FinaleSequence.ApproachSeconds * .5f + .01f);
-            Assert.AreEqual(FinalePhase.BeamLock, finale.Phase);
-            finale.Advance(FinaleSequence.BeamLockSeconds);
-            Assert.AreEqual(FinalePhase.Lift, finale.Phase);
-            finale.Advance(FinaleSequence.LiftSeconds);
-            Assert.AreEqual(FinalePhase.Depart, finale.Phase);
-            finale.Advance(FinaleSequence.DepartSeconds);
-            Assert.AreEqual(FinalePhase.Fade, finale.Phase);
-            Assert.IsFalse(finale.Done);
-            finale.Advance(FinaleSequence.FadeSeconds);
+            float before = 0;
+            for (var phase = FinalePhase.Clamp; phase < FinalePhase.Done; phase++)
+            {
+                float length = FinaleSequence.Duration(phase);
+                Assert.Greater(length, 0, phase.ToString());
+                Assert.AreEqual(before, FinaleSequence.StartOf(phase), 1e-3, phase.ToString());
+                Assert.IsFalse(finale.Done);
+                finale.Advance(length * .5f);
+                Assert.AreEqual(phase, finale.Phase);
+                Assert.AreEqual(.5f, finale.PhaseProgress, 1e-3);
+                Assert.AreEqual(before + length * .5f, finale.TotalElapsed, 1e-3);
+                before += length;
+                finale.Advance(length * .5f + 1e-4f);
+            }
             Assert.IsTrue(finale.Done);
             Assert.AreEqual(1, finale.PhaseProgress);
             Assert.AreEqual(FinaleSequence.TotalSeconds, finale.TotalElapsed, 1e-3);
+            Assert.That(FinaleSequence.TotalSeconds, Is.InRange(36, 45), "About forty seconds.");
         }
 
         [Test]
@@ -38,11 +40,11 @@ namespace PlanetHarvest.Tests
             var finale = new FinaleSequence();
             finale.Advance(-3);
             finale.Advance(float.NaN);
-            Assert.AreEqual(FinalePhase.Approach, finale.Phase);
+            Assert.AreEqual(FinalePhase.Clamp, finale.Phase);
             Assert.AreEqual(0, finale.TotalElapsed, 1e-6);
-            finale.Advance(FinaleSequence.ApproachSeconds + FinaleSequence.BeamLockSeconds + 1);
-            Assert.AreEqual(FinalePhase.Lift, finale.Phase);
-            Assert.AreEqual(1 / FinaleSequence.LiftSeconds, finale.PhaseProgress, 1e-4);
+            finale.Advance(FinaleSequence.ClampSeconds + FinaleSequence.SwallowSeconds + 1);
+            Assert.AreEqual(FinalePhase.Overload, finale.Phase);
+            Assert.AreEqual(1 / FinaleSequence.OverloadSeconds, finale.PhaseProgress, 1e-4);
             finale.Advance(1000);
             Assert.IsTrue(finale.Done);
             finale.Advance(1);
@@ -60,24 +62,40 @@ namespace PlanetHarvest.Tests
             finale.Skip();
             Assert.IsTrue(finale.Done);
             finale.Restart();
-            Assert.AreEqual(FinalePhase.Approach, finale.Phase);
+            Assert.AreEqual(FinalePhase.Clamp, finale.Phase);
             finale.Skip();
             finale.Advance(FinaleSequence.FadeSeconds);
             Assert.IsTrue(finale.Done, "The fade still plays out after a skip.");
         }
 
         [Test]
+        public void TheCannonsOwnSequenceFiresWithTheShot()
+        {
+            var finale = new FinaleSequence();
+            Assert.Less(finale.FiringAge, 0, "The cannon rests while it grips the heart.");
+            finale.Advance(FinaleSequence.StartOf(FinalePhase.Overload));
+            Assert.AreEqual(FiringSequence.LockSeconds, finale.FiringAge, 1e-3, "The breech is locked when the overload begins.");
+            finale.Advance(FinaleSequence.OverloadSeconds);
+            Assert.AreEqual(FinalePhase.Shot, finale.Phase);
+            Assert.AreEqual(FiringSequence.BlastAt, finale.FiringAge, 1e-3);
+            Assert.AreEqual(0, finale.SinceShot, 1e-3);
+            finale.Advance(FinaleSequence.ShotSeconds + FinaleSequence.FlightSeconds);
+            Assert.AreEqual(FinalePhase.Explosion, finale.Phase);
+            Assert.AreEqual(0, finale.SinceBurst, 1e-3);
+        }
+
+        [Test]
         public void MinedShareExcludesProtectedCellsAndEndsAtTheThreshold()
         {
-            // 1000 cells, 20 of them protected: 99.5 % of the 980 minable cells are 975.1 cells.
+            // 1000 cells, 20 of them protected: 99 % of the 980 minable cells are 970.2 cells.
             Assert.AreEqual(0, PlanetProgress.Mined(0, 0, 0));
             Assert.AreEqual(1, PlanetProgress.Mined(1000, 980, 20), 1e-12);
             Assert.AreEqual(.5, new PlanetProgress(0, 0, 0, 0, 0, 1000, 490, 20).MinedFraction, 1e-12);
-            Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 1000, 975, 20)));
-            Assert.IsTrue(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 1000, 976, 20)));
+            Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 1000, 970, 20)));
+            Assert.IsTrue(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 1000, 971, 20)));
             Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 0, 0, 0)), "An empty measurement never ends the game.");
             // #200: the elevator must rest on the heart as well.
-            var enough = new PlanetProgress(0, 0, 0, 0, 0, 1000, 976, 20);
+            var enough = new PlanetProgress(0, 0, 0, 0, 0, 1000, 971, 20);
             Assert.IsFalse(ExpeditionEnding.CanStart(enough, false), "the platform still hangs above the heart");
             Assert.IsTrue(ExpeditionEnding.CanStart(enough, true));
             Assert.IsFalse(ExpeditionEnding.CanStart(new PlanetProgress(0, 0, 0, 0, 0, 1000, 900, 20), true));

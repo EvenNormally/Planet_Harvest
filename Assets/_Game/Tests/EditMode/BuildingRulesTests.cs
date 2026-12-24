@@ -8,6 +8,7 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Tests
 {
@@ -188,17 +189,17 @@ namespace PlanetHarvest.Tests
             // Unlock (with the real contract count) comes before the credits.
             var locked = new Setup(1, 0).CheckAt(BuildingKind.Workshop, new Vector2Int(2, 2), 0);
             Assert.AreEqual("place.lockedAfter", locked.Reason);
-            Assert.AreEqual(2, locked.Argument);
+            Assert.AreEqual(Gate.Workshop, locked.Argument);
 
-            var poor = new Setup(3, 100).CheckAt(BuildingKind.Buffer, new Vector2Int(2, 2), 0);
+            var poor = new Setup(Gate.RobotWorks, 100).CheckAt(BuildingKind.Buffer, new Vector2Int(2, 2), 0);
             Assert.IsFalse(poor.Valid);
             Assert.AreEqual("place.credits", poor.Reason, "credits already in the preview");
             Assert.AreEqual(250, poor.Argument);
             Assert.IsTrue(poor.HasPose, "the ghost still has its pose");
             Assert.AreEqual(new GridAddress(0, new Vector2Int(2, 2), 0), poor.Address);
 
-            // Nine contracts: one field teleporter (the second comes with contract 10).
-            var setup = new Setup(9, 1000000);
+            // Before the great ebb: one field teleporter (the second comes with it).
+            var setup = new Setup(Gate.GreatEbb - 1, 1000000);
             setup.PlaceAt(BuildingKind.Teleporter, new Vector2Int(-6, 6), 0);
             var limit = setup.CheckAt(BuildingKind.Teleporter, new Vector2Int(6, 6), 0);
             Assert.AreEqual("place.limit", limit.Reason);
@@ -244,14 +245,14 @@ namespace PlanetHarvest.Tests
         public void CatalogRulesCoverDepotNeedsAndLimitsOfDevices()
         {
             Assert.IsTrue(BuildingCatalog.TryGet("sweeper", out var sweeper));
-            Assert.AreEqual("place.lockedAfter", BuildRules.CatalogProblem(sweeper, 0, 4, 100000, 0, -1, out object argument));
-            Assert.AreEqual(5, argument);
-            Assert.AreEqual("place.needsDepot", BuildRules.CatalogProblem(sweeper, 0, 5, 100000, 0, -1, out _),
+            Assert.AreEqual("place.lockedAfter", BuildRules.CatalogProblem(sweeper, 0, Gate.RobotWorks - 1, 100000, 0, -1, out object argument));
+            Assert.AreEqual(Gate.RobotWorks, argument);
+            Assert.AreEqual("place.needsDepot", BuildRules.CatalogProblem(sweeper, 0, Gate.RobotWorks, 100000, 0, -1, out _),
                 "no depot: the limit 0 is reported as the missing depot");
-            Assert.IsNull(BuildRules.CatalogProblem(sweeper, 0, 5, 100000, 0, 0, out _));
-            Assert.AreEqual("place.limit", BuildRules.CatalogProblem(sweeper, 0, 5, 100000, 2, 0, out argument));
+            Assert.IsNull(BuildRules.CatalogProblem(sweeper, 0, Gate.RobotWorks, 100000, 0, 0, out _));
+            Assert.AreEqual("place.limit", BuildRules.CatalogProblem(sweeper, 0, Gate.RobotWorks, 100000, 2, 0, out argument));
             Assert.AreEqual(2, argument);
-            Assert.AreEqual("place.credits", BuildRules.CatalogProblem(sweeper, 0, 5, 599, 0, 0, out argument));
+            Assert.AreEqual("place.credits", BuildRules.CatalogProblem(sweeper, 0, Gate.RobotWorks, 599, 0, 0, out argument));
             Assert.AreEqual(600, argument);
             Assert.IsTrue(BuildingCatalog.TryGet("elevatorBase", out var elevator));
             Assert.AreEqual("place.invalid", BuildRules.CatalogProblem(elevator, 0, 16, 100000, 0, -1, out _));
@@ -260,7 +261,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void PreviewAndPlaceComeToTheSameResultAndBookOnce()
         {
-            var setup = new Setup(3, 1000);
+            var setup = new Setup(Gate.RobotWorks, 1000);
             var site = BuildingFixture.Site(setup.Sites);
             var query = BuildingFixture.Query(BuildingKind.Buffer, BuildingFixture.OnGround(site, new Vector2(10.6f, 21.3f)), 1);
             var preview = setup.Check(query);
@@ -319,7 +320,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void RemovingABufferWithThreeHundredCubicMetresMovesEverythingAndRefundsAll()
         {
-            var setup = new Setup(3, 1000);
+            var setup = new Setup(Gate.RobotWorks, 1000);
             int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(4, 4), 0);
             var content = setup.Ledger.Find(id).Content;
             Assert.IsTrue(content.TryAdd(MaterialId.Stone, 250 * Unit));
@@ -348,7 +349,7 @@ namespace PlanetHarvest.Tests
         public void RemovingIntoTheBackpackLeavesTheRestInASalvageCapsule()
         {
             // Plan T03: 300 m³ in the buffer, a 24 m³ backpack: 24 m³ in the pack, 276 m³ in a capsule, refund 100 %.
-            var setup = new Setup(3, 1000);
+            var setup = new Setup(Gate.RobotWorks, 1000);
             int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(4, 4), 0);
             Assert.IsTrue(setup.Ledger.Find(id).Content.TryAdd(MaterialId.Stone, 300 * Unit));
             var pack = new HarvestInventory(24 * Unit);
@@ -362,12 +363,20 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1000, setup.Wallet.Credits);
         }
 
+        /// <summary>Every building stage licensed (the licences have their own tests, UpgradeLicensesTests).</summary>
+        private static UpgradeLicenses Licensed()
+        {
+            var licenses = new UpgradeLicenses();
+            licenses.GrantAll();
+            return licenses;
+        }
+
         [Test]
         public void MovingKeepsContentAndLevelAndFreesTheOldCells()
         {
-            var setup = new Setup(6, 10000);
+            var setup = new Setup(Gate.OpenPit, 10000);
             int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(4, 4), 0);
-            Assert.IsTrue(BuildRules.Upgrade(id, setup.Ledger, setup.Wallet, out string reason, out _), reason);
+            Assert.IsTrue(BuildRules.Upgrade(id, setup.Ledger, Licensed(), setup.Wallet, out string reason, out _), reason);
             var building = setup.Ledger.Find(id);
             Assert.IsTrue(building.Content.TryAdd(MaterialId.Stone, 300 * Unit));
             long credits = setup.Wallet.Credits;
@@ -480,7 +489,7 @@ namespace PlanetHarvest.Tests
         public void LayoutAFromThePlanCanBeBuiltWithTheRules()
         {
             // Column 0 = platform edge, about 16 m from the elevator centre: grid x = column + 8, grid y = 5 - row.
-            var setup = new Setup(2, 120);
+            var setup = new Setup(Gate.Workshop, 120);
             var site = BuildingFixture.Site(setup.Sites);
             var address = new GridAddress(0, new Vector2Int(12, -4), 2);
             Vector3 aim = BuildingFixture.OnGround(site, new Vector2(31, -8));
@@ -488,7 +497,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(check.Valid, check.Reason);
             Assert.AreEqual(address, check.Address, "the operating side (south) snaps to the aimed point");
             int id = setup.Place(BuildingFixture.Query(BuildingKind.Workshop, aim, 2));
-            Assert.AreEqual(0, setup.Wallet.Credits, "120 Cr (the grant of contract 2)");
+            Assert.AreEqual(0, setup.Wallet.Credits, "120 Cr");
 
             var workshop = setup.Ledger.Find(id);
             RectInt occupied = workshop.Occupied, exit = WorkshopLayout.Exit(workshop.Address);
@@ -510,7 +519,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(-2f, delivery.y, 1e-3f);
             Assert.Less(Vector3.Angle(WorkshopLayout.DeliveryForward(site, workshop.Address), site.Bitangent), .01f, "vehicles leave to the east");
             // The rest of the picture (chain, robot) stays free of grid buildings; the exit stays free as well.
-            var later = new Setup(3, 1000);
+            var later = new Setup(Gate.RobotWorks, 1000);
             later.PlaceAt(BuildingKind.Workshop, new Vector2Int(12, -4), 2);
             Assert.AreEqual("place.blocked", later.CheckAt(BuildingKind.Buffer, new Vector2Int(18, -3), 0).Reason);
             Assert.IsTrue(later.CheckAt(BuildingKind.Buffer, new Vector2Int(18, 4), 0).Valid, "free cells north of the chain (rows 0-1)");
@@ -519,7 +528,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ABuildingWithoutSupportPausesAndIsLoweredToTheNextGround()
         {
-            var setup = new Setup(3, 1000);
+            var setup = new Setup(Gate.RobotWorks, 1000);
             int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(-10, -10), 0);
             var building = setup.Ledger.Find(id);
             Assert.AreEqual(SupportState.Carries, BuildRules.Support(id, setup.Ledger, setup.Sites, Matrix4x4.identity, setup.Ground, out _));
@@ -545,7 +554,7 @@ namespace PlanetHarvest.Tests
         {
             // A floor plate laid in the pit under a building without support: the ground ray sees only the terrain
             // below the plate, so lowering would sink the building into it (and the save would refuse the state).
-            var setup = new Setup(3, 1000);
+            var setup = new Setup(Gate.RobotWorks, 1000);
             int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(-10, -10), 0);
             var building = setup.Ledger.Find(id);
             float before = building.Foot;
@@ -565,25 +574,26 @@ namespace PlanetHarvest.Tests
         [Test]
         public void UpgradesBookTheLevelPriceOnceAndFollowTheirUnlocks()
         {
-            var setup = new Setup(6, 2000);
+            var setup = new Setup(Gate.OpenPit, 2000);
             int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(4, 4), 0);
             Assert.AreEqual(id, BuildRules.PanelUpgradeTarget(setup.Ledger, BuildingKind.Buffer));
-            Assert.IsTrue(BuildRules.Upgrade(id, setup.Ledger, setup.Wallet, out _, out _));
+            var licenses = Licensed();
+            Assert.IsTrue(BuildRules.Upgrade(id, setup.Ledger, licenses, setup.Wallet, out _, out _));
             var building = setup.Ledger.Find(id);
             Assert.AreEqual(1, building.Level);
             Assert.AreEqual(250, setup.Wallet.Credits, "1 750 - 1 500");
             Assert.AreEqual(1600 * Unit, building.Content.Capacity);
-            Assert.IsFalse(BuildRules.Upgrade(id, setup.Ledger, setup.Wallet, out string reason, out object argument));
+            Assert.IsFalse(BuildRules.Upgrade(id, setup.Ledger, licenses, setup.Wallet, out string reason, out object argument));
             Assert.AreEqual("place.lockedAfter", reason);
-            Assert.AreEqual(10, argument);
-            Assert.IsFalse(BuildRules.Upgrade(id, setup.Ledger, BuildingFixture.Wallet(10, 8999), out reason, out argument));
+            Assert.AreEqual(Gate.AlloySmelter, argument);
+            Assert.IsFalse(BuildRules.Upgrade(id, setup.Ledger, licenses, BuildingFixture.Wallet(Gate.AlloySmelter, 8999), out reason, out argument));
             Assert.AreEqual("place.credits", reason);
             Assert.AreEqual(9000, argument);
-            var rich = BuildingFixture.Wallet(10, 9000);
-            Assert.IsTrue(BuildRules.Upgrade(id, setup.Ledger, rich, out _, out _));
+            var rich = BuildingFixture.Wallet(Gate.AlloySmelter, 9000);
+            Assert.IsTrue(BuildRules.Upgrade(id, setup.Ledger, licenses, rich, out _, out _));
             Assert.AreEqual(0, rich.Credits);
             Assert.AreEqual(0, BuildRules.PanelUpgradeTarget(setup.Ledger, BuildingKind.Buffer), "nothing left to raise");
-            Assert.IsFalse(BuildRules.Upgrade(id, setup.Ledger, BuildingFixture.Wallet(16, 100000), out reason, out _));
+            Assert.IsFalse(BuildRules.Upgrade(id, setup.Ledger, licenses, BuildingFixture.Wallet(16, 100000), out reason, out _));
             Assert.AreEqual("building.maxLevel", reason);
             Assert.AreEqual(250 + 1500 + 9000, building.Entry.Invested(building.Level), "the refund covers every level");
         }

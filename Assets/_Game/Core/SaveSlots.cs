@@ -113,7 +113,10 @@ namespace PlanetHarvest.Core
             var freight = state.freight;
             if (freight == null) return;
             info.Credits = freight.credits;
-            info.Contracts = freight.rewardedContracts;
+            // A save from before version 33 counts the 18 stages of its time; the card shows what loading will make of it.
+            info.Contracts = state.version >= 2 && state.version < 33
+                ? Progression.LegacyProgram.StageAfterV32(Math.Min(Math.Max(freight.rewardedContracts, 0), Progression.LegacyProgram.CountV32))
+                : freight.rewardedContracts;
             var delivered = freight.deliveredByMaterial ?? freight.delivered;
             long sum = 0;
             if (delivered != null)

@@ -3,6 +3,7 @@ using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression.Balancing;
 using UnityEditor;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Tests
 {
@@ -70,9 +71,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual((2, 4), (s.Hardness, s.DepotHardness));
             Assert.AreEqual((3, 4), (g.Hardness, g.DepotHardness));
             Assert.AreEqual((true, false, false), (p.Filter, s.Filter, g.Filter));
-            Assert.AreEqual((80, 3), (p.Price, p.UnlockAfterContracts));
-            Assert.AreEqual((600, 5), (s.Price, s.UnlockAfterContracts));
-            Assert.AreEqual((1200, 6), (g.Price, g.UnlockAfterContracts));
+            Assert.AreEqual((300, Gate.RobotWorks), (p.Price, p.UnlockAfterContracts));
+            Assert.AreEqual((600, Gate.RobotWorks), (s.Price, s.UnlockAfterContracts));
+            Assert.AreEqual((3000, Gate.RobotWorks), (g.Price, g.UnlockAfterContracts));
             Assert.AreEqual((false, true, false), (p.NeedsDepot, s.NeedsDepot, g.NeedsDepot));
             Assert.AreEqual(60f / 900, s.SecondsPerCubicMetre, 1e-6f);
         }
@@ -129,22 +130,23 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 0, 20));
             Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Sweeper, 0, 20));
             Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 0, 20));
-            // Depot stage 2 opens every layer above the core shell, never before the floors of decision #143 (H3 from 5, H4 from 9).
-            Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Precision, 2, 9));
-            Assert.AreEqual((2, 3, 4), (RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 4), RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 5),
-                RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 9)));
-            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 2, 4));
-            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Precision, 2, 5));
+            // Depot stage 2 opens every layer above the core shell, never before the floors (H3 with the resonator, H4 with the open pit).
+            Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Precision, 2, Gate.OpenPit));
+            Assert.AreEqual((2, 3, 4), (RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, Gate.Resonator - 1),
+                RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, Gate.Resonator), RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, Gate.OpenPit)));
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 2, Gate.Resonator - 1));
+            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Precision, 2, Gate.Resonator));
             Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 1, 20), "depot stage 1 gives no class");
-            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 2, 8));
-            Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Giant, 2, 9));
+            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 2, Gate.Resonator));
+            Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Giant, 2, Gate.OpenPit));
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Giant, 0, Gate.RobotWorks), "the giant robot digs H2 until the resonator is up");
+            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 0, Gate.Resonator));
             for (int contracts = 0; contracts <= 16; contracts++)
             for (int depot = 0; depot <= 2; depot++)
             foreach (var type in new[] { RobotClass.Precision, RobotClass.Sweeper, RobotClass.Giant })
             {
                 int hardness = RobotCatalog.HardnessFor(type, depot, contracts);
-                if (hardness > RobotCatalog.Spec(type).Hardness)
-                    Assert.GreaterOrEqual(contracts, ProgressionBalance.MinimumContracts(hardness), $"{type} depot {depot}");
+                Assert.GreaterOrEqual(contracts, ProgressionBalance.MinimumContracts(hardness), $"{type} depot {depot}");
                 Assert.Less(hardness, 5, "no robot reaches H5");
             }
         }

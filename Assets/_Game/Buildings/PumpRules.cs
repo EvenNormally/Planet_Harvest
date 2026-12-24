@@ -1,6 +1,7 @@
 using System;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Buildings
 {
@@ -18,7 +19,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>Switched off, being moved or without support.</summary>
         Paused = 4,
         /// <summary>No water body within reach at all.</summary>
-        NoWater = 5
+        NoWater = 5,
+        /// <summary>The sea has sunk as far as the stages of the cannon allow so far (<see cref="Progression.SeaPlan"/>).</summary>
+        Reserved = 6
     }
 
     /// <summary>
@@ -31,8 +34,8 @@ namespace PlanetHarvest.Buildings
     /// </summary>
     public static class PumpRules
     {
-        /// <summary>Shore pumps allowed from contract 1, 6 and 9 on.</summary>
-        public const int ShoreSecondContracts = 6, ShoreThirdContracts = 9;
+        /// <summary>Shore pumps allowed: one from the suction stage, two from the workshop stage (the first ebb would take two hours with one), four from the great ebb.</summary>
+        public const int ShoreSecondContracts = Gate.Workshop, ShoreThirdContracts = Gate.GreatEbb;
         public const int FloatPumpLimit = 3, SuctionTowerLimit = 2, BallTankLimit = 6;
         /// <summary>Water lines whose suction mast stands within this distance of a pump's or ball tank's outlet draw from it.</summary>
         public const float SupplyRange = 12;
@@ -107,10 +110,11 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>
         /// One pump step: draws rate × seconds (plus the carried fraction) from the body into the tank, at most what the
-        /// tank takes and what lies above the pump's floor. Returns the moved volume (cm³).
+        /// tank takes and what lies above the pump's floor and above <paramref name="reserve"/> (cm³ that stay in the
+        /// body for later stages of the cannon, <see cref="Progression.SeaPlan"/>). Returns the moved volume (cm³).
         /// </summary>
         public static long Advance(WaterWorks works, int body, float floorFill, HarvestInventory tank, double rate, float seconds,
-            ref double carry)
+            ref double carry, long reserve = 0)
         {
             if (works == null || tank == null || !(rate > 0) || !(seconds > 0)) return 0;
             double due = rate * seconds + carry;
@@ -118,7 +122,7 @@ namespace PlanetHarvest.Buildings
             carry = due - want;
             if (want <= 0) return 0;
             long room = tank.FreeFor(MaterialId.Water);
-            long available = works.Remaining(body) - FloorVolume(works.Capacity(body), floorFill);
+            long available = works.Remaining(body) - Math.Max(reserve, FloorVolume(works.Capacity(body), floorFill));
             long volume = Math.Min(want, Math.Min(room, available));
             if (volume <= 0)
             {
@@ -133,14 +137,15 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>What a pump does: paused, no body, tank full, body empty, water line out of reach, or pumping.</summary>
-        public static PumpStatus StatusOf(Building pump, WaterWorks works, in WaterIntakeSpot spot)
+        public static PumpStatus StatusOf(Building pump, WaterWorks works, in WaterIntakeSpot spot, long reserve = 0)
         {
             if (pump == null || pump.Paused) return PumpStatus.Paused;
             if (!spot.Found || works == null) return PumpStatus.NoWater;
             if (pump.Content != null && pump.Content.FreeFor(MaterialId.Water) <= 0) return PumpStatus.Full;
             long remaining = works.Remaining(spot.Body);
             if (remaining <= 0) return PumpStatus.Empty;
-            return remaining > FloorVolume(works.Capacity(spot.Body), spot.FloorFill) ? PumpStatus.Pumping : PumpStatus.OutOfReach;
+            if (remaining <= FloorVolume(works.Capacity(spot.Body), spot.FloorFill)) return PumpStatus.OutOfReach;
+            return remaining > reserve ? PumpStatus.Pumping : PumpStatus.Reserved;
         }
 
         /// <summary>The backpack's water into a ball tank (what fits; a pump never takes water back). Returns the moved volume.</summary>

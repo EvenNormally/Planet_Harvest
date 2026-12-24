@@ -36,7 +36,7 @@ namespace PlanetHarvest.Player
         /// <summary>Credits per stick (Plan 3.3).</summary>
         public const int DynamitePrice = 12;
         /// <summary>Fulfilled contracts before the bank sells dynamite (Plan 3.3).</summary>
-        public const int DynamiteContracts = 3;
+        public const int DynamiteContracts = Progression.StageGate.Workshop;
 
         /// <summary>Contracts before the bank sells an item.</summary>
         public static int RequiredContracts(ConsumableKind kind) => DynamiteContracts;

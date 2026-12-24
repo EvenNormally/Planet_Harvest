@@ -11,8 +11,8 @@ using UnityEditor;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Consistency of the tables: <see cref="ProgressionBalance"/> mirrors prices, contract floors, hardness classes and
-    /// rates of the plan for the campaign model and the dead-end check. These tests compare every mirrored value with the
+    /// Consistency of the tables: <see cref="ProgressionBalance"/> reads prices, stages and hardness classes for the
+    /// campaign model and the dead-end check from the catalogs and mirrors rates and holds. These tests compare both with the
     /// catalogs the game really uses (<see cref="HandToolCatalog"/>, <see cref="VehicleUpgrades"/>, <see cref="VehicleBay"/>,
     /// machine specs, DrillRobot.asset), so the economy checks cannot pass on numbers the game does not have.
     /// </summary>
@@ -103,7 +103,8 @@ namespace PlanetHarvest.Tests
                 else if (path.Name == "Großroboter")
                 {
                     price = RobotCatalog.Giant.Price;
-                    contracts = RobotCatalog.Giant.UnlockAfterContracts;
+                    contracts = Math.Max(RobotCatalog.Giant.UnlockAfterContracts,
+                        ProgressionBalance.MinimumContracts(RobotCatalog.Giant.Hardness));
                     hardness = brittle = RobotCatalog.Giant.Hardness;
                 }
                 else if (path.Name == "Dynamit")
@@ -160,7 +161,7 @@ namespace PlanetHarvest.Tests
             return false;
         }
 
-        /// <summary>Plan decision 5 in the real catalogs: H3 from contract 5, H4 from 9, H5 from 13, whatever the price.</summary>
+        /// <summary>Hard floors in the real catalogs: H3 from the resonator, H4 from the open pit, H5 from the alloy smelter, whatever the price.</summary>
         [Test]
         public void HardFloorsHoldInTheRealCatalogs()
         {
@@ -182,7 +183,11 @@ namespace PlanetHarvest.Tests
                     if (contracts < ProgressionBalance.MinimumContracts(hardness)) early.Add($"{kind} St. {stage}: H{hardness} from {contracts}");
                 }
             }
-            Assert.LessOrEqual(ProgressionBalance.MinimumContracts(RobotCatalog.Giant.Hardness), RobotCatalog.Giant.UnlockAfterContracts);
+            foreach (var robot in new[] { RobotCatalog.Precision, RobotCatalog.Sweeper, RobotCatalog.Giant })
+                for (int depot = 0; depot <= 2; depot++)
+                    for (int contracts = robot.UnlockAfterContracts; contracts <= Progression.StageGate.Count; contracts++)
+                        Assert.LessOrEqual(ProgressionBalance.MinimumContracts(robot.HardnessAt(depot, contracts)), contracts,
+                            $"{robot.Class}, depot {depot}");
             Assert.LessOrEqual(ProgressionBalance.MinimumContracts(RobotCatalog.Precision.Hardness), DrillRobotAsset().UnlockAfterContracts);
             Assert.IsEmpty(early, "hardness on sale before its floor:\n" + string.Join("\n", early));
         }

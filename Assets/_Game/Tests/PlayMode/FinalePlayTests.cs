@@ -115,7 +115,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(mining.Finale.Playing);
             Assert.AreEqual(FieldMenu.Cutscene, mining.Menu);
             yield return null;
-            Assert.IsNotNull(GameObject.Find("Finale"), "Ship, heart, beam and light stand on their own stage.");
+            Assert.IsNotNull(GameObject.Find("Finale"), "Heart, effects and light stand on their own stage.");
             Assert.IsNotNull(GameObject.Find("Planetenherz"));
             Assert.IsNotNull(GameObject.Find("Finale-Overlay"));
             Assert.IsNull(GameObject.Find("Spielanzeige"), "The HUD rests during the cutscene.");
@@ -143,7 +143,8 @@ namespace PlanetHarvest.Tests
             Assert.IsNull(GameObject.Find("Finale"), "The stage is cleaned up.");
             Assert.IsTrue(mining.Finale.AftermathShown, "The empty heart chamber stays.");
             Assert.AreEqual(restPosition, view.transform.localPosition);
-            Assert.AreEqual(restRotation, view.transform.localRotation);
+            // The player writes the eyes' world rotation every frame; the local one is derived and carries float noise.
+            Assert.Less(Quaternion.Angle(restRotation, view.transform.localRotation), .01f, "the view is back where the player looks");
             Assert.IsTrue(GameObject.Find("Endsequenz").activeInHierarchy);
 
             // Continue: free roam; the finale does not start again and a loaded unfinished state clears the chamber.
@@ -156,6 +157,50 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.IsFalse(mining.FinaleDone);
             Assert.IsFalse(mining.Finale.AftermathShown);
+        }
+
+        /// <summary>
+        /// Every phase of the scene in turn: the cannon plays its own firing sequence along it and is left at rest, nothing
+        /// of the freight moves, and the camera leaves the player and comes back.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheCannonFiresTheHeartPhaseByPhaseAndRestsAfterwards()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return new WaitForSeconds(.4f);
+            var mining = Object.FindFirstObjectByType<EarthMining>();
+            var view = Camera.main;
+            var restPosition = view.transform.localPosition;
+            float far = view.farClipPlane;
+            var cannon = mining.Elevator;
+            int arrivals = cannon.Freight.Arrivals, blasts = 0;
+            cannon.ShotFired += () => blasts++;
+            mining.RehearseFinale();
+            Assert.IsTrue(mining.Finale.Playing);
+            var sequence = mining.Finale.Sequence;
+            for (var phase = Progression.FinalePhase.Clamp; phase <= Progression.FinalePhase.Fade; phase++)
+            {
+                // The start of the phase, and a moment inside it.
+                sequence.Advance(Mathf.Max(0, Progression.FinaleSequence.StartOf(phase) - sequence.TotalElapsed) + .01f);
+                Assert.AreEqual(phase, sequence.Phase);
+                for (int i = 0; i < 6; i++) yield return null;
+                if (phase == Progression.FinalePhase.Overload)
+                    Assert.AreEqual(Logistics.FiringPhase.Charge, cannon.Firing.Phase, "The cannon charges with the overload.");
+                if (phase == Progression.FinalePhase.Shot) Assert.AreEqual(1, blasts, "The shot itself, once.");
+                if (phase == Progression.FinalePhase.Flight)
+                    Assert.Greater(Vector3.Distance(view.transform.position, cannon.MuzzlePoint), 60, "The camera follows the heart into space.");
+            }
+            mining.Finale.Skip();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(mining.Finale.Playing);
+            Assert.IsFalse(cannon.Staged);
+            Assert.IsFalse(cannon.Firing.Active, "The cannon rests.");
+            Assert.AreEqual(1, blasts);
+            Assert.AreEqual(arrivals, cannon.Freight.Arrivals);
+            Assert.AreEqual(restPosition, view.transform.localPosition);
+            Assert.AreEqual(far, view.farClipPlane);
+            Assert.IsFalse(mining.Finale.AftermathShown, "A rehearsal leaves the heart where it is.");
         }
 
         /// <summary>
@@ -199,14 +244,14 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 Assert.AreEqual(rest, view.localPosition, "The view is back at rest after the shake.");
 
-                // A loaded or joined world: the quota may jump (here from the fresh planet to 99 %), the elevator stays quiet.
+                // A loaded or joined world: the quota may jump (here to 98 %), the elevator stays quiet.
                 mining.RestoreFinale(false);
-                hud.ObserveQuota(.99);
-                Assert.IsFalse(hud.Toasts.Holds(Comment(6, .99)), "A loaded world only reseeds the quota watch.");
+                hud.ObserveQuota(.98);
+                Assert.IsFalse(hud.Toasts.Holds(Comment(6, .98)), "A loaded world only reseeds the quota watch.");
                 Assert.IsFalse(ViewShake.Active);
                 // Afterwards the watch runs normally again from the reseeded value.
-                hud.ObserveQuota(.9949);
-                Assert.IsTrue(hud.Toasts.Holds(Comment(8, .9949)));
+                hud.ObserveQuota(.989);
+                Assert.IsTrue(hud.Toasts.Holds(Comment(8, .989)));
             }
             finally { ViewShake.Restore(); }
         }

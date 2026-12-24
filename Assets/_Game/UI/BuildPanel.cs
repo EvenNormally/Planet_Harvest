@@ -15,8 +15,8 @@ namespace PlanetHarvest.UI
     /// Build plan (FieldMenu.Build; V / d-pad up anywhere on foot, key 7, R3 during a preview, plan §2): a visual
     /// catalogue in the style of the inventory reference. Six category pills on top (only the active category's cards
     /// are shown), a three-column card grid that scrolls, and a detail view of the selected card on the right.
-    /// <para>Cards: every <see cref="BuildingCatalog"/> entry, the tractor beam licence (logistics; upgrade only) and
-    /// every <see cref="ConstructionCatalog"/> part. A card shows the baked model picture (<see cref="GameIcons.Build"/>),
+    /// <para>Cards: every <see cref="BuildingCatalog"/> entry and every <see cref="ConstructionCatalog"/> part; the
+    /// licences of beams and building stages are sold aboard the station (<see cref="Progression.UpgradeLicenses"/>). A card shows the baked model picture (<see cref="GameIcons.Build"/>),
     /// built / limit or the one reason it is locked, the name, two key numbers of <see cref="BuildCardFacts"/> with a
     /// comparison bar, price and unlock. The detail view adds purpose, cost, unlock, footprint, every number, the limit
     /// and the upgrade as "now → next · price · [Ausbauen]" (<see cref="BuildCardFacts.Upgrade"/>).</para>
@@ -46,8 +46,6 @@ namespace PlanetHarvest.UI
         public const string LinkName = "Verknuepfen";
         public const string WalletName = "Guthaben", DemolishName = "Abbauen", PlaceName = "Platzieren", PinName = "HotbarZuweisen",
             UnpinName = "HotbarEntfernen", OverlayName = "HotbarZuweisung", DetailName = "Details";
-        /// <summary>Card of the tractor beam licence (no catalogue entry; its upgrade line keeps the id "beam").</summary>
-        public const string LicenceId = BuildCardFacts.BeamLine;
         /// <summary>A second click on the same card or upgrade within this time is a double click.</summary>
         public const float DoubleClickSeconds = .3f;
         /// <summary>Category pills: <see cref="BuildingCategory"/> 0..5.</summary>
@@ -86,11 +84,10 @@ namespace PlanetHarvest.UI
         {
             public string Id;
             public int Index, Category;
-            /// <summary>Catalogue entry, or null for a construction part and the licence.</summary>
+            /// <summary>Catalogue entry, or null for a construction part.</summary>
             public BuildingEntry Entry;
             /// <summary>Construction part, or null.</summary>
             public ModuleEntry Module;
-            public bool Licence;
             public RectTransform Rect;
             public Button Button;
             public Image Frame, Picture, Lock, Ring, Light, Coin;
@@ -100,8 +97,8 @@ namespace PlanetHarvest.UI
 
             /// <summary>Can be placed and pinned (catalogue entries that are not display-only, construction parts).</summary>
             public bool Placeable => Module != null || (Entry != null && Entry.Selectable);
-            public string NameKey => Module != null ? Module.NameKey : Entry != null ? Entry.NameKey : "building." + LicenceId;
-            public string PurposeKey => Module != null ? Module.PurposeKey : Entry != null ? Entry.PurposeKey : "building." + LicenceId + ".purpose";
+            public string NameKey => Module != null ? Module.NameKey : Entry.NameKey;
+            public string PurposeKey => Module != null ? Module.PurposeKey : Entry.PurposeKey;
         }
 
         private sealed class SlotView
@@ -163,7 +160,7 @@ namespace PlanetHarvest.UI
         /// <summary>True while the hotbar overlay ("Hotbar zuweisen") is shown.</summary>
         public bool HotbarOverlayOpen => overlayOpen;
 
-        /// <summary>Id of the selected card (catalogue id, "beam" or construction part id), or null.</summary>
+        /// <summary>Id of the selected card (catalogue id or construction part id), or null.</summary>
         public string SelectedId => selected != null ? selected.Id : null;
 
         /// <summary>Active category (<see cref="BuildingCategory"/> value).</summary>
@@ -172,20 +169,19 @@ namespace PlanetHarvest.UI
         /// <summary>Id of a category pill ("logistics" … "construction"; <c>BuildCategory:&lt;id&gt;</c>).</summary>
         public static string CategoryId(int category) => category >= 0 && category < Categories ? CategoryIds[category] : null;
 
-        /// <summary>Category a card id belongs to (catalogue entries, the licence, construction parts), or -1.</summary>
+        /// <summary>Category a card id belongs to (catalogue entries, construction parts), or -1.</summary>
         public static int CategoryOf(string id)
         {
             if (string.IsNullOrEmpty(id)) return -1;
-            if (id == LicenceId) return (int)BuildingCategory.Logistics;
             if (BuildingCatalog.TryGet(id, out var entry)) return (int)entry.Category;
             return ConstructionCatalog.TryGet(id, out _) ? (int)BuildingCategory.Construction : -1;
         }
 
-        /// <summary>Upgrade line a card shows: the licence for hopper, mast and the licence card, the entry's own line, or null.</summary>
+        /// <summary>Upgrade line a card shows: the beam line for hopper and mast, the entry's own line, or null.</summary>
         public static string UpgradeLineOf(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            if (id == LicenceId || id == "hopper" || id == "waterbeam" || id == "mast") return BuildCardFacts.BeamLine;
+            if (id == "hopper" || id == "waterbeam" || id == "mast") return BuildCardFacts.BeamLine;
             var lines = BuildingCatalog.UpgradeLines;
             for (int i = 0; i < lines.Count; i++)
                 if (lines[i] == id) return id;
@@ -277,27 +273,16 @@ namespace PlanetHarvest.UI
             var modules = ConstructionCatalog.Entries;
             int offered = 0;
             for (int i = 0; i < entries.Count; i++) if (entries[i].Offered) offered++;
-            cards = new Card[offered + 1 + modules.Count];
+            cards = new Card[offered + modules.Count];
             int n = 0;
             for (int i = 0; i < entries.Count; i++)
             {
                 if (!entries[i].Offered) continue;
-                cards[n] = MakeCard(n, entries[i].Id, (int)entries[i].Category, entries[i], null, false);
-                n++;
-                // The licence card follows the mast (both are the beam chain).
-                if (entries[i].Id == "mast")
-                {
-                    cards[n] = MakeCard(n, LicenceId, (int)BuildingCategory.Logistics, null, null, true);
-                    n++;
-                }
-            }
-            if (n == offered)
-            {
-                cards[n] = MakeCard(n, LicenceId, (int)BuildingCategory.Logistics, null, null, true);
+                cards[n] = MakeCard(n, entries[i].Id, (int)entries[i].Category, entries[i], null);
                 n++;
             }
             for (int i = 0; i < modules.Count; i++, n++)
-                cards[n] = MakeCard(n, modules[i].Id, (int)BuildingCategory.Construction, null, modules[i], false);
+                cards[n] = MakeCard(n, modules[i].Id, (int)BuildingCategory.Construction, null, modules[i]);
             visible = new Card[cards.Length];
         }
 
@@ -306,12 +291,11 @@ namespace PlanetHarvest.UI
 
         private static float ContentWidth => 2 * Inset + Columns * CardW + (Columns - 1) * GapX;
 
-        private Card MakeCard(int index, string id, int cardCategory, BuildingEntry entry, ModuleEntry module, bool licence)
+        private Card MakeCard(int index, string id, int cardCategory, BuildingEntry entry, ModuleEntry module)
         {
             var c = new Card
             {
-                Id = id, Index = index, Category = Mathf.Clamp(cardCategory, 0, Categories - 1), Entry = entry, Module = module,
-                Licence = licence
+                Id = id, Index = index, Category = Mathf.Clamp(cardCategory, 0, Categories - 1), Entry = entry, Module = module
             };
             c.Frame = UiKit.Box(content, 0, 0, CardW, CardH, UiKit.DeepTile);
             c.Frame.name = EntryPrefix + id;
@@ -639,8 +623,7 @@ namespace PlanetHarvest.UI
         {
             if (c == null || !mining || mining.Menu != FieldMenu.Build || Time.frameCount == placedFrame) return;
             placedFrame = Time.frameCount;
-            // The licence is bought, not placed (its upgrade button); display entries name their reason in ChooseEntry.
-            if (c.Licence) return;
+            // Display entries name their reason in ChooseEntry.
             if (!mining.ChooseEntry(c.Id)) dirty = true;
         }
 
@@ -883,6 +866,7 @@ namespace PlanetHarvest.UI
                     hash = hash * 31 + beams.License;
                     hash = hash * 31 + beams.BuildTier;
                 }
+                hash = hash * 31 + mining.Licenses.Revision;
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Precision);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Sweeper);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Giant);
@@ -934,20 +918,13 @@ namespace PlanetHarvest.UI
 
         /// <summary>
         /// The one reason a card cannot be placed now (key and argument) or null. <paramref name="info"/> marks reasons
-        /// that are no lock (display-only entry, licence at its highest tier).
+        /// that are no lock (display-only entry).
         /// </summary>
         private string Problem(Card c, out object argument, out bool info)
         {
             argument = null;
             info = false;
             var buildings = mining ? mining.Buildings : null;
-            if (c.Licence)
-            {
-                if (!buildings) return null;
-                string reason = buildings.UpgradeProblem(LicenceId, out argument);
-                info = reason == "building.maxLevel";
-                return reason;
-            }
             if (c.Module != null) return ModuleProblem(c.Module, out argument);
             if (!c.Entry.Selectable)
             {
@@ -980,18 +957,12 @@ namespace PlanetHarvest.UI
         private int UnlockOf(Card c)
         {
             if (c.Module != null) return c.Module.UnlockContracts;
-            if (c.Licence)
-            {
-                int level = LicenceLevel;
-                return level < BeamTiers.Highest ? BeamTiers.LicenseContracts(level + 1) : 0;
-            }
             return c.Entry.Selectable ? c.Entry.UnlockContracts(0) : 0;
         }
 
         private string CountText(Card c, int completed)
         {
             if (c.Module != null) return Localization.Text("panel.ready");
-            if (c.Licence) return Localization.Format("panel.licence", BeamTiers.Numeral(LicenceLevel));
             var buildings = mining.Buildings;
             int count = buildings ? buildings.CountOf(c.Entry) : 0;
             int limit = buildings ? buildings.LimitOf(c.Entry) : BuildingCatalog.Limit(c.Entry, completed, -1);
@@ -1001,18 +972,16 @@ namespace PlanetHarvest.UI
         private int PriceOf(Card c)
         {
             if (c.Module != null) return c.Module.Price;
-            if (c.Licence) return mining.Beams ? mining.Beams.NextLicensePrice : 0;
             return mining.Buildings ? mining.Buildings.PriceOf(c.Entry) : c.Entry.Price(0);
         }
 
-        /// <summary>The cost line shows an amount (not "already standing" or "highest level").</summary>
-        private bool HasPrice(Card c) => !(c.Entry != null && (!c.Entry.Selectable || c.Entry.Tiers == 0)) && !(c.Licence && PriceOf(c) <= 0);
+        /// <summary>The cost line shows an amount (not "already standing").</summary>
+        private static bool HasPrice(Card c) => c.Entry == null || (c.Entry.Selectable && c.Entry.Tiers > 0);
 
         private string CostText(Card c, bool levels)
         {
             if (c.Entry != null && (!c.Entry.Selectable || c.Entry.Tiers == 0)) return Localization.Text("panel.noCost");
             int price = PriceOf(c);
-            if (c.Licence && price <= 0) return Localization.Text(levels ? "building.maxLevel" : "panel.maxShort");
             if (levels && c.Entry != null && c.Entry.Upgradeable) return Localization.Format("panel.costLevels", price, c.Entry.Tiers);
             return Localization.Format("panel.cost", price);
         }
@@ -1024,7 +993,7 @@ namespace PlanetHarvest.UI
             return unlock <= 0 ? Localization.Text("panel.free") : Localization.Format("panel.fromContract", unlock);
         }
 
-        private int FactsOf(Card c) => BuildCardFacts.Fill(c.Licence ? "mast" : c.Id, context, facts);
+        private int FactsOf(Card c) => BuildCardFacts.Fill(c.Id, context, facts);
 
         private void FillCard(Card c, int completed)
         {
@@ -1163,7 +1132,6 @@ namespace PlanetHarvest.UI
 
         private string SizeText(Card c)
         {
-            if (c.Licence) return null;
             if (c.Module != null)
             {
                 var m = c.Module;
@@ -1179,7 +1147,6 @@ namespace PlanetHarvest.UI
 
         private string LimitText(Card c, int completed)
         {
-            if (c.Licence) return null;
             if (c.Module != null) return Localization.Format("module.limit", ConstructionCatalog.MaxModules);
             int limit = mining.Buildings ? mining.Buildings.LimitOf(c.Entry) : BuildingCatalog.Limit(c.Entry, completed, -1);
             return limit >= BuildingCatalog.Unlimited ? Localization.Text("panel.unlimited") : limit.ToString();

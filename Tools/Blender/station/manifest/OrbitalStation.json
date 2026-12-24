@@ -1,0 +1,3080 @@
+{
+ "name": "OrbitalStation",
+ "description": "Menschliche Raumstation: 96-m-Gittertraeger mit acht Solarfluegeln, fuenf begehbare Raeume auf einer Ebene, Kuppel mit sieben kleinen Fenstern zum Planeten.",
+ "fbx": "Assets/_Game/Art/Models/Station/OrbitalStation.fbx",
+ "module": "sta_orbital",
+ "parts": {
+  "ST_Hull": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_Truss": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_Radiators": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_01": {
+   "pivot": [
+    -40.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_02": {
+   "pivot": [
+    -40.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_03": {
+   "pivot": [
+    -27.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_04": {
+   "pivot": [
+    -27.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_05": {
+   "pivot": [
+    27.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_06": {
+   "pivot": [
+    27.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_07": {
+   "pivot": [
+    40.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_SolarWing_08": {
+   "pivot": [
+    40.5,
+    7.2,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_Dish": {
+   "pivot": [
+    7.5,
+    11.1,
+    9.0
+   ],
+   "parent": null
+  },
+  "ST_In_Arrival": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_In_Tools": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_Clamp_01": {
+   "pivot": [
+    -1.555,
+    0.985,
+    6.45
+   ],
+   "parent": null
+  },
+  "ST_Lamp_01": {
+   "pivot": [
+    -1.84,
+    2.03,
+    6.45
+   ],
+   "parent": null
+  },
+  "ST_Clamp_02": {
+   "pivot": [
+    1.555,
+    0.985,
+    6.45
+   ],
+   "parent": null
+  },
+  "ST_Lamp_02": {
+   "pivot": [
+    1.84,
+    2.03,
+    6.45
+   ],
+   "parent": null
+  },
+  "ST_Clamp_03": {
+   "pivot": [
+    -1.555,
+    0.985,
+    8.05
+   ],
+   "parent": null
+  },
+  "ST_Lamp_03": {
+   "pivot": [
+    -1.84,
+    2.03,
+    8.05
+   ],
+   "parent": null
+  },
+  "ST_Clamp_04": {
+   "pivot": [
+    1.555,
+    0.985,
+    8.05
+   ],
+   "parent": null
+  },
+  "ST_Lamp_04": {
+   "pivot": [
+    1.84,
+    2.03,
+    8.05
+   ],
+   "parent": null
+  },
+  "ST_Clamp_05": {
+   "pivot": [
+    -1.555,
+    0.985,
+    9.65
+   ],
+   "parent": null
+  },
+  "ST_Lamp_05": {
+   "pivot": [
+    -1.84,
+    2.03,
+    9.65
+   ],
+   "parent": null
+  },
+  "ST_Clamp_06": {
+   "pivot": [
+    1.555,
+    0.985,
+    9.65
+   ],
+   "parent": null
+  },
+  "ST_Lamp_06": {
+   "pivot": [
+    1.84,
+    2.03,
+    9.65
+   ],
+   "parent": null
+  },
+  "ST_Clamp_07": {
+   "pivot": [
+    -1.555,
+    0.985,
+    11.25
+   ],
+   "parent": null
+  },
+  "ST_Lamp_07": {
+   "pivot": [
+    -1.84,
+    2.03,
+    11.25
+   ],
+   "parent": null
+  },
+  "ST_Clamp_08": {
+   "pivot": [
+    1.555,
+    0.985,
+    11.25
+   ],
+   "parent": null
+  },
+  "ST_Lamp_08": {
+   "pivot": [
+    1.84,
+    2.03,
+    11.25
+   ],
+   "parent": null
+  },
+  "ST_Clamp_09": {
+   "pivot": [
+    -1.555,
+    0.985,
+    12.85
+   ],
+   "parent": null
+  },
+  "ST_Lamp_09": {
+   "pivot": [
+    -1.84,
+    2.03,
+    12.85
+   ],
+   "parent": null
+  },
+  "ST_Clamp_10": {
+   "pivot": [
+    1.555,
+    0.985,
+    12.85
+   ],
+   "parent": null
+  },
+  "ST_Lamp_10": {
+   "pivot": [
+    1.84,
+    2.03,
+    12.85
+   ],
+   "parent": null
+  },
+  "ST_Clamp_11": {
+   "pivot": [
+    -1.555,
+    0.985,
+    14.45
+   ],
+   "parent": null
+  },
+  "ST_Lamp_11": {
+   "pivot": [
+    -1.84,
+    2.03,
+    14.45
+   ],
+   "parent": null
+  },
+  "ST_Clamp_12": {
+   "pivot": [
+    1.555,
+    0.985,
+    14.45
+   ],
+   "parent": null
+  },
+  "ST_Lamp_12": {
+   "pivot": [
+    1.84,
+    2.03,
+    14.45
+   ],
+   "parent": null
+  },
+  "ST_Clamp_13": {
+   "pivot": [
+    -1.555,
+    0.985,
+    16.05
+   ],
+   "parent": null
+  },
+  "ST_Lamp_13": {
+   "pivot": [
+    -1.84,
+    2.03,
+    16.05
+   ],
+   "parent": null
+  },
+  "ST_Clamp_14": {
+   "pivot": [
+    1.555,
+    0.985,
+    16.05
+   ],
+   "parent": null
+  },
+  "ST_Lamp_14": {
+   "pivot": [
+    1.84,
+    2.03,
+    16.05
+   ],
+   "parent": null
+  },
+  "ST_In_Upgrades": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_Turntable_Top": {
+   "pivot": [
+    -9.4,
+    0.2,
+    0.0
+   ],
+   "parent": null
+  },
+  "ST_ArmA_Base": {
+   "pivot": [
+    -7.95,
+    3.54,
+    2.0
+   ],
+   "parent": null
+  },
+  "ST_ArmA_Shoulder": {
+   "pivot": [
+    -7.95,
+    3.0,
+    2.0
+   ],
+   "parent": "ST_ArmA_Base"
+  },
+  "ST_ArmA_Elbow": {
+   "pivot": [
+    -7.95,
+    2.45,
+    3.2
+   ],
+   "parent": "ST_ArmA_Shoulder"
+  },
+  "ST_ArmA_Wrist": {
+   "pivot": [
+    -7.95,
+    2.62,
+    1.98
+   ],
+   "parent": "ST_ArmA_Elbow"
+  },
+  "ST_ArmA_Head": {
+   "pivot": [
+    -7.95,
+    2.36,
+    1.98
+   ],
+   "parent": "ST_ArmA_Wrist"
+  },
+  "ST_ArmB_Base": {
+   "pivot": [
+    -10.85,
+    3.54,
+    -2.0
+   ],
+   "parent": null
+  },
+  "ST_ArmB_Shoulder": {
+   "pivot": [
+    -10.85,
+    3.0,
+    -2.0
+   ],
+   "parent": "ST_ArmB_Base"
+  },
+  "ST_ArmB_Elbow": {
+   "pivot": [
+    -10.85,
+    2.45,
+    -3.2
+   ],
+   "parent": "ST_ArmB_Shoulder"
+  },
+  "ST_ArmB_Wrist": {
+   "pivot": [
+    -10.85,
+    2.62,
+    -1.98
+   ],
+   "parent": "ST_ArmB_Elbow"
+  },
+  "ST_ArmB_Head": {
+   "pivot": [
+    -10.85,
+    2.36,
+    -1.98
+   ],
+   "parent": "ST_ArmB_Wrist"
+  },
+  "ST_BeamEmitter": {
+   "pivot": [
+    -14.35,
+    1.4,
+    -2.75
+   ],
+   "parent": null
+  },
+  "ST_In_Cupola": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_In_Quarters": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {
+  "ST_Pad": {
+   "point": [
+    0,
+    0,
+    0
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Crew_01": {
+   "point": [
+    1.85,
+    0,
+    1.85
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    -0.7071,
+    0.0,
+    -0.7071
+   ],
+   "rotation": [
+    0.0,
+    -0.9239,
+    0.0,
+    0.3827
+   ],
+   "yaw": -135.0
+  },
+  "ST_Sign_Tools": {
+   "point": [
+    0.0,
+    2.755,
+    2.455
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Sign_Upgrades": {
+   "point": [
+    -2.455,
+    2.755,
+    0.0
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Sign_Cupola": {
+   "point": [
+    0.0,
+    2.755,
+    -2.455
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Sign_Quarters": {
+   "point": [
+    2.455,
+    2.755,
+    0.0
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Sign_Arrival": {
+   "point": [
+    0.0,
+    2.755,
+    4.195
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Tool_01": {
+   "point": [
+    -1.7,
+    1.3,
+    6.45
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_02": {
+   "point": [
+    1.7,
+    1.3,
+    6.45
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Tool_03": {
+   "point": [
+    -1.7,
+    1.3,
+    8.05
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_04": {
+   "point": [
+    1.7,
+    1.3,
+    8.05
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Tool_05": {
+   "point": [
+    -1.7,
+    1.3,
+    9.65
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_06": {
+   "point": [
+    1.7,
+    1.3,
+    9.65
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Tool_07": {
+   "point": [
+    -1.7,
+    1.3,
+    11.25
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_08": {
+   "point": [
+    1.7,
+    1.3,
+    11.25
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Tool_09": {
+   "point": [
+    -1.7,
+    1.3,
+    12.85
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_10": {
+   "point": [
+    1.7,
+    1.3,
+    12.85
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Tool_11": {
+   "point": [
+    -1.7,
+    1.3,
+    14.45
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_12": {
+   "point": [
+    1.7,
+    1.3,
+    14.45
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Tool_13": {
+   "point": [
+    -1.7,
+    1.3,
+    16.05
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": 90.0
+  },
+  "ST_Tool_14": {
+   "point": [
+    1.7,
+    1.3,
+    16.05
+   ],
+   "parent": "ST_In_Tools",
+   "forward": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071,
+    0.0,
+    0.7071
+   ],
+   "yaw": -90.0
+  },
+  "ST_Turntable": {
+   "point": [
+    -9.4,
+    0.2,
+    0.0
+   ],
+   "parent": "ST_Turntable_Top",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Desk_Tools": {
+   "point": [
+    -6.5,
+    1.06,
+    2.98
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Desk_Pack": {
+   "point": [
+    -9.4,
+    1.06,
+    2.98
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Desk_Vehicles": {
+   "point": [
+    -6.5,
+    1.06,
+    -2.98
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Desk_Machines": {
+   "point": [
+    -9.4,
+    1.06,
+    -2.98
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Desk_Beam": {
+   "point": [
+    -12.3,
+    1.06,
+    -2.98
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_BeamFrom": {
+   "point": [
+    -14.35,
+    1.4,
+    -2.25
+   ],
+   "parent": "ST_BeamEmitter",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_BeamTo": {
+   "point": [
+    -14.35,
+    1.4,
+    2.735
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Window_01": {
+   "point": [
+    0.0,
+    1.6,
+    -10.82
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Window_02": {
+   "point": [
+    -0.815,
+    2.0706,
+    -10.4991
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    -0.5389,
+    0.3111,
+    -0.7828
+   ],
+   "rotation": [
+    -0.0468,
+    -0.943,
+    -0.1504,
+    0.2932
+   ],
+   "yaw": -145.457
+  },
+  "ST_Window_03": {
+   "point": [
+    -0.0,
+    2.5411,
+    -10.4991
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.0,
+    0.6222,
+    -0.7828
+   ],
+   "rotation": [
+    0.0,
+    -0.9441,
+    -0.3295,
+    0.0
+   ],
+   "yaw": -180.0
+  },
+  "ST_Window_04": {
+   "point": [
+    0.815,
+    2.0706,
+    -10.4991
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.5389,
+    0.3111,
+    -0.7828
+   ],
+   "rotation": [
+    -0.0468,
+    0.943,
+    0.1504,
+    0.2932
+   ],
+   "yaw": 145.457
+  },
+  "ST_Window_05": {
+   "point": [
+    0.815,
+    1.1294,
+    -10.4991
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.5389,
+    -0.3111,
+    -0.7828
+   ],
+   "rotation": [
+    0.0468,
+    0.943,
+    -0.1504,
+    0.2932
+   ],
+   "yaw": 145.457
+  },
+  "ST_Window_06": {
+   "point": [
+    0.0,
+    0.6589,
+    -10.4991
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.0,
+    -0.6222,
+    -0.7828
+   ],
+   "rotation": [
+    0.0,
+    0.9441,
+    -0.3295,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Window_07": {
+   "point": [
+    -0.815,
+    1.1294,
+    -10.4991
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    -0.5389,
+    -0.3111,
+    -0.7828
+   ],
+   "rotation": [
+    0.0468,
+    -0.943,
+    0.1504,
+    0.2932
+   ],
+   "yaw": -145.457
+  },
+  "ST_Holo": {
+   "point": [
+    0.0,
+    0.95,
+    -6.9
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Arcade_01": {
+   "point": [
+    6.15,
+    0,
+    1.68
+   ],
+   "parent": "ST_In_Quarters",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Arcade_02": {
+   "point": [
+    7.75,
+    0,
+    1.68
+   ],
+   "parent": "ST_In_Quarters",
+   "forward": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rotation": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_Status": {
+   "point": [
+    7.4,
+    1.62,
+    -2.09
+   ],
+   "parent": "ST_In_Quarters",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_Crew_02": {
+   "point": [
+    10.1,
+    0,
+    0.95
+   ],
+   "parent": "ST_In_Quarters",
+   "forward": [
+    0.5145,
+    0.0,
+    -0.8575
+   ],
+   "rotation": [
+    0.0,
+    0.9637,
+    0.0,
+    0.2669
+   ],
+   "yaw": 149.036
+  }
+ },
+ "size": [
+  96.3,
+  54.26,
+  34.122
+ ],
+ "lo": [
+  -48.15,
+  -19.93,
+  -10.963
+ ],
+ "hi": [
+  48.15,
+  34.33,
+  23.159
+ ],
+ "triangles": [
+  349990,
+  48062,
+  8714
+ ],
+ "moving": [
+  {
+   "name": "ST_SolarWing_01",
+   "parent": null,
+   "pivot": [
+    -40.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_02",
+   "parent": null,
+   "pivot": [
+    -40.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_03",
+   "parent": null,
+   "pivot": [
+    -27.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_04",
+   "parent": null,
+   "pivot": [
+    -27.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_05",
+   "parent": null,
+   "pivot": [
+    27.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_06",
+   "parent": null,
+   "pivot": [
+    27.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_07",
+   "parent": null,
+   "pivot": [
+    40.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_SolarWing_08",
+   "parent": null,
+   "pivot": [
+    40.5,
+    7.2,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "sun",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "follows the sun about the truss; the two wings of a station (odd = up, even = down) keep the same angle"
+  },
+  {
+   "name": "ST_Dish",
+   "parent": null,
+   "pivot": [
+    7.5,
+    11.1,
+    9.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 150.0,
+   "unit": "deg",
+   "signal": "dish",
+   "rest": 0.0,
+   "range": [
+    -150.0,
+    150.0
+   ],
+   "animation": "searches about y; may also nod about x from -5 to +8 degrees"
+  },
+  {
+   "name": "ST_Clamp_01",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    6.45
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_02",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    6.45
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_03",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    8.05
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_04",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    8.05
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_05",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    9.65
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_06",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    9.65
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_07",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    11.25
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_08",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    11.25
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_09",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    12.85
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_10",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    12.85
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_11",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    14.45
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_12",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    14.45
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_13",
+   "parent": null,
+   "pivot": [
+    -1.555,
+    0.985,
+    16.05
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Clamp_14",
+   "parent": null,
+   "pivot": [
+    1.555,
+    0.985,
+    16.05
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 90.0,
+   "unit": "deg",
+   "signal": "unlock",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    90.0
+   ],
+   "animation": "0 = shut in front of the tool, +90 about x = open"
+  },
+  {
+   "name": "ST_Turntable_Top",
+   "parent": null,
+   "pivot": [
+    -9.4,
+    0.2,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 360.0,
+   "unit": "deg",
+   "signal": "table",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    360.0
+   ],
+   "animation": "turns the piece that is worked on"
+  },
+  {
+   "name": "ST_ArmA_Base",
+   "parent": null,
+   "pivot": [
+    -7.95,
+    3.54,
+    2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 100.0,
+   "unit": "deg",
+   "signal": "armA_base",
+   "rest": 0.0,
+   "range": [
+    -100.0,
+    100.0
+   ],
+   "animation": "slews the arm"
+  },
+  {
+   "name": "ST_ArmA_Shoulder",
+   "parent": "ST_ArmA_Base",
+   "pivot": [
+    -7.95,
+    3.0,
+    2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 70.0,
+   "unit": "deg",
+   "signal": "armA_shoulder",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    70.0
+   ],
+   "animation": "lowers the upper arm"
+  },
+  {
+   "name": "ST_ArmA_Elbow",
+   "parent": "ST_ArmA_Shoulder",
+   "pivot": [
+    -7.95,
+    2.45,
+    3.2
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -60.0,
+   "unit": "deg",
+   "signal": "armA_elbow",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    0.0
+   ],
+   "animation": "opens the arm"
+  },
+  {
+   "name": "ST_ArmA_Wrist",
+   "parent": "ST_ArmA_Elbow",
+   "pivot": [
+    -7.95,
+    2.62,
+    1.98
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 12.0,
+   "unit": "deg",
+   "signal": "armA_wrist",
+   "rest": 0.0,
+   "range": [
+    -12.0,
+    12.0
+   ],
+   "animation": "keeps the head upright"
+  },
+  {
+   "name": "ST_ArmA_Head",
+   "parent": "ST_ArmA_Wrist",
+   "pivot": [
+    -7.95,
+    2.36,
+    1.98
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 180.0,
+   "unit": "deg",
+   "signal": "armA_head",
+   "rest": 0.0,
+   "range": [
+    -180.0,
+    180.0
+   ],
+   "animation": "turns the tool"
+  },
+  {
+   "name": "ST_ArmB_Base",
+   "parent": null,
+   "pivot": [
+    -10.85,
+    3.54,
+    -2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 100.0,
+   "unit": "deg",
+   "signal": "armB_base",
+   "rest": 0.0,
+   "range": [
+    -100.0,
+    100.0
+   ],
+   "animation": "slews the arm"
+  },
+  {
+   "name": "ST_ArmB_Shoulder",
+   "parent": "ST_ArmB_Base",
+   "pivot": [
+    -10.85,
+    3.0,
+    -2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -70.0,
+   "unit": "deg",
+   "signal": "armB_shoulder",
+   "rest": 0.0,
+   "range": [
+    -70.0,
+    0.0
+   ],
+   "animation": "lowers the upper arm"
+  },
+  {
+   "name": "ST_ArmB_Elbow",
+   "parent": "ST_ArmB_Shoulder",
+   "pivot": [
+    -10.85,
+    2.45,
+    -3.2
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "armB_elbow",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    60.0
+   ],
+   "animation": "opens the arm"
+  },
+  {
+   "name": "ST_ArmB_Wrist",
+   "parent": "ST_ArmB_Elbow",
+   "pivot": [
+    -10.85,
+    2.62,
+    -1.98
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 12.0,
+   "unit": "deg",
+   "signal": "armB_wrist",
+   "rest": 0.0,
+   "range": [
+    -12.0,
+    12.0
+   ],
+   "animation": "keeps the head upright"
+  },
+  {
+   "name": "ST_ArmB_Head",
+   "parent": "ST_ArmB_Wrist",
+   "pivot": [
+    -10.85,
+    2.36,
+    -1.98
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 180.0,
+   "unit": "deg",
+   "signal": "armB_head",
+   "rest": 0.0,
+   "range": [
+    -180.0,
+    180.0
+   ],
+   "animation": "turns the tool"
+  },
+  {
+   "name": "ST_BeamEmitter",
+   "parent": null,
+   "pivot": [
+    -14.35,
+    1.4,
+    -2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 18.0,
+   "unit": "deg",
+   "signal": "beam",
+   "rest": 0.0,
+   "range": [
+    -18.0,
+    18.0
+   ],
+   "animation": "nods while it searches the target"
+  }
+ ],
+ "colliders": {
+  "COL_Box_Arrival_Floor": {
+   "centre": [
+    0.0,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    5.0,
+    0.3,
+    5.0
+   ]
+  },
+  "COL_Box_Arrival_Ceiling": {
+   "centre": [
+    0.0,
+    3.15,
+    0.0
+   ],
+   "size": [
+    5.0,
+    0.3,
+    5.0
+   ]
+  },
+  "COL_Box_Arrival_Cupola_L": {
+   "centre": [
+    1.7,
+    1.5,
+    -3.205
+   ],
+   "size": [
+    1.6,
+    3.0,
+    1.89
+   ]
+  },
+  "COL_Box_Cupola_Door_L": {
+   "centre": [
+    1.55,
+    1.5,
+    -4.12
+   ],
+   "size": [
+    1.3,
+    3.0,
+    0.14
+   ]
+  },
+  "COL_Box_Arrival_Cupola_R": {
+   "centre": [
+    -1.7,
+    1.5,
+    -3.205
+   ],
+   "size": [
+    1.6,
+    3.0,
+    1.89
+   ]
+  },
+  "COL_Box_Cupola_Door_R": {
+   "centre": [
+    -1.55,
+    1.5,
+    -4.12
+   ],
+   "size": [
+    1.3,
+    3.0,
+    0.14
+   ]
+  },
+  "COL_Box_Cupola_Lintel": {
+   "centre": [
+    0.0,
+    2.75,
+    -3.325
+   ],
+   "size": [
+    1.8,
+    0.5,
+    1.75
+   ]
+  },
+  "COL_Box_Cupola_Passage_Floor": {
+   "centre": [
+    0.0,
+    -0.15,
+    -3.325
+   ],
+   "size": [
+    1.8,
+    0.3,
+    1.65
+   ]
+  },
+  "COL_Box_Cupola_Floor": {
+   "centre": [
+    0.0,
+    -0.15,
+    -7.15
+   ],
+   "size": [
+    4.4,
+    0.3,
+    6.0
+   ]
+  },
+  "COL_Box_Cupola_Ceiling": {
+   "centre": [
+    0.0,
+    3.15,
+    -7.15
+   ],
+   "size": [
+    4.4,
+    0.3,
+    6.0
+   ]
+  },
+  "COL_Box_Cupola_End": {
+   "centre": [
+    0.0,
+    1.5,
+    -10.3
+   ],
+   "size": [
+    4.4,
+    3.0,
+    0.3
+   ]
+  },
+  "COL_Box_Cupola_Wall_L": {
+   "centre": [
+    2.2,
+    1.5,
+    -7.15
+   ],
+   "size": [
+    0.6,
+    3.0,
+    6.0
+   ]
+  },
+  "COL_Box_Cupola_Wall_R": {
+   "centre": [
+    -2.2,
+    1.5,
+    -7.15
+   ],
+   "size": [
+    0.6,
+    3.0,
+    6.0
+   ]
+  },
+  "COL_Box_Arrival_Tools_L": {
+   "centre": [
+    -1.7,
+    1.5,
+    3.205
+   ],
+   "size": [
+    1.6,
+    3.0,
+    1.89
+   ]
+  },
+  "COL_Box_Tools_Door_L": {
+   "centre": [
+    -1.55,
+    1.5,
+    4.12
+   ],
+   "size": [
+    1.3,
+    3.0,
+    0.14
+   ]
+  },
+  "COL_Box_Arrival_Tools_R": {
+   "centre": [
+    1.7,
+    1.5,
+    3.205
+   ],
+   "size": [
+    1.6,
+    3.0,
+    1.89
+   ]
+  },
+  "COL_Box_Tools_Door_R": {
+   "centre": [
+    1.55,
+    1.5,
+    4.12
+   ],
+   "size": [
+    1.3,
+    3.0,
+    0.14
+   ]
+  },
+  "COL_Box_Tools_Lintel": {
+   "centre": [
+    0.0,
+    2.75,
+    3.325
+   ],
+   "size": [
+    1.8,
+    0.5,
+    1.75
+   ]
+  },
+  "COL_Box_Tools_Passage_Floor": {
+   "centre": [
+    0.0,
+    -0.15,
+    3.325
+   ],
+   "size": [
+    1.8,
+    0.3,
+    1.65
+   ]
+  },
+  "COL_Box_Tools_Floor": {
+   "centre": [
+    0.0,
+    -0.15,
+    11.25
+   ],
+   "size": [
+    4.4,
+    0.3,
+    14.2
+   ]
+  },
+  "COL_Box_Tools_Ceiling": {
+   "centre": [
+    0.0,
+    3.15,
+    11.25
+   ],
+   "size": [
+    4.4,
+    0.3,
+    14.2
+   ]
+  },
+  "COL_Box_Tools_End": {
+   "centre": [
+    0.0,
+    1.5,
+    18.45
+   ],
+   "size": [
+    4.4,
+    3.0,
+    0.4
+   ]
+  },
+  "COL_Box_Tools_Wall_L1": {
+   "centre": [
+    -2.05,
+    1.5,
+    4.9
+   ],
+   "size": [
+    0.3,
+    3.0,
+    1.5
+   ]
+  },
+  "COL_Box_Tools_Wall_L2": {
+   "centre": [
+    -1.84,
+    1.5,
+    11.25
+   ],
+   "size": [
+    0.72,
+    3.0,
+    11.2
+   ]
+  },
+  "COL_Box_Tools_Wall_L3": {
+   "centre": [
+    -2.05,
+    1.5,
+    17.6
+   ],
+   "size": [
+    0.3,
+    3.0,
+    1.5
+   ]
+  },
+  "COL_Box_Tools_Wall_R1": {
+   "centre": [
+    2.05,
+    1.5,
+    4.9
+   ],
+   "size": [
+    0.3,
+    3.0,
+    1.5
+   ]
+  },
+  "COL_Box_Tools_Wall_R2": {
+   "centre": [
+    1.84,
+    1.5,
+    11.25
+   ],
+   "size": [
+    0.72,
+    3.0,
+    11.2
+   ]
+  },
+  "COL_Box_Tools_Wall_R3": {
+   "centre": [
+    2.05,
+    1.5,
+    17.6
+   ],
+   "size": [
+    0.3,
+    3.0,
+    1.5
+   ]
+  },
+  "COL_Box_Arrival_Upgrades_L": {
+   "centre": [
+    -3.205,
+    1.5,
+    -1.7
+   ],
+   "size": [
+    1.89,
+    3.0,
+    1.6
+   ]
+  },
+  "COL_Box_Upgrades_Door_L": {
+   "centre": [
+    -4.12,
+    1.8,
+    -2.25
+   ],
+   "size": [
+    0.14,
+    3.6,
+    2.7
+   ]
+  },
+  "COL_Box_Arrival_Upgrades_R": {
+   "centre": [
+    -3.205,
+    1.5,
+    1.7
+   ],
+   "size": [
+    1.89,
+    3.0,
+    1.6
+   ]
+  },
+  "COL_Box_Upgrades_Door_R": {
+   "centre": [
+    -4.12,
+    1.8,
+    2.25
+   ],
+   "size": [
+    0.14,
+    3.6,
+    2.7
+   ]
+  },
+  "COL_Box_Upgrades_Lintel": {
+   "centre": [
+    -3.325,
+    3.05,
+    0.0
+   ],
+   "size": [
+    1.75,
+    1.1,
+    1.8
+   ]
+  },
+  "COL_Box_Upgrades_Passage_Floor": {
+   "centre": [
+    -3.325,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    1.65,
+    0.3,
+    1.8
+   ]
+  },
+  "COL_Box_Upgrades_Floor": {
+   "centre": [
+    -9.65,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    11.0,
+    0.3,
+    7.2
+   ]
+  },
+  "COL_Box_Upgrades_Ceiling": {
+   "centre": [
+    -9.65,
+    3.75,
+    0.0
+   ],
+   "size": [
+    11.0,
+    0.3,
+    7.2
+   ]
+  },
+  "COL_Box_Upgrades_End": {
+   "centre": [
+    -15.25,
+    1.8,
+    0.0
+   ],
+   "size": [
+    0.4,
+    3.6,
+    7.2
+   ]
+  },
+  "COL_Box_Upgrades_Wall_L": {
+   "centre": [
+    -9.65,
+    1.8,
+    -3.6
+   ],
+   "size": [
+    11.0,
+    3.6,
+    0.6
+   ]
+  },
+  "COL_Box_Upgrades_Wall_R": {
+   "centre": [
+    -9.65,
+    1.8,
+    3.6
+   ],
+   "size": [
+    11.0,
+    3.6,
+    0.6
+   ]
+  },
+  "COL_Box_Arrival_Quarters_L": {
+   "centre": [
+    3.205,
+    1.5,
+    1.7
+   ],
+   "size": [
+    1.89,
+    3.0,
+    1.6
+   ]
+  },
+  "COL_Box_Quarters_Door_L": {
+   "centre": [
+    4.12,
+    1.5,
+    1.55
+   ],
+   "size": [
+    0.14,
+    3.0,
+    1.3
+   ]
+  },
+  "COL_Box_Arrival_Quarters_R": {
+   "centre": [
+    3.205,
+    1.5,
+    -1.7
+   ],
+   "size": [
+    1.89,
+    3.0,
+    1.6
+   ]
+  },
+  "COL_Box_Quarters_Door_R": {
+   "centre": [
+    4.12,
+    1.5,
+    -1.55
+   ],
+   "size": [
+    0.14,
+    3.0,
+    1.3
+   ]
+  },
+  "COL_Box_Quarters_Lintel": {
+   "centre": [
+    3.325,
+    2.75,
+    0.0
+   ],
+   "size": [
+    1.75,
+    0.5,
+    1.8
+   ]
+  },
+  "COL_Box_Quarters_Passage_Floor": {
+   "centre": [
+    3.325,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    1.65,
+    0.3,
+    1.8
+   ]
+  },
+  "COL_Box_Quarters_Floor": {
+   "centre": [
+    9.15,
+    -0.15,
+    0.0
+   ],
+   "size": [
+    10.0,
+    0.3,
+    4.4
+   ]
+  },
+  "COL_Box_Quarters_Ceiling": {
+   "centre": [
+    9.15,
+    3.15,
+    0.0
+   ],
+   "size": [
+    10.0,
+    0.3,
+    4.4
+   ]
+  },
+  "COL_Box_Quarters_End": {
+   "centre": [
+    14.25,
+    1.5,
+    0.0
+   ],
+   "size": [
+    0.4,
+    3.0,
+    4.4
+   ]
+  },
+  "COL_Box_Quarters_Wall_L1": {
+   "centre": [
+    4.74,
+    1.5,
+    2.05
+   ],
+   "size": [
+    1.18,
+    3.0,
+    0.3
+   ]
+  },
+  "COL_Box_Quarters_Wall_L2": {
+   "centre": [
+    6.95,
+    1.5,
+    2.345
+   ],
+   "size": [
+    3.24,
+    3.0,
+    0.31
+   ]
+  },
+  "COL_Box_Quarters_Wall_L3": {
+   "centre": [
+    11.36,
+    1.5,
+    2.05
+   ],
+   "size": [
+    5.58,
+    3.0,
+    0.3
+   ]
+  },
+  "COL_Box_Quarters_Wall_R": {
+   "centre": [
+    9.15,
+    1.5,
+    -2.2
+   ],
+   "size": [
+    10.0,
+    3.0,
+    0.6
+   ]
+  },
+  "COL_Box_Desk_Tools": {
+   "centre": [
+    -6.5,
+    0.56,
+    3.21
+   ],
+   "size": [
+    1.56,
+    1.12,
+    0.78
+   ]
+  },
+  "COL_Box_Desk_Pack": {
+   "centre": [
+    -9.4,
+    0.56,
+    3.21
+   ],
+   "size": [
+    1.56,
+    1.12,
+    0.78
+   ]
+  },
+  "COL_Box_Desk_Vehicles": {
+   "centre": [
+    -6.5,
+    0.56,
+    -3.21
+   ],
+   "size": [
+    1.56,
+    1.12,
+    0.78
+   ]
+  },
+  "COL_Box_Desk_Machines": {
+   "centre": [
+    -9.4,
+    0.56,
+    -3.21
+   ],
+   "size": [
+    1.56,
+    1.12,
+    0.78
+   ]
+  },
+  "COL_Box_Desk_Beam": {
+   "centre": [
+    -12.3,
+    0.56,
+    -3.21
+   ],
+   "size": [
+    1.56,
+    1.12,
+    0.78
+   ]
+  },
+  "COL_Box_Turntable_A": {
+   "centre": [
+    -9.4,
+    0.1,
+    0.0
+   ],
+   "size": [
+    2.0,
+    0.2,
+    3.2
+   ]
+  },
+  "COL_Box_Turntable_B": {
+   "centre": [
+    -9.4,
+    0.1,
+    0.0
+   ],
+   "size": [
+    3.2,
+    0.2,
+    2.0
+   ]
+  },
+  "COL_Box_PackRack": {
+   "centre": [
+    -12.2,
+    1.2,
+    3.34
+   ],
+   "size": [
+    1.94,
+    2.4,
+    0.52
+   ]
+  },
+  "COL_Box_Beam_Emitter": {
+   "centre": [
+    -14.35,
+    0.8,
+    -2.7
+   ],
+   "size": [
+    0.76,
+    1.6,
+    0.9
+   ]
+  },
+  "COL_Box_Beam_Target": {
+   "centre": [
+    -14.35,
+    0.96,
+    2.77
+   ],
+   "size": [
+    1.04,
+    1.92,
+    0.68
+   ]
+  },
+  "COL_Box_Rail": {
+   "centre": [
+    0.0,
+    0.51,
+    -9.88
+   ],
+   "size": [
+    4.4,
+    1.02,
+    0.1
+   ]
+  },
+  "COL_Box_Holo": {
+   "centre": [
+    0.0,
+    0.475,
+    -6.9
+   ],
+   "size": [
+    0.84,
+    0.95,
+    0.84
+   ]
+  },
+  "COL_Box_Bench_L": {
+   "centre": [
+    1.96,
+    0.26,
+    -8.3
+   ],
+   "size": [
+    0.48,
+    0.52,
+    2.7
+   ]
+  },
+  "COL_Box_Bench_R": {
+   "centre": [
+    -1.96,
+    0.26,
+    -8.3
+   ],
+   "size": [
+    0.48,
+    0.52,
+    2.7
+   ]
+  },
+  "COL_Box_Table": {
+   "centre": [
+    11.1,
+    0.39,
+    0.0
+   ],
+   "size": [
+    2.2,
+    0.78,
+    0.94
+   ]
+  },
+  "COL_Box_Galley": {
+   "centre": [
+    9.9,
+    0.475,
+    -1.96
+   ],
+   "size": [
+    1.9,
+    0.95,
+    0.48
+   ]
+  },
+  "COL_Box_Arcade_01": {
+   "centre": [
+    6.15,
+    0.8,
+    1.68
+   ],
+   "size": [
+    1.1,
+    1.6,
+    0.7
+   ]
+  },
+  "COL_Box_Arcade_02": {
+   "centre": [
+    7.75,
+    0.8,
+    1.68
+   ],
+   "size": [
+    1.1,
+    1.6,
+    0.7
+   ]
+  },
+  "COL_Box_Cabins": {
+   "centre": [
+    11.6,
+    1.18,
+    1.885
+   ],
+   "size": [
+    3.38,
+    2.36,
+    0.63
+   ]
+  }
+ },
+ "collider_count": 71,
+ "poses": {
+  "arms_at_work": {
+   "ST_ArmA_Base": -36.0,
+   "ST_ArmA_Shoulder": 68.0,
+   "ST_ArmA_Elbow": -73.0,
+   "ST_ArmA_Wrist": 5.0,
+   "ST_ArmB_Base": -36.0,
+   "ST_ArmB_Shoulder": -68.0,
+   "ST_ArmB_Elbow": 73.0,
+   "ST_ArmB_Wrist": -5.0
+  }
+ },
+ "rooms": {
+  "Arrival": {
+   "lo": [
+    -2.5,
+    0,
+    -2.5
+   ],
+   "hi": [
+    2.5,
+    3.0,
+    2.5
+   ]
+  },
+  "Cupola": {
+   "lo": [
+    -2.2,
+    0.0,
+    -10.15
+   ],
+   "hi": [
+    2.2,
+    3.0,
+    -4.15
+   ]
+  },
+  "Tools": {
+   "lo": [
+    -2.2,
+    0.0,
+    4.15
+   ],
+   "hi": [
+    2.2,
+    3.0,
+    18.35
+   ]
+  },
+  "Upgrades": {
+   "lo": [
+    -15.15,
+    0.0,
+    -3.6
+   ],
+   "hi": [
+    -4.15,
+    3.6,
+    3.6
+   ]
+  },
+  "Quarters": {
+   "lo": [
+    4.15,
+    0.0,
+    -2.2
+   ],
+   "hi": [
+    14.15,
+    3.0,
+    2.2
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "d58b09590df5a5b41f096f6756521417a1fc5aefb5623f60af3acbabd56da2d8"
+}

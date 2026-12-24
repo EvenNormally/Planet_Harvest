@@ -187,6 +187,7 @@ namespace PlanetHarvest.Buildings
                 case PumpStatus.OutOfReach: return new SheetStatus(SheetTone.Stopped, "sheet.pump.tooDeep", SheetFix.Move);
                 case PumpStatus.NoWater: return new SheetStatus(SheetTone.Stopped, "sheet.pump.noWater", SheetFix.Move);
                 case PumpStatus.Empty: return new SheetStatus(SheetTone.Idle, "sheet.pump.empty", SheetFix.Move);
+                case PumpStatus.Reserved: return new SheetStatus(SheetTone.Idle, "sheet.pump.reserved", SheetFix.None);
                 default: return new SheetStatus(SheetTone.Stopped, "sheet.off", SheetFix.SwitchOn);
             }
         }

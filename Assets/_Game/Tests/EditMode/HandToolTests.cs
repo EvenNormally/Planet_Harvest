@@ -9,6 +9,7 @@ using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Voxel;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Tests
 {
@@ -217,7 +218,7 @@ namespace PlanetHarvest.Tests
                 if (held) continuous.Add(tool);
             }
             CollectionAssert.AreEquivalent(new[] { MiningTool.SuctionTrunk, MiningTool.TwinRotorDrill }, continuous);
-            Assert.AreEqual(2, trunkContracts, "Plan 3.3: the suction trunk from contract 2");
+            Assert.AreEqual(Gate.Suction, trunkContracts, "the suction stage brings the suction trunk");
             Assert.AreEqual(ToolInput.Charge, HandToolCatalog.Input(MiningTool.PlasmaDrill));
             Assert.AreEqual(ToolInput.Sweep, HandToolCatalog.Input(MiningTool.PlasmaLash));
             Assert.AreEqual(ToolInput.Charge, HandToolCatalog.Input(MiningTool.GravityGrapple));
@@ -249,13 +250,13 @@ namespace PlanetHarvest.Tests
             tools.Restore(MiningTools.AllOwned, MiningTool.Pick);
             var before = new HandToolStage[MiningTools.Count];
             for (int i = 0; i < before.Length; i++) before[i] = tools.Current((MiningTool)i);
-            var wallet = Wallet(1, 1000);
+            var wallet = Wallet(Gate.ToolForge, 1000);
             Assert.IsFalse(tools.Upgrade(MiningTool.ProspectingPick, wallet, false), "only at the bank");
             Assert.AreEqual(1000, wallet.Credits);
             int revision = tools.Revision;
             Assert.IsTrue(tools.Upgrade(MiningTool.ProspectingPick, wallet, true));
             Assert.AreNotEqual(revision, tools.Revision);
-            Assert.AreEqual(1000 - 30, wallet.Credits, "exactly the stage price");
+            Assert.AreEqual(1000 - 120, wallet.Credits, "exactly the stage price");
             for (int i = 0; i < MiningTools.Count; i++)
             {
                 var tool = (MiningTool)i;
@@ -273,7 +274,7 @@ namespace PlanetHarvest.Tests
             // Not owned: nothing to buy, nothing charged.
             var starter = new MiningTools();
             Assert.IsFalse(starter.Upgrade(MiningTool.ProspectingPick, wallet, true));
-            Assert.AreEqual(970, wallet.Credits);
+            Assert.AreEqual(880, wallet.Credits);
             Assert.AreEqual(0, starter.UpgradePrice(MiningTool.ProspectingPick));
             // The top stage ends the purchases.
             for (int s = 1; s < MiningTools.MaxStage; s++) Assert.IsTrue(tools.Upgrade(MiningTool.Pick, wallet, true), "hand drill stage " + (s + 1));
@@ -281,7 +282,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(MiningTools.MaxStage, tools.Level(MiningTool.Pick));
             Assert.IsFalse(tools.CanUpgrade(MiningTool.Pick));
             Assert.IsFalse(tools.Upgrade(MiningTool.Pick, wallet, true));
-            Assert.AreEqual(970 - 15 - 40 - 90 - 160, wallet.Credits);
+            Assert.AreEqual(880 - 15 - 40 - 200 - 280, wallet.Credits);
             Assert.AreEqual(1, tools.Level(MiningTool.ProspectingPick), "the laser pick kept its stage");
         }
 
@@ -344,9 +345,9 @@ namespace PlanetHarvest.Tests
                     int floor = HandToolCatalog.EffectiveContracts(tool, s);
                     string at = $"{tool} stage {s}: H{top} after {floor} contracts";
                     Assert.GreaterOrEqual(top, 1, at);
-                    if (top >= 3) Assert.GreaterOrEqual(floor, 5, at);
-                    if (top >= 4) Assert.GreaterOrEqual(floor, 9, at);
-                    if (top >= 5) Assert.GreaterOrEqual(floor, 13, at);
+                    if (top >= 3) Assert.GreaterOrEqual(floor, Gate.Resonator, at);
+                    if (top >= 4) Assert.GreaterOrEqual(floor, Gate.OpenPit, at);
+                    if (top >= 5) Assert.GreaterOrEqual(floor, Gate.AlloySmelter, at);
                     Assert.Less(top, 6, $"{at}: no hand tool opens the heart");
                 }
             }
@@ -718,17 +719,17 @@ namespace PlanetHarvest.Tests
         // ------------------------------------------------------------------ dynamite and the scanner
 
         [Test]
-        public void DynamiteStartsEmptyAndUnlocksAtContractThree()
+        public void DynamiteStartsEmptyAndUnlocksWithTheWorkshop()
         {
             var stock = new Consumables();
             Assert.AreEqual(0, stock.Count(ConsumableKind.Dynamite));
             Assert.IsFalse(stock.Has(ConsumableKind.Dynamite));
             Assert.AreEqual(12, Consumables.DynamitePrice);
-            Assert.AreEqual(3, Consumables.RequiredContracts(ConsumableKind.Dynamite));
+            Assert.AreEqual(Gate.Workshop, Consumables.RequiredContracts(ConsumableKind.Dynamite));
             var entries = new List<HotbarEntry>();
             Hotbar.ComposeFixed(new MiningTools(), stock, false, null, entries);
             Assert.IsFalse(entries.Any(e => e.Kind == HotbarKind.Consumable), "no tile without sticks");
-            for (int contracts = 0; contracts < 3; contracts++)
+            for (int contracts = 0; contracts < Gate.Workshop; contracts++)
             {
                 var early = Wallet(contracts, 500);
                 Assert.IsFalse(Consumables.Unlocked(ConsumableKind.Dynamite, early), contracts.ToString());
@@ -736,7 +737,7 @@ namespace PlanetHarvest.Tests
                 Assert.IsFalse(stock.TryBuyBlast(early, true), contracts.ToString());
                 Assert.AreEqual(500, early.Credits);
             }
-            var wallet = Wallet(3, 500);
+            var wallet = Wallet(Gate.Workshop, 500);
             Assert.IsTrue(Consumables.Unlocked(ConsumableKind.Dynamite, wallet));
             Assert.IsTrue(stock.TryBuy(ConsumableKind.Dynamite, wallet, true));
             Assert.AreEqual(Consumables.BundleSize, stock.Count(ConsumableKind.Dynamite));
@@ -746,9 +747,9 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ResidueScannerOpensAtContractTwelveWithALimitedRadius()
+        public void ResidueScannerOpensWithTheAlloySmelterWithALimitedRadius()
         {
-            Assert.AreEqual(12, HandToolCatalog.ScannerUnlockContracts);
+            Assert.AreEqual(Gate.AlloySmelter, HandToolCatalog.ScannerUnlockContracts);
             var early = Wallet(1, 5000);
             Assert.IsFalse(ResidueScanner.Available(early));
             Assert.IsFalse(MiningTools.ScannerUnlocked(early));
@@ -756,7 +757,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(ResidueScanner.Available(early, .95), "90 % mined still opens it");
             Assert.AreEqual(680, ResidueScanner.SearchRadius(early, .95, 340), "planet-wide");
             var tools = new MiningTools();
-            Assert.IsFalse(tools.UpgradeScanner(early, true), "stage 1 only after contract 12");
+            Assert.IsFalse(tools.UpgradeScanner(early, true), "stage 1 only with the alloy smelter");
             Assert.AreEqual(5000, early.Credits);
             Assert.AreEqual(600, tools.ScannerUpgradePrice);
             Assert.AreEqual(new[] { 0, 600, 1200, 2400, 0 }, Enumerable.Range(0, 5).Select(HandToolCatalog.ScannerPrice).ToArray());

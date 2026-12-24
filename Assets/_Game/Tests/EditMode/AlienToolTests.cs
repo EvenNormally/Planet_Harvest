@@ -8,6 +8,7 @@ using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Voxel;
 using UnityEngine;
+using Gate = PlanetHarvest.Progression.StageGate;
 
 namespace PlanetHarvest.Tests
 {
@@ -101,21 +102,23 @@ namespace PlanetHarvest.Tests
             var tools = new MiningTools();
             Assert.AreEqual(0, tools.UpgradePrice(MiningTool.ResonanceFork), "not owned");
             tools.Restore(1 | 1 << (int)MiningTool.ResonanceFork | 1 << (int)MiningTool.PlasmaDrill, MiningTool.ResonanceFork);
-            Assert.AreEqual(200, tools.UpgradePrice(MiningTool.PlasmaDrill), "stroke tools have stages too");
-            Assert.AreEqual(160, tools.UpgradePrice(MiningTool.ResonanceFork));
-            // Act 1 test program: four contracts. Fork stage 1 needs 3, stage 2 needs 5.
-            var wallet = HandToolTests.Wallet(3, 0);
+            Assert.AreEqual(1200, tools.UpgradePrice(MiningTool.PlasmaDrill), "stroke tools have stages too");
+            Assert.AreEqual(1000, tools.UpgradePrice(MiningTool.ResonanceFork));
+            // Fork stages 1 and 2 open with the crystal resonator, stage 3 (brittle H4) with the open pit.
+            var wallet = BuildingFixture.Wallet(Gate.Resonator, 0);
             Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, true), "no credits");
-            wallet = HandToolTests.Wallet(3, 160 + 300);
+            wallet = BuildingFixture.Wallet(Gate.Resonator, 1000 + 1800 + 3300);
             Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, false), "only at the bank");
             Assert.IsTrue(tools.Upgrade(MiningTool.ResonanceFork, wallet, true));
             Assert.AreEqual(1, tools.Level(MiningTool.ResonanceFork));
-            Assert.AreEqual(300, tools.UpgradePrice(MiningTool.ResonanceFork));
-            Assert.AreEqual(5, tools.NextRequiredContracts(MiningTool.ResonanceFork));
+            Assert.AreEqual(1800, tools.UpgradePrice(MiningTool.ResonanceFork));
+            Assert.IsTrue(tools.Upgrade(MiningTool.ResonanceFork, wallet, true));
+            Assert.AreEqual(3300, tools.UpgradePrice(MiningTool.ResonanceFork));
+            Assert.AreEqual(Gate.OpenPit, tools.NextRequiredContracts(MiningTool.ResonanceFork));
             Assert.IsFalse(tools.NextUnlocked(MiningTool.ResonanceFork, wallet));
-            Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, true), "stage 2 waits for contract 5");
-            Assert.AreEqual(300, wallet.Credits);
-            Assert.AreEqual(1, tools.Level(MiningTool.ResonanceFork));
+            Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, true), "stage 3 waits for the open pit");
+            Assert.AreEqual(3300, wallet.Credits);
+            Assert.AreEqual(2, tools.Level(MiningTool.ResonanceFork));
             Assert.AreEqual(0, tools.Level(MiningTool.PlasmaDrill), "other tools keep their stage");
         }
 

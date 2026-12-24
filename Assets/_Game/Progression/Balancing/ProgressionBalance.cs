@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
+using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets;
+using PlanetHarvest.Player;
+using PlanetHarvest.Vehicles;
 
 namespace PlanetHarvest.Progression.Balancing
 {
@@ -45,29 +49,34 @@ namespace PlanetHarvest.Progression.Balancing
     }
 
     /// <summary>
-    /// Progression targets of the plan "Gameplay, Abbau und Progression" (sections 3 and 4) as plain data for the campaign
-    /// model and its tests, plus pure helpers on the freight program (contract floor, first purchase). Values of systems
-    /// that are finished are read from them where they are used (ToolUpgrades.asset, PackUplink, SkillCatalog,
-    /// StrataProfile, contract asset). Values of the hand tool catalog, the vehicle stages, the drill robot asset and the
-    /// brittle rule are mirrored here from the plan; ProgressionMirrorTests compares every mirrored value with the catalogs
-    /// the game uses, so the model cannot drift from the game unnoticed.
+    /// Progression targets as plain data for the campaign model and its tests, plus pure helpers on the freight program
+    /// (contract floor). Stage thresholds come from <see cref="StageGate"/>, prices and hardness classes from the catalogs
+    /// the game sells from (<see cref="HandToolCatalog"/>, <see cref="VehicleBay"/>, <see cref="VehicleUpgrades"/>,
+    /// <see cref="RobotCatalog"/>, <see cref="Consumables"/>), so there is no second table. Raw rates, holds and the brittle
+    /// rule are mirrored; ProgressionMirrorTests compares them with the game.
     /// </summary>
     public static class ProgressionBalance
     {
-        // ---------- first purchases and milestones (mirrors plan sections 3.3, 3.4 and 4) ----------
+        // ---------- first purchases and milestones ----------
 
-        /// <summary>Hand drill stage 1 "Bohrkern" (mirrors plan section 3.3): the new first purchase.</summary>
-        public const int FirstPurchaseCredits = 15;
-        /// <summary>Laser pick, the cheapest H2 clearance from the start (mirrors plan section 3.3).</summary>
-        public const int LaserPickPrice = 25;
-        /// <summary>Suction trunk, the first continuous tool (mirrors plan section 3.3).</summary>
-        public const int SuctionTrunkContracts = 2, SuctionTrunkPrice = 90;
-        /// <summary>Drill robot, the first larger machine (mirrors plan decision 3 and DrillRobot.asset price 80).</summary>
-        public const int DrillRobotContracts = 3, DrillRobotPrice = 80;
-        /// <summary>Giant drill plus its ramp profile (stage 1): access for the open pit (mirrors plan section 3.4).</summary>
-        public const int RampContracts = 6, RampPrice = 900 + 1800;
-        /// <summary>Bucket-wheel excavator, the open-pit machine (mirrors plan section 3.4).</summary>
-        public const int BucketWheelContracts = 8, BucketWheelPrice = 6000;
+        /// <summary>Hand drill stage 1 "Bohrkern": the first purchase, open once the landing contract has been fired.</summary>
+        public static int FirstPurchaseCredits => HandToolCatalog.Stage(MiningTool.Pick, 1).Price;
+        public static int FirstPurchaseContracts => HandToolCatalog.EffectiveContracts(MiningTool.Pick, 1);
+        /// <summary>Laser pick, the first new tool of the tool forge stage.</summary>
+        public static int LaserPickPrice => HandToolCatalog.Stage(MiningTool.ProspectingPick, 0).Price;
+        public static int LaserPickContracts => HandToolCatalog.Stage(MiningTool.ProspectingPick, 0).RequiredContracts;
+        /// <summary>Suction trunk, the first continuous tool.</summary>
+        public static int SuctionTrunkPrice => HandToolCatalog.Stage(MiningTool.SuctionTrunk, 0).Price;
+        public static int SuctionTrunkContracts => HandToolCatalog.Stage(MiningTool.SuctionTrunk, 0).RequiredContracts;
+        /// <summary>Drill robot, the first larger machine (the catalog mirrors DrillRobot.asset, checked by a test).</summary>
+        public static int DrillRobotPrice => RobotCatalog.Precision.Price;
+        public static int DrillRobotContracts => RobotCatalog.Precision.UnlockAfterContracts;
+        /// <summary>Giant drill plus its ramp profile (stage 1): access for the open pit.</summary>
+        public static int RampPrice => VehiclePrice(VehicleKind.GiantDrill, 1);
+        public static int RampContracts => VehicleContracts(VehicleKind.GiantDrill, 1);
+        /// <summary>Bucket-wheel excavator, the open-pit machine.</summary>
+        public static int BucketWheelPrice => VehicleBay.Spec(VehicleKind.BucketWheel).Price;
+        public static int BucketWheelContracts => VehicleBay.Spec(VehicleKind.BucketWheel).RequiredContracts;
         /// <summary>Raw intake of the bucket-wheel excavator stage 0 (m³/min, [Sim] in plan section 3.4).</summary>
         public const double BucketWheelCubicMetresPerMinute = 5600;
         /// <summary>Cargo of the bucket-wheel excavator stage 0 and of the transporter stage 1 (m³, plan section 3.4).</summary>
@@ -77,8 +86,14 @@ namespace PlanetHarvest.Progression.Balancing
 
         // ---------- raw cutting rates of the hand tools (m³/min, mirrors plan section 3.3 [Sim]) ----------
 
-        /// <summary>Hand drill stage 0: one cell per tap at 50 taps per minute.</summary>
-        public const double HandDrillRate = 50;
+        /// <summary>Taps per minute the rates of the tap tools assume.</summary>
+        public const double TapsPerMinute = 50;
+        /// <summary>Hand drill stage 0: one cell per tap.</summary>
+        public const double HandDrillRate = TapsPerMinute;
+        /// <summary>Hand drill stage 1: two cells per tap.</summary>
+        public const double HandDrillStage1Rate = 2 * TapsPerMinute;
+        /// <summary>Hand drill stages 2 and 3: seven cells per tap.</summary>
+        public const double HandDrillStage3Rate = 7 * TapsPerMinute;
         /// <summary>Suction trunk stage 0: 4 m³/s.</summary>
         public const double SuctionTrunkRate = 4 * 60;
         /// <summary>Suction trunk stage 3 "Weitkegel": 9 m³/s.</summary>
@@ -99,7 +114,11 @@ namespace PlanetHarvest.Progression.Balancing
 
         public static readonly int[] PlanPackCubicMetres = { 24, 32, 44, 60, 85, 120, 170, 250, 400, 650, 1100, 2000 };
         public static readonly int[] PlanPackPrices = { 0, 20, 45, 90, 180, 350, 700, 1500, 4000, 10000, 25000, 60000 };
-        public static readonly int[] PlanPackContracts = { 0, 0, 0, 1, 2, 3, 4, 6, 8, 9, 12, 14 };
+        public static readonly int[] PlanPackContracts =
+        {
+            StageGate.Start, StageGate.Landing, StageGate.Landing, StageGate.ToolForge, StageGate.ToolForge, StageGate.Suction,
+            StageGate.Workshop, StageGate.RobotWorks, StageGate.OpenPit, StageGate.GreatEbb, StageGate.DrySea, StageGate.CoreBore
+        };
 
         // ---------- geology ----------
 
@@ -111,10 +130,12 @@ namespace PlanetHarvest.Progression.Balancing
             material == MaterialId.Stone || material == MaterialId.Quartz || material == MaterialId.Crystal || material == MaterialId.Regolith;
 
         /// <summary>
-        /// Hard lower bound per hardness class (plan decision 5): H3 from contract 5, H4 from 9, H5 from 13, whatever the
-        /// price. Returns the completed contracts needed.
+        /// Hard lower bound per hardness class, whatever the price: H3 from the crystal resonator, H4 from the open-pit works,
+        /// H5 from the alloy smelter (ENTSCHEIDUNGEN.md #143, new thresholds with <see cref="StageGate"/>). Returns the
+        /// completed stages needed.
         /// </summary>
-        public static int MinimumContracts(int hardness) => hardness >= 5 ? 13 : hardness == 4 ? 9 : hardness == 3 ? 5 : 0;
+        public static int MinimumContracts(int hardness) => hardness >= 5 ? StageGate.AlloySmelter
+            : hardness == 4 ? StageGate.OpenPit : hardness == 3 ? StageGate.Resonator : StageGate.Start;
 
         /// <summary>
         /// Shallowest layer in which a material occurs on the coast world (mirrors plan section 3.1). Soil, stone, copper,
@@ -133,55 +154,95 @@ namespace PlanetHarvest.Progression.Balancing
             _ => Stratum.None
         };
 
+        private static HardnessPath[] paths;
+
         /// <summary>
-        /// Every way to a hardness class with cumulative prices (mirrors plan sections 3.3 and 3.4; the hand tool and vehicle
-        /// catalogs are still being built). Only the stages that raise the hardness are listed, plus the bare purchase.
+        /// Every way to a hardness class with cumulative prices, read from the catalogs: the bare purchase of every hand tool,
+        /// digging vehicle, robot and of dynamite, plus every stage that raises the hardness.
         /// </summary>
-        public static readonly HardnessPath[] HardnessPaths =
+        public static HardnessPath[] HardnessPaths => paths ??= BuildPaths();
+
+        private static HardnessPath[] BuildPaths()
         {
-            // Hand tools: name, stage, contracts, cumulative price, hardness (, brittle hardness).
-            new HardnessPath("Handbohrer", 0, 0, 0, 1),
-            new HardnessPath("Handbohrer", 3, 1, 15 + 40 + 90, 2),
-            new HardnessPath("Laserpickel", 0, 0, 25, 2),
-            new HardnessPath("Laserpickel", 3, 5, 25 + 30 + 70 + 140, 3),
-            new HardnessPath("Bohrhandschuh", 0, 1, 45, 2),
-            new HardnessPath("Bohrhandschuh", 2, 5, 45 + 60 + 120, 3),
-            new HardnessPath("Saugrüssel", 0, 2, 90, 1),
-            new HardnessPath("Saugrüssel", 2, 2, 90 + 120 + 220, 2),
-            new HardnessPath("Resonanzgabel", 0, 3, 140, 2),
-            new HardnessPath("Resonanzgabel", 2, 5, 140 + 160 + 300, 3),
-            // Stage 3: H4 for brittle rock only.
-            new HardnessPath("Resonanzgabel", 3, 9, 140 + 160 + 300 + 550, 3, 4),
-            new HardnessPath("Plasma-Peitsche", 0, 4, 260, 2),
-            new HardnessPath("Plasma-Peitsche", 2, 5, 260 + 300 + 480, 3),
-            // H3 from 75 % heat at stage 0, H4 from 95 % at stage 3.
-            new HardnessPath("Plasmabohrer", 0, 5, 220, 3),
-            new HardnessPath("Plasmabohrer", 3, 9, 220 + 200 + 350 + 600, 4),
-            new HardnessPath("Gravitationsgreifer", 0, 6, 380, 2),
-            new HardnessPath("Gravitationsgreifer", 2, 6, 380 + 450 + 700, 3),
-            new HardnessPath("Doppelrotor", 0, 7, 520, 2),
-            new HardnessPath("Doppelrotor", 2, 7, 520 + 400 + 650, 3),
-            new HardnessPath("Phasen-Zerleger", 0, 8, 900, 3),
-            new HardnessPath("Phasen-Zerleger", 3, 9, 900 + 1200 + 1800 + 2700, 4),
-            new HardnessPath("Nanit-Schwarm", 0, 11, 1800, 3),
-            new HardnessPath("Nanit-Schwarm", 3, 11, 1800 + 2400 + 3600 + 5400, 4),
-            new HardnessPath("Singularität", 0, 14, 12000, 4),
-            new HardnessPath("Singularität", 1, 14, 12000 + 30000, 5),
-            // Vehicles (one per type, stages per type).
-            new HardnessPath("Riesenbohrer", 0, 5, 900, 2),
-            new HardnessPath("Riesenbohrer", 2, 7, 900 + 1800 + 3600, 3),
-            new HardnessPath("Riesenbohrer", 3, 11, 900 + 1800 + 3600 + 7200, 4),
-            new HardnessPath("Riesenbohrer", 4, 13, 900 + 1800 + 3600 + 7200 + 15000, 5),
-            new HardnessPath("Schaufelradbagger", 0, 8, 6000, 2),
-            new HardnessPath("Schaufelradbagger", 2, 10, 6000 + 4000 + 12000, 3),
-            new HardnessPath("Kristall-Krabbler", 0, 10, 2400, 3),
-            new HardnessPath("Kristall-Krabbler", 3, 13, 2400 + 7200 + 19200 + 30000, 4),
-            new HardnessPath("Leviathan", 0, 16, 60000, 5),
-            // Machines and consumables (no own upgrade path).
-            new HardnessPath("Bohrroboter", 0, DrillRobotContracts, DrillRobotPrice, 2),
-            new HardnessPath("Großroboter", 0, 6, 1200, 3),
-            new HardnessPath("Dynamit", 0, 3, 12, 2),
+            var found = new List<HardnessPath>();
+            for (int t = 0; t < HandToolCatalog.ToolCount; t++)
+            {
+                var tool = (MiningTool)t;
+                int price = 0, before = 0;
+                for (int stage = 0; stage <= HandToolCatalog.MaxStage; stage++)
+                {
+                    price += HandToolCatalog.Stage(tool, stage).Price;
+                    var clearance = HandToolCatalog.ClearanceAt(tool, stage);
+                    // Hardness for ore and for brittle rock count apart: the fork's H4 is for brittle rock only.
+                    int reach = clearance.Max + clearance.BrittleMax;
+                    if (stage > 0 && reach <= before) continue;
+                    before = reach;
+                    found.Add(new HardnessPath(NameOf(tool), stage, HandToolCatalog.EffectiveContracts(tool, stage), price,
+                        clearance.Max, clearance.BrittleMax));
+                }
+            }
+            for (int v = 0; v < VehicleBay.Count; v++)
+            {
+                var kind = (VehicleKind)v;
+                int before = 0;
+                for (int stage = 0; stage <= VehicleUpgrades.MaxLevel(kind); stage++)
+                {
+                    int hardness = VehicleUpgrades.Stage(kind, stage).Hardness;
+                    if (hardness <= before) continue;
+                    before = hardness;
+                    found.Add(new HardnessPath(NameOf(kind), stage, VehicleContracts(kind, stage), VehiclePrice(kind, stage), hardness));
+                }
+            }
+            foreach (var robot in new[] { RobotCatalog.Precision, RobotCatalog.Giant })
+                found.Add(new HardnessPath(robot.Class == RobotClass.Giant ? "Großroboter" : "Bohrroboter", 0,
+                    Math.Max(robot.UnlockAfterContracts, MinimumContracts(robot.Hardness)), robot.Price, robot.Hardness));
+            found.Add(new HardnessPath("Dynamit", 0, Consumables.DynamiteContracts, Consumables.DynamitePrice,
+                HandToolCatalog.Dynamite.Max, HandToolCatalog.Dynamite.BrittleMax));
+            return found.ToArray();
+        }
+
+        /// <summary>German report name of a hand tool (the reports do not follow the game language).</summary>
+        public static string NameOf(MiningTool tool) => tool switch
+        {
+            MiningTool.Pick => "Handbohrer",
+            MiningTool.ProspectingPick => "Laserpickel",
+            MiningTool.Drill => "Bohrhandschuh",
+            MiningTool.SuctionTrunk => "Saugrüssel",
+            MiningTool.ResonanceFork => "Resonanzgabel",
+            MiningTool.PlasmaLash => "Plasma-Peitsche",
+            MiningTool.PlasmaDrill => "Plasmabohrer",
+            MiningTool.GravityGrapple => "Gravitationsgreifer",
+            MiningTool.TwinRotorDrill => "Doppelrotor",
+            MiningTool.PhaseSplitter => "Phasen-Zerleger",
+            MiningTool.NaniteSwarm => "Nanit-Schwarm",
+            MiningTool.SingularityLauncher => "Singularität",
+            _ => tool.ToString()
         };
+
+        /// <summary>German report name of a vehicle.</summary>
+        public static string NameOf(VehicleKind kind) => kind switch
+        {
+            VehicleKind.GiantDrill => "Riesenbohrer",
+            VehicleKind.BucketWheel => "Schaufelradbagger",
+            VehicleKind.CrystalCrawler => "Kristall-Krabbler",
+            _ => kind.ToString()
+        };
+
+        /// <summary>Price of a vehicle with every stage up to <paramref name="stage"/>.</summary>
+        public static int VehiclePrice(VehicleKind kind, int stage)
+        {
+            int sum = VehicleBay.Spec(kind).Price;
+            for (int i = 1; i <= stage; i++) sum += VehicleUpgrades.Stage(kind, i).Price;
+            return sum;
+        }
+
+        /// <summary>Completed stages before a vehicle can stand at <paramref name="stage"/> (stages are bought in order).</summary>
+        public static int VehicleContracts(VehicleKind kind, int stage)
+        {
+            int floor = VehicleBay.Spec(kind).RequiredContracts;
+            for (int i = 1; i <= stage; i++) floor = Math.Max(floor, VehicleUpgrades.Stage(kind, i).RequiredContracts);
+            return floor;
+        }
 
         /// <summary>
         /// Cheapest single path that cuts <paramref name="hardness"/> in a material of the given kind after
@@ -228,50 +289,8 @@ namespace PlanetHarvest.Progression.Balancing
             return VolumeCredits(program, delivered) + bonus;
         }
 
-        /// <summary>
-        /// Smallest volume (whole m³, as the terrain is cut) after which the wallet holds <paramref name="price"/> in the
-        /// first stage. Stage material pays only when the stage's shot arrives, so there are two ways:
-        /// the shot (every requirement of the first contract, volume credits and bonus, <paramref name="byShot"/> true; the
-        /// loader and the flight take <see cref="EarthFreight.StageLaunchSeconds"/> on top), or the surplus of one stage
-        /// material: its container is filled first and pays nothing yet, every m³ beyond it is sold on the spot.
-        /// The smaller volume wins, the sale on a tie because it does not wait for the shot. Shipped program and hand drill
-        /// stage 1 (15 Cr): the surplus of stone, 12 m³ into the container + 6 m³ sold = 18 m³ for exactly 15 Cr; the shot
-        /// needs 20 m³ soil + 12 m³ stone = 32 m³ and pays 60 Cr. Materials the stage does not ask for (sold from the first
-        /// m³, but veins have to be found) are left out. <paramref name="credits"/> is what the chosen way pays. False if
-        /// neither way ever pays the price.
-        /// </summary>
-        public static bool FirstPurchase(FreightProgram program, long price, out double cubicMetres, out long credits, out bool byShot)
-        {
-            if (program == null) throw new ArgumentNullException(nameof(program));
-            cubicMetres = 0;
-            credits = 0;
-            byShot = false;
-            if (price <= 0) return true;
-            if (program.Contracts.Count == 0) return false;
-            var requirements = program.Contracts[0].Requirements;
-            long best = long.MaxValue, stage = 0;
-            for (int i = 0; i < requirements.Count; i++)
-            {
-                stage += requirements[i].Volume;
-                var spec = program.Material(requirements[i].Material);
-                if (spec.CreditsFor(HarvestInventory.CubicMetre * 1000) <= 0) continue;
-                long sold = HarvestInventory.CubicMetre;
-                while (spec.CreditsFor(sold) < price) sold += HarvestInventory.CubicMetre;
-                if (requirements[i].Volume + sold >= best) continue;
-                best = requirements[i].Volume + sold;
-                credits = spec.CreditsFor(sold);
-            }
-            long shot = ContractFloor(program, 1);
-            if (shot >= price && stage < best)
-            {
-                best = stage;
-                credits = shot;
-                byShot = true;
-            }
-            if (best == long.MaxValue) return false;
-            cubicMetres = best / (double)HarvestInventory.CubicMetre;
-            return true;
-        }
+        /// <summary>What the shot of stage <paramref name="stage"/> (1-based) pays: volume credits of its materials plus the bonus.</summary>
+        public static long StagePay(FreightProgram program, int stage) => ContractFloor(program, stage) - ContractFloor(program, stage - 1);
 
         private static long VolumeCredits(FreightProgram program, long[] delivered)
         {
