@@ -108,6 +108,13 @@ namespace PlanetHarvest.UI
             ["flora.Log_Fallen"] = ("Totholz", "Fallen log"),
             ["flora.Sapling"] = ("Jungbaum", "Sapling"),
             ["flora.Reed_Clump"] = ("Schilf", "Reeds"),
+            ["flora.Kelp_Giant"] = ("Riesentang", "Giant kelp"),
+            ["flora.Coral_Fan"] = ("Fächerkoralle", "Fan coral"),
+            ["flora.Coral_Organ"] = ("Orgelkoralle", "Organ coral"),
+            ["flora.Anemone_Giant"] = ("Riesenanemone", "Giant anemone"),
+            ["flora.Sponge_Vase"] = ("Vasenschwamm", "Vase sponge"),
+            ["flora.Tubeworm_Cluster"] = ("Röhrenwürmer", "Tube worms"),
+            ["flora.Shell_Spire"] = ("Turmschnecke", "Spire shell"),
             ["guide.spot.plantLost"] = ("Rucksack voll, Biomasse verfällt", "Backpack full, biomass is lost"),
 
             // Contract strip, status chips, backpack bar, find feed

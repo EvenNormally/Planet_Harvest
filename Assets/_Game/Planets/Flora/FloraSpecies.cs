@@ -10,9 +10,15 @@ namespace PlanetHarvest.Planets.Flora
     public enum FloraSpecies
     {
         Tree_Umbrella, Tree_Bulb, Tree_Spiral, Shroom_Giant, Shroom_Tower, Shroom_Shelf, Mangrove, Vine_Arch,
-        Fern_Giant, Bush_Broadleaf, Flower_Panicle, Thicket_Thorn, Pod_Glow, Log_Fallen, Sapling, Reed_Clump
+        Fern_Giant, Bush_Broadleaf, Flower_Panicle, Thicket_Thorn, Pod_Glow, Log_Fallen, Sapling, Reed_Clump,
+        // The sea floor (Kelp_Giant to Shell_Spire, FloraTraits.Underwater): below the original water line only.
+        Kelp_Giant, Coral_Fan, Coral_Organ, Anemone_Giant, Sponge_Vase, Tubeworm_Cluster, Shell_Spire
     }
 
+    /// <summary>
+    /// Stored in the catalog asset: append only. Everything but Bush is drawn, felled and spared like a tree, so kelp and the
+    /// big corals are trees and what grows round them is bush.
+    /// </summary>
     public enum FloraCategory { Tree, Shroom, Vine, Bush, Log }
 
     /// <summary>One upright collision capsule of a variant (model space, metres, foot at y = 0).</summary>
@@ -51,8 +57,11 @@ namespace PlanetHarvest.Planets.Flora
         [Tooltip("Sekunden bis zum Fällen bei Werkzeugtempo 1.")]
         public float MinToughness, MaxToughness;
 
-        /// <summary>Tall plants drawn to the far limit and never trampled: trees, giant mushrooms, vines and fallen logs.</summary>
+        /// <summary>Tall plants drawn to the far limit and never trampled: trees, giant mushrooms, vines, fallen logs, kelp and big corals.</summary>
         public bool IsTree => Category != FloraCategory.Bush;
+
+        /// <summary>Grows on the bed of seas and lakes, and stays there when the water is pumped away.</summary>
+        public bool Underwater => Species >= FloraSpecies.Kelp_Giant && Species <= FloraSpecies.Shell_Spire;
 
         public float HeightOf(int variant) =>
             Heights != null && variant < Heights.Length && Heights[variant] > 0 ? Heights[variant] : 1;
@@ -90,6 +99,13 @@ namespace PlanetHarvest.Planets.Flora
             Make(FloraSpecies.Log_Fallen, FloraCategory.Log, .8f, 1.3f, .45f, 2.6f, true, .2f, .32f, 1.5f, 2.2f),
             Make(FloraSpecies.Sapling, FloraCategory.Bush, 2f, 4f, .12f, .9f, false, .03f, .05f, .4f, .6f),
             Make(FloraSpecies.Reed_Clump, FloraCategory.Bush, 1.5f, 2.5f, .25f, .8f, false, .02f, .03f, .3f, .4f),
+            Make(FloraSpecies.Kelp_Giant, FloraCategory.Tree, 9, 15, .5f, 2.2f, true, .3f, .45f, 1.8f, 2.6f),
+            Make(FloraSpecies.Coral_Fan, FloraCategory.Tree, 4, 7, .45f, 2.4f, true, .22f, .34f, 1.7f, 2.4f),
+            Make(FloraSpecies.Coral_Organ, FloraCategory.Tree, 3, 6, .9f, 1.6f, true, .24f, .36f, 1.9f, 2.6f),
+            Make(FloraSpecies.Anemone_Giant, FloraCategory.Bush, 1.2f, 2.2f, .4f, .9f, false, .025f, .04f, .3f, .45f),
+            Make(FloraSpecies.Sponge_Vase, FloraCategory.Bush, 1f, 2f, .35f, .7f, false, .025f, .04f, .35f, .5f),
+            Make(FloraSpecies.Tubeworm_Cluster, FloraCategory.Bush, 1f, 2f, .35f, .7f, false, .02f, .035f, .3f, .45f),
+            Make(FloraSpecies.Shell_Spire, FloraCategory.Bush, .8f, 1.6f, .35f, .6f, true, .02f, .035f, .5f, .6f),
         };
     }
 }

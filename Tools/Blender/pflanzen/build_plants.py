@@ -22,7 +22,7 @@ import p_kit as K  # noqa: E402
 import p_export as E  # noqa: E402
 import p_render as R  # noqa: E402
 
-MODULES = ("baeume", "unterwuchs")
+MODULES = ("baeume", "unterwuchs", "meeresgrund_klein", "meeresgrund_gross")
 
 
 def catalogue():

@@ -1304,3 +1304,723 @@ MonoBehaviour:
     - {fileID: -3601946369159635568, guid: de013a332d7fe47119246c5e0c21dfa9, type: 3}
     - {fileID: 3498208136315028917, guid: de013a332d7fe47119246c5e0c21dfa9, type: 3}
     Leaf: {r: 0.46196103, g: 0.61691415, b: 0.2635137, a: 1}
+  - Traits:
+      Species: 16
+      Category: 0
+      Available: 1
+      Heights:
+      - 12.4
+      - 11.2
+      - 9.2
+      - 15
+      - 10.2
+      - 13.4
+      TrunkRadius: 0.5
+      CrownRadius: 3.37
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules:
+      - Variant: 0
+        X: 0.06
+        Z: 0.11
+        Radius: 0.44
+        Height: 5.78
+      - Variant: 1
+        X: -0.27
+        Z: -0.58
+        Radius: 0.37
+        Height: 5.32
+      - Variant: 1
+        X: 0.27
+        Z: 0.58
+        Radius: 0.37
+        Height: 5.22
+      - Variant: 2
+        X: 0.07
+        Z: -0.02
+        Radius: 0.55
+        Height: 4.53
+      - Variant: 3
+        X: -0.01
+        Z: 0.22
+        Radius: 0.42
+        Height: 6.96
+      - Variant: 3
+        X: 0.49
+        Z: -0.33
+        Radius: 0.36
+        Height: 6.14
+      - Variant: 3
+        X: -0.58
+        Z: -0.23
+        Radius: 0.3
+        Height: 3.9
+      - Variant: 4
+        X: -1.21
+        Z: -0.32
+        Radius: 0.47
+        Height: 4.75
+      - Variant: 5
+        X: 0.04
+        Z: 0.01
+        Radius: 0.44
+        Height: 6.26
+      Blocks: 1
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.3
+      MaxYield: 0.45
+      MinToughness: 1.8
+      MaxToughness: 2.6
+    Near:
+    - {fileID: 9174450046492003713, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 5327088539016164715, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -8170085860835050805, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -824068658791471079, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 1823166857717107136, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 5582466658057714406, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    Middle:
+    - {fileID: -192758773750524469, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 8535105892092555115, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -6614936595159800893, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 6778605739228812556, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -4277354773381235248, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -4784546298642034706, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    Far:
+    - {fileID: -7953875249886623155, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 4470678722833448113, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -4509856536803626610, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -5247592137946158275, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: 6733155089580084723, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    - {fileID: -5055023012943366349, guid: 533bed6152ec1493ab323d1a4046b99d, type: 3}
+    Leaf: {r: 0.93207526, g: 0.7317258, b: 0.27096766, a: 1}
+  - Traits:
+      Species: 17
+      Category: 0
+      Available: 1
+      Heights:
+      - 5.6
+      - 6.2
+      - 7
+      - 4.8
+      - 5.2
+      - 4.2
+      TrunkRadius: 0.45
+      CrownRadius: 3.1
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules:
+      - Variant: 0
+        X: 0
+        Z: 0
+        Radius: 0.38
+        Height: 1.15
+      - Variant: 0
+        X: -1.73
+        Z: -0.44
+        Radius: 0.27
+        Height: 3.94
+      - Variant: 0
+        X: 1.79
+        Z: 0.14
+        Radius: 0.27
+        Height: 3.94
+      - Variant: 1
+        X: 0
+        Z: 0
+        Radius: 0.37
+        Height: 1.17
+      - Variant: 1
+        X: 0.51
+        Z: -0.11
+        Radius: 0.29
+        Height: 3.89
+      - Variant: 1
+        X: -0.56
+        Z: 0
+        Radius: 0.29
+        Height: 3.11
+      - Variant: 2
+        X: 0
+        Z: 0
+        Radius: 0.34
+        Height: 1.24
+      - Variant: 2
+        X: -0.92
+        Z: -0.26
+        Radius: 0.26
+        Height: 4.69
+      - Variant: 2
+        X: 0.93
+        Z: -0.07
+        Radius: 0.26
+        Height: 4.69
+      - Variant: 3
+        X: 0
+        Z: 0
+        Radius: 0.4
+        Height: 0.88
+      - Variant: 3
+        X: -1.42
+        Z: -1.22
+        Radius: 0.27
+        Height: 3.32
+      - Variant: 3
+        X: 1.77
+        Z: -0.69
+        Radius: 0.27
+        Height: 3.32
+      - Variant: 4
+        X: 0
+        Z: 0
+        Radius: 0.4
+        Height: 0.89
+      - Variant: 4
+        X: 0.17
+        Z: 0.48
+        Radius: 0.29
+        Height: 3.23
+      - Variant: 4
+        X: 0.29
+        Z: -0.33
+        Radius: 0.29
+        Height: 2.86
+      - Variant: 4
+        X: -0.37
+        Z: -0.07
+        Radius: 0.29
+        Height: 2.54
+      - Variant: 5
+        X: 0
+        Z: 0
+        Radius: 0.38
+        Height: 0.71
+      - Variant: 5
+        X: -1.63
+        Z: 0.28
+        Radius: 0.25
+        Height: 2.66
+      - Variant: 5
+        X: 0.91
+        Z: -0.41
+        Radius: 0.25
+        Height: 2.66
+      Blocks: 1
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.22
+      MaxYield: 0.34
+      MinToughness: 1.7
+      MaxToughness: 2.4
+    Near:
+    - {fileID: -3542446870759685700, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 3853230884531743507, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -4415705475231441751, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -5942652783165008135, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -1284219029976528496, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -7354205896009817999, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    Middle:
+    - {fileID: -1504219903318563096, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -7555909607728147638, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 5813309314331927149, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 5138071737561855186, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 2060525243930240791, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 8625117000900080718, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    Far:
+    - {fileID: -2087284060920755522, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 2402981556569932157, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: 31271060606313769, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -137481617846207058, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -4060803232265674385, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    - {fileID: -807800532817034342, guid: ebdedde1a8cb847cf9b01f06913444bf, type: 3}
+    Leaf: {r: 0.92822915, g: 0.51674306, b: 0.39206833, a: 1}
+  - Traits:
+      Species: 18
+      Category: 0
+      Available: 1
+      Heights:
+      - 4.8
+      - 5.4
+      - 3.1
+      - 6
+      - 4.4
+      - 3.8000002
+      TrunkRadius: 1.2
+      CrownRadius: 1.81
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules:
+      - Variant: 0
+        X: 0.02
+        Z: 0
+        Radius: 0.43
+        Height: 4.21
+      - Variant: 0
+        X: -0.72
+        Z: 0.46
+        Radius: 0.36
+        Height: 3.37
+      - Variant: 0
+        X: 0.75
+        Z: 0.4
+        Radius: 0.34
+        Height: 2.86
+      - Variant: 0
+        X: -0.03
+        Z: -0.84
+        Radius: 0.34
+        Height: 2.61
+      - Variant: 0
+        X: 0.03
+        Z: 0.79
+        Radius: 0.33
+        Height: 2.19
+      - Variant: 0
+        X: 0.69
+        Z: -0.44
+        Radius: 0.31
+        Height: 1.68
+      - Variant: 0
+        X: -0.77
+        Z: -0.4
+        Radius: 0.31
+        Height: 1.35
+      - Variant: 1
+        X: 0.17
+        Z: 0.37
+        Radius: 0.41
+        Height: 4.8
+      - Variant: 1
+        X: -0.13
+        Z: 0.48
+        Radius: 0.39
+        Height: 4.29
+      - Variant: 1
+        X: -0.49
+        Z: 0.32
+        Radius: 0.37
+        Height: 3.8
+      - Variant: 1
+        X: -0.67
+        Z: -0.09
+        Radius: 0.36
+        Height: 3.31
+      - Variant: 1
+        X: -0.5
+        Z: -0.57
+        Radius: 0.34
+        Height: 2.84
+      - Variant: 1
+        X: -0.01
+        Z: -0.85
+        Radius: 0.32
+        Height: 2.38
+      - Variant: 1
+        X: 0.61
+        Z: -0.71
+        Radius: 0.3
+        Height: 1.94
+      - Variant: 1
+        X: 1.01
+        Z: -0.15
+        Radius: 0.28
+        Height: 1.52
+      - Variant: 2
+        X: -0.17
+        Z: -0.11
+        Radius: 0.31
+        Height: 2.67
+      - Variant: 2
+        X: 0.11
+        Z: 0.42
+        Radius: 0.3
+        Height: 2.29
+      - Variant: 2
+        X: 0.27
+        Z: -0.51
+        Radius: 0.29
+        Height: 2.07
+      - Variant: 2
+        X: -0.65
+        Z: 0.23
+        Radius: 0.29
+        Height: 2
+      - Variant: 2
+        X: -0.37
+        Z: -0.79
+        Radius: 0.28
+        Height: 1.96
+      - Variant: 2
+        X: 0.73
+        Z: 0.3
+        Radius: 0.28
+        Height: 1.95
+      - Variant: 2
+        X: -0.29
+        Z: 0.91
+        Radius: 0.27
+        Height: 1.72
+      - Variant: 2
+        X: 0.66
+        Z: 0.95
+        Radius: 0.26
+        Height: 1.65
+      - Variant: 2
+        X: 0.89
+        Z: -0.51
+        Radius: 0.27
+        Height: 1.63
+      - Variant: 2
+        X: -1.07
+        Z: -0.24
+        Radius: 0.26
+        Height: 1.53
+      - Variant: 2
+        X: -0.98
+        Z: 0.82
+        Radius: 0.25
+        Height: 1.51
+      - Variant: 2
+        X: 0.16
+        Z: -1.21
+        Radius: 0.26
+        Height: 1.5
+      - Variant: 2
+        X: 1.33
+        Z: 0.06
+        Radius: 0.25
+        Height: 1.42
+      - Variant: 3
+        X: -0.62
+        Z: -0.01
+        Radius: 0.56
+        Height: 5.21
+      - Variant: 3
+        X: 0.29
+        Z: 0.54
+        Radius: 0.5
+        Height: 3.85
+      - Variant: 3
+        X: 0.32
+        Z: -0.53
+        Radius: 0.46
+        Height: 2.6
+      - Variant: 4
+        X: 0.82
+        Z: 0.53
+        Radius: 0.37
+        Height: 3.87
+      - Variant: 4
+        X: -0.75
+        Z: -0.62
+        Radius: 0.35
+        Height: 3.4
+      - Variant: 4
+        X: 1.12
+        Z: 0.95
+        Radius: 0.33
+        Height: 2.78
+      - Variant: 4
+        X: 0.48
+        Z: 0.16
+        Radius: 0.33
+        Height: 2.71
+      - Variant: 4
+        X: -1.24
+        Z: -0.78
+        Radius: 0.32
+        Height: 2.4
+      - Variant: 4
+        X: -0.3
+        Z: -0.41
+        Radius: 0.32
+        Height: 2.32
+      - Variant: 4
+        X: 0.11
+        Z: -0.15
+        Radius: 0.31
+        Height: 1.93
+      - Variant: 4
+        X: 1.38
+        Z: 1.41
+        Radius: 0.3
+        Height: 1.62
+      - Variant: 4
+        X: -1.77
+        Z: -0.89
+        Radius: 0.29
+        Height: 1.31
+      - Variant: 5
+        X: 0.09
+        Z: 0.79
+        Radius: 0.31
+        Height: 3.23
+      - Variant: 5
+        X: 0.66
+        Z: -0.25
+        Radius: 0.3
+        Height: 2.65
+      - Variant: 5
+        X: -0.44
+        Z: -0.55
+        Radius: 0.29
+        Height: 2.2
+      - Variant: 5
+        X: -0.44
+        Z: 0.55
+        Radius: 0.28
+        Height: 1.94
+      - Variant: 5
+        X: 0.72
+        Z: 0.33
+        Radius: 0.28
+        Height: 1.78
+      - Variant: 5
+        X: 0.23
+        Z: -0.75
+        Radius: 0.27
+        Height: 1.36
+      - Variant: 5
+        X: -0.72
+        Z: 0.01
+        Radius: 0.26
+        Height: 1.16
+      Blocks: 1
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.24
+      MaxYield: 0.36
+      MinToughness: 1.9
+      MaxToughness: 2.6
+    Near:
+    - {fileID: 8055451704173515751, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -5619527484776068536, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -2615479271634151844, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -3057918983503563470, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: 6799215101625504910, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -7326104049376786450, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    Middle:
+    - {fileID: -7958396686190274811, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -5905073437429121870, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: 1480870725915836637, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -9061135594529316403, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -732458108149446219, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -6374304002904240937, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    Far:
+    - {fileID: -862660309974922697, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: 3342478327454355275, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: 8207901864683814484, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: 4132332973616238360, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: -4305214376380670596, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    - {fileID: 4684519267851831786, guid: 44c054de1c30a4b76a4a842a9f905e43, type: 3}
+    Leaf: {r: 0.542352, g: 0.6510551, b: 0.83998597, a: 1}
+  - Traits:
+      Species: 19
+      Category: 3
+      Available: 1
+      Heights:
+      - 1.7
+      - 2.2
+      - 1.25
+      - 1.9000001
+      - 1.45
+      - 2
+      TrunkRadius: 0.3
+      CrownRadius: 0.87
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules: []
+      Blocks: 0
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.025
+      MaxYield: 0.04
+      MinToughness: 0.3
+      MaxToughness: 0.45
+    Near:
+    - {fileID: 1931461765424170437, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -4724575067812941047, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -3722713822648948150, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -4221751225386026105, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -6590105585623648844, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: 1835400614928504620, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    Middle:
+    - {fileID: 4933140811587657087, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -6176477133737768969, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: 7209549467928787881, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -5500402040756072574, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -7755267360410366953, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: 2744483817353226741, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    Far:
+    - {fileID: 1723655794525079313, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -5434019866612688875, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -1144720960130381805, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -8836148384020432310, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: -5420941617028616055, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    - {fileID: 2242628315120961171, guid: f9889ed4dbd06463b8f68d5964cdd6f3, type: 3}
+    Leaf: {r: 0.9925874, g: 0.74859107, b: 0.5050533, a: 1}
+  - Traits:
+      Species: 20
+      Category: 3
+      Available: 1
+      Heights:
+      - 1.5999999
+      - 1.2
+      - 2
+      - 1.4
+      - 1.8
+      - 1.05
+      TrunkRadius: 0.35
+      CrownRadius: 0.74
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules: []
+      Blocks: 0
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.025
+      MaxYield: 0.04
+      MinToughness: 0.35
+      MaxToughness: 0.5
+    Near:
+    - {fileID: 4522721466418698354, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -7314009581259145861, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 4486767419681237981, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -6770267875898439451, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -4488537716874104018, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 6152003910427354101, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    Middle:
+    - {fileID: 4500231390757740211, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -7513044554238363177, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -8758800849607533030, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -903681730747627831, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -2286469620341790942, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: -1714152209355384139, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    Far:
+    - {fileID: 4058100652651083050, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 8833760611733076890, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 5997487351339543233, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 2349962315139415604, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 7796100403698747982, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    - {fileID: 1566271028350386257, guid: 953a33c2826054bafae6c3c4cde66750, type: 3}
+    Leaf: {r: 0.87830025, g: 0.63333344, b: 0.34485304, a: 1}
+  - Traits:
+      Species: 21
+      Category: 3
+      Available: 1
+      Heights:
+      - 1.5999999
+      - 1.8
+      - 2
+      - 1.2
+      - 1.05
+      - 1.45
+      TrunkRadius: 0.25
+      CrownRadius: 0.67
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules: []
+      Blocks: 0
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.02
+      MaxYield: 0.035
+      MinToughness: 0.3
+      MaxToughness: 0.45
+    Near:
+    - {fileID: 6814913217119862482, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: -807375576511383609, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: -6663046435896407545, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 3392319451899205884, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: -9117951386148196991, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 7625657030281326769, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    Middle:
+    - {fileID: -5279340286558939294, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 6127158949773448797, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 6826597645229613458, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: -7096526483372316006, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 8380763544144226874, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: -7411766331414404129, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    Far:
+    - {fileID: -7492606803369314101, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 8944475733850249681, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 9000316814836419942, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 2184016483797185583, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: -2395097210754386805, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    - {fileID: 311807181796841383, guid: c51aeb8611f06420dbd8fe82f723d574, type: 3}
+    Leaf: {r: 0.9105596, g: 0.53744394, b: 0.48323998, a: 1}
+  - Traits:
+      Species: 22
+      Category: 3
+      Available: 1
+      Heights:
+      - 1.4
+      - 1.1
+      - 1.3
+      - 0.85
+      - 1.2
+      - 1.5999999
+      TrunkRadius: 0.35
+      CrownRadius: 0.54
+      LyingHalf: 0
+      LiesAlongX: 1
+      Capsules:
+      - Variant: 0
+        X: 0
+        Z: 0
+        Radius: 0.4
+        Height: 1.15
+      - Variant: 1
+        X: 0
+        Z: 0
+        Radius: 0.39
+        Height: 0.88
+      - Variant: 2
+        X: 0
+        Z: 0
+        Radius: 0.44
+        Height: 1.09
+      - Variant: 3
+        X: 0
+        Z: 0
+        Radius: 0.33
+        Height: 0.68
+      - Variant: 4
+        X: 0
+        Z: 0
+        Radius: 0.36
+        Height: 1
+      - Variant: 5
+        X: 0
+        Z: 0
+        Radius: 0.41
+        Height: 1.19
+      Blocks: 1
+      MinScale: 0.85
+      MaxScale: 1.18
+      MinYield: 0.02
+      MaxYield: 0.035
+      MinToughness: 0.5
+      MaxToughness: 0.6
+    Near:
+    - {fileID: 5754344145846039941, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -8889509079146335915, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -5824494437603590820, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -2011109137377166048, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 4767263078834777846, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 5603371653154073624, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    Middle:
+    - {fileID: -8714250232332257315, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -2472894279156943937, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -1421786871058545028, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -2186678456105458014, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -1714154541319913859, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 9030468447307725779, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    Far:
+    - {fileID: -6642633358976032183, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 7838362194668893060, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: -4701984608677760740, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 3066162792840445176, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 4321721193194712563, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    - {fileID: 8357565300045769858, guid: ea9a944ec52f3428c957a16328106004, type: 3}
+    Leaf: {r: 0.82233024, g: 0.6221063, b: 0.55074316, a: 1}

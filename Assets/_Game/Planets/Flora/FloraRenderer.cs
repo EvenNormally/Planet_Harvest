@@ -130,7 +130,7 @@ namespace PlanetHarvest.Planets.Flora
         private FloraCatalog.Entry[] entries;
         private readonly Batch[] batches = new Batch[FloraField.SpeciesCount * Slots];
         /// <summary>Filled batches: what is seen, and what only casts shadows (independent of the view direction).</summary>
-        private readonly List<int> usedSeen = new List<int>(512), usedShadow = new List<int>(256);
+        private readonly List<int> usedSeen = new List<int>(512), usedShadow = new List<int>(320);
         /// <summary>Sectors the batches were sorted from, and those of them that contributed.</summary>
         private readonly List<FloraSector> sortedFrom = new List<FloraSector>(256), drawn = new List<FloraSector>(256);
         private bool sorted;

@@ -17,6 +17,8 @@ namespace PlanetHarvest.Planets.Flora
         public readonly int SectorCount;
         internal readonly FloraTraits[] Traits;
         internal readonly Func<Vector3, bool> Reserved;
+        /// <summary>The beds of seas and lakes carry plants. Off = land only; the land grows the same either way.</summary>
+        public readonly bool Seabed;
         private readonly Vector3[] centres;
         /// <summary>Per sector the points of the old trail (the baked walking route) that pass through or close by; null = none.</summary>
         private readonly List<Vector3>[] trail;
@@ -27,8 +29,10 @@ namespace PlanetHarvest.Planets.Flora
         /// <param name="worldKey">World identity of saves and network (<c>VoxelPlanet.WorldKey</c>).</param>
         /// <param name="traits">Species table; null = <see cref="FloraTraits.Defaults"/>.</param>
         /// <param name="reserved">Planet-local ground point → keeps free (ruins, platform). Must not depend on play.</param>
-        public FloraMap(EarthPlanetField ground, string worldKey, FloraTraits[] traits = null, Func<Vector3, bool> reserved = null)
+        /// <param name="seabed">Plants on the beds of seas and lakes as well (<see cref="Seabed"/>).</param>
+        public FloraMap(EarthPlanetField ground, string worldKey, FloraTraits[] traits = null, Func<Vector3, bool> reserved = null, bool seabed = true)
         {
+            Seabed = seabed;
             Ground = ground ?? throw new ArgumentNullException(nameof(ground));
             Traits = new FloraTraits[FloraField.SpeciesCount];
             foreach (var row in traits ?? FloraTraits.Defaults())
@@ -139,11 +143,12 @@ namespace PlanetHarvest.Planets.Flora
     /// <see cref="SectorSize"/> metres, each with a fixed set of slots (a coarse grid for trees, a fine one for the
     /// undergrowth). A slot's number is the plant's <see cref="PlantId.Index"/>, whether something grows there follows from
     /// hash, biome, noise, water, slope and the reserved areas. Nothing here knows what was felled or dug away
-    /// (<see cref="FloraState"/>, <see cref="FloraWorld"/>).
+    /// (<see cref="FloraState"/>, <see cref="FloraWorld"/>). The beds of seas and lakes are planted by a rule of their own
+    /// (<c>FloraFieldSea.cs</c>) that never touches a draw, a noise or a trunk of the land.
     /// </summary>
-    public static class FloraField
+    public static partial class FloraField
     {
-        public const int SpeciesCount = 16, Variants = 6;
+        public const int SpeciesCount = 23, Variants = 6;
         public const float SectorSize = 28;
         /// <summary>Slots along a sector edge: trees every 2.5 m, undergrowth every 1.4 m.</summary>
         public const int TreeSlots = 11, UnderSlots = 20;
@@ -288,6 +293,7 @@ namespace PlanetHarvest.Planets.Flora
             if (map == null || sector < 0 || sector >= map.SectorCount) return 0;
             trunks ??= new Vector4[TreeSlots * TreeSlots];
             Array.Clear(trunks, 0, trunks.Length);
+            if (map.Seabed) ClearSeabed();
             int edge = map.Edge, face = sector / (edge * edge), row = sector / edge % edge, column = sector % edge;
             for (int slot = 0; slot < SlotsPerSector; slot++)
             {
@@ -302,6 +308,12 @@ namespace PlanetHarvest.Planets.Flora
                 // Grids of two cube faces meet at an angle: a narrow strip along the face edges keeps trunks apart.
                 if (tree && (Mathf.Min(gu, gv) * edge * grid < .4f || (1 - Mathf.Max(gu, gv)) * edge * grid < .4f)) continue;
                 Vector3 up = Direction(face, gu, gv);
+                // The sea floor first: it has its own hash, so what follows draws the same numbers with and without it.
+                if (map.Seabed && OnSeabed(map, sector, slot, tree, sx, sy, up, SlotArea(gu, gv, map.Ground.Radius, edge * grid), out var under))
+                {
+                    if (under.Scale > 0) into.Add(under);
+                    continue;
+                }
                 var biome = map.Ground.BiomeAt(up);
                 var stand = Stands[(int)biome & 15];
                 float wanted = tree ? stand.Trees : stand.Under;
@@ -369,10 +381,10 @@ namespace PlanetHarvest.Planets.Flora
                 {
                     // A log needs room for its length, not only for its girth.
                     float room = lying ? Mathf.Max(radius, traits.LyingHalf * scale * .6f) : Mathf.Max(radius, .01f);
-                    if (!Apart(foot, room, sx, sy, 1, lying ? .1f : .5f)) continue;
+                    if (!Apart(trunks, foot, room, sx, sy, 1, lying ? .1f : .5f)) continue;
                     trunks[at] = new Vector4(foot.x, foot.y, foot.z, room);
                 }
-                else if (!Apart(foot, traits.Blocks ? radius : .15f, sx * TreeSlots / UnderSlots,
+                else if (!Apart(trunks, foot, traits.Blocks ? radius : .15f, sx * TreeSlots / UnderSlots,
                     sy * TreeSlots / UnderSlots, 1, .1f)) continue;
                 // Cave mouths and shafts open the ground under a plant.
                 if (map.Ground.Density(foot - up * .6f) <= 0) continue;
@@ -427,7 +439,7 @@ namespace PlanetHarvest.Planets.Flora
         private static bool Near(Vector3 a, Vector3 b, float angle) => (a - b).sqrMagnitude < angle * angle;
 
         /// <summary>No trunk of this sector closer than both radii plus a gap (looks at the neighbouring tree slots).</summary>
-        private static bool Apart(Vector3 foot, float radius, int sx, int sy, int reach, float gap)
+        private static bool Apart(Vector4[] trunks, Vector3 foot, float radius, int sx, int sy, int reach, float gap)
         {
             for (int y = Mathf.Max(0, sy - reach); y <= Mathf.Min(TreeSlots - 1, sy + reach); y++)
             for (int x = Mathf.Max(0, sx - reach); x <= Mathf.Min(TreeSlots - 1, sx + reach); x++)
