@@ -98,7 +98,7 @@ namespace PlanetHarvest.UI
             }
             for (int i = 0; i < MaxDrones; i++)
             {
-                var drone = UiKit.Picture(pad, "Drohne", IconKit.Get(Icon.Rotor, UiKit.Paper), 0, 0, PadDrone.Size, PadDrone.Size);
+                var drone = UiKit.Picture(pad, "Drohne", IconKit.Get(Icon.Drone, UiKit.Paper), 0, 0, PadDrone.Size, PadDrone.Size);
                 drones[i] = drone.gameObject.AddComponent<PadDrone>();
                 drone.gameObject.SetActive(false);
             }

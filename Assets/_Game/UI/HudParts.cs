@@ -209,7 +209,7 @@ namespace PlanetHarvest.UI
 
         private static Icon IconOf(HudChip id) => id switch
         {
-            HudChip.Credits => Icon.Credits, HudChip.Robots => Icon.Machine, HudChip.Crew => Icon.Star, _ => Icon.Speed
+            HudChip.Credits => Icon.Credits, HudChip.Robots => Icon.Robot, HudChip.Crew => Icon.Star, _ => Icon.Speed
         };
 
         /// <summary>Ring of the planet or cannon chip.</summary>

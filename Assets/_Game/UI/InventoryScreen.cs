@@ -146,7 +146,7 @@ namespace PlanetHarvest.UI
             title = UiKit.Label(card, UiKit.Font, 96, 12, TabLeft - 102, 38, 30, UiKit.Paper, TextRole.Title, true);
             subtitle = UiKit.Label(card, UiKit.Font, 98, 51, TabLeft - 104, 18, 11, UiKit.Muted, TextRole.Caption, true);
             subtitle.characterSpacing = 18;
-            Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Machine, UiKit.Paper) };
+            Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Blueprint, UiKit.Paper) };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
@@ -844,7 +844,7 @@ namespace PlanetHarvest.UI
                         entryId = "robot";
                         break;
                     default:
-                        view.Icon.sprite = GameIcons.Library && GameIcons.Library.Pump ? GameIcons.Library.Pump : IconKit.Get(Icon.Machine);
+                        view.Icon.sprite = GameIcons.Build("pump");
                         view.Name.text = Localization.Text("inv.bpPump");
                         view.Line1.text = Localization.Text("inv.bpPumpText");
                     {

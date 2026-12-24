@@ -143,8 +143,8 @@ namespace PlanetHarvest.UI
                 if (c.Collector) into.Add(new GuideAction(Collector, GuideKey.None, Icon.Collector, "guide.collector", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Beam, Icon.ActFlow, "guide.beam", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Link, Icon.ActLink, "guide.link", GuideTier.More));
-                if (c.Robots) into.Add(new GuideAction(null, GuideKey.Robot, Icon.Machine, "guide.robot", GuideTier.More));
-                if (c.GiantRobots) into.Add(new GuideAction(null, GuideKey.GiantRobot, Icon.Machine, "guide.giant", GuideTier.More));
+                if (c.Robots) into.Add(new GuideAction(null, GuideKey.Robot, Icon.Robot, "guide.robot", GuideTier.More));
+                if (c.GiantRobots) into.Add(new GuideAction(null, GuideKey.GiantRobot, Icon.Robot, "guide.giant", GuideTier.More));
                 if (c.Removable) into.Add(new GuideAction(null, GuideKey.Demolish, Icon.StateCross, "guide.demolish", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Logistics, Icon.ActFlow, "guide.logistics", GuideTier.More));
             }
@@ -187,7 +187,7 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Intake: action = new GuideAction(Interact, GuideKey.None, Icon.ActUnload, "guide.unload", GuideTier.Spot, c.SpotAmount, true); break;
                 case GuideSpot.Terminal: action = new GuideAction(Interact, GuideKey.None, Icon.ActUnload, "guide.terminal", GuideTier.Spot); break;
                 case GuideSpot.Bin: action = new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.binLoad", GuideTier.Spot, c.SpotName); break;
-                case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.Teleport, "guide.fire", GuideTier.Spot, null, true); break;
+                case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.ActJump, "guide.fire", GuideTier.Spot, null, true); break;
                 case GuideSpot.Arcade: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.arcade", GuideTier.Spot); break;
                 default: return;
             }

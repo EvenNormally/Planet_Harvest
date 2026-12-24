@@ -1,6 +1,6 @@
 # Werkzeug-Kit: Kurzanleitung
 
-Handwerkzeuge t00–t12. Die sechs Alien-Werkzeuge (t06–t11) werden mit drei Detailstufen gebaut und vor dem Export gegen einen
+Handwerkzeuge t00–t12, dazu das unbewegte Requisit t13 (Bauplan). Die sechs Alien-Werkzeuge (t06–t11) werden mit drei Detailstufen gebaut und vor dem Export gegen einen
 Vertrag geprüft. Module ohne `SLOTS_MAX` (t00–t05, t12) verhalten sich wie bisher.
 
 ## Befehle
@@ -66,6 +66,11 @@ def build():
 Die Alien-Werkzeuge sind freie Entwürfe (ENTSCHEIDUNGEN #443): Teilenamen, Drehpunkte und Rig bestimmt das Modul, `gen_tool_rigs.py`
 überträgt sie ins Spiel. `PIVOTS` braucht nur, wer einen alten Drehpunkt behalten will. Fest bleiben Griff, Maße, Plätze und Akzentfarbe.
 Eingaben des Rigs: drive (Halten, Unterwegssein), shot (Schnitt), charge (Abklingzeit), mark (Zielen, Laden, Gestein in Reichweite).
+
+**Requisit (`PROP = True`, Beispiel `t13_bauplan.py`):** ein Gegenstand, mit dem niemand arbeitet. Kein `RIG`, kein Take, kein Griff
+(`GRIP` nur, wenn das Modul einen angibt), Akzentfarbe freigestellt; `OLD_SIZE` ist das geplante Maß. Alles Übrige gilt wie bei einem
+Werkzeug. `gen_tool_rigs.py` überspringt Requisiten (kein Rig), „Werkzeuge aus Manifest übernehmen“ ebenso (keine Clips): Das Prefab
+entsteht über **Planet Harvest → Modelle → Import-Einstellungen und Prefabs aktualisieren**.
 
 Alle Koordinaten sind Unity-Raum im Modell (x rechts, y oben, z Arbeitsrichtung), auch bei Teilen mit Drehpunkt.
 

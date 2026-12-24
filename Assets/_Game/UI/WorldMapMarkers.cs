@@ -302,8 +302,7 @@ namespace PlanetHarvest.UI
                 var entry = Next(MapMarkerKind.Vehicle, i, default);
                 entry.Body = body;
                 if (!body) entry.Local = planet.InverseTransformPoint(parked);
-                var icon = GameIcons.Vehicle(kind);
-                entry.Icon = icon ? icon : IconKit.Get(Icon.Hauler);
+                entry.Icon = GameIcons.VehiclePicture(kind);
                 entry.Tone = UiKit.Steel;
             }
         }

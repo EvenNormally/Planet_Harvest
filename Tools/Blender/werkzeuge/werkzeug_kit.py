@@ -888,8 +888,9 @@ def preview_nodes(tree, bsdf, lin, cls, lit):
 def check(tool, mod):
     """Contract violations of a tool with levels of detail (empty = fine). A module names OLD_SIZE (x, y, z in metres),
     SLOTS_MAX, BUDGET and optionally PIVOTS {part: (x, y, z)}, GRIP (least, most half thickness at the origin; None = no
-    grip there) and PARTS (names beyond those of RIG)."""
-    bad = []
+    grip there) and PARTS (names beyond those of RIG). PROP = True: a thing nobody works with (the blueprint): no RIG, no take,
+    no grip and an accent colour only if it wants one; everything else holds as for a tool."""
+    bad, prop = [], getattr(mod, "PROP", False)
     if not tool.leveled:
         return ["no levels of detail: build with Tool.build_levels(shape)"]
     names = [p.name for p in tool.parts]
@@ -901,8 +902,8 @@ def check(tool, mod):
             bad.append(f"part {name} missing")
         elif not len(tool.obj(name).data.polygons):
             bad.append(f"part {name} is empty")
-    if not getattr(mod, "RIG", None):
-        bad.append("RIG is empty")
+    if bool(getattr(mod, "RIG", None)) == prop:
+        bad.append("a prop has no RIG" if prop else "RIG is empty")
 
     # frame 0 of the take is the pose Unity imports as the rest pose; the rig starts from it (#130: scale 1)
     tool.scene.frame_set(0)
@@ -922,7 +923,7 @@ def check(tool, mod):
         if have and max(abs(a - b) for a, b in zip(have, want)) > 1e-3:
             bad.append(f"{name}: pivot {[round(c, 4) for c in have]}, contract {[round(c, 4) for c in want]}")
 
-    grip = getattr(mod, "GRIP", (0.012, 0.045))
+    grip = getattr(mod, "GRIP", None if prop else (0.012, 0.045))
     if grip and "Gehaeuse" in names:
         o = tool.obj("Gehaeuse")
         tree = BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [tuple(q.vertices) for q in o.data.polygons])
@@ -952,7 +953,7 @@ def check(tool, mod):
     if len(slots) > getattr(mod, "SLOTS_MAX", 4):
         bad.append(f"{len(slots)} material slots {slots}, at most {mod.SLOTS_MAX}")
     glows = [s for s in slots if s.startswith("PH_glow")]
-    if len(glows) != 1:
+    if len(glows) != 1 and not (prop and not glows):
         bad.append(f"exactly one accent colour per device, found {glows or 'none'}")
     for i, (count, most) in enumerate(zip(tool.level_triangles(), getattr(mod, "BUDGET", BUDGET))):
         if count > most:
@@ -963,6 +964,8 @@ def check(tool, mod):
         bad.append("Gehaeuse has no LOD2")
 
     clips = tool.clips()
+    if prop:
+        return bad + (["a prop has no take: drop section(...), end(...) and the keys, or PROP"] if tool.frames or clips else [])
     if tool.frames <= 0 or not clips:
         bad.append("no take: Editor/ToolModelImport skips tools without section(...) and end(...)")
     for c in clips:

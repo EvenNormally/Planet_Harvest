@@ -34,17 +34,15 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 69d1e26f8da3f9549aade4ac186eca85, type: 3}
   - {fileID: 21300000, guid: a6c0bdc3ebe877644b603d31a6767c3a, type: 3}
   - {fileID: 21300000, guid: 98f5291be315ca4438e2828f3014056e, type: 3}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 21300000, guid: 4398f1b2404ad4cbfa45ab06300113bf, type: 3}
+  - {fileID: 21300000, guid: 2047a313517aa4e9dad222438a59cb4e, type: 3}
+  - {fileID: 21300000, guid: 8c0007596073448b98aa3c9dc7e6d2e6, type: 3}
+  - {fileID: 21300000, guid: f24d3ea09b418476693401628a812e23, type: 3}
+  - {fileID: 21300000, guid: 9bfe04a090db74f238163f1312349cc1, type: 3}
+  - {fileID: 21300000, guid: fc122de592cd64f41a84abec8b6bea4d, type: 3}
   scanner: {fileID: 21300000, guid: 39b24271ea4595943820741bb90caa12, type: 3}
-  hopper: {fileID: 21300000, guid: 1a47c3348c921ab458c60062d1eb4341, type: 3}
-  mast: {fileID: 21300000, guid: af0ac1da78be9a141a5019c7768f09ac, type: 3}
-  robot: {fileID: 21300000, guid: 8cc70adc83432664897b2352c4a38147, type: 3}
-  pump: {fileID: 21300000, guid: 0675e64ac73818e439697ed79e0eadfa, type: 3}
+  blueprint: {fileID: 21300000, guid: f80bb0f5f6a304d59a3f394abe400b9f, type: 3}
+  dynamite: {fileID: 21300000, guid: 746f65976dea04a5bad918f0f9a0d9aa, type: 3}
   buildIds:
   - route
   - hopper
@@ -129,3 +127,53 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 233f5e4235ebc4687ab36bacbdb9d0e7, type: 3}
   - {fileID: 21300000, guid: dca89a368d094461bada809ebfbc7de1, type: 3}
   - {fileID: 21300000, guid: 5747d644134a9410a9405086a4315977, type: 3}
+  glyphNames:
+  - Drill
+  - Laser
+  - Glove
+  - Trunk
+  - Plasma
+  - Rotor
+  - Bike
+  - Hauler
+  - Teleport
+  - Dynamite
+  - Fork
+  - Lash
+  - Grapple
+  - Splitter
+  - Swarm
+  - Singularity
+  - Collector
+  - Crawler
+  - Leviathan
+  - Robot
+  - Blueprint
+  - Borer
+  - Excavator
+  - Drone
+  glyphSprites:
+  - {fileID: 21300000, guid: aa8df8e7bfcf54e88b5afbc49cf8b678, type: 3}
+  - {fileID: 21300000, guid: 0a71fe95610f9443a9e292526f7dd110, type: 3}
+  - {fileID: 21300000, guid: 96da3d23eb96c49928adce28caee1478, type: 3}
+  - {fileID: 21300000, guid: 7baa33e8ec2bd4fe69977ab2274041cf, type: 3}
+  - {fileID: 21300000, guid: 631677234eb33415787957add27cf3f5, type: 3}
+  - {fileID: 21300000, guid: d22e1850ad06a4ab289a31e173f50a6c, type: 3}
+  - {fileID: 21300000, guid: 636a1b58da7bd42549cfec0cdbf03514, type: 3}
+  - {fileID: 21300000, guid: 9a115033d2307400a8f5424e7683343d, type: 3}
+  - {fileID: 21300000, guid: 915cb29f4ba6a4badb47183803915e3e, type: 3}
+  - {fileID: 21300000, guid: 2ef7f742d50e74b578bf90e28585d521, type: 3}
+  - {fileID: 21300000, guid: d2d2e71126abb421c924595f63994432, type: 3}
+  - {fileID: 21300000, guid: ec494c7adafc04dd9875033866a5c71f, type: 3}
+  - {fileID: 21300000, guid: 84807d675e9fd4609b912ef74733dfa6, type: 3}
+  - {fileID: 21300000, guid: 3827df9f11bb240fbbb1221074a86883, type: 3}
+  - {fileID: 21300000, guid: 7a83fe42bd6994215bf3654546556e2e, type: 3}
+  - {fileID: 21300000, guid: d944854ae3ec94a2094073218f0428c6, type: 3}
+  - {fileID: 21300000, guid: 4f17c0630d49f4d54b242ee3199dd97f, type: 3}
+  - {fileID: 21300000, guid: da1f6fdb5e8484881b51e244e4fb7f61, type: 3}
+  - {fileID: 21300000, guid: 25fbcda4e169f47278112a0ff555108f, type: 3}
+  - {fileID: 21300000, guid: 86514aa6501a2402dabe1c9377bda433, type: 3}
+  - {fileID: 21300000, guid: e3852647de214488896e37281b029378, type: 3}
+  - {fileID: 21300000, guid: 9f1d910d864b741a2b02a23f170fa5d1, type: 3}
+  - {fileID: 21300000, guid: b1c40db756009435a923ac337364a4be, type: 3}
+  - {fileID: 21300000, guid: c8a6b14f94d044d229adacdebc32587b, type: 3}

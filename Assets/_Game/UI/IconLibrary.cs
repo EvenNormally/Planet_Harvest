@@ -6,11 +6,12 @@ using UnityEngine;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Icons rendered from the game's own Blender models (Editor/IconBaker: same camera, light and outline for all),
-    /// one per material, tool and building, plus one three-quarter view per build plan entry (building catalogue, beam
-    /// licence and construction kit; built through the same model builders as the preview and the placed object).
-    /// HUD, hotbar, inventory, shipping menu and build panel use the same sprites; a missing sprite falls back to the
-    /// flat <see cref="IconKit"/> shape.
+    /// Pictures rendered from the game's own models (Editor/IconBaker: same camera, light, finish and outline for all,
+    /// the finish of the game, #482): one per material, hand tool (the alien ones too), vehicle and build plan entry
+    /// (building catalogue, beam licence, construction kit), the scanner, the dynamite stick and the build plan itself
+    /// (a sheet with a pen). Next to them one silhouette per thing symbol of <see cref="Icon"/>, from which
+    /// <see cref="IconKit"/> draws its one-colour symbols. HUD, hotbar, inventory, shop and build panel use the same
+    /// sprites; a missing sprite falls back to the flat <see cref="IconKit"/> shape.
     /// </summary>
     [CreateAssetMenu(menuName = "Planet Harvest/Icon-Bibliothek")]
     public sealed class IconLibrary : ScriptableObject
@@ -18,21 +19,24 @@ namespace PlanetHarvest.UI
         [Tooltip("Indiziert mit MaterialId.")]
         [SerializeField] private Sprite[] materials = new Sprite[HarvestInventory.MaterialSlots];
         [Tooltip("Indiziert mit MiningTool.")]
-        [SerializeField] private Sprite[] tools = new Sprite[6];
-        [SerializeField] private Sprite scanner, hopper, mast, robot, pump;
+        [SerializeField] private Sprite[] tools = new Sprite[MiningTools.Count];
+        [SerializeField] private Sprite scanner, blueprint, dynamite;
         [Tooltip("Einträge des Bauplans (Gebäudekatalog, Lizenz, Bausatz): Kennung je Bild, parallel zu buildSprites.")]
         [SerializeField] private string[] buildIds = Array.Empty<string>();
         [SerializeField] private Sprite[] buildSprites = Array.Empty<Sprite>();
         [Tooltip("Indiziert mit VehicleKind (Planet Harvest/Fahrzeug-Bilder backen).")]
         [SerializeField] private Sprite[] vehicles = Array.Empty<Sprite>();
+        [Tooltip("Umrisse der Ding-Symbole: Name des Icon-Werts je Bild, parallel zu glyphSprites.")]
+        [SerializeField] private string[] glyphNames = Array.Empty<string>();
+        [SerializeField] private Sprite[] glyphSprites = Array.Empty<Sprite>();
+        [NonSerialized] private System.Collections.Generic.Dictionary<Icon, Sprite> glyphs;
 
         public Sprite Material(MaterialId material) => (int)material < materials.Length ? materials[(int)material] : null;
         public Sprite Tool(MiningTool tool) => (int)tool < tools.Length ? tools[(int)tool] : null;
         public Sprite Scanner => scanner;
-        public Sprite Hopper => hopper;
-        public Sprite Mast => mast;
-        public Sprite Robot => robot;
-        public Sprite Pump => pump;
+        /// <summary>The build plan of key 7: a sheet with a pen.</summary>
+        public Sprite Blueprint => blueprint;
+        public Sprite Dynamite => dynamite;
 
         /// <summary>Baked three-quarter view of a vehicle (workshop cards), or null when none was baked.</summary>
         public Sprite Vehicle(Vehicles.VehicleKind kind) => vehicles != null && (uint)kind < (uint)vehicles.Length ? vehicles[(int)kind] : null;
@@ -50,18 +54,32 @@ namespace PlanetHarvest.UI
         /// <summary>Number of build pictures (tests).</summary>
         public int BuildCount => buildIds != null && buildSprites != null ? Mathf.Min(buildIds.Length, buildSprites.Length) : 0;
 
+        /// <summary>
+        /// Silhouette of the model behind a thing symbol (96 px, readable: red shade, green outline, alpha body), or null:
+        /// then <see cref="IconKit"/> draws its flat shape. Stored by the name of the value, so the order of
+        /// <see cref="Icon"/> may change.
+        /// </summary>
+        public Sprite Glyph(Icon icon)
+        {
+            if (glyphs == null)
+            {
+                glyphs = new System.Collections.Generic.Dictionary<Icon, Sprite>();
+                int count = glyphNames != null && glyphSprites != null ? Mathf.Min(glyphNames.Length, glyphSprites.Length) : 0;
+                for (int i = 0; i < count; i++)
+                    if (glyphSprites[i] && Enum.TryParse(glyphNames[i], out Icon value)) glyphs[value] = glyphSprites[i];
+            }
+            return glyphs.TryGetValue(icon, out var sprite) ? sprite : null;
+        }
+
 #if UNITY_EDITOR
         /// <summary>Editor: assigns baked sprites (IconBaker).</summary>
-        public void Assign(Sprite[] materialSprites, Sprite[] toolSprites, Sprite scannerSprite, Sprite hopperSprite, Sprite mastSprite,
-            Sprite robotSprite, Sprite pumpSprite)
+        public void Assign(Sprite[] materialSprites, Sprite[] toolSprites, Sprite scannerSprite, Sprite blueprintSprite, Sprite dynamiteSprite)
         {
             materials = materialSprites;
             tools = toolSprites;
             scanner = scannerSprite;
-            hopper = hopperSprite;
-            mast = mastSprite;
-            robot = robotSprite;
-            pump = pumpSprite;
+            blueprint = blueprintSprite;
+            dynamite = dynamiteSprite;
         }
 
         /// <summary>Editor: assigns the baked build plan pictures (IconBaker); both arrays have the same length.</summary>
@@ -75,13 +93,35 @@ namespace PlanetHarvest.UI
 
         /// <summary>Editor: assigns the baked vehicle pictures (IconBaker), indexed by VehicleKind.</summary>
         public void AssignVehicles(Sprite[] sprites) => vehicles = sprites ?? Array.Empty<Sprite>();
+
+        /// <summary>Editor: assigns the baked silhouettes (IconBaker); both arrays have the same length.</summary>
+        public void AssignGlyphs(string[] names, Sprite[] sprites)
+        {
+            if (names == null || sprites == null || names.Length != sprites.Length)
+                throw new ArgumentException("Umrisse: Namen und Bilder passen nicht zusammen.");
+            glyphNames = names;
+            glyphSprites = sprites;
+            glyphs = null;
+        }
 #endif
     }
 
     /// <summary>Icon lookup with fallbacks; the library comes from the model library of the elevator.</summary>
     public static class GameIcons
     {
-        public static IconLibrary Library { get; set; }
+        private static IconLibrary library;
+
+        public static IconLibrary Library
+        {
+            get => library;
+            set
+            {
+                if (library == value) return;
+                library = value;
+                // Symbols drawn before the library arrived used the flat shapes.
+                IconKit.Clear();
+            }
+        }
 
         public static Sprite Material(MaterialId material)
         {
@@ -92,32 +132,51 @@ namespace PlanetHarvest.UI
         public static Sprite Tool(MiningTool tool)
         {
             var sprite = Library ? Library.Tool(tool) : null;
-            if (sprite) return sprite;
-            return IconKit.Get(tool switch
-            {
-                MiningTool.ProspectingPick => Icon.Laser, MiningTool.Drill => Icon.Glove, MiningTool.SuctionTrunk => Icon.Trunk,
-                MiningTool.PlasmaDrill => Icon.Plasma, MiningTool.TwinRotorDrill => Icon.Rotor,
-                MiningTool.ResonanceFork => Icon.Fork, MiningTool.PlasmaLash => Icon.Lash, MiningTool.GravityGrapple => Icon.Grapple,
-                MiningTool.PhaseSplitter => Icon.Splitter, MiningTool.NaniteSwarm => Icon.Swarm,
-                MiningTool.SingularityLauncher => Icon.Singularity, _ => Icon.Drill
-            });
+            return sprite ? sprite : IconKit.Get(Symbol(tool));
         }
 
-        public static Sprite Scanner => Library && Library.Scanner ? Library.Scanner : IconKit.Get(Icon.Radius);
+        /// <summary>One-colour symbol of a hand tool.</summary>
+        public static Icon Symbol(MiningTool tool) => tool switch
+        {
+            MiningTool.ProspectingPick => Icon.Laser, MiningTool.Drill => Icon.Glove, MiningTool.SuctionTrunk => Icon.Trunk,
+            MiningTool.PlasmaDrill => Icon.Plasma, MiningTool.TwinRotorDrill => Icon.Rotor,
+            MiningTool.ResonanceFork => Icon.Fork, MiningTool.PlasmaLash => Icon.Lash, MiningTool.GravityGrapple => Icon.Grapple,
+            MiningTool.PhaseSplitter => Icon.Splitter, MiningTool.NaniteSwarm => Icon.Swarm,
+            MiningTool.SingularityLauncher => Icon.Singularity, _ => Icon.Drill
+        };
+
+        /// <summary>One-colour symbol of a vehicle: each has its own.</summary>
+        public static Icon Symbol(Vehicles.VehicleKind kind) => kind switch
+        {
+            Vehicles.VehicleKind.HoverBike => Icon.Bike, Vehicles.VehicleKind.GiantDrill => Icon.Borer,
+            Vehicles.VehicleKind.BucketWheel => Icon.Excavator, Vehicles.VehicleKind.DriftCollector => Icon.Collector,
+            Vehicles.VehicleKind.CrystalCrawler => Icon.Crawler, Vehicles.VehicleKind.Leviathan => Icon.Leviathan,
+            _ => Icon.Hauler
+        };
+
+        public static Sprite Scanner => Library && Library.Scanner ? Library.Scanner : IconKit.Get(Icon.ActScan);
+
+        /// <summary>The build plan (key 7, the plans tab): a sheet with a pen (#483).</summary>
+        public static Sprite Blueprint => Library && Library.Blueprint ? Library.Blueprint : IconKit.Get(Icon.Blueprint);
+
+        public static Sprite Dynamite => Library && Library.Dynamite ? Library.Dynamite : IconKit.Get(Icon.Dynamite);
 
         /// <summary>Picture of a vehicle from its model, or null: the caller falls back to its flat symbol.</summary>
         public static Sprite Vehicle(Vehicles.VehicleKind kind) => Library ? Library.Vehicle(kind) : null;
 
-        public static Sprite Building(BuildChoice choice, bool hopperBuilt)
+        /// <summary>Picture of a vehicle from its model; without one its own symbol. Never null.</summary>
+        public static Sprite VehiclePicture(Vehicles.VehicleKind kind)
         {
-            Sprite sprite = null;
-            if (Library) sprite = choice == BuildChoice.Robot ? Library.Robot : hopperBuilt ? Library.Mast : Library.Hopper;
-            return sprite ? sprite : IconKit.Get(choice == BuildChoice.Robot ? Icon.Machine : Icon.Teleport);
+            var sprite = Vehicle(kind);
+            return sprite ? sprite : IconKit.Get(Symbol(kind));
         }
 
+        public static Sprite Building(BuildChoice choice, bool hopperBuilt) =>
+            Build(choice == BuildChoice.Robot ? "robot" : hopperBuilt ? "mast" : "hopper");
+
         /// <summary>
-        /// Picture of a build plan entry (build panel cards, hotbar pins): the baked three-quarter view; without one the
-        /// older device icon (hopper, mast, robots, pump) or a flat symbol. Never null.
+        /// Picture of a build plan entry (build panel cards, hotbar pins): the baked three-quarter view; without one a flat
+        /// symbol of its kind. Never null.
         /// </summary>
         public static Sprite Build(string id)
         {
@@ -126,16 +185,16 @@ namespace PlanetHarvest.UI
             switch (id)
             {
                 case "hopper":
-                case "waterbeam": return Building(BuildChoice.Beam, false);
+                case "waterbeam":
                 case "route":
                 case "mast":
-                case "beam": return Building(BuildChoice.Beam, true);
+                case "hovernode":
+                case "beam": return IconKit.Get(Icon.ActFlow, UiKit.Cyan);
                 case "robot":
                 case "sweeper":
-                case "giant": return Building(BuildChoice.Robot, false);
-                case "pump": return Library && Library.Pump ? Library.Pump : IconKit.Get(Icon.Machine);
+                case "giant": return IconKit.Get(Icon.Robot);
                 case "teleporter": return IconKit.Get(Icon.Teleport);
-                default: return IconKit.Get(Icon.Machine);
+                default: return IconKit.Get(Icon.Building);
             }
         }
 
@@ -143,8 +202,8 @@ namespace PlanetHarvest.UI
         {
             HotbarKind.Tool => Tool(entry.Tool),
             HotbarKind.Scanner => Scanner,
-            HotbarKind.BuildTool => IconKit.Get(Icon.Machine),
-            HotbarKind.Consumable => IconKit.Get(Icon.Dynamite),
+            HotbarKind.BuildTool => Blueprint,
+            HotbarKind.Consumable => Dynamite,
             _ => Building(entry.Building, hopperBuilt)
         };
     }

@@ -36,14 +36,7 @@ namespace PlanetHarvest.UI
         public override GameObject First => cards[0].Action.gameObject;
 
         /// <summary>Symbol of a vehicle type (workshop card, vehicle on a dock).</summary>
-        internal static Icon IconOf(VehicleKind kind) => kind switch
-        {
-            VehicleKind.HoverBike => Icon.Bike,
-            VehicleKind.DriftCollector => Icon.Collector,
-            VehicleKind.CrystalCrawler => Icon.Crawler,
-            VehicleKind.Leviathan => Icon.Leviathan,
-            _ => VehicleBay.Spec(kind).Heavy ? Icon.Machine : Icon.Hauler
-        };
+        internal static Icon IconOf(VehicleKind kind) => GameIcons.Symbol(kind);
 
         protected override void Build(float w, float h)
         {

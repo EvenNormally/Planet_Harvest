@@ -82,7 +82,7 @@ namespace PlanetHarvest.UI
 
         private void BuildHeader()
         {
-            UiKit.Picture(card, "Logo", IconKit.Get(Icon.Teleport, UiKit.Orange), 16, 11, 32, 32);
+            UiKit.Picture(card, "Logo", IconKit.Get(Icon.ActUnload, UiKit.Orange), 16, 11, 32, 32);
             title = Text(card, "Titel", 56, 7, 260, 26, 20, UiKit.Paper, TextRole.Title, true);
             title.characterSpacing = 2;
             subtitle = Text(card, "Untertitel", 57, 32, 270, 15, 11, UiKit.Muted, TextRole.Caption, true);
