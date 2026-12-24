@@ -1,3 +1,4 @@
+using PlanetHarvest.Planets.Placement;
 using UnityEngine;
 
 namespace PlanetHarvest.Buildings
@@ -44,5 +45,22 @@ namespace PlanetHarvest.Buildings
             }
             Interval(building.Kind, building.Foot, out bottom, out top);
         }
+
+        /// <summary>
+        /// The same volume as a planet-local box, to compare with things of another site: upright in the site frame on a
+        /// deck, radial on natural ground, like the building's pose (<see cref="BuildRules.TryPose"/>).
+        /// </summary>
+        public static FrameBox Box(in BuildSite site, BuildingKind kind, RectInt cells, float foot, bool onDeck)
+        {
+            const float cell = SurfaceGrid.CellSize;
+            Interval(kind, foot, out float bottom, out float top);
+            return onDeck
+                ? FrameBoxes.Upright(site, cells.xMin * cell, cells.yMin * cell, cells.xMax * cell, cells.yMax * cell, bottom, top)
+                : FrameBoxes.Radial(site, cells.xMin * cell, cells.yMin * cell, cells.xMax * cell, cells.yMax * cell, foot, top - bottom);
+        }
+
+        /// <summary>Box of a standing building.</summary>
+        public static FrameBox Box(in BuildSite site, Building building) =>
+            Box(site, building.Kind, building.Occupied, building.Foot, building.OnDeck);
     }
 }

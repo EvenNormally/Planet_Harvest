@@ -113,10 +113,12 @@ namespace PlanetHarvest.Mining
         /// <summary>Distance (metres) of the ghost from the eye when the aim ray hits nothing: building on into the air.</summary>
         public const float AirDistance = 6;
         /// <summary>
-        /// A site founded by a part lies this far above the terrain at the aimed point (metres): its first plate rests on
+        /// A frame founded by a part lies this far above the terrain at the aimed point (metres): its first plate rests on
         /// the ground with its top just above it instead of in the plane of the terrain.
         /// </summary>
         public const float FoundingLift = .15f;
+        /// <summary>The same on a roof or anything else that is no terrain: the plate lies on top instead of cutting into it.</summary>
+        public const float RoofLift = ConstructionCatalog.PlateThickness + .05f;
         /// <summary>The player's root sits this far above the feet (capsule centre, RadialPlayer).</summary>
         private const float FeetBelowRoot = 1.1f;
         /// <summary>Ghost template keys of the parts (negative: never a building kind).</summary>
@@ -212,13 +214,13 @@ namespace PlanetHarvest.Mining
             miner.Planet.transform.InverseTransformPoint(miner.transform.position - miner.transform.up * FeetBelowRoot);
 
         /// <summary>
-        /// The site a part aimed at a planet-local point goes to: the existing one, else the one it would found
-        /// (neighbours can push that site's origin away; its plane then lies metres off the terrain at the aimed point).
+        /// The site a part aimed at a planet-local point goes to: the construction it joins (<see cref="ModuleRules.FindSite"/>;
+        /// <paramref name="preferred"/> = site of the part aimed at, -1 = none), else the frame it would found there.
         /// </summary>
-        private BuildSite SiteFor(Vector3 aim)
+        private BuildSite SiteFor(Vector3 aim, int preferred = -1)
         {
             var sites = miner.Sites;
-            int id = sites.Find(aim);
+            int id = ModuleRules.FindSite(sites, miner.Modules.Ledger, aim, preferred);
             if (id >= 0 && sites.TryGet(id, out var site)) return site;
             return miner.Modules.Check(new ModuleQuery { Kind = modulePart, Aim = aim }).SiteGrid;
         }
@@ -684,10 +686,11 @@ namespace PlanetHarvest.Mining
         /// Part preview: the aimed surface sets the working level and the aimed point. The top of a part → its height (a wall
         /// top is the next storey, a deck top its own level); a side face → the neighbour module at that part's level;
         /// terrain or anything else → the first level at or above the hit
-        /// (<see cref="GroundLevel"/>; a new site is founded <see cref="FoundingLift"/> above it); nothing within reach →
+        /// (<see cref="GroundLevel"/>; a new frame is founded <see cref="FoundingLift"/> above it); nothing within reach →
         /// <see cref="AirDistance"/> ahead on the working level, so one builds on into the air from a deck. Without a
         /// working level of that site (no deck under the feet, no surface aimed) it is the higher of the player's feet
-        /// and the ground below that point, and a new site is founded on that ground.
+        /// and the ground below that point, and a new frame is founded on that ground. A part aimed at names its construction
+        /// outright (<see cref="ModuleQuery.Site"/>), wherever frames overlap.
         /// The registry checks with the host's pure rule (<see cref="ModuleRules.Check"/>). No allocation.
         /// </summary>
         private void EvaluateModule()
@@ -704,6 +707,7 @@ namespace PlanetHarvest.Mining
             var planet = miner.Planet.transform;
             Vector3 viewLocal = planet.InverseTransformDirection(view.forward);
             Vector3 aim;
+            int joined = -1;
             if (Cast(view, EarthMining.BuildReach, out var hit))
             {
                 Vector3 local = planet.InverseTransformPoint(hit.point);
@@ -723,13 +727,13 @@ namespace PlanetHarvest.Mining
                         if (side.sqrMagnitude > 1e-6f) aim = local + side.normalized * .05f;
                         baseLevel = module.Address.Level;
                     }
-                    baseSite = module.Address.Site;
+                    baseSite = joined = module.Address.Site;
                 }
                 else
                 {
-                    baseSite = sites.Find(local);
-                    // A site founded here lies just above the aimed ground, so that its first plate rests on it.
-                    if (baseSite < 0) aim = local + local.normalized * FoundingLift;
+                    baseSite = ModuleRules.FindSite(sites, registry.Ledger, local);
+                    // A frame founded here lies just above the aimed ground, so that its first plate rests on it.
+                    if (baseSite < 0) aim = local + local.normalized * (OnPlanet(hit) ? FoundingLift : RoofLift);
                     var ground = SiteFor(aim);
                     baseLevel = GroundLevel(ground, local, SurfaceGrid.HeightAbovePlane(ground, local), viewLocal);
                 }
@@ -741,10 +745,10 @@ namespace PlanetHarvest.Mining
                 Target = view.position + view.forward * AirDistance;
                 TargetNormal = Vector3.zero;
                 aim = planet.InverseTransformPoint(Target);
-                int id = sites.Find(aim);
+                int id = ModuleRules.FindSite(sites, registry.Ledger, aim);
                 Vector3 down = aim.normalized;
                 Vector3 below = down * miner.Planet.Earth.SurfaceRadius(down);
-                // No site in the air: the new one is founded on the terrain below the point.
+                // No construction to join in the air: the new one is founded on the terrain below the point.
                 if (id < 0) aim = below + down * FoundingLift;
                 if (id < 0 || id != baseSite)
                 {
@@ -763,12 +767,15 @@ namespace PlanetHarvest.Mining
             if (moduleTurnsOpen)
             {
                 moduleTurnsOpen = false;
-                moduleTurns = SurfaceGrid.TurnsFacing(SiteFor(aim), viewLocal);
+                moduleTurns = SurfaceGrid.TurnsFacing(SiteFor(aim, joined), viewLocal);
                 Yaw = moduleTurns * 90f;
             }
             // Stairs and ramps rise away from that side: their lower end is the one turned to the player.
             int turns = entry.Sloped ? (moduleTurns + 2) & 3 : moduleTurns;
-            moduleQuery = new ModuleQuery { Kind = modulePart, Aim = aim, Turns = turns, Level = level };
+            moduleQuery = new ModuleQuery
+            {
+                Kind = modulePart, Aim = aim, Turns = turns, Level = level, HasSite = joined >= 0, Site = joined
+            };
             moduleCheck = registry.Check(moduleQuery);
             hasModuleCheck = true;
             HasTarget = true;

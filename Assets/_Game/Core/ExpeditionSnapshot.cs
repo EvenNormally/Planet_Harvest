@@ -199,7 +199,8 @@ namespace PlanetHarvest.Core
         /// <summary>Version 16: total play time of the expedition in seconds (ending screen, B-16); 0 before.</summary>
         public double playSeconds;
         /// <summary>
-        /// Version 18: build sites (Plan 3.2, ascending id, site 0 at the elevator). Null or empty = site 0 is created at
+        /// Version 18: build sites (Plan 3.2, ascending id, site 0 at the elevator); since version 35 also the frames of the
+        /// players' constructions (<see cref="Planets.Placement.BuildSiteSnapshot.kind"/>). Null or empty = site 0 is created at
         /// the elevator on load. Network updates leave it empty while the sites did not change.
         /// </summary>
         public Planets.Placement.BuildSiteSnapshot[] sites;
@@ -270,8 +271,11 @@ namespace PlanetHarvest.Core
         /// Version 34 changes no field. It exists because a sorter's rules grew from 16 to 20 numbers (mode and split parts,
         /// ENTSCHEIDUNGEN.md #511) and the sea bed carries plants and finds: a build of version 33 would refuse such rules as
         /// invalid and stand in a different world, so save and crew handshake keep the two apart by the number.
+        /// <para>Version 35: every construction of the players has a frame of its own among <see cref="sites"/> (new field
+        /// <c>kind</c>, 0 = ground site as before). Constructions of older saves stay in their ground site, pose for pose; a
+        /// build of version 34 would refuse the overlapping circles.</para>
         /// </summary>
-        public const int CurrentVersion = 34;
+        public const int CurrentVersion = 35;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
         /// <summary>Biomass (cm³) of one harvested plant in versions 4–31 (migration to <see cref="plantBiomass"/>).</summary>
@@ -713,6 +717,8 @@ namespace PlanetHarvest.Core
             }
             // 33 → 34: nothing to move. Shorter sorter rules stay valid and are lifted when they are next changed.
             if (version == 33) version = 34;
+            // 34 → 35: nothing to move. Sites without a kind are ground sites, and the constructions in them stay where they are.
+            if (version == 34) version = 35;
         }
 
         /// <summary>

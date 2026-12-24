@@ -32,6 +32,18 @@ namespace PlanetHarvest.Planets.Placement
         public override string ToString() => $"site {Site} cell ({Cell.x}, {Cell.y}) turns {Turns}";
     }
 
+    /// <summary>What a build site is for. The numbers are save and network format: only ever add at the end.</summary>
+    public enum SiteKind
+    {
+        /// <summary>Grid of the buildings on the ground: wide, never overlapping another ground site.</summary>
+        Ground = 0,
+        /// <summary>
+        /// Frame of one construction of the players: founded at its first part, so that part stands level at its own place
+        /// and every part joined to it lies in the same plane. May overlap ground sites and other frames.
+        /// </summary>
+        Frame = 1
+    }
+
     /// <summary>
     /// One build site: planet-local origin and tangent. Up is the origin direction (radial at the origin), the tangent
     /// is the cell +y axis and the bitangent (up × tangent, Unity convention) the cell +x axis. Immutable; the stored
@@ -44,13 +56,21 @@ namespace PlanetHarvest.Planets.Placement
         public readonly Vector3 Origin;
         /// <summary>Planet-local unit tangent, perpendicular to <see cref="Up"/>.</summary>
         public readonly Vector3 Tangent;
+        /// <summary>Ground site or frame of one construction.</summary>
+        public readonly SiteKind Kind;
 
-        public BuildSite(int id, Vector3 origin, Vector3 tangent)
+        public BuildSite(int id, Vector3 origin, Vector3 tangent) : this(id, origin, tangent, SiteKind.Ground) { }
+
+        public BuildSite(int id, Vector3 origin, Vector3 tangent, SiteKind kind)
         {
             Id = id;
             Origin = origin;
             Tangent = tangent;
+            Kind = kind;
         }
+
+        /// <summary>True for the frame of one construction.</summary>
+        public bool IsFrame => Kind == SiteKind.Frame;
 
         public Vector3 Up => new SiteFrame(this).Up.ToVector3();
         /// <summary>Cell +x axis (planet-local).</summary>
@@ -58,7 +78,7 @@ namespace PlanetHarvest.Planets.Placement
         /// <summary>Radius of the site circle in its tangent plane (metres).</summary>
         public float Radius => (float)new SiteFrame(this).Radius;
 
-        public override string ToString() => $"site {Id} at {Origin} tangent {Tangent}";
+        public override string ToString() => $"{(IsFrame ? "frame" : "site")} {Id} at {Origin} tangent {Tangent}";
     }
 
     /// <summary>Values for the grid lines in the terrain shader (world space, no raycasts needed).</summary>
@@ -66,6 +86,8 @@ namespace PlanetHarvest.Planets.Placement
     {
         public Vector3 Origin, Tangent, Bitangent, Up;
         public float CellSize, Radius;
+        /// <summary>False for the frame of a construction: it has a grid, but no circle to show as a build site.</summary>
+        public bool ShowRim;
     }
 
     /// <summary>Double precision vector for the grid maths (deterministic IEEE operations only, no trigonometry).</summary>
@@ -107,7 +129,7 @@ namespace PlanetHarvest.Planets.Placement
             Up = Distance > 1e-9 ? Origin / Distance : new D3(0, 1, 0);
             Tangent = Perpendicular(new D3(site.Tangent), Up);
             Right = D3.Cross(Up, Tangent);
-            Radius = Math.Min(SurfaceGrid.MaxRadius, (double)SurfaceGrid.RadiusFactor * Distance);
+            Radius = SurfaceGrid.RadiusAt(Distance, site.Kind);
         }
 
         /// <summary>Unit part of <paramref name="direction"/> perpendicular to <paramref name="up"/> (fixed fallback).</summary>
@@ -147,6 +169,8 @@ namespace PlanetHarvest.Planets.Placement
     {
         public const float CellSize = 2f;
         public const float MaxRadius = 64f;
+        /// <summary>Radius of a construction frame: at its rim a deck leans at most 5.4° against its own up.</summary>
+        public const float FrameRadius = 32f;
         /// <summary>Site radius at most this share of the origin's distance from the planet centre (curvature ≤ 1.8 %).</summary>
         public const float RadiusFactor = .19f;
         /// <summary>Step of the sub-grid free devices (masts, robots, delivery sites) snap to.</summary>
@@ -155,14 +179,24 @@ namespace PlanetHarvest.Planets.Placement
         public const float MinOriginDistance = 1f;
 
         /// <summary>Site radius for an origin at <paramref name="distanceFromCentre"/>: min(64 m, 0.19 × distance).</summary>
-        public static float RadiusFor(float distanceFromCentre) =>
-            (float)Math.Min(MaxRadius, (double)RadiusFactor * Math.Max(0, (double)distanceFromCentre));
+        public static float RadiusFor(float distanceFromCentre) => RadiusFor(distanceFromCentre, SiteKind.Ground);
+
+        /// <summary>Radius of a site of a kind: at most 64 m (ground) or 32 m (frame) and 0.19 × distance.</summary>
+        public static float RadiusFor(float distanceFromCentre, SiteKind kind) =>
+            (float)RadiusAt(Math.Max(0, (double)distanceFromCentre), kind);
+
+        /// <summary>The one place the radius of a site comes from.</summary>
+        internal static double RadiusAt(double distance, SiteKind kind) =>
+            Math.Min(kind == SiteKind.Frame ? FrameRadius : MaxRadius, (double)RadiusFactor * distance);
 
         /// <summary>
         /// Site with the tangent = <paramref name="direction"/> projected onto the tangent plane of the origin and
         /// normalised; false for non-finite input, an origin too close to the centre or a direction along up.
         /// </summary>
-        public static bool TryCreateSite(int id, Vector3 origin, Vector3 direction, out BuildSite site)
+        public static bool TryCreateSite(int id, Vector3 origin, Vector3 direction, out BuildSite site) =>
+            TryCreateSite(id, origin, direction, SiteKind.Ground, out site);
+
+        public static bool TryCreateSite(int id, Vector3 origin, Vector3 direction, SiteKind kind, out BuildSite site)
         {
             site = default;
             if (!Finite(origin) || !Finite(direction)) return false;
@@ -174,7 +208,7 @@ namespace PlanetHarvest.Planets.Placement
             d -= up * D3.Dot(d, up);
             double length = d.Length;
             if (!(length > 1e-6)) return false;
-            site = new BuildSite(id, origin, (d / length).ToVector3());
+            site = new BuildSite(id, origin, (d / length).ToVector3(), kind);
             return true;
         }
 
@@ -208,7 +242,7 @@ namespace PlanetHarvest.Planets.Placement
         /// <summary>
         /// True if a planet-local point lies in the site's column: its projection is inside the circle and it is on
         /// the site's side of the planet. Points of several columns belong to the site with the nearest origin
-        /// (<see cref="BuildSites.Find"/>).
+        /// (<see cref="BuildSites.Find(Vector3)"/>).
         /// </summary>
         public static bool Contains(in BuildSite site, Vector3 localPoint)
         {
@@ -432,7 +466,8 @@ namespace PlanetHarvest.Planets.Placement
                 Bitangent = planetToWorld.MultiplyVector(frame.Right.ToVector3()).normalized,
                 Up = planetToWorld.MultiplyVector(frame.Up.ToVector3()).normalized,
                 CellSize = CellSize,
-                Radius = (float)frame.Radius
+                Radius = (float)frame.Radius,
+                ShowRim = !site.IsFrame
             };
         }
 

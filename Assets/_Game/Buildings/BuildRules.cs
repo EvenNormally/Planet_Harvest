@@ -78,7 +78,7 @@ namespace PlanetHarvest.Buildings
         public bool HasSite;
         /// <summary>A new build site is founded with this building.</summary>
         public bool FoundsSite;
-        /// <summary>Tangent direction the site is founded with (pass-through to <see cref="BuildSites.Found"/>).</summary>
+        /// <summary>Tangent direction the site is founded with (pass-through to <c>BuildSites.Found</c>).</summary>
         public Vector3 SiteDirection;
         public GridAddress Address;
         /// <summary>Pose of the building's foot (world), recomputed from address and foot height.</summary>
@@ -113,13 +113,16 @@ namespace PlanetHarvest.Buildings
     /// last the height limit (<c>place.tooHigh</c>, argument = metres over). Cells are volumes (<see cref="BuildVolumes"/>):
     /// another building on the same cells blocks only when their height intervals overlap, so they are decided after the
     /// foot height is known; kept-free areas block at any height.</para>
-    /// <para>Decks (plan §6): an aimed point on the top of a floor or platform of the same site (within
+    /// <para>Decks (plan §6): an aimed point on the top of a floor or platform (within
     /// <see cref="DeckAimTolerance"/> of a deck level, the aimed cell or a footprint cell covered at that level) puts the
-    /// building on that deck: its whole footprint needs a floor at that one level, the foot is the level, the pose is upright
+    /// building on that deck, in the site of its construction, usually a frame of its own (<see cref="SiteKind.Frame"/>):
+    /// its whole footprint needs a floor at that one level, the foot is the level, the pose is upright
     /// in the site frame (<c>GridPose</c> with <c>upright</c>), and there
     /// is no ground probe, foundation or support baseline. Only <see cref="AllowedOnDeck"/> kinds may stand there. Every
     /// other aim keeps the ground line unchanged (natural sites behave as before).</para>
-    /// <para>Founding: an aimed point outside every site founds one with its origin there. Is it too close to a site for
+    /// <para>Natural ground only ever takes a ground site, also where the frame of a construction lies over it; parts of
+    /// other sites block as boxes in space (<see cref="FrameBoxes"/>, <c>place.blocked</c>).</para>
+    /// <para>Founding: an aimed point outside every ground site founds one with its origin there. Is it too close to a site for
     /// that (circles would overlap), the origin is pushed outward along the great circle from the nearest site until the
     /// circles just touch, provided the aimed point then lies in the new circle; otherwise <c>place.siteEdge</c>.</para>
     /// </summary>
@@ -229,15 +232,14 @@ namespace PlanetHarvest.Buildings
 
             // Site and address (always, for the ghost).
             Vector3 direction = query.Direction.sqrMagnitude > 1e-12f ? query.Direction : -query.View;
-            string siteReason = ResolveSite(sites, query.Aim, direction, out var site, out bool founds, out bool hasSite,
-                out Vector3 siteDirection);
+            string siteReason = ResolveSite(query, entry, world.Modules, sites, direction, out var site, out bool founds,
+                out bool hasSite, out Vector3 siteDirection);
             check.Site = site;
             check.HasSite = hasSite;
             check.FoundsSite = founds && siteReason == null;
             check.SiteDirection = siteDirection;
             if (!hasSite) return Fail(check, reason ?? siteReason ?? "place.noGround", reason != null ? argument : null);
-            int turns = query.View.sqrMagnitude > 1e-12f ? SurfaceGrid.TurnsFacing(site, query.View) + query.Turns : query.Turns;
-            var address = SurfaceGrid.Snap(site, query.Aim, turns & 3, entry.Cells);
+            var address = SnapIn(site, query, entry);
             check.Address = address;
             if (siteReason == null && !SurfaceGrid.Fits(site, address, entry.Cells)) siteReason = "place.siteEdge";
             if (siteReason == null && entry.HasReserved && !RectFits(site, BuildingCatalog.ReservedCells(entry.Kind, address)))
@@ -280,6 +282,10 @@ namespace PlanetHarvest.Buildings
                 else if (world.Modules != null && world.Modules.OverlapsBox(address.Site, cells, bottom, top, 0))
                     cellReason = "place.blocked";
             }
+            if (siteReason == null && cellReason == null &&
+                BlockedAcross(entry.Kind, site, SurfaceGrid.Cells(address, entry.Cells), check.Foot, check.OnDeck, query.MovingId, ledger, sites,
+                    world.Modules))
+                cellReason = "place.blocked";
 
             if (reason == null && siteReason != null) { reason = siteReason; argument = null; }
             if (reason == null && cellReason != null) { reason = cellReason; argument = null; }
@@ -315,20 +321,43 @@ namespace PlanetHarvest.Buildings
                 new Vector3(halfX, BuildingModels.BodyHeight(entry.Kind), halfZ), world.TopRadius, out argument);
         }
 
+        /// <summary>The address a query snaps to on a site (view or absolute turns, <see cref="BuildQuery.View"/>).</summary>
+        private static GridAddress SnapIn(in BuildSite site, in BuildQuery query, BuildingEntry entry)
+        {
+            int turns = query.View.sqrMagnitude > 1e-12f ? SurfaceGrid.TurnsFacing(site, query.View) + query.Turns : query.Turns;
+            return SurfaceGrid.Snap(site, query.Aim, turns & 3, entry.Cells);
+        }
+
+        /// <summary>
+        /// True if a building would cut into a part of another site or, when a construction is involved, into a building of
+        /// another site: the deck of a construction frame and the ground around it do not share cells.
+        /// </summary>
+        private static bool BlockedAcross(BuildingKind kind, in BuildSite site, RectInt cells, float foot, bool onDeck, int ignoreId,
+            BuildingLedger ledger, BuildSites sites, ModuleLedger modules)
+        {
+            if (modules == null || modules.Count == 0) return false;
+            var box = BuildVolumes.Box(site, kind, cells, foot, onDeck);
+            return modules.OverlapsAcross(box, true, site.Id, sites) || ledger.OverlappingAcross(box, site.Id, sites, ignoreId) != null;
+        }
+
         /// <summary>
         /// The deck level an aimed point rests on: a floor or platform level of the site within <see cref="DeckAimTolerance"/>
         /// of the aimed height whose floor covers the aimed cell or a cell of the footprint (nearest level wins).
         /// </summary>
         private static bool AimedDeck(ModuleLedger modules, in BuildSite site, GridAddress address, Vector2Int size, Vector3 aim,
-            float aimHeight, out int level)
+            float aimHeight, out int level) => AimedDeck(modules, site, address, size, aim, aimHeight, out level, out _);
+
+        /// <summary>Same; <paramref name="best"/> = distance of the aimed height from that level.</summary>
+        private static bool AimedDeck(ModuleLedger modules, in BuildSite site, GridAddress address, Vector2Int size, Vector3 aim,
+            float aimHeight, out int level, out float best)
         {
             level = 0;
+            best = float.MaxValue;
             if (modules == null || modules.Count == 0) return false;
             int levels = modules.DeckLevelCount(site.Id);
             if (levels == 0) return false;
             RectInt cells = SurfaceGrid.Cells(address, size);
             Vector2Int aimCell = SurfaceGrid.CellOf(site, aim);
-            float best = float.MaxValue;
             bool found = false;
             for (int i = 0; i < levels; i++)
             {
@@ -511,16 +540,19 @@ namespace PlanetHarvest.Buildings
         // ------------------------------------------------------------------ sites
 
         /// <summary>
-        /// The site of an aimed point: the existing one containing it, or a planned new one (origin at the point, or pushed
-        /// outward until the circles touch). On failure a display-only site at the point (id -1) and the reason.
+        /// The site of a building: that of the deck it is aimed at (<see cref="DeckSite"/>), else the ground site containing the
+        /// aimed point, or a planned new one (origin at the point, or pushed outward until the circles touch). On failure a
+        /// display-only site at the point (id -1) and the reason.
         /// </summary>
-        private static string ResolveSite(BuildSites sites, Vector3 aim, Vector3 direction, out BuildSite site, out bool founds,
-            out bool hasSite, out Vector3 siteDirection)
+        private static string ResolveSite(in BuildQuery query, BuildingEntry entry, ModuleLedger modules, BuildSites sites, Vector3 direction,
+            out BuildSite site, out bool founds, out bool hasSite, out Vector3 siteDirection)
         {
             founds = false;
             hasSite = false;
+            Vector3 aim = query.Aim;
             siteDirection = SiteDirection(aim, direction);
-            int id = sites.Find(aim);
+            int id = PumpRules.Floats(entry.Kind) ? -1 : DeckSite(query, entry, modules, sites);
+            if (id < 0) id = sites.Find(aim);
             if (id >= 0 && sites.TryGet(id, out site))
             {
                 hasSite = true;
@@ -536,12 +568,34 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>
-        /// Plans a new site for an aimed point outside every site (shared with <see cref="ModuleRules"/>): origin at the
+        /// Site of the deck a building is aimed at (<see cref="AimedDeck(ModuleLedger, in BuildSite, GridAddress, Vector2Int,
+        /// Vector3, float, out int)"/> in every site with decks whose circle holds the point: frames overlap each other and the
+        /// ground sites); the deck level nearest to the aimed height wins (ties: lower id). -1 = natural ground.
+        /// </summary>
+        private static int DeckSite(in BuildQuery query, BuildingEntry entry, ModuleLedger modules, BuildSites sites)
+        {
+            if (modules == null || modules.Count == 0) return -1;
+            int found = -1;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < sites.Count; i++)
+            {
+                var site = sites[i];
+                if (modules.DeckLevelCount(site.Id) == 0 || !SurfaceGrid.Contains(site, query.Aim)) continue;
+                if (!AimedDeck(modules, site, SnapIn(site, query, entry), entry.Cells, query.Aim,
+                        SurfaceGrid.HeightAbovePlane(site, query.Aim), out _, out float gap) || gap >= nearest) continue;
+                nearest = gap;
+                found = site.Id;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Plans a new ground site for an aimed point outside every one: origin at the
         /// point, or pushed outward until the circles touch (<see cref="TryShift"/>). Returns
-        /// <see cref="SiteFounding.Founded"/> with the planned site, otherwise the reason of <see cref="BuildSites.Plan"/>
+        /// <see cref="SiteFounding.Founded"/> with the planned site, otherwise the reason of <c>BuildSites.Plan</c>
         /// and a display-only site at the point (id -1; <paramref name="hasSite"/> false if not even that can be formed).
         /// </summary>
-        internal static SiteFounding PlanSite(BuildSites sites, Vector3 aim, Vector3 direction, out BuildSite site, out bool hasSite)
+        private static SiteFounding PlanSite(BuildSites sites, Vector3 aim, Vector3 direction, out BuildSite site, out bool hasSite)
         {
             var result = sites.Plan(aim, direction, out site);
             if (result == SiteFounding.Founded)
@@ -566,7 +620,7 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>
-        /// Pushes a new site's origin outward from the nearest site along the great circle through the aimed point (same
+        /// Pushes a new ground site's origin outward from the nearest ground site along the great circle through the aimed point (same
         /// distance from the centre) to the smallest shift at which the circles no longer overlap; true if the aimed point
         /// lies in the planned circle. Deterministic (fixed doubling and 40 bisection steps).
         /// </summary>
@@ -578,6 +632,7 @@ namespace PlanetHarvest.Buildings
             float best = float.MaxValue;
             for (int i = 0; i < sites.Count; i++)
             {
+                if (sites[i].IsFrame) continue;
                 float separation = BuildSites.Separation(sites[i], atAim);
                 if (separation < best)
                 {
@@ -636,11 +691,11 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>
         /// Founds a planned site (shared with <see cref="ModuleRules"/>); false (nothing changed) if the founded site would
-        /// differ from <paramref name="planned"/> (id, origin or tangent).
+        /// differ from <paramref name="planned"/> (id, kind, origin or tangent).
         /// </summary>
         internal static bool FoundPlanned(BuildSites sites, in BuildSite planned, Vector3 direction)
         {
-            if (sites.Found(planned.Origin, direction, out var founded) != SiteFounding.Founded) return false;
+            if (sites.Found(planned.Origin, direction, planned.Kind, out var founded) != SiteFounding.Founded) return false;
             if (founded.Id == planned.Id && founded.Origin == planned.Origin && founded.Tangent == planned.Tangent) return true;
             sites.Remove(founded.Id);
             return false;
@@ -939,7 +994,8 @@ namespace PlanetHarvest.Buildings
                         RectInt cells = SurfaceGrid.Cells(building.Address, footprint);
                         BuildVolumes.Interval(entry.Kind, foot, out float bottom, out float top);
                         if (ledger.Overlapping(building.Address.Site, cells, bottom, top, id, true) != null ||
-                            world.Modules != null && world.Modules.OverlapsBox(building.Address.Site, cells, bottom, top, 0))
+                            world.Modules != null && world.Modules.OverlapsBox(building.Address.Site, cells, bottom, top, 0) ||
+                            BlockedAcross(entry.Kind, site, cells, foot, false, id, ledger, sites, world.Modules))
                             break;
                         var pose = GridPose(site, building.Address, footprint, foot, toWorld);
                         ulong baseline = support != null ? SupportCheck.Baseline(entry.Footprint, pose, support) : 0;

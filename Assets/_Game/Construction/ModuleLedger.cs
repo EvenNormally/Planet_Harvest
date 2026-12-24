@@ -194,6 +194,35 @@ namespace PlanetHarvest.Construction
             }
         }
 
+        /// <summary>
+        /// The volume of a module (canonical address) as a planet-local box, to compare with things of another site
+        /// (<see cref="FrameBoxes"/>): floor slot its cells, edge and vertex slot with <see cref="ConstructionCatalog.WallThickness"/>,
+        /// or against a building (<paramref name="asLine"/>) without any: a wall may stand along its outline, like within one site.
+        /// </summary>
+        public static FrameBox BoxOf(in BuildSite site, ModuleEntry entry, ModuleAddress address, bool asLine)
+        {
+            const double cell = SurfaceGrid.CellSize;
+            double half = asLine ? 0 : ConstructionCatalog.WallThickness * .5;
+            Interval(entry, address.Level, out float bottom, out float top);
+            double x0 = address.Cell.x * cell, y0 = address.Cell.y * cell, x1 = x0, y1 = y0;
+            if (entry.Slot == ModuleSlot.Floor)
+            {
+                RectInt cells = FloorCells(entry, address);
+                x1 = cells.xMax * cell;
+                y1 = cells.yMax * cell;
+            }
+            else
+            {
+                bool alongX = entry.Slot == ModuleSlot.Edge && address.Edge == 2, alongY = entry.Slot == ModuleSlot.Edge && !alongX;
+                double length = Math.Max(1, entry.Cells.x) * cell;
+                if (alongX) x1 += length;
+                else { x0 -= half; x1 += half; }
+                if (alongY) y1 += length;
+                else { y0 -= half; y1 += half; }
+            }
+            return FrameBoxes.Upright(site, x0, y0, x1, y1, bottom, top);
+        }
+
         // ------------------------------------------------------------------ queries
 
         public Module Find(int id) => byId.TryGetValue(id, out var module) ? module : null;
@@ -261,6 +290,56 @@ namespace PlanetHarvest.Construction
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// True if a planet-local box of <paramref name="ownSite"/> (a part, or a <paramref name="building"/>) overlaps a module
+        /// of ANOTHER site: within one site cells and levels decide, across sites the boxes. No allocation.
+        /// </summary>
+        public bool OverlapsAcross(in FrameBox box, bool building, int ownSite, BuildSites sites)
+        {
+            if (sites == null) return false;
+            for (int s = 0; s < indexedSites.Count; s++)
+            {
+                int id = indexedSites[s];
+                if (id == ownSite || !sites.TryGet(id, out var site)) continue;
+                var list = bySite[id].Modules;
+                for (int i = 0; i < list.Count; i++)
+                    if (FrameBoxes.Overlap(box, BoxOf(site, list[i].Entry, list[i].Address, building))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Distance (metres, in the site plane, heights ignored) from a planet-local point to the nearest module of a site;
+        /// 0 above or below one, infinite on a site without modules. No allocation.
+        /// </summary>
+        public double GapTo(in BuildSite site, Vector3 localPoint)
+        {
+            if (!bySite.TryGetValue(site.Id, out var index)) return double.PositiveInfinity;
+            new SiteFrame(site).Plane(localPoint, out double u, out double v);
+            const double cell = SurfaceGrid.CellSize;
+            double nearest = double.PositiveInfinity;
+            for (int i = 0; i < index.Modules.Count; i++)
+            {
+                var module = index.Modules[i];
+                var entry = module.Entry;
+                var at = module.Address.Cell;
+                double x0 = at.x * cell, y0 = at.y * cell, x1 = x0, y1 = y0;
+                if (entry.Slot == ModuleSlot.Floor)
+                {
+                    x1 = module.Cells.xMax * cell;
+                    y1 = module.Cells.yMax * cell;
+                }
+                else if (entry.Slot == ModuleSlot.Edge)
+                {
+                    if (module.Address.Edge == 2) x1 += Math.Max(1, entry.Cells.x) * cell;
+                    else y1 += Math.Max(1, entry.Cells.x) * cell;
+                }
+                double dx = Math.Max(Math.Max(x0 - u, u - x1), 0), dy = Math.Max(Math.Max(y0 - v, v - y1), 0);
+                nearest = Math.Min(nearest, dx * dx + dy * dy);
+            }
+            return Math.Sqrt(nearest);
         }
 
         /// <summary>True if every cell of <paramref name="cells"/> has a floor or platform whose top is exactly at <paramref name="level"/>.</summary>

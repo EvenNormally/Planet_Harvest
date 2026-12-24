@@ -107,7 +107,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
   Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v34), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v35), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
   schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
@@ -129,7 +129,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `Planets/Placement` (`PlacementService`, `PlacementCatalog`, Ghost im Baumodus `Mining/BuildPlanner`).
 - **Bausatz (#476–#481):** Bauteile schnappen ins 4-m-Modulraster, dessen Lage das nächste stehende Deck vorgibt (`ModuleRules.AddressFor`,
   `ModuleLedger.PhaseAt`). Kantenteile decken genau eine Modulkante und werden gewendet, nicht gedreht. Pfosten sind reine Ableitung
-  (`Construction/ModuleJoints`), nie gespeichert oder gesendet.
+  (`Construction/ModuleJoints`), nie gespeichert oder gesendet. Jede Konstruktion hat einen eigenen Rahmen (`SiteKind.Frame`, #525), damit
+  sie an ihrem Platz waagrecht steht; welcher Rahmen gilt, sagt nur `ModuleRules.FindSite`. Gebäude am Boden nutzen nur Baufelder.
 - **Montage (#454–#456):** Jeder Weg folgt allein aus dem Auftragsfortschritt (`Vehicles/AssemblyPlan`, rein), nie aus der Zeit; so
   zeigen Laden und Gast dasselbe ohne neue Daten. Kran, Arme und Drehteller der Werkstatt treibt `AssemblyView.Drive` nach dem
   Rig-Vertrag in `Buildings/WorkshopLayout`.

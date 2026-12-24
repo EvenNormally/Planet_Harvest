@@ -2642,6 +2642,8 @@ namespace PlanetHarvest.Core
                 var query = new Construction.ModuleQuery
                 {
                     Kind = (Construction.ModuleKind)p.choice, Aim = p.target, Turns = Mathf.RoundToInt(p.yaw) & 3, Level = level,
+                    // The construction the guest saw it join; ignored when none stands there (a new frame: the host plans its own).
+                    HasSite = true, Site = p.contact.z,
                     HasExpected = true,
                     Expected = new Construction.ModuleAddress(p.contact.z, new Vector2Int(p.contact.x, p.contact.y),
                         Mathf.RoundToInt(p.normal.y), level, Mathf.RoundToInt(p.normal.z))

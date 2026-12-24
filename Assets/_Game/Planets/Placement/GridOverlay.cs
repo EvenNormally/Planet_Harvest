@@ -15,6 +15,8 @@ namespace PlanetHarvest.Planets.Placement
     {
         /// <summary>Default sight radius around the focus point (metres), plan 3.2.</summary>
         public const float DefaultVisibleRadius = 24;
+        /// <summary>Radius the shader gets for a grid without a circle (construction frames): far outside every sight.</summary>
+        public const float NoRimRadius = 1e5f;
 
         /// <summary>Most zones of other robots shown at once (the robot limits add up to 15).</summary>
         public const int MaxOtherZones = 16;
@@ -52,7 +54,8 @@ namespace PlanetHarvest.Planets.Placement
         {
             HideZones();
             Shader.SetGlobalVector(OriginId, new Vector4(frame.Origin.x, frame.Origin.y, frame.Origin.z, Mathf.Max(.01f, frame.CellSize)));
-            Shader.SetGlobalVector(TangentId, new Vector4(frame.Tangent.x, frame.Tangent.y, frame.Tangent.z, Mathf.Max(0, frame.Radius)));
+            Shader.SetGlobalVector(TangentId, new Vector4(frame.Tangent.x, frame.Tangent.y, frame.Tangent.z,
+                frame.ShowRim ? Mathf.Max(0, frame.Radius) : NoRimRadius));
             Shader.SetGlobalVector(BitangentId, new Vector4(frame.Bitangent.x, frame.Bitangent.y, frame.Bitangent.z, 0));
             Shader.SetGlobalVector(UpId, new Vector4(frame.Up.x, frame.Up.y, frame.Up.z, 0));
             Shader.SetGlobalVector(FocusId, new Vector4(focusWorld.x, focusWorld.y, focusWorld.z, Mathf.Max(.01f, visibleRadius)));
