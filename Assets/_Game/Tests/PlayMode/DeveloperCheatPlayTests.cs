@@ -6,6 +6,7 @@ using NUnit.Framework;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
+using PlanetHarvest.Station;
 using PlanetHarvest.Vehicles;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -228,6 +229,69 @@ namespace PlanetHarvest.Tests
                 File.Delete(path);
                 File.Delete(path + ".bak");
             }
+        }
+
+        /// <summary>The station section of the panel: pictures and visits leave the session clean, only the orbit marks it.</summary>
+        [UnityTest]
+        public IEnumerator Dev10_TheStationIsVisitedAndShownWithoutMarkingTheSession()
+        {
+            yield return Load();
+            var (miner, developer) = Find();
+            var hub = miner.Hub;
+            Vector3 Local() => hub.ToLocal(miner.transform.position);
+            Assert.IsTrue(Cheat(developer, "BoardStation"));
+            Assert.AreEqual(CrewLocation.Station, miner.Location);
+            Assert.IsTrue(hub.OnPad(Local()), "arrives on the pad");
+            for (int i = 0; i < StationDesks.Count; i++)
+            {
+                Assert.IsTrue(Cheat(developer, "StandAtDesk", (StationDesk)i, 0), ((StationDesk)i).ToString());
+                Assert.IsTrue(hub.NearDesk((StationDesk)i, Local()), "stands at " + (StationDesk)i);
+            }
+            Assert.IsTrue(Cheat(developer, "StandAtPad"));
+            Assert.IsTrue(Cheat(developer, "StandAtArcades"));
+            Assert.Greater(hub.ArcadeAt(Local()), 0, "an arcade machine is in reach");
+            Assert.IsTrue(Cheat(developer, "StandAtStatus"));
+
+            Assert.IsTrue(Cheat(developer, "StandAtFitting", StationDesk.Machines));
+            Assert.IsTrue(Cheat(developer, "PlayFitting", StationDesk.Machines, UpgradeBayRules.HighestLevel, 0));
+            yield return null;
+            Assert.IsTrue(hub.Bay.Running, "the arms work");
+            Vector3 watcher = Local() - hub.Layout.Turntable.position;
+            watcher.y = 0;
+            Assert.AreEqual(5f, watcher.magnitude, .5f, "the player watches from the door of the upgrade room");
+            Assert.IsFalse(Cheat(developer, "PlayFitting", StationDesk.Tools, 0, 0), "the tool wall has no turntable");
+            Assert.IsFalse(Cheat(developer, "PlayFitting", StationDesk.Pack, UpgradeBayRules.HighestLevel + 1, 0));
+            Assert.IsTrue(Cheat(developer, "PlayFittings", StationDesk.Beam, -1));
+            Assert.IsTrue(developer.PlayingFittings, "more stages follow");
+            developer.StopFittings();
+            Assert.IsFalse(developer.PlayingFittings);
+
+            Assert.IsTrue(Cheat(developer, "ShowTeleporter", CrewLocation.Station));
+            Assert.IsTrue(Cheat(developer, "ShowTeleporter", CrewLocation.Planet));
+            Assert.AreEqual(CrewLocation.Station, miner.Location, "nobody travels");
+            for (int state = 2; state >= -1; state--)
+            {
+                Assert.IsTrue(Cheat(developer, "PreviewTools", state), "tool wall " + state);
+                yield return null;
+            }
+            Assert.IsFalse(Cheat(developer, "PreviewTools", 3));
+            Assert.IsTrue(Cheat(developer, "SetStationTextures", false));
+            yield return null;
+            Assert.IsTrue(Cheat(developer, "SetStationTextures", true));
+            Assert.IsTrue(Cheat(developer, "CheerStation"));
+            Assert.IsTrue(Cheat(developer, "StandAtWindow"));
+            yield return new WaitForSeconds(.3f);
+            Assert.IsFalse(DeveloperMode.Tainted, "pictures and visits do not mark the session");
+
+            // The station jumps to the other side of the planet and takes the player along.
+            Vector3 before = Local();
+            Assert.IsTrue(Cheat(developer, "SetOrbitPhase", .5f));
+            Assert.AreEqual(.5f, hub.Phase, .01f);
+            yield return new WaitForSeconds(.3f);
+            Assert.Less(Vector3.Distance(before, Local()), .4f, "still at the window");
+            Assert.IsTrue(DeveloperMode.Tainted, "the orbit is saved");
+            Assert.IsTrue(Cheat(developer, "LeaveStation"));
+            Assert.AreEqual(CrewLocation.Planet, miner.Location);
         }
 
         [UnityTest]

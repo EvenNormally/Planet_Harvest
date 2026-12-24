@@ -73,9 +73,9 @@ namespace PlanetHarvest.UI
         public string Describe(EarthFreight freight, PlanetProgress progress, float playSeconds)
         {
             var text = new StringBuilder();
-            text.AppendLine($"{Localization.Text("finale.mined")}:   {progress.MinedFraction * 100:F2} %   ({progress.RemovedCells} m³)");
-            text.AppendLine($"{Localization.Text("ending.orbit")}:   {progress.OrbitFraction * 100:F2} %   ({progress.InOrbit / HarvestInventory.CubicMetre} m³)");
-            text.AppendLine($"{Localization.Text("ending.credits")}:   {freight.Credits}");
+            text.AppendLine($"{Localization.Text("finale.mined")}:   {progress.MinedFraction * 100:F2} %   ({Localization.Number(progress.RemovedCells)} m³)");
+            text.AppendLine($"{Localization.Text("ending.orbit")}:   {progress.OrbitFraction * 100:F2} %   ({Localization.Number(progress.InOrbit / HarvestInventory.CubicMetre)} m³)");
+            text.AppendLine($"{Localization.Text("ending.credits")}:   {Localization.Number(freight.Credits)}");
             text.AppendLine($"{Localization.Text("ending.contracts")}:   {freight.Contracts.Completed} / {freight.Contracts.Count}");
             text.AppendLine($"{Localization.Text("ending.time")}:   {(int)(playSeconds / 3600)} h {(int)(playSeconds / 60 % 60)} min");
             return text.ToString();
@@ -86,7 +86,7 @@ namespace PlanetHarvest.UI
         {
             var text = new StringBuilder();
             foreach (var material in freight.Program.Materials)
-                text.AppendLine($"{material.Name}   <b>{freight.Delivered(material.Id) / HarvestInventory.CubicMetre} m³</b>");
+                text.AppendLine($"{material.Name}   <b>{Localization.Number(freight.Delivered(material.Id) / HarvestInventory.CubicMetre)} m³</b>");
             return text.ToString();
         }
 

@@ -139,7 +139,7 @@ namespace PlanetHarvest.Mining
             var facts = new BuildingFacts
             {
                 Kind = building.Kind, Moving = building.Moving, SupportLost = building.Support == Planets.Placement.SupportState.Lost,
-                SupportShare = building.SupportShare, SwitchedOff = IsSwitchedOff(building), Stored = hint.Stored / unit,
+                SupportShare = building.SupportShare, SwitchedOff = ShownSwitchedOff(building), Stored = hint.Stored / unit,
                 Capacity = hint.Capacity / unit, Pump = hint.Pump, Rate = hint.PumpRate, BodyRemaining = hint.BodyRemaining / unit,
                 StuckOutlet = -1, In = Beams ? Beams.LinesAtEndpoint(id) : 0
             };
@@ -168,6 +168,7 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.Sorter:
                     facts.StuckOutlet = Buildings.StuckOutlet(id, out var stuck);
                     facts.StuckMaterial = stuck.Name();
+                    facts.Splits = SorterRules.Splits(building.Config);
                     break;
                 case BuildingKind.DroneSender:
                     facts.Problem = CourierRules.Problem(ledger, building);
@@ -257,6 +258,14 @@ namespace PlanetHarvest.Mining
         public static bool IsSwitchedOff(Building building) => building != null &&
             (building.SwitchedOff || (building.Kind == BuildingKind.DroneSender && !CourierRules.Enabled(building.Config)));
 
+        /// <summary>
+        /// The same as the local player sees it in the device window: a guest's click on the switch of a drone sender shows
+        /// at once (<see cref="ShownConfig"/>), so label, status and the next click agree. The game itself asks
+        /// <see cref="IsSwitchedOff"/>.
+        /// </summary>
+        public bool ShownSwitchedOff(Building building) => building != null &&
+            (building.SwitchedOff || (building.Kind == BuildingKind.DroneSender && !CourierRules.Enabled(ShownConfig(building.Id))));
+
         // ------------------------------------------------------------------ commands
 
         /// <summary>Switches a building or robot of the window on or off.</summary>
@@ -271,8 +280,11 @@ namespace PlanetHarvest.Mining
             var building = Buildings.Ledger.Find(target.Id);
             if (building == null || !BuildingSheet.Switchable(building.Kind)) return false;
             if (building.Kind == BuildingKind.DroneSender && !building.SwitchedOff)
-                return ConfigureCourier(target.Id, CourierRules.With(CourierRules.OrDefault(building.Config), CourierRules.EnabledField,
-                    CourierRules.Enabled(building.Config) ? 0 : 1));
+            {
+                // From the rules as shown: a guest's route click a moment ago is not undone by the switch.
+                var shown = CourierRules.OrDefault(ShownConfig(target.Id));
+                return ConfigureCourier(target.Id, CourierRules.With(shown, CourierRules.EnabledField, CourierRules.Enabled(shown) ? 0 : 1));
+            }
             return Buildings.TrySwitch(target.Id, !building.SwitchedOff);
         }
 

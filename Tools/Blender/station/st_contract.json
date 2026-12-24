@@ -70,6 +70,19 @@
   }
  },
  "anchors": {
+  "ST_PadTop": {
+   "point": [
+    0.0,
+    2.6,
+    0.0
+   ],
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "parent": "ST_In_Arrival"
+  },
   "ST_Pad": {
    "point": [
     0.0,
@@ -767,6 +780,252 @@
     150.0
    ]
   },
+  "ST_PadIris": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": [
+    -60.0,
+    60.0
+   ]
+  },
+  "ST_PadRing_01": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": [
+    0.0,
+    1.9
+   ]
+  },
+  "ST_PadRing_02": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": [
+    0.0,
+    1.3
+   ]
+  },
+  "ST_PadRing_03": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": [
+    0.0,
+    0.7
+   ]
+  },
+  "ST_Door_Cupola_L": {
+   "parent": null,
+   "pivot": [
+    1.35,
+    0.0,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Cupola_R": {
+   "parent": null,
+   "pivot": [
+    -1.35,
+    0.0,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Tools_L": {
+   "parent": null,
+   "pivot": [
+    -1.35,
+    0.0,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Tools_R": {
+   "parent": null,
+   "pivot": [
+    1.35,
+    0.0,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Upgrades_L": {
+   "parent": null,
+   "pivot": [
+    -2.75,
+    0.0,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Upgrades_R": {
+   "parent": null,
+   "pivot": [
+    -2.75,
+    0.0,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Quarters_L": {
+   "parent": null,
+   "pivot": [
+    2.75,
+    0.0,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Door_Quarters_R": {
+   "parent": null,
+   "pivot": [
+    2.75,
+    0.0,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    0.9
+   ]
+  },
+  "ST_Fan_01": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.12,
+    7.71
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": null
+  },
+  "ST_Fan_04": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.12,
+    14.79
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": null
+  },
   "ST_Clamp_01": {
    "parent": null,
    "pivot": [
@@ -1234,6 +1493,36 @@
     -18.0,
     18.0
    ]
+  },
+  "ST_Fan_02": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.12,
+    -6.405
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": null
+  },
+  "ST_Fan_03": {
+   "parent": null,
+   "pivot": [
+    9.15,
+    3.12,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": null
   }
  },
  "parts": [
@@ -1263,6 +1552,18 @@
   "ST_Clamp_13",
   "ST_Clamp_14",
   "ST_Dish",
+  "ST_Door_Cupola_L",
+  "ST_Door_Cupola_R",
+  "ST_Door_Quarters_L",
+  "ST_Door_Quarters_R",
+  "ST_Door_Tools_L",
+  "ST_Door_Tools_R",
+  "ST_Door_Upgrades_L",
+  "ST_Door_Upgrades_R",
+  "ST_Fan_01",
+  "ST_Fan_02",
+  "ST_Fan_03",
+  "ST_Fan_04",
   "ST_Hull",
   "ST_In_Arrival",
   "ST_In_Cupola",
@@ -1283,6 +1584,16 @@
   "ST_Lamp_12",
   "ST_Lamp_13",
   "ST_Lamp_14",
+  "ST_Level_01",
+  "ST_Level_02",
+  "ST_Level_03",
+  "ST_Level_04",
+  "ST_Level_05",
+  "ST_PadIris",
+  "ST_PadLamp",
+  "ST_PadRing_01",
+  "ST_PadRing_02",
+  "ST_PadRing_03",
   "ST_Radiators",
   "ST_SolarWing_01",
   "ST_SolarWing_02",

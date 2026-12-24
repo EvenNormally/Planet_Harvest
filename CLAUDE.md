@@ -107,7 +107,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
   Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v33), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v34), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
   schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
@@ -139,6 +139,10 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Bauwerke und Grabungen (#386–#395):** Maße nur in `Planets/StructureSpecs`, Höhe nur über `StructureSiting`, nie von Hand.
   Halb verschüttet im Bake; frei ab 92 % (`Progression/ExcavationSites`, Host zählt und zahlt, Belohnung nie Material).
   Physikebene `Structure`: Werkzeuge und E zielen hindurch, Körper nicht.
+- **Meeresgrund (#512, #513):** Pflanzen unter der ursprünglichen Wasserlinie kommen aus `Flora/FloraFieldSea` mit eigener
+  Zufallsfolge, die Regel des Landes bleibt unberührt. Die sechs Funde `Sea_*` stehen **nicht im Bake**: Plätze rein aus
+  `Planets/SeabedFinds`, Maße in `Planets/SeabedSpecs`, „entdeckt“ folgt allein aus der Wasserlinie (`Progression/SeabedDiscovery`),
+  nie gespeichert oder gesendet. Wer hier etwas ändert, darf `StructureSpecs` und die Weltkennung nicht berühren.
 - **Pflanzen (#396–#403):** `Planets/Flora`, instanziert, **kein GameObject je Pflanze**; `FloraField` ist deterministisch,
   gespeichert und gesendet werden nur gefällte. `FloraSpecies` nur hinten ergänzen. Roden über `Mining/PlantCutting`; Bauen und
   Fahren räumt über `ClearPlants` ohne Ertrag. Sichtweite und Vorladen kommen aus den Einstellungen
@@ -154,6 +158,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
   (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
   reine Regeln in `Logistics/BeamBuild`) oder der Verknüpfen-Modus.
+- **Gebäudefarben (#510):** Paletten in `Art/BuildingPalette` (nur hinten ergänzen), lokal in `settings.json`, nie im Spielstand
+  oder Netz. Handwerkzeuge und gebackene Icons behalten die Werksfarben.
 - **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts`/`LocalizationField` (Deutsch ist
   Autorensprache, dazu Englisch). Gestaltung „Feldgerät“ (ENTSCHEIDUNGEN #328–#361): Farben nur als Rollen aus `UiKit`,
   Platten über `UiKit.Round`, Anzeigen über `UiGauges`/`UiShape`, Bewegung über `UiMotion`; absolute Anker, keine

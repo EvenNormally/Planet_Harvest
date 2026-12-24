@@ -44,32 +44,38 @@ CONTRACT = os.path.join(HERE, "st_contract.json")
 G.SRC.modules = re.compile(r"^sta_\w+\.py$")
 G.SRC.helpers = re.compile(r"^station_kit\.py$")
 
+# Surface classes of the station (UV set "Surface", x = class + 1): they choose the tiling detail texture in the game's shader.
+# 0-6 and 10 belong to werkzeug_kit. Whether a face lights up does not depend on the class but on the key: glow_* -> PH_glow_light.
+ST_PANEL, ST_FLOOR, ST_FABRIC, ST_SOLAR, ST_FOIL, ST_SCREEN = range(13, 19)
+PREVIEW = {ST_PANEL: K.PAINTED, ST_FLOOR: K.PAINTED, ST_FABRIC: K.PAINTED, ST_SOLAR: K.PAINTED, ST_FOIL: K.METAL, ST_SCREEN: K.PAINTED}    # class the pictures treat them as
+
 # The station's own colours. In the game they are the plain vertex colour: no wear, no outline pass, white stays white.
 K.PALETTE.update({
-    "st_white": (hexc("#F5F6F4"), K.PAINTED),
-    "st_shell": (hexc("#E4E7E8"), K.PAINTED),
-    "st_shade": (hexc("#C4C9CD"), K.PAINTED),
+    "st_white": (hexc("#F5F6F4"), ST_PANEL),
+    "st_shell": (hexc("#E4E7E8"), ST_PANEL),
+    "st_shade": (hexc("#C4C9CD"), ST_PANEL),
     "st_seam": (hexc("#8E959C"), K.PAINTED),
-    "st_floor": (hexc("#9AA0A6"), K.PAINTED),
-    "st_floor_light": (hexc("#AEB4B9"), K.PAINTED),
-    "st_floor_dark": (hexc("#6C737A"), K.PAINTED),
+    "st_floor": (hexc("#9AA0A6"), ST_FLOOR),
+    "st_floor_light": (hexc("#AEB4B9"), ST_FLOOR),
+    "st_floor_dark": (hexc("#6C737A"), ST_FLOOR),
     "st_dark": (hexc("#484E56"), K.PAINTED),
     "st_black": (hexc("#22262B"), K.PAINTED),
     "st_metal": (hexc("#B9BFC5"), K.METAL),
-    "st_foil": (hexc("#D8A33C"), K.METAL),
-    "st_foil_dark": (hexc("#AE7B26"), K.METAL),
-    "st_solar": (hexc("#16245A"), K.PAINTED),
-    "st_solar_dark": (hexc("#101A44"), K.PAINTED),
-    "st_solar_line": (hexc("#93A0BC"), K.PAINTED),
+    "st_foil": (hexc("#D8A33C"), ST_FOIL),
+    "st_foil_dark": (hexc("#AE7B26"), ST_FOIL),
+    "st_solar": (hexc("#16245A"), ST_SOLAR),
+    "st_solar_dark": (hexc("#101A44"), ST_SOLAR),
+    "st_solar_line": (hexc("#93A0BC"), ST_SOLAR),
     "st_orange": (hexc("#F2761B"), K.PAINTED),
     "st_mint": (hexc("#63CFAE"), K.PAINTED),
-    "st_cloth": (hexc("#DADCD8"), K.PAINTED),
-    "st_screen": (hexc("#0F222A"), K.PAINTED),
+    "st_cloth": (hexc("#DADCD8"), ST_FABRIC),
+    "st_cloth_dark": (hexc("#7D848C"), ST_FABRIC),
+    "st_screen": (hexc("#0F222A"), ST_SCREEN),
     "glow_panel": (hexc("#F4FAFF"), K.CRYSTAL),
     "glow_lamp": (hexc("#FFFFFF"), K.CRYSTAL),
     "glow_mint": (hexc("#7CF0CB"), K.CRYSTAL),
     "glow_orange": (hexc("#FF9A3C"), K.CRYSTAL),
-    "glow_screen": (hexc("#58D6D8"), K.CRYSTAL),
+    "glow_screen": (hexc("#58D6D8"), ST_SCREEN),
 })
 
 # Smallest (largest extent, middle extent) that a shape without an explicit level keeps on level 1 and 2.
@@ -291,6 +297,17 @@ class Station(G.Building):
         super().__init__(mod)
         self.mod, self.category = mod, CATEGORY
         self.aim = {}
+
+    def material(self, color):
+        """Pictures only: the surface classes of the station look like the paint or the metal they are made of."""
+        new = color not in self._materials
+        mat = super().material(color)
+        like = PREVIEW.get(K.PALETTE[color][1])
+        if new and like is not None:
+            bsdf = mat.node_tree.nodes["Principled BSDF"]
+            bsdf.inputs["Roughness"].default_value = 0.32 if like == K.METAL else 0.5
+            bsdf.inputs["Metallic"].default_value = 0.85 if like == K.METAL else 0.0
+        return mat
 
     def anchor(self, name, point, parent, forward=(0, 0, 1)):
         """+z of the empty looks along `forward`, +y as far up as possible."""
@@ -605,7 +622,8 @@ def _planet(scene):
 
 def lamps(scene):
     """Soft light in every room, as the game will have it (pictures only)."""
-    spots = [((0, 2.85, 0), 45)]
+    # Around the ceiling projector of the teleporter, not inside its housing.
+    spots = [((x, 2.4, z), 14) for x, z in ((1.75, 0), (-1.75, 0), (0, 1.75), (0, -1.75))]
     for room in L.ROOMS:
         n = max(2, int((room.b - room.a) / 2.6))
         for i in range(n):

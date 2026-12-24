@@ -890,6 +890,7 @@ namespace PlanetHarvest.Core
         private void Apply(ExpeditionSnapshot state, bool full, bool guest)
         {
             var program = miner.Elevator.Freight.Program;
+            int written = state.version;
             state.Upgrade(program, miner.Rules.Upgrades, miner.Rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre,
                 miner.Planet && miner.Planet.Earth != null ? miner.Planet.Earth.SeaIndex : -1);
             // Buildings and modules of an update that leaves the unchanged sites out are checked against the sites this side has.
@@ -982,6 +983,8 @@ namespace PlanetHarvest.Core
                 string grant = state.migrationGrant > 0 ? UI.Localization.Format("save.migratedGrant", state.migrationGrant) : null;
                 miner.Notify(refund != null && grant != null ? refund + "  ·  " + grant : refund ?? grant);
             }
+            // Save version 33 → 34 (host and solo): the sea bed carries plants now; what already stands there keeps bare ground.
+            if (full && !guest && written < 34) miner.ClearSeabedUnderOldEquipment();
             RefreshAvatars();
         }
 
@@ -1907,6 +1910,10 @@ namespace PlanetHarvest.Core
             if (packet.kind != null && packet.kind.StartsWith("lobby_", StringComparison.Ordinal)) return;
             if (packet.kind == "notice")
             {
+                // The host said no to a rule change: the device window shows the known rules again at once.
+                // (Too far away and a device that is gone refuse a sorter's rules as well.)
+                if (packet.world == "place.invalid" || packet.world == "courier.circle" || packet.world == "place.reach" ||
+                    packet.world == "place.gridChanged") miner.RulesRefused();
                 if (ready && !string.IsNullOrEmpty(packet.world)) miner.Notify(NoticeText(packet.world, packet.text));
                 return;
             }
@@ -2051,7 +2058,7 @@ namespace PlanetHarvest.Core
                 if (miner.Vehicles.TryUpgrade(kind, miner.Elevator.Freight, true, p.contact.x))
                 {
                     int level = miner.Vehicles.Level(kind);
-                    miner.Hub.PlayUpgrade(Station.StationDesk.Vehicles, level);
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Vehicles, level, (int)kind);
                     Notice(m, "tool.stageBought", Vehicles.VehicleBay.Spec(kind).Name + "|" + level);
                     return;
                 }
@@ -2173,7 +2180,7 @@ namespace PlanetHarvest.Core
             {
                 if ((uint)p.choice < UpgradeCatalog.AxisCount &&
                     m.Upgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, At(Station.StationDesk.Pack), m.Pack))
-                    miner.Hub.PlayUpgrade(Station.StationDesk.Pack, m.Upgrades.Level((UpgradeAxis)p.choice));
+                    miner.Hub.PlayUpgrade(Station.StationDesk.Pack, m.Upgrades.Level((UpgradeAxis)p.choice), p.choice);
                 return;
             }
             if (p.kind == "tool_upgrade")
@@ -2181,7 +2188,7 @@ namespace PlanetHarvest.Core
                 // Next stage of one owned tool of the guest: same call as the host's own purchase (contract gate, price).
                 if ((uint)p.choice < MiningTools.Count && m.Tools.Upgrade((MiningTool)p.choice, miner.Elevator.Freight, At(Station.StationDesk.ToolStages)))
                 {
-                    miner.Hub.PlayUpgrade(Station.StationDesk.ToolStages, m.Tools.Level((MiningTool)p.choice));
+                    miner.Hub.PlayUpgrade(Station.StationDesk.ToolStages, m.Tools.Level((MiningTool)p.choice), p.choice);
                     Notice(m, "tool.stageBoughtGuest", MiningTools.Spec((MiningTool)p.choice).Name + " " + m.Tools.Level((MiningTool)p.choice));
                 }
                 return;

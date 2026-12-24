@@ -87,6 +87,17 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(new Color(.6f, .3f, .3f).linear.r, Shader.GetGlobalVector("_PH_WearSteel").x, 1e-4f);
             Assert.IsNotNull(Shader.GetGlobalTexture("_PH_PaletteLut"));
 
+            // The player's building palette repaints at once, beside the works colours of the hand tools.
+            var chosen = BuildingPalette.Current;
+            BuildingPalette.Current = BuildingColours.Works;
+            Assert.AreSame(Shader.GetGlobalTexture("_PH_PaletteLut"), Shader.GetGlobalTexture("_PH_BuildingLut"), "works colours: one table");
+            BuildingPalette.Current = BuildingColours.Polar;
+            var polar = BuildingPalette.RolesOf(BuildingColours.Polar, ShaderLook.Active);
+            Assert.AreSame(IndustrialPalette.BuildingLut(polar), Shader.GetGlobalTexture("_PH_BuildingLut"));
+            Assert.AreEqual(polar.Rust.linear.r, Shader.GetGlobalVector("_PH_BuildingRust").x, 1e-4f);
+            Assert.AreNotSame(Shader.GetGlobalTexture("_PH_PaletteLut"), Shader.GetGlobalTexture("_PH_BuildingLut"), "the hand tools keep their table");
+            BuildingPalette.Current = chosen;
+
             panel.ToggleCompare();
             Assert.AreEqual(factory.dotSpacing, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "A: the applied look");
             Assert.AreEqual(factory.sunIntensity, RenderSettings.sun.intensity, 1e-4f);

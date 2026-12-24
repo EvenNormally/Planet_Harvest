@@ -1,0 +1,12 @@
+{
+  "model": "Sea_SunkenGate",
+  "half": [9.16, 4.6],
+  "height": 15.87,
+  "foundation": 3.0,
+  "bury": 6.4,
+  "site": false,
+  "interior": [],
+  "tris": [28108, 7018, 2182],
+  "extra_tris": {"reveal": 0, "lines": 570},
+  "colliders": 8
+}

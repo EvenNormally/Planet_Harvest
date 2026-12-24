@@ -170,7 +170,8 @@ namespace PlanetHarvest.UI
             if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry) && !LogisticsTexts.TryGetValue(key, out entry) &&
                 !DeviceTexts.TryGetValue(key, out entry) && !LookTexts.TryGetValue(key, out entry) && !FieldTexts.TryGetValue(key, out entry) &&
                 !TestWorldTexts.TryGetValue(key, out entry) && !BeamTexts.TryGetValue(key, out entry) && !WindowTexts.TryGetValue(key, out entry) &&
-                !MapTexts.TryGetValue(key, out entry) && !SiteTexts.TryGetValue(key, out entry)) return key;
+                !MapTexts.TryGetValue(key, out entry) && !SiteTexts.TryGetValue(key, out entry) &&
+                !FindTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
 
@@ -189,6 +190,16 @@ namespace PlanetHarvest.UI
 
         public static string Format(string key, params object[] values) => string.Format(Text(key), values);
 
+        /// <summary>
+        /// A large whole number in groups of three ("2 209 354"), from five digits on; smaller numbers stay as they are.
+        /// The gap is a no-break space, so a number never wraps and reads the same in both languages.
+        /// </summary>
+        public static string Number(long value)
+        {
+            if (value > -10000 && value < 10000) return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '\u00A0');
+        }
+
         /// <summary>For tests: every key has both languages.</summary>
         public static IEnumerable<KeyValuePair<string, (string de, string en)>> All
         {
@@ -205,6 +216,7 @@ namespace PlanetHarvest.UI
                 foreach (var entry in WindowTexts) yield return entry;
                 foreach (var entry in MapTexts) yield return entry;
                 foreach (var entry in SiteTexts) yield return entry;
+                foreach (var entry in FindTexts) yield return entry;
             }
         }
     }

@@ -23,9 +23,9 @@ namespace PlanetHarvest.UI
         private TMP_FontAsset font;
         private RectTransform panel;
         private const float Width = 520, Side = 22, Inner = Width - 2 * Side, ControlX = 232, ControlW = Width - Side - ControlX,
-            FirstRow = 58, RowStep = 40, RowHeight = 34, StepW = 40, RebindW = 262;
-        /// <summary>Height of the two vegetation rows: everything below them sits this much lower.</summary>
-        private const float Lower = 3 * RowStep;
+            FirstRow = 58, RowStep = 38, RowHeight = 34, StepW = 40, RebindW = 262;
+        /// <summary>How much lower everything below the rows sits than under eight rows of 40; twelve rows of 38 just fit 720 lines unscaled.</summary>
+        private const float Lower = 12 * RowStep - 8 * 40;
         private const int VolumeSteps = 10;
         private const float ScaleStep = .125f;
 
@@ -42,7 +42,7 @@ namespace PlanetHarvest.UI
         }
 
         private TextMeshProUGUI title, languageName, rebind, reset, close, hint, shader;
-        private Step volume, quality, scale, autosave, frame, floraReach, floraPreload;
+        private Step volume, quality, scale, autosave, frame, floraReach, floraPreload, buildings;
         private Switch bloom, motion, shotCamera, german, english;
         private RectTransform rebindKey;
         private int hints = -1;
@@ -88,6 +88,8 @@ namespace PlanetHarvest.UI
             // Camera cut to the cannon for large stages (UI/ShotShow).
             shotCamera = Toggle(10, ControlX, ControlW, ToggleShotCamera);
             shotCamera.Name = RowName(10);
+            // Colour palette of the buildings, only on this screen (Art/BuildingPalette.cs).
+            buildings = Stepper(11, Art.BuildingPalette.Count, () => StepBuildingColours(-1), () => StepBuildingColours(1));
             UiGauges.Seam(panel, Side, 383 + Lower, Inner).name = "Trenner";
             // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
             shader = FrameKit.Tile(panel, Side, 392 + Lower, Inner, 36, 15, Icon.ActScan, () => mining.OpenMenu(FieldMenu.Shader)).label;
@@ -189,6 +191,13 @@ namespace PlanetHarvest.UI
             Apply(true);
         }
 
+        /// <summary>Steps the colour palette of the buildings (<see cref="Art.BuildingPalette"/>), wrapping around.</summary>
+        public void StepBuildingColours(int direction)
+        {
+            Settings.buildingColours = Art.BuildingPalette.Step(Settings.buildingColours, direction);
+            Apply(true);
+        }
+
         private void StartRebind()
         {
             var action = player.Actions?.FindAction("Player/Interact");
@@ -235,6 +244,7 @@ namespace PlanetHarvest.UI
             ShotShow.CameraOn = Settings.shotCamera;
             Planets.Flora.FloraQuality.Reach = Settings.floraReach;
             Planets.Flora.FloraQuality.Preload = Settings.floraPreload;
+            Art.BuildingPalette.Current = Settings.buildingColours;
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
                 scaler.referenceResolution = ReferenceResolution / Settings.uiScale;
             if (player.Actions != null && !string.IsNullOrEmpty(Settings.bindings) && !save)
@@ -280,6 +290,8 @@ namespace PlanetHarvest.UI
             Show(floraReach, "settings.floraReach", Localization.Text(ReachKeys[(int)Settings.floraReach]),
                 ((int)Settings.floraReach + 1) / (float)Planets.Flora.FloraRange.Count);
             Show(floraPreload, "settings.floraPreload", Localization.Text(PreloadKeys[(int)Settings.floraPreload]), ((int)Settings.floraPreload + 1) / 3f);
+            Show(buildings, "settings.buildingColours", Localization.Text(Art.BuildingPalette.NameKey(Settings.buildingColours)),
+                ((int)Settings.buildingColours + 1) / (float)Art.BuildingPalette.Count);
             rebind.text = Localization.Text("settings.rebind");
             reset.text = Localization.Text("settings.reset");
             shader.text = Localization.Text("settings.shader");

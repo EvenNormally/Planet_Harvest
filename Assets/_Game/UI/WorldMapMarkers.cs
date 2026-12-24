@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
-    public enum MapMarkerKind { Building, Robot, Elevator, Vehicle, Site, Mate, Self }
+    public enum MapMarkerKind { Building, Robot, Elevator, Vehicle, Site, Mate, Self, Find }
 
     /// <summary>
     /// Markers on the world map: a small plate with a rim in the state colour for every building, robot, vehicle and the
@@ -30,7 +30,7 @@ namespace PlanetHarvest.UI
         {
             public MapMarkerKind Kind;
             public DeviceTarget Target;
-            /// <summary>Building or robot id, vehicle kind, excavation site, seat.</summary>
+            /// <summary>Building or robot id, vehicle kind, excavation site, sea floor find, seat.</summary>
             public int Number;
             public Transform Body;
             public Vector3 Local;
@@ -67,7 +67,7 @@ namespace PlanetHarvest.UI
         private readonly List<Plate> plates = new List<Plate>(64);
         private readonly Image[] figures = new Image[CrewRoster.MaxPlayers + 1];
         private readonly Image frame;
-        private int count, shownStatus = int.MinValue, shownLedger = int.MinValue, shownSites = int.MinValue;
+        private int count, shownStatus = int.MinValue, shownLedger = int.MinValue, shownSites = int.MinValue, shownFinds = int.MinValue;
         private DeviceTarget marked;
         private Vector3 markedAt;
         private bool hasMark;
@@ -103,6 +103,9 @@ namespace PlanetHarvest.UI
             frame.gameObject.SetActive(false);
         }
 
+        /// <summary>The crew is drawn as dots, everything else as plates.</summary>
+        private static bool IsPerson(MapMarkerKind kind) => kind == MapMarkerKind.Mate || kind == MapMarkerKind.Self;
+
         // ------------------------------------------------------------------ queries
 
         public MapMarkerKind KindOf(int index) => entries[index].Kind;
@@ -135,7 +138,7 @@ namespace PlanetHarvest.UI
             {
                 var entry = entries[i];
                 if (!entry.Seen || entry.Lead != i) continue;
-                float half = (entry.Kind >= MapMarkerKind.Mate ? FigureSize : PlateSize) * .5f + 1;
+                float half = (IsPerson(entry.Kind) ? FigureSize : PlateSize) * .5f + 1;
                 if (Mathf.Abs(entry.At.x - at.x) <= half && Mathf.Abs(entry.At.y - at.y) <= half) return i;
             }
             return -1;
@@ -201,8 +204,10 @@ namespace PlanetHarvest.UI
         {
             int status = mining.LogisticsStatus.Revision, ledger = mining.Buildings ? mining.Buildings.Ledger.Revision : 0;
             int sites = mining.Digs != null ? mining.Digs.Revision : 0;
-            if (status != shownStatus || ledger != shownLedger || sites != shownSites)
+            int finds = mining.Finds != null ? mining.Finds.Revision : 0;
+            if (status != shownStatus || ledger != shownLedger || sites != shownSites || finds != shownFinds)
             {
+                shownFinds = finds;
                 shownSites = sites;
                 shownStatus = status;
                 shownLedger = ledger;
@@ -274,6 +279,7 @@ namespace PlanetHarvest.UI
                 }
             }
             CollectVehicles(planet);
+            CollectFinds();
             CollectSites();
             if (mining.Crew != null)
                 for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
@@ -324,6 +330,20 @@ namespace PlanetHarvest.UI
             }
         }
 
+        /// <summary>Landmarks of the sea floor, only those the falling water has shown already. Before the ruins: a plate led by a ruin holds nothing but ruins.</summary>
+        private void CollectFinds()
+        {
+            var finds = mining.Finds;
+            for (int i = 0; finds != null && i < finds.Count; i++)
+            {
+                if (!finds.IsDiscovered(i)) continue;
+                var entry = Next(MapMarkerKind.Find, i, default);
+                entry.Local = finds.PlaceOf(i).Position;
+                entry.Icon = IconKit.Get(Icon.ActScan, UiKit.Cyan);
+                entry.Tone = UiKit.Cyan;
+            }
+        }
+
         // ------------------------------------------------------------------ places
 
         private void Place()
@@ -337,7 +357,7 @@ namespace PlanetHarvest.UI
                 var entry = entries[i];
                 if (planet && entry.Kind == MapMarkerKind.Self) entry.Local = planet.InverseTransformPoint(mining.CrewPosition);
                 else if (planet && entry.Body) entry.Local = planet.InverseTransformPoint(entry.Body.position);
-                bool person = entry.Kind >= MapMarkerKind.Mate;
+                bool person = IsPerson(entry.Kind);
                 entry.Lead = i;
                 entry.Count = 1;
                 entry.Worst = i;
@@ -354,7 +374,7 @@ namespace PlanetHarvest.UI
             for (; figure < figures.Length; figure++) Switch(figures[figure].transform.parent.gameObject, false);
             for (int i = 0; i < count; i++)
             {
-                if (entries[i].Kind >= MapMarkerKind.Mate) { if (i < plates.Count) Switch(plates[i].Root.gameObject, false); continue; }
+                if (IsPerson(entries[i].Kind)) { if (i < plates.Count) Switch(plates[i].Root.gameObject, false); continue; }
                 bool shown = entries[i].Seen && entries[i].Lead == i;
                 if (i >= plates.Count)
                 {

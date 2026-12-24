@@ -100,7 +100,7 @@ namespace PlanetHarvest.UI
         }
 
         private Building Merger => mining.Buildings.Ledger.Find(target.Id);
-        private int[] Config => Merger?.Config;
+        private int[] Config => mining.ShownConfig(target.Id);
 
         private void Apply(int[] config)
         {
@@ -136,7 +136,7 @@ namespace PlanetHarvest.UI
         {
             var merger = Merger;
             if (merger == null) return;
-            var config = merger.Config;
+            var config = Config;
             var mode = MergerRules.Mode(config);
             for (int i = 0; i < Modes; i++)
             {

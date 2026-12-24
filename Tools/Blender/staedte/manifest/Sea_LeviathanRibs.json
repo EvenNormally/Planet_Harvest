@@ -1,0 +1,12 @@
+{
+  "model": "Sea_LeviathanRibs",
+  "half": [18.19, 6.86],
+  "height": 9.69,
+  "foundation": 3.0,
+  "bury": 3.6,
+  "site": false,
+  "interior": [],
+  "tris": [39706, 11632, 3630],
+  "extra_tris": {"reveal": 0, "lines": 1166},
+  "colliders": 5
+}

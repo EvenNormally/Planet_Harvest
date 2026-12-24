@@ -173,7 +173,7 @@ namespace PlanetHarvest.UI
             if (priced)
             {
                 right = PriceW + 14;
-                card.Price.text = price.ToString();
+                card.Price.text = Localization.Number(price);
                 card.Price.color = credits >= price ? UiKit.Selection : UiKit.Pink;
             }
             Place(card.Action.rectTransform, left, ((RectTransform)card.Buy.transform).rect.width - left - right);
@@ -195,7 +195,7 @@ namespace PlanetHarvest.UI
         private static void Buyable(Card card, long price, long credits)
         {
             if (credits >= price) Status(card, Localization.Text("bank.available"), UiKit.Mint);
-            else Status(card, Localization.Format("bank.missing", price - credits), UiKit.Pink);
+            else Status(card, Localization.Format("bank.missing", Localization.Number(price - credits)), UiKit.Pink);
         }
 
         private void Choose(int index)
@@ -262,6 +262,26 @@ namespace PlanetHarvest.UI
             return mask;
         }
 
+        /// <summary>
+        /// The keys that work from where the player stands: every purchase needs its own desk in reach, so the footer names
+        /// only the keys of the desks whose tabs are shown (<paramref name="desks"/> = one bit per <see cref="StationDesk"/>).
+        /// </summary>
+        public static string Footer(int desks)
+        {
+            string back = Localization.Format("bank.keyBack", MenuKeys.Of(GuideKey.Pause));
+            // A gamepad has no number keys: it buys the focused card.
+            if (InputHints.Scheme == InputScheme.Gamepad) return MenuKeys.Click + " " + Localization.Text("bank.buy") + "   " + back;
+            var text = new System.Text.StringBuilder();
+            void Add(StationDesk desk, string key)
+            {
+                if ((desks & 1 << (int)desk) != 0) text.Append(Localization.Text(key)).Append("   ");
+            }
+            Add(StationDesk.Tools, "bank.keyTools");
+            Add(StationDesk.ToolStages, "bank.keyStage");
+            Add(StationDesk.Pack, "bank.keyPack");
+            return text.Append(back).ToString();
+        }
+
         private void LayTabs()
         {
             float x = Pad;
@@ -313,7 +333,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < cards.Length; i++) cards[i].Root.gameObject.SetActive(i < used);
             pageButton.gameObject.SetActive(Pages > 1);
             pageLabel.text = Localization.Format("bank.page", page + 1, Pages);
-            footer.text = UiText.Keys(Localization.Text("bank.footerStages"));
+            footer.text = UiText.Keys(Footer(desks));
             closeLabel.text = Localization.Text("bank.close");
             if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
         }
@@ -559,7 +579,7 @@ namespace PlanetHarvest.UI
                     continue;
                 }
                 int count = Mathf.Min(2, BuildCardFacts.Upgrade(line, level, context, facts));
-                string price = $"{UiKit.MutedTag}{Localization.Format("license.perDevice", entry.Price(next))}{UiKit.EndTag}";
+                string price = $"{UiKit.MutedTag}{Localization.Format("license.perDevice", Localization.Number(entry.Price(next)))}{UiKit.EndTag}";
                 card.Effect.text = count > 0 ? FactText.Upgrades(facts, count, "\n") + "\n" + price : price;
                 OfferLicense(card, line, next, Localization.Format("license.buy", next + 1), freight);
                 actions.Add(() => mining.ChooseLicense(line));
@@ -608,6 +628,6 @@ namespace PlanetHarvest.UI
         }
 
         private static string Describe(UpgradeAxis axis, float value) =>
-            axis == UpgradeAxis.Capacity ? $"{value:0} m³" : $"×{value:0.##}";
+            axis == UpgradeAxis.Capacity ? Localization.Number(Mathf.RoundToInt(value)) + " m³" : $"×{value:0.##}";
     }
 }

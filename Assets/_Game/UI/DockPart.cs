@@ -76,7 +76,7 @@ namespace PlanetHarvest.UI
         }
 
         private Building Dock => mining.Buildings.Ledger.Find(target.Id);
-        private int[] Config => Dock?.Config;
+        private int[] Config => mining.ShownConfig(target.Id);
 
         private void Apply(int[] config)
         {
@@ -122,13 +122,13 @@ namespace PlanetHarvest.UI
         {
             var dock = Dock;
             if (dock == null) return;
-            var mode = DockRules.Mode(dock.Config);
+            var mode = DockRules.Mode(Config);
             for (int i = 0; i < Modes; i++)
             {
                 modeLabels[i].text = Localization.Text("dock.mode." + i);
                 ScreenKit.SetActive(modes[i], modeLabels[i], i == (int)mode);
             }
-            var only = DockRules.Material(dock.Config);
+            var only = DockRules.Material(Config);
             materialLabel.text = only == MaterialId.None ? Localization.Text("dock.material.all") : Localization.Format("dock.material", only.Name());
             materialIcon.enabled = only != MaterialId.None;
             if (only != MaterialId.None) materialIcon.sprite = GameIcons.Material(only);

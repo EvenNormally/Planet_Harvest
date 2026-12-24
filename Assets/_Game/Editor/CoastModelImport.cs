@@ -21,6 +21,8 @@ namespace PlanetHarvest.Editor
     ///    <c>__L1</c>, <c>__L2</c>; <c>_Reveal</c> and <c>_Lines</c> stay children of their own; <c>COL_*</c> become
     ///    BoxColliders where the mesh is a plain box, else MeshColliders, without a renderer) and fills ScriptableObjects/CoastModels.asset,
     /// 3. the bake (<see cref="WorldBakeTool"/>), because footprints and burial depths shape the terrain.
+    /// The landmarks of the sea floor (<see cref="SeabedSpecs"/>) come from the same kit and take steps 1 and 2 only: they
+    /// are placed at run time (<see cref="SeabedFinds"/>) and never change the bake.
     /// </summary>
     public static class CoastModelImport
     {
@@ -28,18 +30,22 @@ namespace PlanetHarvest.Editor
         public const string PrefabFolder = ModelImportTool.PrefabRoot + "/Coast";
         public const string SetPath = "Assets/_Game/ScriptableObjects/CoastModels.asset";
         public const string ManifestFolder = "Tools/Blender/staedte/manifest";
-        public const string SpecsPath = "Assets/_Game/Planets/StructureSpecs.cs";
+        public const string SpecsPath = "Assets/_Game/Planets/StructureSpecs.cs", SeabedSpecsPath = "Assets/_Game/Planets/SeabedSpecs.cs";
         public const string FirstSuffix = "__L1", SecondSuffix = "__L2", RevealSuffix = "_Reveal", LinesSuffix = "_Lines";
         /// <summary>Screen height (0..1) down to which LOD 0, 1 and 2 are shown; the last one stays until the city is switched off.</summary>
         private static readonly float[] Heights = { .22f, .06f, .002f };
         private const string TableStart = "// <specs>", TableEnd = "// </specs>";
+
+        /// <summary>Everything the kit exports: the ruins of the bake and the landmarks of the sea floor.</summary>
+        private static IEnumerable<StructureSpec> AllSpecs => StructureSpecs.All.Concat(SeabedSpecs.All);
+        private static int AllCount => StructureSpecs.All.Count + SeabedSpecs.All.Count;
 
         // ------------------------------------------------------------------ prefabs
 
         [MenuItem("Planet Harvest/Modelle/Küstenstädte importieren")]
         public static void ImportMenu() => Debug.Log(Import());
 
-        /// <summary>Builds the prefabs of all models of <see cref="StructureSpecs"/> and the model set; returns a report.</summary>
+        /// <summary>Builds the prefabs of all models of <see cref="StructureSpecs"/> and <see cref="SeabedSpecs"/> and the model set; returns a report.</summary>
         public static string Import()
         {
             EnsureFolder(ModelImportTool.ModelRoot, "Coast");
@@ -50,7 +56,7 @@ namespace PlanetHarvest.Editor
             var prefabs = new List<GameObject>();
             var notes = new List<string>();
             int colliders = 0, boxes = 0;
-            foreach (var spec in StructureSpecs.All)
+            foreach (var spec in AllSpecs)
             {
                 string path = $"{ModelFolder}/{spec.Model}.fbx";
                 if (!File.Exists(Path.GetFullPath(path))) { notes.Add("fehlt: " + path); continue; }
@@ -75,12 +81,12 @@ namespace PlanetHarvest.Editor
             }
             AssetDatabase.SaveAssets();
             notes.AddRange(CompareManifests());
-            return $"Küstenmodelle: {prefabs.Count} von {StructureSpecs.All.Count} Prefabs, {colliders} Kollisionskörper, davon {boxes} Quader" +
+            return $"Küstenmodelle: {prefabs.Count} von {AllCount} Prefabs, {colliders} Kollisionskörper, davon {boxes} Quader" +
                    (notes.Count > 0 ? "\n" + string.Join("\n", notes) : "");
         }
 
         /// <summary>
-        /// Deletes every model and prefab in the coast folders that <see cref="StructureSpecs"/> does not know (the 37 models of
+        /// Deletes every model and prefab in the coast folders that neither <see cref="StructureSpecs"/> nor <see cref="SeabedSpecs"/> knows (the 37 models of
         /// the first cities in their sub-folders). Prefabs whose name is used again keep their file and GUID.
         /// </summary>
         [MenuItem("Planet Harvest/Modelle/Küstenmodelle: alte Modelle entfernen")]
@@ -93,7 +99,8 @@ namespace PlanetHarvest.Editor
                 if (AssetDatabase.DeleteAsset(folder)) removed.Add(folder);
             foreach (var folder in new[] { ModelFolder, PrefabFolder })
             foreach (var path in AssetDatabase.FindAssets("t:GameObject", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath).Distinct().ToList())
-                if (!StructureSpecs.TryGet(Path.GetFileNameWithoutExtension(path), out _) && AssetDatabase.DeleteAsset(path)) removed.Add(path);
+                if (!StructureSpecs.TryGet(Path.GetFileNameWithoutExtension(path), out _) &&
+                    !SeabedSpecs.TryGet(Path.GetFileNameWithoutExtension(path), out _) && AssetDatabase.DeleteAsset(path)) removed.Add(path);
             return $"Küstenmodelle: {removed.Count} alte Einträge entfernt\n" + string.Join("\n", removed);
         }
 
@@ -239,19 +246,23 @@ namespace PlanetHarvest.Editor
         public static void UpdateSpecsMenu() => Debug.Log(UpdateSpecs());
 
         /// <summary>
-        /// Writes the measures of all manifests into the table of <see cref="StructureSpecs"/> (rows of models without a
-        /// manifest stay as they are). Scripts are recompiled when something changed; the world has to be baked again then.
+        /// Writes the measures of all manifests into the tables of <see cref="StructureSpecs"/> and <see cref="SeabedSpecs"/>
+        /// (rows of models without a manifest stay as they are). Scripts are recompiled when something changed; the world has
+        /// to be baked again only when a row of <see cref="StructureSpecs"/> did.
         /// </summary>
-        public static string UpdateSpecs()
+        public static string UpdateSpecs() =>
+            UpdateTable(SpecsPath, StructureSpecs.All) + "\n" + UpdateTable(SeabedSpecsPath, SeabedSpecs.All);
+
+        private static string UpdateTable(string path, IReadOnlyList<StructureSpec> specs)
         {
-            string full = Path.GetFullPath(SpecsPath), source = File.ReadAllText(full);
+            string file = Path.GetFileNameWithoutExtension(path), full = Path.GetFullPath(path), source = File.ReadAllText(full);
             int start = source.IndexOf(TableStart, StringComparison.Ordinal), end = source.IndexOf(TableEnd, StringComparison.Ordinal);
-            if (start < 0 || end < start) return "StructureSpecs: Markierungen fehlen";
+            if (start < 0 || end < start) return file + ": Markierungen fehlen";
             string newLine = source.Contains("\r\n") ? "\r\n" : "\n";
             var table = new StringBuilder(TableStart).Append(newLine);
             var missing = new List<string>();
             int changed = 0;
-            foreach (var spec in StructureSpecs.All)
+            foreach (var spec in specs)
             {
                 bool found = TryRead(spec.Model, out var measured);
                 if (!found) missing.Add(spec.Model);
@@ -264,19 +275,22 @@ namespace PlanetHarvest.Editor
             if (updated != source)
             {
                 File.WriteAllText(full, updated, new UTF8Encoding(false));
-                AssetDatabase.ImportAsset(SpecsPath);
+                AssetDatabase.ImportAsset(path);
             }
-            return $"StructureSpecs: {changed} von {StructureSpecs.All.Count} Zeilen geändert" +
+            return $"{file}: {changed} von {specs.Count} Zeilen geändert" +
                    (missing.Count > 0 ? ", ohne Manifest: " + string.Join(", ", missing) : "");
         }
 
-        /// <summary>Differences between the manifests and <see cref="StructureSpecs"/> (empty = the table is up to date).</summary>
+        /// <summary>Differences between the manifests and the two tables (empty = the table is up to date).</summary>
         public static List<string> CompareManifests()
         {
             var notes = new List<string>();
             foreach (var spec in StructureSpecs.All)
                 if (!TryRead(spec.Model, out var measured)) notes.Add("Manifest fehlt: " + spec.Model);
                 else if (Row(measured) != Row(spec)) notes.Add($"{spec.Model}: Maße weichen vom Manifest ab, bitte übernehmen und neu backen");
+            foreach (var spec in SeabedSpecs.All)
+                if (!TryRead(spec.Model, out var measured)) notes.Add("Manifest fehlt: " + spec.Model);
+                else if (Row(measured) != Row(spec)) notes.Add($"{spec.Model}: Maße weichen vom Manifest ab, bitte übernehmen (ohne Backen)");
             return notes;
         }
 

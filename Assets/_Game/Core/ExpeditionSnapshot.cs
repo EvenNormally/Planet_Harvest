@@ -266,7 +266,12 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 33;
+        /// <summary>
+        /// Version 34 changes no field. It exists because a sorter's rules grew from 16 to 20 numbers (mode and split parts,
+        /// ENTSCHEIDUNGEN.md #511) and the sea bed carries plants and finds: a build of version 33 would refuse such rules as
+        /// invalid and stand in a different world, so save and crew handshake keep the two apart by the number.
+        /// </summary>
+        public const int CurrentVersion = 34;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
         /// <summary>Biomass (cm³) of one harvested plant in versions 4–31 (migration to <see cref="plantBiomass"/>).</summary>
@@ -706,6 +711,8 @@ namespace PlanetHarvest.Core
                 UpgradeToV33(legacy, program, seaBody);
                 version = 33;
             }
+            // 33 → 34: nothing to move. Shorter sorter rules stay valid and are lifted when they are next changed.
+            if (version == 33) version = 34;
         }
 
         /// <summary>

@@ -6,26 +6,32 @@
 //   uv1.y              edge / curvature mask (0..1)
 // Classes (0-based as below): 0 matte stone, 1 layered rock, 2 painted metal, 3 joint/rubber, 4 bare metal,
 // 5 glass (opaque fallback), 6 crystal, 7 wood, 8 foliage, 9 wet stone, 10 alien shell, 11 worn satin paint,
-// 12 anti-slip walking surface (uv1.y = walkway wear).
+// 12 anti-slip walking surface (uv1.y = walkway wear). Surfaces of the station: 13 panel, 14 floor, 15 fabric, 16 solar
+// cells, 17 foil, 18 screen; without a station keyword they look like 2 (foil: like 4).
+// Station (_PH_ROOM inside, _PH_STATION outside): joints, treads, weave and data rows from the texture array of
+// Art/StationTextures, projected in object space in metres; see StationSurface.
 // Worn (ENTSCHEIDUNGEN #275–#277): the vertex colour of metal and paint classes is looked up in the palette table of
 // Art/IndustrialPalette (target colour + paint left), then worn down per pixel from the triplanar wear texture
 // (Art/WearTextures): paint chips at edges and blotches, bare steel shows scratches and polish, dirt and rust sit in
 // corners, pits and streaks along the model's own up axis, and the surface changes between rough and smooth.
 // Without a pushed look (_PH_Wear.x = 0: editor previews, icon bakes) the worn shader draws like the plain one.
 // Include after the UnityPerMaterial CBUFFER (_Tint, _Glow; the worn shader also _WearTile: tiles per pattern tile,
-// higher for the small hand tools). Lighting from PlanetToon.hlsl.
+// higher for the small hand tools, and _WorksPaint: 1 keeps the works colours whatever building palette is chosen).
+// Lighting from PlanetToon.hlsl.
 #ifndef PLANET_HARVEST_FIELD_FINISH_INCLUDED
 #define PLANET_HARVEST_FIELD_FINISH_INCLUDED
 
 #include "Assets/_Game/Art/Shaders/PlanetToon.hlsl"
 
 #if defined(PH_WORN)
-TEXTURE3D(_PH_PaletteLut); SAMPLER(sampler_PH_PaletteLut);
+TEXTURE3D(_PH_PaletteLut); SAMPLER(sampler_PH_PaletteLut);      // works colours (hand tools: _WorksPaint)
+TEXTURE3D(_PH_BuildingLut); SAMPLER(sampler_PH_BuildingLut);    // the player's palette (Art/BuildingPalette), all other equipment
 TEXTURE2D(_PH_WearDetail); SAMPLER(sampler_PH_WearDetail);
 float4 _PH_Wear;        // x = 1 when set, y = wear, z = rust, w = scratches
 float4 _PH_WearMore;    // x = rough/smooth variation, y = relief, z = 1 / tile size in metres
 half4 _PH_WearSteel;    // linear colour of bare steel under paint
 half4 _PH_WearRust;     // linear rust colour
+half4 _PH_BuildingRust; // the same for the player's palette
 #endif
 
 struct FieldInput
@@ -75,7 +81,9 @@ FieldOutput FieldVert(FieldInput v)
     if (_PH_Wear.x > 0.5 && (cls < 0 || cls == 2 || cls == 4 || cls == 11 || cls == 12))
     {
         float3 uvw = saturate(v.c.rgb) * (31.0 / 32.0) + 0.5 / 32.0;
-        half4 mapped = SAMPLE_TEXTURE3D_LOD(_PH_PaletteLut, sampler_PH_PaletteLut, uvw, 0);
+        half4 mapped;
+        if (_WorksPaint > 0.5) mapped = SAMPLE_TEXTURE3D_LOD(_PH_PaletteLut, sampler_PH_PaletteLut, uvw, 0);
+        else mapped = SAMPLE_TEXTURE3D_LOD(_PH_BuildingLut, sampler_PH_BuildingLut, uvw, 0);
         o.color.rgb = mapped.rgb * _Tint.rgb;
         o.wear = half2(mapped.a, 1);
     }
@@ -104,6 +112,112 @@ half4 WearSample(float3 p, half3 weights)
 half3 WearBump(half3 normalWS, float3 positionWS, float height, float amount)
 {
     return PlanetBump(normalWS, positionWS, height, amount);
+}
+#endif
+
+#if defined(_PH_ROOM) || defined(_PH_STATION)
+#define PH_STATION_SURFACES
+TEXTURE2D_ARRAY(_StationTex); SAMPLER(sampler_StationTex);
+float _PH_StationDetail;     // 1 = on, 0 = plain colours (StationTextures.Detail)
+
+// Layer of the array for a class (order: StationTextures) and how much of it shows; -1 = none. Models from before the
+// station classes: only their white and light grey paint takes the panels, accents and dark parts stay flat.
+float StationLayer(int cls, half3 albedo, out half strength)
+{
+#if defined(_PH_ROOM)
+    float panel = 0;
+#else
+    float panel = 1;
+#endif
+    strength = 1;
+    if (cls == 13) return panel;
+    if (cls >= 14 && cls <= 18) return cls - 12;
+    if (cls != 2 || _Glow > 0.001h) return -1;
+    half high = max(albedo.r, max(albedo.g, albedo.b)), low = min(albedo.r, min(albedo.g, albedo.b));
+    strength = 0.6h * smoothstep(0.42h, 0.62h, low) * (1 - smoothstep(0.12h, 0.25h, high - low));
+    return strength > 0.01h ? panel : -1;
+}
+
+// x = tile size in metres, y = change of brightness, z = strength of the lines, w = relief.
+float4 StationLook(float layer)
+{
+    if (layer < 0.5) return float4(1.5, 0.06, 0.42, 0.20);   // wall panel
+    if (layer < 1.5) return float4(2.0, 0.09, 0.45, 0.28);   // hull plate
+    if (layer < 2.5) return float4(1.0, 0.16, 0.40, 0.44);   // floor
+    if (layer < 3.5) return float4(0.5, 0.16, 0.36, 0.32);   // fabric
+    if (layer < 4.5) return float4(1.0, 0.30, 0.55, 0.12);   // solar cells
+    if (layer < 5.5) return float4(1.2, 0.55, 0.45, 0.90);   // foil
+    return float4(0.8, 0.0, 0.0, 0.0);                       // screen
+}
+
+// The two axes of the projection plane; v runs up on every wall, u to the right as seen from in front of it.
+float2 StationPlane(float3 p, int axis, float turn)
+{
+    return axis == 0 ? float2(p.z * turn, p.y) : axis == 1 ? p.xz : float2(-p.x * turn, p.y);
+}
+
+// Surface detail of the station. Changes only the albedo (the relief is an emboss, ENTSCHEIDUNGEN #309: the light keeps
+// the true normal) and returns the factor for the glow (screens). One plane per pixel (the axis the surface faces most),
+// gradients taken from the position itself: no seam at a change of plane, and the sampling may sit in a branch.
+half StationSurface(int cls, FieldOutput i, half3 normalWS, inout PlanetMaterial m)
+{
+    float3 p = i.positionOS * i.objectSize;
+    float3 dx = ddx(p), dy = ddy(p);
+    // Gone well before the station is a few pixels wide; until then the mip levels calm it.
+    half fade = (half)saturate((120.0 - length(GetWorldSpaceViewDir(i.positionWS))) / 80.0) * (half)_PH_StationDetail;
+    half strength;
+    float layer = StationLayer(cls, m.albedo, strength);
+    strength *= fade;
+    half glow = 1;
+    UNITY_BRANCH
+    if (layer >= 0 && strength > 0.004h)
+    {
+        // Slightly unequal weights: a face at exactly 45 degrees keeps one plane instead of flickering between two.
+        float3 facing = abs(i.normalOS) * float3(1.0, 1.04, 0.96);
+        int axis = facing.y >= facing.x && facing.y >= facing.z ? 1 : facing.x >= facing.z ? 0 : 2;
+        float turn = (axis == 0 ? i.normalOS.x : i.normalOS.z) < 0 ? -1 : 1;
+        float4 look = StationLook(layer);
+        float scale = 1 / look.x;
+        float2 uv = StationPlane(p, axis, turn) * scale;
+        float2 gx = StationPlane(dx, axis, turn) * scale, gy = StationPlane(dy, axis, turn) * scale;
+        if (layer > 5.5)
+        {
+            // Data rows: on a lit screen they carry the light and run slowly upwards, on a dark one they stand faintly.
+            if (_Glow > 0.001h) uv.y -= frac(_Time.y * 0.04);
+            half rows = SAMPLE_TEXTURE2D_ARRAY_GRAD(_StationTex, sampler_StationTex, uv, layer, gx, gy).b;
+            if (_Glow > 0.001h) glow = lerp(1.0h, 0.35h + 0.9h * rows, strength);
+            else m.albedo += half3(0.05h, 0.16h, 0.14h) * rows * strength;
+        }
+        else
+        {
+            half4 t = SAMPLE_TEXTURE2D_ARRAY_GRAD(_StationTex, sampler_StationTex, uv, layer, gx, gy);
+            // Emboss: the height a few millimetres towards the light. Inside the lamps hang on the ceiling (+y), outside
+            // it is the sun; on the shadow side only a trace of the relief is left.
+#if defined(_PH_ROOM)
+            float3 toLight = float3(0.30, 0.90, 0.32);
+            half lightShare = 1;
+#else
+            float3 sun = GetMainLight().direction;
+            float3 toLight = TransformWorldToObjectDir(sun);
+            half lightShare = lerp(0.25h, 1.0h, (half)saturate(dot(normalWS, sun) * 2));
+#endif
+            float2 beside = uv + StationPlane(toLight, axis, turn) * (0.006 * scale);
+            half higher = SAMPLE_TEXTURE2D_ARRAY_GRAD(_StationTex, sampler_StationTex, beside, layer, gx, gy).a;
+            half limit = layer > 4.5 ? 0.40h : 0.14h;
+            half emboss = clamp((t.a - higher) * (half)look.w, -limit, limit) * lightShare;
+            half3 albedo = m.albedo * (1 + (t.r * 2 - 1) * (half)look.y);
+            half lines = t.g * (half)look.z;
+            // Bus bars are bright metal, every other line is a dark gap or print.
+            albedo = layer > 3.5 && layer < 4.5 ? lerp(albedo, half3(0.30h, 0.35h, 0.45h), lines) : albedo * (1 - lines);
+            m.albedo = lerp(m.albedo, albedo * (1 + emboss), strength);
+        }
+    }
+    // Highlights (only the outside has them): cloth and tread are dull, cells and glass carry a slight sheen.
+    if (cls == 14) { m.specular = 0.2h; m.smoothness = 0.35h; }
+    else if (cls == 15) { m.specular = 0.05h; m.smoothness = 0.2h; m.metallic = 0; }
+    else if (cls == 16) { m.specular = 0.6h; m.smoothness = 0.75h; }
+    else if (cls == 18) { m.specular = 0.5h; m.smoothness = 0.8h; m.metallic = 0; }
+    return glow;
 }
 #endif
 
@@ -179,7 +293,8 @@ half4 FieldFrag(FieldOutput i) : SV_Target
             half rusty = (pits * 0.75h + cavity * 0.5h + streak * saturate(pits * 1.2h + cavity) * 0.35h + chipRim * 0.3h)
                 * (1 - remain * 0.6h) * (1.15h - grunge * 0.3h);
             rusty = smoothstep(0.5h, 0.72h, rusty * rustAmount * 1.25h) * (1 - saturate(scratch * 1.5h));
-            half3 rustColour = _PH_WearRust.rgb * (0.65h + 0.6h * pits) * _Tint.rgb;
+            half3 rustTone = _WorksPaint > 0.5 ? _PH_WearRust.rgb : _PH_BuildingRust.rgb;
+            half3 rustColour = rustTone * (0.65h + 0.6h * pits) * _Tint.rgb;
             albedo = lerp(albedo, rustColour, rusty);
             m.specular = lerp(m.specular, 0.06h, rusty);
             m.smoothness = lerp(m.smoothness, 0.12h, rusty);
@@ -215,9 +330,9 @@ half4 FieldFrag(FieldOutput i) : SV_Target
             if (cls == 9) { m.albedo *= 0.72h; m.specular = 0.45h; m.smoothness = 0.75h; }
         }
         else if (cls == 1) { m.albedo *= (0.88h + 0.24h * grain) * (0.92h + 0.08h * step(0.5, frac(i.positionOS.y * 0.9 + grain * 0.3))); }
-        else if (cls == 2) { m.specular = 0.42h; m.smoothness = 0.55h; m.metallic = 0.12h; m.albedo *= 1 + edge * 0.18h; }
+        else if (cls == 2 || (cls >= 13 && cls != 17)) { m.specular = 0.42h; m.smoothness = 0.55h; m.metallic = 0.12h; m.albedo *= 1 + edge * 0.18h; }
         else if (cls == 3) { m.specular = 0.22h; m.smoothness = 0.35h; m.albedo = max(m.albedo, 0.035h); }
-        else if (cls == 4) { m.specular = 1.0h; m.smoothness = 0.72h; m.metallic = 1.0h; m.albedo *= 0.9h + 0.2h * edge; }
+        else if (cls == 4 || cls == 17) { m.specular = 1.0h; m.smoothness = 0.72h; m.metallic = 1.0h; m.albedo *= 0.9h + 0.2h * edge; }
         else if (cls == 5) { m.specular = 1.0h; m.smoothness = 0.9h; m.metallic = 0.0h; }
         else if (cls == 6) { m.specular = 0.85h; m.smoothness = 0.8h; }
         else if (cls == 7) { m.albedo *= 0.88h + 0.24h * FieldNoise(i.positionOS * float3(1.5, 14, 1.5)); }
@@ -250,6 +365,10 @@ half4 FieldFrag(FieldOutput i) : SV_Target
             m.smoothness = lerp(0.16h, 0.45h, edge);
         }
     }
+    half glow = 1;
+#if defined(PH_STATION_SURFACES)
+    glow = StationSurface(cls, i, normalWS, m);
+#endif
 #if defined(_PH_ROOM)
     // A room with its own lamps (the station inside): every surface gets the same white light, shaped only by the baked
     // and the screen-space occlusion and a little by how it faces the viewer. No sun side, no shadow tint, no dot
@@ -269,7 +388,7 @@ half4 FieldFrag(FieldOutput i) : SV_Target
     }
     lit = PlanetRim(lit, normalWS, i.positionWS, rim);
 #endif
-    lit += i.color.rgb * _Glow;
+    lit += i.color.rgb * (_Glow * glow);
     return half4(MixFog(lit, i.fog), 1);
 }
 

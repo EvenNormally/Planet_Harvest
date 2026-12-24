@@ -122,5 +122,52 @@ namespace PlanetHarvest.Tests
             StringAssert.Contains("<b>Esc</b>", chips);
             StringAssert.DoesNotContain("[", chips);
         }
+
+        [Test]
+        public void LargeNumbersAreGroupedFromFiveDigitsOn()
+        {
+            Assert.AreEqual("0", Localization.Number(0));
+            Assert.AreEqual("9999", Localization.Number(9999), "four digits stay together, as a year does");
+            Assert.AreEqual("10\u00A0000", Localization.Number(10000));
+            Assert.AreEqual("2\u00A0209\u00A0354", Localization.Number(2209354));
+            Assert.AreEqual("-1\u00A0875\u00A0000", Localization.Number(-1875000));
+        }
+
+        [Test]
+        public void TheUpgradeRoomFooterNamesOnlyTheKeysOfTheDesksInReach()
+        {
+            // Every purchase needs its own desk in reach: at the vehicle and machine desks no number key buys anything.
+            int Bit(Station.StationDesk desk) => 1 << (int)desk;
+            InputHints.Use(InputScheme.KeyboardMouse);
+            string back = Localization.Format("bank.keyBack", "[" + InputHints.Raw(GuideKey.Pause) + "]"), tools = Localization.Text("bank.keyTools"),
+                stage = Localization.Text("bank.keyStage"), pack = Localization.Text("bank.keyPack");
+            Assert.AreEqual(back, BankMenu.Footer(Bit(Station.StationDesk.Vehicles) | Bit(Station.StationDesk.Machines) | Bit(Station.StationDesk.Beam)));
+            string atTools = BankMenu.Footer(Bit(Station.StationDesk.Tools));
+            StringAssert.StartsWith(tools, atTools);
+            StringAssert.EndsWith(back, atTools);
+            StringAssert.DoesNotContain(stage, atTools);
+            StringAssert.DoesNotContain(pack, atTools);
+            string between = BankMenu.Footer(Bit(Station.StationDesk.ToolStages) | Bit(Station.StationDesk.Pack) | Bit(Station.StationDesk.Vehicles));
+            StringAssert.DoesNotContain(tools, between);
+            StringAssert.Contains(stage, between);
+            StringAssert.Contains(pack, between);
+            StringAssert.EndsWith(back, between);
+
+            // A gamepad has no number keys: the footer names the button that buys the focused card, and its own way back.
+            InputHints.Use(InputScheme.Gamepad);
+            try
+            {
+                string pad = BankMenu.Footer(Bit(Station.StationDesk.Tools) | Bit(Station.StationDesk.Pack));
+                StringAssert.DoesNotContain(tools, pad);
+                StringAssert.DoesNotContain(pack, pad);
+                StringAssert.DoesNotContain(back, pad);
+                StringAssert.Contains(Localization.Text("bank.buy"), pad);
+                StringAssert.Contains(InputHints.Raw(GuideKey.Pause), pad);
+            }
+            finally
+            {
+                InputHints.Use(InputScheme.KeyboardMouse);
+            }
+        }
     }
 }

@@ -143,6 +143,8 @@ namespace PlanetHarvest.Tests
                     int body = field.WaterBodyAt(up);
                     if (body < 0) continue;
                     float over = field.SurfaceRadius(up) - field.LevelOf(body);
+                    // The sea floor has plants of its own (FloraSeaTests); everything else keeps out of deep water.
+                    if (plant.Species >= (int)FloraSpecies.Kelp_Giant) { Assert.Less(over, -1.5f, "sea plants keep out of the shallows"); continue; }
                     Assert.Greater(over, -.85f, "nothing grows in deep water");
                     if (over < 0)
                         Assert.IsTrue(plant.Species == (int)FloraSpecies.Reed_Clump || plant.Species == (int)FloraSpecies.Mangrove,

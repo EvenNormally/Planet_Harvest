@@ -1,0 +1,12 @@
+{
+  "model": "Sea_VentField",
+  "half": [8.27, 8.19],
+  "height": 12.03,
+  "foundation": 3.0,
+  "bury": 4.8,
+  "site": false,
+  "interior": [],
+  "tris": [39344, 11246, 2344],
+  "extra_tris": {"reveal": 0, "lines": 1034},
+  "colliders": 3
+}

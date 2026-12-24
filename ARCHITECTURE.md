@@ -442,6 +442,9 @@ Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche → `JunctionPart`, Robo
 Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschichten, `WaveFill`, große Zahl, Pfeil). Die Hilfe
 (`HelpPanel`) öffnet über „?“. Verbindungen stehen nur noch bei den Drohnenstationen im Fenster; sonst startet der
 Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+Regeln eines Geräts liest ein Fenster nie direkt aus dem Verzeichnis, sondern über `EarthMining.ShownConfig` (#519): Beim Gast
+ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`AskedRules`), sonst der bekannte Stand. Zeichnen und
+Ändern nutzen denselben Wert.
 **Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit eigener Kamera nur bei offenem
 Rucksack-Reiter), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
@@ -766,7 +769,7 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   im Fragment-Shader kommen Lackabplatzer, Kratzer, Rost, Rauheitswechsel und Relief aus `_PH_WearDetail`
   (`Art/WearTextures`, zur Laufzeit erzeugt, triplanar im Objektraum). Ohne gesetzten Look (`_PH_Wear.x = 0`) sieht der
   Shader aus wie `FieldFinish`; Icons sind gebackene Bilder und zeigen weiter die Modellfarben.
-- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein).
+- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein). Erz zeichnet `OreHabit` je Material mit eigenem Wuchs (Eigenschaft `_Ore`, gesetzt in `VoxelPlanet.OreFinish`: Lagen, Adern, Splitter, Nuggets, Platten, Gitter, Risse; #520); neue Erze bekommen dort eine eigene Nummer, nie das Muster eines anderen. Eine Erzfläche läuft im eigenen Block in den Fels ihrer Nachbarn aus (#522): `Voxel/OreRim` nennt je Fläche die Kanten und Ecken, an denen das Erz endet; die Masken stehen in `uv0` der Chunks (Bruchteil = Lage in der Fläche, ganzer Teil = Maske; auf Erdplaneten trägt `uv0` nichts anderes), `OreCore` im Shader macht daraus den Saum und zeichnet dort mit `SoilRock`/`StoneRock` exakt den Nachbarfels. Wer die Zweige für Erde oder Stein ändert, ändert diese Funktionen, sonst entsteht an Erzblöcken wieder eine Naht. Nachbarblöcke zeigen nie Erz.
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
   Streuung als reine Logik in `Planets/GrassField` (`GrassFieldTests`). Ausschluss unter statischen Kollidern, Daten weit
@@ -879,7 +882,7 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v33 (`ExpeditionSnapshot.CurrentVersion`; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v34 (`ExpeditionSnapshot.CurrentVersion`; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
 „Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
 (`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
@@ -1334,3 +1337,61 @@ Entscheidungen #487–#501.
   Pult (`StationLayout.NearDesk`, 5 m), der Host prüft Gäste genauso. `Progression/UpgradeLicenses` (rein) hält die Lizenzen
   je Ausbaulinie (`BuildingCatalog.UpgradeLines`, Strahl über `BeamNetwork.License`); Abschnitt `CrewSections.Licenses`,
   Absicht `license_buy`. Fahrzeuge bestellt nur die Werkstatt am Boden.
+
+## Raumstation: Feinschliff (Stand 24.12.2026 d)
+
+Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverändert.
+
+- **Flächentexturen:** `Art/StationTextures` berechnet beim ersten Gebrauch ein `Texture2DArray` (sieben Lagen, 512², Mipmaps:
+  Wandpaneel, Hüllenplatte, Boden, Stoff, Solarzellen, Folie, Bildschirm; R Helligkeit, G Linien, B Bildschirmlicht, A Höhe).
+  `FieldFinish.hlsl` legt es im Objektraum in Metern auf (`StationSurface`, Kastenprojektion, unabhängig von den UVs), wählt die
+  Lage aus der Materialklasse im zweiten UV-Satz (Klassen 13–18 des Stations-Kits) und blendet zwischen 40 und 120 m aus.
+  Schalter `_PH_STATION` (Hülle, Sonnenlicht) im selben Satz wie `_PH_ROOM` (innen). `SpaceStationHub.LightRooms` verteilt drei
+  eigene Materialien: Raumfinish, Hüllenfinish und eine Glühkopie für innen, deren Bildschirme laufen; das geteilte Finish und
+  `ModelLibrary.Glow` bleiben unberührt. `StationTextures.Detail` (global `_PH_StationDetail`) schaltet die Struktur ab.
+- **Teleporter:** `Station/TeleportPadRules` (rein) beschreibt einen Sprung von 1,6 s: Hub und Drehung der drei Ringe, Blende,
+  Lichtsäule, Blitz, Funken, Statuslicht. `TeleportPad.Assemble(ort, layout, modelle, finish)` nimmt an Bord die Teile des
+  Stationsmodells (`ST_PadRing_NN`, `ST_PadIris`, `ST_PadLamp`, Anker `ST_PadTop`), an der Kanone bleibt deren Modell; beide
+  bekommen dieselbe Lichtsäule (`Resources/ShotVeil.shader` über `ShotParts`). Ohne die Ringe im Modell steht das alte Pad.
+- **Wahlfreie Namen:** `StationLayout.OptionalPartNames` (Ringe, Blende, Lampe, `ST_Level_NN`, `ST_Fan_NN`,
+  `ST_Door_<Raum>_L/_R`). Fehlt eines, bewegt oder leuchtet es nicht; der Import meldet, wie viele gefunden wurden. Pflicht bleiben
+  die 41 Anker und 35 beweglichen Teile aus Stand c.
+- **Ausbauraum:** `UpgradeBay.Play(pult, stufe, ding)` stellt das gekaufte Ding auf den Drehteller (`UpgradeBay.Subjects`,
+  `SubjectName`; Werkzeug, Rucksack, Fahrzeug, Gebäude der Ausbaulinie, Strahlmast), skaliert in die freie Hülle unter den
+  Armköpfen. `UpgradeBayRules` (rein): Erscheinen als Bauplan → je Stufe ein Schweißstoß (`Bursts`, `Burst`) und eine
+  Stufenleuchte (`Lit`) → fest (`Solid`) → Abtasten (`Scan`) → Blitz. Schild über dem Teller; Pultschilder zeigen den Besitz
+  (`SpaceStationHub.CountDesk`). Gäste sehen die Montage aus dem Zustandswechsel (`FollowPurchases`), ohne Netzfeld.
+- **Leben an Bord** (`SpaceStationHub.Idle`, nur solange jemand in 140 m ist): Flügel folgen der Sonne
+  (`StationLayout.WingAngle`), Lüfter drehen, Türen schließen hinter der eigenen Kamera (reines Bild, kein Kollider).
+  `ToolRoom.Look` hebt das angesehene Werkzeug an, `ToolRoom.Preview` übersteuert die Wand für das Entwicklermenü.
+- **Wasser aus der Höhe:** `LakeWater.shader` nimmt „oben“ immer aus `_PH_WorldToPlanet`, nie aus `_PH_PlanetCenter.w` (das ist
+  nur der Schalter des Umgebungslichts und über 120 m Kamerahöhe 0). Schaum und Uferlinien blenden zwischen 250 und 600 m aus.
+- **Testzugang:** `DeveloperMode.DrawStation` (F12, Abschnitt „Raumstation“) und Teststation 15 (`TestWorld/Stations/OrbitStations`).
+
+## Gebäudefarben, Sortierer mit zwei Modi, Meeresgrund (Stand 24.12.2026 e, Spielstand v34)
+
+Entscheidungen #509–#515. Kein neues Feld in Spielstand oder Netz, Weltkennung unverändert. Die Version steigt trotzdem auf 34
+(#515): Ein Build mit v33 lehnt Sortierer-Regeln mit 20 Zahlen ab und kennt den Meeresgrund nicht.
+
+- **Icons:** `Editor/IconBaker` beleuchtet mit Sonne, Halbkugellicht und Schattenton des Spiels und legt die Farbkorrektur des
+  Werks-Looks auf jedes Bild (`IconBaker.Grade`). Gebacken wird immer mit den Werksfarben.
+- **Gebäudefarben:** `Art/BuildingPalette` (Enum `BuildingColours`, nur hinten ergänzen) liefert je Palette die fünf Rollen
+  für `IndustrialPalette.Map`. `ShaderLook.PushBuildings` schreibt die zweite Tabelle `_PH_BuildingLut` und `_PH_BuildingRust`;
+  `FieldFinishWorn` wählt mit `_WorksPaint` (1 = Werksfarben, das Material der Handwerkzeuge). Farbige Paletten haben einen
+  lackierten Körper (`Roles.Body`), der helle und mittlere Töne deckt. Einstellung `GameSettings.buildingColours` in
+  `settings.json`; außerhalb des Spielmodus gilt `BuildingPalette.Default`.
+- **Sortierer:** `SorterRules` kennt den Gerätemodus (Zahl [16]: 0 abgeleitet, 1 sortieren, 2 splitten) und drei Anteile
+  ([17..19], 0–100). Längen 9, 16 und 20 sind gültig. `SorterSplit` verteilt je Material nach den Anteilen. Fenster
+  `UI/SorterScreen` mit `UI/RatioBar` (zwei Griffe). Gäste senden `building_sorter` wie bisher.
+- **Pflanzen des Meeresgrunds:** `Planets/Flora/FloraFieldSea` (Teil von `FloraField`) entscheidet Plätze tiefer als
+  `SeabedDepth` unter der ursprünglichen Wasserlinie mit eigener Zufallsfolge (`SeabedSalt`); die Regel des Landes bleibt Bit
+  für Bit gleich. Arten 16–22 in `FloraSpecies`. Module `Tools/Blender/pflanzen/meeresgrund_gross.py` und `meeresgrund_klein.py`.
+- **Meeresfunde:** `Planets/SeabedFinds` (rein) rechnet die Plätze der sechs Modelle `Sea_*` aus der gebackenen Welt,
+  `SeabedFindsView` stellt sie auf (Ebene `Structure`, Detailstufen, keine Konturen) und hält 6 m Lichtung frei
+  (`KeepsPlantsOut`). Maße in `Planets/SeabedSpecs`, geschrieben vom Menü „Küstenmodelle: Maße aus Manifesten übernehmen“;
+  `StructureSpecs` und damit der Bake bleiben unberührt. `Progression/SeabedDiscovery` (rein) leitet „entdeckt“ aus der
+  Wasserlinie ab, `Mining/EarthMiningFinds` meldet das Auftauchen, `UI/FindText` benennt, `WorldMapMarkers` zeigt
+  `MapMarkerKind.Find`. Module `Tools/Blender/staedte/meeresgrund_a.py` und `meeresgrund_b.py` (Budget bis 40 000 Dreiecke für
+  `Sea_*` in `st_export.py`).
+- **Zahlen:** `Localization.Number` gruppiert ab fünf Stellen mit geschütztem Leerzeichen; `CountUp` und das Credits-Feld
+  nutzen es.

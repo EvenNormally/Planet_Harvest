@@ -241,9 +241,10 @@ namespace PlanetHarvest.Tests
         /// <summary>First whole number in a label (prices, balances).</summary>
         public static long NumberIn(string text)
         {
-            var match = Regex.Match(text, @"\d+");
+            // Large numbers stand in groups of three with a no-break space (Localization.Number).
+            var match = Regex.Match(text, @"\d+(?:\u00A0\d{3})*");
             Assert.IsTrue(match.Success, $"Keine Zahl in '{text}'");
-            return long.Parse(match.Value, CultureInfo.InvariantCulture);
+            return long.Parse(match.Value.Replace("\u00A0", ""), CultureInfo.InvariantCulture);
         }
 
         public static void Click(string name)

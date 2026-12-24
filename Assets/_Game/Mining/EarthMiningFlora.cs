@@ -189,6 +189,34 @@ namespace PlanetHarvest.Mining
             }
         }
 
+        /// <summary>
+        /// A save from before version 34 knew no plants on the sea bed: masts, robots and their boxes that stand on a
+        /// drained bed would be found inside kelp. Clears their places once, sea plants only, so nothing on land changes
+        /// (host and solo, right after loading; buildings and modules clear their own ground when they are placed).
+        /// Returns the number of plants taken.
+        /// </summary>
+        internal int ClearSeabedUnderOldEquipment()
+        {
+            if (!Flora || (Crew && Crew.IsGuest)) return 0;
+            int removed = 0;
+            var lines = Beams.Lines;
+            for (int l = 0; l < lines.Count; l++)
+                for (int n = 0; n < lines[l].NodeCount; n++)
+                    removed += Flora.ClearSeabed(planet.transform.TransformPoint(lines[l].Nodes[n]), MastClearing);
+            for (var type = RobotFleet.Precision; type <= RobotFleet.Giant; type++)
+            {
+                var fleet = FleetOf(type);
+                if (!fleet) continue;
+                for (int i = 0; i < fleet.Count; i++)
+                {
+                    removed += Flora.ClearSeabed(fleet.StandWorld(i), type == RobotFleet.Giant ? 5 : MastClearing);
+                    Vector3 box = fleet.BoxWorld(i);
+                    if (box != Vector3.zero) removed += Flora.ClearSeabed(box, MastClearing);
+                }
+            }
+            return removed;
+        }
+
         /// <summary>Removes the plants round a new building, mast or vehicle without a yield (host and solo; guests get the list).</summary>
         internal int ClearPlants(Vector3 world, float radius, bool onlyUndergrowth = false) =>
             Flora && (Crew == null || !Crew.IsGuest) ? Flora.Clear(world, radius, onlyUndergrowth) : 0;

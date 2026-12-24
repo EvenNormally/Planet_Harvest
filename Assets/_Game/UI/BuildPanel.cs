@@ -894,7 +894,7 @@ namespace PlanetHarvest.UI
             if (!picturesSet || pictureSource != GameIcons.Library) SetPictures();
 
             title.text = Localization.Text("panel.title").ToUpperInvariant();
-            wallet.text = Localization.Format("panel.cost", freight.Credits);
+            wallet.text = Localization.Format("panel.cost", Localization.Number(freight.Credits));
             demolishLabel.text = Localization.Text("demolish.title");
             linkLabel.text = Localization.Text("panel.link");
             closeHint.text = UiText.Keys(Localization.Format("panel.close", InputHints.Chip(CancelAction)));
@@ -982,8 +982,8 @@ namespace PlanetHarvest.UI
         {
             if (c.Entry != null && (!c.Entry.Selectable || c.Entry.Tiers == 0)) return Localization.Text("panel.noCost");
             int price = PriceOf(c);
-            if (levels && c.Entry != null && c.Entry.Upgradeable) return Localization.Format("panel.costLevels", price, c.Entry.Tiers);
-            return Localization.Format("panel.cost", price);
+            if (levels && c.Entry != null && c.Entry.Upgradeable) return Localization.Format("panel.costLevels", Localization.Number(price), c.Entry.Tiers);
+            return Localization.Format("panel.cost", Localization.Number(price));
         }
 
         private string UnlockText(Card c, int completed, out bool unlocked)
@@ -1171,7 +1171,7 @@ namespace PlanetHarvest.UI
             int price = buildings ? buildings.UpgradePrice(upgradeLine) : 0;
             if (price <= 0 && !maxed && !beam && BuildingCatalog.TryGet(upgradeLine, out var entry)) price = entry.Price(level + 1);
             bool priced = price > 0 && !maxed;
-            upgradePrice.text = priced ? Localization.Format("panel.cost", price) : string.Empty;
+            upgradePrice.text = priced ? Localization.Format("panel.cost", Localization.Number(price)) : string.Empty;
             upgradeCoin.enabled = priced;
             int levels = beam ? BeamTiers.Count : BuildingCatalog.TryGet(upgradeLine, out var line) ? line.Tiers : level + 1;
             upgradeSteps.Shape.Count = levels;

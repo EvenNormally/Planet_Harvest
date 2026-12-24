@@ -18,8 +18,16 @@ ROOMS = (CUPOLA, TOOLS, UPGRADES, QUARTERS)
 
 NODE_HALF, NODE_HIGH, NODE_RADIUS, NODE_AXIS_Y, NODE_END = 2.5, 3.0, 3.30, 1.45, 3.2
 DOOR_W, DOOR_H = 1.8, 2.5
+DOOR_PIVOT = 1.35                       # u of the pivot of a leaf, middle of the leaf
+DOOR_AT, DOOR_SLIDE = 2.75, 0.90          # middle plane of the sliding doors (w), way of each leaf
 RACK = 0.28                             # how far the wall racks stand out into a room
 PAD_RADIUS = 1.6
+TRENCH = (1.605, 1.790)                 # annular trench in the floor the rings of the teleporter rest in
+PAD_RINGS = ((1.616, 1.658), (1.674, 1.716), (1.732, 1.774))      # inner and outer radius, details reach 3 mm further
+PAD_LIFT = (1.9, 1.3, 0.7)              # how far the game lifts each ring
+PYLON = 2.22                            # x and z of the four energy pylons
+PADTOP_Y = 2.60                         # lower lens face of the projector under the ceiling
+PADLAMP_Y = 2.25
 
 # tool room: seven places on each side wall
 TOOL_PITCH, TOOL_Y, TOOL_OUT = 1.6, 1.30, 0.50     # TOOL_OUT = hanging point in front of the wall line
@@ -30,6 +38,9 @@ LAMP_Y, LAMP_OUT = 2.03, 0.36
 
 # upgrade room, (u, w) in the room frame
 TABLE_W, TABLE_RADIUS, TABLE_Y = 9.4, 1.5, 0.20
+LEVEL_R, LEVEL_Y, LEVEL_STEP = 1.715, 0.095, 11.0                  # middle of the stage lamps on the rim, degrees between them
+TRAY_U = 1.31                           # cable trays under the ceiling
+CHANGERS = ((1, 7.95), (-1, 10.85))     # magazines for the arms: (side of the wall, w)
 ARM_U, ARM_SHOULDER_Y = 2.0, 3.0
 ARM_W = {"A": 7.95, "B": 10.85}          # between two desks each, A on the side u > 0
 ARM_ELBOW, ARM_WRIST, ARM_NECK_Y, ARM_TIP_Y = (3.20, 2.45), (1.98, 2.62), 2.36, 2.02      # (|u|, y)

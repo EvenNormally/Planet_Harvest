@@ -36,6 +36,8 @@ namespace PlanetHarvest.Core
         public Planets.Flora.FloraReach floraReach = Planets.Flora.FloraQuality.DefaultReach;
         /// <summary>How much of the vegetation stays in memory (<see cref="Planets.Flora.FloraPreload"/>); older files load "around".</summary>
         public Planets.Flora.FloraPreload floraPreload = Planets.Flora.FloraQuality.DefaultPreload;
+        /// <summary>Colour palette of the buildings (<see cref="Art.BuildingPalette"/>), only for this player; older files load the works colours.</summary>
+        public Art.BuildingColours buildingColours = Art.BuildingPalette.Default;
 
         /// <summary>Brings every value into its valid range; returns this for chaining.</summary>
         public GameSettings Sanitize(int qualityLevels)
@@ -49,6 +51,7 @@ namespace PlanetHarvest.Core
             frameLimit = FramePacing.Sanitize(frameLimit);
             floraReach = Planets.Flora.FloraQuality.Sanitize(floraReach);
             floraPreload = Planets.Flora.FloraQuality.Sanitize(floraPreload);
+            buildingColours = Art.BuildingPalette.Sanitize(buildingColours);
             return this;
         }
 

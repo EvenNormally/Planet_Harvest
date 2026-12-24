@@ -119,6 +119,15 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(problems, string.Join("\n", problems));
             Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
 
+            // "Nearly everything over A" holds from the first cubic metres on, while the load still comes in at the pace of
+            // outlet A. A scenario started now would count what is still on its way as its own load, handed out by the old
+            // rules. How long the windows above take depends on the frame rate, so wait for the whole load.
+            yield return TestWorldDriver.Until(share, () =>
+            {
+                StationRow over = TestWorldDriver.Row(share, "first"), beside = TestWorldDriver.Row(share, "second");
+                return over.Expected >= 79.5 && over.Actual + beside.Actual >= over.Expected - .5;
+            }, 60, "the whole load in order has arrived");
+
             TestWorldDriver.Run(sorter, "filter");
             TestWorldDriver.Run(share, "share");
             TestWorldDriver.Run(merger, "open");

@@ -819,9 +819,11 @@ namespace PlanetHarvest.Mining
             landscape.Populate(planet, view, Elevator.Models, Placement);
             Elevator.WaterLines = landscape.Water;
             PrepareSites();
+            PrepareFinds();
             Placement.Water = landscape.InLake;
             Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
             PrepareLicenses();
+            Hub.BindStock(Vehicles, Licenses);
             player.Water = landscape.TryWaterDepth;
             // Construction modules (plan §6) before the buildings: their decks are ground for buildings, hoppers and masts
             // (Placement.BuildGround) and their volumes block buildings.
@@ -1955,10 +1957,27 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
+        /// <summary>What the local guest asked the host for a moment ago, one device at a time (<see cref="ShownConfig"/>).</summary>
+        private readonly PlanetHarvest.Buildings.AskedRules askedRules = new PlanetHarvest.Buildings.AskedRules();
+
+        /// <summary>
+        /// The rules of a device as the local player sees and changes them. A guest sends the whole rule set with every
+        /// click and learns the result only with the host's next state: until then the device shows what was asked for, so
+        /// a second quick click builds on the first and the window follows the click at once. Solo and host: the ledger.
+        /// </summary>
+        public int[] ShownConfig(int id)
+        {
+            var known = Buildings ? Buildings.Ledger.Find(id)?.Config : null;
+            return Crew && Crew.IsGuest ? askedRules.Over(id, known, Time.unscaledTime) : known;
+        }
+
+        /// <summary>Guest: the host said no to a rule change, the device shows the known rules again.</summary>
+        internal void RulesRefused() => askedRules.Forget();
+
         /// <summary>Local player: new rules of a sorter (a guest asks the host).</summary>
         public bool ConfigureSorter(int id, int[] config)
         {
-            if (Crew.IsGuest) { Crew.RequestSorterConfig(id, config); return true; }
+            if (Crew.IsGuest) { askedRules.Ask(id, config, Time.unscaledTime); Crew.RequestSorterConfig(id, config); return true; }
             return ConfigureSorter(id, config, RiderId);
         }
 
@@ -1979,7 +1998,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Local player: new rules of a store or merger (a guest asks the host).</summary>
         public bool ConfigureStorage(int id, int[] config)
         {
-            if (Crew.IsGuest) { Crew.RequestBuildingConfig(id, config); return true; }
+            if (Crew.IsGuest) { askedRules.Ask(id, config, Time.unscaledTime); Crew.RequestBuildingConfig(id, config); return true; }
             return ConfigureStorage(id, config, RiderId);
         }
 
@@ -2007,7 +2026,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Local player: new settings of a drone sender (a guest asks the host).</summary>
         public bool ConfigureCourier(int id, int[] config)
         {
-            if (Crew.IsGuest) { Crew.RequestCourierConfig(id, config); return true; }
+            if (Crew.IsGuest) { askedRules.Ask(id, config, Time.unscaledTime); Crew.RequestCourierConfig(id, config); return true; }
             return ConfigureCourier(id, config, RiderId);
         }
 
@@ -2690,7 +2709,7 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
             if (Vehicles.TryUpgrade(kind, Elevator.Freight, true, level))
             {
-                Hub.PlayUpgrade(Station.StationDesk.Vehicles, Vehicles.Level(kind));
+                Hub.PlayUpgrade(Station.StationDesk.Vehicles, Vehicles.Level(kind), (int)kind);
                 Notify(VehicleStageText(kind, Vehicles.Level(kind)));
                 return true;
             }
@@ -2828,7 +2847,7 @@ namespace PlanetHarvest.Mining
             if (!BuysAt(Station.StationDesk.Pack)) return false;
             if (Crew.IsGuest) { Crew.Request("upgrade", (int)axis); return true; }
             bool bought = Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
-            if (bought) Hub.PlayUpgrade(Station.StationDesk.Pack, Equipment.Upgrades.Level(axis));
+            if (bought) Hub.PlayUpgrade(Station.StationDesk.Pack, Equipment.Upgrades.Level(axis), (int)axis);
             return bought;
         }
 
@@ -2843,7 +2862,7 @@ namespace PlanetHarvest.Mining
             bool bought = Equipment.Tools.Upgrade(tool, Elevator.Freight, true);
             if (bought)
             {
-                Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Tools.Level(tool));
+                Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Tools.Level(tool), (int)tool);
                 Notify(UI.Localization.Format("tool.stageBought", MiningTools.Spec(tool).Name, Equipment.Tools.Level(tool)));
             }
             return bought;
@@ -3017,6 +3036,8 @@ namespace PlanetHarvest.Mining
             Target = MaterialId.None;
             Bin = null;
             AtWorkshop = false;
+            // The mount looked at in the frame before: its tool comes forward on the wall of the station.
+            if (Hub && Hub.Tools) Hub.Tools.Look(Spot ? Spot.Place : -1);
             Spot = null;
             AtPad = false;
             AtLift = 0;
@@ -3046,6 +3067,7 @@ namespace PlanetHarvest.Mining
             CheckEnding();
             CheckWorkshopGrant();
             StepSites();
+            StepFinds();
             RideLift();
             FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.

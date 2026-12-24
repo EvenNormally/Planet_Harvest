@@ -1,0 +1,12 @@
+{
+  "model": "Sea_TideOrgan",
+  "half": [7.18, 4.99],
+  "height": 11.03,
+  "foundation": 3.0,
+  "bury": 4.4,
+  "site": false,
+  "interior": [],
+  "tris": [36286, 9778, 1850],
+  "extra_tris": {"reveal": 0, "lines": 300},
+  "colliders": 7
+}

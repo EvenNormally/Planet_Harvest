@@ -80,6 +80,8 @@ namespace PlanetHarvest.Buildings
         /// <summary>Sorter: outlet whose material no chain takes (-1 = none), and that material's name.</summary>
         public int StuckOutlet;
         public string StuckMaterial;
+        /// <summary>Sorter: it divides by a ratio instead of sorting.</summary>
+        public bool Splits;
         /// <summary>Drone sender: localization key of what keeps its route from running, or null.</summary>
         public string Problem;
         /// <summary>Workshop: open orders; depot: robots; pump hub: pumps; drone sender: drones under way.</summary>
@@ -141,10 +143,13 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.DroneReceiver: return Store(f);
                 case BuildingKind.Sorter:
                     if (f.Out == 0) return new SheetStatus(SheetTone.Stopped, "sheet.sorter.noOut", SheetFix.LinkOut);
+                    if (f.StuckOutlet == SorterRules.NoOutlet)
+                        return new SheetStatus(SheetTone.Warning, "sheet.sorter.unnamed", SheetFix.None, f.StuckMaterial);
                     if (f.StuckOutlet >= 0)
                         return new SheetStatus(SheetTone.Warning, "sheet.sorter.stuck", SheetFix.LinkOut, (char)('A' + f.StuckOutlet), f.StuckMaterial);
                     if (f.In == 0 && f.Stored == 0) return new SheetStatus(SheetTone.Idle, "sheet.noIn", SheetFix.LinkIn);
-                    return f.Stored == 0 ? new SheetStatus(SheetTone.Idle, "sheet.waiting") : new SheetStatus(SheetTone.Good, "sheet.sorter.runs", SheetFix.None, f.Stored);
+                    return f.Stored == 0 ? new SheetStatus(SheetTone.Idle, "sheet.waiting") : new SheetStatus(SheetTone.Good,
+                        f.Splits ? "sheet.sorter.splits" : "sheet.sorter.runs", SheetFix.None, f.Stored);
                 case BuildingKind.DroneSender:
                     if (f.Problem != null) return new SheetStatus(SheetTone.Stopped, f.Problem, SheetFix.Part);
                     if (f.In == 0 && f.Stored == 0 && f.Count == 0) return new SheetStatus(SheetTone.Idle, "sheet.noIn", SheetFix.LinkIn);

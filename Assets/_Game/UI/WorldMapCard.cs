@@ -117,7 +117,7 @@ namespace PlanetHarvest.UI
                     break;
                 case MapMarkerKind.Elevator:
                     Write(Localization.Text("map.elevator"), Localization.Text("map.elevatorState"), UiKit.Muted, -1,
-                        Localization.Format("field.rate", mining.LogisticsStatus.Totals.Orbit));
+                        Localization.Format("field.rate", Localization.Number(Mathf.RoundToInt(mining.LogisticsStatus.Totals.Orbit))));
                     break;
                 case MapMarkerKind.Vehicle:
                 {
@@ -138,6 +138,12 @@ namespace PlanetHarvest.UI
                     Write(SiteText.Name(mining.Digs, site), Localization.Text(done ? "site.done" : "site.open") + "\n" + SiteText.CityState(mining.Digs, site),
                         done ? UiKit.Mint : UiKit.Muted, known ? share : -1,
                         known ? Localization.Format("site.percent", Mathf.FloorToInt(share * 100)) : string.Empty);
+                    break;
+                }
+                case MapMarkerKind.Find:
+                {
+                    string model = mining.Finds.PlaceOf(markers.NumberOf(index)).Model;
+                    Write(FindText.Name(model), FindText.About(model), UiKit.Cyan, -1, string.Empty);
                     break;
                 }
                 case MapMarkerKind.Mate:

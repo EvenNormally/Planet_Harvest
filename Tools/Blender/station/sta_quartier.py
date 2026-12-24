@@ -4,7 +4,7 @@ import math
 from mathutils import Vector
 
 import station_layout as L
-from sta_innen import bundle, hatch, rack, room_shell, screen
+from sta_innen import bundle, corners, hatch, label, latch, pillow, quilt, rack, room_shell, screen, smooth
 from station_kit import X, Y, Z, bone_frame, dice, end_pen, room_pen, wall_pen
 
 
@@ -93,6 +93,8 @@ def cabinet(p, w, game):
             f.plate_side([(z, 0.30), (z + 0.085, 0.30), (z + 0.255, 1.02), (z + 0.17, 1.02)], *sorted((s * (CHEEK_OUT - 0.01), s * (CHEEK_OUT + 0.004))), c, 0.0)
         for k in range(2):
             f.box((s * CHEEK_OUT, 1.54 + 0.05 * k, -0.17), (0.008, 0.018, 0.16), "st_dark", bevel=0)
+        for z, y in ((-0.27, 0.12), (0.15, 0.12), (-0.27, 1.68), (0.14, 1.68), (-0.27, 1.12), (0.02, 1.12)):
+            f.screw((s * CHEEK_OUT, y, z), (s, 0, 0), 0.010, "st_seam")
     # front: panel, coin door, vent
     leg = slope(f, CORE[1], CORE[2])
     leg.span((-0.435, 0.435), (-0.12, 0.315), (-0.01, 0.014), "st_white", 0.008)
@@ -103,6 +105,8 @@ def cabinet(p, w, game):
     leg.box((0, 0.012, 0.030), (0.17, 0.10, 0.012), "st_black", bevel=0)
     leg.box((0, 0.050, 0.041), (0.19, 0.016, 0.022), "st_metal", bevel=0)
     leg.box((0, 0.105, 0.030), (0.026, 0.026, 0.018), "st_metal", bevel=0)
+    corners(leg, (-0.15, 0.15), (-0.085, 0.275), 0.030, 0.007, inset=0.018)
+    corners(leg, (-0.435, 0.435), (-0.12, 0.315), 0.014, 0.009, inset=0.03)
     for x in (-0.29, 0.29):
         leg.box((x, 0.10, 0.013), (0.16, 0.024, 0.010), paint, bevel=0)
     leg.louvre((-0.34, 0.34), (-0.31, -0.15), (-0.004, 0.026), 4, "st_seam", "st_shade", "st_black")
@@ -159,6 +163,8 @@ def arcades(p):
         for e in (-1, 1):
             f.box((e * 0.70, 1.2, 0.007), (0.03, 2.1, 0.012), glow, bevel=0)
         f.box((0, 2.27, 0.007), (1.36, 0.03, 0.012), glow, bevel=0)
+        quilt(f, (-0.60, 0.60), (0.36, 2.20), (0.0, 0.017), 3, 5, "st_cloth_dark", 0.010, 0.016)       # sound absorbing fields
+        corners(f, (-0.768, 0.768), (0.032, 2.348), 0.006, 0.011, inset=0.03)
         f.box((0.45, 0.22, 0.008), (0.14, 0.10, 0.014), "st_dark", bevel=0)
         for a, b, c, d in ((-0.62, -0.58, -0.62, 0.62), (0.58, 0.62, -0.62, 0.62)):       # outline on the floor
             q.span((L.ARCADE_U - 0.40, L.ARCADE_U + 0.54), (-0.02, 0.005), (w + a, w + b), "st_white", 0.0)
@@ -179,9 +185,24 @@ def status_wall(p):
         f.box((s * 1.275, y, 0.098), (0.020, 1.14, 0.012), "glow_mint", bevel=0)
         for k in (-1, 1):
             f.box((s * 1.20, y + k * 0.61, 0.092), (0.14, 0.05, 0.03), "st_orange", bevel=0)
+    for k in (-1, 1):                                                                         # bolts and supply of the big screen
+        for i in range(7):
+            f.screw((-0.90 + 0.30 * i, y + k * 0.62, 0.095), Z, 0.010, "st_seam")
+        f.rail([(k * 0.55, y - 0.63, 0.075), (k * 0.55, y - 0.695, 0.075), (k * 0.55, y - 0.695, 0.045)], 0.012, "st_dark", 0.02, 5)
+        f.box((k * 0.55, y - 0.665, 0.078), (0.05, 0.03, 0.05), "st_seam", bevel=0)
+        f.louvre(tuple(sorted((k * 1.325, k * 1.438))), (y - 0.28, y + 0.28), (0.050, 0.090), 9, "st_seam", "st_shade", "st_black")     # loudspeakers
+        label(f, k * 1.05, 2.31, 0.06, "st_mint", 0.20, 0.05)
+        f.screw((k * 1.41, 2.31, 0.06), Z, 0.012, "st_seam")
+        f.screw((k * 1.41, 0.66, 0.06), Z, 0.012, "st_seam")
+    f.box((0, 2.312, 0.075), (0.16, 0.055, 0.05), "st_shade", bevel=0)                        # camera over the screen
+    f.tube((0, 2.312, 0.095), (0, 2.312, 0.118), 0.020, "st_black", 10, chamfer=0)
+    f.box((0.055, 2.312, 0.100), (0.014, 0.014, 0.008), "glow_mint", bevel=0)
     n = 4
     for i in range(n):
         x = -wide / 2 + wide / n * (i + 0.5)
+        corners(f, (x - wide / n / 2 + 0.012, x + wide / n / 2 - 0.012), (0.13, 0.59), 0.238, 0.010, inset=0.035)
+        latch(f, x + 0.24, 0.36, 0.238)
+        label(f, x - 0.21, 0.52, 0.238, ("st_mint", "st_orange")[i % 2])
         f.span((x - wide / n / 2 + 0.012, x + wide / n / 2 - 0.012), (0.13, 0.59), (0.20, 0.238), "st_white" if i % 2 else "st_shell", 0.008)
         f.handle((x - 0.12, 0.36, 0.238), (x + 0.12, 0.36, 0.238), (0, 0, 0.045), 0.012, "st_metal")
     bundle(f, [(-wide / 2 + 0.06, 0.78, 0.085), (wide / 2 - 0.06, 0.78, 0.085)], "status")
@@ -205,6 +226,32 @@ def galley(p, w):
         f.handle((x - 0.12, 0.78, 0.458), (x + 0.12, 0.78, 0.458), (0, 0, 0.045), 0.012, "st_metal")
         f.span((x - 0.295, x + 0.295), (1.55, 2.30), (0.28, 0.318), "st_white", 0.01)
         f.box((x, 1.66, 0.32), (0.22, 0.03, 0.03), "st_orange" if i == 1 else "st_mint", bevel=0)
+        corners(f, (x - 0.295, x + 0.295), (1.55, 2.30), 0.318, 0.010, inset=0.035)
+        corners(f, (x - 0.295, x + 0.295), (0.14, 0.86), 0.458, 0.010, inset=0.035)
+        label(f, x, 2.16, 0.318, ("st_mint", "st_orange", "st_mint")[i], 0.22, 0.08)
+        label(f, x, 0.66, 0.458, ("st_orange", "st_mint", "st_orange")[i], 0.16, 0.05)
+        latch(f, x + 0.24, 1.74, 0.318)
+        for k in range(3):                                                                    # air slots
+            f.box((x, 0.24 + 0.03 * k, 0.458), (0.34, 0.010, 0.010), "st_dark", bevel=0)
+    f.box((0, 0.920, 0.480), (1.86, 0.018, 0.010), "st_seam", bevel=0)
+    for k in range(3):                                                                        # warmer: knobs, handle, grille
+        f.tube((-0.36, 1.055 - 0.036 * k, 0.268), (-0.36, 1.055 - 0.036 * k, 0.288), 0.013, ("st_orange", "st_shade", "st_shade")[k], 8, chamfer=0)
+    f.handle((-0.42, 1.04, 0.270), (-0.42, 1.30, 0.270), (0, 0, 0.042), 0.009, "st_metal")
+    for k in range(4):
+        f.box((-0.62, 1.08 + 0.055 * k, 0.283), (0.28, 0.008, 0.008), "st_seam", bevel=0)
+    f.rail([(0.40, 1.36, 0.03), (0.40, 1.36, 0.085), (0.86, 1.36, 0.085), (0.86, 1.36, 0.03)], 0.009, "st_metal", 0.02, 6)      # kitchen tools on a rail
+    for k, (c, h) in enumerate((("st_metal", 0.20), ("st_orange", 0.17), ("st_metal", 0.22), ("st_mint", 0.18))):
+        x = 0.46 + 0.11 * k
+        f.box((x, 1.366 - h / 2, 0.099), (0.016, h, 0.010), c, bevel=0)
+        f.box((x, 1.366 - h - 0.012, 0.099), (0.048, 0.055, 0.016), "st_seam" if k % 2 else "st_metal", bevel=0)
+    quilt(f, (-0.24, 0.10), (1.02, 1.42), (0.03, 0.062), 2, 3, "st_cloth", 0.016, 0.022)      # food pouches behind two belts
+    for y in (1.10, 1.22, 1.35):
+        f.box((-0.07, y, 0.062), (0.37, 0.014, 0.012), "st_dark", bevel=0)
+    f.tube((0.25, 0.925, 0.16), (0.25, 0.965, 0.16), 0.034, "st_metal", 12, chamfer=0)        # foot and lever of the tap, drain
+    f.rail([(0.25, 1.10, 0.16), (0.33, 1.13, 0.16)], 0.010, "st_orange", 0, 6)
+    f.tube((0.25, 0.955, 0.30), (0.25, 0.966, 0.30), 0.028, "st_metal", 10, chamfer=0)
+    for u, v in (((0.04, 0.46), (0.17, 0.182)), ((0.04, 0.46), (0.418, 0.43)), ((0.04, 0.052), (0.182, 0.418)), ((0.448, 0.46), (0.182, 0.418))):
+        f.span(u, (0.935, 0.970), v, "st_metal", 0.0)
     f.box((-0.55, 1.17, 0.14), (0.52, 0.40, 0.26), "st_shade", bevel=0.02)                 # warmer
     f.box((-0.60, 1.17, 0.272), (0.34, 0.30, 0.02), "st_black", bevel=0)
     f.box((-0.36, 1.25, 0.273), (0.06, 0.05, 0.014), "glow_orange", bevel=0)
@@ -232,14 +279,41 @@ def cabins(p):
         for s in (-1, 1):                                                                    # cut corners of the opening
             for y, d in ((0.12, 1), (2.20, -1)):
                 f.plate([(s * (half - 0.095), y - d * 0.006), (s * (half - 0.32), y - d * 0.006), (s * (half - 0.095), y + d * 0.22)], deep - 0.09, deep - 0.012, "st_white", 0.0)
-        f.box((-0.08, 1.05, 0.13), (0.62, 1.62, 0.22), "st_orange" if i else "st_mint", bevel=0.07, seg=2)       # sleeping bag, upright
-        f.box((-0.08, 1.70, 0.255), (0.40, 0.24, 0.10), "st_white", bevel=0.03, seg=2)
-        for y in (0.62, 1.12):
-            f.box((-0.08, y, 0.245), (0.66, 0.05, 0.020), "st_dark", bevel=0)
-        f.box((0.52, 1.45, 0.05), (0.26, 0.34, 0.05), "st_shade", bevel=0)                    # small display and pictures
+        color, trim = (("st_mint", "st_orange"), ("st_orange", "st_mint"))[i]
+        quilt(f, (-0.70, 0.70), (0.16, 2.16), (0.02, 0.055), 4, 6, "st_cloth", 0.012, 0.022)                      # padded back of the cabin
+        f.box((-0.08, 1.05, 0.115), (0.60, 1.64, 0.15), "st_cloth_dark", bevel=0.05, seg=2)                       # mattress, sleeping bag on it, upright
+        quilt(f, (-0.37, 0.21), (0.28, 1.46), (0.14, 0.265), 3, 6, color, 0.004, 0.045)
+        pillow(f, (-0.355, 0.195), (1.47, 1.575), (0.15, 0.285), "st_cloth", 0.040)                               # turned over edge, pillow
+        pillow(f, (-0.29, 0.13), (1.59, 1.84), (0.15, 0.290), "st_white", 0.060)
+        f.box((0.06, 0.86, 0.262), (0.014, 1.12, 0.014), "st_dark", bevel=0)                                      # zip
+        f.box((0.06, 1.405, 0.268), (0.026, 0.050, 0.016), "st_metal", bevel=0)
+        for y in (0.575, 1.165):                                                                                  # belts, buckles, anchors in the wall
+            f.box((-0.08, y, 0.266), (0.62, 0.045, 0.020), "st_dark", bevel=0)
+            f.box((-0.20, y, 0.276), (0.075, 0.062, 0.016), "st_metal", bevel=0)
+            f.box((-0.20, y, 0.283), (0.030, 0.030, 0.012), trim, bevel=0)
+            for s in (-1, 1):
+                f.rail([(-0.08 + s * 0.30, y, 0.266), (-0.08 + s * 0.345, y, 0.24), (-0.08 + s * 0.345, y, 0.05)], 0.014, "st_dark", 0.02, 4)
+        f.rail([(0.66, 1.92, 0.04), (0.66, 1.92, 0.20), (0.56, 1.86, 0.27)], 0.010, "st_metal", 0.03, 6)          # reading lamp
+        g = f.sub(bone_frame((0.54, 1.845, 0.275), X, (0, 0.6, 0.8), (0, -0.8, 0.6)))
+        g.box((0, 0, 0.0), (0.10, 0.045, 0.030), trim, bevel=0)
+        g.box((0, 0, 0.015), (0.080, 0.028, 0.010), "glow_panel", bevel=0)
+        f.box((0.52, 0.42, 0.10), (0.26, 0.30, 0.12), "st_white", bevel=0)                                        # locker at the foot, slots over it
+        label(f, 0.48, 0.52, 0.16, trim)
+        latch(f, 0.61, 0.38, 0.16)
+        for k in range(4):
+            f.box((0.52, 0.62 + 0.03 * k, 0.060), (0.25, 0.007, 0.024), "st_seam", bevel=0)
+        for s in (-1, 1):                                                                                         # front frame: screws, handhold, name plate
+            for y in (0.30, 1.16, 2.02):
+                f.screw((s * (half - 0.045), y, deep - 0.004), Z, 0.012, "st_seam")
+        f.handle((half - 0.045, 0.70, deep - 0.004), (half - 0.045, 1.05, deep - 0.004), (0, 0, 0.05), 0.012, trim)
+        corners(f, (-half, half), (2.20, 2.352), deep, 0.012, inset=0.04)
+        corners(f, (-half, half), (0.0, 0.12), deep, 0.012, inset=0.03)
+        label(f, 0.30, 2.275, deep, trim, 0.20, 0.06)
+        f.box((-0.30, 2.275, deep), (0.05, 0.014, 0.012), "glow_mint", bevel=0)
+        f.box((0.52, 1.45, 0.052), (0.26, 0.34, 0.054), "st_shade", bevel=0)                    # small display and pictures
         f.box((0.52, 1.47, 0.077), (0.20, 0.22, 0.012), "glow_screen", bevel=0)
         for k, c in enumerate(("st_foil", "st_solar", "st_white")):
-            f.box((0.52 + 0.04 * (k - 1), 1.05 - 0.17 * k, 0.034), (0.16, 0.12, 0.012), c, (0, 0, 7 * (k - 1)), bevel=0)
+            f.box((0.52 + 0.04 * (k - 1), 1.155 - 0.165 * k, 0.060), (0.16, 0.12, 0.012), c, (0, 0, 7 * (k - 1)), bevel=0)
         f.box((0, 2.195, 0.35), (0.9, 0.02, 0.07), "glow_panel", bevel=0)
         for k in range(7):                                                                    # curtain pushed aside
             f.tube((-0.70 + 0.028 * k, 0.13, deep - 0.075 + 0.022 * (k % 2)), (-0.70 + 0.028 * k, 2.19, deep - 0.075 + 0.022 * (k % 2)), 0.021, "st_shade", 6, chamfer=0)
@@ -256,11 +330,30 @@ def table(p):
     if q.lod:
         return
     q.plate_top([(-0.38, w - 0.50), (0.38, w - 0.50), (0.38, w + 0.50), (-0.38, w + 0.50)], 0.75, 0.766, "st_shell", 0.0)
+    q.tube((0, 0.62, w), (0, 0.715, w), 0.13, "st_dark", 14, chamfer=0)                        # head and foot of the column
+    q.tube((0, 0.035, w), (0, 0.075, w), 0.10, "st_dark", 14, chamfer=0)
+    q.tube((0, 0.34, w), (0, 0.38, w), 0.078, "st_orange", 14, chamfer=0)
+    for e in (-1, 1):
+        for a in (-1, 1):
+            q.screw((a * 0.42, 0.76, w + e * 0.40), Y, 0.010, "st_seam")
+            q.beam_box((a * 0.09, 0.64, w + e * 0.05), (a * 0.34, 0.715, w + e * 0.34), 0.035, "st_metal", 0)
+        q.handle((-0.22, 0.735, w + e * 0.62), (0.22, 0.735, w + e * 0.62), (0, 0, e * 0.045), 0.011, "st_metal")
+        q.box((0, 0.767, w + e * 0.42), (0.70, 0.008, 0.018), "st_orange", bevel=0)             # belt that holds things down
+        for a in (-1, 1):
+            q.box((a * 0.33, 0.7705, w + e * 0.42), (0.035, 0.010, 0.040), "st_dark", bevel=0)
     for k, e in enumerate((-1, 1)):
         c = Vector((0, 0, w + e * 0.92))
         q.tube(c + Vector((0, -0.02, 0)), c + Vector((0, 0.025, 0)), 0.17, "st_dark", 18, chamfer=0)
         q.tube(c + Vector((0, 0.02, 0)), c + Vector((0, 0.42, 0)), 0.035, "st_metal", 10, chamfer=0)
-        q.lathe(c + Vector((0, 0.41, 0)), Y, [(0, 0), (0.15, 0), (0.185, 0.03), (0.185, 0.065), (0.15, 0.09), (0, 0.09)], ("st_orange", "st_mint")[k], 22)
+        smooth(q, c + Vector((0, 0.41, 0)), Y, [(0, 0), (0.15, 0), (0.185, 0.03), (0.185, 0.065), (0.165, 0.085), (0.12, 0.094), (0.02, 0.088), (0, 0.084)], ("st_orange", "st_mint")[k], 28)
+        q.hoop(c + Vector((0, 0.442, 0)), Y, 0.178, 0.192, -0.012, 0.012, "st_dark", 28)
+        q.hoop(c + Vector((0, 0.19, 0)), Y, 0.125, 0.143, -0.009, 0.009, "st_metal", 24)          # foot ring on three spokes
+        for a in range(3):
+            b = math.radians(120 * a + 20)
+            q.rail([c + Vector((0, 0.19, 0)), c + Vector((math.cos(b) * 0.13, 0.19, math.sin(b) * 0.13))], 0.007, "st_metal", 0, 5)
+        for a in range(6):
+            b = math.radians(60 * a)
+            q.screw(c + Vector((math.cos(b) * 0.145, 0.025, math.sin(b) * 0.145)), Y, 0.009, "st_seam")
     q.box((-0.12, 0.775, w - 0.18), (0.24, 0.02, 0.17), "st_dark", (0, 14, 0), bevel=0)        # tablet, cup, game board
     q.box((-0.12, 0.787, w - 0.18), (0.20, 0.008, 0.13), "glow_screen", (0, 14, 0), bevel=0)
     q.lathe((0.24, 0.763, w + 0.1), Y, [(0.034, 0), (0.042, 0.11), (0.036, 0.11), (0.030, 0.02), (0, 0.02)], "st_orange", 12)

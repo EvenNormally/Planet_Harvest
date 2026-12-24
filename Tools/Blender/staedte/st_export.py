@@ -82,8 +82,10 @@ def check(spec, lods):
         errors.append("LOD1 %d triangles > 40 %% of %d" % (tris[1], tris[0]))
     if tris[2] > LOD2_SHARE * tris[0]:
         errors.append("LOD2 %d triangles > 12 %% of %d" % (tris[2], tris[0]))
-    if spec.budget > 16000:
-        errors.append("budget above 16000")
+    # Seabed landmarks (Sea_*) are few, unique and seen from close by: they may use up to 40000 triangles.
+    cap = 40000 if spec.name.startswith("Sea_") else 16000
+    if spec.budget > cap:
+        errors.append("budget above %d" % cap)
     if not m0.lines.faces:
         errors.append("no water lines (_Lines)")
     if spec.site and (m0._reveal is None or not m0._reveal.faces):

@@ -246,6 +246,87 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        private static double Total(Outlet outlet) => (outlet.Hopper.Amount + outlet.Target.Amount) / (double)Unit;
+
+        /// <summary>Runs a splitting sorter for two minutes and compares what each outlet got with the slider.</summary>
+        private Outlet[] Split(int a, int b, int c, double tolerance, params (MaterialId material, long volume)[] feed)
+        {
+            Place(BuildingKind.Sorter, SorterRules.WithSplit(null, a, b, c));
+            var outlets = Outlets();
+            Run(outlets, 120, feed);
+            double all = Total(outlets[0]) + Total(outlets[1]) + Total(outlets[2]);
+            Assert.That(all, Is.GreaterThan(900), "the split does not slow the stream down");
+            var parts = new[] { a, b, c };
+            for (int o = 0; o < outlets.Length; o++)
+            {
+                string name = a + "/" + b + "/" + c + " outlet " + o;
+                if (parts[o] == 0) Assert.AreEqual(0, Total(outlets[o]), name + " hands out nothing");
+                else Assert.That(Total(outlets[o]) / all, Is.EqualTo(parts[o] / 100.0).Within(tolerance), name);
+            }
+            return outlets;
+        }
+
+        [Test]
+        public void ASplitFollowsTheSlider()
+        {
+            Split(70, 30, 0, .01, (Stone, 2 * Unit));
+            Split(50, 30, 20, .01, (Stone, 2 * Unit));
+            Split(95, 5, 0, .01, (Stone, 2 * Unit));
+            Split(5, 0, 95, .01, (Stone, 2 * Unit));
+            Split(100, 0, 0, 0, (Stone, 2 * Unit));
+            for (int a = 0; a <= 100; a += 20) for (int b = 0; a + b <= 100; b += 15) Split(a, b, 100 - a - b, .015, (Stone, 2 * Unit));
+        }
+
+        [Test]
+        public void ASplitDividesEveryMaterialOfAMixedChain()
+        {
+            var outlets = Split(70, 30, 0, .015, (Stone, 2 * Unit), (Iron, Unit), (Copper, Unit));
+            foreach (var material in new[] { Stone, Iron, Copper })
+            {
+                double a = Got(outlets[0], material), b = Got(outlets[1], material);
+                Assert.That(a / (a + b), Is.EqualTo(.7).Within(.03), material.ToString());
+            }
+        }
+
+        [Test]
+        public void ABlockedOutletOfASplitStopsTheOthersOnlyWhenTheyWait()
+        {
+            foreach (bool waits in new[] { false, true })
+            {
+                Place(BuildingKind.Sorter, SorterRules.WithWaits(SorterRules.WithSplit(null, 50, 30, 20), 1, waits));
+                Assert.IsTrue(SorterRules.Splits(building.Config));
+                var outlets = Outlets();
+                outlets[1].Room = () => 0;
+                Run(outlets, 60, (Stone, 2 * Unit));
+                Assert.AreEqual(0, Total(outlets[1]));
+                if (waits)
+                {
+                    Assert.That(Total(outlets[0]) + Total(outlets[2]), Is.LessThanOrEqualTo(16), "both stop after their lead");
+                    continue;
+                }
+                Assert.That(Total(outlets[0]) + Total(outlets[2]), Is.GreaterThan(460), "the stream goes on");
+                Assert.That(Total(outlets[0]) / Total(outlets[2]), Is.EqualTo(2.5).Within(.15), "in the ratio that is left");
+
+                // The blocked one opens again: back to the slider, without catching up first.
+                double a = Total(outlets[0]), c = Total(outlets[2]);
+                outlets[1].Room = () => long.MaxValue;
+                Run(outlets, 120, (Stone, 2 * Unit));
+                double all = Total(outlets[0]) - a + Total(outlets[1]) + Total(outlets[2]) - c;
+                Assert.That(Total(outlets[1]) / all, Is.EqualTo(.3).Within(.015));
+            }
+        }
+
+        [Test]
+        public void AnOutletWithoutAPartHoldsNobodyBack()
+        {
+            Place(BuildingKind.Sorter, SorterRules.WithWaits(SorterRules.WithSplit(null, 60, 40, 0), 2, true));
+            var outlets = Outlets();
+            outlets[2].Room = () => 0;
+            Run(outlets, 60, (Stone, 2 * Unit));
+            Assert.That(Total(outlets[0]) + Total(outlets[1]), Is.GreaterThan(460), "nobody waits for an outlet at 0 %");
+            Assert.That(Total(outlets[0]) / Total(outlets[1]), Is.EqualTo(1.5).Within(.08));
+        }
+
         [Test]
         public void NoModeLosesOrInventsMaterial()
         {

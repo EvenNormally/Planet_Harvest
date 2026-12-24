@@ -12,11 +12,16 @@ Shader "Planet Harvest/Field Finish"
     // Forward pass in Assets/_Game/Art/Shaders/FieldFinish.hlsl (shared with Field Finish Worn), lighting from
     // Assets/_Game/Art/Shaders/PlanetToon.hlsl.
     // _Glow lifts colours for crystals and status lights (bloom).
-    // Keyword _PH_ROOM: a room with its own lamps (inside the station) instead of the sun, see FieldFinish.hlsl.
+    // Classes 13-18 of the shader (uv1.x = 14-19) are the surfaces of the station: panel, floor, fabric, solar cells, foil,
+    // screen. Without a station keyword they look like painted metal (foil: bare metal).
+    // Keyword _PH_ROOM: a room with its own lamps (inside the station) instead of the sun; _PH_STATION: the outside of the
+    // station in the sun. Both show the surface textures of Art/StationTextures, see FieldFinish.hlsl.
     Properties
     {
         _Tint ("Tint", Color) = (1,1,1,1)
         _Glow ("Glow", Range(0, 6)) = 0
+        // Set at run time (Art/StationTextures.Apply), read only with a station keyword.
+        [NoScaleOffset] _StationTex ("Station surfaces", 2DArray) = "" {}
     }
     SubShader
     {
@@ -43,9 +48,12 @@ Shader "Planet Harvest/Field Finish"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            // Room light (the station inside, Station/SpaceStationHub): compiled always, because the material that
-            // switches it on is made at run time and a shader_feature would be stripped from the build.
-            #pragma multi_compile_local_fragment _ _PH_ROOM
+            // Texture arrays need shader model 3.5 (like the worn finish).
+            #pragma target 3.5
+            // The station inside (_PH_ROOM: room light) and outside (_PH_STATION), Station/SpaceStationHub: compiled
+            // always, because the materials that switch them on are made at run time and a shader_feature would be
+            // stripped from the build.
+            #pragma multi_compile_local_fragment _ _PH_ROOM _PH_STATION
             #include "Assets/_Game/Art/Shaders/FieldFinish.hlsl"
             ENDHLSL
         }

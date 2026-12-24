@@ -123,7 +123,7 @@ namespace PlanetHarvest.UI
         }
 
         private Building Station => mining.Buildings.Ledger.Find(target.Id);
-        private int[] Config => Station?.Config;
+        private int[] Config => mining.ShownConfig(target.Id);
         private int Level => Station?.Level ?? 0;
 
         private void Apply(int[] config)
@@ -173,7 +173,7 @@ namespace PlanetHarvest.UI
         {
             var station = Station;
             if (station == null) return;
-            var config = station.Config;
+            var config = Config;
             int level = station.Level, reach = CollectorRules.Radius(config, level);
             radius.text = Localization.Format("collector.radius", reach);
             threshold.text = Localization.Format("collector.threshold", CollectorRules.Threshold(config));

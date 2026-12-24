@@ -97,6 +97,14 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, SorterRules.Stuck(config, buffer, 2, out var material));
             Assert.AreEqual(MaterialId.IronOre, material);
             Assert.AreEqual(-1, SorterRules.Stuck(config, buffer, 1, out _));
+
+            // Copper came in while the device was splitting; now A filters iron and nobody takes the rest.
+            config[SorterRules.Fields] = (int)SorterMode.Off;
+            buffer.TryAdd(MaterialId.CopperOre, 3 * HarvestInventory.CubicMetre);
+            Assert.AreEqual(SorterRules.NoOutlet, SorterRules.Stuck(config, buffer, 7, out material), "linked or not: no outlet names it");
+            Assert.AreEqual(MaterialId.CopperOre, material);
+            Assert.AreEqual(0, SorterRules.Stuck(config, buffer, 0, out material), "an outlet without a chain is the first thing to fix");
+            Assert.AreEqual(MaterialId.IronOre, material);
         }
 
         [Test]

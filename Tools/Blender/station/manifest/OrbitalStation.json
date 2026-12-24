@@ -108,11 +108,131 @@
    ],
    "parent": null
   },
+  "ST_PadIris": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_PadRing_01": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_PadRing_02": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_PadRing_03": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "ST_Door_Cupola_L": {
+   "pivot": [
+    1.35,
+    0,
+    -2.75
+   ],
+   "parent": null
+  },
+  "ST_Door_Cupola_R": {
+   "pivot": [
+    -1.35,
+    0,
+    -2.75
+   ],
+   "parent": null
+  },
+  "ST_PadLamp": {
+   "pivot": [
+    1.57,
+    2.25,
+    -2.32
+   ],
+   "parent": null
+  },
+  "ST_Door_Tools_L": {
+   "pivot": [
+    -1.35,
+    0,
+    2.75
+   ],
+   "parent": null
+  },
+  "ST_Door_Tools_R": {
+   "pivot": [
+    1.35,
+    0,
+    2.75
+   ],
+   "parent": null
+  },
+  "ST_Door_Upgrades_L": {
+   "pivot": [
+    -2.75,
+    0,
+    -1.35
+   ],
+   "parent": null
+  },
+  "ST_Door_Upgrades_R": {
+   "pivot": [
+    -2.75,
+    0,
+    1.35
+   ],
+   "parent": null
+  },
+  "ST_Door_Quarters_L": {
+   "pivot": [
+    2.75,
+    0,
+    1.35
+   ],
+   "parent": null
+  },
+  "ST_Door_Quarters_R": {
+   "pivot": [
+    2.75,
+    0,
+    -1.35
+   ],
+   "parent": null
+  },
   "ST_In_Tools": {
    "pivot": [
     0,
     0,
     0
+   ],
+   "parent": null
+  },
+  "ST_Fan_01": {
+   "pivot": [
+    0.0,
+    3.12,
+    7.71
+   ],
+   "parent": null
+  },
+  "ST_Fan_04": {
+   "pivot": [
+    0.0,
+    3.12,
+    14.79
    ],
    "parent": null
   },
@@ -348,6 +468,46 @@
    ],
    "parent": null
   },
+  "ST_Level_01": {
+   "pivot": [
+    -7.8099,
+    0.095,
+    -0.6425
+   ],
+   "parent": null
+  },
+  "ST_Level_02": {
+   "pivot": [
+    -7.7165,
+    0.095,
+    -0.3272
+   ],
+   "parent": null
+  },
+  "ST_Level_03": {
+   "pivot": [
+    -7.685,
+    0.095,
+    0.0
+   ],
+   "parent": null
+  },
+  "ST_Level_04": {
+   "pivot": [
+    -7.7165,
+    0.095,
+    0.3272
+   ],
+   "parent": null
+  },
+  "ST_Level_05": {
+   "pivot": [
+    -7.8099,
+    0.095,
+    0.6425
+   ],
+   "parent": null
+  },
   "ST_Turntable_Top": {
    "pivot": [
     -9.4,
@@ -452,6 +612,14 @@
    ],
    "parent": null
   },
+  "ST_Fan_02": {
+   "pivot": [
+    0.0,
+    3.12,
+    -6.405
+   ],
+   "parent": null
+  },
   "ST_In_Quarters": {
    "pivot": [
     0,
@@ -459,9 +627,37 @@
     0
    ],
    "parent": null
+  },
+  "ST_Fan_03": {
+   "pivot": [
+    9.15,
+    3.12,
+    0.0
+   ],
+   "parent": null
   }
  },
  "anchors": {
+  "ST_PadTop": {
+   "point": [
+    0,
+    2.6,
+    0
+   ],
+   "parent": "ST_In_Arrival",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
   "ST_Pad": {
    "point": [
     0,
@@ -1284,23 +1480,23 @@
   }
  },
  "size": [
-  96.3,
+  96.776,
   54.26,
   34.122
  ],
  "lo": [
-  -48.15,
+  -48.388,
   -19.93,
   -10.963
  ],
  "hi": [
-  48.15,
+  48.388,
   34.33,
   23.159
  ],
  "triangles": [
-  349990,
-  48062,
+  598617,
+  62642,
   8714
  ],
  "moving": [
@@ -1519,6 +1715,336 @@
     150.0
    ],
    "animation": "searches about y; may also nod about x from -5 to +8 degrees"
+  },
+  {
+   "name": "ST_PadIris",
+   "parent": null,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 60.0,
+   "unit": "deg",
+   "signal": "pad_iris",
+   "rest": 0.0,
+   "range": [
+    -60.0,
+    60.0
+   ],
+   "animation": "turns while the teleporter charges"
+  },
+  {
+   "name": "ST_PadRing_01",
+   "parent": null,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 1.9,
+   "unit": "m",
+   "signal": "pad_ring",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    1.9
+   ],
+   "animation": "rises out of the floor and turns about y"
+  },
+  {
+   "name": "ST_PadRing_02",
+   "parent": null,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 1.3,
+   "unit": "m",
+   "signal": "pad_ring",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    1.3
+   ],
+   "animation": "rises out of the floor and turns about y"
+  },
+  {
+   "name": "ST_PadRing_03",
+   "parent": null,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.7,
+   "unit": "m",
+   "signal": "pad_ring",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.7
+   ],
+   "animation": "rises out of the floor and turns about y"
+  },
+  {
+   "name": "ST_Door_Cupola_L",
+   "parent": null,
+   "pivot": [
+    1.35,
+    0,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_cupola",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Cupola_R",
+   "parent": null,
+   "pivot": [
+    -1.35,
+    0,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_cupola",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Tools_L",
+   "parent": null,
+   "pivot": [
+    -1.35,
+    0,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_tools",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Tools_R",
+   "parent": null,
+   "pivot": [
+    1.35,
+    0,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_tools",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Upgrades_L",
+   "parent": null,
+   "pivot": [
+    -2.75,
+    0,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_upgrades",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Upgrades_R",
+   "parent": null,
+   "pivot": [
+    -2.75,
+    0,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_upgrades",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Quarters_L",
+   "parent": null,
+   "pivot": [
+    2.75,
+    0,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_quarters",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Door_Quarters_R",
+   "parent": null,
+   "pivot": [
+    2.75,
+    0,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.9,
+   "unit": "m",
+   "signal": "door_quarters",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.9
+   ],
+   "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_Fan_01",
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.12,
+    7.71
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240.0,
+   "unit": "deg/s",
+   "signal": "fan",
+   "rest": 0.0,
+   "range": null,
+   "animation": "ceiling fan, runs while there is somebody on board"
+  },
+  {
+   "name": "ST_Fan_04",
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.12,
+    14.79
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240.0,
+   "unit": "deg/s",
+   "signal": "fan",
+   "rest": 0.0,
+   "range": null,
+   "animation": "ceiling fan, runs while there is somebody on board"
   },
   {
    "name": "ST_Clamp_01",
@@ -2143,6 +2669,48 @@
     18.0
    ],
    "animation": "nods while it searches the target"
+  },
+  {
+   "name": "ST_Fan_02",
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.12,
+    -6.405
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240.0,
+   "unit": "deg/s",
+   "signal": "fan",
+   "rest": 0.0,
+   "range": null,
+   "animation": "ceiling fan, runs while there is somebody on board"
+  },
+  {
+   "name": "ST_Fan_03",
+   "parent": null,
+   "pivot": [
+    9.15,
+    3.12,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240.0,
+   "unit": "deg/s",
+   "signal": "fan",
+   "rest": 0.0,
+   "range": null,
+   "animation": "ceiling fan, runs while there is somebody on board"
   }
  ],
  "colliders": {
@@ -2770,6 +3338,66 @@
     0.6
    ]
   },
+  "COL_Box_Pylon_01": {
+   "centre": [
+    -2.22,
+    1.5,
+    -2.22
+   ],
+   "size": [
+    0.28,
+    3.0,
+    0.28
+   ]
+  },
+  "COL_Box_Pylon_02": {
+   "centre": [
+    2.22,
+    1.5,
+    -2.22
+   ],
+   "size": [
+    0.28,
+    3.0,
+    0.28
+   ]
+  },
+  "COL_Box_Pylon_03": {
+   "centre": [
+    -2.22,
+    1.5,
+    2.22
+   ],
+   "size": [
+    0.28,
+    3.0,
+    0.28
+   ]
+  },
+  "COL_Box_Pylon_04": {
+   "centre": [
+    2.22,
+    1.5,
+    2.22
+   ],
+   "size": [
+    0.28,
+    3.0,
+    0.28
+   ]
+  },
+  "COL_Box_Pad_Console": {
+   "centre": [
+    1.57,
+    0.55,
+    -2.265
+   ],
+   "size": [
+    0.88,
+    1.1,
+    0.47
+   ]
+  },
   "COL_Box_Desk_Tools": {
    "centre": [
     -6.5,
@@ -2852,6 +3480,18 @@
     3.2,
     0.2,
     2.0
+   ]
+  },
+  "COL_Box_Level_Bank": {
+   "centre": [
+    -7.7,
+    0.06,
+    0.0
+   ],
+   "size": [
+    0.2,
+    0.12,
+    1.72
    ]
   },
   "COL_Box_PackRack": {
@@ -2999,7 +3639,7 @@
    ]
   }
  },
- "collider_count": 71,
+ "collider_count": 77,
  "poses": {
   "arms_at_work": {
    "ST_ArmA_Base": -36.0,
@@ -3076,5 +3716,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "d58b09590df5a5b41f096f6756521417a1fc5aefb5623f60af3acbabd56da2d8"
+ "sha256": "9657ba406ad5887ece91efc47553e9d992d8c91814f7dc5193b1d14c923fb876"
 }

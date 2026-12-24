@@ -10,6 +10,7 @@ namespace PlanetHarvest.TestWorld
         {
             new StartStation(),
             new EquipmentStation(),
+            new OrbitStation(),
             new YardStation(),
             new TrackStation(),
             new RampStation(),

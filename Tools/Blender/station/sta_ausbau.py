@@ -1,39 +1,148 @@
-"""Orbital station, upgrade room: turntable with two hanging robot arms, five desks, beam test stand, pack rack."""
+"""Orbital station, upgrade room: turntable with two hanging robot arms, five desks, beam test stand, pack rack.
+
+The bought piece is shown on the turntable: nothing but the heads of the arms may reach into the cylinder of radius 1.0 m and height
+1.6 m above ST_Turntable. The lamps ST_Level_01 .. _05 stand on the fixed rim towards the door."""
 import math
 
 from mathutils import Matrix, Vector
 
 import station_layout as L
+from sta_ankunft import band, strip as _strip
 from sta_innen import _keys, bundle, rack, room_shell, screen
-from station_kit import X, Y, Z, bone_frame, dice, end_pen, room_pen, wall_pen
+from station_kit import Pen, X, Y, Z, bone_frame, dice, end_pen, room_pen, wall_pen
 
 ROOM = L.UPGRADES
+
+
+def spun(q, degrees):
+    return q.sub(Matrix.Rotation(math.radians(degrees), 4, 'Z'))
+
+
+def bank(f, r):
+    """Five stage lamps on the fixed rim of the turntable, towards the door; number 1 is the left one for who comes in.
+    f: z up, 90 degrees = to the door."""
+    low, high = Vector((1.800, 0.030)), Vector((1.655, 0.122))                  # (radius, height) of the slanted front
+    up = (high - low).normalized()
+    out = Vector((up.y, -up.x))
+
+    def at(s, n):
+        return tuple(low + up * s + out * n)
+    f.sector([(1.545, 0.003), (1.800, 0.003), tuple(low), tuple(high), (1.545, 0.122)], 59, 121, "st_floor_dark", 16, lv=1)
+    for i in range(5):
+        a = 90 + (2 - i) * L.LEVEL_STEP
+        if f.lod == 0:
+            f.sector([at(0.060, -0.006), at(0.060, 0.005), at(0.160, 0.005), at(0.160, -0.006)], a - 4.9, a + 4.9, "st_black", 4)
+            t = math.radians(a)
+            d = Vector((math.cos(t), math.sin(t), 0))
+            x, z = at(0.030, 0.0)
+            n, v = d * out.x + Vector((0, 0, out.y)), d * up.x + Vector((0, 0, up.y))
+            g = f.sub(bone_frame(d * x + Vector((0, 0, z)), v.cross(n), v, n))
+            g.text(str(i + 1), 0.036, "st_white", 0.004, 0.004)
+            for k in range(i + 1):                                              # as many marks as the number
+                g.box((0.050 + 0.016 * k, 0, 0.001), (0.008, 0.026, 0.008), "st_orange" if i == 4 else "st_mint", bevel=0)
+        spot = tuple(f.at((L.LEVEL_R * math.cos(math.radians(a)), L.LEVEL_R * math.sin(math.radians(a)), L.LEVEL_Y)))
+        lamp = r.part(f"ST_Level_{i + 1:02d}", spot)
+        Pen(lamp, f.m, True).sector([at(0.072, 0.001), at(0.072, 0.012), at(0.078, 0.017), at(0.142, 0.017), at(0.148, 0.012), at(0.148, 0.001)],
+                                    a - 4.1, a + 4.1, "glow_lamp", 4, lv=1)
+    if f.lod == 0:
+        for a in (59, 121):                                                     # cheeks at both ends
+            f.sector([(1.560, 0.009), (1.812, 0.009), (1.812, 0.040), (1.662, 0.134), (1.560, 0.134)], a - 0.9, a + 0.9, "st_orange", 1)
+        f.sector([(1.560, 0.118), (1.585, 0.118), (1.585, 0.1275), (1.560, 0.1275)], 62, 118, "glow_mint", 16)
+
+
+def feed(f, side):
+    """Low ramp over the energy cables between the turntable and the desk on this side; x = away from the table, z up."""
+    g = spun(f, 0 if side > 0 else 180)
+    a, b = 1.585, 3.075
+    h = g.sub(bone_frame((0, 0, 0), Y, Z, X))
+    h.plate([(-0.20, -0.014), (0.20, -0.014), (0.135, 0.024), (-0.135, 0.024)], a, b, "st_shade", 0.0, lv=1)
+    if f.lod:
+        return
+    g.span((a + 0.05, b - 0.04), (-0.016, 0.016), (0.010, 0.0285), "glow_mint", 0.0)
+    m = 6
+    for k in range(m):
+        x = 1.665 + (b - 1.665) * (k + 0.5) / m
+        for s in (-1, 1):
+            g.span((x - 0.095, x + 0.095), (s * 0.028, s * 0.118), (0.012, 0.0300), "st_floor_dark" if k % 2 else "st_dark", 0.0)
+            for e in (-1, 1):
+                g.screw((x + e * 0.075, s * 0.073, 0.0300), Z, 0.007, "st_metal")
+    g.box((1.655, 0, 0.040), (0.10, 0.22, 0.070), "st_dark", bevel=0)            # plug at the table
+    g.box((1.655, 0, 0.076), (0.05, 0.14, 0.008), "st_orange", bevel=0)
+
+
+def jaw(g, top):
+    """Clamping jaw in a slot of the table: x = outwards, z up. It ends outside the free cylinder of the shown piece."""
+    side = g.sub(bone_frame((0, 0, top), X, Z, (0, -1, 0)))
+    g.span((1.035, 1.325), (-0.019, 0.019), (top - 0.020, top + 0.010), "st_metal", 0.0)
+    side.plate([(1.062, -0.006), (1.290, -0.006), (1.290, 0.045), (1.185, 0.070), (1.145, 0.150), (1.062, 0.150)], -0.062, 0.062, "st_white", 0.008)
+    side.plate([(1.150, 0.045), (1.250, 0.030), (1.250, 0.062), (1.188, 0.078), (1.156, 0.140)], -0.0675, 0.0675, "st_orange", 0.0)
+    g.span((1.040, 1.068), (-0.055, 0.055), (top + 0.030, top + 0.143), "st_dark", 0.0)
+    for k in range(4):
+        g.span((1.033, 1.050), (-0.049, 0.049), (top + 0.038 + 0.026 * k, top + 0.054 + 0.026 * k), "st_black", 0.0)
+    g.tube((1.280, 0, top + 0.024), (1.320, 0, top + 0.024), 0.015, "st_metal", 8, chamfer=0)
+    g.tube((1.310, 0, top + 0.024), (1.334, 0, top + 0.024), 0.022, "st_dark", 6, chamfer=0)
+    g.box((1.103, 0, top + 0.150), (0.040, 0.070, 0.010), "glow_mint", bevel=0)
 
 
 def turntable(r, p):
     q = room_pen(p, ROOM)
     w, R, top = L.TABLE_W, L.TABLE_RADIUS, L.TABLE_Y
     q.lathe((0, 0, w), Y, [(R + 0.12, 0.003), (R + 0.12, 0.05), (R + 0.06, 0.115), (R - 0.10, 0.115), (R - 0.10, 0.003)], "st_shade", 56, lv=1)
+    up = bone_frame((0, 0, w), X, (0, 0, -1), Y)
+    f = q.sub(up)
+    bank(f, r)
+    for side in (-1, 1):
+        feed(f, side)
     if q.lod == 0:
         q.ring((0, 0, w), Y, R + 0.066, R + 0.096, 0.06, 0.098, "glow_mint", 56, 0.0)
-        for k in range(24):
-            a = math.radians(15 * k)
-            g = q.sub(Matrix.Translation(Vector((0, 0, w))) @ Matrix.Rotation(a, 4, 'Y'))
-            g.box((0, 0.0, R + 0.20), (0.20, 0.010, 0.05), "st_orange" if k % 2 else "st_white", bevel=0)
+        for k in range(36):                                                     # segments of the rim, warning arcs on the floor
+            a = 10 * k + 5
+            if abs(a - 90) < 36:
+                continue
+            g = spun(f, a)
+            if min(a % 180, 180 - a % 180) > 8:
+                f.sector([(1.690, -0.012), (1.745, -0.012), (1.745, 0.005), (1.690, 0.005)], a - 3.6, a + 3.6, "st_orange" if k % 2 else "st_white", 3)
+            g.screw((1.612, 0, 0.0585), (0.735, 0, 0.678), 0.011, "st_seam")
     t = r.moving("ST_Turntable_Top", L.place(ROOM, 0, top, w), None, "Turn", Y, 360.0, "table", "turns the piece that is worked on")
     q = room_pen(t, ROOM)
-    q.lathe((0, 0, w), Y, [(0, 0.132), (R - 0.03, 0.132), (R, 0.150), (R, top - 0.012), (R - 0.012, top), (R - 0.10, top), (R - 0.115, top - 0.014), (R - 0.14, top - 0.014),
-                           (R - 0.155, top), (0.62, top), (0.605, top - 0.014), (0.575, top - 0.014), (0.56, top), (0, top)], "st_floor_light", 56, lv=1)
-    if q.lod == 0:
-        q.ring((0, 0, w), Y, R - 0.136, R - 0.118, top - 0.03, top - 0.006, "glow_mint", 56, 0.0)
-        for k in range(12):
-            g = q.sub(Matrix.Translation(Vector((0, 0, w))) @ Matrix.Rotation(math.radians(30 * k), 4, 'Y'))
-            g.box((0, top, 0.97), (0.055, 0.010, 0.60), "st_floor_dark", bevel=0)
-            if k % 3 == 0:                                      # clamps that slide in the slots
-                g.box((0, top + 0.020, 1.18), (0.15, 0.06, 0.10), "st_orange", bevel=0)
-                g.box((0, top + 0.055, 1.15), (0.09, 0.03, 0.09), "st_dark", bevel=0)
-        q.ring((0, top, w), Y, 0.36, 0.44, -0.01, 0.006, "st_white", 40, 0.0)
-        q.tube((0, top - 0.01, w), (0, top + 0.005, w), 0.14, "st_dark", 24, chamfer=0)
+    rim = [(0, 0.132), (R - 0.03, 0.132), (R, 0.150), (R, top - 0.012), (R - 0.012, top), (R - 0.10, top), (R - 0.115, top - 0.014), (R - 0.14, top - 0.014), (R - 0.155, top)]
+    if q.lod:
+        q.lathe((0, 0, w), Y, [*rim, (0, top)], "st_floor_light", 56, lv=1)
+    else:
+        f = q.sub(up)
+        f.turned([*rim, (R - 0.155, top - 0.030), (0.575, top - 0.030), (0.575, top), (0, top)], "st_floor_light", 72)
+        f.hoop((0, 0, 0), Z, R - 0.136, R - 0.118, top - 0.03, top - 0.006, "glow_mint", 72)
+        f.hoop((0, 0, 0), Z, 0.565, R - 0.147, top - 0.042, top - 0.020, "st_black", 72)
+        inner, outer, half = 0.590, R - 0.163, 0.026
+        for k in range(12):                                                     # twelve plates, the slots between them are real
+            g = spun(f, 30 * k)
+            rows = []
+            for rad in (inner, outer):
+                a = math.asin(half / rad)
+                rows.append([(rad * math.cos(a + (math.radians(30) - 2 * a) * i / 6), rad * math.sin(a + (math.radians(30) - 2 * a) * i / 6)) for i in range(7)])
+            _strip(g, *rows, top - 0.030, top, "st_floor_light" if k % 2 else "st_shade")
+            h = spun(g, 15)
+            for rad in (0.72, 0.90):
+                h.tube((rad, 0, top - 0.008), (rad, 0, top + 0.0030), 0.016, "st_dark", 8, chamfer=0)
+            for s in (-1, 1):
+                h.screw((1.235, s * 0.20, top), Z, 0.010, "st_seam")
+            h.sector([(1.262, top - 0.008), (1.270, top - 0.008), (1.270, top + 0.0032), (1.262, top + 0.0032)], -6, 6, "st_dark", 3)
+            if k % 3 == 0:
+                jaw(g, top)
+            else:
+                g.span((0.640, 1.290), (-0.007, 0.007), (top - 0.026, top - 0.012), "glow_mint", 0.0)
+        # hub: scale, connector for energy and data
+        f.hoop((0, 0, 0), Z, 0.520, 0.545, top - 0.01, top + 0.0032, "st_metal", 64)
+        f.hoop((0, 0, 0), Z, 0.36, 0.44, top - 0.01, top + 0.006, "st_white", 56)
+        for k in range(36):
+            spun(f, 10 * k).span((0.460, 0.505 if k % 3 == 0 else 0.485), (-0.004, 0.004), (top - 0.008, top + 0.0032), "st_dark" if k % 9 else "st_orange", 0.0)
+        for k in range(6):
+            f.sector([(0.255, top - 0.01), (0.295, top - 0.01), (0.295, top + 0.004), (0.255, top + 0.004)], 60 * k + 5, 60 * k + 55, "glow_mint", 5)
+            a = math.radians(60 * k + 30)
+            f.tube((0.085 * math.cos(a), 0.085 * math.sin(a), top - 0.004), (0.085 * math.cos(a), 0.085 * math.sin(a), top + 0.009), 0.014, "st_foil", 8, chamfer=0)
+        f.hoop((0, 0, 0), Z, 0.140, 0.180, top - 0.01, top + 0.006, "st_metal", 40)
+        f.tube((0, 0, top - 0.01), (0, 0, top + 0.004), 0.130, "st_dark", 24, chamfer=0)
+        f.tube((0, 0, top - 0.004), (0, 0, top + 0.009), 0.040, "glow_mint", 12, chamfer=0)
     r.anchor("ST_Turntable", L.place(ROOM, 0, top, w), t, (0, 0, 1))
 
 
@@ -48,6 +157,8 @@ def arm(r, p, name, s):
     # mount on the ceiling
     f.box((S.x, top - 0.02, 0), (0.86, 0.07, 0.86), "st_shade", bevel=0.02, lv=1)
     f.ring((S.x, top, 0), Y, 0.29, 0.38, -0.12, -0.03, "st_metal", 32, 0.01, lv=0)
+    if f.lod == 0:
+        drag_chain(f, S.x, top)
     if f.lod == 0:
         for k in range(4):
             a = math.radians(45 + 90 * k)
@@ -121,6 +232,157 @@ def arm(r, p, name, s):
             q.tube(N + Vector((0.105, -0.18, 0)), N + Vector((0.105, -0.20, 0)), 0.024, "glow_screen", 10, chamfer=0)
 
 
+def drag_chain(f, x0, top):
+    """Energy chain in a loop under the ceiling, from the cable tray to the mount of an arm (frame of the arm)."""
+    y, z0, z1, x1 = top - 0.075, -0.80, -0.56, x0 + 0.16
+    m, path = (z1 - z0) / 2, []
+    pitch = 0.046
+    for k in range(int((x1 - 1.52) / pitch)):
+        path.append((1.52 + pitch * k, z0, 0.0))
+    n = int(math.pi * m / pitch)
+    for k in range(n + 1):
+        a = -90 + 180 * k / n
+        path.append((x1 + m * math.cos(math.radians(a)), (z0 + z1) / 2 + m * math.sin(math.radians(a)), a + 90))
+    for k in range(1, 7):
+        path.append((x1 - pitch * k, z1, 180.0))
+    for k, (x, z, a) in enumerate(path):
+        wide, high = (0.076, 0.060) if k % 2 else (0.066, 0.050)
+        g = f.sub(Matrix.Translation(Vector((x, y, z))) @ Matrix.Rotation(math.radians(-a), 4, 'Y'))
+        g.box((0, 0, 0), (0.052, high, wide), "st_dark" if k % 2 else "st_black", bevel=0)
+    f.box((1.53, y + 0.010, z0), (0.10, 0.105, 0.13), "st_shade", bevel=0)
+    f.box((1.53, y - 0.044, z0), (0.05, 0.010, 0.07), "glow_mint", bevel=0)
+    f.box((x1 - pitch * 7, y + 0.012, z1 + 0.045), (0.12, 0.110, 0.19), "st_shade", bevel=0)
+    f.tube((1.41, y + 0.004, z0), (1.50, y + 0.004, z0), 0.030, "st_orange", 10, chamfer=0, lv=0)
+
+
+def trays(q):
+    """Two ladder trays with cables along the ceiling, a ring of light over the turntable."""
+    high, a, b = ROOM.high, ROOM.a + 0.03, ROOM.b - 0.03
+    for s in (-1, 1):
+        u, y = s * L.TRAY_U, high - 0.185
+        for e in (-1, 1):
+            q.span((u + e * 0.130 - 0.006, u + e * 0.130 + 0.006), (y, y + 0.060), (a, b), "st_white", 0.0, lv=0)
+        if q.lod:
+            continue
+        n = 25
+        for k in range(n):
+            w = a + (b - a) * (k + 0.5) / n
+            q.span((u - 0.128, u + 0.128), (y + 0.006, y + 0.018), (w - 0.016, w + 0.016), "st_shade", 0.0)
+        for i in range(8):
+            w = ROOM.a + 0.02 + (b - a) / 8 * (i + 0.5)
+            for e in (-1, 1):
+                q.span((u + e * 0.145 - 0.005, u + e * 0.145 + 0.005), (y - 0.006, high - 0.01), (w - 0.022, w + 0.022), "st_seam", 0.0)
+            q.span((u - 0.155, u + 0.155), (y - 0.018, y - 0.004), (w - 0.014, w + 0.014), "st_seam", 0.0)
+        g = q.sub(bone_frame((0, 0, 0), X, (0, 0, -1), Y))
+        bundle(g, [(u, -a, y + 0.034), (u, -b, y + 0.034)], f"tray{s}", 5, 0.017, 1.17)
+    if q.lod == 0:
+        c = q.sub(bone_frame((0, high, L.TABLE_W), X, Z, (0, -1, 0)))
+        band(c, 0.80, 1.05, -0.01, 0.060, "st_white", 72)
+        for k in range(8):
+            c.sector([(0.845, 0.05), (1.005, 0.05), (1.005, 0.070), (0.999, 0.076), (0.851, 0.076), (0.845, 0.070)], 45 * k + 5.5, 45 * k + 39.5, "glow_panel", 6)
+            g = spun(c, 45 * k)                                                 # spots that look at the middle of the table
+            g.box((0.925, 0, 0.066), (0.11, 0.09, 0.030), "st_shade", bevel=0)
+            d = Vector((-0.40, 0, 1)).normalized()
+            m = Vector((0.925, 0, 0.115))
+            g.tube(m - d * 0.045, m + d * 0.060, 0.034, "st_dark", 12, chamfer=0)
+            g.tube(m + d * 0.050, m + d * 0.066, 0.024, "glow_lamp", 10, chamfer=0)
+
+
+def tool_changer(f, wide, high, first):
+    """Magazine in the place of a rack: four heads for the arm in holders, drawers below."""
+    hw, deep = wide / 2 - 0.012, L.RACK
+    f.span((-hw + 0.03, hw - 0.03), (-0.03, 0.10), (-0.02, deep - 0.09), "st_dark", 0.0, lv=0)
+    f.span((-hw, hw), (0.10, 1.00), (-0.02, deep - 0.03), "st_white", 0.012, lv=1)
+    f.span((-hw + 0.012, hw - 0.012), (0.99, high - 0.012), (-0.03, 0.035), "st_shell", 0.0, lv=1)
+    f.span((-hw, hw), (high - 0.17, high), (-0.02, deep - 0.01), "st_white", 0.012, lv=1)
+    for s in (-1, 1):
+        f.span((s * (hw - 0.05), s * (hw - 0.003)), (0.99, high - 0.16), (-0.012, deep - 0.04), "st_white", 0.0, lv=1)
+    if f.lod:
+        return
+    z = deep - 0.03
+    for i in range(2):
+        for k in range(2):
+            a, b = -hw + 0.02 + (hw - 0.02) * i, 0.0 + (hw - 0.02) * i
+            f.span((a + 0.008, b - 0.008), (0.13 + 0.43 * k, 0.54 + 0.43 * k), (z - 0.01, z + 0.020), "st_white" if (i + k) % 2 else "st_shell", 0.008)
+            f.handle(((a + b) / 2 - 0.13, 0.44 + 0.43 * k, z + 0.020), ((a + b) / 2 + 0.13, 0.44 + 0.43 * k, z + 0.020), (0, 0, 0.040), 0.011, "st_metal")
+            f.box((a + 0.09, 0.20 + 0.43 * k, z + 0.020), (0.10, 0.035, 0.012), "st_orange" if i else "st_mint", bevel=0)
+    f.span((-hw + 0.06, hw - 0.06), (1.03, high - 0.20), (0.02, 0.048), "st_dark", 0.0)
+    f.box((0, high - 0.175, 0.17), (2 * hw - 0.20, 0.024, 0.05), "glow_panel", bevel=0)
+    f.box((0, high - 0.085, deep - 0.008), (2 * hw - 0.12, 0.085, 0.014), "st_shade", bevel=0)
+    f.span((-hw + 0.045, hw - 0.045), (1.700, 1.745), (0.040, 0.085), "st_metal", 0.0)
+    rnd = dice("changer", first)
+    for k in range(4):
+        x = (k - 1.5) * (2 * hw - 0.16) / 4
+        f.text(str(first + k), 0.050, "st_dark", 0.004, 0.004, (x + 0.05, high - 0.085, deep - 0.001))
+        f.box((x - 0.05, high - 0.085, deep - 0.001), (0.06, 0.028, 0.010), "glow_mint" if rnd.random() < 0.7 else "glow_orange", bevel=0)
+        # fork that carries the coupling
+        for e in (-1, 1):
+            f.box((x + e * 0.052, 1.722, 0.145), (0.022, 0.034, 0.140), "st_shade", bevel=0)
+        g = f.move(x, 1.722, 0.165)
+        g.lathe((0, 0, 0), Y, [(0, 0.090), (0.058, 0.090), (0.064, 0.082), (0.064, 0.030), (0.044, 0.022), (0.044, -0.030), (0.072, -0.040), (0.072, -0.120), (0.060, -0.132), (0, -0.132)], "st_white", 14)
+        g.hoop((0, 0, 0), Y, 0.062, 0.0785, -0.092, -0.070, "st_orange", 14)
+        g.tube((0, 0.085, 0), (0, 0.102, 0), 0.030, "st_metal", 8, chamfer=0)
+        kind = (first + k) % 4
+        if kind == 1:                                                           # gripper
+            for i in range(3):
+                a = math.radians(120 * i + 90)
+                h = g.sub(bone_frame((0, 0, 0), (math.cos(a), 0, math.sin(a)), Y, (-math.sin(a), 0, math.cos(a))))
+                h.plate([(0.020, -0.120), (0.055, -0.120), (0.072, -0.200), (0.036, -0.290), (0.018, -0.290), (0.046, -0.196)], -0.011, 0.011, "st_metal", 0.0)
+        elif kind == 2:                                                         # drill
+            g.tube((0, -0.125, 0), (0, -0.165, 0), 0.036, "st_dark", 12, chamfer=0)
+            g.tube((0, -0.160, 0), (0, -0.330, 0), 0.020, "st_metal", 8, r1=0.004, chamfer=0)
+            for i in range(4):
+                y = -0.190 - 0.030 * i
+                g.hoop((0, y, 0), Y, 0.006, 0.024 - 0.0028 * i, -0.005, 0.005, "st_seam", 10)
+        elif kind == 3:                                                         # screwdriver with a socket
+            g.tube((0, -0.125, 0), (0, -0.230, 0), 0.026, "st_metal", 10, chamfer=0)
+            g.tube((0, -0.220, 0), (0, -0.290, 0), 0.040, "st_dark", 6, chamfer=0)
+            g.box((0, -0.080, 0.080), (0.040, 0.050, 0.030), "st_dark", bevel=0)
+        else:                                                                   # scanner
+            g.box((0, -0.175, 0.005), (0.125, 0.105, 0.105), "st_shell", bevel=0)
+            g.tube((0, -0.180, 0.050), (0, -0.180, 0.072), 0.038, "st_dark", 14, chamfer=0)
+            g.tube((0, -0.180, 0.060), (0, -0.180, 0.077), 0.024, "glow_screen", 10, chamfer=0)
+            g.box((0, -0.231, 0.005), (0.080, 0.014, 0.060), "glow_mint", bevel=0)
+        f.box((x, 1.230, 0.052), (0.16, 0.20, 0.016), "st_seam", bevel=0)       # outline of the head behind it, plug below
+        f.tube((x, 1.115, 0.040), (x, 1.115, 0.075), 0.026, "st_foil", 8, chamfer=0)
+        f.rail([(x, 1.115, 0.070), (x, 1.115, 0.130), (x + 0.045, 1.085, 0.130), (x + 0.045, 0.995, 0.110)], 0.010, "st_black" if k % 2 else "st_orange", 0.03, 5)
+
+
+def floor_marks(q):
+    """Flaps for maintenance, lines from the door to the stage, corners of the working area."""
+    if q.lod:
+        return
+    f = q.sub(bone_frame((0, 0, 0), X, (0, 0, -1), Y))
+    step = (ROOM.b - ROOM.a) / 9
+    for u, i, hazard in ((-1.8, 1, False), (1.8, 1, True), (0.0 - 0.6, 7, True), (1.8, 6, False), (-1.8, 6, False)):
+        g = f.move(u, -(ROOM.a + step * (i + 0.5)), 0)
+        g.plate([(-0.33, -0.27), (-0.27, -0.33), (0.27, -0.33), (0.33, -0.27), (0.33, 0.27), (0.27, 0.33), (-0.27, 0.33), (-0.33, 0.27)], -0.02, 0.005, "st_floor_dark", 0.0, lv=0)
+        g.plate([(-0.29, -0.25), (-0.25, -0.29), (0.25, -0.29), (0.29, -0.25), (0.29, 0.25), (0.25, 0.29), (-0.25, 0.29), (-0.29, 0.25)], 0.0, 0.009, "st_floor", 0.0, lv=0)
+        for x in (-0.23, 0.23):
+            for y in (-0.23, 0.23):
+                g.screw((x, y, 0.009), Z, 0.012, "st_seam")
+        g.span((-0.075, 0.075), (0.145, 0.205), (0.004, 0.0125), "st_dark", 0.0)
+        g.span((-0.055, 0.055), (0.168, 0.182), (0.0085, 0.0170), "st_metal", 0.0)
+        if hazard:
+            for k in range(5):
+                x = -0.20 + 0.085 * k
+                g.plate([(x, -0.215), (x + 0.040, -0.215), (x + 0.075, -0.150), (x + 0.035, -0.150)], 0.004, 0.0125, "st_orange", 0.0, lv=0)
+        else:
+            for k in range(6):
+                g.span((-0.18, 0.18), (-0.20 + 0.055 * k, -0.18 + 0.055 * k), (0.004, 0.0125), "st_floor_dark", 0.0)
+    for s in (-1, 1):
+        for k in range(6):
+            w = 4.55 + 0.46 * k
+            f.span((s * 0.93 - 0.02, s * 0.93 + 0.02), (-w - 0.30, -w), (-0.02, 0.005), "st_mint", 0.0)
+        for e in (-1, 1):                                                       # corners
+            c = L.TABLE_W + e * 2.05
+            f.span((s * 2.06, s * 2.36), sorted((-c, -c + e * 0.05)), (-0.02, 0.005), "st_white", 0.0)
+            f.span((s * 2.31, s * 2.36), sorted((-c + e * 0.06, -c + e * 0.32)), (-0.02, 0.005), "st_white", 0.0)
+    for k in range(2):                                                          # arrow to the stage
+        w = 6.70 + 0.22 * k
+        f.plate([(-0.30, -w), (-0.30, -w - 0.08), (0, -w - 0.24), (0.30, -w - 0.08), (0.30, -w), (0, -w - 0.16)], -0.02, 0.005, "st_mint" if k else "st_white", 0.0, lv=0)
+
+
 def desk(r, p, name, s, w, index):
     f = wall_pen(p, ROOM, s, w)
     accent = "st_orange" if index % 2 else "st_mint"
@@ -154,7 +416,43 @@ def desk(r, p, name, s, w, index):
         f.louvre((-0.36, 0.36), (0.30, 0.52), (0.57, 0.602), 5, "st_seam", "st_shade", "st_black")
         f.text(f"{index + 1}", 0.075, "st_dark", 0.004, 0.004, (-half + 0.24, 0.59, 0.578))
         f.handle((-0.55, 0.905, 0.75), (0.55, 0.905, 0.75), (0, -0.01, 0.055), 0.016, "st_metal")
+        desk_details(f, g, u, half, accent, glow, name)
     r.anchor(name, L.place(ROOM, s * (ROOM.half - L.DESK_OUT), L.DESK_Y, w), p, L.turn(ROOM, -s, 0, 0))
+
+
+def desk_details(f, g, u, half, accent, glow, name):
+    """f = frame on the wall, g = on the key deck, u = on the screen."""
+    rnd = dice("desk", name)
+    for e in (-1, 1):
+        # side cover with a vent, rail for the feet
+        f.plate_side([(0.32, 0.22), (0.50, 0.22), (0.50, 0.68), (0.62, 0.84), (0.62, 0.90), (0.32, 0.90)], *sorted((e * (half - 0.004), e * (half + 0.009))), "st_shell", 0.0, lv=0)
+        for k in range(4):
+            f.box((e * (half + 0.008), 0.34 + 0.055 * k, 0.41), (0.010, 0.022, 0.12), "st_dark", bevel=0)
+        # sliders beside the small screen, lamps beside the big one, conduit up the wall
+        for k in range(2):
+            y = 0.125 - 0.135 * k
+            g.box((e * 0.360, y - 0.025, 0.022), (0.014, 0.110, 0.010), "st_black", bevel=0)
+            g.box((e * 0.360, y - 0.025 + rnd.uniform(-0.035, 0.035), 0.031), (0.036, 0.020, 0.022), accent if k else "st_white", bevel=0)
+        for k in range(6):
+            u.box((e * 0.7125, -0.25 + 0.085 * k, 0.003), (0.036, 0.036, 0.014), glow if rnd.random() < 0.45 else "st_seam", bevel=0)
+        f.rail([(e * 0.52, 2.02, 0.03), (e * 0.52, 2.10, 0.085), (e * 0.52, 2.78, 0.085)], 0.020, "st_cloth" if e < 0 else "st_black", 0.03, 8)
+        for y in (2.22, 2.62):
+            f.box((e * 0.52, y, 0.072), (0.075, 0.035, 0.070), "st_shade", bevel=0)
+        f.box((e * 0.52, 2.775, 0.066), (0.10, 0.05, 0.085), "st_shade", bevel=0)
+    f.rail([(-0.55, 0.155, 0.52), (-0.55, 0.155, 0.605), (0.55, 0.155, 0.605), (0.55, 0.155, 0.52)], 0.016, "st_metal", 0.04, 6)
+    f.box((0, 0.685, 0.558), (1.16, 0.014, 0.014), "glow_panel", bevel=0)
+    for k in range(6):
+        f.screw(((-0.585, 0.585)[k % 2], (0.275, 0.45, 0.625)[k // 2], 0.578), Z, 0.009, "st_seam")
+    # lamp on a bent neck, stick with a dial
+    g.tube((0.672, 0.150, 0.015), (0.672, 0.150, 0.045), 0.026, "st_dark", 8, chamfer=0)
+    g.rail([(0.672, 0.150, 0.035), (0.672, 0.150, 0.300), (0.560, 0.080, 0.360)], 0.008, "st_metal", 0.10, 6)
+    d = Vector((-0.112, -0.070, -0.10)).normalized()
+    c = Vector((0.565, 0.083, 0.357))
+    g.tube(c - d * 0.02, c + d * 0.05, 0.020, "st_white", 10, r1=0.036, chamfer=0)
+    g.tube(c + d * 0.045, c + d * 0.056, 0.027, "glow_panel", 10, chamfer=0)
+    g.tube((-0.672, 0.0, 0.015), (-0.672, 0.0, 0.035), 0.030, "st_black", 10, chamfer=0)
+    g.tube((-0.672, 0.0, 0.030), (-0.672, -0.015, 0.105), 0.010, "st_dark", 8, chamfer=0)
+    g.tube((-0.672, -0.014, 0.098), (-0.672, -0.020, 0.128), 0.017, accent, 8, chamfer=0)
 
 
 def beam_stand(r, p):
@@ -171,6 +469,19 @@ def beam_stand(r, p):
         for sx in (-1, 1):
             for sz in (-1, 1):
                 f.screw((sx * 0.31, 0.08, sz * 0.31), Y, 0.022, "st_seam")
+        for y1, c in ((0.24, "st_orange"), (0.50, "st_seam"), (0.545, "st_seam"), (0.655, "st_seam"), (0.80, "st_orange")):
+            f.hoop((0, y1, 0), Y, 0.120, 0.156, -0.012, 0.012, c, 20)
+        f.hoop((0, 0.70, 0), Y, 0.120, 0.150, -0.022, 0.022, "glow_mint", 20)
+        f.box((0, 0.38, 0.150), (0.13, 0.11, 0.05), "st_dark", bevel=0)                             # panel on the column
+        for k in range(3):
+            f.box((-0.036 + 0.036 * k, 0.40, 0.176), (0.020, 0.040, 0.008), ("glow_mint", "glow_orange", "st_shade")[k], bevel=0)
+        f.box((0, 0.352, 0.176), (0.090, 0.014, 0.008), "st_white", bevel=0)
+        for e in (-1, 1):                                                                           # scale of the angle on the yoke
+            g = f.sub(bone_frame((e * 0.281, y, 0), (0, 0, 1), Y, (-1, 0, 0)))
+            for k in range(-3, 4):
+                a = math.radians(90 + 15 * k)
+                g.beam_box((0.063 * math.cos(a), -0.063 * math.sin(a), 0), (0.074 * math.cos(a), -0.074 * math.sin(a), 0), 0.007, "st_dark", 0)
+            f.rail([(e * 0.09, 0.93, -0.12), (e * 0.16, 0.86, -0.20), (e * 0.16, 0.30, -0.20), (e * 0.16, 0.06, -0.26)], 0.014, "st_orange" if e > 0 else "st_seam", 0.08, 6)
         f.hose([(0.0, 0.62, -0.12), (0.0, 0.62, -0.30), (0.0, 0.03, -0.43), (0.0, 0.03, -0.54)], 0.026, "st_black", 0.12, 8)
     e = r.moving("ST_BeamEmitter", L.place(ROOM, -u0, y, L.BEAM_W), None, "Turn", X, 18.0, "beam", "nods while it searches the target", both=True)
     g = room_pen(e, ROOM).sub(bone_frame((-u0, y, L.BEAM_W), (0, 0, -1), Y, (1, 0, 0)))
@@ -182,6 +493,13 @@ def beam_stand(r, p):
         g.ring((0, 0, 0), Z, 0.16, 0.183, -0.035, 0.035, "st_orange", 28, 0.0)
         g.ring((0, 0, 0.44), Z, 0.146, 0.165, -0.022, 0.012, "st_dark", 28, 0.0)
         g.tube((0, 0, 0.33), (0, 0, 0.375), 0.07, "glow_mint", 18, chamfer=0)
+        for k in range(8):                                              # cooling ribs along the body, claws round the mouth
+            h = g.sub(Matrix.Rotation(math.radians(45 * k + 22.5), 4, 'Z'))
+            h.box((0.176, 0, -0.080), (0.030, 0.010, 0.080), "st_shade", bevel=0)
+            if k % 2:
+                h.box((0.160, 0, 0.415), (0.030, 0.040, 0.084), "st_orange", bevel=0)
+        g.box((0, 0.180, 0.060), (0.060, 0.040, 0.110), "st_dark", bevel=0)
+        g.tube((0, 0.186, 0.110), (0, 0.186, 0.122), 0.014, "glow_screen", 8, chamfer=0)
         for k in range(6):
             a = math.radians(60 * k)
             d = Vector((math.cos(a), math.sin(a), 0))
@@ -198,6 +516,21 @@ def beam_stand(r, p):
         for a, b, c, z in ((0.40, 0.47, "st_orange", 0.012), (0.27, 0.40, "st_white", 0.008), (0.20, 0.27, "st_orange", 0.012), (0.08, 0.20, "st_white", 0.008)):
             t.ring((0, y, 0), Z, a, b, -0.01, z, c, 36, 0.0)
         t.tube((0, y, -0.01), (0, y, 0.014), 0.08, "glow_mint", 18, chamfer=0)
+        for k in range(24):                                             # scale round the disc, probes in its rings
+            a = math.radians(15 * k)
+            h = t.sub(Matrix.Translation(Vector((0, y, 0))) @ Matrix.Rotation(a, 4, 'Z'))
+            h.box((0.4825, 0, 0.000), (0.014, 0.008 if k % 6 else 0.020, 0.010), "st_dark", bevel=0)
+            if k % 6 == 0:
+                h.tube((0.335, 0, 0.0), (0.335, 0, 0.022), 0.018, "st_dark", 8, chamfer=0)
+                h.tube((0.335, 0, 0.018), (0.335, 0, 0.027), 0.009, "glow_orange", 6, chamfer=0)
+        t.box((0, y - 0.66, -0.050), (0.20, 0.14, 0.045), "st_dark", bevel=0)                       # read-out below the disc
+        t.box((0, y - 0.66, -0.026), (0.17, 0.11, 0.010), "st_screen", bevel=0)
+        for k in range(5):
+            t.box((-0.060 + 0.030 * k, y - 0.70 + 0.008 * k, -0.020), (0.018, 0.020 + 0.016 * k, 0.008), "glow_mint" if k < 4 else "glow_orange", bevel=0)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                t.screw((sx * 0.31, 0.08, sz * 0.24), Y, 0.022, "st_seam")
+        t.rail([(0.03, y - 0.30, -0.175), (0.03, y - 0.30, -0.215), (0.03, 0.12, -0.215), (0.20, 0.09, -0.24), (0.26, 0.05, -0.24)], 0.014, "st_black", 0.05, 6)
         for k in range(4):
             a = math.radians(90 * k + 45)
             t.box((math.cos(a) * 0.52, y + math.sin(a) * 0.52, -0.05), (0.12, 0.10, 0.13), "st_dark", (0, 0, 45 + 90 * k), bevel=0)
@@ -208,6 +541,9 @@ def beam_stand(r, p):
             q.span((-u0 + 0.45, u0 - 0.45), (-0.02, 0.005), (w - 0.025, w + 0.025), "st_orange", 0.0)
         for k in range(9):
             q.box((-1.9 + 0.475 * k, 0, L.BEAM_W), (0.26, 0.010, 0.06), "st_white", bevel=0)
+            for s in (-1, 1):                                           # lights along the lane
+                q.tube((-1.9 + 0.475 * k, -0.01, L.BEAM_W + s * 0.52), (-1.9 + 0.475 * k, 0.006, L.BEAM_W + s * 0.52), 0.034, "st_dark", 12, chamfer=0, lv=0)
+                q.tube((-1.9 + 0.475 * k, 0, L.BEAM_W + s * 0.52), (-1.9 + 0.475 * k, 0.010, L.BEAM_W + s * 0.52), 0.020, "glow_mint", 8, chamfer=0, lv=0)
 
 
 def pack_rack(p):
@@ -250,11 +586,16 @@ def build(r):
         desk(r, p, name, s, w, i)
     beam_stand(r, p)
     pack_rack(p)
+    trays(room_pen(p, ROOM))
+    floor_marks(room_pen(p, ROOM))
     high = 2.62
     for s, w, wide, kind in ((1, 4.94, 1.54, "instruments"), (1, 7.95, 1.36, "locker"), (1, 10.69, 1.02, "drawers"), (1, 14.16, 1.92, "bags"),
                              (-1, 4.94, 1.54, "vent"), (-1, 7.95, 1.36, "bags"), (-1, 10.85, 1.36, "drawers"), (-1, 14.12, 2.0, "power")):
         low = w in (7.95, 10.85)                                         # the elbow of an arm rests above it
-        rack(wall_pen(p, ROOM, s, w), wide, 2.24 if low else high, kind, f"upgrades{s}{w}")
+        if (s, w) in L.CHANGERS:
+            tool_changer(wall_pen(p, ROOM, s, w), wide, 2.24, 1 if s > 0 else 5)
+        else:
+            rack(wall_pen(p, ROOM, s, w), wide, 2.24 if low else high, kind, f"upgrades{s}{w}")
     for s in (-1, 1):                                                   # wall above the desks
         f = wall_pen(p, ROOM, s, 9.4)
         if f.lod == 0:

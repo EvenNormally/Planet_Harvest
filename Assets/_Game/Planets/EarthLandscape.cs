@@ -24,6 +24,8 @@ namespace PlanetHarvest.Planets
         public FloraWorld Flora { get; private set; }
         /// <summary>The three cities of the coast planet (baked worlds only).</summary>
         public CoastSettlements Settlements { get; private set; }
+        /// <summary>Landmarks on the sea floor, found when the water falls (null on worlds without a bake).</summary>
+        public SeabedFindsView Finds { get; private set; }
         /// <summary>
         /// Water surface parents per entry of <see cref="EarthPlanetField.Lakes"/>. Each sits at the planet centre and is
         /// scaled uniformly, which moves its surface along the radial as the body is pumped (<see cref="Water"/>).
@@ -216,6 +218,12 @@ namespace PlanetHarvest.Planets
                 Settlements = new GameObject("Küstenstädte").AddComponent<CoastSettlements>();
                 Settlements.transform.SetParent(transform, false);
                 Settlements.Build(moon, models.Coast, foliage);
+            }
+            if (moon.Earth.Baked != null)
+            {
+                Finds = new GameObject("Meeresfunde").AddComponent<SeabedFindsView>();
+                Finds.transform.SetParent(transform, false);
+                Finds.Build(moon, models ? models.Coast : null, foliage);
             }
             Flora = new GameObject("Pflanzen").AddComponent<FloraWorld>();
             Flora.transform.SetParent(transform, false);
@@ -448,19 +456,19 @@ namespace PlanetHarvest.Planets
         private bool IsBuiltUp(Vector3 point)
         {
             var field = planet.Earth;
-            return (Settlements != null && Settlements.IsReserved(point)) ||
+            return (Settlements != null && Settlements.IsReserved(point)) || (Finds != null && Finds.IsReserved(point)) ||
                 (TestWorldGenerator.Is(field) && TestWorld.TestWorldLayout.InCap(point)) ||
                 (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
                 (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
         }
 
         /// <summary>
-        /// Ground that never carries plants (planet-local point): footprints of the old cities and the cap of the test
-        /// world. Depends on the world only, never on play, so every client grows the same forest; what the
-        /// player builds is cleared with <see cref="FloraWorld.Clear"/>.
+        /// Ground that never carries plants (planet-local point): footprints of the old cities and of the landmarks on the
+        /// sea floor, and the cap of the test world. Depends on the world only, never on play, so every client grows the same
+        /// forest; what the player builds is cleared with <see cref="FloraWorld.Clear"/>.
         /// </summary>
         private bool KeepsPlantsOut(Vector3 point) =>
-            (Settlements != null && Settlements.IsReserved(point)) ||
+            (Settlements != null && Settlements.IsReserved(point)) || (Finds != null && Finds.KeepsPlantsOut(point)) ||
             (TestWorldGenerator.Is(planet.Earth) && TestWorld.TestWorldLayout.InCap(point));
 
         /// <summary>

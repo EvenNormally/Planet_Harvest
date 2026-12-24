@@ -10,6 +10,45 @@ namespace PlanetHarvest.Station
         public bool Complete => Base && Shoulder && Elbow && Wrist && Head;
     }
 
+    /// <summary>A sliding door of the station model: two leaves that rest open and close towards each other (picture only).</summary>
+    public sealed class StationDoor
+    {
+        /// <summary>How far a leaf slides (metres) at most.</summary>
+        public const float Slide = .9f;
+        public Transform Left, Right;
+        /// <summary>Where the leaves rest (open), in the frame of their parent.</summary>
+        public Vector3 LeftOpen, RightOpen;
+        /// <summary>The way of each leaf from open to closed, in the frame of its parent.</summary>
+        public Vector3 LeftWay, RightWay;
+        /// <summary>Middle of the doorway, station-local.</summary>
+        public Vector3 Centre;
+
+        /// <summary>Puts both leaves at <paramref name="closed"/>: 0 = open, 1 = shut.</summary>
+        public void Move(float closed)
+        {
+            closed = Mathf.Clamp01(closed);
+            if (Left) Left.localPosition = LeftOpen + LeftWay * closed;
+            if (Right) Right.localPosition = RightOpen + RightWay * closed;
+        }
+
+        /// <summary>The door of two leaves as they rest in the model; null when one is missing or both stand in one place.</summary>
+        public static StationDoor Read(Transform model, Transform left, Transform right)
+        {
+            if (!model || !left || !right) return null;
+            Vector3 a = model.InverseTransformPoint(left.position), b = model.InverseTransformPoint(right.position), way = b - a;
+            float apart = way.magnitude;
+            if (apart < .05f) return null;
+            // Never past the middle, wherever the pivots of the leaves are.
+            way *= Mathf.Min(Slide, apart * .5f) / apart;
+            Vector3 world = model.TransformVector(way);
+            return new StationDoor
+            {
+                Left = left, Right = right, LeftOpen = left.localPosition, RightOpen = right.localPosition,
+                LeftWay = left.parent.InverseTransformVector(world), RightWay = right.parent.InverseTransformVector(-world), Centre = (a + b) * .5f
+            };
+        }
+    }
+
     /// <summary>
     /// Every place of the orbital station, read from the model (Tools/Blender/station, anchors <c>ST_*</c>): teleporter,
     /// tool mounts, desks, turntable, arcade machines, windows, signs. Nothing of it is written down in code
@@ -28,9 +67,17 @@ namespace PlanetHarvest.Station
         /// <summary>Height of a standing crew member's centre above the floor.</summary>
         public const float StandHeight = 1.2f;
 
+        /// <summary>Lamps on the rim of the turntable, one per stage of a licence.</summary>
+        public const int LevelCount = 5;
+        public const int FanCount = 4;
+        /// <summary>Turn of the solar wings about their local x (degrees either way).</summary>
+        public const float WingRange = 60;
+
         public const string PadName = "ST_Pad", TurntableName = "ST_Turntable", BeamFromName = "ST_BeamFrom", BeamToName = "ST_BeamTo",
             HoloName = "ST_Holo", StatusName = "ST_Status", TurntableTopName = "ST_Turntable_Top", BeamEmitterName = "ST_BeamEmitter",
-            DishName = "ST_Dish";
+            DishName = "ST_Dish", PadIrisName = "ST_PadIris", PadLampName = "ST_PadLamp", PadTopName = "ST_PadTop";
+        /// <summary>Rooms with a sliding door to the arrival node.</summary>
+        private static readonly string[] DoorRooms = { "Tools", "Upgrades", "Cupola", "Quarters" };
         /// <summary>Anchor of every desk, by <see cref="StationDesk"/>; the tool wall has none (its places are the mounts).</summary>
         private static readonly string[] DeskNames = { null, "ST_Desk_Tools", "ST_Desk_Pack", "ST_Desk_Vehicles", "ST_Desk_Machines", "ST_Desk_Beam" };
         /// <summary>Signs over the doors: anchor and text key.</summary>
@@ -54,6 +101,10 @@ namespace PlanetHarvest.Station
         public static string ClampName(int index) => Numbered("ST_Clamp_", index);
         public static string LampName(int index) => Numbered("ST_Lamp_", index);
         public static string WingName(int index) => Numbered("ST_SolarWing_", index);
+        public static string PadRingName(int index) => Numbered("ST_PadRing_", index);
+        public static string LevelName(int index) => Numbered("ST_Level_", index);
+        public static string FanName(int index) => Numbered("ST_Fan_", index);
+        private static string LeafName(string room, bool left) => "ST_Door_" + room + (left ? "_L" : "_R");
 
         /// <summary>Every anchor the layout reads (the import refuses a model without one of them).</summary>
         public static IEnumerable<string> AnchorNames()
@@ -85,6 +136,21 @@ namespace PlanetHarvest.Station
                 yield return arm + joint;
         }
 
+        /// <summary>
+        /// Parts and places a model may have: whatever is missing is null (or left out) and simply does not move. The import
+        /// names the ones it found.
+        /// </summary>
+        public static IEnumerable<string> OptionalPartNames()
+        {
+            for (int i = 0; i < TeleportPadRules.RingCount; i++) yield return PadRingName(i);
+            yield return PadIrisName;
+            yield return PadLampName;
+            yield return PadTopName;
+            for (int i = 0; i < LevelCount; i++) yield return LevelName(i);
+            for (int i = 0; i < FanCount; i++) yield return FanName(i);
+            foreach (string room in DoorRooms) { yield return LeafName(room, true); yield return LeafName(room, false); }
+        }
+
         /// <summary>True when the places come from the station model.</summary>
         public bool FromModel { get; private set; }
         public Pose Pad, Turntable, BeamFrom, BeamTo, Holo, Status;
@@ -98,6 +164,34 @@ namespace PlanetHarvest.Station
         public readonly Transform[] Clamps = new Transform[ToolPlaces], Lamps = new Transform[ToolPlaces], Wings = new Transform[WingCount];
         public Transform TurntableTop, BeamEmitter, Dish;
         public readonly StationArm ArmA = new StationArm(), ArmB = new StationArm();
+
+        // Optional parts (OptionalPartNames).
+        /// <summary>Rings of the teleporter, sunk in the floor at rest; entries are null without them.</summary>
+        public readonly Transform[] PadRings = new Transform[TeleportPadRules.RingCount];
+        /// <summary>Lens in the floor of the teleporter, null without one.</summary>
+        public Transform PadIris;
+        /// <summary>Status light of the teleporter console (all detail stages), empty without one.</summary>
+        public Renderer[] PadLamp = System.Array.Empty<Renderer>();
+        /// <summary>Upper end of the light column over the pad: the ceiling lens of the model, else a height above the pad.</summary>
+        public Pose PadTop;
+        /// <summary>True when <see cref="PadTop"/> comes from the model.</summary>
+        public bool HasPadTop { get; private set; }
+        /// <summary>Stage lamps on the rim of the turntable; entries are null without them.</summary>
+        public readonly Transform[] Levels = new Transform[LevelCount];
+        /// <summary>The ceiling fans that are there.</summary>
+        public Transform[] Fans = System.Array.Empty<Transform>();
+        /// <summary>The sliding doors that are there.</summary>
+        public StationDoor[] Doors = System.Array.Empty<StationDoor>();
+
+        /// <summary>True when all rings of the teleporter are part of the station model.</summary>
+        public bool HasPadRings
+        {
+            get
+            {
+                foreach (var ring in PadRings) if (!ring) return false;
+                return true;
+            }
+        }
 
         /// <summary>
         /// Reads the places from a station model whose root has the station's own frame. Returns null when an anchor is
@@ -138,6 +232,21 @@ namespace PlanetHarvest.Station
             for (int i = 0; i < WingCount; i++) layout.Wings[i] = Part(WingName(i));
             ReadArm(layout.ArmA, "ST_ArmA_", Part);
             ReadArm(layout.ArmB, "ST_ArmB_", Part);
+            for (int i = 0; i < layout.PadRings.Length; i++) layout.PadRings[i] = Part(PadRingName(i));
+            layout.PadIris = Part(PadIrisName);
+            var lamp = Part(PadLampName);
+            if (lamp) layout.PadLamp = lamp.GetComponentsInChildren<Renderer>(true);
+            layout.HasPadTop = found.ContainsKey(PadTopName);
+            layout.PadTop = layout.HasPadTop ? At(PadTopName) : layout.AbovePad();
+            for (int i = 0; i < LevelCount; i++) layout.Levels[i] = Part(LevelName(i));
+            var fans = new List<Transform>();
+            for (int i = 0; i < FanCount; i++)
+                if (Part(FanName(i)) is { } fan) fans.Add(fan);
+            layout.Fans = fans.ToArray();
+            var doors = new List<StationDoor>();
+            foreach (string room in DoorRooms)
+                if (StationDoor.Read(model, Part(LeafName(room, true)), Part(LeafName(room, false))) is { } door) doors.Add(door);
+            layout.Doors = doors.ToArray();
             return layout;
         }
 
@@ -172,6 +281,7 @@ namespace PlanetHarvest.Station
             for (int i = 0; i < CrewPlaces; i++) layout.Crew[i] = new Pose(new Vector3(i == 0 ? -1.8f : 1.8f, 0, -2), Quaternion.identity);
             for (int i = 0; i < WindowCount; i++) layout.Windows[i] = new Pose(new Vector3(0, 1.6f, -10), Quaternion.LookRotation(Vector3.back));
             for (int i = 0; i < SignNames.Length; i++) layout.Signs[i] = new Pose(new Vector3(0, 2.7f, 2 + i), Quaternion.LookRotation(Vector3.back));
+            layout.PadTop = layout.AbovePad();
             return layout;
         }
 
@@ -181,6 +291,21 @@ namespace PlanetHarvest.Station
             Vector3 sum = Vector3.zero;
             for (int i = 0; i < ToolPlaces; i++) sum += Tools[i].position;
             return new Pose(sum / ToolPlaces, Quaternion.identity);
+        }
+
+        private Pose AbovePad() => new Pose(Pad.position + Vector3.up * TeleportPadRules.StationColumn, Quaternion.identity);
+
+        /// <summary>
+        /// Turn of all solar wings about local x (degrees, within <see cref="WingRange"/>) that shows their cells to the sun
+        /// (pure). The blankets stand across z at rest and carry cells on both sides, so half a turn looks the same.
+        /// </summary>
+        public static float WingAngle(Vector3 toSun)
+        {
+            if (toSun.y * toSun.y + toSun.z * toSun.z < 1e-6f) return 0;
+            float angle = Mathf.Atan2(-toSun.y, toSun.z) * Mathf.Rad2Deg;
+            if (angle > 90) angle -= 180;
+            else if (angle < -90) angle += 180;
+            return Mathf.Clamp(angle, -WingRange, WingRange);
         }
 
         /// <summary>Station-local centre of a crew member who has just arrived on the pad.</summary>

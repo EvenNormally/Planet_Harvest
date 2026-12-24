@@ -80,7 +80,7 @@ namespace PlanetHarvest.Mining
                 }
                 NoticeTo(owner, "license.bought", Localization.Text("building." + line) + "|" + (level + 1));
             }
-            Hub.PlayUpgrade(desk, level);
+            Hub.PlayUpgrade(desk, level, desk == StationDesk.Beam ? level : UpgradeBay.LineIndex(line));
             return true;
         }
 

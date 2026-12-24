@@ -1,0 +1,12 @@
+{
+  "model": "Sea_ProbeWreck",
+  "half": [13.38, 5.16],
+  "height": 7.33,
+  "foundation": 3.0,
+  "bury": 2.8,
+  "site": false,
+  "interior": [],
+  "tris": [39348, 11214, 2458],
+  "extra_tris": {"reveal": 0, "lines": 186},
+  "colliders": 5
+}

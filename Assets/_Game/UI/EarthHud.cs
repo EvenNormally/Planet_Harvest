@@ -172,7 +172,7 @@ namespace PlanetHarvest.UI
                 if (seenContracts >= 0 && freight.CompletedContracts > seenContracts)
                 {
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
-                    toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
+                    toaster.Show(Localization.Format("hud.contractDone", Localization.Number(done.BonusCredits)), true);
                     contractStrip.Celebrate();
                     // The larger the shot, the longer the strip celebrates.
                     encores = PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade - 1;
@@ -191,7 +191,7 @@ namespace PlanetHarvest.UI
                 if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
                 {
                     var arrival = freight.LastArrival;
-                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.volume / HarvestInventory.CubicMetre),
+                    toaster.Show(Localization.Format("hud.arrival", Localization.Number(arrival.credits), Localization.Number(arrival.volume / HarvestInventory.CubicMetre)),
                         PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade >= PlanetHarvest.Logistics.ShotProfile.CameraCut);
                 }
                 seenArrivals = freight.Arrivals;
@@ -820,6 +820,7 @@ namespace PlanetHarvest.UI
                 hash = hash * 31 + AimSignature(mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0) : -1);
                 hash = hash * 31 + ToolSignature();
                 hash = hash * 31 + SiteSignature();
+                hash = hash * 31 + (mining.AimedFind < 0 ? -1 : mining.AimedFind * 2 + (mining.Finds.IsDiscovered(mining.AimedFind) ? 1 : 0));
                 hash = hash * 31 + (int)(pack.Amount / unit);
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
                     hash = hash * 31 + mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
@@ -882,6 +883,13 @@ namespace PlanetHarvest.UI
                 context.SiteName = SiteText.Name(mining.Digs, mining.AimedSite);
                 context.SitePercent = SitePercent(mining.AimedSite);
                 context.SiteDone = mining.Digs.IsDone(mining.AimedSite);
+            }
+            if (mining.AimedFind >= 0)
+            {
+                string model = mining.Finds.PlaceOf(mining.AimedFind).Model;
+                context.FindKnown = mining.Finds.IsDiscovered(mining.AimedFind);
+                context.FindName = context.FindKnown ? FindText.Name(model) : Localization.Text("find.unknown");
+                context.FindText = context.FindKnown ? FindText.About(model) : Localization.Text("find.unknownHint");
             }
             var entry = equipment.Current;
             switch (entry.Kind)
@@ -1018,6 +1026,13 @@ namespace PlanetHarvest.UI
                 if (rock) ShowRock(context, cargo, pack, false);
                 else look.Hide();
                 ShowSite(context);
+                return;
+            }
+            if (ActionGuide.ShowsFind(context))
+            {
+                if (rock) ShowRock(context, cargo, pack, false);
+                else look.Hide();
+                aim.Show(context.FindName, null, context.FindText, context.FindKnown ? UiKit.Cyan : UiKit.Muted, false, -1, null, null, true);
                 return;
             }
             if (rock && context.Spot == GuideSpot.None && !context.AimsPlant && !context.AimsHeart)
