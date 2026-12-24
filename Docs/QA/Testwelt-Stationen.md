@@ -31,6 +31,7 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | --- | --- | --- | --- |
 | 11 | Start und Wegweiser | Von hier geht es zu jeder Station. Grün: Soll erreicht, Gelb: läuft noch, Rot: Abweichung. | – |
 | 12 | Ausrüstung | Alle Werkzeuge gehören dir. Werkzeug und Stufe wählen und am Boden testen; Reichweite, Takt und Härte folgen der Stufe. | Alle Werkzeuge Stufe 1 · Alle Werkzeuge Stufe 2 · Alle Werkzeuge Stufe 3 · Alle Werkzeuge Stufe 4 · Alle Werkzeuge Stufe 5 |
+| 15 | Raumstation | Steht am Platz der Ausrüstung. Die Szenarien bringen dich an Bord; das Fenster schließt sich dabei, F8 öffnet es wieder. Die Testwelt hat kein Meer: Das zeigt die Kuppel nur auf dem Küstenplaneten (F12, Umlauf 0,25). | An Bord gehen · Werkzeugraum · Pult Werkzeugstufen / Rucksack / Fahrzeuge / Maschinen / Traktorstrahl: alle Montagen · Teleporter: Sprung ansehen · Teleporter: hin und zurück · Werkzeugwand: alles gesperrt / käuflich / gekauft / echter Stand · Kuppel: Planetenrand (Umlauf 0,25) · Kuppel: Testwelt mit Teich (Umlauf 0) · Detailtexturen aus / an · Zurück zum Boden |
 
 ### 2x · Fahrzeuge
 
