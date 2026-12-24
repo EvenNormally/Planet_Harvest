@@ -80,7 +80,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void EndingNeedsTheMinablePlanetMinedNotContractsOrOrbit()
         {
-            // ENTSCHEIDUNGEN.md #104: 99.5 % of the minable cells removed; contracts and orbit volume do not matter.
+            // ENTSCHEIDUNGEN.md #104: 99 % of the minable cells removed; contracts and orbit volume do not matter.
             var freight = new EarthFreight(TestFreight.Act1());
             var nearlyAll = PlanetProgress.Measure(1000, 999, 0, freight, 0);
             Assert.IsTrue(ExpeditionEnding.IsComplete(nearlyAll), "Open contracts no longer block the ending.");

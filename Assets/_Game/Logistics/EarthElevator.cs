@@ -79,6 +79,9 @@ namespace PlanetHarvest.Logistics
         private bool built;
         private readonly FiringClock firing = new FiringClock();
         private float nextRumble;
+        /// <summary>A shot that is only shown (developer mode, finale): its own age (s, negative = none) and whether someone else drives it.</summary>
+        private float stagedAge = -1, stagedBefore = -1;
+        private bool stagedDriven, stagedFired, stagedArrived;
         private System.Collections.Generic.List<DeckSlot> plots;
         private CargoStream stream;
         private CannonBlast blast;
@@ -94,6 +97,10 @@ namespace PlanetHarvest.Logistics
         public CannonBlast Blast => blast;
         /// <summary>Moment of the firing sequence as shown on this machine (from the replicated progress of the shot).</summary>
         public FiringFrame Firing { get; private set; }
+        /// <summary>How big the running or last shot is (picture, sound, shake and HUD scale with it).</summary>
+        public ShotProfile Shot { get; private set; }
+        /// <summary>Water lines of the planet for the effects of the shots, set by the scene.</summary>
+        public Planets.WaterLevels WaterLines { get; set; }
         /// <summary>Deck frame of a material's port plot (also for materials that are still locked).</summary>
         public Transform Slot(int index) => anchors != null && index < anchors.Length ? anchors[index] : null;
         public int SlotCount => anchors?.Length ?? 0;
@@ -461,6 +468,7 @@ namespace PlanetHarvest.Logistics
             ShowStage();
             seenSold = Freight.SoldVolume;
             firing.Snap(Freight.ShotFlying, Freight.ShotProgress);
+            if (Freight.ShotFlying) Shot = ShotProfile.Of(Freight);
         }
 
         /// <summary>Barrel segments follow the fulfilled contracts (also on replicas and after loading).</summary>
@@ -891,8 +899,12 @@ namespace PlanetHarvest.Logistics
             UpdateYard();
             bool shot = Freight.ShotFlying;
             firing.Step(Time.deltaTime, shot, Freight.ShotProgress, !Replica);
-            Firing = FiringSequence.At(firing.Age, Rig != null ? Rig.BuiltSegments : InitialSegments);
-            ShowShot();
+            StepStaged(Time.deltaTime);
+            // The barrel holds what the stage loaded; after the arrival the shot keeps the size it had.
+            if (shot) Shot = ShotProfile.Of(Freight);
+            Firing = FiringSequence.At(Staged ? stagedAge : firing.Age, Rig != null ? Rig.BuiltSegments : InitialSegments);
+            ShowShot(Staged ? stagedFired : firing.Fired);
+            if (Staged ? stagedArrived : firing.Arrived) ShotArrived?.Invoke();
             RunOnLoader(Time.deltaTime);
             var step = Loader;
             UpdateLoader(step);
@@ -912,8 +924,58 @@ namespace PlanetHarvest.Logistics
         /// <summary>World centre of the muzzle's mouth of the barrel as built.</summary>
         public Vector3 MuzzlePoint => Rig != null ? Rig.Model.TransformPoint(Rig.Muzzle) : transform.position + transform.up * 40;
 
+        /// <summary>A shot is shown that is not one of the freight (developer mode, finale).</summary>
+        public bool Staged => stagedAge >= 0;
+
+        /// <summary>
+        /// Shows a whole shot of any size without touching the freight: picture, sound and shake only, on this machine
+        /// (developer mode). Refused while a real shot is under way.
+        /// </summary>
+        public bool StageShot(in ShotProfile profile)
+        {
+            if (!built || Freight.ShotFlying || stagedDriven) return false;
+            Shot = profile;
+            stagedAge = 0;
+            stagedBefore = -1;
+            blast.Begin();
+            return true;
+        }
+
+        /// <summary>
+        /// The finale fires the cannon by its own clock: <paramref name="age"/> in seconds since the button
+        /// (<see cref="FiringSequence"/>); a negative age ends it. Called every frame.
+        /// </summary>
+        public void DriveShot(in ShotProfile profile, float age)
+        {
+            if (age < 0)
+            {
+                if (stagedDriven) stagedAge = stagedBefore = -1;
+                stagedDriven = false;
+                return;
+            }
+            if (!built) return;
+            if (!stagedDriven) stagedBefore = age - .001f;
+            stagedDriven = true;
+            Shot = profile;
+            stagedAge = age;
+        }
+
+        private void StepStaged(float seconds)
+        {
+            stagedFired = stagedArrived = false;
+            if (!Staged) return;
+            // A real shot comes first.
+            if (Freight.ShotFlying && !stagedDriven) { stagedAge = stagedBefore = -1; return; }
+            if (!stagedDriven) stagedAge += seconds;
+            stagedFired = stagedBefore < FiringSequence.BlastAt && stagedAge >= FiringSequence.BlastAt &&
+                          stagedAge < FiringSequence.BlastAt + FiringClock.LateBlast;
+            stagedArrived = !stagedDriven && stagedBefore < FiringSequence.ArriveAt && stagedAge >= FiringSequence.ArriveAt;
+            stagedBefore = stagedAge;
+            if (!stagedDriven && stagedAge >= FiringSequence.EndAt) stagedAge = stagedBefore = -1;
+        }
+
         /// <summary>Effects of the firing sequence at this moment, and the events for camera and sound.</summary>
-        private void ShowShot()
+        private void ShowShot(bool fired)
         {
             if (firing.Began) blast.Begin();
             if (!Firing.Active)
@@ -925,8 +987,8 @@ namespace PlanetHarvest.Logistics
             float deck = Rig != null ? Rig.DeckHeight : 1.65f, foot = Rig != null ? Rig.BarrelFoot : deck + 7;
             blast.Show(Firing, new CannonPlace(MuzzlePoint, up, transform.position + up * deck, transform.position + up * foot,
                 Rig != null ? Rig.MuzzleRadius : 3, PlatformRadius, Rig != null ? Rig.SegmentHeight : 8,
-                Firing.Recoil * SpaceElevatorRig.RecoilTravel, planetRef), Time.deltaTime, firing.Fired);
-            if (firing.Fired) ShotFired?.Invoke();
+                Firing.Recoil * SpaceElevatorRig.RecoilTravel, planetRef, WaterLines), Shot, Time.deltaTime, fired);
+            if (fired) ShotFired?.Invoke();
             else if (!Firing.Fired && Time.time >= nextRumble)
             {
                 nextRumble = Time.time + RumbleInterval;
@@ -936,6 +998,8 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>A shot left the barrel in this frame (camera shake and sound, on every machine).</summary>
         public event System.Action ShotFired;
+        /// <summary>The shot of <see cref="Shot"/> has arrived in orbit in this frame (celebration, on every machine).</summary>
+        public event System.Action ShotArrived;
         /// <summary>While the charge builds up, every <see cref="RumbleInterval"/>: how much the deck trembles (0 … 1).</summary>
         public event System.Action<float> Rumbled;
         public const float RumbleInterval = .15f;

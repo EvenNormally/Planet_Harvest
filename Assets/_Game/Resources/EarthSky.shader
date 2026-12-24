@@ -12,6 +12,12 @@ Shader "Planet Harvest/Earth Sky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             float3 _LocalUp, _SunDirection;
+            // What a shot does to the sky (Art/ShotSky, all zero without one):
+            //   _PH_ShotSky      xyz where it went (direction from the viewer), w hole torn into the clouds (radians)
+            //   _PH_ShotSkyMore  x radius (radians), y brightness of a ring of light, z flash of the whole sky, w 1 = open space
+            float4 _PH_ShotSky, _PH_ShotSkyMore, _PH_ShotSkyTint;
+            // Where the viewer is (Planets/PlanetAtmosphere.SetSpace): 0 = under the planet's sky, 1 = aboard the station.
+            float _PH_SkySpace;
             struct Output { float4 pos : SV_POSITION; float3 ray : TEXCOORD0; };
             Output Vert(float4 p : POSITION)
             {
@@ -89,10 +95,33 @@ Shader "Planet Harvest/Earth Sky"
                 float cloud = noise(p)*.5 + noise(p*2.1)*.27 + noise(p*4.4)*.15 + noise(p*9)*.08;
                 float cover = smoothstep(.55,.6,cloud)*smoothstep(.02,.14,h)*(1 - smoothstep(.45,.85,h));
                 float top = saturate((cloud - .55) * 6);
+                float space = saturate(max(_PH_ShotSkyMore.w, _PH_SkySpace)), away = 9;
+                if (dot(_PH_ShotSky.xyz, _PH_ShotSky.xyz) > .5) away = acos(clamp(dot(d, _PH_ShotSky.xyz), -1, 1));
+                if (_PH_ShotSky.w > .001)
+                {
+                    // Torn open, and the clouds pile up round the edge.
+                    float hole = _PH_ShotSky.w, torn = away + (cloud - .5) * .35 * hole;
+                    float bank = smoothstep(hole * .82, hole, torn) * (1 - smoothstep(hole, hole * 1.5, torn));
+                    cover = max(cover * smoothstep(hole * .82, hole, torn), bank * smoothstep(.34, .56, cloud));
+                    top = max(top, bank * .8);
+                }
+                cover *= 1 - space;
                 float3 cloudColor = lerp(float3(.70,.70,.93), float3(1,.99,1), top);
                 cloudColor = lerp(cloudColor, float3(1,.96,.92), pow(sun, 6) * .4);
                 // Palette above is authored in sRGB; the project renders in linear space.
-                return half4(SRGBToLinear(saturate(lerp(sky, cloudColor, cover))) + max(0, sky - 1),1);
+                float3 light = SRGBToLinear(saturate(lerp(sky, cloudColor, cover))) + max(0, sky - 1);
+                if (space > 0)
+                {
+                    float3 cell = floor(d * 190);
+                    float spark = step(.9965, hash(cell)) * (.35 + .65 * hash(cell + 7));
+                    float3 dark = float3(.006, .006, .022) + float3(.02, .008, .045) * noise(d * 3) + spark * float3(.8, .85, 1);
+                    dark += float3(1.6, 1.4, 1.1) * smoothstep(.9986, .9991, sun) + float3(.3, .24, .14) * pow(sun, 200);
+                    light = lerp(light, dark, space);
+                }
+                float edge = (away - _PH_ShotSkyMore.x) / .05;
+                light += _PH_ShotSkyTint.rgb * (_PH_ShotSkyMore.y * (exp(-edge * edge) + .22 * exp(-abs(edge) * .45) * step(away, _PH_ShotSkyMore.x)) +
+                    _PH_ShotSkyMore.z * (.3 + .7 * exp(-away * 1.4)));
+                return half4(light, 1);
             }
             ENDHLSL
         }

@@ -30,6 +30,8 @@ namespace PlanetHarvest.Core
         public int frameLimit = FramePacing.Default;
         /// <summary>Calm UI (UI/UiMotion.Reduced): no pulses, values jump to their target. Older files load off.</summary>
         public bool reduceMotion;
+        /// <summary>Short camera cut to the cannon when a large stage is fired (UI/ShotShow). Missing in older files, which load as on.</summary>
+        public bool shotCamera = true;
         /// <summary>How far plants are drawn (<see cref="Planets.Flora.FloraReach"/>); older files load the middle range.</summary>
         public Planets.Flora.FloraReach floraReach = Planets.Flora.FloraQuality.DefaultReach;
         /// <summary>How much of the vegetation stays in memory (<see cref="Planets.Flora.FloraPreload"/>); older files load "around".</summary>

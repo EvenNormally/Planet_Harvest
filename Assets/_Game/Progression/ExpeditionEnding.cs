@@ -1,11 +1,11 @@
 namespace PlanetHarvest.Progression
 {
     /// <summary>
-    /// End condition of the campaign (ENTSCHEIDUNGEN.md #104): 99.5 % of the minable planet is removed. The
+    /// End condition of the campaign (ENTSCHEIDUNGEN.md #104): 99 % of the minable planet is removed. The
     /// indestructible heart and the protected zones (elevator keep-out, teleporter foundation) are not part of the
     /// minable planet; contracts are not required. The threshold leaves room for crumbs the scanner cannot reach.
     /// The elevator must also rest on the heart (#200), so the rock under its platform has to go.
-    /// When it is met the host starts the finale (<see cref="FinaleSequence"/>): a ship lifts the heart away.
+    /// When it is met the host starts the finale (<see cref="FinaleSequence"/>): the cannon swallows the heart and shoots it away.
     /// </summary>
     public static class ExpeditionEnding
     {
