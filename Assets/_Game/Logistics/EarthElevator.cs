@@ -159,13 +159,6 @@ namespace PlanetHarvest.Logistics
         public Vector3 IntakePoint => Rig != null ? transform.TransformPoint(Rig.Intake) : transform.position + transform.up * 1.6f;
 
         /// <summary>
-        /// True for a local point whose terrain must stay: the core anchor keep-out below the tower (model volume
-        /// COL_CoreAnchor_Keepout). The deck itself rests on struts, so ground under its rim may be mined.
-        /// </summary>
-        public bool InFootprint(Vector3 local, float margin = .3f) =>
-            Rig != null ? Rig.InKeepout(local, margin) : new Vector2(local.x, local.z).magnitude < 3 + margin && local.y < 2 && local.y > -8;
-
-        /// <summary>
         /// True if a world point lies under or on the platform or a ramp (kept free of props and buildings). Everything
         /// beyond the platform rim except the ramps is free: the containers stand on the deck, and the ground in front of
         /// every beam port stays a building plot for the last mast of a chain.
@@ -242,6 +235,7 @@ namespace PlanetHarvest.Logistics
             Physics.SyncTransforms();
             planetRef = planet;
             MarkInteraction();
+            SolidAnchor();
             BuildContainers(planet, placement);
             UpdateTower();
             Physics.SyncTransforms();
@@ -272,6 +266,26 @@ namespace PlanetHarvest.Logistics
                 else if (collider.name.StartsWith("COL_Tower_Base")) collider.gameObject.AddComponent<ShippingTerminal>();
                 else if (collider.name.StartsWith("COL_FireConsole")) collider.gameObject.AddComponent<LaunchTrigger>();
             }
+        }
+
+        /// <summary>Name of the collider of the core anchor (<see cref="SolidAnchor"/>).</summary>
+        public const string AnchorColliderName = "COL_CoreAnchor";
+
+        /// <summary>
+        /// #531: the ground round the core anchor may be mined, so the steel shaft of the cannon stands free under the
+        /// tower. It gets a body of its own, measured from the model part: nobody walks or drives through it, and on the
+        /// structure layer tools and E still aim through it at the ground behind.
+        /// </summary>
+        private void SolidAnchor()
+        {
+            if (Rig == null || Rig.AnchorRadius <= 0 || Rig.Model.Find(AnchorColliderName)) return;
+            var body = new GameObject(AnchorColliderName) { layer = PhysicsLayers.Structure };
+            body.transform.SetParent(Rig.Model, false);
+            body.transform.localPosition = Rig.AnchorCentre;
+            var shaft = body.AddComponent<CapsuleCollider>();
+            shaft.direction = 1;
+            shaft.radius = Rig.AnchorRadius;
+            shaft.height = Mathf.Max(Rig.AnchorLength, 2 * Rig.AnchorRadius);
         }
 
         /// <summary>Distance from a leg top down to the ground along the platform axis (the legs stretch along it).</summary>
@@ -500,7 +514,8 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Ground heights on a grid under the deck, leaving out the anchor pillar (it sinks with the platform), under the
+        /// Ground heights on a grid under the deck, leaving out the ground round the core anchor (the slab takes what is
+        /// left of it along, <see cref="ReleaseAnchor"/>; since #531 it may also be mined like any other), under the
         /// balcony and under both ramps (#255: the stairs have to be mined as well, kept apart in <see cref="stairsGround"/>).
         /// </summary>
         private void SampleFootprint()
@@ -778,8 +793,9 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// The slab sweeps through the top of the anchor pillar: those cells are removed and delivered straight up the
-        /// tower (contracts, credits, quota) – the global balance stays exact and 100 % stays reachable.
+        /// The slab sweeps through what still stands round the core anchor: those cells are removed and delivered straight
+        /// up the tower (contracts, credits, quota) – the global balance stays exact and 100 % stays reachable. The
+        /// ground there is not protected (#531): whoever mined it before leaves nothing for the sweep.
         /// </summary>
         private void ReleaseAnchor(float drop)
         {

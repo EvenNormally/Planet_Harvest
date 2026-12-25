@@ -61,7 +61,8 @@ namespace PlanetHarvest.Tests
 
                 // Fresh planet: far from the mined-share goal, so no finale starts by itself.
                 Assert.Less(mining.MinedFraction, Progression.ExpeditionEnding.MinedThreshold);
-                Assert.Greater(mining.ProtectedSolidCells, 0, "The elevator keep-out holds solid cells that never count.");
+                // #531: nothing under the cannon is protected; only a teleporter on the ground has a foundation.
+                if (mining.PadOnDeck) Assert.AreEqual(0, mining.ProtectedSolidCells, "No cell is kept from mining.");
                 Assert.IsFalse(mining.FinaleDone);
 
                 mining.ShowEnding();

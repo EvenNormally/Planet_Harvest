@@ -40,7 +40,7 @@ namespace PlanetHarvest.Planets.Placement
 
     /// <summary>
     /// Scene side of placement for one planet: the terrain sampler, the overlap test against buildings, vehicles,
-    /// players and solid decoration, and the protected zones (elevator keep-out, pad). Systems build their requests
+    /// players and solid decoration, and the protected zones (foundation of a ground pad). Systems build their requests
     /// here and add their own rules (chain range, unlocks). Host and guest share the same instance type, so a guest
     /// preview and the host decision run the same code on the same synchronised terrain.
     /// </summary>

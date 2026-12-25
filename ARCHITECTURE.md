@@ -59,7 +59,7 @@ Nähe zur Werkbank und Guthaben, wendet Radius und Takt auf die Gast-Schnitte an
 (`Player/HandToolCatalog`: Muster, Reichweite, Härteklasse, Merkmale, Preis, Auftragsschwelle; `MiningTools` hält Besitz
 und Stufe je Spieler). Ein Klick ist ein Einstich (`DrillStroke`), Halten baut nur mit Dauerwerkzeugen (`ContinuousCut`).
 Härte: `Planets/Strata` (`StrataMap`, Schicht je Zelle, unabhängig vom Abbau) gibt jeder Zelle eine Härteklasse;
-`Mining/MiningAccess.CellGate` prüft in fester Reihenfolge Planetenkern, Schutz (Fundamente, Elevatorabstand) und Härte
+`Mining/MiningAccess.CellGate` prüft in fester Reihenfolge Planetenkern, Schutz (Fundament eines Teleporters am Boden; unter der Kanone ist seit #531 nichts geschützt) und Härte
 gegen die Freigabe des Werkzeugs bzw. Fahrzeugs (keine Allokation je Prüfung). Systempfade (Plattformsenkung,
 Replikation) laufen ohne Gate. Der Entwicklerschalter „Härte ignorieren“ (`DeveloperMode.IgnoreHardness`) hebt nur die
 Härte der lokalen Handwerkzeuge auf und markiert den Spielstand (`Tainted`). Die Einstiegsführung (`Onboarding`)
@@ -73,7 +73,7 @@ radialen Planet-Hochachse mit Yaw, freier Himmel über dem Platz, Mehrpunktprobe
 Ausgleichsebene (Neigung, Rauheit), Fuß auf dem höchsten Kontakt minus Sinktiefe, Fundament bis unter den tiefsten Kontakt,
 danach die Regeln des Aufrufers. Ergebnis ist ein `PlacementResult` (Pose, Fundamenttiefe, Lokalisierungsschlüssel des
 Grundes). `PlanetPlacement` verbindet das mit der Szene: Terrain-Layer `Terrain` (nur Voxel-Chunks), Überlappung gegen alle
-anderen Layer, Schutzzonen (Elevator-Kernanker, Pad), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock, Teleporter-Balkon), Wasser,
+anderen Layer, Schutzzonen (Fundament eines Pads am Boden), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock, Teleporter-Balkon), Wasser,
 und eine Standortsuche (`Site`) für vom Spiel gesetzte Objekte. Footprints liegen im `PlacementCatalog`
 (`ScriptableObjects/PlacementRules.asset`). Nutzer: Elevator, Teleporter-Pad, Pumpe, Sammeltrichter, Traktormasten,
 Bohrroboter, Fahrzeuge (Parken/Absteigen), Basis-Deko. `Grounding` baut nur noch das sichtbare Fundament einer bestätigten
@@ -97,6 +97,12 @@ Entscheidungen #362–#385. Die Kanone ersetzt den Space Elevator; `EarthElevato
   Erst die Ankunft zahlt Mengengeld und Bonus, schließt die Stufe, öffnet die nächste und meldet `ContractsRewarded`. `Hold`
   (Absenken) sperrt neue Laderfahrten und den Schuss; was schon am Arm hängt oder fliegt, kommt an, und die Plattform wartet
   darauf (#385). `ForceStage` nur für Entwicklermodus und Szenarien.
+- **Kernanker (#531):** Der Boden unter der Kanone ist nicht geschützt, auch nicht um den Kernanker unter dem Turm
+  (`EarthMining.IsProtected` kennt nur noch das Fundament eines Teleporters am Boden). Ist er abgebaut, steht der Stahlanker des
+  Modells (`SE_CoreAnchor`) frei; `EarthElevator.SolidAnchor` gibt ihm einen Körper aus den Maßen des Modellteils
+  (`SpaceElevatorRig.AnchorCentre/-Radius/-Length`) auf der Ebene `Structure`: Körper stoßen an, Werkzeuge zielen hindurch.
+  Das Absenken ist unverändert: `SampleFootprint` lässt den Bereich um den Anker aus, `ReleaseAnchor` räumt und bucht, was dort
+  noch steht. Für die Inselsuche der Drohnen ist der Bereich kein Anker mehr.
 - **Szene (`Logistics/EarthElevator`):** zwölf Plätze im Ring um das Rohr, Platz i gehört Material i des Programms (`BayAzimuth`,
   `Container(material)`; `Capsule(material)` nur, solange die Stufe es verlangt). Auf jedem steht immer eine `StageCapsule` aus
   der Vorlage ihres Materials (`SpaceElevatorRig.CapsuleFor(ContainerKind)`): offen (`Open`, Größe logarithmisch über `ScaleFor`,
@@ -134,7 +140,7 @@ Entscheidungen #362–#385. Die Kanone ersetzt den Space Elevator; `EarthElevato
 > Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten der Import der `ph_*`-Eigenschaften und `COL_*`, das Auslesen aller Maße durch `SpaceElevatorRig` und die Brücke, nicht mehr Kabine, Halteseil, Rollen und die alten Container.
 
 Modell aus `BlenderExports/SpaceElevator` mit Importskala 0,55 (`SpaceElevatorModel.Scale`). `Editor/SpaceElevatorImport`
-liest die `ph_*`-Properties in `Art/ModelPart`, macht aus `COL_*` Collider (Keep-out nur als Volumen) und baut das Prefab mit
+liest die `ph_*`-Properties in `Art/ModelPart`, macht aus `COL_*` Collider (`COL_CoreAnchor_Keepout` nur als Volumen: seit #531 kein Abbauschutz mehr, nur noch der Bereich, den die sinkende Platte mitnimmt) und baut das Prefab mit
 LODGroup; LOD1/2-Teile hängen unter ihrem LOD0-Teil, Folgeteile (`ph_follows`) unter dem bewegten Teil.
 `SpaceElevatorRig` liest alle Maße aus dem Modell (Plattformradius, Deckhöhe, Kabinenweg, Keep-out-Zylinder, Einspeisung)
 und steuert Turmsegmente, Krone/Tether, Kabine mit Schranke, Leuchten, Rollen, Statusanzeigen und die Brücke (Port von

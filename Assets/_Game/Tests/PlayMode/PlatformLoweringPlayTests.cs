@@ -313,8 +313,10 @@ namespace PlanetHarvest.Tests
             yield return AssertAccess(miner, body, "landing");
             yield return BackOnDeck(miner, body);
 
-            // Stage 1: ground 4 m below the origin.
-            Assert.Greater(DigUnder(miner, 4), 1000);
+            // Stage 1: ground 4 m below the origin. The ground round the core anchor is left standing here (since #531 it
+            // may be mined like any other): the slab takes it along.
+            bool Pillar(Vector3 local) => new Vector2(local.x, local.z).magnitude < rig.KeepoutRadius;
+            Assert.Greater(DigUnder(miner, 4, keep: Pillar), 1000);
             yield return WaitForSink(miner, 3, body, rig.DeckHeight);
             float first = elevator.PlatformDrop;
             Assert.AreEqual(first, Vector3.Dot(startPose - elevator.transform.position, up), .05f, "Moved along its own up axis");

@@ -139,7 +139,7 @@ namespace PlanetHarvest.Drones
             context.Jobs = queue;
             context.Veto = veto;
             context.Strata = planet.Strata;
-            // Cached once: foundations (elevator keep-out, pad) and reserved robot areas are never cut by drones.
+            // Cached once: the foundation of a ground pad and reserved robot areas are never cut by drones.
             context.Protect = veto.Protects;
             planet.CellMined += OnCellMined;
             planet.CellRestored += OnCellRestored;
@@ -169,7 +169,7 @@ namespace PlanetHarvest.Drones
         // A restored cell (load, back to solo) can join islands again: the index starts over once.
         private void OnCellRestored(Vector3Int cell) => rebuildIndex = true;
 
-        // The keep-out below the elevator sank with the platform: new anchor boxes, new index.
+        // The platform sank and took what stood under its tower with it: the index starts from the new ground.
         private void OnPlatformSettled()
         {
             anchors.Refresh();
@@ -881,29 +881,23 @@ namespace PlanetHarvest.Drones
         }
 
         /// <summary>
-        /// Anchor cells besides the heart: the keep-out below the elevator (it sinks with the platform, so the boxes are
-        /// refreshed after every settle) and the foundation under a ground pad. The cell test is the mining protection.
+        /// Anchor cells besides the heart: the foundation under a ground pad. The cell test is the mining protection. The
+        /// ground under the cannon is no anchor any more (#531): it is mined like any other, and what is cut loose there
+        /// is an island like anywhere else.
         /// </summary>
         private sealed class BaseAnchors : IIslandAnchors
         {
             private readonly EarthMining miner;
-            private Vector3Int elevatorMin, elevatorMax, padMin, padMax;
-            private bool hasElevator, hasPad;
+            private Vector3Int padMin, padMax;
+            private bool hasPad;
 
             public BaseAnchors(EarthMining miner) => this.miner = miner;
 
             public void Refresh()
             {
-                hasElevator = hasPad = false;
+                hasPad = false;
                 var planet = miner.Planet;
-                var elevator = miner.Elevator;
-                if (!planet || !elevator) return;
-                var rig = elevator.Rig;
-                float radius = rig != null && rig.KeepoutRadius > 0 ? rig.KeepoutRadius : 3f;
-                float bottom = rig != null && rig.KeepoutRadius > 0 ? rig.KeepoutBottom : -8f;
-                float top = rig != null && rig.KeepoutRadius > 0 ? rig.KeepoutTop : 2f;
-                hasElevator = Box(planet.transform, elevator.transform, new Vector3(-radius - 1, bottom - 1, -radius - 1),
-                    new Vector3(radius + 1, top + 1, radius + 1), out elevatorMin, out elevatorMax);
+                if (!planet) return;
                 if (miner.BasePad && !miner.PadOnDeck)
                     hasPad = Box(planet.transform, miner.BasePad.transform, new Vector3(-2.6f, -16f, -2.6f), new Vector3(2.6f, 2.5f, 2.6f),
                         out padMin, out padMax);
@@ -924,12 +918,9 @@ namespace PlanetHarvest.Drones
                 return true;
             }
 
-            public bool MayAnchor(Vector3Int minCell, Vector3Int maxCell) =>
-                (hasElevator && Overlap(minCell, maxCell, elevatorMin, elevatorMax)) || (hasPad && Overlap(minCell, maxCell, padMin, padMax));
+            public bool MayAnchor(Vector3Int minCell, Vector3Int maxCell) => hasPad && Overlap(minCell, maxCell, padMin, padMax);
 
-            public bool IsAnchor(Vector3Int cell) =>
-                ((hasElevator && Inside(cell, elevatorMin, elevatorMax)) || (hasPad && Inside(cell, padMin, padMax))) &&
-                miner.IsFoundation(cell);
+            public bool IsAnchor(Vector3Int cell) => hasPad && Inside(cell, padMin, padMax) && miner.IsFoundation(cell);
 
             private static bool Overlap(Vector3Int aMin, Vector3Int aMax, Vector3Int bMin, Vector3Int bMax) =>
                 aMin.x <= bMax.x && aMax.x >= bMin.x && aMin.y <= bMax.y && aMax.y >= bMin.y && aMin.z <= bMax.z && aMax.z >= bMin.z;

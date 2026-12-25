@@ -7,6 +7,7 @@ using NUnit.Framework;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Characters;
 using PlanetHarvest.Core;
+using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Vehicles;
@@ -1435,6 +1436,58 @@ namespace PlanetHarvest.Tests
             yield return SlowMoment(() => Shot(game, $"federung_{kind}_3_graben_mitte", () => Gear(side), .05f));
             game.Release();
             yield return new WaitForSeconds(.3f);
+        }
+
+        /// <summary>
+        /// The ground under the cannon mined away four metres deep, also round its core anchor (#531): what stands under the
+        /// tower afterwards is the cannon's own anchor, no rock.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Rev11_UnderTheCannon()
+        {
+            OnlyWithPictures();
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var planet = miner.Planet;
+            float reach = elevator.PlatformRadius + 5, depth = 4, top = rig.SlabBottom + 2, bottom = rig.SlabBottom - depth;
+            var low = Vector3Int.one * int.MaxValue;
+            var high = Vector3Int.one * int.MinValue;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var local = new Vector3((corner & 1) == 0 ? -reach : reach, (corner & 2) == 0 ? bottom : top, (corner & 4) == 0 ? -reach : reach);
+                var c = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(elevator.transform.TransformPoint(local)));
+                low = Vector3Int.Min(low, c);
+                high = Vector3Int.Max(high, c);
+            }
+            var pack = new HarvestInventory(4000000 * GameDriver.Unit);
+            var gate = CellGate.Unrestricted(miner.IsFoundation);
+            int refused = 0;
+            using (planet.Batch())
+                for (int x = low.x; x <= high.x; x++)
+                for (int y = low.y; y <= high.y; y++)
+                for (int z = low.z; z <= high.z; z++)
+                {
+                    var c = new Vector3Int(x, y, z);
+                    Vector3 local = elevator.transform.InverseTransformPoint(planet.transform.TransformPoint((Vector3)c + Vector3.one * .5f));
+                    if (new Vector2(local.x, local.z).magnitude > reach || local.y > top || local.y < bottom) continue;
+                    var access = gate.Check(planet.Data, c);
+                    if (access == Access.Allowed) planet.TryMine(pack, c, out _);
+                    else if (access != Access.Air) refused++;
+                }
+            Debug.Log($"[Bilder] under the cannon: {refused} cells refused");
+            Assert.AreEqual(0, refused, "every cell under the cannon is open to mining");
+            yield return new WaitForSeconds(2.5f);
+
+            float floor = bottom + 1.7f;
+            Vector3 At(float x, float y, float z) => elevator.transform.TransformPoint(new Vector3(x, y, z));
+            Stand(game, At(0, bottom, -(reach - 2)), elevator.transform.forward);
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot(game, "kanone_unten_1_mitte", () => (At(1.5f, floor, -13), At(0, rig.SlabBottom - 1.5f, 0)), .8f);
+            yield return Shot(game, "kanone_unten_2_nah", () => (At(6, floor, -5), At(0, rig.SlabBottom - 2, 0)), .8f);
+            yield return Shot(game, "kanone_unten_3_weit", () => (At(-reach - 6, floor + 3, -reach - 6), At(0, rig.SlabBottom - 2, 0)), .8f);
         }
     }
 }

@@ -92,7 +92,7 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(1000 * Unit, 999 * Unit, 0, 0, 0)),
                 "Orbit volume without mined cells does not count.");
             Assert.IsTrue(ExpeditionEnding.IsComplete(PlanetProgress.Measure(1000, 900, 99, freight, 0)),
-                "Protected cells (elevator keep-out) are left out: 900 of 901 minable cells.");
+                "Protected cells (the foundation of a ground pad) are left out: 900 of 901 minable cells.");
         }
     }
 }

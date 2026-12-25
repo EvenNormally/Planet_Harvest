@@ -165,10 +165,20 @@ namespace PlanetHarvest.Logistics
         public float SlabBottom { get; }
         /// <summary>Full travel of the loader carriage along the complete barrel (model property ph_travel_max).</summary>
         public float FullTravel { get; }
-        /// <summary>Keep-out cylinder below the tower: terrain inside stays (core anchor).</summary>
+        /// <summary>
+        /// Cylinder round the core anchor below the tower (model volume COL_CoreAnchor_Keepout). Its ground is not
+        /// protected (#531); the sinking slab sweeps what is left of it and the lowering check leaves it out.
+        /// </summary>
         public float KeepoutRadius { get; }
         public float KeepoutBottom { get; }
         public float KeepoutTop { get; }
+        /// <summary>
+        /// The core anchor itself (model part SE_CoreAnchor): the steel shaft that stands under the tower once the ground
+        /// round it is mined. Middle in model space, radius and length along the axis; radius 0 for a model without one.
+        /// </summary>
+        public Vector3 AnchorCentre { get; }
+        public float AnchorRadius { get; }
+        public float AnchorLength { get; }
         /// <summary>The rail carriage the loader arm stands on (model name SE_Cabin, kept from the elevator).</summary>
         public Transform Cabin => cabin;
         public Transform Model => root;
@@ -266,6 +276,14 @@ namespace PlanetHarvest.Logistics
                 KeepoutRadius = keepInfo.Bounds.extents.x;
                 KeepoutBottom = keep.localPosition.y + keepInfo.Bounds.min.y;
                 KeepoutTop = keep.localPosition.y + keepInfo.Bounds.max.y;
+            }
+            var anchor = Part("SE_CoreAnchor");
+            var anchorInfo = Info("SE_CoreAnchor");
+            if (anchor && anchorInfo)
+            {
+                AnchorCentre = anchor.localPosition + anchorInfo.Bounds.center;
+                AnchorRadius = Mathf.Min(anchorInfo.Bounds.extents.x, anchorInfo.Bounds.extents.z);
+                AnchorLength = anchorInfo.Bounds.size.y;
             }
             var hopper = Part("COL_ResourceHopper");
             Intake = hopper ? root.InverseTransformPoint(hopper.position) : new Vector3(5.3f, 2.6f, 0);
@@ -453,10 +471,6 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        /// <summary>True for a local point inside the keep-out cylinder (plus margin).</summary>
-        public bool InKeepout(Vector3 local, float margin = .3f) =>
-            KeepoutRadius > 0 && local.y > KeepoutBottom - margin && local.y < KeepoutTop + margin &&
-            new Vector2(local.x, local.z).sqrMagnitude < (KeepoutRadius + margin) * (KeepoutRadius + margin);
 
         /// <summary>Shows the first <paramref name="count"/> tower segments; crown, ring and tether sit on the last one.</summary>
         public void SetBuilt(int count)
