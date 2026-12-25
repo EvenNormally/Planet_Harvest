@@ -963,7 +963,8 @@ mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt
 - **Oberfläche:** `Resources/LakeWater.shader`, ein Material je Körper, Rauschen aus `Art/WaterTextures` (Laufzeit-Textur),
   Störringe aus `Art/WaterRipples` (Ringpuffer mit acht Einträgen, ohne Allokation).
 - **Unterwasser:** `Art/UnderwaterState` (rein) bestimmt Körper, Tauchtiefe und Blend der Linse. `Art/UnderwaterView`
-  (an der Kamera) steuert Volume, Schwebeteilchen, Tiefpass und Ton und setzt `UnderwaterFeature.Blend`; der Pass
+  (an der Kamera) steuert Volume, Schwebeteilchen und Tiefpass, zählt Ein- und Auftauchen (`Splashes`) und setzt
+  `UnderwaterFeature.Blend`; das Rauschen unter Wasser ist ein Bett der Umgebungsmischung (`Audio/AmbienceSound`, #537), der Pass
   (`Resources/Underwater.shader`) wird nur bei Blend > 0 eingereiht. Den Renderer-Eintrag setzt ausschließlich
   `Editor/UnderwaterFeatureSetup`.
 - **Modelle und Bewegung:** `Tools/Blender/pumpen` erzeugt die fünf Modelle mit Manifest; `Buildings/PumpRig` bewegt
@@ -1432,3 +1433,43 @@ Entscheidungen #509–#515. Kein neues Feld in Spielstand oder Netz, Weltkennung
   `Sea_*` in `st_export.py`).
 - **Zahlen:** `Localization.Number` gruppiert ab fünf Stellen mit geschütztem Leerzeichen; `CountUp` und das Credits-Feld
   nutzen es.
+
+## Klang (Stand 25.12.2026 d, Spielstand v35 unverändert)
+
+Entscheidungen #533–#540. Klang ist nur Anzeige: nie gespeichert, nie gesendet, kein Netzfeld.
+
+- **Bausatz `Tools/Audio`:** `katalog.json` (362 Klänge, einzige Quelle) → Rezepte `rezepte/r_<gruppe>.py` (je Kennung eine
+  Funktion, Hilfen in `h_<gruppe>.py`, Werkzeugkasten `au_core.py`) → Prüfung `au_audit.py` (sperrt `--install`) →
+  Kontrollblätter `au_sheet.py` → `--install` kopiert nach `Art/Audio/<Ordner>` und schreibt `manifest.json` und
+  `Art/Audio/Quellen_CC0.txt`. Fremde Aufnahmen nur CC0, festgehalten in `quellen.json` (`fetch_quellen.py`). Läuft in
+  Blenders Python (numpy, `aud`). `katalog_to_cs.py` schreibt `Audio/SoundId.cs` (Nummern nur hinten ergänzen).
+- **Bank:** `Editor/SoundImport` (**Planet Harvest → Klänge → Klänge importieren**) setzt die Importeinstellungen und baut
+  `ScriptableObjects/SoundBank.asset` (je Kennung Clips, Lautstärke je Variante aus der gemessenen Lautheit und der Pegelklasse,
+  Tonhöhenspanne, Mindestabstand, Reichweite, Gruppe, „trocken“). Sie hängt an `ModelLibrary.Sounds`.
+  `Editor/SoundAudition` (**Klänge → Abhören**) spielt jede Variante und schreibt Urteile nach `Logs/klang-urteile.json`.
+- **Kern `Audio/`:** `SoundBoard` (Klangpult: 24 Stimmen für Einzelklänge, bis 40 Schleifen, jede mit eigener Quelle; acht
+  Gruppen `SoundBus` mit Pegel, Vorrang und Pause; lebt über Szenenwechsel), `SoundLoop` (Schleifengriff mit Blende),
+  `SoundVoices` + `VoiceRanks` (viele Quellen, wenige feste Stimmen), `SoundRules` (rein: Variante, Abstand, Entfernung).
+  Alles statisch erreichbar und ohne Pult oder Bank wirkungslos (`SoundBoard.Play`, `PlayAt`). Für Tests: `Played`,
+  `Recent`, `LoopHeard`, `LoopsHeard`, `VoicesHeard`.
+- **Familien:** `ExpeditionAudio` (am Spieler) öffnet das Pult und hält die Teile. Regeln rein, Szenenseite fragt ab:
+
+  | Szenenseite | Reine Regeln | Hört |
+  |---|---|---|
+  | `PlayerSound` | `StepSound` (`StepCadence`, `SlideStop`) | Schritte nach Boden, Sprung, Landung, Düsen, Schwimmen, Gravlift, Teleport |
+  | `ToolSound` | `ToolTone` (`ToolRun`, `HandCues`) | Hotbar und Werkzeug ziehen, Schlag, Dauerwerkzeuge, Aufladen, Scan, Entladen, Käufe |
+  | `CrewSound` | dieselben | fremde Figuren an ihrem Ort (Schritte, Sprung, Dauerwerkzeuge) |
+  | `MachineSound` | `MachineTone`, `SeenList`, `RecentIds` | Gebäude, Pumpen, Bausatz, Roboter, Drohnen, Setzen/Ausbau/Abriss |
+  | `LogisticsSound` (`BeamSound`, `YardSound`, `StationSound`, `CarriedSound`) | `BeamTone`, `LoaderTone`, `YardTone`, `StationTone` | Strahlketten, Behälter, Laderarm, Plattform, Station, Funde |
+  | `VehicleSound` | `EngineTone`, `VehicleWatch` | Triebwerk in vier Schichten, Abbauwerkzeuge, Tritte, Federung, Montage |
+  | `AmbienceSound` | `AmbienceMix`, `AmbienceScan` | Betten nach Biom, Höhe, Tiefe, Ufer, Pflanzen, Station, Wasser |
+  | `UiSound` (statisch), `UI/UiMotion.ButtonSound` | `UiCues`, `BuildCues` | Knöpfe, Fenster, Meldungen, HUD-Ereignisse, Baumodus |
+  | `CannonVoice`, `FinaleVoice` | `FiringSequence`, `ShotProfile`, `FinaleSequence` | Schuss und Finale; `CueClip` nimmt den Bankklang, sonst `SynthClip` |
+
+- **Laden und Beitreten:** Jede Familie nimmt den vorgefundenen Zustand stumm an (`EarthMining.WorldLoads`, `VehicleBay.Loads`,
+  0,5 s Ruhe). Neue Lesezugriffe der Spielsysteme sind Zähler und Abfragen (z. B. `RadialPlayer.LandingCount`,
+  `BuildingRegistry.Heard`, `BeamNetwork.SinkCount`, `VehicleRig.Steps`), nie Events.
+- **Tests:** rein `SoundCoreTests`, `StepSoundTests`, `ToolToneTests`, `MachineToneTests`, `BeamToneTests`, `LoaderToneTests`,
+  `YardToneTests`, `StationToneTests`, `EngineToneTests`, `VehicleWatchTests`, `AmbienceMixTests`, `AmbienceScanTests`,
+  `UiSoundTests`; Bank und Herkunft `SoundBankTests`; Szene `SoundBoardPlayTests`, `SoundPlayTests` (Schritte, Sprung, Fenster,
+  Werkzeug, Fahrzeug, keine Allokation je Bild, Summenpegel des größten Schusses).

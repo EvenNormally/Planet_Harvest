@@ -70,6 +70,11 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
   Detailstufen und prüft Vertrag (`st_contract.json`) und Netz; `python3 Tools/Blender/station/build_station.py -- --out
   Tools/Blender/station/out --install` kopiert nur. Danach **Planet Harvest → Modelle → Raumstation importieren**. Namen und Achsen der
   Anker (`ST_*`) sind Vertrag: `Station/StationLayout` liest sie.
+- Klänge: `… --python Tools/Audio/build_klaenge.py -- <Gruppe …|all> --out Tools/Audio/out` rechnet die Rezepte, prüft und schreibt
+  Kontrollblätter (`out/blatt`); `python3 Tools/Audio/build_klaenge.py -- all --out Tools/Audio/out --install` kopiert nur den geprüften
+  Stand und schreibt `manifest.json`. Danach **Planet Harvest → Klänge → Klänge importieren**; abhören über **Klänge → Abhören**.
+  Neue Kennung: `katalog.json` (Nummer nur hinten), dann `python3 Tools/Audio/katalog_to_cs.py`. Fremdes Material nur CC0 über
+  `fetch_quellen.py`; kein KI-Audiomodell (`Docs/KI_NUTZUNG.md`).
 - Kurzanleitungen der Kits: `KIT_READY.md` im jeweiligen Ordner.
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
@@ -165,6 +170,11 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
   (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
   reine Regeln in `Logistics/BeamBuild`) oder der Verknüpfen-Modus.
+- **Klang (#533–#540):** Nur Anzeige, nie gespeichert oder gesendet; nach Laden und Beitreten klingt nichts, was schon steht. Alles
+  spielt über `Audio/SoundBoard` (`Play`, `PlayAt`, `SoundLoop`, `SoundVoices`), nie über eigene Tonquellen. Was wann klingt, sagen
+  reine Regeln (`StepSound`, `ToolTone`, `MachineTone`, `EngineTone`, `AmbienceMix`, `UiCues` …); die Szenenseite (`PlayerSound`,
+  `MachineSound` …) fragt Zähler ab, keine Events. Lautstärke kommt aus der Pegelklasse im Katalog, nicht aus dem Code. Knöpfe klingen
+  nur über `UiMotion.ButtonSound`; ein Vorgang, ein Klang (#539).
 - **Gebäudefarben (#510):** Paletten in `Art/BuildingPalette` (nur hinten ergänzen), lokal in `settings.json`, nie im Spielstand
   oder Netz. Handwerkzeuge und gebackene Icons behalten die Werksfarben.
 - **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts`/`LocalizationField` (Deutsch ist
