@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
@@ -63,6 +64,7 @@ namespace PlanetHarvest.Mining
             StopLinking();
             Planner.Cancel();
             demolishing = true;
+            SoundBoard.Play(SoundId.DemolishMode);
             // The press that started the mode (the panel button is a left click) never removes anything.
             demolishStartFrame = Time.frameCount;
             ClearDemolishAim();
@@ -115,11 +117,13 @@ namespace PlanetHarvest.Mining
             var target = demolishTarget;
             if (target.Kind == DemolishKind.None)
             {
+                SoundBoard.Play(SoundId.UiDenied);
                 Notify(UI.Localization.Text("demolish.none"));
                 return false;
             }
             if (!target.Allowed)
             {
+                SoundBoard.Play(SoundId.UiDenied);
                 Notify(target.LockArgument != null ? UI.Localization.Format(target.LockReason, target.LockArgument)
                     : UI.Localization.Text(target.LockReason));
                 return false;
@@ -130,6 +134,11 @@ namespace PlanetHarvest.Mining
             demolishRemoveFrame = Time.frameCount;
             // The marking goes first: the object's renderers disappear with it.
             ClearDemolishAim();
+            return HeardAnswer(Remove(target, line), SoundId.Demolish);
+        }
+
+        private bool Remove(in DemolishTarget target, BeamLine line)
+        {
             switch (target.Kind)
             {
                 case DemolishKind.Building: return Buildings && Buildings.TryRemove(target.Id);

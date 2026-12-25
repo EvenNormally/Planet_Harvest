@@ -45,6 +45,9 @@ namespace PlanetHarvest.Vehicles
         private float cycle;
 
         public int Count => legs.Length;
+        /// <summary>Claws set down on the ground since the legs were read, and where the last one came down (model's frame); read by the sound.</summary>
+        public int Steps { get; private set; }
+        public Vector3 LastStep { get; private set; }
 
         private WalkerLegs(Transform body, Leg[] legs, float stroke, float lift, float arm)
         {
@@ -111,7 +114,12 @@ namespace PlanetHarvest.Vehicles
                         leg.From = leg.Height;
                         leg.To = Mathf.Clamp(GroundAt(leg.Claw + go * stroke), -reach, reach);
                     }
-                    else if (!air && leg.Air) leg.Height = leg.To;
+                    else if (!air && leg.Air)
+                    {
+                        leg.Height = leg.To;
+                        Steps++;
+                        LastStep = leg.Claw + go * stroke + Vector3.up * leg.Height;
+                    }
                     leg.Air = air;
                     if (air)
                     {

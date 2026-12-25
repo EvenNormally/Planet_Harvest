@@ -474,6 +474,22 @@ namespace PlanetHarvest.Station
             WorldLabel.Accent(sign, UiKit.Orange);
             signSide = -1;
             Lamps(0, 0);
+            Sound(Audio.SoundId.BayScan, .6f);
+        }
+
+        /// <summary>A sound of the room, from the turntable.</summary>
+        private void Sound(Audio.SoundId id, float volume = 1, float pitch = 1) =>
+            Audio.CarriedSound.Play(id, station.TransformPoint(layout.Turntable.position + Vector3.up), volume, pitch);
+
+        /// <summary>What starts between two moments of a fitting (shares of it): arms in, arms out, the scan frame, the final flash.</summary>
+        private void Cues(float before, float now)
+        {
+            if (Audio.YardTone.Crossed(before, now, UpgradeBayRules.ReachStart))
+                Sound(Audio.SoundId.BayArms, 1, Audio.StationTone.ArmPitch((UpgradeBayRules.ReachEnd - UpgradeBayRules.ReachStart) * length));
+            if (Audio.YardTone.Crossed(before, now, UpgradeBayRules.ScanStart)) Sound(Audio.SoundId.BayScan);
+            if (Audio.YardTone.Crossed(before, now, UpgradeBayRules.LeaveStart))
+                Sound(Audio.SoundId.BayArms, 1, Audio.StationTone.ArmPitch((UpgradeBayRules.LeaveEnd - UpgradeBayRules.LeaveStart) * length));
+            if (Audio.YardTone.Crossed(before, now, UpgradeBayRules.FlashAt - UpgradeBayRules.FlashHalf)) Sound(Audio.SoundId.BayFlash);
         }
 
         private void Update()
@@ -481,6 +497,7 @@ namespace PlanetHarvest.Station
             if (since < 0) return;
             float before = since;
             since += Time.deltaTime;
+            Cues(before / length, since / length);
             float after = since - length;
             if (after < 0) Run(since / length);
             else if (after < UpgradeBayRules.Afterglow)

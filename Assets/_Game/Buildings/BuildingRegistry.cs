@@ -41,6 +41,33 @@ namespace PlanetHarvest.Buildings
         public bool Valid => Id > 0;
     }
 
+    /// <summary>What a standing building shows and does right now, for its sounds (<see cref="BuildingRegistry.Heard"/>).</summary>
+    internal struct HeardBuilding
+    {
+        public int Id, Level;
+        public BuildingKind Kind;
+        public GridAddress Address;
+        /// <summary>Middle of the model (world).</summary>
+        public Vector3 Position;
+        /// <summary>Being moved by the player (out of operation, its lamp says nothing).</summary>
+        public bool Moving;
+        /// <summary>Glides down to new ground.</summary>
+        public bool Lowering;
+        /// <summary>Colour shown on the lamp; -1 before its first check.</summary>
+        public BuildingLamp Lamp;
+        /// <summary>0..1: how hard it works (pumps: the share that moves, others: works or not).</summary>
+        public float Effort;
+        /// <summary>Pumps and pump hub: turns of the crank per second at full effort; 0 for other kinds.</summary>
+        public float Turns;
+        /// <summary>Signals of its movement table: door, gate or roof, work.</summary>
+        public bool Door, Gate, Works;
+        /// <summary>Movements started so far (<see cref="LogisticsRig"/>, <see cref="PumpRig"/>).</summary>
+        public int HeadTurns, FlapMoves, LegMoves, PipeMoves;
+        /// <summary>Cargo dock: samples of material sent so far; this vehicle's service has begun, has ended.</summary>
+        public int Lumps;
+        public bool DockBegan, DockEnded;
+    }
+
     /// <summary>
     /// Scene side of the grid buildings (plan §3–§4, §8): owns the <see cref="BuildingLedger"/>, keeps one scene object per
     /// building (<c>Gebäude:&lt;id&gt;</c> at the middle of the front edge, forward out of the operating side, with the
@@ -96,6 +123,7 @@ namespace PlanetHarvest.Buildings
             /// <summary>Cargo dock: what this stay on the pad has been announced already (bits of <see cref="DockTold"/>).</summary>
             public int DockTold;
             public float NextLump;
+            public int Lumps;
             public MaterialId LumpMaterial;
             /// <summary>Cargo dock: the emitter head at the tip of its boom (null: the intake port stands in).</summary>
             public Transform Head;
@@ -154,6 +182,8 @@ namespace PlanetHarvest.Buildings
         private string removeReason;
         private int shownRevision = -1, nextSurvey;
         private bool hubDirty = true, linksDirty;
+        /// <summary>Removals the local player asked for: their sound plays at the click, not when the building goes.</summary>
+        private readonly Audio.RecentIds ownRemovals = new Audio.RecentIds();
 
         /// <summary>The standing buildings (host state, replicated to guests).</summary>
         public BuildingLedger Ledger { get; } = new BuildingLedger();
@@ -518,7 +548,7 @@ namespace PlanetHarvest.Buildings
                 {
                     var slot = SlotOf(building.Id);
                     input.Effort = slot != null ? slot.Effort : 0;
-                    input.Speed = PumpHubRules.Factor(hubLevel) * (1 + .3f * building.Level);
+                    input.Speed = PumpSpeed(building);
                     if (slot != null && slot.Spot.Found && levels != null)
                     {
                         float line = levels.Shown(slot.Spot.Body);
@@ -673,6 +703,9 @@ namespace PlanetHarvest.Buildings
             return input;
         }
 
+        /// <summary>How fast a pump's drive turns against its base speed: pump hub and level.</summary>
+        private float PumpSpeed(Building pump) => PumpHubRules.Factor(hubLevel) * (1 + .3f * pump.Level);
+
         /// <summary>Effort (0..1) of the busiest pump: the pump hub turns as hard as that.</summary>
         private float HubEffort()
         {
@@ -693,34 +726,72 @@ namespace PlanetHarvest.Buildings
         /// <summary>Crank angle of the rig of building <paramref name="id"/> in degrees; -1 without a rig (tests, sound).</summary>
         public float RigAngle(int id) => ViewOf(id)?.Rig?.CrankAngle ?? -1;
 
+        /// <summary>Buildings with a scene object, for <see cref="Heard"/>.</summary>
+        internal int HeardCount => views.Count;
+
         /// <summary>
-        /// The working pumps nearest to a listener: fills positions and efforts (0..1) of up to the buffers' length and
-        /// returns the count. For the pump sound; no allocation.
+        /// Building number <paramref name="index"/> (below <see cref="HeardCount"/>) as the sound hears it; false when it is not
+        /// shown. The signals of the moving parts rest beyond <see cref="PumpRig.ReducedDistance"/>, where nothing is heard. No
+        /// allocation.
         /// </summary>
-        public int WorkingPumps(Vector3 listener, Vector3[] positions, float[] efforts, float reach)
+        internal bool Heard(int index, out HeardBuilding heard)
         {
-            int count = 0;
-            for (int i = 0; i < pumps.Count; i++)
+            heard = default;
+            var view = views[index];
+            var building = Ledger.Find(view.Id);
+            if (building == null || !view.Model) return false;
+            heard.Id = view.Id;
+            heard.Level = view.Level;
+            heard.Kind = view.Kind;
+            heard.Address = view.Address;
+            heard.Position = view.Model.position;
+            heard.Moving = building.Moving;
+            heard.Lowering = view.LowerStart >= 0;
+            heard.Lamp = view.Lamp;
+            heard.Lumps = view.Lumps;
+            heard.DockBegan = (view.DockTold & DockToldStart) != 0;
+            heard.DockEnded = (view.DockTold & DockToldEnd) != 0;
+            if (view.Moving != null)
             {
-                var slot = pumps[i];
-                if (slot.Effort < .05f) continue;
-                var view = ViewOf(slot.Id);
-                if (view == null || !view.Root) continue;
-                Vector3 position = view.Root.position;
-                float distance = (position - listener).sqrMagnitude;
-                if (distance > reach * reach) continue;
-                // Insert by distance; the farthest falls out when the buffers are full.
-                int at = count;
-                while (at > 0 && (positions[at - 1] - listener).sqrMagnitude > distance) at--;
-                if (at >= positions.Length) continue;
-                int last = Mathf.Min(count, positions.Length - 1);
-                for (int k = last; k > at; k--) { positions[k] = positions[k - 1]; efforts[k] = efforts[k - 1]; }
-                positions[at] = position;
-                efforts[at] = slot.Effort;
-                if (count < positions.Length) count++;
+                heard.Door = view.Moving.Signal(BuildingRig.Door) > 0;
+                heard.Gate = view.Moving.Signal(BuildingRig.Gate) > 0;
+                heard.Works = view.Moving.Signal(BuildingRig.Work) > 0;
             }
-            return count;
+            if (view.Logistics != null)
+            {
+                heard.HeadTurns = view.Logistics.HeadTurns;
+                heard.FlapMoves = view.Logistics.FlapMoves;
+            }
+            if (view.Rig != null)
+            {
+                heard.LegMoves = view.Rig.LegMoves;
+                heard.PipeMoves = view.Rig.PipeMoves;
+            }
+            // Pumps by what they move, also without a rig; a dock by the vehicle it serves.
+            if (PumpRules.IsPump(view.Kind))
+            {
+                heard.Effort = PumpEffort(view.Id);
+                heard.Turns = PumpRig.GeometryOf(view.Kind).Turns * PumpSpeed(building);
+            }
+            else if (building.Paused) heard.Effort = 0;
+            else if (view.Kind == BuildingKind.PumpHub)
+            {
+                heard.Effort = HubEffort();
+                heard.Turns = PumpRig.GeometryOf(view.Kind).Turns * PumpHubRules.Factor(building.Level);
+            }
+            else if (view.Kind == BuildingKind.CargoDock) heard.Effort = DockRules.Runs(view.Dock) ? 1 : 0;
+            else heard.Effort = heard.Works ? 1 : 0;
+            return true;
         }
+
+        /// <summary>Buildings taken down by others so far, and where the last one stood (sound).</summary>
+        internal int GoneCount { get; private set; }
+        internal Vector3 GoneAt { get; private set; }
+
+        /// <summary>Courier drones for the sound: number <paramref name="index"/> below <see cref="CouriersShown"/>.</summary>
+        internal Drones.HeardDrone HeardCourier(int index) => courierViews.Heard(index);
+        /// <summary>Collection drones for the sound: number <paramref name="index"/> below <see cref="CollectorsShown"/>.</summary>
+        internal Drones.HeardDrone HeardCollector(int index) => collectorViews.Heard(index);
 
         /// <summary>The water lines follow the reservoirs (rules at once, the picture smoothly; <c>WaterLevels</c>).</summary>
         private void SyncWaterLines()
@@ -867,6 +938,11 @@ namespace PlanetHarvest.Buildings
             for (int i = views.Count - 1; i >= 0; i--)
             {
                 if (views[i].Seen) continue;
+                if (views[i].Root && !ownRemovals.Take(views[i].Id))
+                {
+                    GoneCount++;
+                    GoneAt = views[i].Root.position;
+                }
                 DestroyView(views[i]);
                 views.RemoveAt(i);
             }
@@ -1209,6 +1285,7 @@ namespace PlanetHarvest.Buildings
                 Vector3 at = bay.LivePosition(kind), up = (at - planet.transform.position).normalized;
                 if (activity == DockActivity.Unloading) dockStream.Send(view.LumpMaterial, (body ? body.position : at) + up * 1.2f, head, Vector3.zero, up, 1, .35f);
                 else if (body) dockStream.Send(view.LumpMaterial, head.position, body, body.InverseTransformVector(up * 1.2f), up, 1, .35f);
+                view.Lumps++;
             }
         }
 
@@ -1630,6 +1707,7 @@ namespace PlanetHarvest.Buildings
         /// <summary>Dismantles a building (100 % refund): content into the backpack, the rest into a salvage capsule.</summary>
         public bool TryRemove(int id)
         {
+            ownRemovals.Note(id);
             if (Guest)
             {
                 if (Ledger.Find(id) == null) return Refuse(miner.RiderId, "place.invalid", null);

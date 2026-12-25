@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
@@ -93,7 +94,7 @@ namespace PlanetHarvest.UI
             for (int t = 0; t < Tabs.Length; t++)
             {
                 int index = t;
-                (tabButtons[t], tabLabels[t]) = ScreenKit.Pill(card, 20 + t * TabStride, TabY, TabWidth, TabHeight, 18, () => ShowTab(index));
+                (tabButtons[t], tabLabels[t]) = ScreenKit.Pill(card, 20 + t * TabStride, TabY, TabWidth, TabHeight, 18, () => ShowTab(index), ButtonVoice.Tab);
                 tabButtons[t].name = "SkillTab:" + Tabs[t];
                 UiKit.Picture((RectTransform)tabButtons[t].transform, "Reiter-Symbol", IconKit.Get(TabIcons[t], UiKit.Paper), 16, 11, 22, 22);
             }
@@ -290,7 +291,11 @@ namespace PlanetHarvest.UI
             int step = 0;
             if (keys?.qKey.wasPressedThisFrame == true || pad?.leftShoulder.wasPressedThisFrame == true) step = -1;
             if (keys?.rKey.wasPressedThisFrame == true || pad?.rightShoulder.wasPressedThisFrame == true) step = 1;
-            if (step != 0) ShowTab((tab + step + Tabs.Length) % Tabs.Length);
+            if (step != 0)
+            {
+                UiSound.Press(ButtonVoice.Tab);
+                ShowTab((tab + step + Tabs.Length) % Tabs.Length);
+            }
             var skills = mining.Equipment.Upgrades.Skills;
             var freight = mining.Elevator.Freight;
             long credits = freight.Credits;

@@ -240,6 +240,9 @@ namespace PlanetHarvest.Core
         /// <summary>Another seat (not this machine's) with a linked member, for crew lists.</summary>
         public bool IsLinked(int seat) => seat != LocalSeat && (uint)seat < CrewRoster.MaxPlayers && members[seat] != null && members[seat].Ready;
 
+        /// <summary>The linked member at another seat, or null (display: what it does is in <see cref="CrewMember.Act"/>).</summary>
+        internal CrewMember MemberAt(int seat) => IsLinked(seat) ? members[seat] : null;
+
         /// <summary>Display name of a seat: the member's name, else "Crew n".</summary>
         public string NameOf(int seat)
         {
@@ -309,6 +312,7 @@ namespace PlanetHarvest.Core
             status = key;
             statusArgument = null;
             statusReason = LoadErrorText.KeyFor(error, context);
+            if (context == LoadErrorText.Context.Save) Audio.SoundBoard.Play(Audio.SoundId.SaveFailed);
         }
         /// <summary>Manual save and autosave of the active slot (<see cref="SaveSlots"/>; slot 0 = the files before slots).</summary>
         public string SavePath => SaveSlots.SavePath(Folder, SaveSlots.Active);
@@ -1050,7 +1054,11 @@ namespace PlanetHarvest.Core
             if (full) member.ResetActions();
         }
 
-        public void Save() => Save(SavePath);
+        public void Save()
+        {
+            Save(SavePath);
+            if (status == "crew.saved") Audio.SoundBoard.Play(Audio.SoundId.SaveDone);
+        }
 
         // ---------------------------------------------------------------- autosave (B-11)
         /// <summary>

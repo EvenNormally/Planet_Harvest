@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -56,6 +57,37 @@ namespace PlanetHarvest.UI
             current = Vector3.Lerp(current, target, 1 - Mathf.Exp(-26 * Mathf.Min(Time.unscaledDeltaTime, .05f)));
             if ((current - target).sqrMagnitude < 1e-6f) current = target;
             transform.localScale = current;
+        }
+    }
+
+    /// <summary>
+    /// The sound of a button, in one place for all of them: its voice when it is pressed (pointer, keyboard, gamepad or a
+    /// key that stands for it), a soft tick when the pointer moves onto it. Every button has exactly one.
+    /// </summary>
+    public sealed class ButtonSound : MonoBehaviour, IPointerEnterHandler
+    {
+        private Button button;
+        private ButtonVoice voice;
+
+        /// <summary>Gives a button its voice (or another one). Call it before adding the action, so the press is heard first.</summary>
+        public static void Give(Button button, ButtonVoice voice = ButtonVoice.Click)
+        {
+            var sound = button.GetComponent<ButtonSound>();
+            if (!sound)
+            {
+                sound = button.gameObject.AddComponent<ButtonSound>();
+                sound.button = button;
+                button.onClick.AddListener(sound.Press);
+            }
+            sound.voice = voice;
+        }
+
+        private void Press() => UiSound.Press(voice);
+
+        /// <summary>Only a pointer that moved: a window opening under a resting one stays silent.</summary>
+        public void OnPointerEnter(PointerEventData data)
+        {
+            if (data.delta.sqrMagnitude > 0 && button && button.IsInteractable()) UiSound.Hover();
         }
     }
 

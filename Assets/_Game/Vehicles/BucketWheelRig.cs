@@ -62,6 +62,8 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>Slew as shown this frame (degrees, eased towards the replicated angle the shorter way round).</summary>
         public float ShownSlew => shownSlew;
+        /// <summary>How fast the shown slew turns (degrees per second, + to the right).</summary>
+        public float SlewSpeed => slewSpeed;
 
         /// <summary>
         /// Shown angle one frame on: eased towards <paramref name="target"/> the shorter way round, at once on a jump larger

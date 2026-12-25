@@ -45,7 +45,7 @@ namespace PlanetHarvest.Mining
             while (Finds.TryNext(water, out int find))
             {
                 var place = Finds.PlaceOf(find);
-                if (feedback) feedback.SiteFreed(Vector3.Distance(planet.transform.TransformPoint(place.Position), view.transform.position));
+                // Heard as FindDiscovered at its place (LogisticsSound.Finds).
                 celebrations.Enqueue(UI.Localization.Format("find.discovered", UI.FindText.Name(place.Model)));
             }
         }

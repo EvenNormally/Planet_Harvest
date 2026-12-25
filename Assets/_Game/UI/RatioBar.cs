@@ -1,4 +1,5 @@
 using System;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using TMPro;
 using UnityEngine;
@@ -169,6 +170,7 @@ namespace PlanetHarvest.UI
             int a = first, b = second;
             RatioSlider.Move(ref first, ref second, which, RatioSlider.Next(which == 0 ? first : second, direction));
             if (first == a && second == b) return;
+            UiSound.Press(ButtonVoice.Step);
             Draw();
             Commit();
         }
@@ -230,6 +232,7 @@ namespace PlanetHarvest.UI
             else if (Mathf.Abs(place * RatioSlider.Whole - (held == 0 ? first : second)) < RatioSlider.Step * .5f) return;
             RatioSlider.Move(ref first, ref second, held, value);
             if (first == a && second == b) return;
+            UiSound.Press(ButtonVoice.Step);
             Draw();
             Moved?.Invoke();
         }

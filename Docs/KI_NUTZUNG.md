@@ -61,7 +61,7 @@ Ermittelt aus dem Repository am 19.12.2026: Git-Historie (Co-Autor-Angaben), Pak
 | **Symbole** (`Assets/_Game/Art/Icons`, 95 Dateien: 71 Bilder und 24 Umrisse `Glyph_*.png`; alle neu gebacken am 24.12.2026, #482) | Aus den Modellen gerendert (`Editor/IconBaker`, mit Claude geschrieben). Kein Bildmodell. Das Bauplan-Requisit `Blueprint.fbx` und die Bauteile `Kit_*.fbx` sind per Skript in Blender erzeugt (Skripte mit Claude geschrieben), ebenfalls ohne Bild- oder 3D-Modell. | ja | ENTSCHEIDUNGEN #347, Commit 524c9a7 |
 | **Texturen** (`Assets/_Game/Art/Textures`: CargoPanel, DispatchStripes, RegolithGrain) | **Herkunft nicht geklärt** (keine Metadaten, eingecheckt mit dem Projektstart). | ja | offen, siehe Abschnitt 8 |
 | **Spieltexte und Übersetzung** (alle Menü-, HUD-, Hilfe-, Auftrags-, Finale- und Kommentartexte, Deutsch und Englisch, `UI/Localization*.cs`) | Mit Claude Code und Codex geschrieben und übersetzt, von den Entwicklern beauftragt und geprüft. Valve nennt „narrative, localization“ ausdrücklich. | ja | Git-Historie |
-| **Klänge** (`Audio/ExpeditionAudio`) | Kein Audiomaterial im Projekt; alle Klänge werden zur Laufzeit synthetisiert. Das gilt auch für die Schussklassen, den Wasserstrahl und das Finale (`Audio/CannonVoice`, `Audio/FinaleVoice`, `Audio/SynthClip`, 24.12.2026, #492–#495). Die Synthese ist Code, der mit Claude geschrieben wurde (5 von 6 Commits). Kein KI-Audiomodell. | ja (als Code) | `git log -- Assets/_Game/Audio` |
+| **Klänge** (`Assets/_Game/Art/Audio`, seit 25.12.2026: 362 Klänge in rund 550 WAV-Dateien, #533–#540) | Die Klänge entstehen im Klangbausatz `Tools/Audio`: je Klang ein Rezept in Python (numpy), das offline rechnet (Oszillatoren, Rauschen, Filter, Hall, Schichten), dazu Prüfung und Kontrollblatt. Rezepte, Bausatz und das Klangsystem im Spiel (`Audio/SoundBoard` u. a.) wurden mit Claude Code geschrieben; die Rezepte von Claude-Agenten (Opus 5.6) nach Messwerten und Spektrogrammen; abgehört und beurteilt werden sie von den Entwicklern (`Editor/SoundAudition`). **Kein KI-Audiomodell**: Keine Datei stammt aus einem Klang-, Musik- oder Sprachgenerator; das im Editor vorhandene Werkzeug `generate_audio` wurde nicht benutzt. Ein Teil der Klänge enthält bearbeitete **fremde Aufnahmen unter CC0** (siehe 3.4). Als Rückfall ohne Klangbank bleiben die zur Laufzeit synthetisierten Klänge von Schuss, Finale und Grabung (`Audio/CannonVoice`, `Audio/FinaleVoice`, `Audio/SiteChime`, `Audio/SynthClip`, #492–#495), ebenfalls Code mit Claude. | ja | `Tools/Audio/manifest.json` (je Klang: Rezeptgruppe, verwendete Aufnahmen), `Tools/Audio/rezepte`, Git-Historie |
 | **Welt und Level** (Küstenplanet `World/Kuestenplanet.bytes`, Biome, Höhlen, Erzverteilung, Städte) | Prozeduraler Generator, mit Claude geschrieben; die Welt wird einmal gebacken und ausgeliefert. Kein KI-Modell zur Laufzeit. | ja | `Planets/CoastWorldGenerator`, `Editor/WorldBakeTool` |
 | **Shader, Effekte, Benutzeroberfläche** | Code und Layout mit Claude/Codex geschrieben. | ja | Git-Historie |
 | **Prozedurale Texturen** (`Art/TerrainTextures`, `Art/WearTextures`, `Art/WaterTextures`, `Art/StationTextures`: Bodenkörnung, Verschleiß, Wasser, Flächen der Raumstation; seit 24.12.2026 auch die Erzmuster im Geländeshader, #520) | Zur Laufzeit aus Rauschfunktionen und Rastern berechnet; der Code ist mit Claude geschrieben. Kein Bildmodell, keine Bilddatei. | ja (als Code) | Git-Historie, ENTSCHEIDUNGEN #308, #502 |
@@ -82,6 +82,21 @@ Keine. Im Spielcode gibt es keinen Verweis auf `Unity.InferenceEngine`/`Unity.Se
 `com.unity.ai.inference` ist aus der Projektvorlage installiert, wird aber nicht genutzt. `com.unity.ai.navigation` ist die
 Wegfindung (NavMesh) und keine generative KI.
 
+### 3.4 Fremdes Material ohne KI (CC0)
+
+Seit 25.12.2026 enthalten Klänge bearbeitete Aufnahmen aus fremden Paketen. Das ist keine KI-Nutzung, steht aber hier, weil
+es dieselbe Frage beantwortet: woher ausgelieferte Inhalte stammen.
+
+- **Nur CC0** (Creative Commons Zero). `Tools/Audio/fetch_quellen.py --add` nimmt ein Paket nur an, wenn das Lizenzfeld seiner
+  Seite auf OpenGameArt genau „CC0“ nennt; Pakete mit zweiter Lizenz (z. B. CC-BY + CC0) wurden abgelehnt.
+- **Nachweis:** `Tools/Audio/quellen.json` hält je Paket Titel, Urheber, Seite, Datei-URL, SHA-256 und Lesedatum fest;
+  `Assets/_Game/Art/Audio/Quellen_CC0.txt` (mit ausgeliefert) nennt die verwendeten Pakete und je Klang die verwendeten
+  Aufnahmen. Der Test `SoundBankTests.EveryForeignRecordingComesFromACc0PackOnRecord` hält beides zusammen.
+- **Nie roh:** Aufnahmen werden geschnitten, umgestimmt, gefiltert und mit Synthese geschichtet; die Pakete selbst liegen
+  nicht im Repository (`Tools/Audio/quellen/` ist ausgenommen).
+- **Ob eine der fremden Aufnahmen ihrerseits mit KI entstand,** ist den Seiten nicht zu entnehmen; die verwendeten Pakete
+  (Kenney, rubberduck, Einzelaufnahmen) sind als Aufnahmen bzw. klassische Klangeffekte veröffentlicht.
+
 ## 4. Textvorschlag für den Steam-Fragebogen
 
 **Pre-Generated: Ja.** Vorschlag (Englisch für den Fragebogen, Deutsch zur Abstimmung):
@@ -89,13 +104,15 @@ Wegfindung (NavMesh) und keine generative KI.
 > Generative AI tools were used during development to help create content that ships with the game. The 3D models are
 > generated by Blender scripts written with an AI coding assistant (Claude), based on concept images created with an
 > image model (ChatGPT). In-game text and its German and English localization were written with AI assistance. Sound
-> effects are synthesized by code written with AI assistance. All content was directed, reviewed and edited by the
+> effects are produced by synthesis code written with AI assistance, partly layered with public-domain (CC0) recordings;
+> no AI audio generator was used. All content was directed, reviewed and edited by the
 > developers. The game does not generate any content with AI while it is running.
 
 > Bei der Entwicklung wurden generative KI-Werkzeuge eingesetzt, um Inhalte zu erstellen, die mit dem Spiel ausgeliefert
 > werden. Die 3D-Modelle entstehen aus Blender-Skripten, die mit einem KI-Programmierassistenten (Claude) geschrieben
 > wurden, nach Konzeptbildern aus einem Bildmodell (ChatGPT). Spieltexte und ihre deutsche und englische Fassung wurden mit
-> KI-Unterstützung geschrieben. Die Klänge werden von Code synthetisiert, der mit KI-Unterstützung geschrieben wurde. Alle
+> KI-Unterstützung geschrieben. Die Klänge entstehen aus Synthese-Code, der mit KI-Unterstützung geschrieben wurde, teils
+> geschichtet mit gemeinfreien Aufnahmen (CC0); ein KI-Audiogenerator wurde nicht benutzt. Alle
 > Inhalte wurden von den Entwicklern beauftragt, geprüft und überarbeitet. Das Spiel erzeugt während des Spielens keine
 > Inhalte mit KI.
 

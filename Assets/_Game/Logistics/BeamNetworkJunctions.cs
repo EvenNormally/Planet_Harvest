@@ -719,7 +719,9 @@ namespace PlanetHarvest.Logistics
                 junction.CheckedTerrain = 0;
                 if (BeamTiers.Hovers(junction.Logic.Tier)) { junction.FallSpeed = 0; continue; }
                 Vector3 node = junction.Local;
+                float before = junction.FallSpeed;
                 if (!Sink(ref node, junction.Yaw, ref junction.FallSpeed, footprint, supportPoints)) continue;
+                if (before < FallHeard && junction.FallSpeed >= FallHeard) NoteSink(node);
                 junction.CheckedTerrain = -1;
                 if (junction.Foundation > 0) { junction.Foundation = 0; junction.Dirty = true; LayoutRevision++; }
                 Place(junction, node);

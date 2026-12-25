@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Player;
@@ -150,6 +151,9 @@ namespace PlanetHarvest.UI
         private int encores;
         private float nextEncore;
         private int seenWorld = -1;
+        /// <summary>The world the counters above belong to: a loaded or joined one changes them without anything having happened.</summary>
+        private int heardWorld = -1;
+        private float stageHeardAt = float.NegativeInfinity;
 
         /// <summary>Toast area below the compass (tests read what is shown or queued).</summary>
         public Toaster Toasts => toaster;
@@ -177,11 +181,15 @@ namespace PlanetHarvest.UI
             if (mining.FinaleDone) return;
             int index = FinaleCommentary.Crossed(before, mined);
             if (index < 0) return;
+            SoundBoard.Play(SoundId.Milestone);
             toaster.Show(Localization.Format("finale.commentLine", Localization.Text(FinaleCommentary.Key(index)),
                 FinaleCommentary.MissingPercent(mined)), index >= FinaleCommentary.FinalStretch);
             float peak = FinaleCommentary.ShakePeak(index);
             if (peak > 0 && mining.View) ViewShake.Start(mining.View, mining.View.transform.position, 1, peak, 1.4f);
         }
+
+        /// <summary>Seconds a sound waits so that it follows the finished stage of the same moment.</summary>
+        private float AfterStage(float seconds) => Mathf.Clamp(stageHeardAt + seconds - Time.unscaledTime, 0, seconds);
 
         private void Update()
         {
@@ -193,6 +201,8 @@ namespace PlanetHarvest.UI
                 flash.color = new Color(.6f, .9f, 1f, Mathf.Clamp01(1 - age / .55f) * .85f);
             }
             var freight = mining && mining.Elevator ? mining.Elevator.Freight : null;
+            bool sameWorld = mining && heardWorld == mining.WorldLoads;
+            if (mining) heardWorld = mining.WorldLoads;
             if (freight != null)
             {
                 if (seenContracts >= 0 && freight.CompletedContracts > seenContracts)
@@ -200,6 +210,11 @@ namespace PlanetHarvest.UI
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
                     toaster.Show(Localization.Format("hud.contractDone", Localization.Number(done.BonusCredits)), true);
                     contractStrip.Celebrate();
+                    if (sameWorld)
+                    {
+                        UiSound.Stage();
+                        stageHeardAt = Time.unscaledTime;
+                    }
                     // The larger the shot, the longer the strip celebrates.
                     encores = PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade - 1;
                     nextEncore = Time.unscaledTime + EncoreSeconds;
@@ -212,11 +227,15 @@ namespace PlanetHarvest.UI
                 // New material and arrivals of a shot: toasts on every machine (state is synchronised).
                 if (seenUnlocks >= 0 && freight.Unlocks.Revision > seenUnlocks && freight.Unlocks.Latest != MaterialId.None &&
                     freight.Unlocks.Count > 2)
+                {
+                    if (sameWorld) UiSound.Material(AfterStage(UiCues.MaterialAfterStage));
                     toaster.Show(Localization.Format("hud.newContainer", freight.Unlocks.Latest.Name()), true);
+                }
                 seenUnlocks = freight.Unlocks.Revision;
                 if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
                 {
                     var arrival = freight.LastArrival;
+                    if (sameWorld && arrival.credits > 0) UiSound.Credits(AfterStage(UiCues.CreditsAfterStage));
                     toaster.Show(Localization.Format("hud.arrival", Localization.Number(arrival.credits), Localization.Number(arrival.volume / HarvestInventory.CubicMetre)),
                         PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade >= PlanetHarvest.Logistics.ShotProfile.CameraCut);
                 }
@@ -242,6 +261,7 @@ namespace PlanetHarvest.UI
                 if (!string.IsNullOrEmpty(mining.BuildMessage)) toaster.Show(mining.BuildMessage, false);
             }
             while (mining && mining.TakeCelebration(out string news)) toaster.Show(news, true);
+            if (!sameWorld) toaster.Hush();
             WatchProspecting();
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
@@ -424,6 +444,7 @@ namespace PlanetHarvest.UI
         private int seenBiomes, seenSigns;
         private Planets.Stratum deepestLayer;
         private bool prospectPrimed;
+        private int prospectWorld = -1;
         /// <summary>Distance (m) at which a glowing ore sign explains itself.</summary>
         public const float OreSignReach = 6;
 
@@ -436,6 +457,9 @@ namespace PlanetHarvest.UI
             if (Time.unscaledTime < nextProspect || !mining || mining.Location != Station.CrewLocation.Planet
                 || mining.Menu != FieldMenu.Closed) return;
             nextProspect = Time.unscaledTime + .5f;
+            // A loaded world sets the player down somewhere else: that place is read, not discovered.
+            bool moved = prospectWorld != mining.WorldLoads;
+            prospectWorld = mining.WorldLoads;
             var planet = mining.Planet;
             var field = planet ? planet.Earth : null;
             if (field == null) return;
@@ -452,22 +476,60 @@ namespace PlanetHarvest.UI
             if ((seenBiomes & (1 << (int)biome)) == 0)
             {
                 seenBiomes |= 1 << (int)biome;
-                toaster.Show(Progression.OreGuide.BiomeLine(biome), false);
+                Found(Progression.OreGuide.BiomeLine(biome), SoundId.Discovery, moved);
                 return;
             }
             if (layer > deepestLayer && layer <= Planets.Stratum.CoreShell)
             {
                 deepestLayer = layer;
                 string line = Progression.OreGuide.LayerLine(layer);
-                if (line != null) { toaster.Show(line, false); return; }
+                if (line != null)
+                {
+                    Found(line, SoundId.Discovery, moved);
+                    return;
+                }
             }
             var decoration = mining.Landscape ? mining.Landscape.Decoration : null;
             if (decoration && decoration.NearestOreSign(local, OreSignReach, out var ore, out float depth)
                 && (seenSigns & (1 << (int)ore)) == 0)
             {
                 seenSigns |= 1 << (int)ore;
-                toaster.Show(Progression.OreGuide.SignLine(ore, depth), false);
+                Found(Progression.OreGuide.SignLine(ore, depth), SoundId.ProspectSign, moved);
             }
+        }
+
+        private void Found(string line, SoundId sound, bool silent)
+        {
+            if (!silent) SoundBoard.Play(sound);
+            toaster.Show(line, false);
+            if (silent) toaster.Hush();
+        }
+
+        // ------------------------------------------------------------------ guidance
+
+        private readonly HashSet<string> stepsHeard = new HashSet<string>();
+        private string stepHeard;
+        private bool stepInterrupts;
+        private int stepWorld = -1, stepLanguage = -1;
+
+        /// <summary>A step of the guidance is ticked off when the next one replaces it; nothing is heard on load or in another language.</summary>
+        private void HearStep(string step)
+        {
+            bool fresh = stepWorld != mining.WorldLoads || stepLanguage != Localization.Revision;
+            if (!fresh && step == stepHeard) return;
+            // The way of the cannon to the heart is a running number, no step.
+            bool interrupts = mining.FirstBuildingWaits, countdown = mining.FinaleWaitsForElevator;
+            if (fresh)
+            {
+                stepWorld = mining.WorldLoads;
+                stepLanguage = Localization.Revision;
+                stepsHeard.Clear();
+            }
+            else if (!countdown && UiCues.StepDone(stepHeard, step, interrupts, stepInterrupts, step != null && stepsHeard.Contains(step)))
+                SoundBoard.Play(SoundId.OnboardingStep);
+            stepHeard = countdown ? null : step;
+            stepInterrupts = interrupts;
+            if (stepHeard != null) stepsHeard.Add(stepHeard);
         }
 
         private void LateUpdate()
@@ -503,6 +565,7 @@ namespace PlanetHarvest.UI
                 Progression.OreGuide.Prospect(cargo, pack),
                 cargo.Contracts.Current != null && cargo.StageProgressTotal >= cargo.Contracts.Current.RequiredVolume));
             if (tipPanel.gameObject.activeSelf != (step != null)) tipPanel.gameObject.SetActive(step != null);
+            HearStep(step);
             if (step != null && step != tip.text)
             {
                 ShowTip(step);

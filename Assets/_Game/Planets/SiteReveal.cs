@@ -156,6 +156,8 @@ namespace PlanetHarvest.Planets
             float before = time;
             time += Time.deltaTime;
             if (time >= RevealTimeline.Seconds) { Set(true); return; }
+            if (part && spec.Reveal != RevealKind.None && Audio.YardTone.Crossed(before, time, RevealTimeline.PartStart))
+                Audio.SoundBoard.PlayAt(Audio.SoundId.SiteMove, part.position);
             float scale = transform.lossyScale.y;
             var half = new Vector3(spec.HalfX, 0, spec.HalfZ) * scale;
             if (time < RevealTimeline.DustEnd) stage.Dust(transform, half, spec.Height * scale, time / RevealTimeline.DustEnd, time - before);

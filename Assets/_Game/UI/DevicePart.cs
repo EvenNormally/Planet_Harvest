@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -127,9 +128,9 @@ namespace PlanetHarvest.UI
         }
 
         protected static (Button button, TextMeshProUGUI label) Pill(RectTransform parent, string name, float x, float y, float w, float h,
-            float size, UnityEngine.Events.UnityAction action)
+            float size, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var pill = ScreenKit.Pill(parent, x, y, w, h, size, action);
+            var pill = ScreenKit.Pill(parent, x, y, w, h, size, action, voice);
             pill.button.name = name;
             return pill;
         }

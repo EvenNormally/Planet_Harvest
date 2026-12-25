@@ -10,6 +10,20 @@ using UnityEngine;
 
 namespace PlanetHarvest.Drones
 {
+    /// <summary>What a shown drone does right now, for its sounds (mining, courier and collection drones alike).</summary>
+    internal struct HeardDrone
+    {
+        /// <summary>Building it belongs to and its number there: together they name it from frame to frame.</summary>
+        public int Owner, Slot;
+        public Vector3 Position;
+        /// <summary>Stands on its legs (hangar pad, station pad, robot box) instead of flying.</summary>
+        public bool Docked;
+        /// <summary>Its mining beam is on.</summary>
+        public bool Cutting;
+        /// <summary>Ground speed, 0 … 1 (<see cref="DroneRig.FullSpeed"/>).</summary>
+        public float Speed;
+    }
+
     /// <summary>
     /// Scene side of the salvage drones (Plan §7). Host and solo simulate: the <see cref="IslandIndex"/> follows
     /// <see cref="VoxelPlanet.CellMined"/> in time slices and rebuilds after every full world state
@@ -654,6 +668,24 @@ namespace PlanetHarvest.Drones
                 if (item.Docked) docked = true;
                 else if ((item.Root.position - world).sqrMagnitude < radius * radius) near = true;
             }
+        }
+
+        /// <summary>Places in the pool for <see cref="Heard"/>.</summary>
+        internal int HeardCount => shown.Count;
+
+        /// <summary>The drone at a place of the pool as the sound hears it; false while none is shown there. No allocation.</summary>
+        internal bool Heard(int index, out HeardDrone heard)
+        {
+            var item = shown[index];
+            heard = default;
+            if (!item.Visible || item.Hangar <= 0) return false;
+            heard.Owner = item.Hangar;
+            heard.Slot = item.Slot;
+            heard.Position = item.Root.position;
+            heard.Docked = item.Docked;
+            heard.Cutting = item.BeamOn;
+            heard.Speed = item.Docked ? 0 : item.Rig != null ? item.Rig.Signal(DroneRig.Speed) : 1;
+            return true;
         }
 
         private Shown Pooled(int index, int hangar, int slot)

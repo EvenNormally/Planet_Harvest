@@ -394,6 +394,29 @@ namespace PlanetHarvest.Logistics
         private float[] portGlow = new float[0];
         // Seconds each port light still shows flow, by port index; grows with the ports of the lift model.
         private float[] portFlow = Array.Empty<float>();
+        /// <summary>Material flows into a port right now: its light glows.</summary>
+        public bool PortFlowing(int port) => (uint)port < (uint)portFlow.Length && portFlow[port] > 0;
+
+        /// <summary>Speed (m/s) from which a sinking node counts as broken away, and how little it falls on a guest (m) and how often (s).</summary>
+        private const float FallHeard = 1.5f, FallSeen = .05f, FallPause = .8f;
+        private float nextFall;
+        /// <summary>Nodes that broke away with the ground so far, and where the last one stood (sound only; a guest sees it in the places it receives).</summary>
+        public int SinkCount { get; private set; }
+        public Vector3 SunkAt { get; private set; }
+
+        private void NoteSink(Vector3 local)
+        {
+            SinkCount++;
+            SunkAt = planet.transform.TransformPoint(local);
+        }
+
+        /// <summary>A guest gets the way down in pieces: the first one counts. A node that also went sideways was moved by a player.</summary>
+        private void NoteFall(Vector3 from, Vector3 to)
+        {
+            if (Time.time < nextFall || from.magnitude - to.magnitude < FallSeen || Vector3.Cross(from.normalized, to).sqrMagnitude > .01f) return;
+            nextFall = Time.time + FallPause;
+            NoteSink(to);
+        }
 
         public BeamSettings Settings { get; private set; }
         public bool Replica { get; set; }
@@ -2305,6 +2328,7 @@ namespace PlanetHarvest.Logistics
                     for (int k = 0; k < line.Nodes.Count; k++)
                     {
                         if (line.Nodes[k] == incoming[i].nodes[k]) continue;
+                        NoteFall(line.Nodes[k], incoming[i].nodes[k]);
                         line.Nodes[k] = incoming[i].nodes[k];
                         line.FallSpeeds[k] = 0;
                         line.GeometryDirty = true;
@@ -2329,6 +2353,7 @@ namespace PlanetHarvest.Logistics
                     kept.Name = CleanName(s.name);
                     for (int k = 0; k < s.nodes.Length; k++)
                     {
+                        NoteFall(kept.Nodes[k], s.nodes[k]);
                         kept.Nodes[k] = s.nodes[k];
                         kept.Yaws[k] = s.yaws[k];
                         kept.Foundations[k] = s.foundations[k];
@@ -2532,8 +2557,10 @@ namespace PlanetHarvest.Logistics
             float speed = line.FallSpeeds[i];
             bool funnel = line.IsFunnel(i);
             bool fell = Sink(ref node, line.Yaws[i], ref speed, funnel ? hopper : mast, funnel ? hopperPoints : supportPoints);
+            bool breaks = fell && speed >= FallHeard && line.FallSpeeds[i] < FallHeard;
             line.FallSpeeds[i] = speed;
             if (!fell) return false;
+            if (breaks) NoteSink(node);
             line.Nodes[i] = node;
             line.GeometryDirty = true;
             line.LinksDirty = true;

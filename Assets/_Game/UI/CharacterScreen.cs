@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Characters;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -109,7 +110,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < characterButtons.Length; i++)
             {
                 int index = i;
-                var (button, label) = ScreenKit.Pill(card, 32, 124 + i * 54, 244, 48, 17, () => ChooseCharacter(index));
+                var (button, label) = ScreenKit.Pill(card, 32, 124 + i * 54, 244, 48, 17, () => ChooseCharacter(index), ButtonVoice.Tab);
                 label.alignment = TextAlignmentOptions.TopLeft;
                 label.rectTransform.anchoredPosition = new Vector2(46, -4);
                 label.rectTransform.sizeDelta = new Vector2(190, 24);
@@ -133,7 +134,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < presetButtons.Length; i++)
             {
                 int index = i;
-                var (button, label) = ScreenKit.Pill(card, 32 + (i % 2) * 124, 394 + (i / 2) * 40, 118, 34, 13, () => ChoosePreset(index));
+                var (button, label) = ScreenKit.Pill(card, 32 + (i % 2) * 124, 394 + (i / 2) * 40, 118, 34, 13, () => ChoosePreset(index), ButtonVoice.Tab);
                 label.alignment = TextAlignmentOptions.MidlineLeft;
                 label.rectTransform.anchoredPosition = new Vector2(12, -1);
                 label.rectTransform.sizeDelta = new Vector2(30, 32);
@@ -161,7 +162,7 @@ namespace PlanetHarvest.UI
             preview.transform.SetParent(transform, true);
             previewImage = Raw(previewRect, "Figur", 2, 2, 400, 326, preview.Texture);
             cosmetic = UiKit.Label(previewRect, UiKit.Font, 14, 300, 376, 22, 11, UiKit.Muted, TextRole.Caption, false);
-            (closeUpButton, closeUpLabel) = ScreenKit.Pill(card, 300, 422, 198, 32, 14, ToggleCloseUp);
+            (closeUpButton, closeUpLabel) = ScreenKit.Pill(card, 300, 422, 198, 32, 14, ToggleCloseUp, ButtonVoice.None);
             var reset = ScreenKit.Pill(card, 506, 422, 198, 32, 14, () => preview.ResetView());
             captions.Add((reset.label, "char.resetView"));
         }
@@ -238,6 +239,7 @@ namespace PlanetHarvest.UI
                 swatch.raycastTarget = true;
                 var button = swatch.gameObject.AddComponent<Button>();
                 button.targetGraphic = swatch;
+                ButtonSound.Give(button);
                 button.onClick.AddListener(() => PickSwatch(index));
                 swatches[i] = swatch;
                 // Light strip under the chosen colour (a frame would vanish on a cyan or white one).
@@ -270,7 +272,7 @@ namespace PlanetHarvest.UI
             keys = ScreenKit.KeyHint(card, 24, Height - 64, 520, TextAlignmentOptions.MidlineLeft);
             var reset = ScreenKit.Pill(card, 716, Height - 70, 150, 46, 16, ResetFace);
             captions.Add((reset.label, "char.reset"));
-            var cancel = ScreenKit.Pill(card, 874, Height - 70, 150, 46, 16, Cancel);
+            var cancel = ScreenKit.Pill(card, 874, Height - 70, 150, 46, 16, Cancel, ButtonVoice.Back);
             captions.Add((cancel.label, "char.cancel"));
             var apply = ScreenKit.Pill(card, 1032, Height - 70, 168, 46, 17, Apply);
             // Main action: the ochre plate.
@@ -626,6 +628,7 @@ namespace PlanetHarvest.UI
         private void ToggleCloseUp()
         {
             preview.SetCloseUp(!preview.CloseUp);
+            UiSound.Toggle(preview.CloseUp);
             closeUpLabel.text = Localization.Text(preview.CloseUp ? "char.fullView" : "char.closeUp");
         }
 

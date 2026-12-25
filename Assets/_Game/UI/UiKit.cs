@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -311,7 +312,7 @@ namespace PlanetHarvest.UI
         }
 
         public static (Button button, TextMeshProUGUI label) Button(RectTransform parent, TMP_FontAsset font, float x, float y,
-            float w, float h, UnityEngine.Events.UnityAction action)
+            float w, float h, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
             var image = Box(parent, x, y, w, h, Slate);
             Round(image, h / 2);
@@ -319,6 +320,7 @@ namespace PlanetHarvest.UI
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             Tint(button);
+            ButtonSound.Give(button, voice);
             button.onClick.AddListener(action);
             image.gameObject.AddComponent<ButtonJuice>();
             var label = Label(image.rectTransform, font, 8, 1, w - 16, h - 2, 16, Paper, TextRole.Value, true, TextAlignmentOptions.Center);

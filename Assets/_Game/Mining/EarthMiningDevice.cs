@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Machines;
@@ -276,6 +277,12 @@ namespace PlanetHarvest.Mining
                 int index = RobotIndex(target);
                 return index >= 0 && SwitchRobot(target.Fleet, index);
             }
+            bool on = target.Kind == DeviceKind.Building && Buildings && ShownSwitchedOff(Buildings.Ledger.Find(target.Id));
+            return HeardAnswer(SwitchBuilding(target), on ? SoundId.DeviceSwitchOn : SoundId.DeviceSwitchOff);
+        }
+
+        private bool SwitchBuilding(in DeviceTarget target)
+        {
             if (target.Kind != DeviceKind.Building || !Buildings) return false;
             var building = Buildings.Ledger.Find(target.Id);
             if (building == null || !BuildingSheet.Switchable(building.Kind)) return false;
@@ -291,18 +298,28 @@ namespace PlanetHarvest.Mining
         /// <summary>Takes the content of a store, tank, pump or robot box into the backpack.</summary>
         public bool TakeFromDevice(in DeviceTarget target)
         {
-            if (target.Kind == DeviceKind.Building) return Buildings && Buildings.TryTake(target.Id);
+            if (target.Kind == DeviceKind.Building) return HeardAnswer(Buildings && Buildings.TryTake(target.Id), SoundId.StoreOut);
             int index = RobotIndex(target);
-            return index >= 0 && TakeFromBox(target.Fleet, index);
+            return HeardAnswer(index >= 0 && TakeFromBox(target.Fleet, index), SoundId.StoreOut);
         }
 
         /// <summary>Fills the backpack into the hopper of a chain (a guest asks the host).</summary>
         public bool FillHopper(BeamLine line)
         {
             if (line == null) return false;
-            if (!line.HasTarget) { Notify(Localization.Text("hint.hopperNoPort")); return false; }
-            if (Crew.IsGuest) { Crew.Request("hopper", 0); return true; }
+            if (!line.HasTarget)
+            {
+                SoundBoard.Play(SoundId.UiDenied);
+                Notify(Localization.Text("hint.hopperNoPort"));
+                return false;
+            }
+            if (Crew.IsGuest)
+            {
+                Crew.Request("hopper", 0);
+                return HeardAnswer(true, SoundId.HopperFill);
+            }
             long moved = Beams.LoadHopper(Inventory, line);
+            HeardAnswer(moved > 0, SoundId.HopperFill);
             Notify(moved > 0 ? Localization.Format("sheet.filled", (moved / (double)HarvestInventory.CubicMetre).ToString("0.#"))
                 : Localization.Text("sheet.nothingFits"));
             return moved > 0;
@@ -319,6 +336,12 @@ namespace PlanetHarvest.Mining
         /// <summary>Local player: starts or stops a robot (a guest asks the host).</summary>
         public bool SwitchRobot(RobotFleet fleet, int index)
         {
+            if (TryFleet(fleet, index, out var f))
+            {
+                // A finished robot has nothing left to switch.
+                var state = f.Robot(index).State;
+                HeardAnswer(state != RobotState.Finished, state == RobotState.Stopped ? SoundId.DeviceSwitchOn : SoundId.DeviceSwitchOff);
+            }
             if (Crew.IsGuest) { Crew.RequestRobot("robot_switch", fleet, index); return true; }
             return SwitchRobot(fleet, index, RiderId);
         }
@@ -355,6 +378,7 @@ namespace PlanetHarvest.Mining
             if (described.Kind == DemolishKind.None) return false;
             if (!described.Allowed)
             {
+                SoundBoard.Play(SoundId.UiDenied);
                 Notify(described.LockArgument != null ? Localization.Format(described.LockReason, described.LockArgument)
                     : Localization.Text(described.LockReason));
                 return false;
@@ -362,6 +386,7 @@ namespace PlanetHarvest.Mining
             bool done = target.Kind == DeviceKind.Building ? Buildings.TryRemove(target.Id)
                 : target.Kind == DeviceKind.Node ? RemoveBeamNode(target.Line, target.Node)
                 : RemoveRobot(target.Fleet, RobotIndex(target), described.ExpectedCount);
+            HeardAnswer(done, SoundId.Demolish);
             if (done) CloseMenu();
             return done;
         }

@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Planets;
 using PlanetHarvest.Planets.Flora;
 using PlanetHarvest.Planets.Placement;
@@ -97,7 +98,7 @@ namespace PlanetHarvest.Mining
                     nextPlantFx = now + PlantEffectSeconds;
                     Vector3 point = PlantPoint(plant, view.transform.position, view.transform.forward, toolReach);
                     ShowUse();
-                    feedback.Contact(MaterialId.Biomass);
+                    SoundBoard.Play(FloraSector.IsTree(plant.Species) ? SoundId.ChopWood : SoundId.ChopSoft);
                     debris.Burst(point, -view.transform.forward, RadialGravity.Up(point, planet.transform.position), MaterialId.Biomass);
                 }
             }

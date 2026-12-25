@@ -111,6 +111,7 @@ namespace PlanetHarvest.UI
             colours.colorMultiplier = 1;
             colours.fadeDuration = .07f;
             button.colors = colours;
+            ButtonSound.Give(button);
             button.onClick.AddListener(() => Mark(index));
             var fill = UiKit.Box(area.rectTransform, (HitSize - DotSize) * .5f, (HitSize - DotSize) * .5f, DotSize, DotSize, UiKit.Paper);
             fill.name = "Punkt";

@@ -1,4 +1,5 @@
 using System;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
@@ -106,7 +107,7 @@ namespace PlanetHarvest.UI
             pips = ScreenKit.Pips(card, 88, 46, MaxPips, 16);
             level = Text(card, "Stufe", 88, 56, 220, 20, 12, UiKit.Selection, TextRole.Caption, true);
             // A small cross: the word and its key stand in the footer.
-            var (close, closeLabel) = Pill(card, CloseButton, Width - Pad - 30, 10, 30, 26, 12, () => mining.CloseMenu());
+            var (close, closeLabel) = Pill(card, CloseButton, Width - Pad - 30, 10, 30, 26, 12, () => mining.CloseMenu(), ButtonVoice.Back);
             closeLabel.gameObject.SetActive(false);
             UiKit.Picture((RectTransform)close.transform, "Symbol", IconKit.Get(Icon.StateCross, UiKit.Paper), 7, 5, SymbolSize, SymbolSize);
 
@@ -172,17 +173,18 @@ namespace PlanetHarvest.UI
             mainKey = UiGauges.KeyCap((RectTransform)main.transform, "Taste", 0, 5, 18);
 
             MakeTile(bar, Tile.Take, SecondButton, Icon.ActUnload, UiKit.Paper, () => Do(SecondAction));
-            MakeTile(bar, Tile.Switch, SwitchButton, Icon.ActPower, UiKit.Paper, Switch);
-            MakeTile(bar, Tile.Move, MoveButton, Icon.ActMove, UiKit.Paper, Move);
-            MakeTile(bar, Tile.Upgrade, UpgradeButton, Icon.ActUpgrade, UiKit.Selection, Upgrade);
+            MakeTile(bar, Tile.Switch, SwitchButton, Icon.ActPower, UiKit.Paper, Switch, ButtonVoice.None);
+            MakeTile(bar, Tile.Move, MoveButton, Icon.ActMove, UiKit.Paper, Move, ButtonVoice.None);
+            MakeTile(bar, Tile.Upgrade, UpgradeButton, Icon.ActUpgrade, UiKit.Selection, Upgrade, ButtonVoice.None);
             // In the colour of a fault: the cross in the corner closes, this one takes the device down.
-            MakeTile(bar, Tile.Demolish, DemolishButton, Icon.StateCross, UiKit.Pink, Demolish);
-            MakeTile(bar, Tile.Help, HelpButton, Icon.StateQuestion, UiKit.Paper, () => ShowHelp(!HelpShown));
+            MakeTile(bar, Tile.Demolish, DemolishButton, Icon.StateCross, UiKit.Pink, Demolish, ButtonVoice.None);
+            MakeTile(bar, Tile.Help, HelpButton, Icon.StateQuestion, UiKit.Paper, () => ShowHelp(!HelpShown), ButtonVoice.Tab);
         }
 
-        private void MakeTile(RectTransform bar, Tile tile, string name, Icon icon, Color32 colour, UnityEngine.Events.UnityAction action)
+        private void MakeTile(RectTransform bar, Tile tile, string name, Icon icon, Color32 colour, UnityEngine.Events.UnityAction action,
+            ButtonVoice voice = ButtonVoice.Click)
         {
-            var (button, label) = Pill(bar, name, 0, 0, IconWidth, BarHeight, 12, action);
+            var (button, label) = Pill(bar, name, 0, 0, IconWidth, BarHeight, 12, action, voice);
             label.gameObject.SetActive(false);
             tiles[(int)tile] = new IconTile
             {
@@ -215,9 +217,9 @@ namespace PlanetHarvest.UI
         }
 
         private static (Button button, TextMeshProUGUI label) Pill(RectTransform parent, string name, float x, float y, float w, float h,
-            float size, UnityEngine.Events.UnityAction action)
+            float size, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var pill = ScreenKit.Pill(parent, x, y, w, h, size, action);
+            var pill = ScreenKit.Pill(parent, x, y, w, h, size, action, voice);
             pill.button.name = name;
             return pill;
         }
@@ -350,6 +352,12 @@ namespace PlanetHarvest.UI
         /// <summary>A dimmed tile can still be reached and pressed; it then only says why it does nothing.</summary>
         private void Insist(Tile tile)
         {
+            UiSound.Denied();
+            Explain(tile);
+        }
+
+        private void Explain(Tile tile)
+        {
             quiet = null;
             explained = (int)tile;
             explainedAt = Time.unscaledTime;
@@ -386,7 +394,8 @@ namespace PlanetHarvest.UI
             if (Time.unscaledTime > confirmUntil)
             {
                 confirmUntil = Time.unscaledTime + ConfirmSeconds;
-                Insist(Tile.Demolish);
+                UiSound.Press(ButtonVoice.Click);
+                Explain(Tile.Demolish);
                 return;
             }
             confirmUntil = 0;

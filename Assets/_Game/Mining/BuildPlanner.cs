@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
@@ -158,6 +159,9 @@ namespace PlanetHarvest.Mining
         public ModuleCheck ModuleCheck => moduleCheck;
         /// <summary>The query the last part evaluation used (confirm sends the same).</summary>
         public ModuleQuery ModuleQuery => moduleQuery;
+
+        private readonly BuildCues cues = new BuildCues();
+        private int heardWorld = -1;
 
         private void Awake()
         {
@@ -491,6 +495,7 @@ namespace PlanetHarvest.Mining
             if (!cancelPressed && Input.Cancel && HasChain)
             {
                 EndChain();
+                UiSound.Press(ButtonVoice.Back);
                 miner.Notify(Localization.Text("beam.toolChainEnded"));
                 return true;
             }
@@ -506,12 +511,17 @@ namespace PlanetHarvest.Mining
             else if ((HoverPreview && ReadHoverInput(scroll)) || (IsRobot(Active) && ReadRobotInput(scroll))) { }
             else
             {
-                float step = BuildChoices.YawStep(Active);
+                float step = BuildChoices.YawStep(Active), before = Yaw;
                 if (scroll > 0 || Input.RotateRight) Yaw += step;
                 if (scroll < 0 || Input.RotateLeft) Yaw -= step;
+                if (Yaw != before) SoundBoard.Play(SoundId.BuildRotate);
                 Yaw = Mathf.Repeat(Yaw, 360);
             }
-            if (Input.Snap) Snap = !Snap;
+            if (Input.Snap)
+            {
+                Snap = !Snap;
+                SoundBoard.Play(SoundId.BuildSnap, 1, Snap ? 1 : SnapOffPitch);
+            }
             // U (pad: d-pad right, the build tool's option button) cycles the beam build tier within the licence.
             if (Active == BuildChoice.Beam && moving == BuildMove.None && Input.Tier) CycleTier();
             KeepTier();
@@ -524,18 +534,81 @@ namespace PlanetHarvest.Mining
                 if (confirm && HasTarget)
                 {
                     // The preview stays for the next part (like masts); the host re-checks a guest's request.
-                    if (!Preview.Valid) miner.Notify(Status);
+                    if (!Preview.Valid) Refused(Status);
                     else if (hasModuleCheck && miner.Modules) miner.Modules.TryPlace(moduleQuery, out _);
                 }
                 return true;
             }
             if (confirm && HasTarget)
             {
-                if (!Preview.Valid) miner.Notify(Status);
+                if (!Preview.Valid) Refused(Status);
                 else Confirm();
             }
-            else if (confirm && Active == BuildChoice.ElevatorBase) miner.Notify(Status);
+            else if (confirm && Active == BuildChoice.ElevatorBase) Refused(Status);
             return true;
+        }
+
+        // ------------------------------------------------------------------ sounds
+
+        /// <summary>Loudness of a new grid cell under the ghost beside a new anchor (port, mast, device).</summary>
+        private const float CellVolume = .6f;
+        /// <summary>Pitch of the snap key when it switches the snapping off.</summary>
+        private const float SnapOffPitch = .85f;
+
+        /// <summary>A click that does nothing: heard and explained.</summary>
+        private void Refused(string reason)
+        {
+            SoundBoard.Play(SoundId.PlaceInvalid);
+            miner.Notify(reason);
+        }
+
+        /// <summary>Everything that follows from the state of the mode, whoever switched it (keys, panel, windows, hotbar).</summary>
+        private void LateUpdate()
+        {
+            if (!miner) return;
+            int choice = (int)Active + (Active == BuildChoice.Module ? ((int)modulePart + 1) * 256 : Active == BuildChoice.Beam ? (int)Part * 256 : 0);
+            int place = GhostPlace();
+            if (heardWorld != miner.WorldLoads)
+            {
+                heardWorld = miner.WorldLoads;
+                cues.Reset(choice, moving != BuildMove.None, place);
+                return;
+            }
+            var sound = cues.Step(choice, miner.Menu == FieldMenu.Build, moving != BuildMove.None, place, Time.unscaledTime);
+            if (sound == SoundId.None) return;
+            bool cell = sound == SoundId.BuildSnap && Active != BuildChoice.Beam && Active != BuildChoice.Route;
+            SoundBoard.Play(sound, cell ? CellVolume : 1);
+        }
+
+        /// <summary>The grid cell or anchor the ghost has locked into, as <see cref="BuildCues.Place"/>. No allocation.</summary>
+        private int GhostPlace()
+        {
+            if (!HasTarget) return BuildCues.Unknown;
+            if (Active == BuildChoice.Module)
+            {
+                if (!hasModuleCheck || !moduleCheck.HasPose) return BuildCues.Unknown;
+                var address = moduleCheck.Address;
+                return BuildCues.Place(address.Site, address.Cell.x, address.Cell.y, address.Edge);
+            }
+            if (IsGrid)
+            {
+                if (!hasGridCheck || !gridCheck.HasPose) return BuildCues.Unknown;
+                var address = gridCheck.Address;
+                return BuildCues.Place(address.Site, address.Cell.x, address.Cell.y, 0);
+            }
+            if (IsRobot(Active)) return Snap && heldZone.Valid ? BuildCues.Place(1, heldZone.Packed, 0, 0) : BuildCues.Unknown;
+            if (Active == BuildChoice.Beam)
+                return AimedPort > 0 ? BuildCues.Place(2, AimedPort, 0, 0)
+                    : aimsDevice ? BuildCues.Place(3, clickEndpoint, clickSource.device, clickSource.id)
+                    : jointLine != null ? BuildCues.Place(4, jointLine.Id, jointNode, 0) : BuildCues.Free;
+            if (Active != BuildChoice.Route) return BuildCues.Unknown;
+            switch (routeAim.Kind)
+            {
+                case RouteAimKind.Node: return routeAim.Line != null ? BuildCues.Place(4, routeAim.Line.Id, routeAim.Node, 0) : BuildCues.Free;
+                case RouteAimKind.Port: return BuildCues.Place(2, routeAim.Port, 0, 0);
+                case RouteAimKind.Device: return BuildCues.Place(3, (int)routeAim.Device, routeAim.Id, 0);
+                default: return BuildCues.Free;
+            }
         }
 
         /// <summary>
@@ -557,6 +630,7 @@ namespace PlanetHarvest.Mining
             chosenTier = next;
             chosenLicense = beams.License;
             beams.BuildTier = next;
+            SoundBoard.Play(SoundId.BuildLevel);
             miner.Notify(Localization.Format("build.tierChosen", BeamTiers.Numeral(next), beams.RangeOf(next), beams.PriceOf(Part, source)));
         }
 
@@ -631,6 +705,7 @@ namespace PlanetHarvest.Mining
             height = Mathf.Clamp(Mathf.Round(height), 0, BeamTiers.HoverMaxHeight);
             if (Mathf.Approximately(height, HoverHeight)) return;
             HoverHeight = height;
+            SoundBoard.Play(SoundId.BuildLevel);
             if (miner) miner.Notify(Localization.Format("build.hoverHeight", height));
         }
 
@@ -673,11 +748,15 @@ namespace PlanetHarvest.Mining
             if (Input.LevelDown) level -= ConstructionCatalog.Storey;
             // Keep the working level inside the allowed range (the offset never runs away beyond it).
             int lowest = ConstructionCatalog.MinLevel - baseLevel, highest = ConstructionCatalog.MaxLevel - baseLevel;
-            levelOffset = Mathf.Clamp(level, lowest, highest);
+            level = Mathf.Clamp(level, lowest, highest);
+            if (level != levelOffset) SoundBoard.Play(SoundId.BuildLevel);
+            levelOffset = level;
             var part = ConstructionCatalog.Get(modulePart);
             int quarter = part != null && part.Slot == ModuleSlot.Edge ? 2 : 1;
+            int turns = moduleTurns;
             if ((!shift && scroll > 0) || Input.RotateRight) moduleTurns += quarter;
             if ((!shift && scroll < 0) || Input.RotateLeft) moduleTurns -= quarter;
+            if (moduleTurns != turns) SoundBoard.Play(SoundId.BuildRotate);
             moduleTurns &= 3;
             Yaw = moduleTurns * 90f;
         }

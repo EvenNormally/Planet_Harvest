@@ -99,6 +99,11 @@ namespace PlanetHarvest.Art
         /// <summary>The playable miners; null until built (avatars then fall back to the alien crew model).</summary>
         public Characters.CharacterCatalog Characters => characters;
 
+        [Tooltip("Alle Klänge des Spiels (Editor/SoundImport aus dem Klangbausatz Tools/Audio).")]
+        [SerializeField] private Audio.SoundBank sounds;
+        /// <summary>The sounds of the game; null until imported (the game is then silent but for the synthesized cannon).</summary>
+        public Audio.SoundBank Sounds => sounds;
+
         public RuntimeAnimatorController CrewController => crewController;
         public UI.IconLibrary Icons => icons;
 

@@ -110,6 +110,10 @@ namespace PlanetHarvest.Machines
         /// <summary>The robot at an index, or null when the index is out of range (HUD after a removal).</summary>
         public MiningRobot RobotOrNull(int index) => (uint)index < (uint)units.Count ? units[index].Robot : null;
         public Transform Body(int index) => units[index].Body;
+        /// <summary>Moving body of a robot (sound).</summary>
+        public RobotRig Rig(int index) => units[index].Rig;
+        /// <summary>The lid of a robot's box stands open: a chain draws from it (sound).</summary>
+        public bool BoxOpen(int index) => units[index].Box && units[index].BoxDraws;
 
         /// <summary>Call once, before any robot is added.</summary>
         public void Initialize(RobotSpec spec, VoxelPlanet planet, ZoneGrid grid, ZoneLedger ledger, EarthFreight wallet, BeamNetwork beams,

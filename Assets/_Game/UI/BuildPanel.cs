@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
@@ -215,7 +216,7 @@ namespace PlanetHarvest.UI
             UiKit.Picture(purse, "Credits", IconKit.Get(Icon.Credits), 12, 8, 22, 22);
             wallet = Text(purse, WalletName, 42, 2, 134, 34, 20, UiKit.Selection, TextRole.Value, true);
             Button demolish;
-            (demolish, demolishLabel) = ScreenKit.Pill(sheet, 816, 16, 150, 38, 16, Demolish);
+            (demolish, demolishLabel) = ScreenKit.Pill(sheet, 816, 16, 150, 38, 16, Demolish, ButtonVoice.None);
             demolish.name = DemolishName;
             Symbol(demolish, demolishLabel, Icon.StateCross, UiKit.Paper);
             demolish.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -230,7 +231,7 @@ namespace PlanetHarvest.UI
             {
                 int index = i;
                 (pills[i], pillLabels[i]) = ScreenKit.Pill(sheet, PillX + i * (PillW + PillGap), PillY, PillW, PillH, 16,
-                    () => ShowCategory(index, true));
+                    () => ShowCategory(index, true), ButtonVoice.Tab);
                 pills[i].name = CategoryPrefix + CategoryIds[i];
                 Symbol(pills[i], pillLabels[i], CategoryIcons[i], UiKit.Paper);
                 pills[i].navigation = new Navigation { mode = Navigation.Mode.None };
@@ -305,6 +306,7 @@ namespace PlanetHarvest.UI
             c.Button = c.Frame.gameObject.AddComponent<Button>();
             c.Button.targetGraphic = c.Frame;
             UiKit.Tint(c.Button);
+            ButtonSound.Give(c.Button, ButtonVoice.None);
             c.Button.onClick.AddListener(() => OnCardClick(c));
             c.Frame.gameObject.AddComponent<ButtonJuice>();
             c.Light = ScreenKit.Light(c.Rect, CardH);
@@ -431,7 +433,7 @@ namespace PlanetHarvest.UI
                 var view = new SlotView();
                 float x = 16 + (i % 2) * 156, y = 46 + (i / 2) * 64;
                 TextMeshProUGUI hidden;
-                (view.Button, hidden) = ScreenKit.Pill(overlay, x, y, 148, 56, 13, () => Assign(index));
+                (view.Button, hidden) = ScreenKit.Pill(overlay, x, y, 148, 56, 13, () => Assign(index), ButtonVoice.None);
                 hidden.gameObject.SetActive(false);
                 view.Button.name = SlotPrefix + i;
                 var image = view.Button.GetComponent<Image>();
@@ -457,7 +459,7 @@ namespace PlanetHarvest.UI
             (unpinButton, unpinLabel) = ScreenKit.Pill(overlay, 16, 368, 148, 36, 15, Unpin);
             unpinButton.name = UnpinName;
             unpinButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            (backButton, backLabel) = ScreenKit.Pill(overlay, 172, 368, 148, 36, 15, CloseHotbarOverlay);
+            (backButton, backLabel) = ScreenKit.Pill(overlay, 172, 368, 148, 36, 15, CloseHotbarOverlay, ButtonVoice.Back);
             backButton.name = "HotbarZurück";
             backButton.navigation = new Navigation { mode = Navigation.Mode.None };
             overlayHint = Text(overlay, "Hinweis", 16, 412, 304, 50, 13, UiKit.Mint, TextRole.Body, false);
@@ -612,7 +614,11 @@ namespace PlanetHarvest.UI
             float now = Time.unscaledTime;
             bool again = c == selected && now - c.LastClick <= DoubleClickSeconds;
             c.LastClick = now;
-            if (c != selected) Select(c, true);
+            if (c != selected)
+            {
+                UiSound.Press(ButtonVoice.Pick);
+                Select(c, true);
+            }
             if (again) Place(c);
         }
 
@@ -696,11 +702,13 @@ namespace PlanetHarvest.UI
             pinnedFrame = Time.frameCount;
             if (mining.PinBuild(slot, selected.Id, out string reason))
             {
+                UiSound.Press(ButtonVoice.Click);
                 overlayMessage = Localization.Format("panel.pinned", SlotKeys[slot]);
                 overlayMessageGood = true;
             }
             else
             {
+                UiSound.Denied();
                 overlayMessage = Localization.Text(reason ?? "hotbar.slotInvalid");
                 overlayMessageGood = false;
             }
@@ -785,6 +793,7 @@ namespace PlanetHarvest.UI
                     Mouse.current?.rightButton.wasPressedThisFrame == true || (input != null && input.Move);
                 if (back)
                 {
+                    UiSound.Press(ButtonVoice.Back);
                     CloseHotbarOverlay();
                     return;
                 }
@@ -801,7 +810,11 @@ namespace PlanetHarvest.UI
             if (keys?.tabKey.wasPressedThisFrame == true) step = keys.shiftKey.isPressed ? -1 : 1;
             if (pad?.rightShoulder.wasPressedThisFrame == true) step = 1;
             if (pad?.leftShoulder.wasPressedThisFrame == true) step = -1;
-            if (step != 0) ShowCategory(category + step, true);
+            if (step != 0)
+            {
+                UiSound.Press(ButtonVoice.Tab);
+                ShowCategory(category + step, true);
+            }
             if (!fresh) return;
             bool submit = keys?.enterKey.wasPressedThisFrame == true || keys?.numpadEnterKey.wasPressedThisFrame == true ||
                 pad?.buttonSouth.wasPressedThisFrame == true;
@@ -844,7 +857,11 @@ namespace PlanetHarvest.UI
                 if (on) hit = cards[i];
             }
             if (hit == null) return;
-            if (hit != selected && !overlayOpen) Select(hit, false);
+            if (hit != selected && !overlayOpen)
+            {
+                UiSound.Press(ButtonVoice.Pick);
+                Select(hit, false);
+            }
             else Reveal(hit);
         }
 

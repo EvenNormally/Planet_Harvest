@@ -1,4 +1,5 @@
 using System.Text;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
@@ -115,14 +116,14 @@ namespace PlanetHarvest.UI
         protected override void Build(float w, float h)
         {
             width = w;
-            (sort, sortLabel) = Pill(root, SortButton, 0, 0, ModeWidth, ModeHeight, 14, () => Apply(SorterRules.WithDevice(Config, false)));
+            (sort, sortLabel) = Pill(root, SortButton, 0, 0, ModeWidth, ModeHeight, 14, () => Apply(SorterRules.WithDevice(Config, false)), ButtonVoice.Tab);
             StoragePart.Face(sort, sortLabel, IconKit.Get(Icon.ActList), 16);
-            (split, splitLabel) = Pill(root, SplitButton, ModeWidth + 4, 0, ModeWidth, ModeHeight, 14, () => Apply(SorterRules.WithDevice(Config, true)));
+            (split, splitLabel) = Pill(root, SplitButton, ModeWidth + 4, 0, ModeWidth, ModeHeight, 14, () => Apply(SorterRules.WithDevice(Config, true)), ButtonVoice.Tab);
             StoragePart.Face(split, splitLabel, IconKit.Get(Icon.ActFlow), 16);
             // An extra of both modes: smaller, and set apart from the choice.
             const float extra = 2 * ModeWidth + 16;
             (contract, contractLabel) = Pill(root, "Sortierer:Auftrag", extra, (ModeHeight - 26) * .5f, w - extra, 26, 12,
-                () => Apply(SorterRules.WithContractFirst(Config, !SorterRules.ContractFirst(Config))));
+                ToggleContract, ButtonVoice.None);
             StoragePart.Face(contract, contractLabel, IconKit.Get(Icon.ActUpgrade), 14);
             BuildBins(w);
 
@@ -230,7 +231,7 @@ namespace PlanetHarvest.UI
             row.Measured = Text(box, "Gemessen", 12, bottomY, 104, Tile, 12, UiKit.Paper, TextRole.Caption);
             row.Rate = StoragePart.MakeStepper(box, prefix + "Rate:" + outlet, 120, bottomY, 136, Tile, 22, direction => Rate(outlet, direction));
             (row.Wait, row.WaitLabel) = Pill(box, prefix + "Wait:" + outlet, w - 156, bottomY, 148, Tile, 12,
-                () => Apply(SorterRules.WithWaits(Config, outlet, !SorterRules.Waits(Config, outlet))));
+                () => ToggleWait(outlet), ButtonVoice.None);
             StoragePart.Tight(row.WaitLabel, 4, 140, Tile);
             return row;
         }
@@ -314,6 +315,20 @@ namespace PlanetHarvest.UI
 
         private void Rate(int outlet, int direction) =>
             Apply(SorterRules.WithRate(Config, outlet, StorageRules.StepOf(StorageRules.RateSteps, SorterRules.Rate(Config, outlet), direction)));
+
+        private void ToggleContract()
+        {
+            bool on = !SorterRules.ContractFirst(Config);
+            UiSound.Toggle(on);
+            Apply(SorterRules.WithContractFirst(Config, on));
+        }
+
+        private void ToggleWait(int outlet)
+        {
+            bool on = !SorterRules.Waits(Config, outlet);
+            UiSound.Toggle(on);
+            Apply(SorterRules.WithWaits(Config, outlet, on));
+        }
 
         private void Preset(int a, int b, int c)
         {

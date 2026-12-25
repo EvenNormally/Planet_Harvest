@@ -79,6 +79,10 @@ namespace PlanetHarvest.Buildings
         private float spin, flare, yaw, targetYaw, dock, shownFill = -1, run;
 
         public bool Any { get; }
+        /// <summary>Times the sorter's head set out for another outlet (sound).</summary>
+        public int HeadTurns { get; private set; }
+        /// <summary>Times a merger flap started to open or to close (sound).</summary>
+        public int FlapMoves { get; private set; }
         /// <summary>Head yaw now (tests).</summary>
         public float Yaw => yaw;
         /// <summary>0 … 1: how far the clamps and the arm are closed/down (tests).</summary>
@@ -128,7 +132,9 @@ namespace PlanetHarvest.Buildings
             if (beacon) beacon.localRotation = Quaternion.AngleAxis(flare, Vector3.up);
 
             // Sorter head: turns the short way to the outlet that hands out; its gate opens while it works.
+            float before = targetYaw;
             if (input.Outlet >= 0) targetYaw = HeadAngle(input.Outlet);
+            if (head && targetYaw != before) HeadTurns++;
             yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, HeadSpeed * seconds);
             if (head) head.localRotation = Quaternion.AngleAxis(yaw, Vector3.up);
             bool aimed = Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) < 5;
@@ -142,6 +148,7 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < flaps.Length; i++)
             {
                 bool wanted = input.Working && i < input.Inlets;
+                if (open[i] == (wanted ? 0 : 1)) FlapMoves++;
                 open[i] = Mathf.MoveTowards(open[i], wanted ? 1 : 0, seconds * 2.5f);
                 flaps[i].Turn(geometry.Flap * open[i], flaps[i].Hinge);
             }

@@ -165,3 +165,4 @@ MonoBehaviour:
   flora: {fileID: 11400000, guid: 995637336d59a4b2885fa8e3bf68eff4, type: 2}
   buildings: {fileID: 11400000, guid: 86860b3ab0ecede4b9dd8500aea1f360, type: 2}
   characters: {fileID: 11400000, guid: 1b3ba49d520ec4d21a5ed166ddd41709, type: 2}
+  sounds: {fileID: 11400000, guid: de8afa05713bf42c1a48d9f50331de84, type: 2}

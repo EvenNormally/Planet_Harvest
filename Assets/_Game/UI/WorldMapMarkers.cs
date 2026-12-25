@@ -467,6 +467,7 @@ namespace PlanetHarvest.UI
             colours.colorMultiplier = 1;
             colours.fadeDuration = .05f;
             button.colors = colours;
+            ButtonSound.Give(button);
             button.onClick.AddListener(() => clicked(index));
             var icon = UiKit.Picture(rim.rectTransform, "Symbol", null, 4, 4, PlateSize - 8, PlateSize - 8);
             var number = UiKit.Label(rim.rectTransform, UiKit.Font, 2, 3, PlateSize - 4, PlateSize - 6, 13, UiKit.Paper, TextRole.Caption, true,

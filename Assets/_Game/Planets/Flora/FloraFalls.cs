@@ -1,4 +1,5 @@
 using PlanetHarvest.Art;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Voxel;
 using UnityEngine;
 
@@ -116,6 +117,17 @@ namespace PlanetHarvest.Planets.Flora
             fall.Body.localRotation = fall.Upright;
             fall.Body.localScale = Vector3.one * plant.Scale;
             fall.Body.gameObject.SetActive(true);
+            if (tree) SoundBoard.PlayAt(SoundId.TreeCrack, transform.TransformPoint(plant.Position), 1, Pitch(plant));
+        }
+
+        /// <summary>Tall trees break and land deeper (the bank adds a little spread of its own).</summary>
+        private static float Pitch(in PlantInfo plant) => Mathf.Lerp(1.12f, .88f, Mathf.InverseLerp(4, 18, plant.Height));
+
+        /// <summary>Leaves and the sound of a small plant that goes at once.</summary>
+        public void Vanish(in PlantInfo plant)
+        {
+            Burst(plant);
+            SoundBoard.PlayAt(SoundId.BushPop, transform.TransformPoint(plant.Position));
         }
 
         private void Update()
@@ -134,7 +146,7 @@ namespace PlanetHarvest.Planets.Flora
         private void Pop(Fall fall)
         {
             float t = fall.Age / SmallSeconds;
-            if (!fall.Burst && t > .45f) { fall.Burst = true; Burst(fall.Plant); }
+            if (!fall.Burst && t > .45f) { fall.Burst = true; Vanish(fall.Plant); }
             if (t >= 1) { End(fall); return; }
             float shake = Mathf.Sin(fall.Age * 62) * 9 * (1 - t);
             fall.Body.localRotation = Quaternion.AngleAxis(shake + t * t * 50, fall.Axis) * fall.Upright;
@@ -155,7 +167,15 @@ namespace PlanetHarvest.Planets.Flora
             float angle = LyingAngle * t * t * t;
             if (t >= 1)
             {
-                if (!fall.Burst) { fall.Burst = true; Burst(fall.Plant, fall.Axis); }
+                if (!fall.Burst)
+                {
+                    fall.Burst = true;
+                    Burst(fall.Plant, fall.Axis);
+                    // Where the crown comes down.
+                    Vector3 up = fall.Plant.Position.normalized;
+                    Vector3 crown = fall.Plant.Position + Quaternion.AngleAxis(LyingAngle, fall.Axis) * up * (fall.Plant.Height * .5f);
+                    SoundBoard.PlayAt(SoundId.TreeImpact, transform.TransformPoint(crown), 1, Pitch(fall.Plant));
+                }
                 float bounce = Mathf.Clamp01((age - TipSeconds) / RestSeconds);
                 angle -= Mathf.Sin(bounce * Mathf.PI) * 5 * (1 - bounce);
             }

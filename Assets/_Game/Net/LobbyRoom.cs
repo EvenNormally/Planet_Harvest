@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PlanetHarvest.Art;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Core;
 using PlanetHarvest.Planets;
 using PlanetHarvest.Player;
@@ -64,6 +65,8 @@ namespace PlanetHarvest.Net
         private GameObject inviteButton;
         private RectTransform startDialog;
         private int language = -1, hints = -1;
+        /// <summary>Whoever is there when this player enters is no arrival: heard are only those who come later.</summary>
+        private bool rosterSeen, roomKnown;
 
         private void Awake()
         {
@@ -90,6 +93,7 @@ namespace PlanetHarvest.Net
 
         private void Start()
         {
+            SoundBoard.Open(models ? models.Sounds : null);
             online = CrewSession.Current == CrewSession.Phase.Lobby && CrewSession.Transport != null;
             if (player)
             {
@@ -165,7 +169,11 @@ namespace PlanetHarvest.Net
         {
             var remote = Find(peer);
             if (remote == null) return;
-            if (remote.Avatar) Destroy(remote.Avatar.gameObject);
+            if (remote.Avatar)
+            {
+                SoundBoard.Play(SoundId.CrewLeave);
+                Destroy(remote.Avatar.gameObject);
+            }
             remotes.Remove(remote);
         }
 
@@ -218,6 +226,7 @@ namespace PlanetHarvest.Net
         private void ApplyRoster(LobbyPacket packet)
         {
             self = packet.self;
+            rosterSeen = true;
             scratchPeers.Clear();
             foreach (var entry in packet.players)
             {
@@ -278,7 +287,10 @@ namespace PlanetHarvest.Net
             }
             if (player && console && player.InteractPressed && CrewSession.Hosting && online && !startDialog.gameObject.activeSelf
                 && (player.transform.position - console.position).sqrMagnitude < ConsoleReach * ConsoleReach)
+            {
+                SoundBoard.Play(SoundId.LobbyConsole);
                 OpenStart(true);
+            }
             float blend = 1 - Mathf.Exp(-12 * Time.deltaTime);
             foreach (var remote in remotes)
             {
@@ -290,6 +302,7 @@ namespace PlanetHarvest.Net
                     remote.Avatar = remote.Figure.transform;
                     remote.Avatar.SetPositionAndRotation(remote.Position, remote.Rotation);
                     remote.Tag = CrewNameTag.Create(remote.Avatar, 1.55f);
+                    if (roomKnown) SoundBoard.Play(SoundId.CrewJoin);
                     // who walks in waves once
                     if (remote.Figure.Rig) remote.Figure.Rig.Play(Characters.Gesture.Wave);
                 }
@@ -303,6 +316,7 @@ namespace PlanetHarvest.Net
                 else remote.Avatar.SetPositionAndRotation(Vector3.Lerp(remote.Avatar.position, remote.Position, blend),
                     Quaternion.Slerp(remote.Avatar.rotation, remote.Rotation, blend));
             }
+            if (rosterSeen || CrewSession.Hosting) roomKnown = true;
             if (now >= nextHud) RefreshHud(now);
         }
 
@@ -359,6 +373,12 @@ namespace PlanetHarvest.Net
 
         // ---------------------------------------------------------------- HUD
 
+        private static void StartGame(bool load)
+        {
+            SoundBoard.Play(SoundId.TitleStart);
+            CrewSession.StartGame(load);
+        }
+
         private void BuildHud()
         {
             font = UiKit.Font;
@@ -391,7 +411,7 @@ namespace PlanetHarvest.Net
             invite.label.text = Localization.Text("lobby.invite");
             inviteButton = invite.button.gameObject;
             inviteButton.SetActive(CrewSession.OverSteam);
-            var leave = FrameKit.Tile(panel, 234, 282, 202, 40, 15, Icon.ActOpen, CrewSession.Leave);
+            var leave = FrameKit.Tile(panel, 234, 282, 202, 40, 15, Icon.ActOpen, CrewSession.Leave, ButtonVoice.Back);
             leave.label.text = Localization.Text("lobby.leave");
 
             startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 258), UiKit.Deep);
@@ -399,13 +419,13 @@ namespace PlanetHarvest.Net
             startHeading = UiKit.Label(startDialog, font, 24, 16, 372, 38, 22, UiKit.Paper, true);
             // The slot was chosen on the title screen: an empty slot starts new, a used one continues (never overwritten).
             bool used = Core.SaveSlots.HasSave(Core.SaveSlots.Folder, Core.SaveSlots.Active);
-            var fresh = FrameKit.Tile(startDialog, 24, 68, 372, 46, 17, Icon.ActMine, () => CrewSession.StartGame(false));
+            var fresh = FrameKit.Tile(startDialog, 24, 68, 372, 46, 17, Icon.ActMine, () => StartGame(false), ButtonVoice.None);
             fresh.label.text = Localization.Text("lobby.new");
             fresh.button.interactable = !used;
-            var load = FrameKit.Tile(startDialog, 24, 124, 372, 46, 17, Icon.ActUnload, () => CrewSession.StartGame(true));
+            var load = FrameKit.Tile(startDialog, 24, 124, 372, 46, 17, Icon.ActUnload, () => StartGame(true), ButtonVoice.None);
             load.label.text = Localization.Text("lobby.load");
             load.button.interactable = used;
-            var back = FrameKit.Tile(startDialog, 24, 190, 372, 46, 17, Icon.StateCross, () => OpenStart(false));
+            var back = FrameKit.Tile(startDialog, 24, 190, 372, 46, 17, Icon.StateCross, () => OpenStart(false), ButtonVoice.Back);
             back.label.text = Localization.Text("lobby.back");
             startDialog.gameObject.SetActive(false);
         }

@@ -765,6 +765,28 @@ namespace PlanetHarvest.Vehicles
             return at / sum;
         }
 
+        /// <summary>
+        /// Moves the welding arms have begun by now (sound; grows with the progress): in the bay an arm reaches out shortly
+        /// before each of its loads comes and leaves it when it sits, outside a drone swings its arm out for every seam.
+        /// </summary>
+        public int ArmMoves(float progress)
+        {
+            float p = Clean(progress);
+            int moves = 0;
+            for (int i = 0; i < loads.Length; i++)
+            {
+                ref var load = ref loads[i];
+                float length = load.End - load.Start;
+                if (site.Bay)
+                {
+                    if (p > load.Start - .1f * length) moves++;
+                    if (p > load.End) moves++;
+                }
+                else if (load.Carried && p > load.Start + (Seat - .03f) * length) moves++;
+            }
+            return moves;
+        }
+
         // ------------------------------------------------------------------ build drones (outside)
 
         /// <summary>

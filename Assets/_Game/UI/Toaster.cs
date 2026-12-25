@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,6 +24,11 @@ namespace PlanetHarvest.UI
         private CanvasGroup group;
         private float until, shownAt;
         private string current;
+        /// <summary>Tone of the message that waits to be heard, and the frame it came in.</summary>
+        private ToastTone tone;
+        private int toneFrame = -1;
+        /// <summary>Sounds played up to the end of each of the last frames, the newest first.</summary>
+        private readonly int[] played = new int[UiCues.CoverFrames];
 
         /// <summary>Room the HUD needs beside the messages: contract strip (300) left, status chips (330) right, margins.</summary>
         private const float SideRoom = 330 + 16 + 8;
@@ -91,6 +97,27 @@ namespace PlanetHarvest.UI
             }
             else queue.Enqueue((text, celebrate));
             while (queue.Count > 4) queue.Dequeue();
+            var heard = celebrate ? ToastTone.Celebrate : ToneOf(text);
+            tone = toneFrame < 0 ? heard : UiCues.Stronger(tone, heard);
+            if (toneFrame < 0) toneFrame = Time.frameCount;
+        }
+
+        /// <summary>The messages of this frame come from a loaded state, nothing just happened: they are only read.</summary>
+        public void Hush() => toneFrame = -1;
+
+        /// <summary>
+        /// A message is heard when it arrives, not when its turn comes, and one frame late: by then the larger sound of the
+        /// same event has played, which says it already. Several messages at once are one sound.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (toneFrame >= 0 && Time.frameCount > toneFrame)
+            {
+                toneFrame = -1;
+                UiSound.Toast(tone, played[played.Length - 1]);
+            }
+            for (int i = played.Length - 1; i > 0; i--) played[i] = played[i - 1];
+            played[0] = SoundBoard.PlayedTotal;
         }
 
         private void Update()
@@ -110,7 +137,7 @@ namespace PlanetHarvest.UI
             label.color = celebrate ? UiKit.OnBright : UiKit.Paper;
             background.color = celebrate ? UiKit.Selection : UiKit.Navy;
             edge.enabled = !celebrate;
-            if (!celebrate) edge.color = ToneOf(text);
+            if (!celebrate) edge.color = ColorOf(ToneOf(text));
             panel.gameObject.SetActive(true);
             // Stay between the contract strip and the status chips, centred below the compass.
             var box = panel.GetComponent<AutoBox>();
@@ -143,10 +170,10 @@ namespace PlanetHarvest.UI
         private static int toneLanguage = -1;
 
         /// <summary>
-        /// Edge colour of a message: compares it with the fixed beginning and end of the known texts. The list is built
+        /// Tone of a message: compares it with the fixed beginning and end of the known texts. The list is built
         /// once per language; a text it does not know is a notice.
         /// </summary>
-        private static Color32 ToneOf(string text)
+        private static ToastTone ToneOf(string text)
         {
             if (toneLanguage != Localization.Revision)
             {
@@ -160,9 +187,13 @@ namespace PlanetHarvest.UI
             }
             foreach (var (head, tail, done) in tones)
                 if (text.StartsWith(head, System.StringComparison.Ordinal) && text.EndsWith(tail, System.StringComparison.Ordinal))
-                    return done ? UiKit.Mint : UiKit.Pink;
-            return UiKit.Selection;
+                    return done ? ToastTone.Done : ToastTone.Refused;
+            return ToastTone.Notice;
         }
+
+        /// <summary>Edge colour of a message.</summary>
+        private static Color32 ColorOf(ToastTone tone) =>
+            tone == ToastTone.Done ? UiKit.Mint : tone == ToastTone.Refused ? UiKit.Pink : UiKit.Selection;
 
         private static void AddTone(string key, bool done)
         {

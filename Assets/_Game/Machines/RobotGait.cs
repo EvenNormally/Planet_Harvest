@@ -60,6 +60,8 @@ namespace PlanetHarvest.Machines
 
         /// <summary>Feet that touched the ground in the last tick (sound, body bob).</summary>
         public int Landed { get; private set; }
+        /// <summary>All feet set down so far: also steps between two looks are noticed (sound).</summary>
+        public int Steps { get; private set; }
         public int Count => feet.Length;
 
         /// <param name="homes">Soles in the rest pose (x right, z forward): front left, front right, (middle,) rear left, rear right.</param>
@@ -132,6 +134,7 @@ namespace PlanetHarvest.Machines
                     foot.Normal = foot.ToNormal;
                     foot.Ahead = foot.ToAhead;
                     Landed++;
+                    Steps++;
                     continue;
                 }
                 air = foot.Group;

@@ -76,6 +76,8 @@ namespace PlanetHarvest.Player
 
         /// <summary>True while a dash runs (it still has time left after this step).</summary>
         public bool Active => remaining > 0;
+        /// <summary>Dashes begun so far (only compared, never reset).</summary>
+        public int Begun { get; private set; }
         /// <summary>Unit direction of the running or last dash.</summary>
         public Vector3 Direction => direction;
         /// <summary>Charges ready now.</summary>
@@ -124,6 +126,7 @@ namespace PlanetHarvest.Player
             {
                 if (!grounded) airDashUsed = true;
                 used++;
+                Begun++;
                 remaining = MovementBoost.DashSeconds;
                 direction = wanted.normalized;
             }

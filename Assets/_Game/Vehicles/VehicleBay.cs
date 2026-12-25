@@ -326,6 +326,8 @@ namespace PlanetHarvest.Vehicles
         private Material finish;
         private EarthMining miner;
         public int Revision { get; private set; }
+        /// <summary>Whole states taken over so far (load, join): who watches for changes starts anew after one.</summary>
+        public int Loads { get; private set; }
         /// <summary>Returns the transform of a rider (crew seat: 0 host, 1–3 guests) on this machine, or null if not present.</summary>
         public Func<int, Transform> RiderTransform { get; set; }
         /// <summary>Metres a ridden hover vehicle floats over the ground (the rider's capsule rides a spring, <see cref="Player.RadialPlayer.HoverRide"/>).</summary>
@@ -423,6 +425,10 @@ namespace PlanetHarvest.Vehicles
         }
         public int Rider(VehicleKind kind) => state[(int)kind].rider;
         public Transform Body(VehicleKind kind) => bodies[(int)kind];
+        /// <summary>Moving parts of a vehicle with their signals, null without a body or a movement table.</summary>
+        internal VehicleRig Rig(VehicleKind kind) => rigs[(int)kind];
+        /// <summary>A parked drift collector is flying to the rider who called it (host; its rig stands still meanwhile).</summary>
+        public bool Called(VehicleKind kind) => calling == (int)kind && state[(int)kind].owned && state[(int)kind].rider < 0;
         /// <summary>Cargo hold of a vehicle, null without one (bike below stage 2, leviathan).</summary>
         public HarvestInventory Cargo(VehicleKind kind) => holds[(int)kind];
         /// <summary>Driver of a heavy vehicle once its body exists, otherwise null.</summary>
@@ -1260,6 +1266,9 @@ namespace PlanetHarvest.Vehicles
 
         private float nextCrush;
         private readonly Vector3[] crushedAt = new Vector3[Catalog.Length];
+        /// <summary>Host: plants run over by vehicles since the scene started, and the vehicle that took the last ones (sound).</summary>
+        public int PlantsCrushed { get; private set; }
+        public VehicleKind CrushedBy { get; private set; }
 
         /// <summary>
         /// Ridden vehicles make their way through the forest (no yield): hover vehicles flatten the undergrowth and must go
@@ -1282,10 +1291,13 @@ namespace PlanetHarvest.Vehicles
                 if (Mathf.Abs(local.magnitude - planet.Earth.SurfaceRadius(local.normalized)) > Mathf.Max(2, spec.Size.y * .5f)) continue;
                 Vector2 size = spec.Footprint;
                 float radius = Mathf.Min(size.x, size.y) * .5f + .4f;
-                miner.ClearPlants(at, radius, !spec.Heavy);
+                int crushed = miner.ClearPlants(at, radius, !spec.Heavy);
                 // Long machines: the circle at the bow as well.
                 float bow = size.y * .5f - radius;
-                if (spec.Heavy && bow > .5f) miner.ClearPlants(at + state[i].rotation * Vector3.forward * bow, radius, false);
+                if (spec.Heavy && bow > .5f) crushed += miner.ClearPlants(at + state[i].rotation * Vector3.forward * bow, radius, false);
+                if (crushed <= 0) continue;
+                PlantsCrushed += crushed;
+                CrushedBy = (VehicleKind)i;
             }
         }
 
@@ -1617,6 +1629,7 @@ namespace PlanetHarvest.Vehicles
         /// </summary>
         public void Restore(VehicleSnapshot[] saved, bool full = false)
         {
+            if (full) Loads++;
             for (int i = 0; i < state.Length; i++)
             {
                 var s = saved != null && i < saved.Length && saved[i] != null ? saved[i] : new VehicleSnapshot();

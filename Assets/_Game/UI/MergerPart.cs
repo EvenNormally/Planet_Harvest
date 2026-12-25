@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -55,7 +56,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < Modes; i++)
             {
                 var mode = (MergerMode)i;
-                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (width + 6), 0, width, 28, 12, () => Apply(MergerRules.WithMode(Config, mode)));
+                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (width + 6), 0, width, 28, 12, () => Apply(MergerRules.WithMode(Config, mode)), ButtonVoice.Tab);
                 StoragePart.Tight(modeLabels[i], 4, width - 8, 28);
             }
             for (int i = 0; i < rows.Length; i++)
@@ -68,7 +69,7 @@ namespace PlanetHarvest.UI
                 row.Title = Text(box, "Name", 30, 5, 118, 22, 13, UiKit.Paper, TextRole.Caption, true);
                 row.Flow = UiGauges.Flow(box, "Fluss", 152, 12, 56, 8, UiKit.Cyan, 5);
                 row.State = Text(box, "Zustand", 216, 5, 124, 22, 12, UiKit.Paper, TextRole.Caption);
-                (row.On, row.OnLabel) = Pill(box, RowPrefix + i, w - 66, 5, 58, 24, 12, () => Toggle(index));
+                (row.On, row.OnLabel) = Pill(box, RowPrefix + i, w - 66, 5, 58, 24, 12, () => Toggle(index), ButtonVoice.None);
                 StoragePart.Tight(row.OnLabel, 4, 50, 24);
                 row.Weight = StoragePart.MakeStepper(box, RowPrefix + i + ":Rang", 12, 33, 196, 24, 24, direction => Weight(index, direction), MergerRules.MaxWeight);
                 row.Rate = StoragePart.MakeStepper(box, RowPrefix + i + ":Rate", w - 158, 33, 150, 24, 24, direction => Rate(index, direction));
@@ -116,7 +117,9 @@ namespace PlanetHarvest.UI
         private void Toggle(int index)
         {
             int line = rows[index].Line;
-            Set(index, !MergerRules.InletOn(Config, line), MergerRules.Weight(Config, line), MergerRules.Rate(Config, line));
+            bool on = !MergerRules.InletOn(Config, line);
+            UiSound.Toggle(on);
+            Set(index, on, MergerRules.Weight(Config, line), MergerRules.Rate(Config, line));
         }
 
         private void Weight(int index, int direction)
