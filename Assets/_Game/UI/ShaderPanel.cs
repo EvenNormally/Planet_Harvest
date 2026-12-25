@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using PlanetHarvest.Art;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -89,14 +90,14 @@ namespace PlanetHarvest.UI
             panel.gameObject.AddComponent<FitToScreen>();
             panel.GetComponent<Image>().raycastTarget = true;
             title = UiKit.Label(panel, font, 16, 10, 120, 32, 22, UiKit.Paper, true);
-            compare = Small(panel, 142, 12, 150, 28, ToggleCompare);
+            compare = Small(panel, 142, 12, 150, 28, ToggleCompare, ButtonVoice.None);
             Hover(compare.transform.parent.gameObject, "look.compare.help");
-            hide = Small(panel, 298, 12, 118, 28, () => SetHidden(true));
+            hide = Small(panel, 298, 12, 118, 28, () => SetHidden(true), ButtonVoice.Back);
             for (int g = 0; g < LookParams.GroupCount; g++)
             {
                 int index = g;
                 const float tab = (Width - 24) / LookParams.GroupCount;
-                var (button, label) = UiKit.Button(panel, font, 12 + g * tab, 50, tab - 3, 30, () => ShowGroup((LookGroup)index));
+                var (button, label) = UiKit.Button(panel, font, 12 + g * tab, 50, tab - 3, 30, () => ShowGroup((LookGroup)index), ButtonVoice.Tab);
                 UiText.Apply(label, TextRole.Value, 12);
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 8;
@@ -122,9 +123,9 @@ namespace PlanetHarvest.UI
             resetGroup = Small(panel, 12, 478 + Below, 200, 30, () => { ShaderLook.ResetGroup(group); Say("look.status.resetGroup", Localization.Text("look.group." + group)); });
             resetAll = Small(panel, 218, 478 + Below, 200, 30, () => { ShaderLook.ResetAll(); Say("look.status.resetAll"); });
             UiGauges.Seam(panel, 16, 514 + Below, Width - 32).name = "Trenner";
-            Small(panel, 12, 522 + Below, 30, 30, () => StepPreset(-1)).text = "<";
+            Small(panel, 12, 522 + Below, 30, 30, () => StepPreset(-1), ButtonVoice.Step).text = "<";
             presetName = UiKit.Label(panel, font, 46, 522 + Below, 214, 30, 14, UiKit.Mint, TextRole.Value, true, TextAlignmentOptions.Center);
-            Small(panel, 264, 522 + Below, 30, 30, () => StepPreset(1)).text = ">";
+            Small(panel, 264, 522 + Below, 30, 30, () => StepPreset(1), ButtonVoice.Step).text = ">";
             load = Small(panel, 300, 522 + Below, 118, 30, LoadPreset);
             nameField = Field(panel, 12, 558 + Below, 186, 30, 14);
             nameField.characterLimit = ShaderLookStore.MaxPresetName;
@@ -136,7 +137,7 @@ namespace PlanetHarvest.UI
             // Main action of the panel: warning paint with dark text.
             ((Image)apply.transform.parent.GetComponent<Button>().targetGraphic).color = UiKit.Selection;
             apply.color = UiKit.OnBright;
-            cancel = Small(panel, 218, 612 + Below, 200, 32, Cancel);
+            cancel = Small(panel, 218, 612 + Below, 200, 32, Cancel, ButtonVoice.Back);
             BuildPicker(screen);
             BuildChip(screen);
             panel.gameObject.SetActive(false);
@@ -149,9 +150,10 @@ namespace PlanetHarvest.UI
             rect.anchoredPosition = new Vector2(x, 0);
         }
 
-        private TextMeshProUGUI Small(RectTransform parent, float x, float y, float w, float h, UnityEngine.Events.UnityAction action)
+        private TextMeshProUGUI Small(RectTransform parent, float x, float y, float w, float h, UnityEngine.Events.UnityAction action,
+            ButtonVoice voice = ButtonVoice.Click)
         {
-            var (_, label) = UiKit.Button(parent, font, x, y, w, h, action);
+            var (_, label) = UiKit.Button(parent, font, x, y, w, h, action, voice);
             UiText.Apply(label, TextRole.Value, 13);
             return label;
         }
@@ -168,7 +170,7 @@ namespace PlanetHarvest.UI
             row.Name.overflowMode = TextOverflowModes.Ellipsis;
             if (param.Kind == LookKind.Toggle)
             {
-                row.Toggle = Small(area, 166, 2, 96, RowHeight - 6, () => Change(row, row.Param.On(ShaderLook.Current) ? 0 : 1));
+                row.Toggle = Small(area, 166, 2, 96, RowHeight - 6, () => Throw(row), ButtonVoice.None);
                 ScreenKit.Light((RectTransform)row.Toggle.transform.parent, RowHeight - 6);
                 Hover(row.Toggle.transform.parent.gameObject, param.HelpKey);
             }
@@ -192,6 +194,7 @@ namespace PlanetHarvest.UI
                 var button = swatch.gameObject.AddComponent<Button>();
                 button.targetGraphic = swatch;
                 button.transition = Selectable.Transition.None;
+                ButtonSound.Give(button);
                 button.onClick.AddListener(() => TogglePicker(row));
                 Hover(swatch.gameObject, param.HelpKey);
                 row.Swatch = swatch;
@@ -325,6 +328,13 @@ namespace PlanetHarvest.UI
             if (row != null) Change(row, value);
         }
 
+        private void Throw(Row row)
+        {
+            bool on = !row.Param.On(ShaderLook.Current);
+            UiSound.Toggle(on);
+            Change(row, on ? 1 : 0);
+        }
+
         private void Change(Row row, float value)
         {
             row.Param.Set(ShaderLook.Current, value);
@@ -357,6 +367,7 @@ namespace PlanetHarvest.UI
         public void ToggleCompare()
         {
             ShaderLook.Comparing = !ShaderLook.Comparing;
+            UiSound.Toggle(ShaderLook.Comparing);
             helpKey = "look.compare.help";
             Sync();
         }

@@ -216,6 +216,8 @@ namespace PlanetHarvest.Station
             Pad = padRoot.gameObject.AddComponent<TeleportPad>();
             Pad.Assemble(CrewLocation.Station, layout, models, RoomFinish);
             doorShut = new float[layout.Doors.Length];
+            doorWanted = new float[layout.Doors.Length];
+            for (int i = 0; i < doorWanted.Length; i++) doorWanted[i] = -1;
 
             var rooms = new GameObject("Werkzeugraum").transform;
             rooms.SetParent(transform, false);
@@ -576,6 +578,8 @@ namespace PlanetHarvest.Station
         private const float DoorReach = 3.5f, DoorSeconds = .45f;
         private float wingTurn, wingSpeed;
         private float[] doorShut = System.Array.Empty<float>();
+        /// <summary>Where every door slides to (0 open, 1 shut), -1 before the first look: standing doors make no sound.</summary>
+        private float[] doorWanted = System.Array.Empty<float>();
 
         /// <summary>One angle for all wings, as the model asks for: towards the sun, without one a slow sway.</summary>
         private float WingTarget(float time)
@@ -596,6 +600,11 @@ namespace PlanetHarvest.Station
                 var door = layout.Doors[i];
                 float x = eye.x - door.Centre.x, z = eye.z - door.Centre.z;
                 float target = x * x + z * z < DoorReach * DoorReach ? 0 : 1;
+                if (doorWanted[i] != target)
+                {
+                    if (doorWanted[i] >= 0) Audio.CarriedSound.Play(target > 0 ? Audio.SoundId.StationDoorClose : Audio.SoundId.StationDoorOpen, ToWorld(door.Centre));
+                    doorWanted[i] = target;
+                }
                 if (doorShut[i] == target) continue;
                 doorShut[i] = Mathf.MoveTowards(doorShut[i], target, step);
                 door.Move(Mathf.SmoothStep(0, 1, doorShut[i]));
@@ -625,9 +634,13 @@ namespace PlanetHarvest.Station
             nextBoard = 0;
         }
 
+        /// <summary>How often the crew cheered so far (sound).</summary>
+        public int Cheers { get; private set; }
+
         /// <summary>The station crew throws their arms up when a stage is done (and for the great shots).</summary>
         public void Cheer()
         {
+            Cheers++;
             foreach (var animator in crew)
                 if (animator && animator.runtimeAnimatorController) animator.Play("Cheer", 0, 0);
             foreach (var rig in crewRigs) if (rig) rig.SetCheer(true);

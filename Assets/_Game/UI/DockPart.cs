@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Vehicles;
@@ -43,13 +44,13 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < Modes; i++)
             {
                 var mode = (DockMode)i;
-                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (width + 8), 0, width, 30, 13, () => Apply(DockRules.WithMode(Config, mode)));
+                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (width + 8), 0, width, 30, 13, () => Apply(DockRules.WithMode(Config, mode)), ButtonVoice.Tab);
                 var symbol = UiKit.Picture((RectTransform)modes[i].transform, "Symbol", IconKit.Get(i == 0 ? Icon.ActUnload : Icon.ActLoad), 10, 7, 16, 16);
                 symbol.color = UiKit.Paper;
                 modeLabels[i].rectTransform.anchoredPosition = new Vector2(30, -1);
                 modeLabels[i].rectTransform.sizeDelta = new Vector2(width - 60, 28);
             }
-            (material, materialLabel) = Pill(root, MaterialButton, 0, 38, w, 28, 12, NextMaterial);
+            (material, materialLabel) = Pill(root, MaterialButton, 0, 38, w, 28, 12, NextMaterial, ButtonVoice.Step);
             materialIcon = UiKit.Picture((RectTransform)material.transform, "Material", null, 10, 5, 18, 18);
 
             const float panelY = 74, vesselY = 126, textHeight = 22;

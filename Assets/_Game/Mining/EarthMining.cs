@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Core;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Planets;
@@ -954,6 +955,8 @@ namespace PlanetHarvest.Mining
 
         private void SetMenu(FieldMenu menu)
         {
+            // Loading and joining close whatever was open without a sound.
+            if (feedback && loadedFrame != Time.frameCount) UiSound.Window(ToolTone.Window(Menu, menu));
             if (!IsSubMenu(menu)) menuReturn = FieldMenu.Closed;
             Menu = menu;
             Desk = null;
@@ -968,9 +971,22 @@ namespace PlanetHarvest.Mining
         {
             bool owned = Equipment.Tools.Owns(tool);
             if (!owned && !BuysAt(Station.StationDesk.Tools)) return false;
-            if (Crew.IsGuest) { Crew.Request("equip", (int)tool); return true; }
-            if (!Equipment.Tools.Select(tool, Elevator.Freight, !owned)) return false;
-            if (!owned) Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
+            if (Crew.IsGuest)
+            {
+                Crew.Request("equip", (int)tool);
+                if (!owned) AwaitPurchase();
+                return true;
+            }
+            if (!Equipment.Tools.Select(tool, Elevator.Freight, !owned))
+            {
+                if (!owned) HeardPurchase(false);
+                return false;
+            }
+            if (!owned)
+            {
+                Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
+                HeardPurchase(true);
+            }
             Equipment.Compose(ScannerUnlocked);
             Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(tool)), Inventory);
             return true;
@@ -1162,8 +1178,14 @@ namespace PlanetHarvest.Mining
         public void CallCollector()
         {
             if (Location != Station.CrewLocation.Planet || Riding != null) return;
-            if (Crew.IsGuest) Crew.Request("vehicle_call", 0);
-            else Notify(UI.Localization.Text(Vehicles.TryCall(RiderId, transform.position, transform.rotation) ? "vehicle.called" : "vehicle.callNone"));
+            if (Crew.IsGuest)
+            {
+                Crew.Request("vehicle_call", 0);
+                HeardAnswer(Vehicles.OwnsCollector, SoundId.CollectorCall);
+            }
+            else
+                Notify(UI.Localization.Text(HeardAnswer(Vehicles.TryCall(RiderId, transform.position, transform.rotation), SoundId.CollectorCall)
+                    ? "vehicle.called" : "vehicle.callNone"));
         }
 
         // ------------------------------------------------------------------ hotbar pins (ENTSCHEIDUNGEN.md #174)
@@ -1208,9 +1230,11 @@ namespace PlanetHarvest.Mining
             var check = Elevator.PlatformAlarm ? Progression.FireCheck.Held : freight.CheckFire();
             if (check != Progression.FireCheck.Ready)
             {
+                SoundBoard.Play(SoundId.FireRefused);
                 Notify(UI.Localization.Text(FireKey(check)));
                 return false;
             }
+            SoundBoard.Play(SoundId.FireArmed);
             if (Crew.IsGuest) { Crew.Request("fire", 0); return true; }
             return freight.Fire();
         }
@@ -1276,7 +1300,11 @@ namespace PlanetHarvest.Mining
             if (unloadDone) return;
             if (Inventory.Amount == 0)
             {
-                if (player.InteractPressed) Notify(UI.Localization.Text("unload.nothing"));
+                if (player.InteractPressed)
+                {
+                    SoundBoard.Play(SoundId.UnloadEmpty);
+                    Notify(UI.Localization.Text("unload.nothing"));
+                }
                 unloadDone = true;
                 return;
             }
@@ -1284,6 +1312,8 @@ namespace PlanetHarvest.Mining
             UnloadProgress = Mathf.Clamp01(unloadHeld / UnloadSeconds);
             if (UnloadProgress < 1) return;
             unloadDone = true;
+            SoundBoard.Play(SoundId.UnloadDone);
+            if (feedback) feedback.Tools.AwaitSale();
             if (Crew.IsGuest) { Crew.Request("unload", 0); Notify(UI.Localization.Text("unload.sent")); }
             else Notify(UnloadAt(Inventory));
             Crew.ShowGesture(Characters.Gesture.Deliver);
@@ -1309,9 +1339,11 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest)
             {
                 Crew.Request(stow ? "vehicle_stow" : "vehicle_take", (int)kind, new Vector3Int((int)material, 0, 0));
+                SoundBoard.Play(stow ? SoundId.StoreIn : SoundId.StoreOut);
                 return;
             }
             long moved = Vehicles.MoveHold(kind, RiderId, Inventory, transform.position, material, stow, out string result);
+            HeardAnswer(moved > 0, stow ? SoundId.StoreIn : SoundId.StoreOut);
             Notify(UI.Localization.Format(result, moved / HarvestInventory.CubicMetre));
         }
 
@@ -1358,6 +1390,7 @@ namespace PlanetHarvest.Mining
 
         private void ResetUnload()
         {
+            if (unloadHeld > 0 && !unloadDone) SoundBoard.Play(SoundId.HoldCancel);
             unloadHeld = 0;
             UnloadProgress = 0;
             unloadDone = false;
@@ -1368,9 +1401,7 @@ namespace PlanetHarvest.Mining
         {
             if (!player.InteractHeld)
             {
-                fireHeld = 0;
-                FireProgress = 0;
-                fireDone = false;
+                ResetFire();
                 return;
             }
             if (fireDone) return;
@@ -1381,6 +1412,7 @@ namespace PlanetHarvest.Mining
                 fireDone = true;
                 return;
             }
+            if (fireHeld <= 0) SoundBoard.Play(SoundId.FireLever);
             fireHeld += Time.deltaTime;
             FireProgress = Mathf.Clamp01(fireHeld / FireHoldSeconds);
             if (FireProgress < 1) return;
@@ -1390,6 +1422,13 @@ namespace PlanetHarvest.Mining
             Crew.ShowGesture(Characters.Gesture.Interact);
         }
 
+        private void ResetFire()
+        {
+            if (fireHeld > 0 && !fireDone) SoundBoard.Play(SoundId.HoldCancel);
+            fireHeld = 0;
+            FireProgress = 0;
+            fireDone = false;
+        }
 
         /// <summary>True for points inside the protected zone around elevator and workbench.</summary>
         internal bool NearBase(Vector3 world) =>
@@ -1547,12 +1586,14 @@ namespace PlanetHarvest.Mining
 
         /// <summary>Number of full world states applied (load, join, back to solo); the quota jumps then are no mining.</summary>
         public int WorldLoads { get; private set; }
+        private int loadedFrame = -1;
 
         /// <summary>Loading or joining: a finished expedition shows the empty heart chamber, the cutscene does not replay.</summary>
         public void RestoreFinale(bool done)
         {
             // Called for every full state (load, join, back to solo): quota watchers reseed instead of commenting the jump.
             WorldLoads++;
+            loadedFrame = Time.frameCount;
             FinaleDone = done;
             EndingShown = done;
             if (Finale != null) Finale.SetAftermath(done);
@@ -1575,7 +1616,12 @@ namespace PlanetHarvest.Mining
             ScanRan = ScannerUnlocked;
             ScanFound = false;
             if (!ScannerUnlocked)
+            {
+                SoundBoard.Play(SoundId.UiDenied);
                 return Say(UI.Localization.Text("finale.scannerLocked"));
+            }
+            SoundBoard.Play(SoundId.ScanPing);
+            if (feedback) feedback.Tools.AwaitScan();
             // Only the elevator is missing and nothing stops it any more: it waits for the button (#255).
             if (FinaleWaitsForElevator && Elevator.LowerStatus(out _) == Logistics.LowerCheck.Ready)
                 return Say(UI.Localization.Text("scanner.platformReady"));
@@ -2612,8 +2658,15 @@ namespace PlanetHarvest.Mining
         /// <summary>Local player: takes from a capsule (a guest asks the host).</summary>
         public bool TakeCapsule(int id)
         {
-            if (Crew.IsGuest) { Crew.RequestCapsuleTake(id); return true; }
-            return TakeCapsule(id, Inventory, RiderId) > 0;
+            bool taken;
+            if (Crew.IsGuest)
+            {
+                Crew.RequestCapsuleTake(id);
+                taken = Inventory.FreeForOre > 0;
+            }
+            else taken = TakeCapsule(id, Inventory, RiderId) > 0;
+            SoundBoard.Play(taken ? SoundId.CapsulePickup : SoundId.RefusePackFull);
+            return taken || Crew.IsGuest;
         }
 
         /// <summary>Whether capsule <paramref name="id"/> floats within E reach (plus <paramref name="slack"/>) of a world point.</summary>
@@ -2663,8 +2716,13 @@ namespace PlanetHarvest.Mining
         {
             if (!BuysAt(Station.StationDesk.Vehicles)) return false;
             int level = Vehicles.Level(kind);
-            if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
-            if (Vehicles.TryUpgrade(kind, Elevator.Freight, true, level))
+            if (Crew.IsGuest)
+            {
+                Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0));
+                AwaitPurchase();
+                return true;
+            }
+            if (HeardPurchase(Vehicles.TryUpgrade(kind, Elevator.Freight, true, level)))
             {
                 Hub.PlayUpgrade(Station.StationDesk.Vehicles, Vehicles.Level(kind), (int)kind);
                 Notify(VehicleStageText(kind, Vehicles.Level(kind)));
@@ -2704,8 +2762,13 @@ namespace PlanetHarvest.Mining
         public bool ChooseSkill(int index)
         {
             if (Menu != FieldMenu.Skills) return false;
-            if (Crew.IsGuest) { Crew.Request("skill", index); return true; }
-            if (!Equipment.Upgrades.Skills.TryBuy(index, Elevator.Freight)) return false;
+            if (Crew.IsGuest)
+            {
+                Crew.Request("skill", index);
+                AwaitPurchase(true);
+                return true;
+            }
+            if (!HeardPurchase(Equipment.Upgrades.Skills.TryBuy(index, Elevator.Freight), SoundId.SkillBought)) return false;
             Inventory.Expand(Equipment.Upgrades.Capacity);
             Notify(UI.Localization.Format("skill.bought", UI.Localization.Text("skill." + Progression.SkillCatalog.Nodes[index].Id)));
             return true;
@@ -2751,6 +2814,7 @@ namespace PlanetHarvest.Mining
         {
             if (keys == null || !keys.xKey.wasPressedThisFrame || Location != Station.CrewLocation.Planet) return;
             var skills = Equipment.Upgrades.Skills;
+            if (skills.BearingLevel > 0 || skills.Sonar) SoundBoard.Play(SoundId.SonarPing);
             if (skills.BearingLevel > 0) Notify(Bearing(skills.BearingLevel, skills.SonarRange));
             else if (skills.Sonar) Notify(Sonar(skills.SonarRange));
         }
@@ -2802,8 +2866,13 @@ namespace PlanetHarvest.Mining
         public bool ChooseUpgrade(UpgradeAxis axis)
         {
             if (!BuysAt(Station.StationDesk.Pack)) return false;
-            if (Crew.IsGuest) { Crew.Request("upgrade", (int)axis); return true; }
-            bool bought = Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
+            if (Crew.IsGuest)
+            {
+                Crew.Request("upgrade", (int)axis);
+                AwaitPurchase();
+                return true;
+            }
+            bool bought = HeardPurchase(Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory));
             if (bought) Hub.PlayUpgrade(Station.StationDesk.Pack, Equipment.Upgrades.Level(axis), (int)axis);
             return bought;
         }
@@ -2815,8 +2884,13 @@ namespace PlanetHarvest.Mining
         public bool ChooseToolLevel(MiningTool tool)
         {
             if (!BuysAt(Station.StationDesk.ToolStages)) return false;
-            if (Crew.IsGuest) { Crew.Request("tool_upgrade", (int)tool); return true; }
-            bool bought = Equipment.Tools.Upgrade(tool, Elevator.Freight, true);
+            if (Crew.IsGuest)
+            {
+                Crew.Request("tool_upgrade", (int)tool);
+                AwaitPurchase();
+                return true;
+            }
+            bool bought = HeardPurchase(Equipment.Tools.Upgrade(tool, Elevator.Freight, true));
             if (bought)
             {
                 Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Tools.Level(tool), (int)tool);
@@ -2832,8 +2906,13 @@ namespace PlanetHarvest.Mining
         public bool ChooseScannerLevel()
         {
             if (!BuysAt(Station.StationDesk.Tools)) return false;
-            if (Crew.IsGuest) { Crew.Request("scanner_upgrade", Equipment.Tools.ScannerLevel); return true; }
-            bool bought = Equipment.Tools.UpgradeScanner(Elevator.Freight, true);
+            if (Crew.IsGuest)
+            {
+                Crew.Request("scanner_upgrade", Equipment.Tools.ScannerLevel);
+                AwaitPurchase();
+                return true;
+            }
+            bool bought = HeardPurchase(Equipment.Tools.UpgradeScanner(Elevator.Freight, true));
             if (bought)
             {
                 int level = Equipment.Tools.ScannerLevel;
@@ -2848,9 +2927,14 @@ namespace PlanetHarvest.Mining
         public bool ChooseConsumable(ConsumableKind kind)
         {
             if (!BuysAt(Station.StationDesk.Tools)) return false;
-            if (Crew.IsGuest) { Crew.Request("consumable_buy", (int)kind); return true; }
+            if (Crew.IsGuest)
+            {
+                Crew.Request("consumable_buy", (int)kind);
+                AwaitPurchase();
+                return true;
+            }
             int before = Equipment.Consumables.Count(kind);
-            bool bought = Equipment.Consumables.TryBuy(kind, Elevator.Freight, true);
+            bool bought = HeardPurchase(Equipment.Consumables.TryBuy(kind, Elevator.Freight, true));
             if (bought)
             {
                 Hub.PlayUpgrade(Station.StationDesk.Tools, 0);
@@ -2866,8 +2950,13 @@ namespace PlanetHarvest.Mining
         public bool ChooseBlastUpgrade()
         {
             if (!BuysAt(Station.StationDesk.ToolStages)) return false;
-            if (Crew.IsGuest) { Crew.Request("consumable_buy", -1); return true; }
-            bool bought = Equipment.Consumables.TryBuyBlast(Elevator.Freight, true);
+            if (Crew.IsGuest)
+            {
+                Crew.Request("consumable_buy", -1);
+                AwaitPurchase();
+                return true;
+            }
+            bool bought = HeardPurchase(Equipment.Consumables.TryBuyBlast(Elevator.Freight, true));
             if (bought) Hub.PlayUpgrade(Station.StationDesk.ToolStages, Equipment.Consumables.BlastLevel);
             return bought;
         }
@@ -2880,9 +2969,15 @@ namespace PlanetHarvest.Mining
         public void ThrowConsumable(ConsumableKind kind)
         {
             if (Time.time < nextThrow || Location != Station.CrewLocation.Planet || Riding != null) return;
-            if (!Equipment.Consumables.Has(kind)) { Notify(UI.Localization.Text("dynamite.empty")); return; }
+            if (!Equipment.Consumables.Has(kind))
+            {
+                SoundBoard.Play(SoundId.RefuseRecharging);
+                Notify(UI.Localization.Text("dynamite.empty"));
+                return;
+            }
             nextThrow = Time.time + ThrowInterval;
             Equipment.Swing();
+            SoundBoard.Play(SoundId.DynamiteThrow);
             if (Crew.IsGuest) { Crew.Request("throw", (int)kind); return; }
             if (!Equipment.Consumables.TryUse(kind)) return;
             LaunchDynamite(view.transform.position, view.transform.forward, Inventory, Equipment.Consumables.BlastRadius);
@@ -2971,6 +3066,7 @@ namespace PlanetHarvest.Mining
                 Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, up);
                 if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(planet.transform.forward, up);
                 Place(Station.CrewLocation.Planet, world, Quaternion.LookRotation(forward.normalized, up));
+                SoundBoard.Play(SoundId.Freed);
                 Notify(UI.Localization.Text("player.freed"));
             }
             else if (verdict == Player.StuckRule.Verdict.ReturnToBase)
@@ -3020,7 +3116,7 @@ namespace PlanetHarvest.Mining
             AtIntake = false;
             AtTerminal = false;
             // Looked away from the firing console in the frame before: the hold starts over.
-            if (!AtConsole) { fireHeld = 0; FireProgress = 0; fireDone = false; }
+            if (!AtConsole) ResetFire();
             AtConsole = false;
             AimedRobot = -1;
             AimedBox = false;
@@ -3270,9 +3366,13 @@ namespace PlanetHarvest.Mining
             if (mount)
             {
                 if (Crew.IsGuest) Crew.Request("vehicle_mount", (int)NearVehicle.Value);
-                else Notify(Vehicles.TryMount(NearVehicle.Value, RiderId, transform.position)
-                    ? UI.Localization.Format("msg.vehicleRide", global::PlanetHarvest.Vehicles.VehicleBay.Spec(NearVehicle.Value).Name)
-                    : UI.Localization.Text("msg.vehicleTaken"));
+                else if (Vehicles.TryMount(NearVehicle.Value, RiderId, transform.position))
+                    Notify(UI.Localization.Format("msg.vehicleRide", global::PlanetHarvest.Vehicles.VehicleBay.Spec(NearVehicle.Value).Name));
+                else
+                {
+                    SoundBoard.Play(SoundId.UiDenied);
+                    Notify(UI.Localization.Text("msg.vehicleTaken"));
+                }
                 return;
             }
             // Salvage capsule in reach and in view: E takes as much as fits into the backpack (Plan 3.4).
@@ -3298,6 +3398,7 @@ namespace PlanetHarvest.Mining
                 {
                     // Scanner in hand (stage 1): R chooses the material filter of the next scan (runtime state only).
                     ScannerFilter = Progression.ResidueScanner.NextFilter(ScannerFilter);
+                    SoundBoard.Play(SoundId.ScanFilter);
                     Notify(UI.Localization.Format("scanner.filter", ScannerFilter == MaterialId.None
                         ? UI.Localization.Text("scanner.filterAll") : ScannerFilter.Name()));
                 }
@@ -3308,6 +3409,7 @@ namespace PlanetHarvest.Mining
                     var held = Equipment.Tools.Active;
                     int options = HandToolCatalog.Options(held, Equipment.Tools.Level(held));
                     Profile = (DrillProfile)(options > 1 ? ((int)Profile + 1) % options : 0);
+                    SoundBoard.Play(ToolTone.Option(held, Equipment.Tools.Level(held), (int)Profile));
                     if (ToolOptionKey != null) Notify(UI.Localization.Text(ToolOptionKey));
                 }
             }
@@ -3358,6 +3460,7 @@ namespace PlanetHarvest.Mining
                     // Right button: drop a charge (venting the heat), a sweep or a planned tunnel.
                     trigger.Cancel();
                     fired = TriggerEvent.Cancel;
+                    if (input != ToolInput.Continuous) SoundBoard.Play(SoundId.HoldCancel);
                 }
             }
             else if (trigger.Holding || trigger.Armed)
@@ -3375,6 +3478,7 @@ namespace PlanetHarvest.Mining
                 landscape.TryPopMushroom(view.transform.position, view.transform.forward, hitSomething ? hit.distance + .3f : toolReach))
             {
                 DropToolInput();
+                SoundBoard.Play(SoundId.MushroomPop);
                 Notify(UI.Localization.Format("msg.confetti", landscape.ConfettiPops));
                 ShowUse();
                 return;
@@ -3501,10 +3605,22 @@ namespace PlanetHarvest.Mining
                 {
                     // E at a stage container loads only its material; what it cannot take stays in the backpack.
                     long room = Elevator.Freight.NeededForContract(bin.Material);
-                    if (Inventory.AmountOf(bin.Material) == 0) Notify(UI.Localization.Text("stage.nothing"));
-                    else if (room <= 0) Notify(UI.Localization.Text("stage.full"));
-                    else if (Crew.IsGuest) Crew.Request("load", (int)bin.Material);
-                    else Elevator.Freight.Load(Inventory, bin.Material, room);
+                    if (Inventory.AmountOf(bin.Material) == 0)
+                    {
+                        SoundBoard.Play(SoundId.UnloadEmpty);
+                        Notify(UI.Localization.Text("stage.nothing"));
+                    }
+                    else if (room <= 0)
+                    {
+                        SoundBoard.Play(SoundId.UiDenied);
+                        Notify(UI.Localization.Text("stage.full"));
+                    }
+                    else
+                    {
+                        SoundBoard.Play(SoundId.ContainerLoad);
+                        if (Crew.IsGuest) Crew.Request("load", (int)bin.Material);
+                        else Elevator.Freight.Load(Inventory, bin.Material, room);
+                    }
                 }
                 return;
             }
@@ -3827,6 +3943,7 @@ namespace PlanetHarvest.Mining
         private void MarkGrab(int level, Vector3Int cell)
         {
             if (!AlienToolRules.AddGrabTarget(shotPoints, ref shotPointCount, cell, AlienToolRules.GrabSpacing(level))) return;
+            SoundBoard.Play(SoundId.GrappleMark);
             if (shotPointCount > 1) Notify(UI.Localization.Format("tool.grabMarked", shotPointCount, AlienToolRules.MaxGrabTargets));
         }
 
@@ -3844,27 +3961,40 @@ namespace PlanetHarvest.Mining
                     return;
                 case ToolInput.Throw:
                     if (fired != TriggerEvent.Fire) return;
+                    bool recharging = cooldowns.ReadyIn(tool, now) > 0;
                     if (Crew.IsGuest)
                     {
                         // The host checks recharge and detonator with the same rules.
-                        if (!values.Has(ToolFeature.Detonator) && !cooldowns.TryUse(tool, level, now)) return;
+                        if (!values.Has(ToolFeature.Detonator) && !cooldowns.TryUse(tool, level, now))
+                        {
+                            SoundBoard.Play(SoundId.RefuseRecharging);
+                            return;
+                        }
                         Crew.Request("singularity", 0);
                     }
-                    else if (!UseSingularity(Inventory, Equipment.Tools, cooldowns, now, 0, view.transform.position, forward)) return;
+                    else if (!UseSingularity(Inventory, Equipment.Tools, cooldowns, now, 0, view.transform.position, forward))
+                    {
+                        SoundBoard.Play(SoundId.RefuseRecharging);
+                        return;
+                    }
                     float readyIn = cooldowns.ReadyIn(tool, now);
+                    // A throw starts the recharge, the detonator does not touch it.
+                    bool thrown = !recharging && readyIn > 0;
                     if (Crew.IsGuest && values.Has(ToolFeature.Detonator))
                     {
                         // Only the host knows whether this click threw or detonated: while the shown recharge runs, it detonated.
                         var gauge = Equipment.ActiveRig;
-                        readyIn = gauge != null && gauge.ReadyIn > 0 ? gauge.ReadyIn : values.RepeatSeconds;
+                        thrown = gauge == null || gauge.ReadyIn <= 0;
+                        readyIn = thrown ? values.RepeatSeconds : gauge.ReadyIn;
                     }
                     Equipment.Strike(readyIn);
-                    feedback.AlienCue(MiningTool.SingularityLauncher);
+                    SoundBoard.Play(thrown ? SoundId.SingularityThrow : SoundId.SingularityTrigger);
                     return;
                 case ToolInput.Charge:
                     if (fired == TriggerEvent.Begin && charge.Locked(now))
                     {
                         trigger.Cancel();
+                        SoundBoard.Play(SoundId.RefuseRecharging);
                         Notify(UI.Localization.Text("tool.overheated"));
                         return;
                     }
@@ -3875,6 +4005,7 @@ namespace PlanetHarvest.Mining
                         if (!charge.Charge(Time.deltaTime, values.ChargeSeconds, now, tool == MiningTool.PlasmaDrill))
                         {
                             trigger.Cancel();
+                            SoundBoard.Play(SoundId.Overheat);
                             Notify(UI.Localization.Text("tool.overheat"));
                             return;
                         }
@@ -3889,6 +4020,7 @@ namespace PlanetHarvest.Mining
                     if (tool == MiningTool.GravityGrapple && heat < 1)
                     {
                         shotPointCount = 0;
+                        SoundBoard.Play(SoundId.GrappleFizzle);
                         Notify(UI.Localization.Text("tool.notCharged"));
                         return;
                     }
@@ -3937,7 +4069,13 @@ namespace PlanetHarvest.Mining
                 case ToolInput.Plan:
                     if (fired == TriggerEvent.Begin)
                     {
-                        if (!aimsPlanet || Target == MaterialId.None) { trigger.Cancel(); return; }
+                        if (!aimsPlanet || Target == MaterialId.None)
+                        {
+                            trigger.Cancel();
+                            SoundBoard.Play(SoundId.RefuseNothing);
+                            return;
+                        }
+                        SoundBoard.Play(SoundId.SplitterArm);
                         planContact = cell;
                         planAxis = forward;
                         Notify(UI.Localization.Text("tool.planArmed"));
@@ -3968,12 +4106,25 @@ namespace PlanetHarvest.Mining
         private void Strike(MiningTool tool, int level, bool aimsPlanet, Vector3Int cell, Vector3 point, Vector3 normal, Vector3 forward,
             ToolShot shot)
         {
-            if (!aimsPlanet) return;
-            var material = planet.Data.MaterialAt(cell);
-            if (material == MaterialId.None) return;
+            var material = aimsPlanet ? planet.Data.MaterialAt(cell) : MaterialId.None;
+            if (material == MaterialId.None)
+            {
+                SoundBoard.Play(SoundId.RefuseNothing);
+                return;
+            }
             // Room for the aimed material (ore may still fit the ore compartment when the bulk part is full).
-            if (Inventory.FreeFor(material) < HarvestInventory.CubicMetre) { Notify(UI.Localization.Text("hint.packFull")); return; }
-            if (!cooldowns.TryUse(tool, level, Time.time)) return;
+            if (Inventory.FreeFor(material) < HarvestInventory.CubicMetre)
+            {
+                SoundBoard.Play(SoundId.RefusePackFull);
+                Notify(UI.Localization.Text("hint.packFull"));
+                return;
+            }
+            if (!cooldowns.TryUse(tool, level, Time.time))
+            {
+                // Clicking a quick tool faster than it strikes is no mistake to point out.
+                if (HandToolCatalog.Stage(tool, level).RepeatSeconds >= .5f) SoundBoard.Play(SoundId.RefuseRecharging);
+                return;
+            }
             if (Crew.IsGuest)
                 Crew.RequestTool(cell, HandToolCatalog.Input(tool) == ToolInput.Plan ? shot.Length : shot.Heat, shot.HasStart, shot.Start,
                     planet.transform.InverseTransformDirection(forward), shot.Points, shot.PointCount);
@@ -3981,16 +4132,17 @@ namespace PlanetHarvest.Mining
             {
                 // Nothing was cut, but the recharge runs: the tool's charge display must not claim it is ready.
                 Equipment.Spend(cooldowns.ReadyIn(tool, Time.time));
+                // A swarm that finds its rock soft enough has no place left to fly.
+                SoundBoard.Play(tool == MiningTool.NaniteSwarm && !TargetLocked ? SoundId.RefuseRecharging : SoundId.RefuseTooHard);
                 return;
             }
             ShowUse();
-            feedback.Contact(material);
+            // The host answers a guest: what it will refuse as too hard already glances off here.
+            if (Crew.IsGuest && TargetLocked) SoundBoard.Play(SoundId.RefuseTooHard);
+            else feedback.Tools.Hit(tool, material, shot.Heat, point);
             debris.Burst(point, normal, (point - planet.transform.position).normalized, material);
-            if (MiningTools.Spec(tool).Alien)
-            {
-                feedback.AlienCue(tool);
-                if (MiningTools.Spec(tool).Action == ToolAction.Excavate) alienFx.Cut(tool, level, point, forward, view.transform.position);
-            }
+            if (MiningTools.Spec(tool).Alien && MiningTools.Spec(tool).Action == ToolAction.Excavate)
+                alienFx.Cut(tool, level, point, forward, view.transform.position);
         }
 
         /// <summary>Suction trunk and twin rotor: cut while held (host/solo), the guest streams "suck" intents.</summary>
@@ -4026,7 +4178,6 @@ namespace PlanetHarvest.Mining
                 nextContinuousFx = Time.time + .2f;
                 ShowUse();
                 var material = Target != MaterialId.None ? Target : MaterialId.Stone;
-                feedback.Contact(material);
                 debris.Burst(point, normal, (point - planet.transform.position).normalized, material);
             }
         }

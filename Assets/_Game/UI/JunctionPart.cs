@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -50,7 +51,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < rules.Length; i++)
             {
                 int rule = i;
-                (rules[i], ruleLabels[i]) = Pill(root, RulePrefix + (JunctionRule)i, i * (width + 6), 0, width, 28, 12, () => Order(rule));
+                (rules[i], ruleLabels[i]) = Pill(root, RulePrefix + (JunctionRule)i, i * (width + 6), 0, width, 28, 12, () => Order(rule), ButtonVoice.Tab);
                 StoragePart.Tight(ruleLabels[i], 4, width - 8, 28);
             }
             explain = Text(root, "Erklärung", 2, 31, w - 4, 32, 12, UiKit.Muted, TextRole.Body);

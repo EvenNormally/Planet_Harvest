@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.UI;
@@ -91,6 +92,7 @@ namespace PlanetHarvest.Mining
         public bool RouteBack()
         {
             if (!routeStarted) return false;
+            SoundBoard.Play(SoundId.LinkUndo);
             if (routePoints.Count > 0) routePoints.RemoveAt(routePoints.Count - 1);
             else ClearStart();
             // A route from the ground starts with its first point.
@@ -110,6 +112,7 @@ namespace PlanetHarvest.Mining
                 return;
             }
             routeTier = RouteTier >= beams.License ? BeamTiers.MkI : RouteTier + 1;
+            SoundBoard.Play(SoundId.BuildLevel);
             routeDirty = true;
             miner.Notify(Localization.Format("build.tierChosen", BeamTiers.Numeral(routeTier), beams.RangeOf(routeTier), beams.MastPriceOf(routeTier)));
         }
@@ -117,7 +120,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Confirm: sets the start or the next point; at a target the whole route is built.</summary>
         public bool ConfirmRoute()
         {
-            if (!HasTarget || !Preview.Valid) { miner.Notify(Status); return false; }
+            if (!HasTarget || !Preview.Valid) { Refused(Status); return false; }
             if (!routeStarted)
             {
                 routeStart.startLine = routeOrder.startLine;
@@ -129,7 +132,8 @@ namespace PlanetHarvest.Mining
             }
             else if (routeOrder.HasEnd) return FinishRoute();
             else if (routeTakesPoint && routePlan.Valid) routePoints.Add(routeOrder.points[routeOrder.points.Length - 1]);
-            else { miner.Notify(Status); return false; }
+            else { Refused(Status); return false; }
+            SoundBoard.Play(SoundId.LinkPick);
             routeDirty = true;
             return true;
         }
@@ -139,10 +143,11 @@ namespace PlanetHarvest.Mining
         {
             if (!routeStarted || !RouteReady)
             {
-                miner.Notify(Preview.Valid ? Localization.Text(NeedPoint) : Status);
+                Refused(Preview.Valid ? Localization.Text(NeedPoint) : Status);
                 return false;
             }
             if (!miner.BuildRoute(routeOrder)) { routeDirty = true; return false; }
+            SoundBoard.Play(SoundId.LinkSet);
             if (miner.Crew.IsGuest) miner.Notify(Localization.Text("place.sentToHost"));
             // The card stays for the next route, like the masts do.
             ClearStart();

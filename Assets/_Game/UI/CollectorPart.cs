@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
@@ -58,7 +59,7 @@ namespace PlanetHarvest.UI
                 Mathf.Clamp(CollectorRules.Radius(Config, Level) + direction * RadiusStep, RadiusStep, CollectorRules.RadiusOf(Level)))));
             threshold = Stepper(settings, ThresholdName, x, 40, direction => Apply(CollectorRules.With(Config, CollectorRules.ThresholdField,
                 Mathf.Clamp(CollectorRules.Threshold(Config) + direction * ThresholdStep, 0, 100))));
-            (material, materialLabel) = Pill(settings, MaterialButton, x, 72, StepperWidth, 28, 12, NextMaterial);
+            (material, materialLabel) = Pill(settings, MaterialButton, x, 72, StepperWidth, 28, 12, NextMaterial, ButtonVoice.Step);
             materialIcon = UiKit.Picture((RectTransform)material.transform, "Material", null, 9, 5, 18, 18);
             drones = ScreenKit.Pips(settings, 16, 150, MostDrones, 16);
             droneLabel = Text(settings, "Drohnen", x, 104, StepperWidth, 20, 12, UiKit.Paper, TextRole.Caption);
@@ -71,7 +72,7 @@ namespace PlanetHarvest.UI
             {
                 int mode = i;
                 (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (half + 8), 182, half, 28, 12,
-                    () => Apply(CollectorRules.With(Config, CollectorRules.ModeField, mode)));
+                    () => Apply(CollectorRules.With(Config, CollectorRules.ModeField, mode)), ButtonVoice.Tab);
             }
             heading = Text(root, "Kisten", 2, 213, 210, 16, 12, UiKit.Cyan, TextRole.Caption, true);
             legend = Text(root, "Legende", 214, 213, w - 216, 16, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
@@ -84,7 +85,7 @@ namespace PlanetHarvest.UI
         private Tile MakeTile(RectTransform map, int index, float x, float y, float w, float h)
         {
             var tile = new Tile();
-            (tile.Button, tile.Title) = Pill(root, RowPrefix + index, x, y, w, h, 12, () => Toggle(index));
+            (tile.Button, tile.Title) = Pill(root, RowPrefix + index, x, y, w, h, 12, () => Toggle(index), ButtonVoice.None);
             var box = (RectTransform)tile.Button.transform;
             UiText.Apply(tile.Title, TextRole.Caption, 12);
             tile.Title.name = "Name";
@@ -115,8 +116,8 @@ namespace PlanetHarvest.UI
             box.anchorMin = box.anchorMax = box.pivot = new Vector2(0, 1);
             box.anchoredPosition = new Vector2(x, -y);
             box.sizeDelta = new Vector2(StepperWidth, height);
-            var (_, down) = Pill(box, name + ":-", 0, 0, button, height, 14, () => step(-1));
-            var (_, up) = Pill(box, name + ":+", StepperWidth - button, 0, button, height, 14, () => step(1));
+            var (_, down) = Pill(box, name + ":-", 0, 0, button, height, 14, () => step(-1), ButtonVoice.Step);
+            var (_, up) = Pill(box, name + ":+", StepperWidth - button, 0, button, height, 14, () => step(1), ButtonVoice.Step);
             down.text = "−";
             up.text = "+";
             return Text(box, "Wert", button + 4, 0, StepperWidth - 2 * button - 8, height, 13, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
@@ -136,7 +137,10 @@ namespace PlanetHarvest.UI
         private void Toggle(int index)
         {
             int crate = tiles[index].Crate;
-            if (crate > 0) Apply(CollectorRules.WithListed(Config, crate, !CollectorRules.Listed(Config, crate)));
+            if (crate <= 0) return;
+            bool on = !CollectorRules.Listed(Config, crate);
+            UiSound.Toggle(on);
+            Apply(CollectorRules.WithListed(Config, crate, on));
         }
 
         private void NextMaterial()

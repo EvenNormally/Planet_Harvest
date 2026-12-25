@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.UI;
@@ -80,13 +81,17 @@ namespace PlanetHarvest.Mining
             if (!fleet) return;
             if (fleet.Spec.Sides.Count < 2) { miner.Notify(Localization.Text("robot.oneSize")); return; }
             fleet.Choose(fleet.Spec.StepSide(fleet.PlannedSide, steps), fleet.PlannedDepth, fleet.PlannedFilter);
+            SoundBoard.Play(SoundId.BuildLevel);
         }
 
         /// <summary>Next deeper (+1) or shallower (−1) order of the previewed robot type.</summary>
         public void StepRobotDepth(int steps)
         {
             var fleet = RobotFleetShown;
-            if (fleet) fleet.Choose(fleet.PlannedSide, fleet.Spec.StepDepth(fleet.PlannedDepth, steps), fleet.PlannedFilter);
+            if (!fleet) return;
+            int depth = fleet.PlannedDepth;
+            fleet.Choose(fleet.PlannedSide, fleet.Spec.StepDepth(depth, steps), fleet.PlannedFilter);
+            if (fleet.PlannedDepth != depth) SoundBoard.Play(SoundId.BuildLevel);
         }
 
         /// <summary>Precision robots: every material, then each terrain material of the program alone.</summary>
@@ -96,6 +101,7 @@ namespace PlanetHarvest.Mining
             if (!fleet) return;
             if (!fleet.Spec.Filter) { miner.Notify(Localization.Text("robot.filterInvalid")); return; }
             fleet.Choose(fleet.PlannedSide, fleet.PlannedDepth, RobotText.NextFilter(miner.Elevator.Freight.Program, fleet.PlannedFilter));
+            SoundBoard.Play(SoundId.BuildLevel);
         }
 
         // ------------------------------------------------------------------ preview

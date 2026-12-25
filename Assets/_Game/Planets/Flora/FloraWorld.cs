@@ -317,7 +317,7 @@ namespace PlanetHarvest.Planets.Flora
             {
                 if (!State.Remove(id)) continue;
                 // A few of them burst into leaves; a whole building site must not start dozens of effects.
-                if (removed < 3 && TryGetGrown(id, out var plant, out _)) falls.Burst(plant);
+                if (removed < 3 && TryGetGrown(id, out var plant, out _)) falls.Vanish(plant);
                 removed++;
             }
             return removed;
@@ -386,7 +386,7 @@ namespace PlanetHarvest.Planets.Flora
                     else if (bursts < SwallowBursts)
                     {
                         bursts++;
-                        falls.Burst(plant);
+                        falls.Vanish(plant);
                     }
                 }
             return removed;
@@ -402,7 +402,7 @@ namespace PlanetHarvest.Planets.Flora
             for (int i = 0; i < lost.Count && shown < GroundBursts; i++)
             {
                 if (!InSight(lost[i], ShowMachineFalls)) continue;
-                falls.Burst(lost[i]);
+                falls.Vanish(lost[i]);
                 shown++;
             }
             lost.Clear();

@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -67,7 +68,7 @@ namespace PlanetHarvest.UI
                 counterLabels[i] = Text(box, "Anzahl", 2, 0, cell - 2, 16, 12, UiKit.Paper, TextRole.Caption, true);
                 counterBars[i] = UiGauges.Segments(box, "Plätze", 2, 18, cell - 10, 6, 1, UiKit.Orange);
             }
-            (pageButton, pageLabel) = Pill(root, PageButton, w - 52, 1, 52, 24, 12, NextPage);
+            (pageButton, pageLabel) = Pill(root, PageButton, w - 52, 1, 52, 24, 12, NextPage, ButtonVoice.Tab);
             empty = Text(root, "Leer", 2, ListY + 4, w - 4, 40, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
             float rowStep = (h - ListY + 4) / PerPage;
             rowHeight = rowStep - 4;
@@ -160,11 +161,11 @@ namespace PlanetHarvest.UI
 
             const float pill = TileHeight;
             float top = h - pill - 3, x = TileX;
-            (row.Size, row.SizeLabel) = Choice(row.Root, "DepotArea:" + index, "Fläche", x, top, TileWidths[0], pill, () => ChangeSize(row));
+            (row.Size, row.SizeLabel) = Choice(row.Root, "DepotArea:" + index, "Fläche", x, top, TileWidths[0], pill, () => ChangeSize(row), ButtonVoice.Step);
             x += TileWidths[0] + TileGap;
-            (row.Depth, row.DepthLabel) = Choice(row.Root, "DepotDepth:" + index, "Tiefe", x, top, TileWidths[1], pill, () => ChangeDepth(row));
+            (row.Depth, row.DepthLabel) = Choice(row.Root, "DepotDepth:" + index, "Tiefe", x, top, TileWidths[1], pill, () => ChangeDepth(row), ButtonVoice.Step);
             x += TileWidths[1] + TileGap;
-            (row.NextFilter, row.FilterLabel) = Choice(row.Root, "DepotFilter:" + index, "Filter", x, top, TileWidths[2], pill, () => ChangeFilter(row));
+            (row.NextFilter, row.FilterLabel) = Choice(row.Root, "DepotFilter:" + index, "Filter", x, top, TileWidths[2], pill, () => ChangeFilter(row), ButtonVoice.Step);
             row.FilterIcon = UiKit.Picture((RectTransform)row.NextFilter.transform, "Material", null, 7, 3, 15, 15);
             x += TileWidths[2] + TileGap;
             (row.Recall, row.RecallLabel) = Choice(row.Root, "DepotRecall:" + index, "Rückruf", x, top, w - x - 10, pill, () => Recall(row));
@@ -174,9 +175,9 @@ namespace PlanetHarvest.UI
 
         /// <summary>Tile that carries the chosen value; a click takes the next one.</summary>
         private static (Button button, TextMeshProUGUI label) Choice(RectTransform parent, string name, string labelName, float x, float y, float w,
-            float h, UnityEngine.Events.UnityAction action)
+            float h, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var tile = Pill(parent, name, x, y, w, h, 12, action);
+            var tile = Pill(parent, name, x, y, w, h, 12, action, voice);
             UiText.Apply(tile.label, TextRole.Caption, 12);
             tile.label.name = labelName;
             tile.label.rectTransform.anchoredPosition = new Vector2(5, -1);

@@ -97,8 +97,14 @@ namespace PlanetHarvest.Buildings
         private readonly Vector3 floaterRest;
         private readonly float seed, nozzleHeight;
         private float crank, spin, open, legsDown, telescope, shownFill, yaw, flow;
-        private bool posed;
+        private bool posed, settled, piping;
 
+        /// <summary>A run of the telescope counts from this share of its way on: it also follows the sinking water in small steps.</summary>
+        public const float PipeMove = .25f;
+        /// <summary>Times the outriggers set out to swing (sound).</summary>
+        public int LegMoves { get; private set; }
+        /// <summary>Times the telescope set out on a run of at least <see cref="PipeMove"/> (sound).</summary>
+        public int PipeMoves { get; private set; }
         /// <summary>Crank angle in degrees (tests, sound).</summary>
         public float CrankAngle => crank;
         /// <summary>0..1: smoothed share of the full speed the drive turns with.</summary>
@@ -169,6 +175,8 @@ namespace PlanetHarvest.Buildings
             posed = true;
             open = first ? (effort > .02f ? 1 : 0) : Mathf.MoveTowards(open, effort > .02f ? 1 : 0, seconds / ValveSeconds);
             legsDown = first ? (input.Settled ? 1 : 0) : Mathf.MoveTowards(legsDown, input.Settled ? 1 : 0, seconds / LegSeconds);
+            if (!first && legs.Length > 0 && input.Settled != settled) LegMoves++;
+            settled = input.Settled;
             float fill = Mathf.Clamp01(input.Fill);
             shownFill = first || shownFill < 0 ? fill : Mathf.MoveTowards(shownFill, fill, seconds * .6f);
 
@@ -207,6 +215,9 @@ namespace PlanetHarvest.Buildings
                 // The nozzle follows the water line as far as the telescope reaches.
                 float reach = geometry.Telescope * pipes.Length;
                 float wanted = input.Drop < 0 || reach <= 0 ? 0 : Mathf.Clamp01((nozzleHeight + input.Drop) / reach);
+                float way = first ? 0 : Mathf.Abs(wanted - telescope);
+                if (way > PipeMove && !piping) PipeMoves++;
+                piping = way > PipeMove || (piping && way > .01f);
                 telescope = first ? wanted : Mathf.MoveTowards(telescope, wanted, seconds / TelescopeSeconds);
                 for (int i = 0; i < pipes.Length; i++) pipes[i].Slide(-geometry.Telescope * telescope);
             }

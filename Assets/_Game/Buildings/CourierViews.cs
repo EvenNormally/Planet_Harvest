@@ -21,7 +21,8 @@ namespace PlanetHarvest.Buildings
             public Drones.DroneRig Rig;
             public Renderer PodRenderer;
             public Vector3 Last;
-            public bool Placed;
+            public bool Placed, Docked;
+            public int Owner, Number;
         }
 
         private readonly Transform parent;
@@ -50,7 +51,7 @@ namespace PlanetHarvest.Buildings
                 var local = CourierRules.Position(courier, padOf);
                 if (!local.HasValue) continue;
                 bool docked = courier.Phase == CourierPhase.Loading || courier.Phase == CourierPhase.Unloading;
-                Place(count++, local.Value, docked, courier.Progress, courier.Cargo, planet, seconds);
+                Place(count++, courier.Sender, courier.Drone, local.Value, docked, courier.Progress, courier.Cargo, planet, seconds);
             }
             Hide(count);
         }
@@ -65,9 +66,20 @@ namespace PlanetHarvest.Buildings
                 var local = CollectorRules.Position(c, padOf);
                 if (!local.HasValue) continue;
                 bool docked = c.Phase == CollectorPhase.Loading || c.Phase == CollectorPhase.Unloading;
-                Place(count++, local.Value, docked, c.Progress, c.Cargo, planet, seconds);
+                Place(count++, c.Station, c.Drone, local.Value, docked, c.Progress, c.Cargo, planet, seconds);
             }
             Hide(count);
+        }
+
+        /// <summary>Shown drone <paramref name="index"/> (below <see cref="Visible"/>) as the sound hears it. No allocation.</summary>
+        public Drones.HeardDrone Heard(int index)
+        {
+            var item = shown[index];
+            return new Drones.HeardDrone
+            {
+                Owner = item.Owner, Slot = item.Number, Position = item.Last, Docked = item.Docked,
+                Speed = item.Docked ? 0 : item.Rig != null ? item.Rig.Signal(Drones.DroneRig.Speed) : 1
+            };
         }
 
         private void Hide(int count)
@@ -77,7 +89,8 @@ namespace PlanetHarvest.Buildings
             Visible = count;
         }
 
-        private void Place(int i, Vector3 local, bool docked, float progress, HarvestInventory cargo, Transform planet, float seconds)
+        private void Place(int i, int owner, int number, Vector3 local, bool docked, float progress, HarvestInventory cargo, Transform planet,
+            float seconds)
         {
             {
                 if (i == shown.Count) shown.Add(Create(i));
@@ -95,6 +108,9 @@ namespace PlanetHarvest.Buildings
                 item.Root.SetPositionAndRotation(world, Quaternion.LookRotation(heading.normalized, worldUp));
                 item.Last = world;
                 item.Placed = true;
+                item.Docked = docked;
+                item.Owner = owner;
+                item.Number = number;
                 // Rotors faster in flight, the pod hides when empty.
                 bool flying = !docked;
                 bool loaded = cargo.Amount > 0;

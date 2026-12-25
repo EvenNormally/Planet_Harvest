@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Machines;
@@ -47,6 +48,8 @@ namespace PlanetHarvest.Mining
         {
             if (LogisticsMode == on) return;
             LogisticsMode = on;
+            // Leaving the planet ends the mode by itself.
+            if (Location == Station.CrewLocation.Planet) SoundBoard.Play(SoundId.LogisticsView);
             logisticsAt = 0;
             if (Beams) Beams.ShowStates(on ? logistics : null);
             if (!on && logisticsOverlay) logisticsOverlay.Hide();

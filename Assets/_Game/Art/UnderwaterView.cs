@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Planets;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,8 +11,9 @@ namespace PlanetHarvest.Art
     /// <see cref="UnderwaterState"/> where the lens is and drives everything from that one answer: the full-screen
     /// pass (<see cref="UnderwaterFeature"/>) with the body's colours, the scene haze (off under water, the pass has its
     /// own), a second post-processing volume (cooler grade, vignette, a little chromatic aberration and lens
-    /// distortion), drifting motes with a burst of bubbles on entry, and the sound (low-pass on the listener, a muffled
-    /// rumble, a splash on entering and leaving). Purely visual and per client. No allocation per frame.
+    /// distortion), drifting motes with a burst of bubbles on entry, and the sound (low-pass on the listener, a splash on
+    /// entering and leaving). The rumble under water is a bed of <see cref="AmbienceSound"/>; without a sound bank rumble
+    /// and splash are synthesized here. Purely display and per client. No allocation per frame.
     /// </summary>
     public sealed class UnderwaterView : MonoBehaviour
     {
@@ -19,6 +21,8 @@ namespace PlanetHarvest.Art
         public const float MuffledCutoff = 650, OpenCutoff = 22000;
         /// <summary>Share of the body's haze and absorption the eye sees (a diver sees further than the view from above suggests).</summary>
         public const float HazeShare = .42f, AbsorbShare = .5f;
+        /// <summary>An eye that moved farther than this (m) since the last look was put there (teleport, load): no splash is heard.</summary>
+        private const float Leap = 12;
 
         private static readonly int ShallowId = Shader.PropertyToID("_PH_UnderShallow"), DeepId = Shader.PropertyToID("_PH_UnderDeep"),
             AbsorbId = Shader.PropertyToID("_PH_UnderAbsorb"), ParamsId = Shader.PropertyToID("_PH_UnderParams"),
@@ -33,7 +37,8 @@ namespace PlanetHarvest.Art
         private AudioLowPassFilter lowPass;
         private AudioSource rumble, cue;
         private AudioClip rumbleClip, splashClip;
-        private bool fogBefore, under;
+        private bool fogBefore, under, looked;
+        private Vector3 lastEye;
         private int body = -1;
 
         /// <summary>0 = above water, 1 = under water.</summary>
@@ -47,7 +52,7 @@ namespace PlanetHarvest.Art
         public Volume Volume => volume;
         public AudioLowPassFilter LowPass => lowPass;
         public ParticleSystem Motes => motes;
-        /// <summary>Splashes played (entering and leaving).</summary>
+        /// <summary>Times the lens crossed the surface (entering and leaving).</summary>
         public int Splashes { get; private set; }
 
         public void Initialize(EarthLandscape owner)
@@ -56,7 +61,9 @@ namespace PlanetHarvest.Art
             Shader.SetGlobalTexture(DetailId, WaterTextures.Detail);
             BuildVolume();
             BuildMotes();
-            BuildSound();
+            lowPass = gameObject.AddComponent<AudioLowPassFilter>();
+            lowPass.cutoffFrequency = OpenCutoff;
+            lowPass.enabled = false;
         }
 
         private void BuildVolume()
@@ -124,29 +131,49 @@ namespace PlanetHarvest.Art
             motes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
-        private void BuildSound()
+        /// <summary>A source in the head for a synthesized sound.</summary>
+        private AudioSource Source(string label)
         {
-            lowPass = gameObject.AddComponent<AudioLowPassFilter>();
-            lowPass.cutoffFrequency = OpenCutoff;
-            lowPass.enabled = false;
-            rumbleClip = Rumble();
-            splashClip = Splash();
             // Set up while inactive: a new source plays on awake before it has a clip (warning in the log).
-            var host = new GameObject("Unterwasser-Ton");
+            var host = new GameObject(label);
             host.SetActive(false);
             host.transform.SetParent(transform, false);
-            rumble = host.AddComponent<AudioSource>();
+            var source = host.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0;
+            host.SetActive(true);
+            return source;
+        }
+
+        /// <summary>The splash of the bank, or the synthesized one where the bank has none.</summary>
+        private void PlaySplash(bool down)
+        {
+            var id = down ? SoundId.SplashIn : SoundId.SplashOut;
+            if (SoundBoard.Has(id))
+            {
+                SoundBoard.Play(id);
+                return;
+            }
+            if (!cue)
+            {
+                cue = Source("Unterwasser-Eintauchen");
+                // The splash is heard as it is, also with the head under water.
+                cue.bypassListenerEffects = true;
+                splashClip = Splash();
+            }
+            cue.pitch = down ? .8f : 1.15f;
+            cue.PlayOneShot(splashClip, down ? .3f : .22f);
+        }
+
+        /// <summary>The synthesized rumble, made at the first dive when the bank has no bed for it.</summary>
+        private void PrepareRumble()
+        {
+            if (rumble || SoundBoard.Has(SoundId.AmbUnderwater)) return;
+            rumbleClip = Rumble();
+            rumble = Source("Unterwasser-Ton");
             rumble.clip = rumbleClip;
             rumble.loop = true;
-            rumble.playOnAwake = false;
-            rumble.spatialBlend = 0;
             rumble.volume = 0;
-            cue = host.AddComponent<AudioSource>();
-            cue.playOnAwake = false;
-            cue.spatialBlend = 0;
-            // The splash is heard as it is, also with the head under water.
-            cue.bypassListenerEffects = true;
-            host.SetActive(true);
         }
 
         private void LateUpdate() => Show(transform.position, false);
@@ -158,6 +185,9 @@ namespace PlanetHarvest.Art
         public void Show(Vector3 worldEye, bool instant)
         {
             if (!landscape || landscape.Water == null) return;
+            bool moved = looked && (worldEye - lastEye).sqrMagnitude <= Leap * Leap;
+            looked = true;
+            lastEye = worldEye;
             Vector3 eye = landscape.transform.InverseTransformPoint(worldEye);
             bool wet = UnderwaterState.Evaluate(landscape.Water, eye, out var sample);
             Blend = wet ? sample.Blend : 0;
@@ -174,7 +204,7 @@ namespace PlanetHarvest.Art
                 Shader.SetGlobalVector(ParamsId, new Vector4(hazePerMetre, sample.Depth, Blend, sample.Surface));
             }
             bool now = Blend > .5f;
-            if (now != under) Cross(now);
+            if (now != under) Cross(now, moved);
             float weight = instant ? (now ? 1 : 0) : Mathf.MoveTowards(volume.weight, now ? 1 : 0, Time.unscaledDeltaTime * 5);
             if (weight != volume.weight) volume.weight = weight;
             bool shown = weight > 0;
@@ -182,6 +212,7 @@ namespace PlanetHarvest.Art
             float cutoff = Mathf.Lerp(OpenCutoff, MuffledCutoff, weight * weight);
             if (lowPass.enabled != shown) lowPass.enabled = shown;
             if (shown) lowPass.cutoffFrequency = cutoff;
+            if (!rumble) return;
             float volumeNow = weight * .32f;
             if (rumble.volume != volumeNow) rumble.volume = volumeNow;
             if (shown && !rumble.isPlaying) rumble.Play();
@@ -212,15 +243,15 @@ namespace PlanetHarvest.Art
             Shader.SetGlobalVector(AxisVId, v);
         }
 
-        /// <summary>The lens went under or came up.</summary>
-        private void Cross(bool down)
+        /// <summary>The lens went under or came up; <paramref name="heard"/>: by moving through the surface.</summary>
+        private void Cross(bool down, bool heard)
         {
             under = down;
             Splashes++;
-            cue.pitch = down ? .8f : 1.15f;
-            cue.PlayOneShot(splashClip, down ? .3f : .22f);
+            if (heard) PlaySplash(down);
             if (down)
             {
+                PrepareRumble();
                 // The pass fogs what is seen through water; the scene haze belongs to the air.
                 fogBefore = RenderSettings.fog;
                 RenderSettings.fog = false;

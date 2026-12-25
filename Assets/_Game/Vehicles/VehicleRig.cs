@@ -97,6 +97,16 @@ namespace PlanetHarvest.Vehicles
         public int Legs => legs?.Count ?? 0;
         /// <summary>0 = stands on its stand, 1 = hovers (eased): scales the hover height and the bobbing of the body.</summary>
         public float Lift => lift;
+        /// <summary>
+        /// The body moved on in the last step instead of being set somewhere; then its unsmoothed speed over the ground and
+        /// towards the planet (m/s), otherwise both are 0 and say nothing. Read by the sound.
+        /// </summary>
+        public bool Driven { get; private set; }
+        public float Pace { get; private set; }
+        public float Sink { get; private set; }
+        /// <summary>Claws a walker has set down and where the last one stands (world); 0 for everything on tracks or cushions.</summary>
+        public int Steps => legs?.Steps ?? 0;
+        public Vector3 StepPlace => legs != null ? model.TransformPoint(legs.LastStep) : body.position;
 
         private VehicleRig(Transform body, Transform model, VehicleMotions.Table table, SuspensionSpec suspension)
         {
@@ -179,6 +189,9 @@ namespace PlanetHarvest.Vehicles
             }
             else speed = ahead = aside = arc = 0;
             bool driven = seen && moved.sqrMagnitude < Jump * Jump;
+            Driven = driven;
+            Pace = now;
+            Sink = driven ? -Vector3.Dot(moved, up) / seconds : 0;
             seen = true;
             lastPosition = position;
             lastForward = forward;
@@ -341,7 +354,8 @@ namespace PlanetHarvest.Vehicles
         public void Settle(VehicleDig dig, float seconds, int stage, float load = 0)
         {
             ShowStage(stage);
-            seen = false;
+            seen = Driven = false;
+            Pace = Sink = 0;
             speed = turn = push = lift = ahead = aside = arc = digShown = 0;
             wayL = wayR = digTime = 0;
             Array.Clear(signals, 0, signals.Length);

@@ -48,6 +48,12 @@ namespace PlanetHarvest.Construction
         private Material finish;
         private int shownRevision = -1, shownSites = -1, stamp, loadsFrame = -1;
         private string hopperKey, mastKey;
+        /// <summary>Removals the local player asked for: their sound plays at the click, not when the part goes.</summary>
+        private readonly Audio.RecentIds ownRemovals = new Audio.RecentIds();
+
+        /// <summary>Parts taken down by others so far, and where the last one stood (sound).</summary>
+        internal int GoneCount { get; private set; }
+        internal Vector3 GoneAt { get; private set; }
 
         /// <summary>The standing modules (host state, replicated to guests).</summary>
         public ModuleLedger Ledger { get; } = new ModuleLedger();
@@ -157,6 +163,11 @@ namespace PlanetHarvest.Construction
                 var view = views[stale[i]];
                 if (view.Root)
                 {
+                    if (!ownRemovals.Take(stale[i]))
+                    {
+                        GoneCount++;
+                        GoneAt = view.Root.position;
+                    }
                     RefreshGrass(view.Root.position);
                     Destroy(view.Root.gameObject);
                 }
@@ -410,9 +421,11 @@ namespace PlanetHarvest.Construction
                 if (Ledger.Find(id) == null) return Refuse(miner.RiderId, "place.gridChanged", null);
                 string locked = LockReason(id, out object argument);
                 if (locked != null) return Refuse(miner.RiderId, locked, argument);
+                ownRemovals.Note(id);
                 miner.Crew.RequestModuleAction("module_remove", id);
                 return Accept();
             }
+            ownRemovals.Note(id);
             return RemoveFor(id, miner.RiderId);
         }
 

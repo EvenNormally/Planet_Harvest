@@ -5,21 +5,24 @@ using UnityEngine;
 namespace PlanetHarvest.Audio
 {
     /// <summary>
-    /// The sound of the finale, synthesized like every other cue: clamps slam shut, the heart beats faster and faster, a
-    /// storm sucks it into the barrel, dissonance climbs with the overload, near silence in space, then the burst, the wave
-    /// that rolls over the planet, and a quiet chord. Horn, charge and bang come from the cannon itself
+    /// The sound of the finale, from the sound bank or synthesized (<see cref="CueClip"/>): clamps slam shut, the heart
+    /// beats faster and faster, a storm sucks it into the barrel, dissonance climbs with the overload, near silence in
+    /// space, then the burst, the wave that rolls over the planet, and a quiet chord. Horn, charge and bang come from the cannon itself
     /// (<see cref="CannonVoice"/>). Follows <see cref="FinaleSequence.TotalElapsed"/>; a skip starts no cue it jumped over.
     /// </summary>
     internal sealed class FinaleVoice
     {
         /// <summary>A longer step than this was a skip (s).</summary>
         private const float Jump = .5f;
+        /// <summary>Volume of each cue; the heart beats up to its own.</summary>
+        private const float ClankLevel = .55f, BeatLevel = .9f, StormLevel = .8f, StrainLevel = .5f, DriftLevel = .5f, WaveLevel = .9f,
+            ChordLevel = .45f;
 
         private readonly struct Cue
         {
             public readonly float At, Volume;
-            public readonly SynthClip Sound;
-            public Cue(float at, SynthClip sound, float volume)
+            public readonly CueClip Sound;
+            public Cue(float at, CueClip sound, float volume)
             {
                 At = at;
                 Sound = sound;
@@ -28,30 +31,30 @@ namespace PlanetHarvest.Audio
         }
 
         private readonly AudioSource source;
-        private readonly SynthClip clank, beat, storm, strain, drift, burst, wave, chord;
+        private readonly CueClip clank, beat, storm, strain, drift, burst, wave, chord;
         private readonly Cue[] cues;
         private float last = -1, nextBeat;
 
         public FinaleVoice(Transform parent)
         {
             source = SynthClip.Source(parent, "Finale-Ton");
-            clank = new SynthClip("Klammer", 1.4f, Clank);
-            beat = new SynthClip("Herzschlag", .7f, Beat);
-            storm = new SynthClip("Sog", FinaleSequence.SwallowSeconds, Storm);
-            strain = new SynthClip("Überladung", FinaleSequence.OverloadSeconds, Strain);
-            drift = new SynthClip("Stille im All", FinaleSequence.FlightSeconds, Drift);
-            burst = new SynthClip("Kernexplosion", 9, Burst);
-            wave = new SynthClip("Druckwelle", 5, Swell);
-            chord = new SynthClip("Nachhall", 7, Chord);
+            clank = new CueClip(SoundId.FinaleClank, "Klammer", 1.4f, Clank, ClankLevel);
+            beat = new CueClip(SoundId.FinaleBeat, "Herzschlag", .7f, Beat, BeatLevel);
+            storm = new CueClip(SoundId.FinaleStorm, "Sog", FinaleSequence.SwallowSeconds, Storm, StormLevel);
+            strain = new CueClip(SoundId.FinaleStrain, "Überladung", FinaleSequence.OverloadSeconds, Strain, StrainLevel);
+            drift = new CueClip(SoundId.FinaleDrift, "Stille im All", FinaleSequence.FlightSeconds, Drift, DriftLevel);
+            burst = new CueClip(SoundId.FinaleBurst, "Kernexplosion", 9, Burst);
+            wave = new CueClip(SoundId.FinaleWave, "Druckwelle", 5, Swell, WaveLevel);
+            chord = new CueClip(SoundId.FinaleChord, "Nachhall", 7, Chord, ChordLevel);
             cues = new Cue[UI.FinaleStage.Grips + 6];
             int n = 0;
-            for (; n < UI.FinaleStage.Grips; n++) cues[n] = new Cue(UI.FinaleStage.GripAt(n), clank, .55f);
-            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Swallow), storm, .8f);
-            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Overload), strain, .5f);
-            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Flight), drift, .5f);
+            for (; n < UI.FinaleStage.Grips; n++) cues[n] = new Cue(UI.FinaleStage.GripAt(n), clank, ClankLevel);
+            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Swallow), storm, StormLevel);
+            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Overload), strain, StrainLevel);
+            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Flight), drift, DriftLevel);
             cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Explosion), burst, 1);
-            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Shockwave), wave, .9f);
-            cues[n] = new Cue(FinaleSequence.StartOf(FinalePhase.Shockwave) + 1.6f, chord, .45f);
+            cues[n++] = new Cue(FinaleSequence.StartOf(FinalePhase.Shockwave), wave, WaveLevel);
+            cues[n] = new Cue(FinaleSequence.StartOf(FinalePhase.Shockwave) + 1.6f, chord, ChordLevel);
         }
 
         /// <summary>Call once per frame while the scene plays.</summary>
@@ -61,19 +64,27 @@ namespace PlanetHarvest.Audio
             last = now;
             source.volume = sequence.Phase == FinalePhase.Fade ? 1 - sequence.PhaseProgress : 1;
             if (now - before > Jump && before >= 0) return;
-            foreach (var cue in cues) if (before < cue.At && now >= cue.At) cue.Sound.Play(source, cue.Volume);
+            foreach (var cue in cues)
+            {
+                if (before >= cue.At || now < cue.At) continue;
+                // The same clamp six times over: a voice of the board gives each blow a pitch of its own.
+                if (cue.Sound == clank && SoundBoard.Play(SoundId.FinaleClank)) continue;
+                cue.Sound.Play(source, cue.Volume);
+            }
             // The heart beats until it is shot away, faster and faster.
             float gone = FinaleSequence.StartOf(FinalePhase.Shot);
             if (now >= gone || now < nextBeat) return;
             float share = now / gone;
             nextBeat = now + Mathf.Lerp(1.15f, .28f, share * share);
-            beat.Play(source, Mathf.Lerp(.5f, .9f, share));
+            beat.Play(source, Mathf.Lerp(.5f, BeatLevel, share));
         }
 
         public void Begin()
         {
             last = -1;
             nextBeat = 0;
+            foreach (var cue in cues) cue.Sound.Prepare();
+            beat.Prepare();
         }
 
         public void End()
@@ -83,7 +94,8 @@ namespace PlanetHarvest.Audio
 
         public void Dispose()
         {
-            foreach (var sound in new[] { clank, beat, storm, strain, drift, burst, wave, chord }) sound.Dispose();
+            foreach (var cue in cues) cue.Sound.Dispose();
+            beat.Dispose();
             if (source) UnityEngine.Object.Destroy(source.gameObject);
         }
 

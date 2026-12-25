@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -101,7 +102,7 @@ namespace PlanetHarvest.UI
 
         /// <summary>Tile button; <see cref="SetActive"/> switches its light strip on (active tab, chosen entry).</summary>
         public static (Button button, TextMeshProUGUI label) Pill(RectTransform parent, float x, float y, float w, float h, float size,
-            UnityEngine.Events.UnityAction action)
+            UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
             var image = UiKit.Box(parent, x, y, w, h, Color.white);
             image.name = "Schaltfläche";
@@ -118,6 +119,7 @@ namespace PlanetHarvest.UI
             colors.colorMultiplier = 1;
             colors.fadeDuration = .07f;
             button.colors = colors;
+            ButtonSound.Give(button, voice);
             button.onClick.AddListener(action);
             image.gameObject.AddComponent<ButtonJuice>();
             var label = UiKit.Label(image.rectTransform, UiKit.Font, 10, 1, w - 20, h - 2, size, UiKit.Paper, TextRole.Value, true,

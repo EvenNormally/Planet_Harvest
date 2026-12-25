@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
@@ -137,7 +138,7 @@ namespace PlanetHarvest.UI
         {
             const float gap = 8;
             float width = (w - gap * (Pages - 1)) / Pages;
-            (tabs[which], tabLabels[which]) = Pill(root, PagePrefix + which, place * (width + gap), 0, width, 26, 12, () => Page(which));
+            (tabs[which], tabLabels[which]) = Pill(root, PagePrefix + which, place * (width + gap), 0, width, 26, 12, () => Page(which), ButtonVoice.Tab);
             Face(tabs[which], tabLabels[which], IconKit.Get(icon), 14);
         }
 
@@ -148,7 +149,7 @@ namespace PlanetHarvest.UI
             float height = h - PageY - StockY;
             vessel = UiFaces.Container(stockPage, VesselName, 0, StockY, VesselWidth, height);
             stock = new StockView(stockPage, SideX, StockY, w - SideX, height, 40);
-            (choose, chooseLabel) = Pill(stockPage, ChooseButton, SideX, StockY + height - 48, w - SideX, 48, 14, () => Page(MaterialPage));
+            (choose, chooseLabel) = Pill(stockPage, ChooseButton, SideX, StockY + height - 48, w - SideX, 48, 14, () => Page(MaterialPage), ButtonVoice.Tab);
         }
 
         private static TextMeshProUGUI Head(RectTransform parent, string name, float x, float w, TextAlignmentOptions alignment) =>
@@ -168,7 +169,7 @@ namespace PlanetHarvest.UI
         private MaterialRow MakeMaterial(int index, float w)
         {
             var row = new MaterialRow { Box = ScreenKit.Panel(materialPage, "Zeile", 0, HeadHeight + 2 + index * RowStep, w, RowHeight, 12).rectTransform };
-            (row.Allowed, row.Name) = Pill(row.Box, MaterialPrefix + index, 3, 2, 131, RowHeight - 4, 12, () => Toggle(index));
+            (row.Allowed, row.Name) = Pill(row.Box, MaterialPrefix + index, 3, 2, 131, RowHeight - 4, 12, () => Toggle(index), ButtonVoice.None);
             row.Symbol = Face(row.Allowed, row.Name, null, 17);
             row.Stock = Text(row.Box, "Bestand", StockX, 0, StockWidth, 15, 12, UiKit.Paper, TextRole.Caption, true);
             row.Bar = Bar(row.Box, "Bestandsbalken", StockX, 17, StockWidth, 5, UiKit.Orange);
@@ -189,14 +190,14 @@ namespace PlanetHarvest.UI
             arrow.color = UiKit.Muted;
             row.Title = Text(row.Box, "Name", 27, 2, ModeX - 31, 17, 12, UiKit.Paper, TextRole.Caption, true);
             row.State = Text(row.Box, "Zustand", 27, 18, ModeX - 31, 16, 11, UiKit.Muted, TextRole.Caption);
-            (row.Mode, row.ModeLabel) = Pill(row.Box, name + ":Art", ModeX, tileY, 62, tile, 12, () => Mode(index, outlet));
+            (row.Mode, row.ModeLabel) = Pill(row.Box, name + ":Art", ModeX, tileY, 62, tile, 12, () => Mode(index, outlet), ButtonVoice.Step);
             Tight(row.ModeLabel, 3, 56, tile);
-            (row.Priority, row.PriorityLabel) = Pill(row.Box, name + ":Vorrang", RankX, tileY, 30, tile, 12, () => Priority(index, outlet));
+            (row.Priority, row.PriorityLabel) = Pill(row.Box, name + ":Vorrang", RankX, tileY, 30, tile, 12, () => Priority(index, outlet), ButtonVoice.Step);
             Tight(row.PriorityLabel, 3, 24, tile);
             row.Rate = MakeStepper(row.Box, name + ":Rate", RateX, tileY, 92, tile, 20, direction => Rate(index, outlet, direction));
             if (outlet)
             {
-                (row.Fill, row.FillLabel) = Pill(row.Box, name + ":Füllstand", FillX, tileY, 60, tile, 12, () => Fill(index));
+                (row.Fill, row.FillLabel) = Pill(row.Box, name + ":Füllstand", FillX, tileY, 60, tile, 12, () => Fill(index), ButtonVoice.Step);
                 Tight(row.FillLabel, 18, 40, tile);
                 row.FillGauge = UiGauges.Column((RectTransform)row.Fill.transform, "Schwelle", 9, 5, 6, 14, UiKit.Orange);
             }
@@ -224,8 +225,8 @@ namespace PlanetHarvest.UI
             box.sizeDelta = new Vector2(w, h);
             var stepper = new Stepper { Root = box.gameObject };
             TextMeshProUGUI down, up;
-            (stepper.Down, down) = Pill(box, name + ":-", 0, 0, button, h, 14, () => step(-1));
-            (stepper.Up, up) = Pill(box, name + ":+", w - button, 0, button, h, 14, () => step(1));
+            (stepper.Down, down) = Pill(box, name + ":-", 0, 0, button, h, 14, () => step(-1), ButtonVoice.Step);
+            (stepper.Up, up) = Pill(box, name + ":+", w - button, 0, button, h, 14, () => step(1), ButtonVoice.Step);
             Tight(down, 2, button - 4, h);
             Tight(up, 2, button - 4, h);
             down.text = "−";
@@ -332,8 +333,9 @@ namespace PlanetHarvest.UI
             var store = Store;
             var material = materials[index].Material;
             if (store == null || material == MaterialId.None) return;
-            Apply(store.Kind == BuildingKind.Silo ? StorageRules.WithOnly(Config, StorageRules.Only(Config) == material ? MaterialId.None : material)
-                : StorageRules.WithAllowed(Config, material, !StorageRules.Allowed(Config, material)));
+            bool silo = store.Kind == BuildingKind.Silo, on = silo ? StorageRules.Only(Config) != material : !StorageRules.Allowed(Config, material);
+            UiSound.Toggle(on);
+            Apply(silo ? StorageRules.WithOnly(Config, on ? material : MaterialId.None) : StorageRules.WithAllowed(Config, material, on));
         }
 
         private void Stock(int index, int direction, bool min)

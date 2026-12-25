@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -173,7 +174,7 @@ namespace PlanetHarvest.UI
         {
             list = ScreenKit.Panel(root, "Quellen", 0, BodyY, w, h, 16).rectTransform;
             listTitle = Text(list, "Überschrift", 12, 6, w - 60, 24, 14, UiKit.Paper, TextRole.Caption, true);
-            PartTile.Symbol(list, CloseSourcesButton, w - 34, 5, 26, Icon.StateCross, () => ShowSources(false));
+            PartTile.Symbol(list, CloseSourcesButton, w - 34, 5, 26, Icon.StateCross, () => ShowSources(false), ButtonVoice.Back);
             for (int i = 0; i < sources.Length; i++)
             {
                 int index = i;

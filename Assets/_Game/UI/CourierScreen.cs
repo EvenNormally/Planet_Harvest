@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
@@ -53,7 +54,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < MaxSenders; i++)
             {
                 int index = i;
-                (senderButtons[i], senderLabels[i]) = Pill(root, "CourierSender:" + i, i * (tab + gap), 0, tab, 24, 12, () => Choose(index));
+                (senderButtons[i], senderLabels[i]) = Pill(root, "CourierSender:" + i, i * (tab + gap), 0, tab, 24, 12, () => Choose(index), ButtonVoice.Tab);
                 Narrow(senderLabels[i], 8, tab - 11, 22);
                 senderStates[i] = UiKit.Box((RectTransform)senderButtons[i].transform, 3, 7, 3, 11, UiKit.Mint);
                 senderStates[i].name = "Zustand";
@@ -71,9 +72,9 @@ namespace PlanetHarvest.UI
             }
 
             startHeading = Text(root, "Start", 2, 238, 44, 26, 12, UiKit.Cyan, TextRole.Caption, true);
-            (startButton, startLabel) = Pill(root, "CourierStart", 48, 238, w - 48 - 2 * 52, 26, 12, NextStart);
-            (lessButton, lessLabel) = Pill(root, "CourierLess", w - 100, 238, 48, 26, 14, () => Threshold(-1));
-            (moreButton, moreLabel) = Pill(root, "CourierMore", w - 48, 238, 48, 26, 14, () => Threshold(1));
+            (startButton, startLabel) = Pill(root, "CourierStart", 48, 238, w - 48 - 2 * 52, 26, 12, NextStart, ButtonVoice.Step);
+            (lessButton, lessLabel) = Pill(root, "CourierLess", w - 100, 238, 48, 26, 14, () => Threshold(-1), ButtonVoice.Step);
+            (moreButton, moreLabel) = Pill(root, "CourierMore", w - 48, 238, 48, 26, 14, () => Threshold(1), ButtonVoice.Step);
 
             materialHeading = Heading("Materialien", 270, w);
             const float materialsY = 288;
@@ -83,7 +84,7 @@ namespace PlanetHarvest.UI
             {
                 int index = i;
                 (materialButtons[i], materialLabels[i]) = Pill(root, "CourierMaterial:" + i, i % PerLine * (third + gap), materialsY + i / PerLine * step, third,
-                    step - gap, 12, () => Toggle(index));
+                    step - gap, 12, () => Toggle(index), ButtonVoice.None);
                 Narrow(materialLabels[i], 26, third - 32, step - gap - 2);
                 materialLabels[i].alignment = TextAlignmentOptions.MidlineLeft;
                 materialIcons[i] = UiKit.Picture((RectTransform)materialButtons[i].transform, "Material", null, 7, (step - gap - 16) * .5f, 16, 16);
@@ -168,7 +169,8 @@ namespace PlanetHarvest.UI
         private void Toggle(int index)
         {
             var config = Config;
-            int mask = CourierRules.Mask(config) ^ SorterRules.Bit(materialIds[index]);
+            int bit = SorterRules.Bit(materialIds[index]), mask = CourierRules.Mask(config) ^ bit;
+            UiSound.Toggle((mask & bit) != 0);
             Apply(CourierRules.With(config, CourierRules.MaskField, mask));
         }
 

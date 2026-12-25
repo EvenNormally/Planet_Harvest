@@ -1,4 +1,5 @@
 using System.IO;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
@@ -73,8 +74,8 @@ namespace PlanetHarvest.UI
                 () => Change(ref Settings.uiScale, ScaleStep, GameSettings.MinUiScale, GameSettings.MaxUiScale));
             languageName = RowName(3);
             const float half = (ControlW - 8) / 2;
-            german = Toggle(3, ControlX, half, () => { if (Settings.language != GameLanguage.German) ToggleLanguage(); });
-            english = Toggle(3, ControlX + half + 8, half, () => { if (Settings.language != GameLanguage.English) ToggleLanguage(); });
+            german = Toggle(3, ControlX, half, () => { if (Settings.language != GameLanguage.German) ToggleLanguage(); }, ButtonVoice.Tab);
+            english = Toggle(3, ControlX + half + 8, half, () => { if (Settings.language != GameLanguage.English) ToggleLanguage(); }, ButtonVoice.Tab);
             bloom = Toggle(4, ControlX, ControlW, ToggleBloom);
             bloom.Name = RowName(4);
             autosave = Stepper(5, AutosavePolicy.Choices.Length - 1, () => StepAutosave(-1), () => StepAutosave(1));
@@ -98,7 +99,7 @@ namespace PlanetHarvest.UI
             UiText.Apply(rebind, TextRole.Hint, 14);
             rebindKey = UiGauges.KeyCap((RectTransform)rebind.transform.parent, "Tastenkappe", RebindW - 32, 8);
             reset = FrameKit.Tile(panel, Side + RebindW + 8, 434 + Lower, Inner - RebindW - 8, 36, 14, Icon.ActRotate, ResetBindings).label;
-            close = FrameKit.Tile(panel, Side, 476 + Lower, Inner, 36, 15, Icon.StateCross, () => mining.CloseMenu()).label;
+            close = FrameKit.Tile(panel, Side, 476 + Lower, Inner, 36, 15, Icon.StateCross, () => mining.CloseMenu(), ButtonVoice.Back).label;
             hint = UiKit.Label(panel, font, Side, 518 + Lower, Inner, 24, 13, UiKit.Muted, TextRole.Hint);
             panel.gameObject.SetActive(false);
         }
@@ -112,16 +113,16 @@ namespace PlanetHarvest.UI
             float y = FirstRow + row * RowStep;
             const float valueX = ControlX + StepW + 6, valueW = ControlW - 2 * (StepW + 6);
             var step = new Step { Name = RowName(row) };
-            ScreenKit.Pill(panel, ControlX, y, StepW, RowHeight, 17, minus).label.text = "−";
+            ScreenKit.Pill(panel, ControlX, y, StepW, RowHeight, 17, minus, ButtonVoice.Step).label.text = "−";
             step.Value = UiKit.Label(panel, font, valueX, y, valueW, 23, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
             step.Gauge = UiGauges.Segments(panel, "Stufen", valueX + 8, y + 25, valueW - 16, 7, segments, UiKit.Orange);
-            ScreenKit.Pill(panel, ControlX + ControlW - StepW, y, StepW, RowHeight, 17, plus).label.text = "+";
+            ScreenKit.Pill(panel, ControlX + ControlW - StepW, y, StepW, RowHeight, 17, plus, ButtonVoice.Step).label.text = "+";
             return step;
         }
 
-        private Switch Toggle(int row, float x, float w, UnityEngine.Events.UnityAction action)
+        private Switch Toggle(int row, float x, float w, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.None)
         {
-            var (button, label) = ScreenKit.Pill(panel, x, FirstRow + row * RowStep, w, RowHeight, 15, action);
+            var (button, label) = ScreenKit.Pill(panel, x, FirstRow + row * RowStep, w, RowHeight, 15, action, voice);
             return new Switch { Button = button, Label = label };
         }
 
@@ -148,18 +149,21 @@ namespace PlanetHarvest.UI
         public void ToggleBloom()
         {
             Settings.bloom = !Settings.bloom;
+            UiSound.Toggle(Settings.bloom);
             Apply(true);
         }
 
         public void ToggleMotion()
         {
             Settings.reduceMotion = !Settings.reduceMotion;
+            UiSound.Toggle(Settings.reduceMotion);
             Apply(true);
         }
 
         public void ToggleShotCamera()
         {
             Settings.shotCamera = !Settings.shotCamera;
+            UiSound.Toggle(Settings.shotCamera);
             Apply(true);
         }
 

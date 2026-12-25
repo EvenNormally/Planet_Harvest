@@ -1,5 +1,6 @@
 using System.Globalization;
 using PlanetHarvest.Art;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using UnityEngine;
@@ -129,6 +130,7 @@ namespace PlanetHarvest.Mining
             linkAim = default;
             linkSignature = 0;
             LinkRevision++;
+            SoundBoard.Play(SoundId.LinkPick);
             Notify(UI.Localization.Format("link.lineSelected", LineIndex(line) + 1));
             return true;
         }
@@ -190,6 +192,7 @@ namespace PlanetHarvest.Mining
             var aim = linkAim;
             if (aim.Kind == LinkAimKind.None)
             {
+                SoundBoard.Play(SoundId.UiDenied);
                 Notify(UI.Localization.Text(linkLine == null ? "link.pickLine" : "link.none"));
                 return false;
             }
@@ -203,13 +206,20 @@ namespace PlanetHarvest.Mining
                 linkAim = default;
                 linkSignature = 0;
                 LinkRevision++;
+                SoundBoard.Play(SoundId.LinkPick);
                 return true;
             }
             if (!aim.Allowed)
             {
+                SoundBoard.Play(SoundId.UiDenied);
                 Notify(LinkText(aim.Problem, aim.ProblemArgument));
                 return false;
             }
+            return HeardAnswer(SetLink(aim), aim.Undo ? SoundId.LinkUndo : SoundId.LinkSet);
+        }
+
+        private bool SetLink(in LinkAim aim)
+        {
             // The aim is described again next frame (the link changed).
             linkSignature = 0;
             if (linkOverlay) linkOverlay.Touch();

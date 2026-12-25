@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -60,7 +61,7 @@ namespace PlanetHarvest.UI
             card.gameObject.AddComponent<FitToScreen>();
             UiKit.Raster(card);
             pauseTitle = UiKit.Label(card, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);
-            pauseFirst = MenuButton(card, 0, Icon.ActWalk, "pause.resume", () => mining.CloseMenu());
+            pauseFirst = MenuButton(card, 0, Icon.ActWalk, "pause.resume", () => mining.CloseMenu(), voice: ButtonVoice.Back);
             MenuButton(card, 1, Icon.ActLoad, "frame.save", () => { mining.Crew.Save(); pauseStatus.text = mining.Crew.LastFailed || mining.Crew.IsGuest ? mining.Crew.Status : Localization.Text("msg.saved"); }, 0);
             MenuButton(card, 2, Icon.ActUnload, "frame.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 1);
             MenuButton(card, 3, Icon.ActList, "settings.title", () => mining.OpenMenu(FieldMenu.Settings), 2);
@@ -118,9 +119,10 @@ namespace PlanetHarvest.UI
         /// Menu tile whose caption is a localization key (re-translated when the language changes);
         /// <paramref name="keyed"/> is the index of its key cap (save, load, settings), -1 without a key.
         /// </summary>
-        private Button MenuButton(RectTransform card, int row, Icon icon, string key, UnityEngine.Events.UnityAction action, int keyed = -1)
+        private Button MenuButton(RectTransform card, int row, Icon icon, string key, UnityEngine.Events.UnityAction action, int keyed = -1,
+            ButtonVoice voice = ButtonVoice.Click)
         {
-            var (button, label) = FrameKit.Tile(card, Side, FirstTile + row * TileStep, Inner, TileHeight, 17, icon, action);
+            var (button, label) = FrameKit.Tile(card, Side, FirstTile + row * TileStep, Inner, TileHeight, 17, icon, action, voice);
             captions.Add((label, key));
             label.text = Localization.Text(key);
             if (keyed < 0) return button;
@@ -212,9 +214,9 @@ namespace PlanetHarvest.UI
         public const float TextLeft = 42;
 
         public static (Button button, TextMeshProUGUI label) Tile(RectTransform parent, float x, float y, float w, float h, float size, Icon icon,
-            UnityEngine.Events.UnityAction action)
+            UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var (button, label) = ScreenKit.Pill(parent, x, y, w, h, size, action);
+            var (button, label) = ScreenKit.Pill(parent, x, y, w, h, size, action, voice);
             UiKit.Picture((RectTransform)button.transform, "Symbol", IconKit.Get(icon, UiKit.Paper), 14, (h - 18) / 2, 18, 18);
             label.rectTransform.anchoredPosition = new Vector2(TextLeft, -1);
             label.rectTransform.sizeDelta = new Vector2(w - TextLeft - 12, h - 2);

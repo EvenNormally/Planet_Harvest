@@ -7,6 +7,22 @@ using UnityEngine;
 namespace PlanetHarvest.Vehicles
 {
     /// <summary>
+    /// What is heard of an assembly this frame (<see cref="AssemblyView.Cue"/>): ways of the workshop's machines whose
+    /// change is their movement, and the strongest seam. Follows from the order's progress like the picture itself.
+    /// </summary>
+    public struct AssemblyCue
+    {
+        /// <summary>Middle of the assembly place, and the seam being welded (world).</summary>
+        public Vector3 Place, Seam;
+        /// <summary>Way of crane and hoist (shares of their full ways, added up) and angle of the turntable (degrees); 0 outside the bay.</summary>
+        public float Crane, Turn;
+        /// <summary>Strength of the strongest weld, 0 … 1.</summary>
+        public float Weld;
+        /// <summary>Moves the welding arms have begun so far (<see cref="AssemblyPlan.ArmMoves"/>).</summary>
+        public int ArmMoves;
+    }
+
+    /// <summary>
     /// Picture of the workshop orders that have their place (plan §4): a blueprint of the vehicle is scanned into the air, the
     /// chassis rises out of a glowing field, load after load is brought round it, docked and welded, then everything runs
     /// through a test. Hover vehicles are built in the bay with crane, arms and turntable of the hall
@@ -86,6 +102,9 @@ namespace PlanetHarvest.Vehicles
             public float Total;
             public int Groups, Revealed;
             public bool Bay, Shown, Tested;
+            /// <summary>Strongest weld of the frame shown last and its seam (world).</summary>
+            public float Arc;
+            public Vector3 Seam;
         }
 
         private readonly VehicleBay bay;
@@ -137,6 +156,24 @@ namespace PlanetHarvest.Vehicles
         {
             var picture = (uint)kind < (uint)pictures.Length ? pictures[(int)kind] : null;
             return picture != null && picture.Total > 0 ? picture.Total : VehicleOrders.AssemblyDuration(kind);
+        }
+
+        /// <summary>What is heard of the type's assembly now; false without a picture. A finished one that waits is silent.</summary>
+        public bool Cue(VehicleKind kind, out AssemblyCue cue)
+        {
+            cue = default;
+            if (!Visible(kind) || pictures[(int)kind].Plan == null) return false;
+            var picture = pictures[(int)kind];
+            float p = bay.OrderProgress(kind);
+            cue.Place = picture.Root.position;
+            cue.Seam = picture.Seam;
+            cue.Weld = bay.OrderWaiting(kind) ? 0 : picture.Arc;
+            cue.ArmMoves = picture.Plan.ArmMoves(p);
+            if (!picture.Bay) return true;
+            Vector3 hook = WorkshopLayout.FromVehicle(picture.Plan.Hook(p, out float travel, out float hoist));
+            cue.Crane = travel * WorkshopLayout.CraneX(hook.x) + hoist * WorkshopLayout.Hoist(hook.y);
+            cue.Turn = picture.Plan.Turn(p);
+            return true;
         }
 
         /// <summary>Shows, moves and hides the pictures after the orders' state. Call once per frame.</summary>
@@ -474,6 +511,7 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Tractor beams of the arms, weld beams, flashes and sparks of the loads in work.</summary>
         private void Welding(Picture picture, AssemblyPlan plan, float p, float dt, Vector3 up)
         {
+            picture.Arc = 0;
             if (p <= AssemblyPlan.BaseEnd || p >= AssemblyPlan.FitEnd) return;
             var eye = Camera.main;
             // Flashes and sparks of a leviathan are seen from further away than those of a bike.
@@ -487,6 +525,11 @@ namespace PlanetHarvest.Vehicles
                     AssemblyEffects.Span(picture.Tow, tip.position, picture.Body.TransformPoint(load.Centre), Mathf.Clamp(load.Half.magnitude * .3f, .08f, .3f));
                 if (load.Weld <= .02f) continue;
                 Vector3 seam = picture.Body.TransformPoint(load.Seam), normal = picture.Body.TransformDirection(load.Normal);
+                if (load.Weld > picture.Arc)
+                {
+                    picture.Arc = load.Weld;
+                    picture.Seam = seam;
+                }
                 if (!picture.Bay)
                     tip = load.Carried && load.Drone < picture.Torches.Length ? picture.Torches[load.Drone] : null;
                 Vector3 from = tip ? tip.position : picture.Scaffold != null ? picture.Root.TransformPoint(picture.Scaffold.Top(k)) : seam;

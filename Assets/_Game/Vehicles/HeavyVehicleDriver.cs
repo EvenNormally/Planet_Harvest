@@ -277,6 +277,24 @@ namespace PlanetHarvest.Vehicles
         /// <summary>The last job could cut nothing at all (every cell too hard): it was not queued.</summary>
         public bool TooHard { get; private set; }
 
+        // Counters and states read by the sound (Audio/VehicleSound), display only.
+        /// <summary>Host: jobs refused because everything was too hard, since the body was built.</summary>
+        public int Stalls { get; private set; }
+        /// <summary>Host: how often the machine ran against something that blocks it, and how fast it had come (share of its top speed).</summary>
+        public int Bumps { get; private set; }
+        public float BumpForce { get; private set; }
+        /// <summary>Leviathan: bites that went down (host and guest).</summary>
+        public int Bites { get; private set; }
+        /// <summary>The tool takes ground away right now (host: jobs that mined; guest: the hold grows or the ground breaks round it).</summary>
+        public bool ShownCutting => Time.time < cutUntil;
+        /// <summary>Excavator: how fast its boom is shown slewing (degrees per second), 0 for the others.</summary>
+        public float SlewSpeed => slewRig ? slewRig.SlewSpeed : 0;
+        private float cutUntil;
+        /// <summary>Pace of the last free moments (m/s, fades), and when something last blocked the way.</summary>
+        private float cameWith, touchedAt = -1000;
+        /// <summary>Slowest pace that is felt as a bump (m/s), how fast the memory of the pace fades (per second), and the free time before the next bump (s).</summary>
+        private const float BumpPace = 1.5f, BumpFade = 2, BumpApart = .5f;
+
         /// <summary>Key of the riding hint for the current mode and pattern ("heavy.hint.Drill.Drive" …).</summary>
         public string HintKey
         {
@@ -452,6 +470,8 @@ namespace PlanetHarvest.Vehicles
             lastBite = -1000;
             biteEvery = UsualBite;
             gullet = 0;
+            cutUntil = 0;
+            cameWith = 0;
             ResetStrip();
             bench.Assign(bay != null ? bay.WorkLevel(kind) : 0);
             sweep.Reset();
@@ -510,6 +530,7 @@ namespace PlanetHarvest.Vehicles
                     guestCharge = 0;
                     lastPulse = Time.time;
                 }
+                if (cargo.Amount > guestHold) cutUntil = Time.time + GuestShowSeconds;
                 // The crater of its own pulse is no digging: the mouth snaps shut as on the host.
                 if (!pulsing && cargo.Amount > guestHold || local && dig && !Full && Pattern != DigPattern.Pulse) guestDigUntil = Time.time + GuestShowSeconds;
                 // The leviathan's catch goes straight to orbit, its hold never grows here: the notes about the ground that
@@ -520,7 +541,7 @@ namespace PlanetHarvest.Vehicles
                 };
                 Vector3 place = planet.transform.InverseTransformPoint(transform.position) / cellSize;
                 float range = (spec.Size.z + VehicleUpgrades.ExcavatorBoom) / cellSize;
-                if (!pulsing && planet.Breaks.Working(work, place, range, Time.time)) guestDigUntil = Time.time + GuestShowSeconds;
+                if (!pulsing && planet.Breaks.Working(work, place, range, Time.time)) guestDigUntil = cutUntil = Time.time + GuestShowSeconds;
                 // A pulse of somebody else: the first note of a new cut right in front of the crawler. The rider's own one is
                 // already shown since the release of the key.
                 if (spec.Dig == VehicleDig.Field && planet.Breaks.Working(BreakStyle.Crystal, place, spec.Size.z / cellSize, Time.time))
@@ -808,12 +829,21 @@ namespace PlanetHarvest.Vehicles
                     float held = Mathf.Exp(-dt / HeavyControl.BlockedEase);
                     driveNow *= held;
                     sideNow *= held;
+                    // Digging, the wall ahead is the work and no bump.
+                    if (!Digging && cameWith > BumpPace && Time.time > touchedAt + BumpApart)
+                    {
+                        Bumps++;
+                        BumpForce = Mathf.Clamp01(cameWith / Mathf.Max(.1f, top));
+                    }
+                    touchedAt = Time.time;
+                    cameWith = 0;
                 }
                 else
                 {
                     // Driving free, something stands within the braking way: the machine slows down in time and comes to
                     // rest in front of it instead of stopping there in one frame (#528). Digging creeps anyway.
                     float pace = velocity.magnitude, brake = top / HeavyControl.DriveRamp, way = pace * pace / (2 * brake);
+                    cameWith = Mathf.Max(pace, cameWith * Mathf.Exp(-BumpFade * dt));
                     if (!Digging && way > step && Blocked(p, along, localUp, heading, way))
                     {
                         float free = step, taken = way;
@@ -1352,6 +1382,7 @@ namespace PlanetHarvest.Vehicles
             float since = Time.time - lastBite;
             if (since < LongestBite) biteEvery = Mathf.Lerp(biteEvery, Mathf.Max(DigInterval, since), .5f);
             lastBite = Time.time;
+            Bites++;
             gullet += (1 - gullet) * BiteFill;
         }
 
@@ -1424,6 +1455,7 @@ namespace PlanetHarvest.Vehicles
             if (next.FullyRefused)
             {
                 TooHard = true;
+                Stalls++;
                 LastMined = 0;
                 LastRefused = 0;
                 var shape = next.Shape;
@@ -1450,6 +1482,7 @@ namespace PlanetHarvest.Vehicles
             if (ended == job) job = null;
             biteShownBy = Time.time + VoxelPlanet.CutHoldSeconds;
             LastMined = ended.Mined;
+            if (ended.Mined > 0) cutUntil = Time.time + GuestShowSeconds;
             LastRefused = ended.Refused;
             HardestRefused = ended.Refused > 0 ? ended.HardestRefused : 0;
             Swallow();

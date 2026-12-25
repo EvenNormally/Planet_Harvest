@@ -1,4 +1,5 @@
 using System.Globalization;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Station;
@@ -95,11 +96,11 @@ namespace PlanetHarvest.UI
             homeButton.name = HomeButton;
             (refreshButton, refreshLabel) = ScreenKit.Pill(card, 616, 16, 160, 38, 15, TakeSnapshot);
             refreshButton.name = RefreshButton;
-            (worldButton, worldLabel) = ScreenKit.Pill(card, Width - 20 - 284, 16, 284, 38, 15, ToggleWorld);
+            (worldButton, worldLabel) = ScreenKit.Pill(card, Width - 20 - 284, 16, 284, 38, 15, ToggleWorld, ButtonVoice.None);
             worldButton.name = WorldButton;
             BuildGlobe();
             BuildTotals();
-            (filterButton, filterLabel) = ScreenKit.Pill(card, SideX, FilterY, SideW, FilterH, 14, NextFilter);
+            (filterButton, filterLabel) = ScreenKit.Pill(card, SideX, FilterY, SideW, FilterH, 14, NextFilter, ButtonVoice.Step);
             filterButton.name = FilterButton;
             BuildLegend();
             BuildProblems();

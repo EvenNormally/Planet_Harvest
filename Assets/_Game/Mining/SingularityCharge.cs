@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Planets;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
@@ -152,6 +153,8 @@ namespace PlanetHarvest.Mining
             {
                 Fly(dt);
                 if (age > MaxFlightSeconds) Stop();
+                // The pull rises to its peak exactly at the collapse.
+                if (Stuck) SoundBoard.PlayAt(SoundId.SingularityPull, transform.position);
                 return;
             }
             phase += dt;
@@ -192,6 +195,7 @@ namespace PlanetHarvest.Mining
                     Planets.Placement.PhysicsLayers.ProjectileMask, QueryTriggerInteraction.Ignore))
             {
                 transform.position = hit.point;
+                SoundBoard.PlayAt(SoundId.SingularityStick, hit.point);
                 Stop();
                 return;
             }

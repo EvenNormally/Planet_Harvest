@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Station;
 using TMPro;
@@ -110,17 +111,27 @@ namespace PlanetHarvest.UI
             var pad = Gamepad.current;
             if (round.Over)
             {
-                if (keys?.eKey.wasPressedThisFrame == true || pad?.buttonNorth.wasPressedThisFrame == true) Restart();
+                if (keys?.eKey.wasPressedThisFrame == true || pad?.buttonNorth.wasPressedThisFrame == true)
+                {
+                    UiSound.Press(ButtonVoice.Click);
+                    Restart();
+                }
             }
             else
             {
-                if (keys?.aKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) round.Press(MinigameKey.Left);
-                if (keys?.dKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true) round.Press(MinigameKey.Right);
-                if (keys?.wKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) round.Press(MinigameKey.Up);
-                if (keys?.spaceKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true) round.Press(MinigameKey.Fire);
+                if (keys?.aKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) Press(MinigameKey.Left);
+                if (keys?.dKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true) Press(MinigameKey.Right);
+                if (keys?.wKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) Press(MinigameKey.Up);
+                if (keys?.spaceKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true) Press(MinigameKey.Fire);
                 round.Advance(Time.unscaledDeltaTime);
             }
             Show();
+        }
+
+        private void Press(MinigameKey key)
+        {
+            UiSound.Blip();
+            round.Press(key);
         }
 
         private void Restart()

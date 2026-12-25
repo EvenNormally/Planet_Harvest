@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Station;
@@ -40,7 +41,11 @@ namespace PlanetHarvest.Mining
             if (!offer.Possible)
             {
                 string reason = offer.Reason();
-                if (reason != null) Notify(reason);
+                if (reason != null)
+                {
+                    SoundBoard.Play(SoundId.UiDenied);
+                    Notify(reason);
+                }
                 return false;
             }
             if (!BuysAt(StationDesk.Tools)) return false;
@@ -69,6 +74,7 @@ namespace PlanetHarvest.Mining
         {
             if (desk != StationDesk.Tools && Menu != FieldMenu.Workshop) return false;
             if (NearDesk(desk)) return true;
+            SoundBoard.Play(SoundId.UiDenied);
             Notify(Localization.Text("station.deskFar"));
             return false;
         }
@@ -110,8 +116,13 @@ namespace PlanetHarvest.Mining
         {
             if (!BuysAt(StationDesks.ForLicence(line))) return false;
             int owned = Licenses.Level(line);
-            if (Crew.IsGuest) { Crew.RequestLicense(line, owned + 1, owned); return true; }
-            return BuyLicense(line, owned + 1, owned, Location, CrewPosition, RiderId);
+            if (Crew.IsGuest)
+            {
+                Crew.RequestLicense(line, owned + 1, owned);
+                AwaitPurchase();
+                return true;
+            }
+            return HeardPurchase(BuyLicense(line, owned + 1, owned, Location, CrewPosition, RiderId));
         }
     }
 }

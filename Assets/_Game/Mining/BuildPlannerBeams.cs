@@ -1,3 +1,4 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.UI;
@@ -84,6 +85,7 @@ namespace PlanetHarvest.Mining
             if (!MastTool || miner.Beams.FindSource(link) == null) return false;
             CloseChain();
             source = link;
+            SoundBoard.Play(SoundId.LinkPick);
             miner.Notify(Localization.Format("beam.toolSourceChosen", LinkHud.SourceName(miner, link)));
             return true;
         }
@@ -99,11 +101,13 @@ namespace PlanetHarvest.Mining
             if (open != null && miner.Beams.TargetProblem(open, port, endpoint, out _) == null)
             {
                 if (!miner.SetLineTarget(open, port, endpoint)) return false;
+                SoundBoard.Play(SoundId.LinkSet);
                 WantedPort = WantedEndpoint = 0;
                 return true;
             }
             WantedPort = port;
             WantedEndpoint = endpoint;
+            SoundBoard.Play(SoundId.LinkPick);
             miner.Notify(Localization.Format(open == null && !source.Valid ? "beam.toolWantFirst" : "beam.toolWanted", TargetName(port, endpoint)));
             return true;
         }
@@ -112,6 +116,7 @@ namespace PlanetHarvest.Mining
         public bool ContinueChain(BeamLine line)
         {
             if (!MastTool || line == null || !miner.SelectBeamLine(line)) return false;
+            SoundBoard.Play(SoundId.LinkPick);
             source = default;
             Track();
             return true;
@@ -130,7 +135,7 @@ namespace PlanetHarvest.Mining
         {
             if (Active != BuildChoice.Beam || !HasTarget || !Preview.Valid)
             {
-                miner.Notify(Status);
+                Refused(Status);
                 return false;
             }
             if (moving == BuildMove.Node)
@@ -145,16 +150,19 @@ namespace PlanetHarvest.Mining
                 case BeamClick.Continue: return ContinueChain(jointLine);
                 case BeamClick.Target:
                 case BeamClick.Want: return ChooseTarget(clickPort, clickEndpoint);
-                case BeamClick.Branch: return Tracked(miner.BranchBeam(jointLine, jointNode));
-                case BeamClick.Merge: return Tracked(miner.MergeBeam(jointLine, jointNode));
+                case BeamClick.Branch: return Tracked(miner.BranchBeam(jointLine, jointNode), SoundId.LinkPick);
+                case BeamClick.Merge: return Tracked(miner.MergeBeam(jointLine, jointNode), SoundId.LinkSet);
                 case BeamClick.Feed:
-                    if (jointLine == null) return miner.LinkSource(miner.Beams.Active, clickSource, false);
-                    if (!miner.LinkSource(jointLine, source, false)) return false;
+                    if (!miner.LinkSource(jointLine ?? miner.Beams.Active, jointLine != null ? source : clickSource, false)) return false;
+                    SoundBoard.Play(SoundId.LinkSet);
+                    if (jointLine == null) return true;
                     source = default;
                     return true;
                 case BeamClick.Place:
                     if (!miner.BuildBeam(Target, Yaw, TargetNormal, airTarget, Part, source, clickPort, clickEndpoint)) return false;
                     if (Part == BeamPart.Funnel) return true;
+                    // The host knows what the mast connected to, a guest what its preview promised.
+                    if (miner.Crew.IsGuest ? reachesTarget : miner.Beams.LastBuilt.HasTarget) SoundBoard.Play(SoundId.LinkSet);
                     source = default;
                     if (!miner.Crew.IsGuest && miner.Beams.LastBuilt.HasTarget) WantedPort = WantedEndpoint = 0;
                     Track();
@@ -165,9 +173,10 @@ namespace PlanetHarvest.Mining
 
         // ------------------------------------------------------------------ the open chain
 
-        private bool Tracked(bool done)
+        private bool Tracked(bool done, SoundId sound)
         {
             if (!done) return false;
+            SoundBoard.Play(sound);
             source = default;
             Track();
             return true;

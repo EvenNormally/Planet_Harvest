@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using TMPro;
 using UnityEngine;
@@ -13,9 +14,9 @@ namespace PlanetHarvest.UI
         private const float IconSize = 14, IconX = 9, WordX = 27;
 
         public static (Button button, TextMeshProUGUI label, Image symbol) Make(RectTransform parent, string name, float x, float y, float w, float h,
-            Icon icon, UnityEngine.Events.UnityAction action)
+            Icon icon, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var (button, label) = ScreenKit.Pill(parent, x, y, w, h, 12, action);
+            var (button, label) = ScreenKit.Pill(parent, x, y, w, h, 12, action, voice);
             button.name = name;
             var symbol = UiKit.Picture((RectTransform)button.transform, "Symbol", Glyph(icon), IconX, (h - IconSize) * .5f, IconSize, IconSize);
             label.rectTransform.anchoredPosition = new Vector2(WordX, -1);
@@ -25,9 +26,10 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>Tile that is only a symbol.</summary>
-        public static Button Symbol(RectTransform parent, string name, float x, float y, float size, Icon icon, UnityEngine.Events.UnityAction action)
+        public static Button Symbol(RectTransform parent, string name, float x, float y, float size, Icon icon,
+            UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var (button, _, symbol) = Make(parent, name, x, y, size, size, icon, action);
+            var (button, _, symbol) = Make(parent, name, x, y, size, size, icon, action, voice);
             symbol.rectTransform.anchoredPosition = new Vector2((size - IconSize) * .5f, -(size - IconSize) * .5f);
             return button;
         }

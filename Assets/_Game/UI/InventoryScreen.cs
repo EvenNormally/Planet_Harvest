@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
@@ -150,17 +151,17 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
-                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, TabLeft + i * TabStride, 16, TabWidth, 48, 18, () => ShowTab((InventoryTab)index));
+                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, TabLeft + i * TabStride, 16, TabWidth, 48, 18, () => ShowTab((InventoryTab)index), ButtonVoice.Tab);
                 TabIcon(tabs[i], tabLabels[i], icons[i]);
             }
             // Fifth tab: the character screen (its own menu; closing it comes back here).
             (characterTab, characterTabLabel) = ScreenKit.Pill(card, TabLeft + tabs.Length * TabStride, 16, TabWidth, 48, 18,
-                () => mining.OpenMenu(FieldMenu.Character));
+                () => mining.OpenMenu(FieldMenu.Character), ButtonVoice.Tab);
             TabIcon(characterTab, characterTabLabel, IconKit.Get(Icon.Radius, UiKit.Paper));
             ScreenKit.SetActive(characterTab, characterTabLabel, false);
             // Sixth tab: the logistics overview (#301), its own menu.
             (logisticsTab, logisticsTabLabel) = ScreenKit.Pill(card, TabLeft + (tabs.Length + 1) * TabStride, 16, TabWidth, 48, 18,
-                () => mining.OpenMenu(FieldMenu.Logistics));
+                () => mining.OpenMenu(FieldMenu.Logistics), ButtonVoice.Tab);
             logisticsTab.name = LogisticsTabName;
             TabIcon(logisticsTab, logisticsTabLabel, IconKit.Get(Icon.StateTick, UiKit.Paper));
             ScreenKit.SetActive(logisticsTab, logisticsTabLabel, false);
@@ -202,7 +203,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < filters.Length; i++)
             {
                 int index = i;
-                (filters[i], filterLabels[i]) = ScreenKit.Pill(left, 312 + i * 94, 14, 88, 32, 13, () => ShowFilter((ResourceFilter)index));
+                (filters[i], filterLabels[i]) = ScreenKit.Pill(left, 312 + i * 94, 14, 88, 32, 13, () => ShowFilter((ResourceFilter)index), ButtonVoice.Tab);
             }
             gridViewport = (RectTransform)new GameObject("Raster", typeof(RectTransform), typeof(RectMask2D)).transform;
             gridViewport.SetParent(left, false);
@@ -317,6 +318,7 @@ namespace PlanetHarvest.UI
                 holdChips[i] = chip.gameObject.AddComponent<Button>();
                 holdChips[i].targetGraphic = chip;
                 UiKit.Tint(holdChips[i]);
+                ButtonSound.Give(holdChips[i], ButtonVoice.Move);
                 holdChips[i].onClick.AddListener(() => MoveHold(holdChipMaterials[index], false));
                 holdChipIcons[i] = UiKit.Box(chip.rectTransform, 3, 3, 28, 28, Color.white);
                 holdChipIcons[i].name = "Symbol";
@@ -325,9 +327,9 @@ namespace PlanetHarvest.UI
                     TextAlignmentOptions.MidlineRight);
             }
             const float pillW = 140, pillGap = 6;
-            (stowAll, stowAllLabel) = ScreenKit.Pill(holdGroup, 16, 324, pillW, 30, 12, () => MoveHold(MaterialId.None, true));
-            (stowOne, stowOneLabel) = ScreenKit.Pill(holdGroup, 16 + pillW + pillGap, 324, pillW, 30, 12, () => MoveHold(selected, true));
-            (takeAll, takeAllLabel) = ScreenKit.Pill(holdGroup, 16 + 2 * (pillW + pillGap), 324, pillW, 30, 12, () => MoveHold(MaterialId.None, false));
+            (stowAll, stowAllLabel) = ScreenKit.Pill(holdGroup, 16, 324, pillW, 30, 12, () => MoveHold(MaterialId.None, true), ButtonVoice.Move);
+            (stowOne, stowOneLabel) = ScreenKit.Pill(holdGroup, 16 + pillW + pillGap, 324, pillW, 30, 12, () => MoveHold(selected, true), ButtonVoice.Move);
+            (takeAll, takeAllLabel) = ScreenKit.Pill(holdGroup, 16 + 2 * (pillW + pillGap), 324, pillW, 30, 12, () => MoveHold(MaterialId.None, false), ButtonVoice.Move);
             holdGroup.gameObject.SetActive(false);
         }
 
@@ -400,6 +402,7 @@ namespace PlanetHarvest.UI
             tile.Button = tile.Frame.gameObject.AddComponent<Button>();
             tile.Button.targetGraphic = tile.Frame;
             UiKit.Tint(tile.Button);
+            ButtonSound.Give(tile.Button);
             tile.Button.onClick.AddListener(() => Select(tile.Material));
             tile.Icon = UiKit.Box(tile.Frame.rectTransform, (TileW - 4 - 76) / 2, 6, 76, 76, Color.white);
             tile.Icon.name = "Symbol";
@@ -430,7 +433,7 @@ namespace PlanetHarvest.UI
             var panel = ScreenKit.Panel(cards, "Kartenbereich", 20, 0, Width - 40, BodyHeight).rectTransform;
             cardsHeading = ScreenKit.Heading(panel, IconKit.Get(Icon.Star, UiKit.Cyan), 18, 12, 300);
             // Card pages (B-07): the tool tab holds more tools than cards.
-            (cardsPage, cardsPageLabel) = ScreenKit.Pill(panel, 330, 10, 220, 34, 14, NextCardPage);
+            (cardsPage, cardsPageLabel) = ScreenKit.Pill(panel, 330, 10, 220, 34, 14, NextCardPage, ButtonVoice.Tab);
             // Blueprint tab: the way into the build panel (grid buildings, robots, beam tiers). Same spot as the page pill,
             // which only the tool tab shows; ends before the hint at x 600.
             (buildPanel, buildPanelLabel) = ScreenKit.Pill(panel, 330, 10, 250, 34, 14, () => OpenBuildPanel());
@@ -927,7 +930,11 @@ namespace PlanetHarvest.UI
             int step = 0;
             if (keys?.qKey.wasPressedThisFrame == true || pad?.leftShoulder.wasPressedThisFrame == true) step = -1;
             if (keys?.rKey.wasPressedThisFrame == true || pad?.rightShoulder.wasPressedThisFrame == true) step = 1;
-            if (step != 0) ShowTab((InventoryTab)(((int)Tab + step + 4) % 4));
+            if (step != 0)
+            {
+                UiSound.Press(ButtonVoice.Tab);
+                ShowTab((InventoryTab)(((int)Tab + step + 4) % 4));
+            }
             if (keys?.eKey.wasPressedThisFrame == true) Activate();
         }
 

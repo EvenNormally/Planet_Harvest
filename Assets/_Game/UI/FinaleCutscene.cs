@@ -111,7 +111,10 @@ namespace PlanetHarvest.UI
             var pad = Gamepad.current;
             if (keys?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true ||
                 pad?.buttonEast.wasPressedThisFrame == true)
+            {
+                UiSound.Press(ButtonVoice.Back);
                 sequence.Skip();
+            }
             float seconds = Mathf.Min(Time.unscaledDeltaTime, .1f);
             sequence.Advance(seconds);
             if (sequence.Done) { Finish(); return; }

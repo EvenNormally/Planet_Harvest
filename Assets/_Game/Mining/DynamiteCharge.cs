@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Planets;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
@@ -185,6 +186,7 @@ namespace PlanetHarvest.Mining
                 body.localRotation = Quaternion.Euler(90, 0, 0);
                 velocity = Vector3.zero;
                 Stuck = true;
+                SoundBoard.PlayAt(SoundId.DynamiteStick, hit.point);
                 return;
             }
             transform.position = position + step;
@@ -196,7 +198,9 @@ namespace PlanetHarvest.Mining
             // Faster blinking as the fuse burns down.
             float left = Mathf.Max(0, fuse);
             float period = Mathf.Lerp(.08f, .45f, left / FuseSeconds);
-            glow.enabled = Mathf.Repeat(FuseSeconds - left, period) < period * .5f;
+            bool lit = Mathf.Repeat(FuseSeconds - left, period) < period * .5f;
+            if (lit && !glow.enabled) SoundBoard.PlayAt(SoundId.DynamiteBeep, transform.position);
+            glow.enabled = lit;
         }
 
         private void Explode()
@@ -209,6 +213,7 @@ namespace PlanetHarvest.Mining
             glow.color = new Color(1, .62f, .28f);
             glow.range = radius * 4;
             Vector3 at = transform.position;
+            SoundBoard.PlayAt(ToolTone.Blast(Vector3.Distance(SoundBoard.EarPosition(at), at)), at);
             if (pack != null && miner.Excavations) Excavate(miner, at, radius, pack);
             Knockback(at);
             StartShake(at);
@@ -301,7 +306,9 @@ namespace PlanetHarvest.Mining
                 if (distance >= reach) continue;
                 Vector3 up = RadialGravity.Up(position, centre);
                 Vector3 away = Vector3.ProjectOnPlane(distance > .01f ? offset / distance : up, up).normalized;
-                player.Push((away * .8f + up * .7f) * (MaxKnockback * (1 - distance / reach)));
+                float push = 1 - distance / reach;
+                player.Push((away * .8f + up * .7f) * (MaxKnockback * push));
+                if (player.gameObject == miner.gameObject) SoundBoard.Play(SoundId.Knockback, Mathf.Lerp(.4f, 1, push));
             }
         }
 

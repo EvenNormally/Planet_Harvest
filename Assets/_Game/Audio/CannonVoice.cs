@@ -4,11 +4,13 @@ using UnityEngine;
 namespace PlanetHarvest.Audio
 {
     /// <summary>
-    /// The sound of the orbital cannon's firing sequence, synthesized like every other cue: horn and bolt while the breech
+    /// The sound of the orbital cannon's firing sequence, from the sound bank or synthesized: horn and bolt while the breech
     /// locks, a hum that rises with the charge, the bang (it travels at the speed of sound) with its long echo, and the
     /// rumble of the flight. The size of the shot (<see cref="ShotProfile"/>) adds layers: a deep blow from grade 3,
     /// thunder that rolls round the planet from grade 4, a chord of triumph for grade 5. A stage of water rushes instead of
-    /// banging, as long as its jet stands, and is followed by rain. Own sources, so other cues do not bend its pitch.
+    /// banging, as long as its jet stands, and is followed by rain. Own sources, so other cues do not bend its pitch: what
+    /// comes out of the cannon is heard from its muzzle, thunder, rain and chord all around. How loud the distance leaves
+    /// them follows the size of the shot (<see cref="Near"/>), not the falloff of the source.
     /// Follows <see cref="EarthElevator.Firing"/>.
     /// </summary>
     internal sealed class CannonVoice
@@ -20,30 +22,47 @@ namespace PlanetHarvest.Audio
         private const float BoltAt = .8f;
         /// <summary>The chord of the largest shots sounds this long after the blast (s).</summary>
         private const float FanfareAfter = 2.2f;
+        /// <summary>The loudest each single cue gets, at the muzzle and with the largest shot.</summary>
+        private const float HornLevel = .4f, BoltLevel = .6f, HumLevel = .84f, FanfareLevel = .5f, RainLevel = .45f;
 
-        private readonly AudioSource charge, shots, water, rain;
-        private readonly SynthClip horn, bolt, hum, bang, rumble, boom, thunder, fanfare, gush, rush, drizzle;
+        private readonly AudioSource charge, shots, sky, water, rain;
+        private readonly CueClip horn, bolt, hum, bang, rumble, boom, thunder, fanfare, gush, rush, drizzle;
+        private readonly CueClip[] cues;
         private EarthElevator elevator;
         private float lastAge = -1, bangAt = float.PositiveInfinity, fanfareAt = float.PositiveInfinity;
 
         public CannonVoice(Transform parent)
         {
-            charge = SynthClip.Source(parent, "Kanone Ladung");
-            shots = SynthClip.Source(parent, "Kanone Schuss");
-            water = SynthClip.Source(parent, "Kanone Wasserstrahl");
+            charge = AtMuzzle(SynthClip.Source(parent, "Kanone Ladung"));
+            shots = AtMuzzle(SynthClip.Source(parent, "Kanone Schuss"));
+            water = AtMuzzle(SynthClip.Source(parent, "Kanone Wasserstrahl"));
+            sky = SynthClip.Source(parent, "Kanone Himmel");
             rain = SynthClip.Source(parent, "Kanone Regen");
             water.loop = rain.loop = true;
-            horn = new SynthClip("Warnhupe", .8f, Horn);
-            bolt = new SynthClip("Verschluss", .5f, Bolt);
-            hum = new SynthClip("Ladung", FiringSequence.BlastAt - FiringSequence.LockSeconds, Hum);
-            bang = new SynthClip("Kanonenschuss", 6, Bang);
-            rumble = new SynthClip("Schussgrollen", 9, Rumble);
-            boom = new SynthClip("Tiefschlag", 5, Boom);
-            thunder = new SynthClip("Donner", 11, Thunder);
-            fanfare = new SynthClip("Triumph", 6, Fanfare);
-            gush = new SynthClip("Wasserausbruch", 3, Gush);
-            rush = new SynthClip("Wasserstrahl", 4, Rush, true);
-            drizzle = new SynthClip("Regen", 4, Drizzle, true);
+            horn = new CueClip(SoundId.CannonHorn, "Warnhupe", .8f, Horn, HornLevel);
+            bolt = new CueClip(SoundId.CannonBolt, "Verschluss", .5f, Bolt, BoltLevel);
+            hum = new CueClip(SoundId.CannonHum, "Ladung", FiringSequence.BlastAt - FiringSequence.LockSeconds, Hum, HumLevel);
+            bang = new CueClip(SoundId.CannonBang, "Kanonenschuss", 6, Bang);
+            rumble = new CueClip(SoundId.CannonRumble, "Schussgrollen", 9, Rumble);
+            boom = new CueClip(SoundId.CannonBoom, "Tiefschlag", 5, Boom);
+            thunder = new CueClip(SoundId.CannonThunder, "Donner", 11, Thunder);
+            fanfare = new CueClip(SoundId.CannonFanfare, "Triumph", 6, Fanfare, FanfareLevel);
+            gush = new CueClip(SoundId.WaterGush, "Wasserausbruch", 3, Gush);
+            rush = new CueClip(SoundId.WaterRush, "Wasserstrahl", 4, Rush, 1, true);
+            drizzle = new CueClip(SoundId.RainLoop, "Regen", 4, Drizzle, RainLevel, true);
+            cues = new[] { horn, bolt, hum, bang, rumble, boom, thunder, fanfare, gush, rush, drizzle };
+            foreach (var cue in cues) cue.Prepare();
+        }
+
+        /// <summary>The source is heard from where it stands, but no quieter for it: <see cref="Near"/> does that.</summary>
+        private static AudioSource AtMuzzle(AudioSource source)
+        {
+            source.spatialBlend = 1;
+            source.dopplerLevel = 0;
+            source.rolloffMode = AudioRolloffMode.Custom;
+            source.maxDistance = ShotProfile.PlanetWide;
+            source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0, 1, 1));
+            return source;
         }
 
         /// <summary>How loud something is at a distance when it is heard up to <paramref name="reach"/> metres (0 … 1).</summary>
@@ -63,7 +82,9 @@ namespace PlanetHarvest.Audio
                 if (elevator) elevator.ShotFired += Fired;
             }
             if (!elevator) return;
-            float distance = Vector3.Distance(listener, elevator.MuzzlePoint), near = Near(distance, Reach);
+            Vector3 muzzle = elevator.MuzzlePoint;
+            float distance = Vector3.Distance(listener, muzzle), near = Near(distance, Reach);
+            charge.transform.position = shots.transform.position = water.transform.position = muzzle;
             var frame = elevator.Firing;
             var shot = elevator.Shot;
             // Paused: the picture stands still, so do hum and water.
@@ -83,15 +104,15 @@ namespace PlanetHarvest.Audio
             if (Time.time >= fanfareAt)
             {
                 fanfareAt = float.PositiveInfinity;
-                fanfare.Play(shots, .5f * Mathf.Max(.35f, Near(distance, shot.SoundReach)));
+                fanfare.Play(sky, FanfareLevel * Mathf.Max(.35f, Near(distance, shot.SoundReach)));
             }
             ShowWater(frame, shot, distance);
             // A state joined or loaded in the middle starts without the cues that are over.
             float before = lastAge < 0 ? (frame.Age > .5f ? frame.Age : -1) : frame.Age < lastAge ? -1 : lastAge;
             if (frame.Phase == FiringPhase.Lock)
             {
-                foreach (float at in HornAt) if (before < at && frame.Age >= at) horn.Play(shots, .4f * near);
-                if (before < BoltAt && frame.Age >= BoltAt) bolt.Play(shots, .6f * near);
+                foreach (float at in HornAt) if (before < at && frame.Age >= at) horn.Play(shots, HornLevel * near);
+                if (before < BoltAt && frame.Age >= BoltAt) bolt.Play(shots, BoltLevel * near);
             }
             if (frame.Phase == FiringPhase.Charge)
             {
@@ -101,7 +122,7 @@ namespace PlanetHarvest.Audio
                     charge.time = Mathf.Clamp(frame.Age - FiringSequence.LockSeconds, 0, charge.clip.length - .05f);
                     charge.Play();
                 }
-                charge.volume = near * (.25f + .45f * frame.Charge) * (.8f + .4f * shot.Power);
+                charge.volume = hum.Level(near * (.25f + .45f * frame.Charge) * (.8f + .4f * shot.Power));
             }
             else if (charge.isPlaying)
             {
@@ -131,7 +152,7 @@ namespace PlanetHarvest.Audio
                 rumble.Play(shots, Mathf.Lerp(.35f, .85f, shot.Power) * near);
                 if (shot.Grade >= ShotProfile.CameraCut) boom.Play(shots, Mathf.Lerp(.5f, 1, shot.Power) * near);
             }
-            if (shot.Grade >= ShotProfile.Storm) thunder.Play(shots, (shot.Kind == ShotKind.Water ? .35f : .8f) * near);
+            if (shot.Grade >= ShotProfile.Storm) thunder.Play(sky, (shot.Kind == ShotKind.Water ? .35f : .8f) * near);
             // The finale has its own music (FinaleVoice).
             if (shot.Grade >= ShotProfile.Spectacle && shot.Kind != ShotKind.Core) fanfareAt = Time.time + FanfareAfter;
         }
@@ -147,20 +168,20 @@ namespace PlanetHarvest.Audio
                       Near(distance, shot.SoundReach);
                 float end = Mathf.Min(WaterShot.LastDrop, WaterShot.RainStart + stands * .5f + shot.RainSeconds);
                 fall = Mathf.Clamp01((frame.Since - WaterShot.RainStart) / 1.5f) * Mathf.Clamp01((end - frame.Since) / 3) *
-                       Mathf.Lerp(.15f, .45f, shot.Power) * (1 - Mathf.Clamp01((distance - 100) / shot.RainReach));
+                       Mathf.Lerp(.15f, RainLevel, shot.Power) * (1 - Mathf.Clamp01((distance - 100) / shot.RainReach));
             }
             Loop(water, rush, jet, Mathf.Lerp(1.15f, .8f, shot.Power));
             Loop(rain, drizzle, fall, 1);
         }
 
-        private static void Loop(AudioSource source, SynthClip sound, float volume, float pitch)
+        private static void Loop(AudioSource source, CueClip sound, float volume, float pitch)
         {
             if (volume <= .002f)
             {
                 if (source.isPlaying) source.Stop();
                 return;
             }
-            source.volume = volume;
+            source.volume = sound.Level(volume);
             source.pitch = pitch;
             if (source.isPlaying || !sound.Clip) return;
             source.clip = sound.Clip;
@@ -179,7 +200,7 @@ namespace PlanetHarvest.Audio
         public void Dispose()
         {
             Detach();
-            foreach (var sound in new[] { horn, bolt, hum, bang, rumble, boom, thunder, fanfare, gush, rush, drizzle }) sound.Dispose();
+            foreach (var cue in cues) cue.Dispose();
         }
 
         private static float Noise(System.Random noise) => SynthClip.Noise(noise);

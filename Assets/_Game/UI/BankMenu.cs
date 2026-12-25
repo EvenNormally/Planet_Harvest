@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
@@ -78,21 +79,21 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < tabs.Length; i++)
             {
                 var desk = (StationDesk)i;
-                (tabs[i], tabLabels[i]) = ScreenKit.Pill(panel, Pad, 52, TabWidths[i], 34, 14, () => Show(desk));
+                (tabs[i], tabLabels[i]) = ScreenKit.Pill(panel, Pad, 52, TabWidths[i], 34, 14, () => Show(desk), ButtonVoice.Tab);
             }
             for (int i = 0; i < cards.Length; i++) cards[i] = BuildCard(i);
             // Footer row below the card grid with a fixed gap: key hints left, "Back" right. Status messages go to the
             // HUD toast area above the panel, never over cards or buttons.
             float footerY = CardsTop + 2 * (CardH + CardGap) + 2;
             footer = UiKit.Label(panel, UiKit.Font, Pad + 2, footerY, Width - Pad * 2 - 306, 34, 12, UiKit.Muted, TextRole.Hint);
-            (pageButton, pageLabel) = ScreenKit.Pill(panel, Width - Pad - 292, footerY, 140, 34, 14, NextPage);
+            (pageButton, pageLabel) = ScreenKit.Pill(panel, Width - Pad - 292, footerY, 140, 34, 14, NextPage, ButtonVoice.Tab);
             pageLabel.rectTransform.sizeDelta = new Vector2(104, 32);
             // The arrow is a picture: the UI font has no arrow head.
             var arrow = UiKit.Picture((RectTransform)pageButton.transform, "Weiter", IconKit.Get(Icon.ActUpgrade), 116, 10, 14, 14).rectTransform;
             arrow.pivot = new Vector2(.5f, .5f);
             arrow.anchoredPosition = new Vector2(121, -17);
             arrow.localRotation = Quaternion.Euler(0, 0, -90);
-            (_, closeLabel) = ScreenKit.Pill(panel, Width - Pad - 144, footerY, 144, 34, 14, () => mining.CloseMenu());
+            (_, closeLabel) = ScreenKit.Pill(panel, Width - Pad - 144, footerY, 144, 34, 14, () => mining.CloseMenu(), ButtonVoice.Back);
             veil.gameObject.SetActive(false);
         }
 
@@ -113,7 +114,7 @@ namespace PlanetHarvest.UI
             card.Level = UiKit.Label(card.Root, UiKit.Font, TextX, 33, TextW, 32, 12, UiKit.Mint, TextRole.Body);
             // Effect text ends 4 px above the buy button.
             card.Effect = UiKit.Label(card.Root, UiKit.Font, 12, 69, FullButton, ButtonY - 4 - 69, 12, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            (card.Buy, card.Action) = ScreenKit.Pill(card.Root, 12, ButtonY, FullButton, ButtonH, 14, () => Choose(index));
+            (card.Buy, card.Action) = ScreenKit.Pill(card.Root, 12, ButtonY, FullButton, ButtonH, 14, () => Choose(index), ButtonVoice.Punch);
             var buy = (RectTransform)card.Buy.transform;
             card.Key = UiGauges.KeyCap(buy, "Taste", 8, 7, KeyW);
             card.PriceTile = UiKit.Box(buy, FullButton - PriceW - 8, 5, PriceW, ButtonH - 10, UiKit.Ink);

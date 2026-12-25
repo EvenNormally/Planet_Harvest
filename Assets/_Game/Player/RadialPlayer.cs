@@ -78,6 +78,26 @@ namespace PlanetHarvest.Player
         public float ThrustFuel => thrustState.FuelShare(ThrustLevel);
         /// <summary>True while the thrusters fire (nozzle flames).</summary>
         public bool Thrusting => thrustState.Firing;
+        // What the body did, as running counters that are only compared (sound); a new world does not reset them.
+        /// <summary>Jumps off the ground, jumps in the air, dashes and touchdowns so far.</summary>
+        internal int JumpCount { get; private set; }
+        internal int AirJumpCount { get; private set; }
+        internal int DashCount => dashState.Begun;
+        internal int LandingCount { get; private set; }
+        /// <summary>Speed (m/s, towards the ground) the last touchdown ended.</summary>
+        internal float LandingSpeed { get; private set; }
+        /// <summary>Metres walked so far and the walking speed (m/s): on foot on the ground, relative to the deck of a station; no dash.</summary>
+        internal float Walked { get; private set; }
+        internal float WalkingSpeed { get; private set; }
+        private RaycastHit footing;
+        private bool inAir;
+        private float falling;
+        /// <summary>The ground contact under the feet from the last physics step; false in the air, in water, riding.</summary>
+        internal bool TryFooting(out RaycastHit hit)
+        {
+            hit = footing;
+            return IsGrounded && !seated && HoverRide <= 0 && footing.collider;
+        }
         /// <summary>Sprint factor on the walking speed while Sprint is held and the player moves forward.</summary>
         public const float SprintFactor = 1.75f;
         /// <summary>Sprint held (Shift / left stick press) while moving forward.</summary>
@@ -312,6 +332,7 @@ namespace PlanetHarvest.Player
             dashState.Cancel();
             wasDashing = false;
             dashQueued = false;
+            inAir = false;
             pitch = 0;
             if (eyes) eyes.localRotation = Quaternion.identity;
             Physics.SyncTransforms();
@@ -371,10 +392,12 @@ namespace PlanetHarvest.Player
 
         private void FixedUpdate()
         {
+            WalkingSpeed = 0;
             if (seated)
             {
                 // The vehicle carries the body; no forces, no ground probe.
                 IsGrounded = true;
+                inAir = false;
                 IsSwimming = false;
                 jumpQueued = false;
                 dashQueued = false;
@@ -398,6 +421,7 @@ namespace PlanetHarvest.Player
                 Vector3 direction = view.forward * movement.y + view.right * movement.x + up * flyVertical;
                 body.linearVelocity = frameVelocity + Vector3.ClampMagnitude(direction, 1) * FlySpeed * (Sprinting ? 3 : 1);
                 IsGrounded = false;
+                inAir = false;
                 jumpQueued = false;
                 dashQueued = false;
                 dashState.Cancel();
@@ -466,6 +490,7 @@ namespace PlanetHarvest.Player
                     var hit = groundHits[i];
                     if (hit.collider.attachedRigidbody == body || Vector3.Dot(hit.normal, up) < 0.5f || hit.distance >= nearest) continue;
                     nearest = hit.distance;
+                    footing = hit;
                     groundNormal = hit.normal;
                     IsGrounded = Vector3.Dot(body.linearVelocity - frameVelocity, up) <= 1;
                 }
@@ -482,9 +507,20 @@ namespace PlanetHarvest.Player
                 thrustState.Step(Time.fixedDeltaTime, false, false, true, ThrustLevel, 0, settings.Gravity);
                 dashQueued = false;
                 wasDashing = false;
+                inAir = false;
                 Swim(up, rotation, frameVelocity, waterDepth);
                 return;
             }
+
+            // The contact may already have stopped the fall: the speed of the step before counts too.
+            float fall = -Vector3.Dot(body.linearVelocity - frameVelocity, up);
+            if (IsGrounded && inAir && !hovering)
+            {
+                LandingCount++;
+                LandingSpeed = Mathf.Max(fall, falling);
+            }
+            inAir = !IsGrounded;
+            falling = fall;
 
             Vector3 tangent = rotation * new Vector3(movement.x, 0, movement.y);
             if (IsGrounded && tangent.sqrMagnitude > 0)
@@ -518,6 +554,11 @@ namespace PlanetHarvest.Player
                 body.AddForce(Vector3.ClampMagnitude(target - current, Acceleration * Time.fixedDeltaTime), ForceMode.VelocityChange);
             }
             wasDashing = dashing;
+            if (IsGrounded && !dashing && !hovering)
+            {
+                WalkingSpeed = current.magnitude;
+                Walked += WalkingSpeed * Time.fixedDeltaTime;
+            }
             // Keep the capsule on the actual mesh at contacts between chunk colliders.
             // A mined-away floor produces no hit, so gravity takes over immediately.
             if (!hovering && IsGrounded && !jumpQueued && nearest < probeLift + probeInset)
@@ -529,7 +570,12 @@ namespace PlanetHarvest.Player
             if (IsGrounded) airJumpsUsed = 0;
             if (jumpQueued && (IsGrounded || airJumpsUsed < AirJumps))
             {
-                if (!IsGrounded) airJumpsUsed++;
+                if (IsGrounded) JumpCount++;
+                else
+                {
+                    airJumpsUsed++;
+                    AirJumpCount++;
+                }
                 body.AddForce(up * (settings.JumpSpeed * JumpFactor - Vector3.Dot(body.linearVelocity - frameVelocity, up)), ForceMode.VelocityChange);
                 IsGrounded = false;
                 hoverFreeUntil = Time.time + HoverJumpRelease;
