@@ -1,0 +1,477 @@
+Planet Harvest: Herkunft der Klänge
+
+Alle Klänge unter Assets/_Game/Art/Audio entstehen im Klangbausatz (Tools/Audio). Die meisten sind rein erzeugt
+(Syntheseskripte). Die hier genannten enthalten bearbeitete Aufnahmen aus fremden Paketen unter CC0
+(Creative Commons Zero, gemeinfrei, keine Namensnennung nötig). Diese Datei wird von
+Tools/Audio/build_klaenge.py --install geschrieben.
+
+Fantozzi's Footsteps (Grass/Sand & Stone) (Fantozzi), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+  Datei: https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z
+  SHA-256: 415d360e0911c1c1c5355ee94023b772e6f4044f59b9b580610e7dbffd1840fd
+
+50 RPG sound effects (Kenney), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/50-rpg-sound-effects
+  Datei: https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip
+  SHA-256: 3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231
+
+Sci-Fi Sounds (Kenney), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/sci-fi-sounds
+  Datei: https://opengameart.org/sites/default/files/sci-fi_sounds.zip
+  SHA-256: 119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04
+
+51 UI sound effects (buttons, switches and clicks) (Kenney), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+  Datei: https://opengameart.org/sites/default/files/UI_SFX_Set.zip
+  SHA-256: 66026b9e39859b85964dbb3ee7a2d1fc46a6a406bb3e97c8b0defee0e25fb369
+
+Alien Animal Sounds (wubitog), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/alien-animal-sounds
+  Datei: https://opengameart.org/sites/default/files/Alien%20animals.zip
+  SHA-256: 52a649d2d1b9c1428509318156f796cd82f00aff42508256b65cf15b526b402e
+
+Beach Ocean Waves (jasinski), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/beach-ocean-waves
+  Datei: https://opengameart.org/sites/default/files/jasinski-wave-prev.ogg
+  SHA-256: 7f2069b19449a8eabbd9d738c2d5cb07e718db5481f41bdf1347d4d713141c81
+  Datei: https://opengameart.org/sites/default/files/wave_01_cc0-18363__jasinski__alkaibeach.flac
+  SHA-256: fcfca178eca2eac536e8c2a4ed5cf8096e44c921acd587047b3d9f1d7845435c
+  Datei: https://opengameart.org/sites/default/files/wave_02_cc0-18363__jasinski__alkaibeach.flac
+  SHA-256: 53b5c28c0edc36f049e77e65f2cf8a86135103328c44c1507c416e6469d18096
+  Datei: https://opengameart.org/sites/default/files/wave_03_cc0-18363__jasinski__alkaibeach.flac
+  SHA-256: fc795f95f352b354867d69a587daecb8815334e28e3b56a7798c5f3005349054
+  Datei: https://opengameart.org/sites/default/files/wave_04_cc0-18363__jasinski__alkaibeach.flac
+  SHA-256: 3c490e736365fdd617ce8405470d8878fc6146d9a8dba448d622addb01cfff3b
+
+Cave In (StarNinjas), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/cave-in
+  Datei: https://opengameart.org/sites/default/files/cave_in_-_starninjas.ogg
+  SHA-256: 345472d1ebf1517018463b9e314b9d99290881d587e543e7bb08219eb3a007b8
+  Datei: https://opengameart.org/sites/default/files/cave_in_-_starninjas_0.ogg
+  SHA-256: 345472d1ebf1517018463b9e314b9d99290881d587e543e7bb08219eb3a007b8
+
+Loopable Dungeon Ambience (JaggedStone), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/loopable-dungeon-ambience
+  Datei: https://opengameart.org/sites/default/files/dungeon_ambient_1.ogg
+  SHA-256: df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e
+  Datei: https://opengameart.org/sites/default/files/dungeon_ambient_1_0.ogg
+  SHA-256: df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e
+
+Electricity Game Sound Pack (faxcorp), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/electricity-game-sound-pack
+  Datei: https://opengameart.org/sites/default/files/charge.wav
+  SHA-256: 397e4a4da793558cc541d9fce3da5791cb21dddadf31c02442e67f3a58cbe1c8
+  Datei: https://opengameart.org/sites/default/files/chargestart.wav
+  SHA-256: af02239346e70f3a7d75113e19d0bf5c6605c1b3bc3cc3f38fffab2b1f731210
+  Datei: https://opengameart.org/sites/default/files/crackleelectricityloop.wav
+  SHA-256: c872ff9719f9bdf503e5d87fe9b1b128255fe2f9506e3a380ff022b83e0b7be8
+  Datei: https://opengameart.org/sites/default/files/death_1.wav
+  SHA-256: 2314f32261ccd8d8aae0c96239107b91e5e0e93b2664f598a9495aa8cb02524d
+  Datei: https://opengameart.org/sites/default/files/deathboom.wav
+  SHA-256: fa7943c117f367b205bf808486d249c22e894f19e5641608a1a25c25d6d7ad39
+  Datei: https://opengameart.org/sites/default/files/electricitysoundspreview.mp3
+  SHA-256: 80ef3c919328e9944abaf6f271c6bdb9ac5d852be024ec7dbc31667eb1a8d3d6
+  Datei: https://opengameart.org/sites/default/files/groundhit.wav
+  SHA-256: 34b04cf82aa1323dbb241567b0b4a1b64669984670f42f155b552860a9554174
+  Datei: https://opengameart.org/sites/default/files/hit.wav
+  SHA-256: 03d05a1249c45d795382f840c35563c0f151423afd47c04a4af7a81bad2f32fc
+  Datei: https://opengameart.org/sites/default/files/killconfirmed.wav
+  SHA-256: d445a13e03d500b52c49be508955be2c0c97633d7b3ce8cdad53dff24513164f
+  Datei: https://opengameart.org/sites/default/files/powerdown.wav
+  SHA-256: 3db6a8a58a9b71460dda4208c14b347a02086c1567d0e870d1e5370f75611bb5
+  Datei: https://opengameart.org/sites/default/files/powerup.wav
+  SHA-256: 83995e33a847656ec6120e111de27293be962437ff79b7d85ca061ba374bfb4c
+  Datei: https://opengameart.org/sites/default/files/recharge.wav
+  SHA-256: d79959002eae63aa86b506b3e1a3ef87f802d88a34227ae3ed19cf1211556f73
+  Datei: https://opengameart.org/sites/default/files/shieldhit.wav
+  SHA-256: 6213e372a3aaafa0a4b33cc04e2f62ca97d20f3d91cf3506464d8cc9dc899625
+  Datei: https://opengameart.org/sites/default/files/shieldloop.wav
+  SHA-256: bb5fdba1fdbbd44a00143af7da8b86bf9581c3f2a8e22445c8601f51539dc801
+  Datei: https://opengameart.org/sites/default/files/snaploop.wav
+  SHA-256: 350f26e58c47d2f061b0aa6681c245357258cb3084bcb0c48d34ddc8fca28cde
+  Datei: https://opengameart.org/sites/default/files/teleport_1.wav
+  SHA-256: 93d6e931e26b93827a8980a21f203d8ca9d03ccc6dc19129e3241b900c11de49
+  Datei: https://opengameart.org/sites/default/files/turbo.wav
+  SHA-256: 427067b54b65d2f4c34850e94834cc4e96eb25d44443ee48087110253bfba802
+
+Impact (qubodup), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/impact
+  Datei: https://opengameart.org/sites/default/files/qubodupImpact.7z
+  SHA-256: 98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b
+
+Metal Impact Sounds (BMacZero), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/metal-impact-sounds
+  Datei: https://opengameart.org/sites/default/files/bing1.wav
+  SHA-256: d14941ce27e6b409e0cd941eaad7201d613070a4c3eb9c3627fec4cf3ae686e4
+  Datei: https://opengameart.org/sites/default/files/bong1.wav
+  SHA-256: a6558d186f2843aefa212d567963b0ad79a6f78614bcf650f519620fc1549a6d
+  Datei: https://opengameart.org/sites/default/files/clink1_0.wav
+  SHA-256: 0d439cd2b1f36f501b94c39661e39f91d160affe25c79f77dff7a2cd0ed7eadd
+  Datei: https://opengameart.org/sites/default/files/clink2.wav
+  SHA-256: ecbf5a221f2aff32376b8584eea875d0b7d9963d22f6c16e237f5e7b63f51dc2
+  Datei: https://opengameart.org/sites/default/files/clink3.wav
+  SHA-256: dd07516e51e9092efc36d13668de7d29d096955a437894cedeb5064933e2650f
+  Datei: https://opengameart.org/sites/default/files/thud2.wav
+  SHA-256: 5fb5c1b37a95cb6716d0bb529a0b9fe1ae9f3e2228b8f30c5c3dcbb1b570a3af
+  Datei: https://opengameart.org/sites/default/files/thud3.wav
+  SHA-256: 3aa636679ffdc9602d27655ca59a7c7342ae137b68e54c61aad0fb3c414506ca
+
+Metal Interactions (qubodup), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/metal-interactions
+  Datei: https://opengameart.org/sites/default/files/metal_interactions.7z
+  SHA-256: f9443ead6d1346d89c899e7916494ebc88f050073e1604f1e2f27851dba35a34
+
+Metal footsteps on concrete (Thimras), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/metal-footsteps-on-concrete
+  Datei: https://opengameart.org/sites/default/files/metal_steps_48k24b.7z
+  SHA-256: 3df6f81f669dd2f5bf83b8dab46cd0942bd86e7d33cc4409f1ba8470a9df488d
+
+Rain (loopable) (Ylmir), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/rain-loopable
+  Datei: https://opengameart.org/sites/default/files/Rain%20MP3.zip
+  SHA-256: 89c275fda7759584b471985af370386eff25a87ee7babfccd4e9d0ac2210c6df
+  Datei: https://opengameart.org/sites/default/files/Rain%20OGG.zip
+  SHA-256: e68f3e1c77493cf43bec84cebff5043bff6be9ce16d59b24caa988cd460aa75b
+
+Space Winds (aquinn), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/space-winds
+  Datei: https://opengameart.org/sites/default/files/space-wind.mp3
+  SHA-256: 3bdabe35e510365c38bef3c47f140c05efb2ba677350e67390298dda001058dd
+  Datei: https://opengameart.org/sites/default/files/space-wind_0.mp3
+  SHA-256: 3bdabe35e510365c38bef3c47f140c05efb2ba677350e67390298dda001058dd
+
+6 Short water splashes (ezwa), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/6-short-water-splashes
+  Datei: https://opengameart.org/sites/default/files/ezwa-water_splash.7z
+  SHA-256: 6187fa510cb7b5e8c3ac7c79f294ddc0e44d07472758bf6ecf2628a372ae9a26
+
+Steam release sounds (bart), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/steam-release-sounds
+  Datei: https://opengameart.org/sites/default/files/steam_hisses.zip
+  SHA-256: 7dc5ae6f43ef0e9a47b8333e1e1508463cb64877ab06baa0259c643a9ab4677f
+
+Swamp Environment Audio (LokiF), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/swamp-environment-audio
+  Datei: https://opengameart.org/sites/default/files/swamp_sounds.zip
+  SHA-256: 9539b9c24e8e9f483b00db67ef93060af211ec09b33e71eb6e815f093b6453ac
+
+Water Waves (transitking), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/water-waves
+  Datei: https://opengameart.org/sites/default/files/transitking-wave-prev.ogg
+  SHA-256: 4b7e6939f872ef8515f4ce511299c14d94efec8218c96c4fb74f5d5a7a105166
+  Datei: https://opengameart.org/sites/default/files/wave_01_cc0-11505__transitking__wavesound.flac
+  SHA-256: 0bd84b2061a82c234470bd4e16efc6ab24851928d3f93e1757bfea048b2d7a33
+  Datei: https://opengameart.org/sites/default/files/wave_02_cc0-11505__transitking__wavesound.flac
+  SHA-256: afa112a66c4cafe06ef76d5e2d4d00a701d4520c58eef63b862afa771991d77a
+  Datei: https://opengameart.org/sites/default/files/wave_03_cc0-11505__transitking__wavesound.flac
+  SHA-256: 1657a0002367e6e97eb34fc9f4d841f4a910981450c634bdc6c09ae1978049c1
+  Datei: https://opengameart.org/sites/default/files/wave_04_cc0-11505__transitking__wavesound.flac
+  SHA-256: 6c5b59562bf9b00e77f7bd8d6550912b6326e190ce97e9b8c1a1faa887bb4fac
+
+wind whoosh loop (SketchMan3), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/wind-whoosh-loop
+  Datei: https://opengameart.org/sites/default/files/wind%20woosh%20loop.ogg
+  SHA-256: 0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac
+  Datei: https://opengameart.org/sites/default/files/wind%20woosh%20loop_0.ogg
+  SHA-256: 0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac
+
+Wood and Metal Sound Effects: Volume 2 (Ogrebane), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/wood-and-metal-sound-effects-volume-2
+  Datei: https://opengameart.org/sites/default/files/wood_and_metal_vol.2_0.zip
+  SHA-256: 91fd8fdac3d4f900223b96595e48610a6f3934c05cfa2bf5a4c9030f43a6f985
+
+100 CC0 SFX (rubberduck), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/100-cc0-sfx
+  Datei: https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip
+  SHA-256: a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706
+
+100 CC0 SFX #2 (rubberduck), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/100-cc0-sfx-2
+  Datei: https://opengameart.org/sites/default/files/sfx_100_v2.zip
+  SHA-256: 0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b
+
+25 CC0 bang / firework SFX (rubberduck), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/25-cc0-bang-firework-sfx
+  Datei: https://opengameart.org/sites/default/files/25-CC0-bang-sfx.zip
+  SHA-256: c0c9ecc11e2dc0d190f0cced755569858234b8528286bc83becb6314c663407f
+
+75 CC0 breaking / falling / hit sfx (rubberduck), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  Datei: https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip
+  SHA-256: e6ee04d91c5f4d30cfda1260d2c9d1faf96fda36319287215fbd07bcb1a80451
+
+30 CC0 SFX loops (rubberduck), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/30-cc0-sfx-loops
+  Datei: https://opengameart.org/sites/default/files/sfx_loops.zip
+  SHA-256: 9c013474c7e56192a0d1b2840535a1e1d8b93166948d4a9f7136bb6c3d5421cd
+
+40 CC0 water / splash / slime SFX (rubberduck), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+  Datei: https://opengameart.org/sites/default/files/water-splash-slime-sfx.zip
+  SHA-256: 7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba
+
+Different steps on wood, stone, leaves, gravel and mud (TinyWorlds), CC0, gelesen am 2026-12-25
+  Seite: https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+  Datei: https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip
+  SHA-256: 987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b
+
+Klang: verwendete Aufnahmen
+  StepRegolith: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg
+  StepStone: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR3.flac, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, tinyworlds_steps/stone01.ogg
+  StepSoil: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, tinyworlds_steps/gravel.ogg, tinyworlds_steps/mud02.ogg
+  StepOre: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR3.flac, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, oga_metal_steps/metal_steps_07.wav, oga_metal_steps/metal_steps_14.wav, oga_metal_steps/metal_steps_19.wav, oga_metal_steps/metal_steps_21.wav, oga_metal_steps/metal_steps_25.wav
+  StepCrystal: kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, rubberduck_100a/glass_04.ogg, rubberduck_100b/sfx100v2_glass_04.ogg, rubberduck_100b/sfx100v2_glass_06.ogg, rubberduck_break/bfh1_glass_hit_01.ogg, rubberduck_break/bfh1_glass_hit_02.ogg
+  StepBiomass: kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, rubberduck_100b/sfx100v2_footstep_wet_01.ogg, rubberduck_100b/sfx100v2_footstep_wet_02.ogg, rubberduck_100b/sfx100v2_footstep_wet_03.ogg, rubberduck_water/slime_03.ogg, rubberduck_water/slime_06.ogg, rubberduck_water/slime_07.ogg, rubberduck_water/slime_08.ogg, rubberduck_water/slime_09.ogg, rubberduck_water/slime_11.ogg, rubberduck_water/slime_13.ogg, rubberduck_water/slime_16.ogg
+  StepDeck: kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, oga_metal_steps/metal_steps_07.wav, oga_metal_steps/metal_steps_10.wav, oga_metal_steps/metal_steps_11.wav, oga_metal_steps/metal_steps_17.wav, oga_metal_steps/metal_steps_21.wav, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_09.ogg, rubberduck_100a/metal_10.ogg, rubberduck_break/bfh1_metal_hit_01.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  StepWade: kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, rubberduck_100a/splash_01.ogg, rubberduck_water/loop_water_01.ogg, rubberduck_water/loop_water_02.ogg, rubberduck_water/loop_water_03.ogg, rubberduck_water/splash_02.ogg, rubberduck_water/splash_07.ogg, rubberduck_water/splash_08.ogg, rubberduck_water/splash_14.ogg
+  StepScuff: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, rubberduck_100b/sfx100v2_footstep_01.ogg, rubberduck_100b/sfx100v2_footstep_02.ogg, tinyworlds_steps/gravel.ogg
+  JumpUp: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac, kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/clothBelt2.ogg, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, kenney_rpg/OGG/handleSmallLeather.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg
+  JumpAir: rubberduck_100b/sfx100v2_air_01.ogg
+  LandSoft: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR2.flac, kenney_rpg/OGG/beltHandle1.ogg, kenney_rpg/OGG/beltHandle2.ogg, kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth3.ogg, kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, kenney_rpg/OGG/metalClick.ogg
+  LandHard: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac, kenney_rpg/OGG/clothBelt.ogg, kenney_rpg/OGG/clothBelt2.ogg, kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg, kenney_rpg/OGG/footstep05.ogg, kenney_rpg/OGG/footstep06.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg, oga_impact/qubodupImpact/qubodupImpactMeat02.flac, oga_impact/qubodupImpact/qubodupImpactStone.flac, rubberduck_100a/metal_06.ogg, rubberduck_100b/sfx100v2_hit_01.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, tinyworlds_steps/gravel.ogg
+  Dash: kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth3.ogg, rubberduck_100b/sfx100v2_air_01.ogg
+  ThrustStart: rubberduck_100b/sfx100v2_air_01.ogg
+  ThrustLoop: rubberduck_100b/sfx100v2_air_01.ogg
+  ThrustStop: rubberduck_100b/sfx100v2_air_01.ogg
+  ThrustEmpty: rubberduck_100b/sfx100v2_air_01.ogg
+  SwimStroke: rubberduck_100a/splash_02.ogg, rubberduck_water/loop_water_02.ogg, rubberduck_water/loop_water_03.ogg, rubberduck_water/splash_02.ogg, rubberduck_water/splash_12.ogg, rubberduck_water/splash_14.ogg
+  SwimTread: rubberduck_water/loop_water_01.ogg, rubberduck_water/loop_water_02.ogg, rubberduck_water/loop_water_03.ogg
+  WaterEnter: oga_splashes/ezwa-water_splash/water_splash-03.flac, rubberduck_100a/splash_01.ogg, rubberduck_100a/splash_02.ogg, rubberduck_water/loop_water_02.ogg, rubberduck_water/splash_07.ogg, rubberduck_water/splash_08.ogg, rubberduck_water/splash_13.ogg
+  WaterLeave: rubberduck_water/loop_rain.ogg, rubberduck_water/loop_water_01.ogg, rubberduck_water/loop_water_02.ogg, rubberduck_water/splash_05.ogg, rubberduck_water/splash_11.ogg
+  LiftEnd: kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep02.ogg
+  Knockback: kenney_rpg/OGG/bookPlace1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/dropLeather.ogg, oga_impact/qubodupImpact/qubodupImpactMeat01.flac, oga_impact/qubodupImpact/qubodupImpactMeat02.flac
+  Freed: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, tinyworlds_steps/gravel.ogg
+  MushroomPop: rubberduck_100a/paper_01.ogg, rubberduck_100a/paper_03.ogg, rubberduck_100a/plop_01.ogg, rubberduck_100a/plop_02.ogg
+  HotbarTick: kenney_ui/switch13.wav, kenney_ui/switch6.wav
+  DrawPick: oga_metal_interactions/metal_interactions/metal_button_press1.wav
+  DrawLaserPick: kenney_rpg/OGG/metalLatch.ogg
+  DrawDrillGlove: kenney_ui/switch10.wav, kenney_ui/switch11.wav, kenney_ui/switch22.wav, kenney_ui/switch28.wav, oga_metal_impact/thud3.wav
+  DrawSuctionTrunk: rubberduck_100a/plop_02.ogg
+  DrawPlasmaDrill: kenney_ui/switch22.wav, oga_metal_interactions/metal_interactions/metal_button_press2.wav
+  DrawTwinRotor: kenney_ui/switch11.wav, oga_metal_interactions/metal_interactions/metal_button_press1.wav
+  DrawPlasmaLash: oga_electricity/crackleelectricityloop.wav, rubberduck_100a/spring_04.ogg
+  DrawGravityGrapple: oga_metal_impact/thud2.wav
+  DrawPhaseSplitter: kenney_ui/switch12.wav
+  DrawNaniteSwarm: kenney_rpg/OGG/metalLatch.ogg, kenney_ui/switch30.wav
+  DrawSingularity: oga_metal_impact/thud3.wav, oga_metal_interactions/metal_interactions/metal_button_press2.wav
+  DrawScanner: kenney_ui/switch23.wav
+  DrawDynamite: kenney_rpg/OGG/beltHandle1.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg, rubberduck_100a/tools_02.ogg
+  DrawBlueprint: kenney_rpg/OGG/bookFlip2.ogg, rubberduck_100a/paper_03.ogg
+  ToolHolster: kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg, oga_metal_interactions/metal_interactions/metal_button_press1.wav
+  DigMode1: kenney_ui/switch26.wav
+  DigMode2: kenney_ui/switch28.wav, kenney_ui/switch30.wav
+  DigMode3: kenney_ui/switch22.wav, kenney_ui/switch23.wav, kenney_ui/switch25.wav, oga_metal_impact/thud2.wav
+  ToolOption: kenney_ui/switch27.wav
+  ScanFilter: kenney_ui/switch11.wav
+  RefusePackFull: kenney_rpg/OGG/bookPlace2.ogg, kenney_rpg/OGG/cloth2.ogg
+  RefuseRecharging: kenney_ui/switch24.wav, kenney_ui/switch38.wav
+  RefuseTooHard: oga_metal_impact/thud2.wav, oga_metal_impact/thud3.wav
+  RefuseNothing: kenney_rpg/OGG/cloth4.ogg
+  Overheat: oga_metal_impact/thud3.wav, oga_steam/steam hisses - Marker #1.wav
+  HoldCancel: kenney_ui/switch38.wav
+  HitPick: rubberduck_100a/hit_01.ogg, rubberduck_100a/hit_02.ogg, rubberduck_100a/metal_02.ogg, rubberduck_100a/tools_02.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  HitLaserPick: rubberduck_100a/hit_02.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_hit_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  HitDrillGlove: rubberduck_100b/sfx100v2_hit_01.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_hit_06.ogg, rubberduck_break/bfh1_hit_08.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  HitFork: oga_metal_impact/clink1_0.wav, oga_metal_impact/clink2.wav, oga_metal_impact/thud2.wav, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  SplitterArm: rubberduck_100a/glass_02.ogg
+  HitSplitter: kenney_rpg/OGG/knifeSlice2.ogg, rubberduck_100a/glass_01.ogg, rubberduck_break/bfh1_glass_hit_01.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  GrappleMark: rubberduck_100a/switch_01.ogg, rubberduck_100a/switch_02.ogg
+  HitGrapple: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  HitLash: oga_electricity/snaploop.wav, rubberduck_bang/shot_01.ogg, rubberduck_bang/shot_02.ogg, rubberduck_bang/shot_03.ogg
+  SwarmOut: kenney_rpg/OGG/metalLatch.ogg, rubberduck_100a/plop_01.ogg, rubberduck_100a/plop_02.ogg
+  ImpactSoil: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, kenney_rpg/OGG/footstep08.ogg, rubberduck_100b/sfx100v2_hit_01.ogg, rubberduck_break/bfh1_hit_08.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, tinyworlds_steps/gravel.ogg
+  ImpactStone: rubberduck_100a/hit_01.ogg, rubberduck_100a/hit_02.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_hit_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  ImpactOre: oga_wood_metal/wood_and_metal_vol.2/metal4.aif, oga_wood_metal/wood_and_metal_vol.2/metal5.aif, oga_wood_metal/wood_and_metal_vol.2/metal7.aif, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  ImpactCrystal: rubberduck_100a/glass_01.ogg, rubberduck_100b/sfx100v2_glass_04.ogg, rubberduck_break/bfh1_glass_breaking_04.ogg, rubberduck_break/bfh1_glass_breaking_05.ogg, rubberduck_break/bfh1_glass_falling_02.ogg, rubberduck_break/bfh1_glass_hit_01.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  ImpactRegolith: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, rubberduck_100b/sfx100v2_hit_02.ogg, rubberduck_break/bfh1_hit_06.ogg, rubberduck_break/bfh1_hit_08.ogg
+  ImpactBiomass: oga_impact/qubodupImpact/qubodupImpactMeat01.flac, oga_impact/qubodupImpact/qubodupImpactMeat02.flac, rubberduck_water/slime_02.ogg, rubberduck_water/slime_04.ogg, rubberduck_water/slime_08.ogg, rubberduck_water/slime_09.ogg, rubberduck_water/slime_12.ogg, rubberduck_water/slime_16.ogg
+  ImpactHeart: rubberduck_100a/gong_02.ogg, rubberduck_100a/metal_10.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  ScanEmpty: rubberduck_100a/plop_01.ogg
+  DynamiteThrow: kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg
+  DynamiteStick: kenney_rpg/OGG/metalLatch.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_metal_hit_06.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  Explosion: rubberduck_100a/shot_02.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_bang/bang_06.ogg, rubberduck_bang/cannon_01.ogg, rubberduck_bang/cannon_02.ogg, rubberduck_bang/cannon_03.ogg, rubberduck_bang/shot_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_misc_07.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg, tinyworlds_steps/gravel.ogg
+  ExplosionFar: rubberduck_100b/sfx100v2_thunder_01.ogg, rubberduck_bang/bang_09.ogg, rubberduck_bang/cannon_01.ogg
+  ChopWood: kenney_rpg/OGG/chop.ogg, oga_wood_metal/wood_and_metal_vol.2/wood15.aif, oga_wood_metal/wood_and_metal_vol.2/wood16.aif, rubberduck_break/bfh1_wood_breaking_02.ogg, rubberduck_break/bfh1_wood_breaking_03.ogg, rubberduck_break/bfh1_wood_breaking_04.ogg, rubberduck_break/bfh1_wood_hit_01.ogg
+  ChopSoft: kenney_rpg/OGG/knifeSlice2.ogg, rubberduck_water/slime_04.ogg, rubberduck_water/slime_12.ogg, rubberduck_water/slime_16.ogg, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  TreeCrack: kenney_rpg/OGG/creak1.ogg, kenney_rpg/OGG/creak2.ogg, oga_wood_metal/wood_and_metal_vol.2/wood16.aif, rubberduck_break/bfh1_hit_05.ogg, rubberduck_break/bfh1_hit_09.ogg, rubberduck_break/bfh1_wood_breaking_01.ogg, rubberduck_break/bfh1_wood_breaking_02.ogg, rubberduck_break/bfh1_wood_breaking_03.ogg, rubberduck_break/bfh1_wood_breaking_04.ogg, rubberduck_break/bfh1_wood_falling_01.ogg, rubberduck_break/bfh1_wood_falling_02.ogg, rubberduck_break/bfh1_wood_hit_01.ogg, rubberduck_break/bfh1_wood_hit_03.ogg
+  TreeImpact: rubberduck_100a/slam_02.ogg, rubberduck_100a/slam_03.ogg, rubberduck_100a/slam_04.ogg, rubberduck_break/bfh1_hit_02.ogg, rubberduck_break/bfh1_hit_05.ogg, rubberduck_break/bfh1_hit_06.ogg, rubberduck_break/bfh1_hit_07.ogg, rubberduck_break/bfh1_hit_09.ogg, rubberduck_break/bfh1_wood_breaking_01.ogg, rubberduck_break/bfh1_wood_breaking_02.ogg, rubberduck_break/bfh1_wood_breaking_03.ogg, rubberduck_break/bfh1_wood_breaking_04.ogg, rubberduck_break/bfh1_wood_falling_01.ogg, rubberduck_break/bfh1_wood_falling_02.ogg, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  BushPop: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, rubberduck_100a/paper_01.ogg, rubberduck_100a/paper_03.ogg, rubberduck_100a/plop_01.ogg, rubberduck_100a/plop_02.ogg, rubberduck_break/bfh1_hit_05.ogg, rubberduck_break/bfh1_hit_09.ogg, rubberduck_break/bfh1_wood_breaking_01.ogg, rubberduck_break/bfh1_wood_breaking_02.ogg, rubberduck_break/bfh1_wood_breaking_03.ogg, rubberduck_break/bfh1_wood_breaking_04.ogg, rubberduck_break/bfh1_wood_falling_01.ogg, rubberduck_break/bfh1_wood_falling_02.ogg, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  BreakRubble: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  BreakStream: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  BreakSizzle: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  BreakChime: rubberduck_100a/glass_05.ogg, rubberduck_break/bfh1_glass_breaking_06.ogg, rubberduck_break/bfh1_glass_falling_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  BreakGrind: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  SuctionLoad: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  RotorLoad: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  PlasmaChargeLoop: oga_electricity/crackleelectricityloop.wav, rubberduck_loops/weird_01.ogg
+  PlasmaShot: rubberduck_bang/bang_05.ogg, rubberduck_bang/cannon_03.ogg, rubberduck_bang/cannon_05.ogg
+  LashStart: oga_electricity/crackleelectricityloop.wav, oga_electricity/groundhit.wav, rubberduck_loops/weird_01.ogg
+  LashLoop: oga_electricity/crackleelectricityloop.wav, rubberduck_loops/weird_01.ogg
+  NaniteLoop: rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  NaniteDone: rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  SingularityThrow: rubberduck_100a/hit_03.ogg, rubberduck_break/bfh1_hit_06.ogg
+  SingularityStick: rubberduck_100a/slam_02.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  SingularityPull: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  Implosion: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_bang/bang_03.ogg, rubberduck_bang/bang_05.ogg, rubberduck_bang/cannon_01.ogg, rubberduck_bang/cannon_02.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  UnloadLoop: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  UnloadDone: rubberduck_100a/switch_01.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  UnloadEmpty: rubberduck_100a/metal_03.ogg
+  ContainerLoad: rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_09.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  ContainerFull: rubberduck_100a/slam_03.ogg, rubberduck_100a/switch_02.ogg
+  HopperFill: rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  StoreIn: kenney_rpg/OGG/bookPlace1.ogg, kenney_rpg/OGG/bookPlace3.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_100b/sfx100v2_switch_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  StoreOut: kenney_rpg/OGG/drawKnife3.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_100b/sfx100v2_switch_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  CapsulePickup: oga_metal_impact/clink2.wav, oga_metal_impact/clink3.wav
+  CapsuleDrop: oga_metal_impact/clink1_0.wav, oga_metal_impact/clink2.wav, oga_metal_impact/clink3.wav, rubberduck_100b/sfx100v2_stones_01.ogg
+  DeviceOpen: rubberduck_100a/switch_01.ogg, rubberduck_100b/sfx100v2_misc_30.ogg
+  DeviceSwitchOn: rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_100b/sfx100v2_switch_02.ogg
+  DeviceSwitchOff: rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_100b/sfx100v2_switch_02.ogg
+  FireLever: rubberduck_100a/hit_01.ogg, rubberduck_100a/metal_01.ogg, rubberduck_100a/metal_03.ogg, rubberduck_100a/tools_02.ogg
+  FireArmed: rubberduck_100a/metal_06.ogg, rubberduck_100a/metal_09.ogg, rubberduck_break/bfh1_metal_hit_04.ogg
+  FireRefused: rubberduck_100a/hit_01.ogg, rubberduck_100a/metal_03.ogg, rubberduck_100a/tools_01.ogg, rubberduck_100a/tools_02.ogg
+  VehicleMount: kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth3.ogg, kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/dropLeather.ogg, kenney_rpg/OGG/metalClick.ogg, kenney_rpg/OGG/metalLatch.ogg, rubberduck_100a/door_close_03.ogg, rubberduck_100a/door_close_04.ogg, rubberduck_100b/sfx100v2_switch_02.ogg
+  VehicleDismount: kenney_rpg/OGG/footstep00.ogg, kenney_rpg/OGG/footstep01.ogg, kenney_rpg/OGG/footstep07.ogg, kenney_rpg/OGG/footstep08.ogg, rubberduck_100b/sfx100v2_misc_30.ogg, rubberduck_100b/sfx100v2_misc_36.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  CollectorCall: rubberduck_100b/sfx100v2_switch_01.ogg
+  BuildOpen: rubberduck_100a/paper_01.ogg
+  BuildClose: rubberduck_100a/paper_04.ogg
+  PlaceSmall: kenney_rpg/OGG/metalLatch.ogg, rubberduck_100a/metal_01.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100a/switch_01.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  PlaceLarge: oga_steam/steam hisses - Marker #1.wav, oga_steam/steam hisses - Marker #2.wav, oga_steam/steam hisses - Marker #3.wav, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_04.ogg, rubberduck_100a/metal_08.ogg, rubberduck_100a/metal_09.ogg, rubberduck_100a/slam_07.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_break/bfh1_metal_hit_03.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  PlacePart: rubberduck_100a/hit_01.ogg, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_100b/sfx100v2_switch_02.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  MoveLift: rubberduck_100a/metal_06.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  Demolish: oga_metal_impact/clink1_0.wav, oga_metal_impact/clink2.wav, oga_metal_impact/clink3.wav, rubberduck_100a/hit_01.ogg, rubberduck_100a/hit_02.ogg, rubberduck_100a/metal_04.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_break/bfh1_breaking_02.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_metal_falling_01.ogg, rubberduck_break/bfh1_metal_falling_02.ogg, rubberduck_break/bfh1_metal_falling_03.ogg, rubberduck_break/bfh1_metal_hit_06.ogg, rubberduck_break/bfh1_rock_breaking_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_07.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_rock_hit_01.ogg
+  Upgrade: kenney_rpg/OGG/drawKnife2.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100b/sfx100v2_metal_01.ogg, rubberduck_100b/sfx100v2_switch_01.ogg, rubberduck_break/bfh1_metal_hit_05.ogg
+  UiClick: kenney_ui/switch11.wav, kenney_ui/switch15.wav, kenney_ui/switch17.wav, kenney_ui/switch22.wav, kenney_ui/switch38.wav
+  UiBack: kenney_ui/switch11.wav
+  UiTab: kenney_rpg/OGG/handleSmallLeather2.ogg, kenney_ui/switch10.wav, kenney_ui/switch20.wav
+  UiStep: kenney_ui/switch15.wav, kenney_ui/switch38.wav
+  UiToggleOn: kenney_ui/switch17.wav, kenney_ui/switch22.wav
+  UiToggleOff: kenney_ui/switch17.wav, kenney_ui/switch22.wav
+  UiOpen: kenney_ui/switch24.wav
+  UiClose: kenney_ui/switch11.wav
+  UiMapOpen: kenney_ui/switch20.wav
+  UiMapClose: kenney_ui/switch22.wav
+  Credits: kenney_ui/switch15.wav, kenney_ui/switch19.wav, kenney_ui/switch28.wav
+  Purchase: kenney_rpg/OGG/bookClose.ogg, kenney_rpg/OGG/metalClick.ogg, kenney_rpg/OGG/metalLatch.ogg
+  SaveDone: kenney_ui/switch19.wav, kenney_ui/switch28.wav
+  SaveFailed: kenney_ui/switch11.wav
+  TitleStart: kenney_ui/switch16.wav
+  TitleSlot: kenney_rpg/OGG/bookPlace3.ogg, kenney_ui/switch30.wav
+  TitleDelete: kenney_rpg/OGG/bookPlace1.ogg, rubberduck_100a/paper_03.ogg
+  LobbyConsole: kenney_ui/switch21.wav
+  InventoryMove: kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/dropLeather.ogg, kenney_rpg/OGG/handleSmallLeather.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg
+  CardPunch: kenney_rpg/OGG/chop.ogg, kenney_rpg/OGG/metalLatch.ogg, kenney_ui/switch24.wav, kenney_ui/switch32.wav
+  MinigameBlip: kenney_ui/switch38.wav
+  WorkshopGate: oga_metal_interactions/metal_interactions/metal_button_press2.wav, rubberduck_100a/metal_02.ogg, rubberduck_100a/slam_03.ogg, rubberduck_100a/slam_05.ogg, rubberduck_100b/sfx100v2_metal_02.ogg, rubberduck_break/bfh1_metal_falling_03.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  TeleporterLoop: oga_electricity/snaploop.wav
+  HangarRoof: rubberduck_100a/slam_03.ogg, rubberduck_100a/slam_06.ogg, rubberduck_100b/sfx100v2_misc_24.ogg, rubberduck_loops/rolling.ogg
+  HangarClamp: kenney_rpg/OGG/metalLatch.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_03.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  StoreFlowLoop: rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_misc_07.ogg
+  SorterHead: rubberduck_100a/hit_03.ogg, rubberduck_100a/metal_10.ogg
+  MergerFlap: rubberduck_break/bfh1_hit_08.ogg, rubberduck_break/bfh1_metal_hit_05.ogg
+  SiloLoop: rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg
+  PumpShoreLoop: rubberduck_100b/sfx100v2_loop_water_02.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_water/loop_water_02.ogg
+  PumpFloatLoop: rubberduck_water/bubble_02.ogg, rubberduck_water/loop_water_01.ogg, rubberduck_water/slime_16.ogg, rubberduck_water/splash_09.ogg, rubberduck_water/splash_10.ogg
+  PumpTowerLoop: rubberduck_100b/sfx100v2_loop_water_02.ogg, rubberduck_water/loop_bubbles_02.ogg, rubberduck_water/loop_water_02.ogg
+  PumpHubLoop: rubberduck_100b/sfx100v2_loop_water_03.ogg
+  PumpLegs: kenney_rpg/OGG/creak1.ogg, kenney_rpg/OGG/metalLatch.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_water/bubble_01.ogg, rubberduck_water/splash_02.ogg
+  PumpTelescope: rubberduck_100a/slam_05.ogg, rubberduck_100b/sfx100v2_misc_24.ogg, rubberduck_100b/sfx100v2_misc_32.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_loops/rolling.ogg
+  TankLoop: rubberduck_100a/toilet_01.ogg, rubberduck_100b/sfx100v2_loop_water_01.ogg, rubberduck_water/loop_bubbles_02.ogg, rubberduck_water/loop_bubbles_1.ogg
+  TankValve: kenney_rpg/OGG/creak3.ogg, rubberduck_100b/sfx100v2_loop_water_02.ogg, rubberduck_water/loop_water_02.ogg
+  CourierLoad: rubberduck_100b/sfx100v2_door_04.ogg, rubberduck_100b/sfx100v2_metal_hit_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_metal_hit_03.ogg, rubberduck_break/bfh1_metal_hit_06.ogg, rubberduck_break/bfh1_misc_07.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg
+  DockLoop: kenney_rpg/OGG/handleCoins2.ogg, rubberduck_break/bfh1_metal_falling_03.ogg
+  DockLump: oga_impact/qubodupImpact/qubodupImpactStone.flac, rubberduck_break/bfh1_hit_08.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg
+  DoorOpen: rubberduck_100b/sfx100v2_door_04.ogg, rubberduck_100b/sfx100v2_door_05.ogg, rubberduck_loops/rolling.ogg
+  DoorClose: rubberduck_100a/door_close_03.ogg, rubberduck_100a/door_close_04.ogg, rubberduck_loops/rolling.ogg
+  LowerGlide: kenney_rpg/OGG/creak1.ogg, kenney_rpg/OGG/creak2.ogg, kenney_rpg/OGG/metalLatch.ogg, rubberduck_100a/slam_03.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_metal_falling_01.ogg
+  BeamJam: rubberduck_break/bfh1_hit_08.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_08.ogg
+  BeamBreak: oga_electricity/groundhit.wav
+  PortFlow: rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_falling_01.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_misc_06.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg
+  MastSink: rubberduck_100a/door_01.ogg, rubberduck_100a/slam_03.ogg, rubberduck_break/bfh1_falling_04.ogg
+  ContainerFillLoop: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_misc_07.ogg
+  ContainerSeal: rubberduck_100a/slam_03.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  ContainerOpen: rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  RobotSweeperLoop: oga_metal_steps/metal_steps_01.wav, oga_metal_steps/metal_steps_02.wav, oga_metal_steps/metal_steps_04.wav, oga_metal_steps/metal_steps_05.wav, oga_metal_steps/metal_steps_06.wav, oga_metal_steps/metal_steps_07.wav, oga_metal_steps/metal_steps_08.wav, oga_metal_steps/metal_steps_09.wav, oga_metal_steps/metal_steps_10.wav, oga_metal_steps/metal_steps_11.wav, oga_metal_steps/metal_steps_12.wav, oga_metal_steps/metal_steps_13.wav, oga_metal_steps/metal_steps_14.wav, oga_metal_steps/metal_steps_15.wav, oga_metal_steps/metal_steps_16.wav, oga_metal_steps/metal_steps_17.wav, oga_metal_steps/metal_steps_18.wav, oga_metal_steps/metal_steps_19.wav, oga_metal_steps/metal_steps_20.wav, oga_metal_steps/metal_steps_23.wav, oga_metal_steps/metal_steps_24.wav, oga_metal_steps/metal_steps_25.wav, rubberduck_loops/rolling.ogg
+  RobotGiantLoop: oga_steam/steam hisses - Marker #1.wav, oga_steam/steam hisses - Marker #2.wav, oga_steam/steam hisses - Marker #3.wav
+  RobotToolLoop: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg
+  RobotStepLight: oga_metal_steps/metal_steps_01.wav, oga_metal_steps/metal_steps_13.wav, oga_metal_steps/metal_steps_14.wav, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg
+  RobotStepHeavy: oga_cave_in/cave_in_-_starninjas.ogg, oga_impact/qubodupImpact/qubodupImpactStone.flac, oga_steam/steam hisses - Marker #1.wav, oga_steam/steam hisses - Marker #2.wav, oga_steam/steam hisses - Marker #3.wav, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_09.ogg, rubberduck_100a/slam_01.ogg, rubberduck_100a/slam_03.ogg, rubberduck_100a/slam_07.ogg
+  RobotDeploy: kenney_rpg/OGG/metalLatch.ogg, oga_steam/steam hisses - Marker #2.wav, rubberduck_100a/metal_06.ogg, rubberduck_100a/slam_05.ogg
+  RobotStart: rubberduck_100a/switch_01.ogg
+  RobotStop: oga_metal_steps/metal_steps_09.wav
+  DroneBeamLoop: oga_electricity/snaploop.wav
+  DroneCollectorLoop: kenney_rpg/OGG/metalClick.ogg, oga_wood_metal/wood_and_metal_vol.2/metal3.aif, oga_wood_metal/wood_and_metal_vol.2/metal7.aif, rubberduck_100b/sfx100v2_metal_06.ogg
+  DroneDock: kenney_rpg/OGG/metalLatch.ogg, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100a/slam_04.ogg, rubberduck_100a/slam_05.ogg
+  DroneLaunch: kenney_rpg/OGG/metalLatch.ogg, rubberduck_100a/slam_04.ogg, rubberduck_100a/slam_05.ogg
+  BikeStart: rubberduck_100a/metal_03.ogg
+  BikeStop: rubberduck_100a/metal_07.ogg, tinyworlds_steps/gravel.ogg
+  HaulerRun: oga_wood_metal/wood_and_metal_vol.2/metal2.aif, oga_wood_metal/wood_and_metal_vol.2/metal5.aif, oga_wood_metal/wood_and_metal_vol.2/metal8.aif, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg
+  HaulerStart: oga_wood_metal/wood_and_metal_vol.2/metal2.aif, oga_wood_metal/wood_and_metal_vol.2/metal5.aif, oga_wood_metal/wood_and_metal_vol.2/metal8.aif, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100a/metal_09.ogg
+  HaulerStop: oga_wood_metal/wood_and_metal_vol.2/metal2.aif, oga_wood_metal/wood_and_metal_vol.2/metal5.aif, oga_wood_metal/wood_and_metal_vol.2/metal8.aif, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg, rubberduck_100a/metal_08.ogg
+  DrillRun: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100a/metal_05.ogg, rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_10.ogg, rubberduck_100a/switch_01.ogg, rubberduck_100a/switch_02.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  DrillAuger: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  DrillStart: rubberduck_100a/door_close_03.ogg, rubberduck_100a/switch_01.ogg
+  WheelRun: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100a/metal_05.ogg, rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_10.ogg, rubberduck_100a/switch_01.ogg, rubberduck_100a/switch_02.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  WheelDig: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100a/door_close_03.ogg, rubberduck_100a/slam_06.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  WheelStart: rubberduck_100a/slam_03.ogg, rubberduck_100a/slam_06.ogg, rubberduck_100a/switch_02.ogg
+  WheelStop: rubberduck_100a/door_close_03.ogg, rubberduck_100a/slam_03.ogg, rubberduck_100a/switch_01.ogg
+  CrawlerStep: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100a/glass_02.ogg, rubberduck_100b/sfx100v2_glass_01.ogg, rubberduck_100b/sfx100v2_glass_04.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_glass_hit_01.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  CrawlerPulse: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100a/glass_04.ogg, rubberduck_100b/sfx100v2_glass_03.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_glass_breaking_01.ogg, rubberduck_break/bfh1_glass_breaking_02.ogg, rubberduck_break/bfh1_glass_breaking_06.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  LeviathanIdle: oga_alien_animals/Alien animals/alien 3.wav, oga_alien_animals/Alien animals/alien 5.wav
+  LeviathanSwim: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  LeviathanBite: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100a/door_close_03.ogg, rubberduck_100a/slam_06.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  LeviathanSwallow: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  LeviathanStart: oga_alien_animals/Alien animals/alien 4.wav, oga_alien_animals/Alien animals/alien 9.wav, oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  LeviathanStop: oga_alien_animals/Alien animals/alien 9.wav, oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_break/bfh1_breaking_01.ogg, rubberduck_break/bfh1_breaking_03.ogg, rubberduck_break/bfh1_falling_04.ogg, rubberduck_break/bfh1_falling_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  HeavyArm: rubberduck_100a/door_close_03.ogg, rubberduck_100a/slam_06.ogg, rubberduck_100a/switch_01.ogg, rubberduck_100a/switch_02.ogg
+  HeavyStow: rubberduck_100a/door_close_03.ogg, rubberduck_100a/slam_05.ogg, rubberduck_100a/slam_06.ogg, rubberduck_100a/switch_01.ogg, rubberduck_100a/switch_02.ogg
+  VehicleLand: oga_impact/qubodupImpact/qubodupImpactMetal.flac, oga_metal_impact/thud2.wav, oga_metal_impact/thud3.wav, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_04.ogg, rubberduck_100a/metal_08.ogg, rubberduck_100a/metal_09.ogg, rubberduck_bang/bang_06.ogg, rubberduck_bang/bang_07.ogg, rubberduck_bang/bang_09.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_03.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_08.ogg
+  SuspensionThump: rubberduck_break/bfh1_wood_hit_01.ogg, rubberduck_break/bfh1_wood_hit_03.ogg
+  VehicleBump: kenney_scifi/Audio/impactMetal_000.ogg, kenney_scifi/Audio/impactMetal_004.ogg, rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_10.ogg
+  VehicleStall: rubberduck_100a/metal_09.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_08.ogg
+  VehicleUnloadLoop: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_08.ogg
+  PlantsCrushed: rubberduck_break/bfh1_wood_breaking_01.ogg, rubberduck_break/bfh1_wood_breaking_02.ogg, rubberduck_break/bfh1_wood_breaking_03.ogg, rubberduck_break/bfh1_wood_breaking_04.ogg, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  CraneLoop: rubberduck_100a/metal_02.ogg, rubberduck_100a/metal_11.ogg, rubberduck_100b/sfx100v2_metal_06.ogg, rubberduck_break/bfh1_metal_falling_04.ogg, rubberduck_break/bfh1_metal_falling_05.ogg
+  WeldLoop: oga_electricity/snaploop.wav
+  AssemblyArm: rubberduck_100a/door_close_03.ogg, rubberduck_100a/slam_03.ogg, rubberduck_100a/switch_01.ogg, rubberduck_100a/switch_02.ogg
+  TurntableLoop: rubberduck_loops/rolling.ogg
+  CannonBolt: rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg
+  CannonBang: kenney_scifi/Audio/explosionCrunch_002.ogg, rubberduck_bang/bang_09.ogg, rubberduck_bang/cannon_02.ogg
+  CannonRumble: oga_cave_in/cave_in_-_starninjas.ogg
+  CannonBoom: kenney_scifi/Audio/lowFrequency_explosion_001.ogg
+  WaterGush: oga_water_waves/wave_03_cc0-11505__transitking__wavesound.flac, rubberduck_water/loop_water_03.ogg, rubberduck_water/splash_08.ogg, rubberduck_water/splash_13.ogg
+  WaterRush: rubberduck_water/loop_water_02.ogg
+  RainLoop: oga_rain/1.ogg, rubberduck_water/loop_rain.ogg
+  LoaderMove: rubberduck_break/bfh1_metal_hit_05.ogg
+  LoaderGrip: oga_metal_impact/thud2.wav, rubberduck_break/bfh1_metal_hit_04.ogg
+  LoaderDrop: kenney_scifi/Audio/impactMetal_003.ogg, rubberduck_break/bfh1_metal_hit_05.ogg
+  PlatformSink: oga_cave_in/cave_in_-_starninjas.ogg
+  PlatformSettle: kenney_scifi/Audio/explosionCrunch_002.ogg, rubberduck_break/bfh1_metal_falling_02.ogg, rubberduck_break/bfh1_rock_falling_01.ogg
+  ShaftClamp: rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_metal_hit_04.ogg
+  SteamVent: oga_steam/steam hisses - Marker #1.wav, oga_steam/steam hisses - Marker #3.wav
+  RecoilReturn: rubberduck_break/bfh1_metal_hit_04.ogg
+  StationDoorOpen: kenney_rpg/OGG/metalLatch.ogg, oga_steam/steam hisses - Marker #1.wav, oga_steam/steam hisses - Marker #3.wav
+  StationDoorClose: kenney_rpg/OGG/metalClick.ogg, oga_metal_impact/thud2.wav, oga_metal_impact/thud3.wav, oga_steam/steam hisses - Marker #2.wav, oga_steam/steam hisses - Marker #4.wav
+  BayArms: kenney_rpg/OGG/metalLatch.ogg, oga_metal_impact/thud2.wav, oga_steam/steam hisses - Marker #3.wav
+  ToolWallBar: kenney_rpg/OGG/metalClick.ogg, kenney_rpg/OGG/metalLatch.ogg
+  ToolWallTake: oga_metal_impact/clink2.wav
+  CargoArrived: oga_metal_impact/thud3.wav, oga_steam/steam hisses - Marker #1.wav, rubberduck_break/bfh1_metal_hit_05.ogg
+  CrewCheer: kenney_rpg/OGG/metalClick.ogg, rubberduck_break/bfh1_metal_hit_01.ogg
+  SiteFreed: oga_cave_in/cave_in_-_starninjas.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_break/bfh1_hit_02.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_wood_hit_02.ogg
+  SiteMove: oga_cave_in/cave_in_-_starninjas.ogg, oga_impact/qubodupImpact/qubodupImpactStone.flac, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_bang/bang_09.ogg, rubberduck_break/bfh1_hit_06.ogg, rubberduck_break/bfh1_hit_08.ogg, rubberduck_break/bfh1_metal_hit_05.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg, rubberduck_break/bfh1_wood_hit_02.ogg
+  FindDiscovered: rubberduck_water/bubble_01.ogg, rubberduck_water/loop_bubbles_02.ogg
+  FinaleClank: oga_metal_impact/bong1.wav, oga_metal_impact/thud3.wav, rubberduck_100b/sfx100v2_metal_hit_01.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_falling_01.ogg
+  FinaleStorm: oga_cave_in/cave_in_-_starninjas.ogg, oga_impact/qubodupImpact/qubodupImpactStone.flac, oga_metal_impact/clink1_0.wav, oga_metal_impact/thud2.wav, oga_metal_impact/thud3.wav, oga_space_winds/space-wind.mp3, rubberduck_bang/bang_06.ogg, rubberduck_break/bfh1_hit_01.ogg, rubberduck_break/bfh1_hit_02.ogg, rubberduck_break/bfh1_hit_06.ogg, rubberduck_break/bfh1_metal_falling_03.ogg, rubberduck_break/bfh1_metal_hit_02.ogg, rubberduck_break/bfh1_misc_03.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg
+  FinaleStrain: oga_electricity/snaploop.wav, oga_metal_impact/clink1_0.wav, oga_metal_impact/clink3.wav, oga_steam/steam hisses - Marker #1.wav, rubberduck_100b/sfx100v2_metal_hit_01.ogg, rubberduck_bang/shot_01.ogg, rubberduck_break/bfh1_metal_hit_04.ogg, rubberduck_break/bfh1_metal_hit_06.ogg
+  FinaleBurst: rubberduck_100b/sfx100v2_thunder_01.ogg, rubberduck_bang/bang_06.ogg, rubberduck_bang/bang_07.ogg, rubberduck_bang/bang_09.ogg, rubberduck_bang/cannon_01.ogg, rubberduck_bang/cannon_02.ogg, rubberduck_bang/cannon_05.ogg, rubberduck_bang/shot_01.ogg, rubberduck_break/bfh1_glass_breaking_01.ogg, rubberduck_break/bfh1_glass_breaking_03.ogg, rubberduck_break/bfh1_glass_breaking_04.ogg, rubberduck_break/bfh1_glass_breaking_05.ogg, rubberduck_break/bfh1_glass_breaking_06.ogg, rubberduck_break/bfh1_glass_falling_01.ogg, rubberduck_break/bfh1_glass_falling_02.ogg, rubberduck_break/bfh1_glass_falling_04.ogg
+  FinaleWave: oga_wind_whoosh/wind woosh loop.ogg, rubberduck_100b/sfx100v2_stones_01.ogg, rubberduck_100b/sfx100v2_stones_02.ogg, rubberduck_100b/sfx100v2_stones_03.ogg, rubberduck_bang/cannon_02.ogg, rubberduck_break/bfh1_hit_02.ogg, rubberduck_break/bfh1_rock_breaking_01.ogg, rubberduck_break/bfh1_rock_breaking_02.ogg, rubberduck_break/bfh1_rock_falling_01.ogg, rubberduck_break/bfh1_rock_falling_02.ogg, rubberduck_break/bfh1_rock_falling_03.ogg, rubberduck_break/bfh1_rock_falling_04.ogg, rubberduck_break/bfh1_rock_falling_05.ogg, rubberduck_break/bfh1_rock_falling_06.ogg, rubberduck_break/bfh1_rock_falling_08.ogg, rubberduck_break/bfh1_rock_falling_09.ogg
+  AmbWindOpen: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac
+  AmbMeadow: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  AmbForest: kenney_rpg/OGG/creak1.ogg, kenney_rpg/OGG/creak2.ogg, kenney_rpg/OGG/creak3.ogg, oga_alien_animals/Alien animals/alien 4.wav, oga_alien_animals/Alien animals/alien 6.wav, oga_alien_animals/Alien animals/alien 7.wav, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  AmbMarsh: oga_swamp/bubbling_2.ogg, rubberduck_water/loop_bubbles_02.ogg
+  AmbShoreSea: oga_beach_waves/wave_01_cc0-18363__jasinski__alkaibeach.flac, oga_beach_waves/wave_02_cc0-18363__jasinski__alkaibeach.flac, oga_beach_waves/wave_03_cc0-18363__jasinski__alkaibeach.flac, oga_beach_waves/wave_04_cc0-18363__jasinski__alkaibeach.flac, oga_water_waves/wave_02_cc0-11505__transitking__wavesound.flac, oga_water_waves/wave_03_cc0-11505__transitking__wavesound.flac, tinyworlds_steps/gravel.ogg
+  AmbShoreLake: oga_water_waves/wave_01_cc0-11505__transitking__wavesound.flac, oga_water_waves/wave_02_cc0-11505__transitking__wavesound.flac, oga_water_waves/wave_03_cc0-11505__transitking__wavesound.flac, oga_water_waves/wave_04_cc0-11505__transitking__wavesound.flac, rubberduck_water/loop_water_02.ogg
+  AmbCave: oga_cave_in/cave_in_-_starninjas.ogg, oga_dungeon/dungeon_ambient_1.ogg, tinyworlds_steps/gravel.ogg
+  AmbUnderwater: rubberduck_water/loop_bubbles_1.ogg
+  SplashIn: rubberduck_water/bubble_01.ogg, rubberduck_water/bubble_02.ogg, rubberduck_water/splash_03.ogg, rubberduck_water/splash_07.ogg, rubberduck_water/splash_08.ogg, rubberduck_water/splash_14.ogg
+  SplashOut: rubberduck_water/bubble_02.ogg, rubberduck_water/splash_05.ogg, rubberduck_water/splash_11.ogg, rubberduck_water/splash_12.ogg, rubberduck_water/splash_15.ogg
+  AmbGust: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
