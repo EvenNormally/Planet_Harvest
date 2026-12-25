@@ -275,6 +275,34 @@ namespace PlanetHarvest.Tests
             yield return null;
         }
 
+        /// <summary>
+        /// Writes what a stretch recorded to Logs/smooth-&lt;name&gt;.csv (not checked in), one row a frame: the time before
+        /// it, then camera and hull as metres along the first heading, to its right and above the start. For looking at a
+        /// ride frame by frame when a number asks for it.
+        /// </summary>
+        private static void WriteSeries(string name, Stage stage)
+        {
+            if (stage.Count < 2) return;
+            var c = CultureInfo.InvariantCulture;
+            Vector3 origin = stage.Hull[0], up = (origin - stage.Centre).normalized;
+            Vector3 ahead = Vector3.ProjectOnPlane(stage.Hull[stage.Count - 1] - origin, up).normalized, right = Vector3.Cross(up, ahead);
+            float radius = (origin - stage.Centre).magnitude;
+            var text = new System.Text.StringBuilder("step,eyeAhead,eyeRight,eyeUp,hullAhead,hullRight,hullUp,hullNod,hullRoll\n");
+            for (int i = 0; i < stage.Count; i++)
+            {
+                Vector3 eye = stage.Eye[i], hull = stage.Hull[i];
+                Vector3 here = (hull - stage.Centre).normalized;
+                Vector3 nose = stage.HullTurn[i] * Vector3.forward, side = stage.HullTurn[i] * Vector3.right;
+                text.AppendFormat(c, "{0:0.00000},{1:0.0000},{2:0.0000},{3:0.0000},{4:0.0000},{5:0.0000},{6:0.0000},{7:0.000},{8:0.000}\n",
+                    stage.Steps[i], Vector3.Dot(eye - origin, ahead), Vector3.Dot(eye - origin, right), (eye - stage.Centre).magnitude - radius,
+                    Vector3.Dot(hull - origin, ahead), Vector3.Dot(hull - origin, right), (hull - stage.Centre).magnitude - radius,
+                    Mathf.Asin(Mathf.Clamp(Vector3.Dot(nose, here), -1, 1)) * Mathf.Rad2Deg,
+                    Mathf.Asin(Mathf.Clamp(Vector3.Dot(side, here), -1, 1)) * Mathf.Rad2Deg);
+            }
+            System.IO.Directory.CreateDirectory("Logs");
+            System.IO.File.WriteAllText(System.IO.Path.Combine("Logs", "smooth-" + name + ".csv"), text.ToString());
+        }
+
         [UnityTest, Timeout(240000)]
         public IEnumerator Smo01_TheRideIsSmooth([Values(VehicleKind.HoverBike, VehicleKind.HoverHauler, VehicleKind.DriftCollector,
             VehicleKind.GiantDrill, VehicleKind.BucketWheel, VehicleKind.CrystalCrawler, VehicleKind.Leviathan)] VehicleKind kind)
@@ -294,6 +322,7 @@ namespace PlanetHarvest.Tests
                 InputSystem.RemoveDevice(stage.Mouse);
             }
             Assert.GreaterOrEqual(stage.Count, straight + turning, "every frame was taken");
+            WriteSeries(kind + "-ride", stage);
             Vector3[] eye = stage.Eye, hull = stage.Hull;
             Quaternion[] eyeTurn = stage.EyeTurn, hullTurn = stage.HullTurn;
 
@@ -360,6 +389,7 @@ namespace PlanetHarvest.Tests
             {
                 InputSystem.RemoveDevice(stage.Mouse);
             }
+            WriteSeries(kind + "-step", stage);
             var view = Measure(stage.Eye, stage.EyeTurn, stage.Count, stage.Centre, Frame, Settle);
             var shell = Measure(stage.Hull, stage.HullTurn, stage.Count, stage.Centre, Frame, Settle);
             Debug.Log($"[QA] smooth {kind} step: camera {view} | body {shell}");
@@ -388,6 +418,7 @@ namespace PlanetHarvest.Tests
             {
                 InputSystem.RemoveDevice(stage.Mouse);
             }
+            WriteSeries(kind + "-real", stage);
             var view = Measure(stage.Eye, stage.EyeTurn, stage.Count, stage.Centre, Frame, Settle, stage.Steps);
             var shell = Measure(stage.Hull, stage.HullTurn, stage.Count, stage.Centre, Frame, Settle, stage.Steps);
             float longest = 0;
