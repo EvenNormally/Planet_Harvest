@@ -15,7 +15,7 @@
   "Traeger0": {
    "pivot": [
     -1.15,
-    0.822,
+    0.768,
     2.05
    ],
    "parent": "Rumpf",
@@ -30,7 +30,7 @@
     "min": -16,
     "max": 16,
     "unit": "deg",
-    "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides up and down in the dome (-0.030 .. 0.040)",
+    "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides on its king pin and squeezes strut 0 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
     "drive": [
      {
       "move": "Turn",
@@ -40,21 +40,15 @@
      },
      {
       "move": "Slide",
+      "amount": 0.1,
+      "signal": "Travel0",
+      "ease": 30
+     },
+     {
+      "move": "Slide",
       "amount": 0.02,
       "signal": "Load",
       "ease": 1.5
-     },
-     {
-      "move": "Slide",
-      "amount": 0.014,
-      "signal": "Brake",
-      "ease": 7
-     },
-     {
-      "move": "Slide",
-      "amount": -0.012,
-      "signal": "Throttle",
-      "ease": 7
      },
      {
       "move": "Bob",
@@ -187,7 +181,7 @@
   "Traeger1": {
    "pivot": [
     1.15,
-    0.822,
+    0.768,
     2.05
    ],
    "parent": "Rumpf",
@@ -202,7 +196,7 @@
     "min": -16,
     "max": 16,
     "unit": "deg",
-    "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides up and down in the dome (-0.030 .. 0.040)",
+    "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides on its king pin and squeezes strut 1 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
     "drive": [
      {
       "move": "Turn",
@@ -212,21 +206,15 @@
      },
      {
       "move": "Slide",
+      "amount": 0.1,
+      "signal": "Travel1",
+      "ease": 30
+     },
+     {
+      "move": "Slide",
       "amount": 0.02,
       "signal": "Load",
       "ease": 1.5
-     },
-     {
-      "move": "Slide",
-      "amount": 0.014,
-      "signal": "Brake",
-      "ease": 7
-     },
-     {
-      "move": "Slide",
-      "amount": -0.012,
-      "signal": "Throttle",
-      "ease": 7
      },
      {
       "move": "Bob",
@@ -359,7 +347,7 @@
   "Traeger2": {
    "pivot": [
     -1.15,
-    0.822,
+    0.768,
     -2.02
    ],
    "parent": "Rumpf",
@@ -374,7 +362,7 @@
     "min": -9,
     "max": 9,
     "unit": "deg",
-    "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides up and down in the dome (-0.030 .. 0.040)",
+    "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides on its king pin and squeezes strut 2 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
     "drive": [
      {
       "move": "Turn",
@@ -384,21 +372,15 @@
      },
      {
       "move": "Slide",
+      "amount": 0.1,
+      "signal": "Travel2",
+      "ease": 30
+     },
+     {
+      "move": "Slide",
       "amount": 0.02,
       "signal": "Load",
       "ease": 1.5
-     },
-     {
-      "move": "Slide",
-      "amount": -0.008,
-      "signal": "Brake",
-      "ease": 7
-     },
-     {
-      "move": "Slide",
-      "amount": 0.012,
-      "signal": "Throttle",
-      "ease": 7
      },
      {
       "move": "Bob",
@@ -531,7 +513,7 @@
   "Traeger3": {
    "pivot": [
     1.15,
-    0.822,
+    0.768,
     -2.02
    ],
    "parent": "Rumpf",
@@ -546,7 +528,7 @@
     "min": -9,
     "max": 9,
     "unit": "deg",
-    "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides up and down in the dome (-0.030 .. 0.040)",
+    "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides on its king pin and squeezes strut 3 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
     "drive": [
      {
       "move": "Turn",
@@ -556,21 +538,15 @@
      },
      {
       "move": "Slide",
+      "amount": 0.1,
+      "signal": "Travel3",
+      "ease": 30
+     },
+     {
+      "move": "Slide",
       "amount": 0.02,
       "signal": "Load",
       "ease": 1.5
-     },
-     {
-      "move": "Slide",
-      "amount": -0.008,
-      "signal": "Brake",
-      "ease": 7
-     },
-     {
-      "move": "Slide",
-      "amount": 0.012,
-      "signal": "Throttle",
-      "ease": 7
      },
      {
       "move": "Bob",
@@ -2694,9 +2670,169 @@
      }
     ]
    }
+  },
+  "Federbein0_Zylinder": {
+   "pivot": [
+    -1.15,
+    1.195,
+    2.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein0_Stange": {
+   "pivot": [
+    -1.15,
+    0.8,
+    2.05
+   ],
+   "parent": "Traeger0"
+  },
+  "Federbein0_Spirale": {
+   "pivot": [
+    -1.15,
+    1.106,
+    2.05
+   ],
+   "parent": "Federbein0_Zylinder"
+  },
+  "Federbein1_Zylinder": {
+   "pivot": [
+    1.15,
+    1.195,
+    2.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein1_Stange": {
+   "pivot": [
+    1.15,
+    0.8,
+    2.05
+   ],
+   "parent": "Traeger1"
+  },
+  "Federbein1_Spirale": {
+   "pivot": [
+    1.15,
+    1.106,
+    2.05
+   ],
+   "parent": "Federbein1_Zylinder"
+  },
+  "Federbein2_Zylinder": {
+   "pivot": [
+    -1.15,
+    1.195,
+    -2.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein2_Stange": {
+   "pivot": [
+    -1.15,
+    0.8,
+    -2.02
+   ],
+   "parent": "Traeger2"
+  },
+  "Federbein2_Spirale": {
+   "pivot": [
+    -1.15,
+    1.106,
+    -2.02
+   ],
+   "parent": "Federbein2_Zylinder"
+  },
+  "Federbein3_Zylinder": {
+   "pivot": [
+    1.15,
+    1.195,
+    -2.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein3_Stange": {
+   "pivot": [
+    1.15,
+    0.8,
+    -2.02
+   ],
+   "parent": "Traeger3"
+  },
+  "Federbein3_Spirale": {
+   "pivot": [
+    1.15,
+    1.106,
+    -2.02
+   ],
+   "parent": "Federbein3_Zylinder"
   }
  },
  "anchors": {
+  "Federbein0_Sitz": {
+   "point": [
+    -1.15,
+    0.84,
+    2.05
+   ],
+   "parent": "Federbein0_Stange"
+  },
+  "Federpunkt0": {
+   "point": [
+    -1.15,
+    0.2932,
+    2.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein1_Sitz": {
+   "point": [
+    1.15,
+    0.84,
+    2.05
+   ],
+   "parent": "Federbein1_Stange"
+  },
+  "Federpunkt1": {
+   "point": [
+    1.15,
+    0.2932,
+    2.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein2_Sitz": {
+   "point": [
+    -1.15,
+    0.84,
+    -2.02
+   ],
+   "parent": "Federbein2_Stange"
+  },
+  "Federpunkt2": {
+   "point": [
+    -1.15,
+    0.2932,
+    -2.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein3_Sitz": {
+   "point": [
+    1.15,
+    0.84,
+    -2.02
+   ],
+   "parent": "Federbein3_Stange"
+  },
+  "Federpunkt3": {
+   "point": [
+    1.15,
+    0.2932,
+    -2.02
+   ],
+   "parent": "Rumpf"
+  },
   "Sitzpunkt": {
    "point": [
     0,
@@ -2858,9 +2994,9 @@
   3.231
  ],
  "triangles": [
-  57502,
-  19919,
-  4504
+  60958,
+  21111,
+  4680
  ],
  "moving": [
   {
@@ -2868,7 +3004,7 @@
    "parent": "Rumpf",
    "pivot": [
     -1.15,
-    0.822,
+    0.768,
     2.05
    ],
    "kind": "turn",
@@ -2881,7 +3017,7 @@
    "min": -16,
    "max": 16,
    "unit": "deg",
-   "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides up and down in the dome (-0.030 .. 0.040)",
+   "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides on its king pin and squeezes strut 0 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
    "drive": [
     {
      "move": "Turn",
@@ -2891,21 +3027,15 @@
     },
     {
      "move": "Slide",
+     "amount": 0.1,
+     "signal": "Travel0",
+     "ease": 30
+    },
+    {
+     "move": "Slide",
      "amount": 0.02,
      "signal": "Load",
      "ease": 1.5
-    },
-    {
-     "move": "Slide",
-     "amount": 0.014,
-     "signal": "Brake",
-     "ease": 7
-    },
-    {
-     "move": "Slide",
-     "amount": -0.012,
-     "signal": "Throttle",
-     "ease": 7
     },
     {
      "move": "Bob",
@@ -3064,7 +3194,7 @@
    "parent": "Rumpf",
    "pivot": [
     1.15,
-    0.822,
+    0.768,
     2.05
    ],
    "kind": "turn",
@@ -3077,7 +3207,7 @@
    "min": -16,
    "max": 16,
    "unit": "deg",
-   "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides up and down in the dome (-0.030 .. 0.040)",
+   "hint": "fork of the front cushion, turns about its king pin: + into a right curve; it also slides on its king pin and squeezes strut 1 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
    "drive": [
     {
      "move": "Turn",
@@ -3087,21 +3217,15 @@
     },
     {
      "move": "Slide",
+     "amount": 0.1,
+     "signal": "Travel1",
+     "ease": 30
+    },
+    {
+     "move": "Slide",
      "amount": 0.02,
      "signal": "Load",
      "ease": 1.5
-    },
-    {
-     "move": "Slide",
-     "amount": 0.014,
-     "signal": "Brake",
-     "ease": 7
-    },
-    {
-     "move": "Slide",
-     "amount": -0.012,
-     "signal": "Throttle",
-     "ease": 7
     },
     {
      "move": "Bob",
@@ -3260,7 +3384,7 @@
    "parent": "Rumpf",
    "pivot": [
     -1.15,
-    0.822,
+    0.768,
     -2.02
    ],
    "kind": "turn",
@@ -3273,7 +3397,7 @@
    "min": -9,
    "max": 9,
    "unit": "deg",
-   "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides up and down in the dome (-0.030 .. 0.040)",
+   "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides on its king pin and squeezes strut 2 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
    "drive": [
     {
      "move": "Turn",
@@ -3283,21 +3407,15 @@
     },
     {
      "move": "Slide",
+     "amount": 0.1,
+     "signal": "Travel2",
+     "ease": 30
+    },
+    {
+     "move": "Slide",
      "amount": 0.02,
      "signal": "Load",
      "ease": 1.5
-    },
-    {
-     "move": "Slide",
-     "amount": -0.008,
-     "signal": "Brake",
-     "ease": 7
-    },
-    {
-     "move": "Slide",
-     "amount": 0.012,
-     "signal": "Throttle",
-     "ease": 7
     },
     {
      "move": "Bob",
@@ -3456,7 +3574,7 @@
    "parent": "Rumpf",
    "pivot": [
     1.15,
-    0.822,
+    0.768,
     -2.02
    ],
    "kind": "turn",
@@ -3469,7 +3587,7 @@
    "min": -9,
    "max": 9,
    "unit": "deg",
-   "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides up and down in the dome (-0.030 .. 0.040)",
+   "hint": "fork of the rear cushion, turns about its king pin: against the front ones; it also slides on its king pin and squeezes strut 3 (-0.086 .. 0.126 m: suspension -0.080 .. 0.100, load 0.020, breathing 0.006)",
    "drive": [
     {
      "move": "Turn",
@@ -3479,21 +3597,15 @@
     },
     {
      "move": "Slide",
+     "amount": 0.1,
+     "signal": "Travel3",
+     "ease": 30
+    },
+    {
+     "move": "Slide",
      "amount": 0.02,
      "signal": "Load",
      "ease": 1.5
-    },
-    {
-     "move": "Slide",
-     "amount": -0.008,
-     "signal": "Brake",
-     "ease": 7
-    },
-    {
-     "move": "Slide",
-     "amount": 0.012,
-     "signal": "Throttle",
-     "ease": 7
     },
     {
      "move": "Bob",
@@ -5415,6 +5527,146 @@
    ]
   }
  ],
+ "struts": [
+  {
+   "n": 0,
+   "body": "Rumpf",
+   "mover": "Traeger0",
+   "a": [
+    -1.15,
+    1.195,
+    2.05
+   ],
+   "b": [
+    -1.15,
+    0.8,
+    2.05
+   ],
+   "in": 0.126,
+   "out": 0.086,
+   "seats": [
+    0.089,
+    0.04
+   ],
+   "spring": true
+  },
+  {
+   "n": 1,
+   "body": "Rumpf",
+   "mover": "Traeger1",
+   "a": [
+    1.15,
+    1.195,
+    2.05
+   ],
+   "b": [
+    1.15,
+    0.8,
+    2.05
+   ],
+   "in": 0.126,
+   "out": 0.086,
+   "seats": [
+    0.089,
+    0.04
+   ],
+   "spring": true
+  },
+  {
+   "n": 2,
+   "body": "Rumpf",
+   "mover": "Traeger2",
+   "a": [
+    -1.15,
+    1.195,
+    -2.02
+   ],
+   "b": [
+    -1.15,
+    0.8,
+    -2.02
+   ],
+   "in": 0.126,
+   "out": 0.086,
+   "seats": [
+    0.089,
+    0.04
+   ],
+   "spring": true
+  },
+  {
+   "n": 3,
+   "body": "Rumpf",
+   "mover": "Traeger3",
+   "a": [
+    1.15,
+    1.195,
+    -2.02
+   ],
+   "b": [
+    1.15,
+    0.8,
+    -2.02
+   ],
+   "in": 0.126,
+   "out": 0.086,
+   "seats": [
+    0.089,
+    0.04
+   ],
+   "spring": true
+  }
+ ],
+ "stations": [
+  {
+   "n": 0,
+   "at": [
+    -1.15,
+    0.2932,
+    2.05
+   ],
+   "in": 0.1,
+   "out": 0.08,
+   "signal": "Travel0",
+   "hint": "front left cushion, middle of its underside"
+  },
+  {
+   "n": 1,
+   "at": [
+    1.15,
+    0.2932,
+    2.05
+   ],
+   "in": 0.1,
+   "out": 0.08,
+   "signal": "Travel1",
+   "hint": "front right cushion, middle of its underside"
+  },
+  {
+   "n": 2,
+   "at": [
+    -1.15,
+    0.2932,
+    -2.02
+   ],
+   "in": 0.1,
+   "out": 0.08,
+   "signal": "Travel2",
+   "hint": "rear left cushion, middle of its underside"
+  },
+  {
+   "n": 3,
+   "at": [
+    1.15,
+    0.2932,
+    -2.02
+   ],
+   "in": 0.1,
+   "out": 0.08,
+   "signal": "Travel3",
+   "hint": "rear right cushion, middle of its underside"
+  }
+ ],
  "stages": {
   "1": [
    "Seitenbunker_L",
@@ -5478,7 +5730,16 @@
    "4": "Fangschale: passive intake while parked"
   }
  },
+ "suspension": {
+  "frequency": 1.4,
+  "damping": 0.4,
+  "heave": 0.07,
+  "pitch": 2.0,
+  "roll": 2.6,
+  "dive": 1.3,
+  "lean": 1.8
+ },
  "contract": "ok",
  "audit": "ok",
- "sha256": "82b623bb174320ff7d30cac7d52726ea430671a702a56051bad8f484e20a4da2"
+ "sha256": "588137bc9b86493ddf1574f67410dcd2a2bbc6e75817c0027cacef392362a2e0"
 }

@@ -130,11 +130,10 @@ namespace PlanetHarvest.Tests
         {
             // New tools hang in the tool room, their stages are sold in the upgrade room.
             var back = StandAtDesk(miner);
-            miner.OpenDesk(Station.StationDesk.Tools);
             try
             {
                 var tools = miner.Equipment.Tools;
-                if (!tools.Owns(tool)) Assert.IsTrue(miner.ChooseTool(tool), $"{tool} kaufen");
+                if (!tools.Owns(tool)) Assert.IsTrue(miner.UseMount((int)tool), $"{tool} kaufen");
                 EarthEquipmentTests.StandAt(miner, Station.StationDesk.ToolStages);
                 miner.OpenDesk(Station.StationDesk.ToolStages);
                 for (int i = 0; i < HandToolCatalog.StageCount && tools.Level(tool) < stage; i++)
@@ -430,8 +429,7 @@ namespace PlanetHarvest.Tests
             BuyToolStage(miner, MiningTool.Pick, 2);
             BuyToolStage(miner, MiningTool.ProspectingPick, 1);
             var back = StandAtDesk(miner);
-            miner.OpenDesk(Station.StationDesk.Tools);
-            Assert.IsTrue(miner.ChooseScannerLevel(), "scanner stage 1");
+            Assert.IsTrue(miner.UseMount(Station.ToolRoom.ScannerPlace), "scanner stage 1");
             miner.CloseMenu();
             miner.Place(back.location, back.position, back.rotation);
             var tools = miner.Equipment.Tools;

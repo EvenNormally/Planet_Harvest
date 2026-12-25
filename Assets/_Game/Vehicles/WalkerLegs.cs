@@ -8,7 +8,8 @@ namespace PlanetHarvest.Vehicles
     /// the marker "Krallenpunkt<i>" at the claw tip, all below the body part "Rumpf". The claws belong to the ground, not to
     /// the body: standing claws travel back exactly as far as the body moves on, so they do not slide while it walks,
     /// sidles, turns or does all of it at once, and they stay down while the body crouches or leans. Legs with an even and an
-    /// odd number step in turn. Presentation only; no allocation per step.
+    /// odd number step in turn. With <see cref="GroundAt"/> each claw comes down on the real ground: it asks once per step,
+    /// when it lifts off, how high the ground is where it will land (#526). Presentation only; no allocation per step.
     /// </summary>
     public sealed class WalkerLegs
     {
@@ -20,7 +21,22 @@ namespace PlanetHarvest.Vehicles
             /// <summary>Rest direction of the leg plane (level) and its normal: + turns the leg outwards and up.</summary>
             public Vector3 Out, Normal;
             public float Upper, Lower, UpperAngle, LowerAngle;
+            /// <summary>Ground under the claw above the model's ground (model metres): now, where it lifted off, where it lands.</summary>
+            public float Height, From, To;
+            public bool Air, Known;
         }
+
+        /// <summary>Height of the ground above the model's own ground under a place in the model's frame (model metres).</summary>
+        public delegate float GroundProbe(Vector3 place);
+        /// <summary>Set by the rig; without it the walker stands on the level ground of its model.</summary>
+        public GroundProbe GroundAt;
+        /// <summary>A claw reaches this share of its leg's length above or below the model's ground.</summary>
+        public const float Reach = .3f;
+
+        /// <summary>Rest place of a claw in the model's frame.</summary>
+        public Vector3 Claw(int leg) => legs[leg].Claw;
+        /// <summary>Ground a claw stands on or moves towards, above the model's ground (model metres).</summary>
+        public float Ground(int leg) => legs[leg].Height;
 
         private readonly Leg[] legs;
         private readonly Transform body;
@@ -80,7 +96,30 @@ namespace PlanetHarvest.Vehicles
                 ref var leg = ref legs[i];
                 float phase = Mathf.Repeat(cycle + (i & 1) * .5f, 1);
                 Vector3 go = new Vector3(shuffle + pivot * leg.Claw.z / arm, 0, walk - pivot * leg.Claw.x / arm);
-                Vector3 claw = leg.Claw + go * (stroke * StrideAt(phase)) + Vector3.up * (lift * gait * LiftAt(phase));
+                if (GroundAt != null)
+                {
+                    bool air = phase >= .5f;
+                    float reach = Reach * (leg.Upper + leg.Lower);
+                    if (!leg.Known)
+                    {
+                        leg.Height = leg.From = leg.To = Mathf.Clamp(GroundAt(leg.Claw + go * (stroke * StrideAt(phase))), -reach, reach);
+                        leg.Known = true;
+                    }
+                    // Lifting off: where the claw comes down again, half a cycle on.
+                    else if (air && !leg.Air)
+                    {
+                        leg.From = leg.Height;
+                        leg.To = Mathf.Clamp(GroundAt(leg.Claw + go * stroke), -reach, reach);
+                    }
+                    else if (!air && leg.Air) leg.Height = leg.To;
+                    leg.Air = air;
+                    if (air)
+                    {
+                        float t = (phase - .5f) * 2;
+                        leg.Height = Mathf.Lerp(leg.From, leg.To, t * t * (3 - 2 * t));
+                    }
+                }
+                Vector3 claw = leg.Claw + go * (stroke * StrideAt(phase)) + Vector3.up * (leg.Height + lift * gait * LiftAt(phase));
                 Place(leg, toBody * (claw - bodyPlace - shift) + bodyPlace, toBody);
             }
         }

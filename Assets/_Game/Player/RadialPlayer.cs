@@ -154,8 +154,21 @@ namespace PlanetHarvest.Player
         public const float HoverSpring = 6, HoverDamp = 24, HoverSink = 3, HoverLift = 8, HoverForce = 45;
         /// <summary>Seconds the spring lets go after a jump.</summary>
         public const float HoverJumpRelease = .4f;
+        /// <summary>
+        /// Hover spring: ground that falls away counts only at this speed (m/s), and the climb of the ground ahead eases off
+        /// at this rate (m/s²). One of the five probes passing an edge used to move both within one physics step, and the
+        /// spring answered with its full push (QA-033). Ground that comes up counts at once.
+        /// </summary>
+        public const float HoverFall = 4, HoverClimbEase = 14;
         private Vector3 hoverNormal;
-        private float hoverFreeUntil, hoverClimb;
+        private float hoverFreeUntil, hoverClimb, hoverShown = float.MaxValue;
+
+        /// <summary>
+        /// A reading of the hover spring one step on (pure): a smaller one (ground comes up, the climb ahead grows the other
+        /// way round) is taken at once, a larger one only at <paramref name="rate"/> per second.
+        /// </summary>
+        public static float HoverEased(float shown, float now, float rate, float seconds) =>
+            shown == float.MaxValue || now <= shown ? now : Mathf.MoveTowards(shown, now, rate * Mathf.Max(0, seconds));
 
         /// <summary>
         /// The rider's rotation as shown this frame. The body turns in physics steps (50 a second), the look input comes
@@ -172,6 +185,30 @@ namespace PlanetHarvest.Player
                 Vector3 forward = Vector3.ProjectOnPlane(transform.rotation * Quaternion.AngleAxis(pendingYaw, Vector3.up) * Vector3.forward, up);
                 return forward.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(forward, up) : transform.rotation;
             }
+        }
+
+        /// <summary>Largest way (m) the eyes ride above or below their place on a sprung vehicle.</summary>
+        public const float EyeLiftLimit = .25f;
+        private Vector3 eyesPlace;
+        private bool eyesLifted;
+
+        /// <summary>
+        /// The eyes ride on the sprung body of a hover vehicle (#526): <paramref name="metres"/> above their place in the
+        /// capsule, which the hover spring carries over every edge of the ground. 0 puts them back.
+        /// </summary>
+        public void LiftEyes(float metres)
+        {
+            if (!eyes) return;
+            // A seated rider's eyes belong to the machine's camera.
+            if (seated) { eyesLifted = false; return; }
+            if (!eyesLifted)
+            {
+                if (metres == 0) return;
+                eyesPlace = eyes.localPosition;
+                eyesLifted = true;
+            }
+            eyes.localPosition = eyesPlace + Vector3.up * Mathf.Clamp(metres, -EyeLiftLimit, EyeLiftLimit);
+            if (metres == 0) eyesLifted = false;
         }
 
         /// <summary>
@@ -401,14 +438,19 @@ namespace PlanetHarvest.Player
                         if (i == -2) back = gap;
                         else if (i == 2) front = gap;
                     }
-                    hoverGap = Mathf.Min(sum / 5, under + HoverRide - HoverFloor);
+                    hoverGap = hoverShown = HoverEased(hoverShown, Mathf.Min(sum / 5, under + HoverRide - HoverFloor), HoverFall, Time.fixedDeltaTime);
                     // The averaged ground rises by this much per metre of way: the machine climbs with it instead of
                     // waiting for the spring to notice (which left it up to 0.8 m behind on a steep bank, in the ground).
                     float slope = (back - front) / window;
-                    hoverClimb = pace * slope;
+                    // A climb ahead counts at once, its end eases off (negated: HoverEased takes the smaller reading at once).
+                    hoverClimb = -HoverEased(-hoverClimb, -pace * slope, HoverClimbEase, Time.fixedDeltaTime);
                     groundNormal = (up - along * slope).normalized;
                 }
-                else hoverClimb = 0;
+                else
+                {
+                    hoverClimb = 0;
+                    hoverShown = float.MaxValue;
+                }
                 IsGrounded = hoverGap < HoverRide + HoverGrip;
                 if (hoverGap == float.MaxValue || hoverNormal == Vector3.zero) hoverNormal = groundNormal;
                 else hoverNormal = Vector3.Slerp(hoverNormal, groundNormal, 1 - Mathf.Exp(-10 * Time.fixedDeltaTime)).normalized;
@@ -491,7 +533,7 @@ namespace PlanetHarvest.Player
                 body.AddForce(up * (settings.JumpSpeed * JumpFactor - Vector3.Dot(body.linearVelocity - frameVelocity, up)), ForceMode.VelocityChange);
                 IsGrounded = false;
                 hoverFreeUntil = Time.time + HoverJumpRelease;
-                hoverGap = float.MaxValue;
+                hoverGap = hoverShown = float.MaxValue;
             }
             jumpQueued = false;
             // Thrusters: hold jump in the air; they hold the stage's climb rate along the radial up (gravity included).

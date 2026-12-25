@@ -1,5 +1,5 @@
 """Shared parts of the two hover vehicles (f01_hoverbike.py, f02_hoverhauler.py): colours, drawing tools, hover cushion,
-barrel lamp with its lid, thrust nozzle and the seated rider used by the clearance checks.
+coil-over strut, barrel lamp with its lid, thrust nozzle and the seated rider used by the clearance checks.
 
 Design language "Rohrrahmen und Spule" (tube frame and coil):
   * the machine is carried by welded steel tubes that stay visible; machined blocks hang in them, armour lies on top;
@@ -252,6 +252,61 @@ def light_ring(r, g, c, k=1.0, kh=1.0, shoes=1):
         slab(g, c, [(0.328 * k, -0.078 * kh), (0.337 * k, -0.1105 * kh), (0.373 * k, -0.1105 * kh), (0.382 * k, -0.078 * kh)], i * 60 + 24, i * 60 + 36, "cast_dark", 1, lv=shoes)
 
 
+# ================================================================== suspension
+def spring(part, a, d, length, radius, wire, turns, color="safety"):
+    """Coil spring standing on two flat seats: from a along d. The end coils lie flat on their seats, so the wire neither
+    dives into a perch nor lifts off when the game squeezes the part."""
+    m, dead, n = axis_frame(a, d), 0.35, 11
+    count = int(round(turns * n))
+    rows = []
+    for i in range(count + 1):
+        t = turns * i / count
+        h = wire * 1.08 + (length - 2.16 * wire) * min(max((t - dead) / (turns - 2 * dead), 0.0), 1.0)
+        w = 2 * math.pi * t
+        rows.append(tuple(m @ Vector((radius * math.cos(w), radius * math.sin(w), h))))
+    part.add(K.geo_sweep(rows, K.circle(wire, 5)), None, color, keep=True)
+
+
+def coil_over(r, n, body, mover, a, b, stroke, bore, rod, coil, wire, turns, perch, reach, eyes=None, can=None, sides=16):
+    """Strut n of the suspension, coil spring over a damper: joint a on `body`, joint b on `mover` (Vehicle.strut).
+    stroke = way of the joints (in, out); bore, rod = radii of cylinder and chrome rod; coil, wire = mean radius of the
+    spring and of its wire; perch = distance of the two spring seats from a and b; reach = how far the cylinder reaches
+    from a and the rod from b; eyes = width of the joint drums (axis x) or None where the ends are clamped;
+    can = (offset, from, to, radius) of a gas bottle beside the cylinder. Level 1: plain bars and a sleeve, level 2: nothing."""
+    a, b = Vector(a), Vector(b)
+    rest = (b - a).length
+    d = (b - a) / rest
+    cyl, stem, sp = r.strut(n, body, mover, a, b, stroke, perch)
+    if reach[0] + reach[1] < rest + stroke[1]:
+        raise ValueError(f"strut {n}: the rod leaves its cylinder when it hangs out")
+    if reach[0] > rest - stroke[0] - perch[1] or reach[1] > rest - stroke[0] + 0.006:
+        raise ValueError(f"strut {n}: no room for the stroke {stroke}")
+    if r.lod > 1:
+        return
+    c, q = Tool(cyl), Tool(stem)
+    lip, flat = coil + wire * 1.25, bore * 0.34
+    c.tube(a - d * 0.004, a + d * reach[0], bore, "cast_dark", sides, chamfer=0, lv=1)
+    q.tube(b, b - d * reach[1], rod, "chrome", max(10, sides - 4), chamfer=0, lv=1)
+    gap = 0.0008
+    if r.lod == 0:
+        for t, p, e, o, core in ((c, a, d, perch[0], bore), (q, b, -d, perch[1], rod)):
+            t.lathe(p, e, [(core * 0.8, o - flat * 1.5), (core * 1.45, o - flat * 1.5), (lip, o - flat * 0.8), (lip, o - gap), (core * 0.8, o - gap)], "steel_plate", sides, lv=0)
+        c.band(a, d, bore, min(bore * 1.13, (coil - wire) * 0.92), reach[0] - bore * 0.42, reach[0] - bore * 0.08, "steel_shade", sides, lv=0)          # gland
+        spring(sp, a + d * perch[0], d, rest - perch[0] - perch[1], coil, wire, turns)
+    else:
+        for t, p, e, o in ((c, a, d, perch[0]), (q, b, -d, perch[1])):
+            t.tube(p + e * (o - flat), p + e * (o - 0.002), lip, "steel_plate", 12, chamfer=0, lv=1)
+        Tool(sp).tube(a + d * perch[0], b - d * perch[1], coil, "safety", 12, chamfer=0, lv=1)
+    if eyes:
+        for t, p in ((c, a), (q, b)):
+            t.drum(p, X, bore * 1.2, eyes, "cast", 14, 0, lv=1)
+    if can:
+        off, z0, z1, rad = Vector(can[0]), can[1], can[2], can[3]
+        c.tube(a + off + d * z0, a + off + d * z1, rad, "steel_plate", 12, lv=1)
+        c.band(a + off, d, rad, rad * 1.14, z1 - rad * 1.1, z1 - rad * 0.4, "safety", 12, lv=0)
+        c.tube(a + d * (z0 + rad * 0.7), a + off + d * (z0 + rad * 0.7), rad * 0.55, "cast", 8, chamfer=0, open=3, lv=1)
+
+
 # ================================================================== barrel lamp
 def barrel_lamp(b, c, w, r, color="glow_amber"):
     """Glass barrel lying across (axis x) between two cast cheeks, with steel hoops."""
@@ -333,8 +388,8 @@ FEEL = (                                                # part, move, signal (pa
     ("Schubrad*", "Spin", "Ridden", dict(ease=2)), ("Schubrad*", "Spin", "Throttle", dict(ease=3)), ("*rad_?", "Spin", "Ridden", dict(ease=2)), ("*rad_?", "Spin", "Speed", dict(ease=3)),
     ("Gondel*", "Turn", "*", dict(ease=7)), ("Gondel*", "Sway", "*", dict(rate=0.4, delay=0.17)),
     ("Lenker", "Turn", "*", dict(ease=9)), ("Steuerhorn", "Turn", "*", dict(ease=9)), ("Lenkgabel", "Turn", "*", dict(ease=5)), ("Traeger*", "Turn", "*", dict(ease=5)),
-    ("Tauchgabel", "Slide", "*", dict(ease=9)), ("Tauchgabel", "Bob", "*", dict(rate=1.3)), ("Schwinge", "Turn", "*", dict(ease=7)), ("Schwinge", "Sway", "*", dict(rate=1.1)),
-    ("Traeger*", "Slide", "Brake", dict(ease=7)), ("Traeger*", "Slide", "Throttle", dict(ease=7)), ("Traeger*", "Slide", "Load", dict(ease=1.5)), ("Traeger*", "Bob", "*", dict(rate=0.8, delay=0.13)),
+    ("Tauchgabel", "Bob", "*", dict(rate=1.3)), ("Schwinge", "Sway", "*", dict(rate=1.1)),
+    ("Traeger*", "Slide", "Load", dict(ease=1.5)), ("Traeger*", "Bob", "*", dict(rate=0.8, delay=0.13)),
     ("Gasgriff", "Turn", "*", dict(ease=10)), ("Hebel_*", "Turn", "*", dict(ease=12)), ("Pedal_*", "Turn", "*", dict(ease=12)),
     ("Zeiger", "Turn", "*", dict(ease=6)), ("Drehzahl", "Turn", "*", dict(ease=6)), ("Zeiger", "Turn", "Always", dict(ease=50)), ("Drehzahl", "Turn", "Always", dict(ease=50)), ("Drehzahl", "Sway", "*", dict(rate=5)),
     ("Lid_*", "Turn", "Parked", dict(ease=3)), ("Kieme_*", "Sway", "*", dict(rate=6)), ("Staender_*", "Turn", "*", dict(ease=5)), ("Fussraste_*", "Turn", "*", dict(ease=5)),
@@ -343,6 +398,7 @@ FEEL = (                                                # part, move, signal (pa
     ("Haubenklappe_*", "Sway", "*", dict(rate=3)), ("Suchscheinwerfer", "Turn", "*", dict(ease=5)), ("Boosterklappe_*", "Turn", "*", dict(ease=8)), ("Sprintklappe_*", "Turn", "*", dict(ease=8)),
     ("Ladung*", "Slide", "*", dict(ease=1.5)), ("Ladeanzeige", "Slide", "*", dict(ease=1.5)), ("Fuellpegel_*", "Slide", "*", dict(ease=1.5)),
     ("Ladeklappe_*", "Turn", "*", dict(ease=3)), ("Heckklappe", "Turn", "*", dict(ease=2.5)), ("Taschendeckel_*", "Turn", "*", dict(ease=3)), ("Trittstufe_*", "Turn", "*", dict(ease=3)), ("Stuetze*", "Turn", "*", dict(ease=3)),
+    ("*", "Slide", "Travel*", dict(ease=30)), ("*", "Turn", "Travel*", dict(ease=30)),      # the game has already damped this signal: follow it at once
     ("Strahlmast", "Slide", "*", dict(ease=2)), ("Strahlkopf", "Sway", "*", dict(rate=0.12)), ("Strahler", "Turn", "*", dict(ease=2)), ("Fangblatt*", "Turn", "*", dict(ease=2)),
 )
 

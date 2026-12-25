@@ -5,7 +5,9 @@ namespace PlanetHarvest.UI
     /// <summary>What the player stands at or aims at; decides what the interact key does.</summary>
     public enum GuideSpot
     {
-        None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade, Fire
+        None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade, Fire,
+        /// <summary>A mount of the tool wall: the key buys or equips what hangs there, without a window.</summary>
+        Mount
     }
 
     /// <summary>What the selected hotbar tile holds; decides what the fire key does.</summary>
@@ -31,6 +33,8 @@ namespace PlanetHarvest.UI
         /// <summary>The vehicle at the spot has a hold that can be reached by hand: holding the interact key stows the backpack.</summary>
         public bool SpotHold;
         public string SpotReason;
+        /// <summary>Text key of what the interact key does at a <see cref="GuideSpot.Mount"/> (its {0} is <see cref="SpotAmount"/>).</summary>
+        public string SpotVerb;
 
         public GuideHand Hand;
         /// <summary>The tool keeps working while the key is held (continuous cut, charge).</summary>
@@ -193,6 +197,7 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Bin: action = new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.binLoad", GuideTier.Spot, c.SpotName); break;
                 case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.ActJump, "guide.fire", GuideTier.Spot, null, true); break;
                 case GuideSpot.Arcade: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.arcade", GuideTier.Spot); break;
+                case GuideSpot.Mount: action = new GuideAction(Interact, GuideKey.None, Icon.ActUpgrade, c.SpotVerb ?? "bank.buy", GuideTier.Spot, c.SpotAmount); break;
                 default: return;
             }
             into.Add(c.SpotBlocked ? action.Blocked(c.SpotReason ?? "guide.reason.notNow") : action);

@@ -132,6 +132,8 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>Seconds a heavy vehicle takes to reach its drive speed and to stop again, and its turning rate likewise.</summary>
         public const float DriveRamp = .3f, TurnRamp = .2f;
+        /// <summary>Seconds in which the speed runs out against something that blocks the way (#528).</summary>
+        public const float BlockedEase = .12f;
         /// <summary>Seconds the height over the ground and the shown slope take to follow the probes (#471).</summary>
         public const float LiftEase = .16f, LiftEaseSlow = .3f, SlopeEase = .25f;
 
@@ -140,6 +142,23 @@ namespace PlanetHarvest.Vehicles
         /// rises more slowly on a slope, so it can take longer without sinking in (the excavator at 3 m/s: 0.3 s).
         /// </summary>
         public static float LiftTime(float driveSpeed) => Mathf.Clamp(1 / Mathf.Max(.1f, driveSpeed), LiftEase, LiftEaseSlow);
+
+        /// <summary>
+        /// A machine with no ground under its middle does not fall while this share of its footprint (probe pairs ahead and
+        /// behind, weighted by the square of their distance) still stands: it spans a trench of up to about a quarter of its
+        /// length (#528). Over anything wider it sinks.
+        /// </summary>
+        public const float SpanShare = .85f;
+
+        /// <summary>The pace left at the very end of an approach (m/s): the machine arrives instead of creeping for ever.</summary>
+        public const float ApproachCreep = .15f;
+
+        /// <summary>
+        /// The fastest pace (m/s) at which a machine that brakes with <paramref name="brake"/> (m/s²) still comes to rest
+        /// within <paramref name="free"/> metres, never below <see cref="ApproachCreep"/> (#528).
+        /// </summary>
+        public static float Approach(float free, float brake) =>
+            ApproachCreep + Mathf.Sqrt(2 * Mathf.Max(0, brake) * Mathf.Max(0, free));
 
         /// <summary>Speed one frame on: towards <paramref name="wanted"/>, reaching <paramref name="top"/> from rest in <paramref name="ramp"/> seconds.</summary>
         public static float Ramp(float speed, float wanted, float top, float ramp, float dt)

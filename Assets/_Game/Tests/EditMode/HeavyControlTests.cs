@@ -447,5 +447,27 @@ namespace PlanetHarvest.Tests
                 Assert.GreaterOrEqual(face, spec.Size.z * .5f - HeavyControl.BoreFaceBack - 1e-4f, $"stage {level}");
             }
         }
+
+        /// <summary>#528: a machine that meets something in its way slows down in time, with the brake of its drive ramp.</summary>
+        [Test]
+        public void AnApproachSlowsDownInTimeAndArrives()
+        {
+            const float brake = 16, dt = 1 / 60f;
+            Assert.AreEqual(HeavyControl.ApproachCreep, HeavyControl.Approach(0, brake), 1e-6f, "at the obstacle: a creep, it arrives");
+            Assert.AreEqual(HeavyControl.ApproachCreep, HeavyControl.Approach(-1, brake), 1e-6f);
+            // Driving at 5 m/s towards a wall 1.5 m ahead: the pace never changes by more than the brake allows.
+            float pace = 5, wall = 1.5f, hardest = 0;
+            for (int i = 0; i < 600 && wall > 1e-3f; i++)
+            {
+                float allowed = HeavyControl.Approach(wall - pace * dt, brake);
+                float next = Mathf.Min(pace, allowed);
+                hardest = Mathf.Max(hardest, (pace - next) / dt);
+                pace = next;
+                wall -= Mathf.Min(wall, pace * dt);
+            }
+            Assert.Less(wall, .01f, "it arrives");
+            Assert.Less(pace, .5f, "slow at the end");
+            Assert.Less(hardest, brake * 2.5f, "no stop in one frame (that would be 300 m/s²)");
+        }
     }
 }

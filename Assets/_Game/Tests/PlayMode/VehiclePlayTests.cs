@@ -45,12 +45,12 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(500 - VehicleBay.Spec(VehicleKind.HoverBike).Price, mining.Elevator.Freight.Credits);
             for (float end = Time.time + 3; Time.time < end && !mining.Vehicles.Owned(VehicleKind.HoverBike);) yield return null;
             Assert.IsTrue(mining.Vehicles.Owned(VehicleKind.HoverBike));
-            // Tool bought at the tool wall: the laser pick came with the tool forge.
-            EarthEquipmentTests.StandAt(mining, StationDesk.Tools);
-            mining.OpenDesk(StationDesk.Tools);
-            Assert.IsTrue(mining.ChooseTool(MiningTool.ProspectingPick));
-            Assert.IsFalse(mining.ChooseTool(MiningTool.TwinRotorDrill), "Twin rotor comes with the open pit");
+            // Tool bought at the tool wall, which has no window (the one of the vehicle desk closes first): the laser pick
+            // came with the tool forge.
             mining.CloseMenu();
+            EarthEquipmentTests.StandAt(mining, StationDesk.Tools);
+            Assert.IsTrue(mining.UseMount((int)MiningTool.ProspectingPick));
+            Assert.IsFalse(mining.UseMount((int)MiningTool.TwinRotorDrill), "Twin rotor comes with the open pit");
             mining.ArriveAt(CrewLocation.Planet);
             yield return new WaitForSeconds(.5f);
 

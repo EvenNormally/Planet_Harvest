@@ -12,22 +12,35 @@ namespace PlanetHarvest.Tests
     /// <summary>Rule layer of the construction modules: catalogue, floating placement, storeys, edges, booking, locks, saves.</summary>
     public class ConstructionTests
     {
+        /// <summary>
+        /// Site 0 at the pole and, unless <c>frame</c> is false, a construction frame with the same origin and direction: the
+        /// parts of these tests join it, so cells and heights read like those of the site.
+        /// </summary>
         private sealed class Setup
         {
+            /// <summary>Id of that frame (the first site founded after site 0).</summary>
+            public const int FrameId = 1;
             public readonly BuildSites Sites;
             public readonly ModuleLedger Modules = new ModuleLedger();
             public readonly BuildingLedger Buildings = new BuildingLedger();
             public readonly EarthFreight Wallet;
             public ModuleWorld World = new ModuleWorld { CompletedContracts = 16 };
 
-            public Setup(long credits = 100000, float planetRadius = BuildingFixture.PlanetRadius)
+            public Setup(long credits = 100000, float planetRadius = BuildingFixture.PlanetRadius, bool frame = true)
             {
                 Sites = new BuildSites(planetRadius);
                 Assert.IsTrue(Sites.Reset(Vector3.up * planetRadius, Vector3.forward));
+                if (frame)
+                {
+                    Assert.AreEqual(SiteFounding.Founded, Sites.Found(Vector3.up * planetRadius, Vector3.forward, SiteKind.Frame, out var site));
+                    Assert.AreEqual(FrameId, site.Id);
+                }
+                Main = BuildingFixture.Site(Sites, frame ? FrameId : 0);
                 Wallet = BuildingFixture.Wallet(16, credits);
             }
 
-            public BuildSite Site0 => BuildingFixture.Site(Sites);
+            /// <summary>The site the queries are aimed in: the frame, without one site 0 (older saves).</summary>
+            public BuildSite Main { get; }
 
             /// <summary>
             /// Floor-slot query aimed at the middle of the footprint at <paramref name="cell"/> (stairs and ramps: at their
@@ -35,7 +48,7 @@ namespace PlanetHarvest.Tests
             /// </summary>
             public ModuleQuery Floor(ModuleKind kind, Vector2Int cell, int turns, int level)
             {
-                var site = Site0;
+                var site = Main;
                 var entry = ConstructionCatalog.Get(kind);
                 Vector2 middle = SurfaceGrid.CentrePlane(new GridAddress(site.Id, cell, turns), entry.Cells);
                 // Stairs and ramps are aimed at their foot: the middle of the lower edge.
@@ -45,11 +58,11 @@ namespace PlanetHarvest.Tests
 
             /// <summary>Would a floor-slot part at exactly this address cut into a standing module?</summary>
             public bool Taken(ModuleKind kind, Vector2Int cell, int turns, int level) =>
-                Modules.Overlaps(kind, new ModuleAddress(0, cell, turns, level), 0);
+                Modules.Overlaps(kind, new ModuleAddress(Main.Id, cell, turns, level), 0);
 
-            /// <summary>Query aimed at plane coordinates (metres) of site 0.</summary>
+            /// <summary>Query aimed at plane coordinates (metres) of <see cref="Main"/>.</summary>
             public ModuleQuery At(ModuleKind kind, Vector2 plane, int level) =>
-                new ModuleQuery { Kind = kind, Aim = SurfaceGrid.PointOnPlane(Site0, plane, level), Level = level };
+                new ModuleQuery { Kind = kind, Aim = SurfaceGrid.PointOnPlane(Main, plane, level), Level = level };
 
             public ModuleCheck Check(in ModuleQuery query) => ModuleRules.Check(query, Modules, Buildings, Sites, Wallet, World);
 
@@ -127,24 +140,28 @@ namespace PlanetHarvest.Tests
         [Test]
         public void AFloatingPlateNeedsNoGround()
         {
-            var setup = new Setup();
-            var check = setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(4, 4), 0, 20));
+            // Inside site 0, but no construction stands near: the plate founds a frame of its own at the aimed point.
+            var setup = new Setup(frame: false);
+            Vector3 aim = SurfaceGrid.PointOnPlane(setup.Main, new Vector2(10, 10));
+            var check = setup.Check(new ModuleQuery { Kind = ModuleKind.Floor, Aim = aim, Level = 20 });
             Assert.IsTrue(check.Valid, check.Reason);
-            Assert.IsFalse(check.FoundsSite);
-            Assert.AreEqual(0, check.Site);
+            Assert.IsTrue(check.FoundsSite);
+            Assert.AreEqual(1, check.Site);
+            Assert.IsTrue(check.SiteGrid.IsFrame);
+            Assert.AreEqual(aim, check.SiteGrid.Origin);
             Assert.AreEqual(10, check.Price);
-            Assert.AreEqual(new ModuleAddress(0, new Vector2Int(4, 4), 0, 20), check.Address);
+            Assert.AreEqual(new ModuleAddress(1, new Vector2Int(0, 0), 0, 20), check.Address);
             Assert.IsTrue(check.HasPose);
-            Assert.AreEqual(20f, SurfaceGrid.HeightAbovePlane(setup.Site0, check.Position), 1e-3f, "the plate top lies at its level");
-            Assert.Less(Vector3.Angle(check.Rotation * Vector3.up, setup.Site0.Up), .01f, "flat in the site frame");
+            Assert.AreEqual(20f, SurfaceGrid.HeightAbovePlane(check.SiteGrid, check.Position), 1e-3f, "the plate top lies at its level");
+            Assert.Less(Vector3.Angle(check.Rotation * Vector3.up, check.SiteGrid.Up), .01f, "flat in its frame");
             Assert.AreEqual(0, setup.Modules.Count, "the check changes nothing");
 
             int id = ModuleRules.Place(check, ModuleKind.Floor, setup.Modules, setup.Sites, setup.Wallet, out int placed) ? placed : 0;
             Assert.AreEqual(1, id);
-            Assert.AreEqual(id, setup.Modules.FloorAt(0, new Vector2Int(5, 5), 20));
-            Assert.AreEqual(0, setup.Modules.FloorAt(0, new Vector2Int(5, 5), 19));
-            Assert.IsTrue(setup.Modules.FloorCovers(0, new RectInt(4, 4, 2, 2), 20));
-            Assert.IsFalse(setup.Modules.FloorCovers(0, new RectInt(4, 4, 3, 2), 20));
+            Assert.AreEqual(id, setup.Modules.FloorAt(1, new Vector2Int(1, 1), 20));
+            Assert.AreEqual(0, setup.Modules.FloorAt(1, new Vector2Int(1, 1), 19));
+            Assert.IsTrue(setup.Modules.FloorCovers(1, new RectInt(0, 0, 2, 2), 20));
+            Assert.IsFalse(setup.Modules.FloorCovers(1, new RectInt(0, 0, 3, 2), 20));
         }
 
         [Test]
@@ -161,7 +178,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual("place.blocked", setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 0)).Reason);
 
             int upper = setup.Place(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, ConstructionCatalog.Storey));
-            Assert.AreEqual(upper, setup.Modules.FloorAt(0, new Vector2Int(1, 1), 4), "second storey");
+            Assert.AreEqual(upper, setup.Modules.FloorAt(Setup.FrameId, new Vector2Int(1, 1), 4), "second storey");
             Assert.IsTrue(setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(2, 2), 0, 0)).Valid, "free neighbour cells");
         }
 
@@ -173,7 +190,7 @@ namespace PlanetHarvest.Tests
             var wall = setup.At(ModuleKind.Wall, new Vector2(6, 7.8f), 0);
             var first = setup.Check(wall);
             Assert.IsTrue(first.Valid, first.Reason);
-            Assert.AreEqual(new ModuleAddress(0, new Vector2Int(2, 4), 0, 0, 2), first.Address, "canonical: the grid line y = 4 from x = 2");
+            Assert.AreEqual(new ModuleAddress(Setup.FrameId, new Vector2Int(2, 4), 0, 0, 2), first.Address, "canonical: the grid line y = 4 from x = 2");
             setup.Place(wall);
             Assert.AreEqual("place.blocked", setup.Check(wall).Reason, "same wall again");
 
@@ -195,10 +212,10 @@ namespace PlanetHarvest.Tests
 
             // Corner posts: one per module corner and level band.
             var corner = setup.At(ModuleKind.Corner, new Vector2(3.9f, 4.1f), 0);
-            Assert.AreEqual(new ModuleAddress(0, new Vector2Int(2, 2), 0, 0), setup.Check(corner).Address);
+            Assert.AreEqual(new ModuleAddress(Setup.FrameId, new Vector2Int(2, 2), 0, 0), setup.Check(corner).Address);
             setup.Place(corner);
             Assert.AreEqual("place.blocked", setup.Check(setup.At(ModuleKind.Corner, new Vector2(4.2f, 3.8f), 0)).Reason);
-            Assert.AreEqual(new ModuleAddress(0, new Vector2Int(2, 2), 0, 0),
+            Assert.AreEqual(new ModuleAddress(Setup.FrameId, new Vector2Int(2, 2), 0, 0),
                 setup.Check(setup.At(ModuleKind.Corner, new Vector2(5.5f, 5.5f), 0)).Address, "never on the middle of a plate edge");
         }
 
@@ -222,14 +239,15 @@ namespace PlanetHarvest.Tests
 
             Assert.IsTrue(setup.Taken(ModuleKind.Floor, new Vector2Int(0, 2), 0, 4), "a plate cutting into the stairs");
             Assert.IsTrue(setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 2), 0, 8)).Valid, "a storey higher");
-            Assert.AreEqual(0, setup.Modules.FloorAt(0, new Vector2Int(0, 3), 4), "stairs are no deck");
+            Assert.AreEqual(0, setup.Modules.FloorAt(Setup.FrameId, new Vector2Int(0, 3), 4), "stairs are no deck");
         }
 
         [Test]
         public void PriceIsBookedOnceAndRefundedOnce()
         {
             var setup = new Setup(1000);
-            int id = setup.Place(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 0));
+            var plate = setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 0);
+            int id = setup.Place(plate);
             Assert.AreEqual(990, setup.Wallet.Credits);
 
             Assert.IsTrue(ModuleRules.Remove(id, setup.Modules, setup.Buildings, setup.Sites, null, setup.Wallet, out int refund,
@@ -237,6 +255,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(10, refund);
             Assert.IsNull(reason);
             Assert.AreEqual(1000, setup.Wallet.Credits);
+            Assert.IsFalse(setup.Sites.Has(Setup.FrameId), "the frame goes with its last part");
             Assert.IsTrue(setup.Sites.Has(0), "site 0 is never released");
 
             Assert.IsFalse(ModuleRules.Remove(id, setup.Modules, setup.Buildings, setup.Sites, null, setup.Wallet, out refund, out reason,
@@ -247,7 +266,7 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(ModuleRules.Remove(77, setup.Modules, setup.Buildings, setup.Sites, null, setup.Wallet, out refund, out reason, out _));
             Assert.AreEqual(1000, setup.Wallet.Credits);
 
-            int next = setup.Place(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 0));
+            int next = setup.Place(plate);
             Assert.AreEqual(id + 1, next, "ids are never reused");
         }
 
@@ -284,13 +303,13 @@ namespace PlanetHarvest.Tests
             long credits = setup.Wallet.Credits;
             var loads = new List<DeckLoad>
             {
-                new DeckLoad { Site = 0, Cells = new RectInt(0, 0, 2, 2), Level = 0, NameKey = "building.buffer" }
+                new DeckLoad { Site = Setup.FrameId, Cells = new RectInt(0, 0, 2, 2), Level = 0, NameKey = "building.buffer" }
             };
 
             Assert.AreEqual("construct.carries", ModuleRules.LockReason(carrying, setup.Modules, loads, out object argument));
             Assert.AreEqual("building.buffer", argument);
             Assert.IsNull(ModuleRules.LockReason(free, setup.Modules, loads, out _));
-            var higher = new List<DeckLoad> { new DeckLoad { Site = 0, Cells = new RectInt(0, 0, 2, 2), Level = 4, NameKey = "x" } };
+            var higher = new List<DeckLoad> { new DeckLoad { Site = Setup.FrameId, Cells = new RectInt(0, 0, 2, 2), Level = 4, NameKey = "x" } };
             Assert.IsNull(ModuleRules.LockReason(carrying, setup.Modules, higher, out _), "the load stands on another level");
 
             Assert.IsFalse(ModuleRules.Remove(carrying, setup.Modules, setup.Buildings, setup.Sites, loads, setup.Wallet, out int refund,
@@ -305,7 +324,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(10, refund);
             Assert.AreEqual(1, setup.Modules.Count);
             Assert.IsNotNull(setup.Modules.Find(carrying), "the carrying deck stays");
-            Assert.IsTrue(ModuleRules.SiteInUse(0, setup.Modules));
+            Assert.IsTrue(ModuleRules.SiteInUse(Setup.FrameId, setup.Modules));
         }
 
         [Test]
@@ -318,8 +337,8 @@ namespace PlanetHarvest.Tests
             var ground = new SphereGround();
             var world = BuildingFixture.World(ground);
             world.Modules = setup.Modules;
-            Vector3 aim = SurfaceGrid.PointOnPlane(setup.Site0,
-                SurfaceGrid.FrontPlane(new GridAddress(0, new Vector2Int(6, 6), 0), BuildingCatalog.Get(BuildingKind.Buffer).Cells), 5);
+            Vector3 aim = SurfaceGrid.PointOnPlane(setup.Main,
+                SurfaceGrid.FrontPlane(new GridAddress(Setup.FrameId, new Vector2Int(6, 6), 0), BuildingCatalog.Get(BuildingKind.Buffer).Cells), 5);
             int id = BuildRules.Place(BuildingFixture.Query(BuildingKind.Buffer, aim, 0), setup.Buildings, setup.Sites, setup.Wallet,
                 world, BuildingFixture.Evaluator(ground), ground, out var built);
             Assert.Greater(id, 0, built.Reason);
@@ -400,9 +419,9 @@ namespace PlanetHarvest.Tests
             var setup = new Setup();
             var query = setup.Floor(ModuleKind.Floor, new Vector2Int(2, 2), 0, 0);
             query.HasExpected = true;
-            query.Expected = new ModuleAddress(0, new Vector2Int(4, 2), 0, 0);
+            query.Expected = new ModuleAddress(Setup.FrameId, new Vector2Int(4, 2), 0, 0);
             Assert.AreEqual("place.gridChanged", setup.Check(query).Reason);
-            query.Expected = new ModuleAddress(0, new Vector2Int(2, 2), 0, 0);
+            query.Expected = new ModuleAddress(Setup.FrameId, new Vector2Int(2, 2), 0, 0);
             Assert.IsTrue(setup.Check(query).Valid);
         }
 
@@ -428,10 +447,10 @@ namespace PlanetHarvest.Tests
                 "a wall through it");
 
             // The box query for buildings: touching a deck from above is fine, cutting into it is not.
-            setup.Place(setup.Floor(ModuleKind.Floor, new Vector2Int(14, 14), 0, 0));
-            Assert.IsFalse(setup.Modules.OverlapsBox(0, new RectInt(14, 14, 2, 2), 0, 3, 0));
-            Assert.IsTrue(setup.Modules.OverlapsBox(0, new RectInt(15, 15, 2, 2), -1, 2, 0));
-            Assert.IsFalse(setup.Modules.OverlapsBox(1, new RectInt(14, 14, 2, 2), -1, 2, 0), "another site");
+            setup.Place(setup.Floor(ModuleKind.Floor, new Vector2Int(-8, -8), 0, 0));
+            Assert.IsFalse(setup.Modules.OverlapsBox(Setup.FrameId, new RectInt(-8, -8, 2, 2), 0, 3, 0));
+            Assert.IsTrue(setup.Modules.OverlapsBox(Setup.FrameId, new RectInt(-7, -7, 2, 2), -1, 2, 0));
+            Assert.IsFalse(setup.Modules.OverlapsBox(0, new RectInt(-8, -8, 2, 2), -1, 2, 0), "another site");
         }
 
         [Test]
@@ -491,7 +510,7 @@ namespace PlanetHarvest.Tests
 
             int[] packed = setup.Modules.Capture();
             Assert.AreEqual(setup.Modules.Count * ModuleLedger.PackedStride, packed.Length);
-            Assert.IsTrue(ModuleLedger.Validate(packed, setup.Modules.NextId, site => site == 0, out string problem), problem);
+            Assert.IsTrue(ModuleLedger.Validate(packed, setup.Modules.NextId, site => setup.Sites.Has(site), out string problem), problem);
 
             var copy = new ModuleLedger();
             int revision = copy.Revision;
@@ -506,9 +525,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(setup.Modules.All[i].Address, copy.All[i].Address);
             }
             CollectionAssert.AreEqual(packed, copy.Capture());
-            Assert.AreEqual(setup.Modules.FloorAt(0, new Vector2Int(5, 1), 4), copy.FloorAt(0, new Vector2Int(5, 1), 4));
-            Assert.AreEqual(0, copy.FloorAt(0, new Vector2Int(-4, -4), 0), "the removed plate stays removed");
-            Assert.AreEqual(setup.Modules.NextId, copy.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(-4, -4), 0, 0)),
+            Assert.AreEqual(setup.Modules.FloorAt(Setup.FrameId, new Vector2Int(5, 1), 4), copy.FloorAt(Setup.FrameId, new Vector2Int(5, 1), 4));
+            Assert.AreEqual(0, copy.FloorAt(Setup.FrameId, new Vector2Int(-4, -4), 0), "the removed plate stays removed");
+            Assert.AreEqual(setup.Modules.NextId, copy.Add(ModuleKind.Floor, new ModuleAddress(Setup.FrameId, new Vector2Int(-4, -4), 0, 0)),
                 "the restored counter continues");
 
             int floor = Pack(ModuleKind.Floor, 0, 0);
@@ -544,14 +563,15 @@ namespace PlanetHarvest.Tests
         [Test]
         public void AModuleFarFromEverySiteFoundsOne()
         {
-            var setup = new Setup();
+            var setup = new Setup(frame: false);
             Vector3 far = BuildingFixture.OnSphere(200);
             var query = new ModuleQuery { Kind = ModuleKind.Floor, Aim = far, Level = 2 };
             var check = setup.Check(query);
             Assert.IsTrue(check.Valid, check.Reason);
             Assert.IsTrue(check.FoundsSite);
             Assert.AreEqual(1, check.Site);
-            Assert.AreEqual(far, check.SiteGrid.Origin, "far from every site: origin = aimed point");
+            Assert.IsTrue(check.SiteGrid.IsFrame, "the frame of this construction, no base site");
+            Assert.AreEqual(far, check.SiteGrid.Origin, "origin = aimed point");
             Assert.AreEqual(1, setup.Sites.Count, "the check founds nothing");
 
             long credits = setup.Wallet.Credits;
@@ -586,17 +606,26 @@ namespace PlanetHarvest.Tests
         [Test]
         public void TheLastModuleReleasesItsSiteUnlessABuildingStandsThere()
         {
-            var setup = new Setup();
+            var setup = new Setup(frame: false);
             var ground = new SphereGround();
             Vector3 far = BuildingFixture.OnSphere(200);
             var check = setup.Check(new ModuleQuery { Kind = ModuleKind.Floor, Aim = far, Level = 12 });
             Assert.IsTrue(check.FoundsSite, check.Reason);
             Assert.IsTrue(ModuleRules.Place(check, ModuleKind.Floor, setup.Modules, setup.Sites, setup.Wallet, out int plate));
 
-            // A buffer joins the module's site on the ground below.
+            // A buffer on the ground below never joins the plate's frame: it founds a ground site.
             var site1 = BuildingFixture.Site(setup.Sites, 1);
-            int building = BuildRules.Place(BuildingFixture.Query(BuildingKind.Buffer, BuildingFixture.OnGround(site1, new Vector2(12, 3)), 0),
-                setup.Buildings, setup.Sites, setup.Wallet, BuildingFixture.World(ground), BuildingFixture.Evaluator(ground), ground, out var built);
+            var world = BuildingFixture.World(ground);
+            world.Modules = setup.Modules;
+            int below = BuildRules.Place(BuildingFixture.Query(BuildingKind.Buffer, BuildingFixture.OnGround(site1, new Vector2(12, 3)), 0),
+                setup.Buildings, setup.Sites, setup.Wallet, world, BuildingFixture.Evaluator(ground), ground, out var built);
+            Assert.Greater(below, 0, built.Reason);
+            Assert.AreEqual(2, setup.Buildings.Find(below).Address.Site);
+            Assert.IsFalse(BuildingFixture.Site(setup.Sites, 2).IsFrame);
+            // A second one stands on the plate, in its frame.
+            Vector2 front = SurfaceGrid.FrontPlane(new GridAddress(1, new Vector2Int(0, 0), 0), BuildingCatalog.Get(BuildingKind.Buffer).Cells);
+            int building = BuildRules.Place(BuildingFixture.Query(BuildingKind.Buffer, SurfaceGrid.PointOnPlane(site1, front, 12), 0),
+                setup.Buildings, setup.Sites, setup.Wallet, world, BuildingFixture.Evaluator(ground), ground, out built);
             Assert.Greater(building, 0, built.Reason);
             Assert.AreEqual(1, setup.Buildings.Find(building).Address.Site);
 
@@ -604,27 +633,29 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(setup.Sites.Has(1), "the buffer keeps the site");
             Assert.IsTrue(BuildRules.Remove(building, setup.Buildings, setup.Sites, setup.Wallet, null, out _, out _, setup.Modules));
             Assert.IsFalse(setup.Sites.Has(1), "gone with the last building and module");
+            Assert.IsTrue(setup.Sites.Has(2), "the ground site of the other buffer stays");
         }
 
         [Test]
         public void PartsSnapToTheModuleRasterAndTakeItsPhaseFromWhatStands()
         {
             var setup = new Setup();
-            // Empty site: the raster of the origin. Anywhere inside a module the plate covers exactly that module.
+            // Empty frame: the raster of the origin. Anywhere inside a module the plate covers exactly that module.
             foreach (var aim in new[] { new Vector2(4.1f, 4.1f), new Vector2(6, 6), new Vector2(7.9f, 5) })
-                Assert.AreEqual(new ModuleAddress(0, new Vector2Int(2, 2), 0, 0), setup.Check(setup.At(ModuleKind.Floor, aim, 0)).Address, aim.ToString());
+                Assert.AreEqual(new ModuleAddress(Setup.FrameId, new Vector2Int(2, 2), 0, 0), setup.Check(setup.At(ModuleKind.Floor, aim, 0)).Address, aim.ToString());
             Assert.AreEqual(new Vector2Int(4, 2), setup.Check(setup.At(ModuleKind.Floor, new Vector2(8.1f, 5), 0)).Address.Cell);
             Assert.AreEqual(new Vector2Int(-2, -2), setup.Check(setup.At(ModuleKind.Floor, new Vector2(-.1f, -.1f), 0)).Address.Cell);
             // The 8 m platform and the ramp start on module lines too.
             Assert.AreEqual(new Vector2Int(2, 2), setup.Check(setup.At(ModuleKind.Platform, new Vector2(7, 9), 0)).Address.Cell);
-            var ramp = setup.Check(new ModuleQuery { Kind = ModuleKind.Ramp, Aim = SurfaceGrid.PointOnPlane(setup.Site0, new Vector2(1, 9), 0), Turns = 1 });
-            Assert.AreEqual(new ModuleAddress(0, new Vector2Int(0, 4), 1, 0), ramp.Address, "turned a quarter: 8 m along x from its foot, 4 m along y");
+            var ramp = setup.Check(new ModuleQuery { Kind = ModuleKind.Ramp, Aim = SurfaceGrid.PointOnPlane(setup.Main, new Vector2(1, 9), 0), Turns = 1 });
+            Assert.AreEqual(new ModuleAddress(Setup.FrameId, new Vector2Int(0, 4), 1, 0), ramp.Address, "turned a quarter: 8 m along x from its foot, 4 m along y");
             // Stairs: aimed a little off their foot the upper edge still ends on a module line; across they take either half.
-            Assert.AreEqual(new ModuleAddress(0, new Vector2Int(0, 1), 0, 0), setup.Check(setup.At(ModuleKind.Stairs, new Vector2(1, 2.6f), 0)).Address);
+            Assert.AreEqual(new ModuleAddress(Setup.FrameId, new Vector2Int(0, 1), 0, 0), setup.Check(setup.At(ModuleKind.Stairs, new Vector2(1, 2.6f), 0)).Address);
             Assert.AreEqual(new Vector2Int(1, 1), setup.Check(setup.At(ModuleKind.Stairs, new Vector2(3.2f, 2), 0)).Address.Cell);
 
-            // An older save: a plate one cell off the raster of the origin. What is built next to it joins it without a gap.
-            var old = new Setup();
+            // An older save: a plate in the ground site, one cell off the raster of the origin. What is built next to it joins
+            // it there without a gap.
+            var old = new Setup(frame: false);
             old.Modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(3, 5), 0, 0));
             var beside = old.Check(old.At(ModuleKind.Floor, new Vector2(11.5f, 12), 0));
             Assert.IsTrue(beside.Valid, beside.Reason);
@@ -672,7 +703,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(turns < 2 ? 0 : 2, check.Address.Turns, $"turns {turns}");
                 Assert.AreEqual(new Vector2Int(2, 4), check.Address.Cell, "the same edge either way");
                 Vector3 front = check.Rotation * Vector3.forward;
-                Assert.Greater(Vector3.Dot(front, SurfaceGrid.Forward(setup.Site0, check.Address.Turns)), .999f, "the front looks along its turns");
+                Assert.Greater(Vector3.Dot(front, SurfaceGrid.Forward(setup.Main, check.Address.Turns)), .999f, "the front looks along its turns");
                 // A line along y (normals ±x): turns 0 and 1 look along +x, 2 and 3 along −x.
                 query = setup.At(ModuleKind.Railing, new Vector2(7.8f, 6), 0);
                 query.Turns = turns;
@@ -726,9 +757,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(0, ModuleLedger.Residue(head), $"turns {turns}: upper edge at {head}");
                 // The model rises from −z to +z: the high end points along the turns.
                 Vector3 rise = check.Rotation * Vector3.forward;
-                Assert.Greater(Vector3.Dot(rise, SurfaceGrid.Forward(setup.Site0, turns)), .999f);
+                Assert.Greater(Vector3.Dot(rise, SurfaceGrid.Forward(setup.Main, turns)), .999f);
                 // The foot (the middle of the lower edge) stays at the aimed point, within a cell: the stairs rise away from it.
-                Vector2 foot = SurfaceGrid.PlanePoint(setup.Site0, check.Position - check.Rotation * Vector3.forward * 3);
+                Vector2 foot = SurfaceGrid.PlanePoint(setup.Main, check.Position - check.Rotation * Vector3.forward * 3);
                 Assert.LessOrEqual(Mathf.Abs(foot.x - 2), 2.001f, $"turns {turns}");
                 Assert.LessOrEqual(Mathf.Abs(foot.y - 2), 2.001f, $"turns {turns}");
             }

@@ -277,6 +277,23 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>
+        /// The building of ANOTHER site than <paramref name="ownSite"/> whose body a planet-local box overlaps, or null
+        /// (<see cref="FrameBoxes"/>). <paramref name="ignoreId"/> = the building being moved. No allocation.
+        /// </summary>
+        public Building OverlappingAcross(in FrameBox box, int ownSite, BuildSites sites, int ignoreId = 0)
+        {
+            if (sites == null) return null;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var building = buildings[i];
+                if (building.Id == ignoreId || building.Address.Site == ownSite) continue;
+                if (sites.TryGet(building.Address.Site, out var site) && FrameBoxes.Overlap(box, BuildVolumes.Box(site, building)))
+                    return building;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Volumetric form of <see cref="Overlapping(int, RectInt, int, bool)"/>: the building whose volume (occupied cells ×
         /// [foot, foot + body height], <c>BuildVolumes.Interval</c>) overlaps
         /// <paramref name="cells"/> × [<paramref name="bottom"/>, <paramref name="top"/>] (open intervals), or, with
@@ -916,7 +933,7 @@ namespace PlanetHarvest.Buildings
             foreach (var entry in sites)
                 if (entry != null && entry.id == id)
                 {
-                    site = new BuildSite(entry.id, entry.origin, entry.tangent);
+                    site = entry.ToSite();
                     return true;
                 }
             return false;

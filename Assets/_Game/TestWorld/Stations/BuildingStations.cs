@@ -211,13 +211,17 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("height", Height);
         }
 
-        /// <summary>The grid under the plot, with the module level just above its highest ground.</summary>
+        /// <summary>
+        /// The frame of the house (before its first part: the one that part founds in the middle of the plot), with the module
+        /// level just above the highest ground.
+        /// </summary>
         private bool Site(out BuildSite site, out Vector2Int origin)
         {
             origin = default;
             Vector3 centre = Kit.Local(At(0, 0));
-            int id = Miner.Sites.Find(centre);
-            if (!Miner.Sites.TryGet(id, out site)) return false;
+            int id = ModuleRules.FindSite(Miner.Sites, Miner.Modules.Ledger, centre);
+            if (!Miner.Sites.TryGet(id, out site)) site = Miner.Modules.Check(new ModuleQuery { Kind = ModuleKind.Floor, Aim = centre }).SiteGrid;
+            if (site.Id < 0 || !site.IsFrame) return false;
             origin = SurfaceGrid.CellOf(site, centre);
             // The corner of the house lies on the module raster of the site.
             origin = new Vector2Int(origin.x & ~1, origin.y & ~1);
@@ -237,8 +241,16 @@ namespace PlanetHarvest.TestWorld.Stations
             tooHigh = null;
             if (!Site(out var site, out var o)) { Notes.Add("kein Baugitter"); return; }
             const int roof = ConstructionCatalog.Storey;
+            // The first plate founds the frame of the house: it is aimed at the frame's origin, the corner of that plate.
+            var first = Query(site, ModuleKind.Floor, o, 0, 0, 0);
+            first.Aim = Kit.Local(At(0, 0));
+            if (Miner.Modules.PlaceFor(first, Miner.RiderId, out var founding) == 0 || !Site(out site, out o))
+            {
+                Notes.Add($"{ModuleKind.Floor}: {founding.Reason}");
+                return;
+            }
             // Ground floor: four plates (cells 0 … 4 both ways), aimed anywhere inside their module.
-            for (int i = 0; i < 4; i++) Module(site, ModuleKind.Floor, o, 1 + i % 2 * 2, 1 + i / 2 * 2, 0);
+            for (int i = 1; i < 4; i++) Module(site, ModuleKind.Floor, o, 1 + i % 2 * 2, 1 + i / 2 * 2, 0);
             // Walls all round, each on the side of the module it is aimed in; the door looks south (−y).
             Module(site, ModuleKind.DoorFrame, o, 1, .2f, 0, 2);
             Module(site, ModuleKind.Wall, o, 3, .2f, 0, 2);

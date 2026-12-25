@@ -1,4 +1,11 @@
-"""f04 bucket wheel excavator · undercarriage: slewing pedestal on four spider arms, four steering crawler units, jacks, reel."""
+"""f04 bucket wheel excavator · undercarriage: slewing pedestal on four spider arms, four steering and rocking crawler units on
+hydraulic struts, jacks, reel.
+
+Suspension   Every spider arm ends in a head with a fixed chrome post, its ball sits in the deep cup of a crawler unit: the unit steers
+             about the post, slides up and down on it and rocks about the ball (origin of Raupe_*). Two hydraulic struts per unit, in
+             front of and behind the post, carry the load between the fork of the head and the frame of the unit.
+             The unit is a rigid beam on two stations (front and rear end of the straight lower run): each lifts its own end.
+"""
 from f04_werk import *  # noqa: F401,F403
 from f04_werk import K, V, X, Y, Z, PLAN, SIDE, Stift, Vector, add_faces, bone_frame, joint, ladder, math, mir, octagon, railing, span, tube_line, vec
 
@@ -15,6 +22,18 @@ ROLLER_Z = (-0.85, 0.85)
 ROLLER_R = 0.15
 DRIVE = 3.0                                 # m/s at Speed 1 (VehicleUpgrades: BucketWheel drive 3)
 SPOT = 0.62                                 # m/s of the outer tracks while the machine turns on the spot (10 deg/s)
+
+# Suspension. Travel of a chain end (metres towards the body / hanging out), half the distance of the two ends, the ball of the post.
+IN, OUT = 0.18, 0.12
+REACH = LINKS * PITCH / 2
+BALL_Y = 1.98
+LIFT = IN / 2                               # way of the unit for full travel at one end ...
+ROCK = math.degrees(math.atan(IN / (2 * REACH)))                 # ... and how far it rocks then
+ROCK_MAX = math.degrees(math.atan((IN + OUT) / (2 * REACH)))     # one end pushed in, the other one hanging out
+STRUT_A, STRUT_B = (2.84, 0.98), (1.95, 1.68)                    # joints on the head and on the unit: height, distance from the post
+STRUT_IN, STRUT_OUT = 0.14, 0.12            # most way of the joints towards and away from each other, steering included
+BARREL_R, ROD_R, BARREL = 0.18, 0.105, 0.67                      # cylinder, piston rod, reach of the cylinder from its joint
+FORK = 0.27                                 # inner half width of the forks: the strut leans sideways while the unit steers
 
 UNITS = (("L", -1, 1), ("R", 1, 1), ("HL", -1, -1), ("HR", 1, -1))      # name, side, front (1) or rear (-1)
 JACKS = {"VL": (-1, 1), "VR": (1, 1), "HL": (-1, -1), "HR": (1, -1)}
@@ -63,15 +82,31 @@ def pedestal(r, u):
         q = vec(-d.z, 0, d.x)
         end = vec(s * UNIT_X, 0, e * UNIT_Z).length
         secs = []
-        for t, w, y0, y1 in ((1.55, 1.30, 1.72, 2.90), (2.75, 1.10, 2.36, 2.95), (end - 0.1, 0.84, 2.50, 2.92)):
+        for t, w, y0, y1 in ((1.55, 1.30, 1.72, 2.90), (2.75, 1.10, 2.36, 2.95), (end - 0.1, 0.84, 2.58, 2.92)):
             c = d * t
             secs.append([tuple(c + q * (w / 2 * k) + vec(0, y, 0)) for k, y in ((-1, y0 + 0.10), (-0.8, y0), (0.8, y0), (1, y0 + 0.10), (1, y1 - 0.10), (0.8, y1), (-0.8, y1), (-1, y1 - 0.10))])
         b.loft(secs, "hull_dark", 0.0, lv=2)
         c = vec(s * UNIT_X, 0, e * UNIT_Z)
-        b.revolve(c, Y, [(0, 2.44, "graphite"), (0.60, 2.44, "graphite"), (0.66, 2.50, "graphite"), (0.66, 2.86, "safety"), (0.66, 2.92, "safety"), (0.60, 2.98, "safety"),
+        b.revolve(c, Y, [(0, 2.47, "graphite"), (0.60, 2.47, "graphite"), (0.66, 2.53, "graphite"), (0.66, 2.86, "safety"), (0.66, 2.92, "safety"), (0.60, 2.98, "safety"),
                          (0.46, 2.98, "graphite"), (0.42, 2.95, "graphite"), (0.20, 2.95, "iron"), (0.17, 3.03, "iron"), (0, 3.03, "iron")], 28, 2,
-                  [(0, 2.44, "graphite"), (0.66, 2.44, "graphite"), (0.66, 2.98, "safety"), (0, 2.98, "safety")])
+                  [(0, 2.47, "graphite"), (0.66, 2.47, "graphite"), (0.66, 2.98, "safety"), (0, 2.98, "safety")])
         b.bolt_ring(c + vec(0, 2.98, 0), Y, 0.53, 10, 0.04, "graphite_dark")
+        # fixed post with its ball, dark seal below the head
+        y = BALL_Y
+        b.revolve(c, Y, [(0, y - 0.10, "chrome"), (0.37, y - 0.10, "chrome"), (0.43, y - 0.03, "chrome"), (0.43, y + 0.03, "chrome"), (0.38, y + 0.10, "chrome"), (0.31, y + 0.14, "chrome"),
+                         (0.31, 2.41, "graphite_dark"), (0.42, 2.43, "graphite_dark"), (0.42, 2.52, "graphite_dark"), (0, 2.52, "graphite_dark")], 28, 2,
+                  [(0, y - 0.10, "chrome"), (0.36, y - 0.10, "chrome"), (0.36, 2.52, "chrome"), (0, 2.52, "chrome")])
+        # fork of the two struts in front of and behind the head
+        fork = Stift(u, V.trs(c) @ SIDE)
+        ay, az = STRUT_A
+        if r.lod == 2:
+            b.box(c + vec(0, 2.76, 0), (0.66, 0.30, 2 * az + 0.24), "hull_dark", bevel=0, lv=2)
+        for k in (-1, 1):
+            for x in (-1, 1) if r.lod < 2 else ():
+                fork.plate(fork.out((k * 0.40, 2.54), (k * 0.40, 2.94), (k * az, ay, 0.17)), *span(x, FORK, FORK + 0.08), "hull_dark", 0.02, lv=1)
+                strut_pin(b, c + vec(x * (FORK + 0.08), ay, k * az), x)
+            b.box(c + vec(0, 2.78, k * 0.59), (2 * FORK + 0.04, 0.20, 0.30), "graphite", bevel=0, lv=1)
+            b.tube(c + vec(-FORK - 0.03, ay, k * az), c + vec(FORK + 0.03, ay, k * az), 0.06, "iron", 10, chamfer=0, lv=0)
         # web plates on the arm, hydraulic line to the unit
         f = Stift(u, bone_frame((0, 0, 0), d, Y, q))
         for w in (-0.30, 0.30):
@@ -151,6 +186,45 @@ def landings(r, u):
 
 
 # ====================================================================== crawler units
+def strut_pin(b, at, out):
+    """Orange cap of a strut's bearing on the outside of a fork, boss on its inside."""
+    r = 0.15
+    if b.lod:
+        b.tube(at - vec(out * 0.05, 0, 0), at + vec(out * 0.06, 0, 0), r, "safety", 6, chamfer=0, open=1, lv=1)
+        return
+    b.revolve(at, (out, 0, 0), [(0, -0.05, "safety"), (r, -0.05, "safety"), (r, 0.045, "safety"), (r * 0.88, 0.065, "safety"), (r * 0.62, 0.065, "graphite"), (r * 0.56, 0.03, "graphite"), (0, 0.03, "graphite")], 18, 0)
+    b.bolt_ring(at + vec(out * 0.03, 0, 0), (out, 0, 0), 0.0, 1, 0.055, "iron")
+    b.tube(vec(at.x - out * 0.16, at.y, at.z), vec(at.x - out * 0.06, at.y, at.z), 0.11, "graphite_dark", 10, chamfer=0, open=2, lv=0)
+
+
+def struts(r, u, p, index, c):
+    """The two hydraulic struts of a unit: 2 * index in front of the post, 2 * index + 1 behind it."""
+    for k, end in ((0, 1), (1, -1)):
+        a, b = c + vec(0, STRUT_A[0], end * STRUT_A[1]), c + vec(0, STRUT_B[0], end * STRUT_B[1])
+        cyl, rod, _ = r.strut(2 * index + k, u, p, a, b, (STRUT_IN, STRUT_OUT), spring=False)
+        d, rest = (b - a).normalized(), (b - a).length
+        up = vec(0, abs(d.z), -d.y * end).normalized()                           # upper side of the leaning cylinder
+        c0, c1, g = Stift(cyl), Stift(rod), "graphite_dark"
+        if r.lod:                           # plain bars, orange gland and eyes on the middle level
+            c0.tube(a, a + d * BARREL, BARREL_R, g, 6, lv=2)
+            c1.tube(b, a + d * (BARREL - 0.12), ROD_R, "chrome", 6, open=3 if r.lod == 1 else 2, lv=2)
+            c0.tube(a + d * (BARREL - 0.11), a + d * (BARREL + 0.012), BARREL_R + 0.04, "safety", 6, lv=1)
+            for pen, at in ((c0, a), (c1, b)):
+                pen.tube(at - vec(0.12, 0, 0), at + vec(0.12, 0, 0), 0.165, "safety", 6, chamfer=0, lv=1)
+            continue
+        q = BARREL_R
+        c0.revolve(a, d, [(0, 0.08, g), (q * 0.80, 0.08, g), (q, 0.17, g), (q, 0.25, "iron"), (q + 0.022, 0.255, "iron"), (q + 0.022, 0.30, "iron"), (q, 0.305, g), (q, BARREL - 0.12, "safety"),
+                          (q + 0.04, BARREL - 0.115, "safety"), (q + 0.04, BARREL - 0.02, "safety"), (q + 0.02, BARREL, "graphite"), (ROD_R + 0.03, BARREL, "graphite"), (ROD_R + 0.025, BARREL - 0.02, g), (0, BARREL - 0.02, g)], 22, 0)
+        c1.tube(b, b - d * (rest - 0.28), ROD_R, "chrome", 16, chamfer=0, open=1, lv=0)
+        c1.tube(b - d * 0.05, b - d * 0.215, ROD_R + 0.03, "graphite", 14, chamfer=0.01, open=1, lv=0)
+        for pen, at in ((c0, a), (c1, b)):
+            pen.tube(at - vec(0.125, 0, 0), at + vec(0.125, 0, 0), 0.165, "safety", 18, chamfer=0.015, lv=0)
+        # valve block and pressure line
+        f = c0.on(bone_frame(a, X, up, d))
+        f.box((0, q + 0.02, 0.39), (0.13, 0.11, 0.15), "hull", bevel=0, lv=0)
+        tube_line(c0, [a + d * 0.40 + up * (q + 0.05), a + d * 0.60 + up * (q + 0.05)], 0.024, "chrome", 0)
+
+
 def links(part, items):
     """Track shoes: a thick plate with raised grouser and a guide horn each."""
     lod = part.tool.lod
@@ -174,41 +248,66 @@ def wheel_body(pen, c, r, w, out, n, tyre="graphite_dark", face="hull_dark", hub
     pen.revolve(c, (out, 0, 0), rows if pen.lod == 0 else mid, n, 2, [(0, -h, "graphite"), (r, -h, tyre), (r, h, face), (0, h, face)])
 
 
-def unit(r, u, tag, s, e):
+def unit(r, u, index, tag, s, e):
     c = vec(s * UNIT_X, 0, e * UNIT_Z)
-    p = r.part("Raupe_" + tag, c + vec(0, 2.30, 0), u)
-    r.motion("Raupe_" + tag, "turn", Y, -STEER, STEER, "crawler unit steers about its king pin: the front pair turns into the curve, the rear pair out of it",
-             [("Turn", e * STEER, "Pivot")])
+    name = "Raupe_" + tag
+    p = r.part(name, c + vec(0, BALL_Y, 0), u)
+    front, rear = f"Travel{2 * index}", f"Travel{2 * index + 1}"
+    # The kit records one range per part: the rocking. Way and steering stand beside it and are proved by the group poses.
+    r.motion(name, "turn", X, -round(ROCK_MAX, 2), round(ROCK_MAX, 2),
+             "crawler unit rocks about the ball of its post and slides on it, both ends follow the ground; it steers about the post: the front pair turns "
+             "into the curve, the rear pair out of it (rows in this order: rocking inside the steering)",
+             [("Slide", round(LIFT, 4), front), ("Slide", round(LIFT, 4), rear), ("Turn", -round(ROCK, 4), front), ("Turn", round(ROCK, 4), rear), ("Turn", e * STEER, "Pivot")])
+    for row, axis in zip(r.motions[name]["drive"], (Y, Y, X, X, Y)):
+        row["axis"] = list(axis)
+    r.motions[name]["also"] = [{"kind": "slide", "axis": list(Y), "min": -OUT, "max": IN, "unit": "m"}, {"kind": "turn", "axis": list(Y), "min": -STEER, "max": STEER, "unit": "deg"}]
+    for k, end in ((0, 1), (1, -1)):
+        r.station(2 * index + k, c + vec(0, 0, end * REACH), (IN, OUT), u, f"{'front' if end > 0 else 'rear'} end of the straight lower run of {name}")
+    struts(r, u, p, index, c)
     b = Stift(p, V.trs(c))
     side = Stift(p, V.trs(c) @ SIDE)
     w = WIDTH / 2
-    # king pin and bridge over the upper run
-    b.revolve((0, 0, 0), Y, [(0, 1.95, "graphite"), (0.62, 1.95, "graphite"), (0.62, 2.10, "graphite"), (0.44, 2.22, "chrome"), (0.44, 2.415, "chrome"), (0, 2.415, "chrome")], 24, 1)
-    b.box((0, 1.90, 0), (2.44, 0.24, 1.24), "hull_dark", bevel=0.05, lv=2)
+    # deep cup for the ball of the post, between the two halves of the bridge
+    y = BALL_Y
+    b.revolve((0, 0, 0), Y, [(0, 1.64, "graphite"), (0.64, 1.64, "graphite"), (0.70, 1.72, "graphite"), (0.70, y + 0.05, "safety"), (0.66, y + 0.14, "safety"), (0.54, y + 0.14, "graphite_dark"),
+                             (0.50, y + 0.10, "graphite_dark"), (0.50, 1.69, "graphite_dark"), (0, 1.69, "graphite_dark")], 28, 2,
+              [(0, 1.64, "graphite"), (0.70, 1.64, "graphite"), (0.70, y + 0.14, "safety"), (0.50, y + 0.14, "graphite_dark"), (0.50, 1.69, "graphite_dark"), (0, 1.69, "graphite_dark")])
+    for k in (-1, 1):
+        b.box((k * 0.86, 1.76, 0), (0.52, 0.22, 1.24), "hull_dark", bevel=0.04, lv=2)
+        b.tube((k * 0.60, y - 0.01, 0), (k * (w + 0.12), y - 0.01, 0), 0.115, "iron", 14, chamfer=0, open=3, lv=1)
     for k in (-1, 1):
         w0, w1 = span(k, w + 0.10, w + 0.24)
-        # cheek plates from the bridge down to the rocking axle
-        side.plate([(-0.84, 2.06), (-0.84, 1.72), (-0.30, 0.70), (0.30, 0.70), (0.84, 1.72), (0.84, 2.06), (0.70, 2.16), (-0.70, 2.16)], w0, w1, "hull" if k == s else "hull_dark", 0.04, lv=2)
-        joint(b, (k * (w + 0.24), 1.10, 0), (k, 0, 0), 0.27, 0.09, "safety", bolts=6, lv=1)
-        for z in (-0.52, 0.52):
-            b.rivets((k * (w + 0.24), 1.94, z - 0.14), (k * (w + 0.24), 1.94, z + 0.14), 2, (k, 0, 0), 0.045)
+        # cheek plates: the rocking bearing on top, down to the axle of the frame
+        side.plate([(-0.84, 1.92), (-0.84, 1.62), (-0.34, 0.74), (0.34, 0.74), (0.84, 1.62), (0.84, 1.92), (0.42, 2.18), (0.22, 2.32), (-0.22, 2.32), (-0.42, 2.18)], w0, w1,
+                   "hull" if k == s else "hull_dark", 0.04, lv=2)
+        joint(b, (k * (w + 0.24), y, 0), (k, 0, 0), 0.27, 0.09, "safety", bolts=8, lv=1)
+        joint(b, (k * (w + 0.24), 1.10, 0), (k, 0, 0), 0.20, 0.07, "graphite", bolts=0, lv=1)
+        for z in (-0.62, 0.62):
+            b.rivets((k * (w + 0.24), 1.80, z - 0.10), (k * (w + 0.24), 1.80, z + 0.10), 2, (k, 0, 0), 0.045)
         if k == s:
-            side.plate([(-0.40, 1.52), (0.40, 1.52), (0.52, 1.74), (-0.52, 1.74)], *span(k, w + 0.20, w + 0.27), "safety", 0.0, lv=1)
+            side.plate([(-0.38, 1.32), (0.38, 1.32), (0.48, 1.47), (-0.48, 1.47)], *span(k, w + 0.20, w + 0.27), "safety", 0.0, lv=1)
     # rocking axle and centre frame between the runs, wheels turn beside it
     b.box((0, 1.10, 0), (2 * w + 0.36, 0.22, 0.30), "iron", bevel=0.0, lv=1)
     if r.lod < 2:
         side.plate([(-1.92, 0.72), (-1.30, 0.62), (1.30, 0.62), (1.92, 0.72), (1.92, 0.86), (1.30, 1.17), (-1.30, 1.17), (-1.92, 0.86)], -0.065, 0.065, "graphite", 0.0, lv=1)
         for k in ROLLER_Z:
             b.box((0, 1.15, k), (0.10, 0.12, 0.16), "graphite", bevel=0, lv=0)
-    # mudguards over the upper run, on two brackets each
+    # mudguards over the upper run: two strips with the trough of the strut between them, one apron in front, on two brackets each
+    by, bz = STRUT_B
+    trough = 0.38
     for z in (-1, 1):
-        side.strap([(z * 0.70, 1.80), (z * 1.95, 1.80), (z * 2.62, 1.52), (z * 2.98, 1.12)], 0.07 * z, -w - 0.06, w + 0.06, "hull_dark", 0.0, lv=2)
-        side.strap([(z * 2.40, 1.70), (z * 2.70, 1.565), (z * 3.09, 1.13)], 0.06 * z, -w - 0.10, w + 0.10, "safety", 0.0, lv=2)
         for k in (-1, 1):
+            side.strap([(z * 0.70, 1.80), (z * 1.95, 1.80), (z * 2.62, 1.52), (z * 2.98, 1.12)], 0.07 * z, *span(k, trough - 0.02, w + 0.06), "hull_dark", 0.0, lv=2)
             b.box((k * (w + 0.08), 1.80, z * 1.30), (0.10, 0.09, 1.40), "iron", bevel=0, lv=0)
-        for x in (-0.6, -0.2, 0.2, 0.6):
-            b.box((x, 1.885, z * 1.35), (0.06, 0.035, 0.90), "iron", bevel=0, lv=0)
-    b.lamp((s * (w + 0.24), 1.88, 0), (0.50, 0.10), "glow_cyan", axis="x" if s > 0 else "-x", lv=1)
+            for x in (0.58, 0.80):
+                b.box((k * x, 1.885, z * 1.35), (0.06, 0.035, 0.90), "iron", bevel=0, lv=0)
+            side.plate(side.out((z * (bz - 0.38), 1.70), (z * (bz + 0.30), 1.70), (z * bz, by, 0.17)), *span(k, FORK, FORK + 0.08), "hull_dark", 0.02, lv=1)
+            strut_pin(b, vec(k * (FORK + 0.08), by, z * bz), k)
+        b.tube((-FORK - 0.03, by, z * bz), (FORK + 0.03, by, z * bz), 0.06, "iron", 10, chamfer=0, lv=0)
+        b.box((0, 1.70, z * 1.29), (2 * trough, 0.12, 1.50), "graphite", bevel=0, lv=2)
+        side.strap([(z * 2.00, 1.755), (z * 2.60, 1.505), (z * 2.96, 1.105)], 0.055 * z, -trough + 0.012, trough - 0.012, "hull_dark", 0.0, lv=2)
+        side.strap([(z * 2.40, 1.70), (z * 2.70, 1.565), (z * 3.09, 1.13)], 0.06 * z, -w - 0.10, w + 0.10, "safety", 0.0, lv=2)
+    b.lamp((s * (w + 0.24), 1.62, 0), (0.50, 0.10), "glow_cyan", axis="x" if s > 0 else "-x", lv=1)
 
     # wheels
     n = c + vec(0, YC, 0)
@@ -325,8 +424,8 @@ def build(r):
     pedestal(r, u)
     spine(r, u)
     landings(r, u)
-    for tag, s, e in UNITS:
-        unit(r, u, tag, s, e)
+    for i, (tag, s, e) in enumerate(UNITS):
+        unit(r, u, i, tag, s, e)
     jacks(r, u)
     reel(r, u)
     return u

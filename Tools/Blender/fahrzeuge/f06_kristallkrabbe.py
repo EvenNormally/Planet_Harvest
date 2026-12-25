@@ -14,6 +14,7 @@ slots in the one accent, pink. The petals run from plum at the root to opal at t
 float in cups, glowing hubs between two rings, rollers of light.
 
 WHAT MOVES, AND WHICH SIGNAL IT FOLLOWS
+  springing   the game lets the hull bounce over the planted claws; the crystal pistons in the knees (Federbein0..7) take it up.
   walking     legs: WalkerLegs. Hull bobs and rolls with the steps (Gait), abdomen swings against them, a ripple runs over the ribs.
   asleep      Parked: hull sinks 0.48 m, all buds closed, sickles fold in, eyes sink and look down, feelers are lifted.
   awake       Ridden: the bud opens a hand wide, the core shows. Always: core turns and beats, gimbals tumble, petals breathe in a wave
@@ -42,7 +43,7 @@ import f06_beine
 import f06_panzer
 import f06_scheren
 import fahrzeug_kit as V
-from f06_mass import (BODY_PIVOT, FIELD, GRIP, LEGS, MOUTH_PETALS, PETALS, PIVOT_ARM, RIBS, SEAT, SEAT_TOP, SIDES, STEP, STORE, STROKE, leg_frame, leg_joints, mir)
+from f06_mass import (BODY_PIVOT, FIELD, GRIP, KNEE_RANGE, LEGS, MOUTH_PETALS, PETALS, PIVOT_ARM, RIBS, SEAT, SEAT_TOP, SIDES, STEP, STORE, STROKE, leg_frame, leg_joints, mir)
 
 NAME = "AlienVehicle_CrystalCrawler"
 CATEGORY = "AlienTech"
@@ -51,7 +52,7 @@ DESCRIPTION = ("Wandelnde Druse: Knospe auf acht Stelzen (Bein0..7 mit Knie und 
 SIZE = 9.0
 OLD_SIZE = (9.0, 4.5, 8.8)
 AO_REACH = 0.45
-BUDGET = (105000, 36750, 8400)
+BUDGET = (108500, 36750, 8400)
 PARTS = tuple(f"{n}{i}" for n in ("Bein", "Knie", "Fuss") for i in range(LEGS)) + tuple(f"Kelch{k}" for k in range(PETALS - 2)) + ("Kragen_L", "Kragen_R") + \
     tuple(f"Kardan{k}" for k in range(3)) + tuple(f"Blende{k}" for k in range(MOUTH_PETALS)) + tuple(f"{n}{k}" for n in ("Pulsring", "Klangbogen") for k in range(3)) + \
     tuple(f"{n}_{t}" for t in "LR" for n in ("Schwinge", "Sichel", "Lotse", "Speichersack", "Feldarm", "Feldrad")) + tuple(f"Gabel_{t}{k}" for t in "LR" for k in range(3)) + \
@@ -106,8 +107,8 @@ def table():
 
     m("Rumpf", "slide", Y, "hull on its legs (WalkerLegs keeps the points down): sinks while parked, crouches for a pulse, bobs with the steps",
       row("Slide", -0.48, "Parked", ease=1.6), row("Slide", 0.05, "Ridden", ease=2), row("Slide", -0.10, "Dig", ease=3), row("Slide", -0.30, "Charge", ease=5),
-      row("Bob", 0.02, "Always", rate=0.28), row("Bob", 0.035, "Gait", ease=6, rate=2 * STEPS, pace="Way"),
-      row("Sway", 1.2, "Gait", ease=6, rate=STEPS, pace="Way", axis=Z), row("Turn", -3.0, "Strafe", axis=Z), row("Turn", -2.0, "Steer", axis=Z),
+      row("Bob", 0.02, "Always", rate=0.28), row("Bob", 0.014, "Gait", ease=6, rate=2 * STEPS, pace="Way"),
+      row("Sway", 0.6, "Gait", ease=6, rate=STEPS, pace="Way", axis=Z), row("Turn", -3.0, "Strafe", axis=Z), row("Turn", -2.0, "Steer", axis=Z),
       row("Turn", 3.0, "Brake", ease=6, axis=X), row("Turn", -2.5, "Throttle", ease=6, axis=X), row("Turn", 1.5, "Dig", ease=3, axis=X), row("Turn", -4.0, "Charge", ease=5, axis=X))
     for i in range(LEGS):
         n = leg_frame(i)[2]
@@ -307,6 +308,7 @@ class Rig:
 
     def __init__(self):
         self.time = self.way = 0.0
+        self.sprung = Vector(), Quaternion()              # what the springs add to the hull (the game computes it)
         self.tracks = []
         for name, (kind, axis, _, rows) in TABLE.items():
             tail = re.search(r"\d+$", name)
@@ -342,6 +344,8 @@ class Rig:
             else:
                 scales[n] = scales.get(n, 1.0) + (a if t["move"] == "Swell" else a * wave)
         q = {n: turn_of(v) for n, v in q.items()}
+        slides["Rumpf"] = slides.get("Rumpf", Vector()) + self.sprung[0]
+        q["Rumpf"] = self.sprung[1] @ q.get("Rumpf", Quaternion())
         body = slides.get("Rumpf", Vector()), q.get("Rumpf", Quaternion())
         turns = {n: _axis_angle(v) for n, v in q.items()}
         for i in range(LEGS):
@@ -354,9 +358,10 @@ def lerp_exp(a, b, ease, seconds):
     return a + (b - a) * (1 - math.exp(-ease * seconds))
 
 
-def play(time=0.0, way=0.0, **signals):
-    """Pose for settled signals after `time` seconds and `way` metres."""
+def play(time=0.0, way=0.0, heave=0.0, pitch=0.0, roll=0.0, **signals):
+    """Pose for settled signals after `time` seconds and `way` metres; heave (m), pitch and roll (degrees) = where the sprung hull stands."""
     rig = Rig()
+    rig.sprung = Vector((0, heave, 0)), turn_of(((X, pitch), (Z, roll)))
     rig.step(0.0, signals, settle=True)
     rig.step(time, signals, way, settle=True)
     return rig.pose()
@@ -372,6 +377,12 @@ POSES = {
     "laden": play(1.1, Ridden=1, Charge=1, Load=0.7),
     "entladen": play(0.5, Ridden=1, Unload=1, Load=0.6),
     "voll": play(0.5, Ridden=1, Load=1),
+    # the hull at the ends of its springs over standing claws, and in a stride with the hull rolled and pitched
+    "feder_ein": play(0.4, Parked=1, heave=-0.16), "feder_aus": play(0.4, Ridden=1, heave=0.16),
+    "feder_gehen": play(0.7, 0.25, Ridden=1, Speed=1, Walk=1, heave=-0.16, pitch=3.0, roll=4.0),
+    "feder_seitwaerts": play(0.7, 0.5, Ridden=1, Speed=1, Shuffle=1, Strafe=1, heave=0.16, pitch=-3.0, roll=-4.0),
+    # every knee at the ends of the way its piston is built for
+    "knie_ein": dict(turns={f"Knie{i}": (tuple(leg_frame(i)[2]), -KNEE_RANGE) for i in range(LEGS)}), "knie_aus": dict(turns={f"Knie{i}": (tuple(leg_frame(i)[2]), KNEE_RANGE) for i in range(LEGS)}),
 }
 _LEGS_FRONT = tuple(f"{p}{i}" for p in ("Bein", "Knie", "Fuss") for i in (6, 7))
 _LEGS_REAR = tuple(f"{p}{i}" for p in ("Bein", "Knie", "Fuss") for i in (0, 1))
@@ -384,6 +395,8 @@ CLEAR = tuple((pose, part, others) for pose in ("gehen", "seitwaerts", "graben",
     ("entladen", "Rippe_L2", ("Speichersack_L", "Kristallspeicher", "Vorrat1", "Vorrat2")), ("entladen", "Rippe_R2", ("Speichersack_R", "Kristallspeicher", "Vorrat1", "Vorrat2")),
     ("voll", "Vorrat5", ("Rippe_L0", "Rippe_R0", "Speicherkranz", "Grossspeicher")), ("laden", "Speicherkranz", ("Grossspeicher", "Hinterleib")))
 AUDIT_ALLOW = ()
+AUDIT_GROUPS = tuple({"name": n, "parts": tuple(f"Federbein{i}_{h}" for i in range(LEGS) for h in ("Zylinder", "Stange")) + _LEGS, "poses": (n,)} for n in POSES)
+SUSPENSION = dict(frequency=1.6, damping=0.45, heave=0.16, pitch=3.0, roll=4.0, dive=3.0, lean=2.5)     # the hull sways over the planted claws
 
 # the kneeling rider of the game (clip "Ride")
 _S = SEAT_TOP
@@ -501,6 +514,14 @@ SHOTS = (
     ("lod0", dict(target=MID, yaw=212, pitch=18, distance=15.5, stage=3, level=0)),
     ("lod1", dict(target=MID, yaw=212, pitch=18, distance=15.5, stage=3, level=1)),
     ("lod2", dict(target=MID, yaw=212, pitch=18, distance=15.5, stage=3, level=2)),
+    ("feder_ruhe", dict(target=(2.9, 2.1, 1.0), yaw=196, pitch=4, distance=5.0, stage=0)),
+    ("feder_ein", dict(target=(2.9, 2.1, 1.0), yaw=196, pitch=4, distance=5.0, stage=0, pose="feder_ein")),
+    ("feder_aus", dict(target=(2.9, 2.1, 1.0), yaw=196, pitch=4, distance=5.0, stage=0, pose="feder_aus")),
+    ("knie_ein", dict(target=(2.9, 2.1, 1.0), yaw=196, pitch=4, distance=5.0, stage=0, pose="knie_ein")),
+    ("knie_aus", dict(target=(2.9, 2.1, 1.0), yaw=196, pitch=4, distance=5.0, stage=0, pose="knie_aus")),
+    ("feder_gehen", dict(target=(2.9, 2.1, 0.0), yaw=228, pitch=5, distance=8.0, stage=0, pose="feder_gehen")),
+    ("feder_seitwaerts", dict(target=MID, yaw=180, pitch=4, distance=12.0, stage=0, pose="feder_seitwaerts")),
+    ("feder_nah", dict(target=(2.95, 2.45, 0.7), yaw=182, pitch=2, distance=2.2, stage=0)),
     ("lod2_hinten", dict(target=MID, yaw=34, pitch=24, distance=15.5, stage=3, level=2)),
 )
 RIG = {"seat": list(SEAT), "fit": "SpawnFitted into 9 x 4.5 x 10 m", "legs": LEGS, "legSegments": ["Bein", "Knie", "Fuss"], "stroke": STROKE, "stepHeight": STEP, "pivotArm": PIVOT_ARM,

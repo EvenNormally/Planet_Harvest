@@ -274,6 +274,41 @@ namespace PlanetHarvest.Vehicles
         private readonly Transform[][] spinners = new Transform[Catalog.Length][];
         /// <summary>Movement tables of rebuilt models (null = the older spinning parts only).</summary>
         private readonly VehicleRig[] rigs = new VehicleRig[Catalog.Length];
+        /// <summary>Frame in which a heavy body was last animated: its driver asks for it before it places the camera.</summary>
+        private readonly int[] animated = new int[Catalog.Length];
+        /// <summary>The local rider whose eyes ride on the suspension of a hover vehicle.</summary>
+        private Player.RadialPlayer sprungRider;
+        private static readonly VehicleRig.GroundProbe groundBelow = GroundBelow;
+
+        /// <summary>Ground of the terrain mesh below a point (suspension, claws): what one sees the vehicle stand on.</summary>
+        private static bool GroundBelow(Vector3 origin, Vector3 down, float reach, out float distance)
+        {
+            bool hit = Physics.Raycast(origin, down, out var found, reach, Planets.Placement.GroundLayer.GroundMask & ~(1 << 2), QueryTriggerInteraction.Ignore);
+            distance = hit ? found.distance : 0;
+            return hit;
+        }
+
+        /// <summary>Where the sprung body of a vehicle stands above its chassis in this frame (world), zero without suspension.</summary>
+        internal Vector3 SprungLift(VehicleKind kind) => rigs[(int)kind] != null ? rigs[(int)kind].SprungLift : Vector3.zero;
+
+        /// <summary>The sprung pose of a vehicle's model in the frame of its body (<see cref="VehicleRig.Sprung"/>); false without one.</summary>
+        internal bool Sprung(VehicleKind kind, out Vector3 pivot, out Vector3 lift, out Quaternion tilt)
+        {
+            pivot = lift = Vector3.zero;
+            tilt = Quaternion.identity;
+            return rigs[(int)kind] != null && rigs[(int)kind].Sprung(out pivot, out lift, out tilt);
+        }
+
+        /// <summary>
+        /// Animates a heavy body now if this frame has not done so yet: its camera and its slewing superstructure need the
+        /// sprung pose of the same frame, whatever order the scripts run in.
+        /// </summary>
+        internal void AnimateNow(VehicleKind kind)
+        {
+            int i = (int)kind;
+            var body = bodies[i];
+            if (body && state[i].owned && Catalog[i].Heavy) AnimateHeavy(i, body);
+        }
         /// <summary>Legs of walking vehicles (crawler "Bein0".."Bein5"), swung while it moves.</summary>
         private readonly Transform[][] walkers = new Transform[Catalog.Length][];
         private readonly Vector3[] lastBodyPosition = new Vector3[Catalog.Length];
@@ -1337,6 +1372,7 @@ namespace PlanetHarvest.Vehicles
                     spinners[i] = parts.ToArray();
                     walkers[i] = legs.ToArray();
                     if (!spec.Heavy && root.childCount > 0) rigs[i] = VehicleRig.Create((VehicleKind)i, root, root.GetChild(0));
+                    if (rigs[i] != null) rigs[i].Probe = groundBelow;
                     bodies[i] = root;
                     if (spec.Heavy) root.SetPositionAndRotation(state[i].position, state[i].rotation);
                 }
@@ -1452,6 +1488,7 @@ namespace PlanetHarvest.Vehicles
 
         private void LateUpdate()
         {
+            Player.RadialPlayer sprungNow = null;
             for (int i = 0; i < state.Length; i++)
             {
                 var body = bodies[i];
@@ -1477,6 +1514,7 @@ namespace PlanetHarvest.Vehicles
                     // turns with the view, which moves every frame; the body itself turns in physics steps (#472).
                     Quaternion facing = rider.TryGetComponent<Player.RadialPlayer>(out var local) ? local.ViewRotation : rider.rotation;
                     body.SetPositionAndRotation(rider.position - facing * Vector3.up * (1.05f - hover), facing);
+                    if (local && rigs[i] != null && rigs[i].Springs != null) sprungNow = local;
                 }
                 else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
                 float now = Time.time;
@@ -1491,7 +1529,11 @@ namespace PlanetHarvest.Vehicles
                         taking, collector ? watches[i].Gulp(now) : 0, HoldShare(i), watches[i].Emptying(now));
                 else if (spinners[i] != null)
                     foreach (var part in spinners[i]) part.localRotation = Quaternion.Euler(0, Time.time * (s.rider >= 0 ? 360 : 60), 0);
+                // The rider sits on the sprung body, not on the capsule that the hover spring carries over the ground.
+                if (sprungNow && rider && sprungNow.transform == rider) sprungNow.LiftEyes(rigs[i].Springs.Heave);
             }
+            if (sprungRider && sprungRider != sprungNow) sprungRider.LiftEyes(0);
+            sprungRider = sprungNow;
         }
 
         /// <summary>Share of a hold in use (0 … 1), 0 without a hold.</summary>
@@ -1504,6 +1546,8 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Heavy bodies: rings turn while digging, legs swing while the body moves.</summary>
         private void AnimateHeavy(int i, Transform body)
         {
+            if (animated[i] == Time.frameCount) return;
+            animated[i] = Time.frameCount;
             float dt = Time.deltaTime;
             // Also on a guest, which reads the work of borer and leviathan from the replicated state.
             bool digging = drivers[i] && drivers[i].ShownDigging;

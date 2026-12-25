@@ -534,6 +534,21 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Schichtfresser hält den Abstand zum Zentrum in `aim`. Zustand in `VehicleSnapshot.mode/pattern/aim`; Speichern rastet
   Umrüsten ein, `HeavyControl.Sanitize` macht ungültige Werte zu Fahrmodus bzw. erster Abbauart. Schwebefahrzeuge graben
   nicht; sie unterscheiden sich im Fahrgefühl (`VehicleBay.Handling` → `RadialPlayer.Acceleration`).
+- **Federung (#526–#530, nur Anzeige):** Jedes Fahrzeug mit Bodenkontakt hat Stationen im Modell (Anker `Federpunkt<i>`,
+  höchstens zwölf). `VehicleRig.Spring` misst dort je Bild den Boden (ein Strahl gegen das Gelände, `VehicleRig.Probe`; für
+  stehende Fahrzeuge zweimal je Sekunde), die reine Klasse `Vehicles/Suspension` liefert daraus den Federweg je Station als
+  Signal `Travel0`–`Travel11` (treibt gewöhnliche Zeilen in `VehicleMotions`) und den gefederten Körper (Hub, Nicken, Rollen:
+  gedämpfte Feder mit weichen Anschlägen; Stöße des Fahrwerks als Geschwindigkeitssprung, Eintauchen und Kurvenneigung aus
+  derselben Feder). Der Körper ist die Modellwurzel, beim Krabbler `Rumpf` (die Füße bleiben stehen; jede Kralle nimmt beim
+  Aufsetzen die Bodenhöhe, `WalkerLegs.GroundAt`). `BucketWheelRig` setzt Oberbau und Ausleger selbst und bekommt die Lage über
+  `VehicleBay.Sprung`. Kamera schwerer Fahrzeuge und Augen auf Schwebefahrzeugen (`RadialPlayer.LiftEyes`, ±0,25 m) folgen dem
+  Hub. Federbeine (`Federbein<N>_Zylinder/_Stange/_Spirale`) richtet `Vehicles/StrutPairs` nach allem anderen aus, auch in der
+  Montage (`AssemblyView`). Zahlen je Fahrzeug: `SuspensionSpec.Of`. Nichts davon wird gespeichert oder gesendet.
+- **Ruhige Fahrt schwerer Fahrzeuge (#528, #529):** Neigung aus der Ausgleichsebene aller Bodenproben; vor einem Hindernis
+  bremst die Maschine rechtzeitig (`HeavyControl.Approach`) und läuft am Hindernis aus statt in einem Bild zu halten; eine lange
+  Maschine fällt nicht, solange beide Enden ihrer Standfläche Boden haben (sie überbrückt Gräben); der Leviathan dreht, gleitet
+  und steigt über Rampen; Gäste sehen fremde schwere Fahrzeuge über `Core/PoseBuffer`. Messung: `VehicleSmoothnessPlayTests`
+  (Gerade, Kurve, gegrabener Absatz, echte Bildrate; Reihen je Bild in `Logs/smooth-*.csv`), Bericht QA-033.
 - **Großroboter** (bis 6) sind eine der drei Roboterflotten, siehe „Roboter“ im Abschnitt „Baumodus, Gebäude und Logistik“.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
@@ -563,7 +578,11 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
 
 - **Raster (`Planets/Placement`, rein):** `SurfaceGrid` rechnet Zelle ↔ Pose für ein `BuildSite` (Ursprung, Tangente,
   Radius; Zellmaß 2 m, orthografische Projektion auf die Tangentialebene). `BuildSites` verwaltet die Baufelder (Feld 0
-  am Elevatorfuß, Gründen, Überlappungsverbot, Aufräumen) und ihren Spielstand. `GridAddress` (Feld, Zelle,
+  am Elevatorfuß, Gründen, Überlappungsverbot, Aufräumen) und ihren Spielstand. Daneben stehen die **Rahmen** der Konstruktionen
+  (`SiteKind.Frame`, 32 m, #525): je Konstruktion einer am ersten Teil, damit sie dort waagrecht steht; sie dürfen alles überlappen.
+  Gebäude am Boden nutzen nur Baufelder (`BuildSites.Find` ohne Art), Gebäude auf einem Deck dessen Rahmen (`BuildRules.DeckSite`).
+  Was in verschiedenen Feldern steht, wird als Quader im Raum verglichen (`FrameBoxes`, `ModuleLedger.OverlapsAcross`,
+  `BuildingLedger.OverlappingAcross`). `GridAddress` (Feld, Zelle,
   Vierteldrehung) ist Save- und Netzformat; die Pose wird daraus immer neu berechnet. `GridOverlay` setzt nur
   Shader-Globals (`_PHGrid*`, Roboterzonen `_PHZone*`), die Linien zeichnet `EarthTerrain.shader` (keine Raycasts, keine
   Allokationen). `ZoneOutline` baut den gewölbten Umriss einer Roboterzone bis zur gewählten Tiefe als ein Mesh.
@@ -769,7 +788,7 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   im Fragment-Shader kommen Lackabplatzer, Kratzer, Rost, Rauheitswechsel und Relief aus `_PH_WearDetail`
   (`Art/WearTextures`, zur Laufzeit erzeugt, triplanar im Objektraum). Ohne gesetzten Look (`_PH_Wear.x = 0`) sieht der
   Shader aus wie `FieldFinish`; Icons sind gebackene Bilder und zeigen weiter die Modellfarben.
-- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein). Erz zeichnet `OreHabit` je Material mit eigenem Wuchs (Eigenschaft `_Ore`, gesetzt in `VoxelPlanet.OreFinish`: Lagen, Adern, Splitter, Nuggets, Platten, Gitter, Risse; #520); neue Erze bekommen dort eine eigene Nummer, nie das Muster eines anderen. Eine Erzfläche läuft im eigenen Block in den Fels ihrer Nachbarn aus (#522): `Voxel/OreRim` nennt je Fläche die Kanten und Ecken, an denen das Erz endet; die Masken stehen in `uv0` der Chunks (Bruchteil = Lage in der Fläche, ganzer Teil = Maske; auf Erdplaneten trägt `uv0` nichts anderes), `OreCore` im Shader macht daraus den Saum und zeichnet dort mit `SoilRock`/`StoneRock` exakt den Nachbarfels. Wer die Zweige für Erde oder Stein ändert, ändert diese Funktionen, sonst entsteht an Erzblöcken wieder eine Naht. Nachbarblöcke zeigen nie Erz.
+- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein). Erz zeichnet `OreHabit` je Material mit eigenem Wuchs (Eigenschaft `_Ore`, gesetzt in `VoxelPlanet.OreFinish`: Lagen, Adern, Splitter, Nuggets, Platten, Gitter, Risse; #520); neue Erze bekommen dort eine eigene Nummer, nie das Muster eines anderen. Das Erz reicht genau bis zur Blockkante (#523, der Saum aus #522 ist entfernt): Jeder Erzblock zeigt Mineral und sein Wirtsgestein einen schwachen Stich der Erzfarbe. Je Stück eine Farbe in zwei Helligkeiten (`PieceOf`); die zweite Farbe eines Erzes (blankes Kupfer, weißer Quarz) ist `_Element`. Nachbarblöcke zeigen nie Erz.
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
   Streuung als reine Logik in `Planets/GrassField` (`GrassFieldTests`). Ausschluss unter statischen Kollidern, Daten weit
@@ -882,7 +901,7 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v34 (`ExpeditionSnapshot.CurrentVersion`; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v35 (`ExpeditionSnapshot.CurrentVersion`; v35: `BuildSiteSnapshot.kind` für die Rahmen der Konstruktionen, der Schritt 34 → 35 bewegt nichts, #525; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
 „Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
 (`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
@@ -1277,7 +1296,8 @@ Absichten `vehicle_stow` und `vehicle_take`.
 - **Laderaum (#475):** `Vehicles/HoldAccess` (rein) regelt Reichweite und Menge; `VehicleBay.MoveHold` ist der eine Weg für Solo, Host und
   die Absichten der Gäste. `EarthMining.TapOrStow` trennt kurz und lang auf E und zählt nur einen Druck, der dort begann. Ein von Hand
   gefüllter Rucksack bleibt von der Sammelautomatik ausgenommen, bis er einmal unter der Schwelle war (`VehicleBay.LeftAlone`).
-- **Bausatz (#476–#481):** `ModuleRules.AddressFor` schnappt jedes Teil ins Modulraster (`ConstructionCatalog.ModuleCells` = 2 Zellen =
+- **Bausatz (#476–#481, #525):** Welcher Konstruktion ein Teil gehört, sagt `ModuleRules.FindSite` (die angezielte, sonst die mit dem
+  nächsten Teil innerhalb `JoinReach` = 12 m, sonst ein neuer Rahmen am Zielpunkt). `ModuleRules.AddressFor` schnappt jedes Teil ins Modulraster (`ConstructionCatalog.ModuleCells` = 2 Zellen =
   4 m); die Lage des Rasters liefert `ModuleLedger.PhaseAt` aus dem nächsten stehenden Deck. Kantenteile tragen ihre Seite in `Turns`
   (`ModuleAddress.Canonical`). Treppen und Rampen (`ModuleEntry.Sloped`) werden am Fuß angezielt und stehen auf ihrer Ebene.
   `ModuleJoints.Collect` leitet die Pfosten aus dem Bestand ab, `ModuleRegistry.SyncPosts` zeigt sie. Die Modelle baut
@@ -1326,7 +1346,10 @@ Entscheidungen #487–#501.
   `Station/ToolRoom` zeigt 14 Halter (zwölf Werkzeuge in der Reihenfolge von `MiningTool`, Restscanner, Sprengmittel) im Zustand
   gesperrt / zu kaufen / im Besitz; der Zustand ist der des lokalen Crewmitglieds und wird weder gespeichert noch gesendet.
   `Station/UpgradeBay` spielt die Montage nach `UpgradeBayRules` (rein: Dauer, Armwinkel, Drehteller, Probestrahl innerhalb der
-  Gelenkgrenzen des Modells). Blickziele sind `Station/StationSpot` (Pult oder Halter) → `EarthMining.OpenDesk(pult, karte)`.
+  Gelenkgrenzen des Modells). Blickziele sind `Station/StationSpot` (Pult oder Halter). Ein Pult öffnet sein Fenster (`EarthMining.OpenDesk`), ein Halter der
+  Werkzeugwand hat keines (#524): `EarthMining.UseMount(platz)` kauft oder rüstet aus, was `Station/ToolOffer` (rein) für diesen Platz
+  anbietet; dieselbe Antwort lesen Schild, Blickkarte (`EarthHud.DeskCard`), Tastenliste (`GuideSpot.Mount`) und der Host
+  (`ExpeditionCrew.MountOpen`, antwortet auf jede Ablehnung mit ihrem Grund).
   Die Blickkästen liegen **vor** den Kollisionswänden des Modells (Wand 0,22 m vor dem Halter, Pultfront 0,16 m vor dem Pult),
   sonst trifft der Blick die Wand. Schilder hängen fest (`WorldLabel.CreateFixed`, kein Billboard). Die Innenteile
   (alles außer `StationLayout.IsOutside`) bekommen eine Kopie des schlichten Finishs mit dem Schalter `_PH_ROOM`

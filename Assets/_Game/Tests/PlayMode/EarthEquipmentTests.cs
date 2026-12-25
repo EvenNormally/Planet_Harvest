@@ -150,7 +150,7 @@ namespace PlanetHarvest.Tests
                 yield return PressKey(keyboard, Key.I);
                 Assert.AreEqual(FieldMenu.Inventory, mining.Menu);
                 Assert.IsFalse(mining.GetComponent<RadialPlayer>().Captured);
-                Assert.IsFalse(mining.ChooseTool(MiningTool.Drill));
+                Assert.IsFalse(mining.EquipTool(MiningTool.Drill), "a tool is bought at its mount on the tool wall only");
                 yield return PressKey(keyboard, Key.Escape);
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
                 Assert.IsTrue(mining.GetComponent<RadialPlayer>().Captured);
@@ -163,14 +163,17 @@ namespace PlanetHarvest.Tests
                 }
                 Assert.AreEqual(Progression.StageGate.ToolForge, freight.CompletedContracts);
                 long earned = freight.Credits;
+                // The tool wall has no window (#524): standing at the drill's mount, the interact button buys it.
                 yield return TeleportToBank(mining);
+                var atDrill = mining.Hub.StandPose(Station.StationDesk.Tools, (int)MiningTool.Drill);
+                mining.Place(Station.CrewLocation.Station, atDrill.position, atDrill.rotation);
+                yield return new WaitForSeconds(.2f);
                 Assert.IsTrue(mining.AtWorkshop);
+                Assert.AreEqual((int)MiningTool.Drill, mining.Spot.Place);
                 yield return Press(pad, GamepadButton.North);
-                Assert.AreEqual(FieldMenu.Workshop, mining.Menu);
-                yield return PressKey(keyboard, Key.Digit3);
+                Assert.AreEqual(FieldMenu.Closed, mining.Menu);
                 Assert.AreEqual(MiningTool.Drill, mining.Equipment.Tools.Active);
                 Assert.AreEqual(earned - MiningTools.Spec(MiningTool.Drill).Price, freight.Credits);
-                yield return PressKey(keyboard, Key.Escape);
                 mining.ArriveAt(Station.CrewLocation.Planet);
                 yield return new WaitForSeconds(.3f);
                 // v5: the return point is on the elevator deck; the drill test needs terrain underfoot (parking site).

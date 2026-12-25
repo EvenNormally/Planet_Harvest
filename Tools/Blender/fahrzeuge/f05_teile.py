@@ -6,8 +6,8 @@ from mathutils import Vector
 from fahrzeug_kit import K, X, Y, Z, Hull, smooth
 from f05_form import Form, lerp, mir, rows_of
 from f05_mass import (ARC, BACK, BOAT, BUBBLES, CAGE_R, CUTS, FANG_R, FANG_Z, FEATHERS, FIN_AT, FOOT, GAP, GLOW, GRIP, HEAD, HEART, INNER_R, IRIS, IRIS_R,
-                      IRIS_Z, LEAF, LENS, LENS_LOW, LENS_R, MOUTH, MOUTH_R, REAR, REAR_R, RING, RING_R, SEAT_POINT, SEGMENTS, SIDE, SIDE_R, SPIKES, TAIL,
-                      THROAT, VALVE, VALVE_R, VALVES, WHIRL, cell, collar, rib, segment_mid)
+                      IRIS_Z, LEAF, LENS, LENS_LOW, LENS_R, MOUTH, MOUTH_R, REAR, REAR_R, RING, RING_R, SEAT_POINT, SEGMENTS, SIDE, SIDE_R, SPIKES, STRUT_SEAT, TAIL,
+                      THROAT, VALVE, VALVE_R, VALVES, WHIRL, cell, collar, rib, segment_mid, strut_joints)
 
 UP = Vector(Y)
 
@@ -136,6 +136,8 @@ def boat(f):
     # tail root
     f.tube([(0, 0.722, -1.080, 0.050), (0, 0.676, -1.210, 0.040), (0, TAIL.y, -1.296, 0.026)], "moon_dusk", 10, 3, 1)
     f.egg(TAIL, Z, 0.019, 0.026, GLOW, 10, 6, 1)
+    for k in range(4):
+        horn(f, k)
     # calyx of the back leaf
     f.egg((BACK.x, BACK.y - 0.010, BACK.z - 0.040), X, 0.020, 0.080, GLOW, 8, 6, 0)
 
@@ -403,8 +405,54 @@ def feather(f, i):
 
 
 # ------------------------------------------------------------------ lift
+CUP = ((0, -0.086, "moon_dusk"), (0.032, -0.078, "moon_dusk", 0), (0.058, -0.044, "moon"), (0.069, -0.004, "moon_ice"), (0.066, 0.014, GLOW, 0), (0.058, 0.012, "abyss"), (0.049, -0.020, "abyss", 0),
+       (0.027, -0.046, "abyss", 1), (0, -0.052, "abyss"))
+FOLDS = 6
+
+
+def horn(f, k):
+    """Horn of the boat that carries lens k: it grows out of the rail (front) or the flank (rear), bends over like the stem of a
+    snowdrop and ends in a cup; the bellows hang in it."""
+    top, low = strut_joints(k)
+    s = 1 if top.x > 0 else -1
+    d = (low - top).normalized()
+    neck = top - d * 0.078
+    if k < 2:
+        rows = [(s * 0.392, 0.824, 0.690, 0.026), (s * 0.540, 0.866, 0.740, 0.034), (s * 0.740, 0.906, 0.870, 0.033), (s * 0.885, 0.908, 0.925, 0.029), (*neck, 0.026)]
+    else:
+        rows = [(s * 0.190, 0.650, -0.840, 0.050), (s * 0.420, 0.668, -0.862, 0.044), (s * 0.740, 0.772, -0.884, 0.036), (s * 0.980, 0.900, -0.872, 0.030), (*neck, 0.026)]
+    f.tube(rows, "moon", 8, 3, 2, band=lambda t: "moon_dusk" if t < 0.16 else "moon_ice" if t > 0.84 else None)
+    if f.lod < 2:
+        f.turned(top, d, CUP, 14)
+
+
+def bellows_end(f, at, way):
+    """Ball that floats in a cup, with the collar the bellows are gripped by (upper and lower half of a strut alike)."""
+    if f.lod < 2:
+        f.turned(at, way, [(0, -0.040, GLOW), (0.042, 0.000, GLOW), (0.030, 0.030, "moon_dusk"), (0.062, 0.056, "moon_ice"), (0.060, 0.070, "abyss", 0), (0.047, 0.0635, "abyss", 0),
+                           (0, 0.0635, "abyss")], 12)
+
+
+def bellows(f, k):
+    """The spring: a membrane in six folds, pearl on the upper and deep water on the lower side of each. In the valleys runs light; the
+    further a lens hangs out, the more of it shows. The game squeezes this part along the strut."""
+    a, b = strut_joints(k)
+    d = (b - a).normalized()
+    start, span = a + d * STRUT_SEAT, (b - a).length - 2 * STRUT_SEAT
+    if f.lod == 2:
+        f.turned(start, d, [(0, 0, "moon_ice"), (0.066, span * 0.25, "moon_ice"), (0.066, span * 0.75, "tide"), (0, span, "tide")], 18, least=5)
+        return
+    rows = [(0, 0, "abyss")]
+    for i in range(FOLDS):
+        wide = 0.074 + 0.018 * math.sin(math.pi * (i + 0.5) / FOLDS)
+        for t, r, c, lv in ((0.0, 0.052 if i else 0.040, "cargo" if f.lod else GLOW, 1), (0.20, 0.058 if i else 0.048, "moon_ice", 0), (0.60 if i < FOLDS - 1 else 0.48, wide, "tide", 1)):
+            rows.append((r, span * (i + t) / FOLDS, c, lv))
+    f.turned(start, d, rows + [(0.040, span, "abyss"), (0, span, "abyss")], 14)
+
+
 def lens_ring(f, k):
-    """Outer gimbal ring of a lift lens with four claws towards the crescent; its lower rim is the foot when parked."""
+    """Outer gimbal ring of a lift lens with four low claws; its lower rim is the foot when parked. On the inner side, on the axis the ring
+    tilts about, an arm holds the cup of the bellows."""
     c = LENS[k]
     a, b = LENS_R[0]
     low = -(c.y - LENS_LOW)
@@ -412,9 +460,14 @@ def lens_ring(f, k):
                     (a, 0.026, GLOW, 1), (a, 0.000, "abyss", 1)], 36, 2, 12)
     if f.lod == 2:
         return
+    top, joint = strut_joints(k)
+    s = 1 if c.x > 0 else -1
+    f.tube([(c.x - s * 0.268, c.y - 0.016, c.z, 0.034), (c.x - s * 0.305, c.y - 0.046, c.z, 0.030), (joint.x + s * 0.034, c.y - 0.064, c.z, 0.021)], "moon", 8, 3, 1)
+    f.turned(joint, top - joint, CUP, 14)
     for i in range(4):
         d = flat(45 + 90 * i)
-        f.blade([(c + d * 0.264 + UP * 0.030, 0.052, d), (c + d * 0.272 + UP * 0.088, 0.046, d + UP * 0.15), (c + d * 0.240 + UP * 0.144, 0.026, d + UP * 0.7), (c + d * 0.190 + UP * 0.176, 0.0, d * 0.5 + UP)], "moon", "tide", None, 0.018, -0.22, 4, 7, 1)
+        # low, so that the lens can come up by its whole travel below the crescent
+        f.blade([(c + d * 0.264 + UP * 0.022, 0.056, d), (c + d * 0.276 + UP * 0.046, 0.050, d - UP * 0.35), (c + d * 0.296 + UP * 0.066, 0.030, d * 0.5 - UP), (c + d * 0.322 + UP * 0.076, 0.0, d * 0.3 - UP)], "moon", "tide", None, 0.018, -0.22, 4, 7, 1)
 
 
 def lens_gimbal(f, k):

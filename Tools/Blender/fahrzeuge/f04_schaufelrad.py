@@ -15,6 +15,7 @@ Animations and their signals (VehicleRig; "code" = BucketWheelRig)
   code (new) Hubzylinder_L/R (tower head) and Hubstange_L/R (king frame) point at each other's pivot while the boom luffs: RIG["aim"].
   Speed      Kettenrad, Leitrad, Laufrad, Stuetzrolle roll; Kabeltrommel pays out; Antenne0 bends back.
   Pivot      Raupe_L/R steer into the curve, Raupe_HL/HR out of it; the wheels run against each other when it turns on the spot.
+  Travel0-7  Raupe_* rock and slide on the ball of their post (front and rear end of L, R, HL, HR); code aims the struts Federbein0-7.
   Dig        Pratze_* press down (1 cm above y 0), Schwenkritzel turn, Bandtrommel0/1 and Radantrieb run, Ruettelschurre shakes the ore into
              the bunker, louvres open, fans run up, rain caps flutter, wiper, work lights and beacons sweep, transfer coil spins.
   Load       Fuellung rises in the bunker, Fuellzeiger climbs on the gauge at the rear.
@@ -33,16 +34,19 @@ import f04_details as MORE
 import f04_fahrwerk as BASE
 import f04_oberbau as TOP
 import f04_werk as W
-from f04_werk import V, Vector
+from f04_werk import V, Vector, math
+from mathutils import Quaternion
 
 NAME = "BucketWheelDrill"
 CATEGORY = "Machines"
-DESCRIPTION = ("Schaufelradbagger: vier lenkbare Raupen an Spinnenarmen, Pratzen, Kabeltrommel; drehbarer Oberbau mit Abspannturm, offenem Bunker, "
+DESCRIPTION = ("Schaufelradbagger: vier lenkbare Raupen an Spinnenarmen, auf Kugelzapfen pendelnd mit je zwei Hydraulikfederbeinen, Pratzen, Kabeltrommel; drehbarer Oberbau mit Abspannturm, offenem Bunker, "
                "Maschinen- und Schalthaus, begehbarer Kabine, Gegenausleger mit Ballast und Abwurfausleger; Gitterausleger mit Band, Spannbock und "
                "Hubzylindern, offenes Speichenrad mit zwoelf Schaufeln in der Gabel. Pivot = Boden unter der Drehachse.")
 SIZE = 30.0
 OLD_SIZE = (10.6, 15.05, 29.76)
 BUDGET = (105000, 36700, 8400)
+# The sprung machine: some 1000 t on eight long struts, slow and well damped, it hardly leans.
+SUSPENSION = dict(frequency=0.7, damping=0.75, heave=0.07, pitch=0.8, roll=0.7, dive=0.4, lean=0.3)
 AO_REACH = 0.9
 UNIT = ("Raupe_", "Kettenrad_", "Leitrad_", "Laufrad_", "Stuetzrolle_", "KetteUnten_", "KetteOben_", "KetteVorn_", "KetteHinten_")
 PARTS = ("Unterwagen", "Oberbau", "Ausleger", "Schaufelrad", "Statusleuchte", "Schwenkantrieb", "Zusatzbunker", "Grossrad", "Strahlwerfer", "Strahlspule",
@@ -93,11 +97,24 @@ def luff(degrees):
     return out
 
 
-def posed(slew=0.0, lift=0.0, wheel=0.0, steer=0.0, jacks=False, dig=False, load=0.0, unload=0.0, door=0.0):
+FULL_OUT = -BASE.OUT / BASE.IN              # signal of a chain end that hangs out all the way
+
+
+def gear(tag, e, steer, travel):
+    """(turn, slide) of a crawler unit from the signals of its two stations, as the rows of the game add them up."""
+    front, rear = travel.get(tag, (0.0, 0.0)) if isinstance(travel, dict) else travel
+    q = Quaternion((0, 1, 0), math.radians(e * steer)) @ Quaternion((1, 0, 0), math.radians(BASE.ROCK * (rear - front)))
+    axis, angle = q.to_axis_angle()
+    return (tuple(axis) if angle else (1, 0, 0), math.degrees(angle)), (0, BASE.LIFT * (front + rear), 0)
+
+
+def posed(slew=0.0, lift=0.0, wheel=0.0, steer=0.0, jacks=False, dig=False, load=0.0, unload=0.0, door=0.0, travel=(0.0, 0.0), body=0.0):
+    """travel = signals (front, rear) of all units or {unit: (front, rear)}; body = height of the sprung machine."""
     turns = {"Oberbau": slew, **luff(lift), "Schaufelrad": wheel, "Kabinentuer": door, "Abwurfausleger": 20 * unload}
+    slides = {"Unterwagen": (0, body, 0)}
     for t, _, e in BASE.UNITS:
-        turns["Raupe_" + t] = e * steer
-    slides = {"Fuellung": (0, TOP.FILL * load, 0), "Fuellzeiger": (0, 1.2 * load, 0), "Bunkerschieber": (0, 0.62 * unload, 0)}
+        turns["Raupe_" + t], slides["Raupe_" + t] = gear(t, e, steer, travel)
+    slides |= {"Fuellung": (0, TOP.FILL * load, 0), "Fuellzeiger": (0, 1.2 * load, 0), "Bunkerschieber": (0, 0.62 * unload, 0)}
     if jacks:
         slides.update({"Pratze_" + k: (0, -BASE.JACK_DROP, 0) for k in BASE.JACKS})
     if dig:
@@ -123,6 +140,12 @@ POSES = {
     "hoch": posed(lift=-30),
     "lenken_l": posed(steer=10, jacks=True, slew=50, lift=20),
     "lenken_r": posed(steer=-10, jacks=True, slew=-50, lift=20),
+    # suspension: all ends pushed in / hanging out (the machine sinks or rises, the chains stay on the ground), one unit climbing,
+    # every unit rocked as far as it goes, neighbours against each other
+    "feder_ein": posed(travel=(1, 1), body=-BASE.IN),
+    "feder_aus": posed(travel=(FULL_OUT, FULL_OUT), body=BASE.OUT),
+    "feder_gemischt": posed(travel={"L": (1, 0.25)}),
+    "feder_wippe": posed(travel={"L": (1, FULL_OUT), "R": (FULL_OUT, 1), "HL": (FULL_OUT, 1), "HR": (1, FULL_OUT)}, body=BASE.OUT),
 }
 # All the way round, boom down and up. The cab stands on the right side only, so both directions count.
 ROUND = {}
@@ -144,8 +167,12 @@ def rider_view(pose):
 
 POSES.update({"fahrer" + k[4:]: rider_view(p) for k, p in ROUND.items()})
 # The whole turn in small steps with everything on the undercarriage that moves, for the audit only.
-SWEEP = tuple(dict(posed(slew=a, lift=lift, wheel=15, steer=steer, jacks=lift > 0, unload=float(lift < 0)), name=f"slew {a} luff {lift} steer {steer}")
+SWEEP = tuple(dict(posed(slew=a, lift=lift, wheel=15, steer=steer, jacks=lift > 0, unload=float(lift < 0), travel=(1, 1) if lift else (0, 0)), name=f"slew {a} luff {lift} steer {steer}")
               for a in range(-180, 180, 15) for lift in (30, 0, -30) for steer in (-10, 10))
+# The crawler units through their whole travel while they steer: struts, forks, posts, jacks, ladders, neighbours.
+_ENDS = ((1, 1), (FULL_OUT, FULL_OUT), (1, FULL_OUT), (FULL_OUT, 1), (1, 0), (0, 1), (0.5, 0.5))
+TRAVELS = tuple(dict(posed(steer=steer, jacks=jacks, travel={"L": (f, b), "R": (f, b), "HL": other, "HR": other}), name=f"travel {f:.2f} {b:.2f} rear {other[0]:.2f} {other[1]:.2f} steer {steer}")
+                for f, b in _ENDS for other in ((f, b), (b, f)) for steer, jacks in ((-10, True), (0, False), (10, True)))
 _LUFF = ("Ausleger", "Schaufelrad", "Hubstange_L", "Hubstange_R", "Radantrieb", "Bandtrommel0", "Foerdergurt")
 _STILL = ("Unterwagen", "Oberbau", "Rumpf", "Ruettelschurre", "Kabinentuer", "Suchscheinwerfer0", "Abwurfausleger") + tuple("Raupe_" + t for t, _, _ in BASE.UNITS) + \
     tuple("Pratze_" + k for k in BASE.JACKS)
@@ -158,11 +185,13 @@ CLEAR = [(pose, part, _STILL) for pose in ("links_tief", "rechts_tief", "links_h
          ("graben", "Fuellung", ("Rumpf", "Ruettelschurre", "Zusatzbunker")), ("graben_hoch", "Fuellung", ("Rumpf", "Ruettelschurre", "Zusatzbunker")),
          ("geparkt", "Kabinentuer", ("Rumpf", "Oberbau")), ("abladen", "Abwurfausleger", ("Rumpf", "Oberbau", "Bunkerschieber", "Kabeltrommel")),
          ("abladen", "Abwurfrutsche", ("Rumpf", "Kabeltrommel", "Unterwagen")), ("abladen", "Bunkerschieber", ("Rumpf", "Abwurfausleger", "Fuellzeiger"))] + \
-        [(pose, "Raupe_" + t, ("Unterwagen", "Raupe_" + o) + tuple("Pratze_" + k for k in BASE.JACKS)) for pose in ("lenken_l", "lenken_r") for t, o in (("L", "HL"), ("R", "HR"), ("HL", "L"), ("HR", "R"))]
+        [(pose, "Raupe_" + t, ("Unterwagen", "Raupe_" + o) + tuple("Pratze_" + k for k in BASE.JACKS)) for pose in ("lenken_l", "lenken_r") for t, o in (("L", "HL"), ("R", "HR"), ("HL", "L"), ("HR", "R"))] + \
+        [(pose, "Raupe_" + t, ("Unterwagen", "Kabeltrommel") + tuple("Pratze_" + k for k in BASE.JACKS)) for pose in ("feder_ein", "feder_aus", "feder_gemischt", "feder_wippe") for t, _, _ in BASE.UNITS]
 
 AUDIT_GROUPS = (
     {"name": "Zusammenspiel", "poses": tuple(k for k in POSES if k != "kette" and not k.startswith("fahrer"))},             # slew + luff + wheel + jacks + steering, every part against every other
     {"name": "Kette", "poses": ("kette",)},
+    {"name": "Federung", "parts": tuple("Raupe_" + t for t, _, _ in BASE.UNITS) + tuple(f"Federbein{i}_{k}" for i in range(8) for k in ("Zylinder", "Stange")), "poses": TRAVELS},
     {"name": "Rundum", "parts": ("Oberbau",), "poses": SWEEP},                               # full slew: every part above the ring gear against every part below it
 )
 _CHAIN = "the four pieces of one chain scroll together (group pose 'kette' proves it), never one alone"
@@ -190,6 +219,8 @@ def shot(yaw, pitch, distance=43, target=MID, **more):
     return dict(target=target, yaw=yaw, pitch=pitch, distance=distance, **more)
 
 
+FEDER = dict(eye=(-17.0, 3.0, 1.5), target=(-3.5, 1.9, 0.0), fov=36, stage=0)
+
 SHOTS = (
     ("vorne_links", shot(142, 15, stage=0)),
     ("vorne_rechts", shot(218, 14, stage=0)),
@@ -212,6 +243,12 @@ SHOTS = (
     ("rad_hinten", dict(eye=(-9.5, 10.5, 5.5), target=(0, 5.6, 13.6), fov=42, stage=3)),
     ("raupe", dict(eye=(13.0, 3.4, 8.5), target=(3.0, 1.7, 1.6), fov=42, stage=1)),
     ("raupe_hinten", dict(eye=(-9.0, 4.0, -15.5), target=(-0.6, 2.9, -4.4), fov=40, stage=0)),
+    ("feder_ruhe", FEDER), ("feder_ein", dict(FEDER, pose="feder_ein")), ("feder_aus", dict(FEDER, pose="feder_aus")),
+    ("feder_gemischt", dict(FEDER, pose="feder_gemischt")), ("feder_wippe", dict(FEDER, pose="feder_wippe")),
+    ("feder_nah", dict(eye=(-8.6, 4.4, 7.6), target=(-3.5, 1.9, 3.7), fov=36, stage=0, pose="feder_gemischt")),
+    ("feder_vorne", dict(eye=(-5.6, 3.6, 13.5), target=(-2.4, 1.8, 3.7), fov=32, stage=0, pose="feder_gemischt")),
+    ("feder_innen", dict(eye=(-0.9, 4.6, 10.5), target=(-3.6, 2.0, 3.4), fov=36, stage=0, pose="lenken")),
+    ("feder_fern", dict(eye=(-36, 9, 20), target=(0, 5.5, 3.0), fov=30, stage=0, pose="feder_wippe")),
     ("bunker", dict(eye=(-6.5, 15.5, -13.0), target=(-0.4, 6.6, -0.8), fov=34, stage=0, pose="graben_hoch")),
     ("turm", dict(eye=(-10.0, 13.5, 9.5), target=(0, 11.2, 0.5), fov=40, stage=4)),
     ("haus", dict(eye=(-15.0, 7.4, -7.5), target=(-2.4, 6.0, -2.2), fov=38, stage=4, pose="graben")),

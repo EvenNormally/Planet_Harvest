@@ -72,9 +72,11 @@ namespace PlanetHarvest.Voxel
             Earth = earthSettings != null ? earthSettings.CreateField() : null;
             terrainMaterials = Earth != null ? new[] { material, stoneMaterial, ironMaterial,
                 // Ore colours match the HUD chips: copper turquoise, iron orange, quartz/crystal magenta.
-                // Each ore also has its own habit (last number), so a wall reads by pattern as well as by colour.
-                OreFinish("Kupfererz", new Color(.36f,.40f,.52f), new Color(.20f,.86f,.88f), 1),
-                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f), 2),
+                // Each ore also has its own habit (last number), so a wall reads by pattern as well as by colour, and
+                // a second colour that is the element's own: the metal of copper in its turquoise patina, the white of
+                // quartz (iron's dark lumps are the shader's default, its material is the asset).
+                OreFinish("Kupfererz", new Color(.36f,.40f,.52f), new Color(.20f,.86f,.88f), 1, new Color(.74f,.36f,.22f)),
+                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f), 2, new Color(.97f,.95f,1f)),
                 OreFinish("Gold", new Color(.42f,.34f,.30f), new Color(1f,.80f,.22f), 3),
                 OreFinish("Titan", new Color(.38f,.40f,.48f), new Color(.80f,.86f,.95f), 4),
                 OreFinish("Alien-Legierung", new Color(.20f,.30f,.34f), new Color(.45f,1f,.80f), 5),
@@ -82,9 +84,6 @@ namespace PlanetHarvest.Voxel
                 // Planet heart: a pattern alpha below 1 makes the terrain shader glow (EarthTerrain.shader).
                 OreFinish("Planetenherz", new Color(.95f,.36f,.10f), new Color(1f,.92f,.55f,.2f), 7) }
                 : new[] { material, stoneMaterial != null ? stoneMaterial : material };
-            // Ore faces end in the rock of their neighbours (OreRim): they need the stone's colour to draw it. A global
-            // colour is passed as it is, a material's is converted: hence linear.
-            if (Earth != null && stoneMaterial != null) Shader.SetGlobalColor(StoneGroundId, stoneMaterial.GetColor("_Ground").linear);
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
             Strata = Earth != null ? new StrataMap(Earth) : new StrataMap(Data.Radius, CellSize);
             if (Data.Streaming)
@@ -116,13 +115,12 @@ namespace PlanetHarvest.Voxel
         /// <paramref name="habit"/> is the pattern the ore grows in (EarthTerrain.shader, OreHabit): 0 iron beds (the
         /// material asset itself), 1 veins, 2 shards, 3 nuggets, 4 plates, 5 lattice, 6 cracks, 7 the heart's blotches.
         /// </summary>
-        private static readonly int StoneGroundId = Shader.PropertyToID("_PHStoneGround");
-
-        private Material OreFinish(string label, Color host, Color seam, int habit)
+        private Material OreFinish(string label, Color host, Color seam, int habit, Color? element = null)
         {
             var finish = new Material(ironMaterial) { name = label };
             finish.SetColor("_Ground", host);
             finish.SetColor("_Mark", seam);
+            finish.SetColor("_Element", element ?? seam);
             finish.SetFloat("_Ore", habit);
             return finish;
         }
@@ -708,9 +706,6 @@ namespace PlanetHarvest.Voxel
         /// <summary>Normal smoothing of soil (soft hills) and of rock and ore (visible facets, low-poly look).</summary>
         private const float SmoothShading = 0.78f, RockSmoothing = 0.5f;
         private static readonly Vector3[] FaceU = new Vector3[6], FaceV = new Vector3[6];
-        // Per face direction: the cells beside a face across its edges and corners, in the order of OreRim's bits.
-        private static readonly Vector3Int[] RimSteps = new Vector3Int[6 * OreRim.Around];
-        private readonly int[] rimAround = new int[OreRim.Around];
 
         static VoxelPlanet()
         {
@@ -719,14 +714,10 @@ namespace PlanetHarvest.Voxel
                 Vector3 n = Directions[i];
                 FaceU[i] = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
                 FaceV[i] = Vector3.Cross(n, FaceU[i]);
-                Vector3Int u = Vector3Int.RoundToInt(FaceU[i]), v = Vector3Int.RoundToInt(FaceV[i]);
-                int at = i * OreRim.Around;
-                RimSteps[at] = -u; RimSteps[at + 1] = u; RimSteps[at + 2] = -v; RimSteps[at + 3] = v;
-                RimSteps[at + 4] = -u - v; RimSteps[at + 5] = u - v; RimSteps[at + 6] = u + v; RimSteps[at + 7] = -u + v;
             }
         }
 
-        /// <summary>Submesh (terrain material) of a solid cell; the numbers are those of <see cref="OreRim"/>.</summary>
+        /// <summary>Submesh (terrain material) of a solid cell: 0 soil, 1 stone, 2 to 8 the ores, 9 the planet heart.</summary>
         private static int LayerOf(MaterialId resource) => resource switch
         {
             MaterialId.Stone => 1, MaterialId.IronOre => 2,
@@ -734,24 +725,6 @@ namespace PlanetHarvest.Voxel
             MaterialId.Gold => 5, MaterialId.Titanium => 6, MaterialId.AlienAlloy => 7, MaterialId.CoreMaterial => 8,
             MaterialId.PlanetHeart => 9, _ => 0
         };
-
-        /// <summary>
-        /// Where the ore of this face ends (<see cref="OreRim"/>): the face that continues it across an edge or corner is
-        /// the side of the cell above that neighbour (an inside corner) or else the neighbour's own face.
-        /// </summary>
-        private void RimOf(Vector3Int cell, int d, int layer, out int all, out int stone)
-        {
-            Vector3Int direction = Directions[d];
-            int at = d * OreRim.Around;
-            for (int k = 0; k < OreRim.Around; k++)
-            {
-                Vector3Int beside = cell + RimSteps[at + k];
-                var other = Data.MaterialAt(beside + direction);
-                if (other == MaterialId.None) other = Data.MaterialAt(beside);
-                rimAround[k] = other == MaterialId.None ? OreRim.Nothing : LayerOf(other);
-            }
-            OreRim.Masks(layer, rimAround, out all, out stone);
-        }
 
         private void PrepareBuffers()
         {
@@ -836,8 +809,6 @@ namespace PlanetHarvest.Voxel
                     bool originalFace = !Data.IsOriginalSolid(cell + direction);
                     bool exterior = Earth == null && settings.RoundedSurface && originalFace;
                     Vector3 faceNormal = Vector3.Cross(vertices[index + 1] - vertices[index], vertices[index + 2] - vertices[index]).normalized;
-                    int rimAll = 0, rimStone = 0;
-                    if (colors != null && OreRim.Fades(layer)) RimOf(cell, d, layer, out rimAll, out rimStone);
                     if (colors != null && !depthKnown)
                     {
                         depth = Earth.Depth((Vector3)cell + Vector3.one * 0.5f);
@@ -868,11 +839,8 @@ namespace PlanetHarvest.Voxel
                         }
                         else normal = exterior ? vertex.normalized : faceNormal;
                         normals.Add(normal);
-                        // Earth: no shader reads a tile there; uv0 carries the place in the face and where its ore ends.
-                        if (colors != null)
-                            uv.Add(new Vector2(OreRim.Pack(i == 1 || i == 2 ? 1 : 0, rimAll), OreRim.Pack(i >= 2 ? 1 : 0, rimStone)));
                         // Project in planet-local metres so neighbouring chunks share the same tile origin.
-                        else uv.Add(new Vector2(Vector3.Dot(vertex, u), Vector3.Dot(vertex, v)) * (CellSize / 2f));
+                        uv.Add(new Vector2(Vector3.Dot(vertex, u), Vector3.Dot(vertex, v)) * (CellSize / 2f));
                     }
                     AddTriangle(index, index + 1, index + 2, cell, vertices, faceTriangles, faceOwners);
                     AddTriangle(index, index + 2, index + 3, cell, vertices, faceTriangles, faceOwners);

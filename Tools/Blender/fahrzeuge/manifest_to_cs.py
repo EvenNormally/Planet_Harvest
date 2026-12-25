@@ -7,6 +7,8 @@ Rows of numbered parts that are identical except for the number (Schwebekissen0.
 number at run time, so `delay` still makes a travelling wave. `mirror` on a single part is applied here (odd number →
 negative amount). Running tracks: `Scroll` (metres per link, signal WayL / WayR) and `ScrollTurn` (degrees per link) take
 `pitch`, the metres of way per link; `Roll` turns a wheel by degrees per metre of that way.
+A model with suspension (stations "Federpunkt<i>") gets one more comment line: its stations, struts and the numbers for
+`SuspensionSpec.Of`. The hand-kept track rows of the tracked machines in VehicleMotions.cs are never replaced by this output.
 The prefix (R, B or D) is the using-alias of the rig whose signal constants the table reads.
 """
 import json
@@ -121,6 +123,17 @@ def main():
             for p in parts:
                 ups.append('new Upgrade("%s", %s)' % (p, stage))
         print("\n" + indent + "// upgrades: " + ", ".join(ups))
+    stations = manifest.get("stations") or []
+    if stations:
+        # The game's numbers stand in SuspensionSpec.Of (Vehicles/Suspension.cs), tuned by measurement; the travel there
+        # must be the travel of the model, the rest of this line is the modeller's proposal.
+        way_in, way_out = max(s["in"] for s in stations), max(s["out"] for s in stations)
+        want = manifest.get("suspension") or {}
+        order = ("frequency", "damping", "heave", "pitch", "roll", "dive", "lean")
+        proposal = ", ".join(num(want[k]) for k in order) if all(k in want for k in order) else "..."
+        print("\n" + indent + "// suspension: %d stations (Federpunkt0-%d on Travel0-%d), %d struts; SuspensionSpec(%s, %s, %s)"
+              % (len(stations), len(stations) - 1, len(stations) - 1, len(manifest.get("struts") or []), proposal,
+                 num(way_in), num(way_out)))
 
 
 if __name__ == "__main__":

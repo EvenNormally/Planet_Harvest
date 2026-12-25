@@ -56,11 +56,12 @@ namespace PlanetHarvest.Editor
                 {
                     mining.CloseMenu();
                     mining.ArriveAt(Station.CrewLocation.Station);
-                    var stand = mining.Hub.StandPose(Station.StationDesk.Tools);
+                    var stand = mining.Hub.StandPose(Station.StationDesk.ToolStages);
                     mining.Place(Station.CrewLocation.Station, stand.position, stand.rotation);
                 });
-                Add(1.5f, () => { mining.OpenDesk(Station.StationDesk.Tools); });
-                Capture(1.2f, $"upgradebank_werkzeuge_{suffix}");
+                // The tool wall has no window (#524): the first picture is the desk of the tool stages.
+                Add(1.5f, () => { mining.OpenDesk(Station.StationDesk.ToolStages); });
+                Capture(1.2f, $"upgradebank_werkzeugstufen_{suffix}");
                 Add(.2f, () => bank.ShowDesk(Station.StationDesk.Vehicles));
                 Capture(1f, $"upgradebank_fahrzeuge_{suffix}");
                 Add(.2f, () => { mining.CloseMenu(); mining.ArriveAt(Station.CrewLocation.Planet); });

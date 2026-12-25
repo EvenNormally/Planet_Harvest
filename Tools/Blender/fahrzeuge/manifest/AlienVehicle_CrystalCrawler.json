@@ -20,7 +20,7 @@
     ],
     "rest": 0,
     "min": -0.5,
-    "max": 0.105,
+    "max": 0.084,
     "unit": "m",
     "hint": "hull on its legs (WalkerLegs keeps the points down): sinks while parked, crouches for a pulse, bobs with the steps",
     "drive": [
@@ -56,7 +56,7 @@
      },
      {
       "move": "Bob",
-      "amount": 0.035,
+      "amount": 0.014,
       "signal": "Gait",
       "ease": 6,
       "rate": 1.0,
@@ -64,7 +64,7 @@
      },
      {
       "move": "Sway",
-      "amount": 1.2,
+      "amount": 0.6,
       "signal": "Gait",
       "ease": 6,
       "rate": 0.5,
@@ -2276,6 +2276,22 @@
     "drive": []
    }
   },
+  "Federbein0_Zylinder": {
+   "pivot": [
+    -2.0302,
+    2.75,
+    -1.7648
+   ],
+   "parent": "Bein0"
+  },
+  "Federbein0_Stange": {
+   "pivot": [
+    -2.6054,
+    2.0231,
+    -2.2648
+   ],
+   "parent": "Knie0"
+  },
   "Fuss0": {
    "pivot": [
     -3.1849,
@@ -2341,6 +2357,22 @@
     "hint": "knee: WalkerLegs.cs, axis = leg normal",
     "drive": []
    }
+  },
+  "Federbein1_Zylinder": {
+   "pivot": [
+    2.0302,
+    2.75,
+    -1.7648
+   ],
+   "parent": "Bein1"
+  },
+  "Federbein1_Stange": {
+   "pivot": [
+    2.6054,
+    2.0231,
+    -2.2648
+   ],
+   "parent": "Knie1"
   },
   "Fuss1": {
    "pivot": [
@@ -2408,6 +2440,22 @@
     "drive": []
    }
   },
+  "Federbein2_Zylinder": {
+   "pivot": [
+    2.6101,
+    2.75,
+    -0.6508
+   ],
+   "parent": "Bein2"
+  },
+  "Federbein2_Stange": {
+   "pivot": [
+    3.3496,
+    2.0231,
+    -0.8352
+   ],
+   "parent": "Knie2"
+  },
   "Fuss2": {
    "pivot": [
     4.0946,
@@ -2473,6 +2521,22 @@
     "hint": "knee: WalkerLegs.cs, axis = leg normal",
     "drive": []
    }
+  },
+  "Federbein3_Zylinder": {
+   "pivot": [
+    -2.6101,
+    2.75,
+    -0.6508
+   ],
+   "parent": "Bein3"
+  },
+  "Federbein3_Stange": {
+   "pivot": [
+    -3.3496,
+    2.0231,
+    -0.8352
+   ],
+   "parent": "Knie3"
   },
   "Fuss3": {
    "pivot": [
@@ -2540,6 +2604,22 @@
     "drive": []
    }
   },
+  "Federbein4_Zylinder": {
+   "pivot": [
+    -2.6101,
+    2.75,
+    0.6508
+   ],
+   "parent": "Bein4"
+  },
+  "Federbein4_Stange": {
+   "pivot": [
+    -3.3496,
+    2.0231,
+    0.8352
+   ],
+   "parent": "Knie4"
+  },
   "Fuss4": {
    "pivot": [
     -4.0946,
@@ -2605,6 +2685,22 @@
     "hint": "knee: WalkerLegs.cs, axis = leg normal",
     "drive": []
    }
+  },
+  "Federbein5_Zylinder": {
+   "pivot": [
+    2.6101,
+    2.75,
+    0.6508
+   ],
+   "parent": "Bein5"
+  },
+  "Federbein5_Stange": {
+   "pivot": [
+    3.3496,
+    2.0231,
+    0.8352
+   ],
+   "parent": "Knie5"
   },
   "Fuss5": {
    "pivot": [
@@ -2672,6 +2768,22 @@
     "drive": []
    }
   },
+  "Federbein6_Zylinder": {
+   "pivot": [
+    2.0302,
+    2.75,
+    1.7648
+   ],
+   "parent": "Bein6"
+  },
+  "Federbein6_Stange": {
+   "pivot": [
+    2.6054,
+    2.0231,
+    2.2648
+   ],
+   "parent": "Knie6"
+  },
   "Fuss6": {
    "pivot": [
     3.1849,
@@ -2737,6 +2849,22 @@
     "hint": "knee: WalkerLegs.cs, axis = leg normal",
     "drive": []
    }
+  },
+  "Federbein7_Zylinder": {
+   "pivot": [
+    -2.0302,
+    2.75,
+    1.7648
+   ],
+   "parent": "Bein7"
+  },
+  "Federbein7_Stange": {
+   "pivot": [
+    -2.6054,
+    2.0231,
+    2.2648
+   ],
+   "parent": "Knie7"
   },
   "Fuss7": {
    "pivot": [
@@ -5126,9 +5254,9 @@
   4.481
  ],
  "triangles": [
-  99804,
-  32239,
-  7861
+  107764,
+  35615,
+  8021
  ],
  "moving": [
   {
@@ -5147,7 +5275,7 @@
    ],
    "rest": 0,
    "min": -0.5,
-   "max": 0.105,
+   "max": 0.084,
    "unit": "m",
    "hint": "hull on its legs (WalkerLegs keeps the points down): sinks while parked, crouches for a pulse, bobs with the steps",
    "drive": [
@@ -5183,7 +5311,7 @@
     },
     {
      "move": "Bob",
-     "amount": 0.035,
+     "amount": 0.014,
      "signal": "Gait",
      "ease": 6,
      "rate": 1.0,
@@ -5191,7 +5319,7 @@
     },
     {
      "move": "Sway",
-     "amount": 1.2,
+     "amount": 0.6,
      "signal": "Gait",
      "ease": 6,
      "rate": 0.5,
@@ -9979,6 +10107,185 @@
    ]
   }
  ],
+ "struts": [
+  {
+   "n": 0,
+   "body": "Bein0",
+   "mover": "Knie0",
+   "a": [
+    -2.0302,
+    2.75,
+    -1.7648
+   ],
+   "b": [
+    -2.6054,
+    2.0231,
+    -2.2648
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 1,
+   "body": "Bein1",
+   "mover": "Knie1",
+   "a": [
+    2.0302,
+    2.75,
+    -1.7648
+   ],
+   "b": [
+    2.6054,
+    2.0231,
+    -2.2648
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 2,
+   "body": "Bein2",
+   "mover": "Knie2",
+   "a": [
+    2.6101,
+    2.75,
+    -0.6508
+   ],
+   "b": [
+    3.3496,
+    2.0231,
+    -0.8352
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 3,
+   "body": "Bein3",
+   "mover": "Knie3",
+   "a": [
+    -2.6101,
+    2.75,
+    -0.6508
+   ],
+   "b": [
+    -3.3496,
+    2.0231,
+    -0.8352
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 4,
+   "body": "Bein4",
+   "mover": "Knie4",
+   "a": [
+    -2.6101,
+    2.75,
+    0.6508
+   ],
+   "b": [
+    -3.3496,
+    2.0231,
+    0.8352
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 5,
+   "body": "Bein5",
+   "mover": "Knie5",
+   "a": [
+    2.6101,
+    2.75,
+    0.6508
+   ],
+   "b": [
+    3.3496,
+    2.0231,
+    0.8352
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 6,
+   "body": "Bein6",
+   "mover": "Knie6",
+   "a": [
+    2.0302,
+    2.75,
+    1.7648
+   ],
+   "b": [
+    2.6054,
+    2.0231,
+    2.2648
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  },
+  {
+   "n": 7,
+   "body": "Bein7",
+   "mover": "Knie7",
+   "a": [
+    -2.0302,
+    2.75,
+    1.7648
+   ],
+   "b": [
+    -2.6054,
+    2.0231,
+    2.2648
+   ],
+   "in": 0.219,
+   "out": 0.238,
+   "seats": [
+    0.0,
+    0.0
+   ],
+   "spring": false
+  }
+ ],
+ "stations": [],
  "stages": {
   "1": [
    "Kristallspeicher",
@@ -10020,7 +10327,16 @@
    "3": "Feldschwingen"
   }
  },
+ "suspension": {
+  "frequency": 1.6,
+  "damping": 0.45,
+  "heave": 0.16,
+  "pitch": 3.0,
+  "roll": 4.0,
+  "dive": 3.0,
+  "lean": 2.5
+ },
  "contract": "ok",
  "audit": "ok",
- "sha256": "7f853c06f0445787495322263b755badaff8170c8878cc601e00bfb678e5240a"
+ "sha256": "4cff2a0c677424b6b6ed08c68bb7299933f8d6beab47efbee12e48f2afa63494"
 }

@@ -96,6 +96,34 @@ def leg_joints(i):
     return [hip] + [Vector((hip.x + d.x * h, y, hip.z + d.z * h)) for h, y in (KNEE, ANKLE, (REACH, 0.0))]
 
 
+# suspension: a crystal piston in the crook of every knee, from a spur of the thigh to a spur of the shin, both in the leg plane
+PISTON_A = (0.83, 0.80)                                   # joint on the thigh: metres outwards from the hip, metres above it
+PISTON_B = (1.25, -0.135)                                 # joint on the shin: metres from the knee towards the ankle, metres outwards of that line
+KNEE_RANGE = 25.0                                         # degrees the knee bends and opens at most (WalkerLegs: -20 … 22 over all gaits with the hull 0.18 m up or down)
+
+
+def piston_joints(i):
+    """(joint on the thigh, joint on the shin) of leg i."""
+    hip, d, n = leg_frame(i)
+    _, knee, ankle, _ = leg_joints(i)
+    e = (ankle - knee).normalized()
+    out = n.cross(e)
+    out = out if out.dot(d) > 0 else -out
+    return hip + d * PISTON_A[0] + UP * PISTON_A[1], knee + e * PISTON_B[0] + out * PISTON_B[1]
+
+
+def piston_length(i, degrees=0.0):
+    """Length of the piston with the knee turned by `degrees` (+ opens it)."""
+    a, b = piston_joints(i)
+    knee = leg_joints(i)[1]
+    return (knee + Matrix.Rotation(math.radians(degrees), 3, leg_frame(i)[2]) @ (b - knee) - a).length
+
+
+def piston_stroke(i):
+    rest = piston_length(i)
+    return round(rest - piston_length(i, -KNEE_RANGE), 3), round(piston_length(i, KNEE_RANGE) - rest, 3)
+
+
 def leg_angles():
     """Directions of all eight legs in degrees, sorted."""
     return sorted(a % 360 for r in ROWS for a in (r, 180 - r))

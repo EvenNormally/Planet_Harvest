@@ -320,6 +320,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(credits - ConstructionCatalog.Get(ModuleKind.Floor).Price, miner.Elevator.Freight.Credits, "price booked once");
             Assert.AreEqual(BuildChoice.Module, miner.Planner.Active, "the preview stays for the next part");
             var plate = Newest(registry);
+            Assert.IsTrue(SiteOf(game, plate).IsFrame, "the first part founds the frame of its construction");
+            Assert.Less(Vector3.Angle(registry.RootOf(plate.Id).up, Up(game, registry.RootOf(plate.Id).position)), .6f, "level at its own place");
             Assert.AreEqual(ModuleKind.Floor, plate.Kind);
             Assert.AreEqual(start + ConstructionCatalog.Storey, plate.Address.Level);
             Assert.IsNotNull(GameDriver.Find(ModuleModels.Prefix + "floor"), "scene object Modul:floor");
@@ -744,10 +746,14 @@ namespace PlanetHarvest.Tests
                 var cell = new Vector2Int(first.Cells.xMin + i * floor.Cells.x, first.Cells.yMin + j * floor.Cells.y);
                 Vector2 front = SurfaceGrid.FrontPlane(new GridAddress(site.Id, cell, 0), floor.Cells);
                 int at = level + layer * ConstructionCatalog.Storey;
-                registry.TryPlace(new ModuleQuery { Kind = ModuleKind.Floor, Aim = SurfaceGrid.PointOnPlane(site, front, at), Level = at }, out _);
+                // All of them in this construction: beyond the rim of its frame a plate is refused instead of founding its own.
+                registry.TryPlace(new ModuleQuery
+                {
+                    Kind = ModuleKind.Floor, Aim = SurfaceGrid.PointOnPlane(site, front, at), Level = at, HasSite = true, Site = site.Id
+                }, out _);
             }
             double placeMs = clock.Elapsed.TotalMilliseconds;
-            Assert.AreEqual(300, registry.Count, $"300 parts placed (last refusal: {registry.LastReason} {registry.LastArgument})");
+            Assert.AreEqual(300, registry.Ledger.CountInSite(site.Id), $"300 parts placed (last refusal: {registry.LastReason} {registry.LastArgument})");
             yield return null;
             double syncMs = registry.LastFrameMs;
             yield return new WaitForSeconds(2);

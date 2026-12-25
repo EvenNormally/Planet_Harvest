@@ -1374,5 +1374,67 @@ namespace PlanetHarvest.Tests
             yield return Shot(game, "strahlkopf_6_verteiler",
                 () => (junction.TransformPoint(new Vector3(0, 2.72f, 2)), junction.TransformPoint(new Vector3(0, 2.72f, 0))), .3f);
         }
+
+        /// <summary>The vehicles that stand on the ground: they have a suspension to show (#526).</summary>
+        private static readonly VehicleKind[] SprungVehicles =
+        {
+            VehicleKind.HoverBike, VehicleKind.HoverHauler, VehicleKind.DriftCollector, VehicleKind.GiantDrill, VehicleKind.BucketWheel,
+            VehicleKind.CrystalCrawler
+        };
+
+        /// <summary>
+        /// The running gear from close by (#526, #527): at rest, and while it takes a trench dug across the way (one cell deep,
+        /// three metres long): the front gear in it, then the middle over it.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Rev10_Suspension([ValueSource(nameof(SprungVehicles))] VehicleKind kind)
+        {
+            OnlyWithPictures();
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            yield return Unlock(game, kind);
+            var body = miner.Vehicles.Body(kind);
+            Vector3 size = VehicleBay.Spec(kind).Size;
+            yield return Board(game, kind);
+            Vector3 up = UpAt(game, body.position), ahead = Vector3.ProjectOnPlane(body.forward, up).normalized, right = Vector3.Cross(up, ahead);
+            float first = size.z * .5f + 2;
+            int wide = Mathf.CeilToInt(size.x * .5f) + 3, dug = 0;
+            var pack = new HarvestInventory(400000 * GameDriver.Unit);
+            int ground = PlanetHarvest.Planets.Placement.GroundLayer.GroundMask;
+            for (int along = 0; along < 3; along++)
+                for (int across = -wide; across <= wide; across++)
+                {
+                    Vector3 above = body.position + ahead * (first + along) + right * across + up * 8;
+                    if (!Physics.Raycast(above, -up, out var hit, 20, ground)) continue;
+                    if (miner.Planet.TryMine(pack, Vector3Int.FloorToInt(miner.Planet.transform.InverseTransformPoint(hit.point - up * .4f)), out _)) dug++;
+                }
+            if (dug == 0) Debug.LogWarning($"[Bilder] {kind}: no trench");
+
+            // The front running gear from the side, low and close.
+            float reach = Mathf.Max(size.x * .5f + 2.4f, size.z * .42f);
+            (Vector3 eye, Vector3 target) Gear(float s)
+            {
+                Vector3 at = body.position + body.forward * (size.z * .2f) + body.up * (size.y * .16f);
+                return (at + body.right * (s * reach) + body.forward * (reach * .3f) + body.up * (reach * .1f), at);
+            }
+            float side = OpenSide(game, Gear);
+            ClearSight(game, Gear(side).eye, body.position, Mathf.Max(size.x, size.z) * .5f, body.forward * (first + 8));
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot(game, $"federung_{kind}_1_ruhe", () => Gear(side), .6f);
+
+            Vector3 start = body.position;
+            IEnumerator Until(float metres)
+            {
+                for (float end = Time.time + 14; Time.time < end && Vector3.Distance(start, body.position) < metres;) yield return null;
+            }
+            game.Hold(Key.W);
+            yield return Until(first + 1.5f - size.z * .32f);
+            yield return SlowMoment(() => Shot(game, $"federung_{kind}_2_graben_vorn", () => Gear(side), .05f));
+            yield return Until(first + 1.5f);
+            yield return SlowMoment(() => Shot(game, $"federung_{kind}_3_graben_mitte", () => Gear(side), .05f));
+            game.Release();
+            yield return new WaitForSeconds(.3f);
+        }
     }
 }

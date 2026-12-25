@@ -54,7 +54,7 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
   Vertrag und Netz; `python3 Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR --install` kopiert nur den geprüften
   Stand. Danach `gen_tool_rigs.py` und **Planet Harvest → Modelle → Werkzeuge aus Manifest übernehmen**. Fahrzeuge:
   `… --python Tools/Blender/fahrzeuge/build_fahrzeug.py -- fNN_… --out DIR [--render DIR --audit DIR] [--install]`, danach **Planet Harvest → Fahrzeug-Bilder backen**. Maße (±10 %), Anker, Ausbaustufen und die Namen, die der Code
-  liest (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`), sind Vertrag.
+  liest (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`, `StrutPairs`: `Federpunkt<i>`, `Federbein<N>_*`), sind Vertrag.
 - Orbitalkanone: `blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export unity`
   (`build` baut LOD0–2, `export` schreibt FBX, `.blend` und `measure.json` nach `Tools/Blender/kanone/out`, `unity` kopiert die
   drei FBX nach `Art/Models/Base`). Danach in Unity **Planet Harvest → Modelle → Orbitalkanone Prefab bauen**.
@@ -107,7 +107,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
   Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v34), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v35), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
   schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
@@ -120,7 +120,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   der Ladung; so zeigen Host, Gast und geladener Stand dasselbe ohne Netzfeld. Das Finale folgt `Progression/FinaleSequence`.
 - **Raumstation (#496–#501):** Alle Plätze und beweglichen Teile kommen aus dem Modell (`Station/StationLayout`), nichts hart codieren.
   An Bord gibt es Werkzeuge, Stufen und Lizenzen (`Progression/UpgradeLicenses`), nie Fahrzeuge oder Maschinen; jeder Kauf prüft den
-  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen.
+  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen. Die Werkzeugwand
+  hat kein Fenster (#524): Blick + E kauft oder rüstet aus; was ein Halter anbietet, sagt allein `Station/ToolOffer` (rein).
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
   Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
@@ -128,10 +129,15 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `Planets/Placement` (`PlacementService`, `PlacementCatalog`, Ghost im Baumodus `Mining/BuildPlanner`).
 - **Bausatz (#476–#481):** Bauteile schnappen ins 4-m-Modulraster, dessen Lage das nächste stehende Deck vorgibt (`ModuleRules.AddressFor`,
   `ModuleLedger.PhaseAt`). Kantenteile decken genau eine Modulkante und werden gewendet, nicht gedreht. Pfosten sind reine Ableitung
-  (`Construction/ModuleJoints`), nie gespeichert oder gesendet.
+  (`Construction/ModuleJoints`), nie gespeichert oder gesendet. Jede Konstruktion hat einen eigenen Rahmen (`SiteKind.Frame`, #525), damit
+  sie an ihrem Platz waagrecht steht; welcher Rahmen gilt, sagt nur `ModuleRules.FindSite`. Gebäude am Boden nutzen nur Baufelder.
 - **Montage (#454–#456):** Jeder Weg folgt allein aus dem Auftragsfortschritt (`Vehicles/AssemblyPlan`, rein), nie aus der Zeit; so
   zeigen Laden und Gast dasselbe ohne neue Daten. Kran, Arme und Drehteller der Werkstatt treibt `AssemblyView.Drive` nach dem
   Rig-Vertrag in `Buildings/WorkshopLayout`.
+- **Federung (#526–#530):** Nur Anzeige, nie gespeichert oder gesendet. Stationen `Federpunkt<i>` im Modell → Bodenprobe →
+  `Vehicles/Suspension` (rein) → Signale `Travel<i>` für Zeilen in `VehicleMotions` und der gefederte Körper für Modell und Kamera.
+  Federbeine folgen dem Namensvertrag `Federbein<N>_Zylinder/_Stange/_Spirale` (`Vehicles/StrutPairs`, auch in der Montage). Zahlen
+  nur in `SuspensionSpec.Of`; ob eine Änderung ruhiger fährt, sagt `VehicleSmoothnessPlayTests` (QA-033), nicht das Gefühl.
 - **Wasser:** Jeder Wasserkörper hat ein Reservoir (`Logistics/WaterWorks`) und einen Pegel (`Planets/WaterLevels`,
   Kurve aus `WaterBasins`). Pumpen sind Rastergebäude (`Buildings/PumpRules`, `WaterIntake`). Die Wellen kommen aus
   `Planets/WaterWaves` und müssen in C# und `Art/Shaders/WaterWaves.hlsl` gleich bleiben. Unterwasser: `Art/UnderwaterView`

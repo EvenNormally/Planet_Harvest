@@ -117,12 +117,90 @@ namespace PlanetHarvest.Tests
         [TearDown]
         public void Release() => GameDriver.DisposeCurrent();
 
+        private const int Port = 24801;
+
         /// <summary>
-        /// The model is the layout: whoever stands at the place the layout names and presses E gets the desk or the very
-        /// tool of the mount looked at. While <see cref="GameDriver.EvidenceFlag"/> exists the rooms are photographed too.
+        /// A guest buys at the tool wall with one request, as E at a mount sends it (#524): the host sells exactly what the
+        /// guest's look card offered, says so, and answers every refusal with its reason instead of staying silent.
+        /// </summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AGuestBuysAtTheMountAndIsToldWhyWhenTheHostRefuses()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var mining = game.Miner;
+            var developer = mining.GetComponent<Core.DeveloperMode>();
+            Assert.IsTrue(developer.SetCampaignStage(StageGate.Workshop));
+            var freight = mining.Elevator.Freight;
+            var layout = mining.Hub.Layout;
+            // A fresh guest owns the hand drill only: the first tool on sale and the first one still locked.
+            var fresh = new MiningTools();
+            int onSale = -1, locked = -1;
+            for (int place = 0; place < MiningTools.Count; place++)
+            {
+                var state = ToolOffer.For(place, fresh, new Consumables(), freight).State;
+                if (state == MountState.Offered && onSale < 0) onSale = place;
+                if (state == MountState.Locked && locked < 0) locked = place;
+            }
+            Assert.GreaterOrEqual(onSale, 0, "precondition: a tool is on sale");
+            Assert.GreaterOrEqual(locked, 0, "precondition: a tool is still locked");
+            int price = MiningTools.Spec((MiningTool)onSale).Price, scanner = HandToolCatalog.ScannerPrice(1);
+
+            mining.Crew.Host(Port);
+            Assert.IsTrue(mining.Crew.Hosting);
+            using var guest = new TestWorld.GuestProbe(mining.Planet, "wand-probe", mining.Beams.Settings);
+            guest.Join(Port);
+            for (float end = Time.realtimeSinceStartup + 30; !guest.Ready && Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+            Assert.IsTrue(guest.Ready, "the guest is in the crew");
+
+            IEnumerator Answer(string kind, int choice, Vector3 from, string expected, string what)
+            {
+                int heard = guest.Notices;
+                guest.SendAboard(kind, choice, from);
+                for (float end = Time.realtimeSinceStartup + 10; guest.Notices == heard && Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+                Assert.Greater(guest.Notices, heard, what + ": the host answers");
+                Assert.AreEqual(expected, guest.Notice, what);
+            }
+
+            Vector3 atWall = layout.StandAt(StationDesk.Tools, onSale);
+            // One credit short: nothing is sold, the guest hears what is missing.
+            Assert.IsTrue(developer.SetCredits(price - 1));
+            yield return Answer("equip", onSale, atWall, "bank.missing", "one credit short");
+            Assert.AreEqual(price - 1, freight.Credits);
+            // Not at the wall: the desk is too far.
+            Assert.IsTrue(developer.SetCredits(price + 500));
+            yield return Answer("equip", onSale, layout.Arrival, "station.deskFar", "from the teleporter");
+            Assert.AreEqual(price + 500, freight.Credits);
+            // A tool behind its stage or its delivery: refused with the reason its sign shows.
+            Assert.IsTrue(ToolOffer.For(locked, fresh, new Consumables(), freight).Notice(out string lockedKey, out _));
+            yield return Answer("equip", locked, layout.StandAt(StationDesk.Tools, locked), lockedKey, "a locked tool");
+            Assert.AreEqual(price + 500, freight.Credits);
+            // At the mount with the credits: sold once, for its price.
+            yield return Answer("equip", onSale, atWall, "station.bought", "the purchase");
+            Assert.AreEqual(500, freight.Credits, "the tool's price and nothing else");
+            // The scanner, once its stage is done: a request that names a stage the guest does not own buys nothing, the
+            // right one buys one stage.
+            Assert.IsTrue(developer.SetCampaignStage(HandToolCatalog.ScannerUnlockContracts));
+            Assert.IsTrue(developer.SetCredits(scanner + 500));
+            Vector3 atScanner = layout.StandAt(StationDesk.Tools, ToolRoom.ScannerPlace);
+            guest.SendAboard("scanner_upgrade", 1, atScanner);
+            for (float end = Time.time + 1; Time.time < end;) { guest.Tick(); yield return null; }
+            Assert.AreEqual(scanner + 500, freight.Credits, "a stale request buys nothing");
+            yield return Answer("scanner_upgrade", 0, atScanner, "station.bought", "the scanner");
+            Assert.AreEqual(500, freight.Credits);
+            // The same request again (a second press before the answer): the guest is at stage 1 now, nothing more is sold.
+            guest.SendAboard("scanner_upgrade", 0, atScanner);
+            for (float end = Time.time + 1; Time.time < end;) { guest.Tick(); yield return null; }
+            Assert.AreEqual(500, freight.Credits, "a doubled request buys once");
+        }
+
+        /// <summary>
+        /// The model is the layout: whoever stands at the place the layout names and presses E gets the desk, or at the tool
+        /// wall the very tool of the mount looked at, bought or equipped without a window (#524). While
+        /// <see cref="GameDriver.EvidenceFlag"/> exists the rooms are photographed too.
         /// </summary>
         [UnityTest]
-        public IEnumerator EveryDeskAndEveryMountOfTheToolWallOpensWithEFromItsPlace()
+        public IEnumerator EveryDeskOpensAndEveryMountOfTheToolWallIsUsedWithEFromItsPlace()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -134,15 +212,44 @@ namespace PlanetHarvest.Tests
             var view = mining.GetComponentInChildren<Camera>();
             Assert.GreaterOrEqual(view.farClipPlane, SpaceStationHub.FarClip, "aboard the camera sees the whole planet");
 
+            // Without credits nothing is bought: every mount is reached, names itself on the look card and opens no window.
+            var developer = mining.GetComponent<Core.DeveloperMode>();
+            var tools = mining.Equipment.Tools;
+            var freight = mining.Elevator.Freight;
+            Assert.IsTrue(developer.SetCredits(0));
+            int onSale = -1;
             for (int place = 0; place < StationLayout.ToolPlaces; place++)
             {
+                int owned = tools.Ownership;
                 yield return StandAndUse(game, StationDesk.Tools, place);
-                Assert.AreEqual(FieldMenu.Workshop, mining.Menu, $"mount {place + 1} opens");
-                Assert.AreEqual(StationDesk.Tools, mining.Desk, $"mount {place + 1}");
-                Assert.AreEqual(ToolRoom.OfferOf(place), mining.DeskOffer, $"mount {place + 1} opens its own tool");
-                mining.CloseMenu();
-                yield return null;
+                Assert.AreEqual(FieldMenu.Closed, mining.Menu, $"mount {place + 1} opens no window");
+                Assert.AreEqual(place, mining.Spot.Place, $"mount {place + 1} is the one looked at");
+                Assert.AreEqual(owned, tools.Ownership, $"mount {place + 1}: nothing is bought without credits");
+                Assert.AreEqual(0, freight.Credits);
+                var offer = ToolOffer.For(place, tools, mining.Equipment.Consumables, freight);
+                if (place < MiningTools.Count && offer.State == MountState.Offered && onSale < 0) onSale = place;
             }
+            Assert.GreaterOrEqual(onSale, 0, "a tool is on sale after the workshop stage");
+
+            // E at a mount buys exactly the tool looked at; one credit short buys nothing; E again takes it into the hand.
+            var tool = (MiningTool)onSale;
+            int price = MiningTools.Spec(tool).Price;
+            Assert.IsTrue(developer.SetCredits(price - 1));
+            Assert.AreEqual(MountBlock.Credits, ToolOffer.For(onSale, tools, mining.Equipment.Consumables, freight).Block);
+            yield return StandAndUse(game, StationDesk.Tools, onSale);
+            Assert.IsFalse(tools.Owns(tool), "one credit short buys nothing");
+            Assert.AreEqual(price - 1, freight.Credits);
+            Assert.IsTrue(developer.SetCredits(price + 50));
+            yield return StandAndUse(game, StationDesk.Tools, onSale);
+            Assert.IsTrue(tools.Owns(tool), $"E at mount {onSale + 1} buys {tool}");
+            Assert.AreEqual(50, freight.Credits, "its price and nothing else");
+            Assert.AreEqual(tool, tools.Active, "a bought tool is in the hand");
+            Assert.AreEqual(FieldMenu.Closed, mining.Menu);
+            Assert.IsTrue(tools.Select(MiningTool.Pick, freight, false));
+            yield return StandAndUse(game, StationDesk.Tools, onSale);
+            Assert.AreEqual(tool, tools.Active, "E at an owned tool equips it");
+            Assert.AreEqual(50, freight.Credits, "equipping costs nothing");
+            Assert.AreEqual(MountAction.None, ToolOffer.For(onSale, tools, mining.Equipment.Consumables, freight).Action, "nothing left to do at the tool in hand");
             for (int desk = 1; desk < StationDesks.Count; desk++)
             {
                 yield return StandAndUse(game, (StationDesk)desk, 0);

@@ -23,6 +23,12 @@ namespace PlanetHarvest.Construction
         public int Turns;
         /// <summary>Level of the module above the tangent plane of its site (1 m steps, may be negative).</summary>
         public int Level;
+        /// <summary>
+        /// The requester aims at a standing part: its construction is meant (<see cref="Site"/>), whatever else lies there.
+        /// Ignored when no part stands on that site (any more).
+        /// </summary>
+        public bool HasSite;
+        public int Site;
         /// <summary>The address the requester saw (guest preview). A different result is refused with <c>place.gridChanged</c>.</summary>
         public bool HasExpected;
         public ModuleAddress Expected;
@@ -51,11 +57,11 @@ namespace PlanetHarvest.Construction
         public bool HasPose;
         /// <summary>Id of the site the module goes to (a planned one when <see cref="FoundsSite"/>); -1 if none could be planned.</summary>
         public int Site;
-        /// <summary>A new build site is founded with this module.</summary>
+        /// <summary>A new construction frame is founded with this module.</summary>
         public bool FoundsSite;
         /// <summary>The site itself (existing, planned or a display-only frame with id -1).</summary>
         public BuildSite SiteGrid;
-        /// <summary>Tangent direction the site is founded with (pass-through to <see cref="BuildSites.Found"/>).</summary>
+        /// <summary>Tangent direction the site is founded with (pass-through to <c>BuildSites.Found</c>).</summary>
         public Vector3 SiteDirection;
         /// <summary>Price that would be booked.</summary>
         public int Price;
@@ -81,15 +87,23 @@ namespace PlanetHarvest.Construction
     /// <para>Reason order: unknown kind (<c>place.invalid</c>), unlock (<c>place.lockedAfter</c>, argument = contracts),
     /// module limit (<c>module.limit</c>), credits (<c>place.credits</c>), site (<c>place.siteEdge</c>, <c>place.limit</c>), level
     /// range (<c>place.invalid</c>), footprint outside the site (<c>place.siteEdge</c>), expected address
-    /// (<c>place.gridChanged</c>), overlap with modules or buildings (<c>place.blocked</c>), height limit
+    /// (<c>place.gridChanged</c>), overlap with modules or buildings, also of other sites (<c>place.blocked</c>), height limit
     /// (<c>place.tooHigh</c>, argument = metres over).</para>
-    /// <para>Founding uses the site logic of <see cref="BuildRules"/> (<see cref="BuildRules.PlanSite"/>,
-    /// <c>BuildRules.FoundPlanned</c>): an aimed point outside every site founds
-    /// one with its origin there, pushed outward from the nearest site until the circles touch when needed. Modules carry
-    /// no view direction, so a new site takes the tangent of the nearest site carried to the aimed point.</para>
+    /// <para>Every construction has a frame of its own (<see cref="SiteKind.Frame"/>): a part joins the construction around the
+    /// aimed point (<see cref="FindSite"/>), otherwise it founds a frame there. So the first part stands level at its own
+    /// place, and all that joins it lies in its plane. Modules carry no view direction, so a new frame takes the tangent of the
+    /// nearest ground site carried to the aimed point. Constructions of saves before version 35 stand in a ground site and
+    /// keep growing there.</para>
     /// </summary>
     public static class ModuleRules
     {
+        /// <summary>
+        /// Up to this distance (metres, in the site plane) from its parts a construction takes new parts; further away they
+        /// found a frame of their own and stand level at their own place. Without it a second platform 30 m beside the first
+        /// would lie in the plane of the first and lean by 5° there.
+        /// </summary>
+        public const float JoinReach = 12;
+
         // ------------------------------------------------------------------ check
 
         /// <summary>Checks a module without changing anything (preview, confirmation and host use the same call).</summary>
@@ -125,7 +139,7 @@ namespace PlanetHarvest.Construction
             }
 
             // Site and address (always, for the ghost).
-            string siteReason = ResolveSite(sites, q.Aim, out var site, out bool founds, out bool hasSite, out Vector3 direction,
+            string siteReason = ResolveSite(q, modules, sites, out var site, out bool founds, out bool hasSite, out Vector3 direction,
                 out object siteArgument);
             check.SiteGrid = site;
             check.Site = hasSite ? site.Id : -1;
@@ -153,6 +167,7 @@ namespace PlanetHarvest.Construction
             else if (q.HasExpected && address != q.Expected) placeReason = "place.gridChanged";
             else if (!check.FoundsSite && (modules.Overlaps(entry.Kind, address, 0) || BlockedByBuilding(entry, address, buildings)))
                 placeReason = "place.blocked";
+            else if (BlockedAcross(entry, site, address, modules, buildings, sites)) placeReason = "place.blocked";
             else if (world.TopRadius > 0)
             {
                 Bounds(entry, out Vector3 min, out Vector3 max);
@@ -195,7 +210,8 @@ namespace PlanetHarvest.Construction
         /// stairs (an odd number of cells) end with their upper edge on a module line and may stand on either half across.
         /// If that place is taken, the free neighbour towards the aimed point is used, so aiming at the far part of a
         /// deck extends it.</para>
-        /// <para>Edge slot: the nearest side of the module under the point (ties: +y, +x, −y, −x), so the part covers exactly
+        /// <para>Edge slot: the nearest side of the module under the point (ties: +y, +x, −y, −x; on a corner the side
+        /// <paramref name="turns"/> face), so the part covers exactly
         /// one plate edge; its front looks along <paramref name="turns"/> (of the two normals the nearer one).</para>
         /// <para>Vertex slot: the nearest module corner.</para>
         /// </summary>
@@ -240,7 +256,8 @@ namespace PlanetHarvest.Construction
                     double best = 1 - fy;
                     if (1 - fx < best) { best = 1 - fx; side = 1; }
                     if (fy < best) { best = fy; side = 2; }
-                    if (fx < best) side = 3;
+                    // On a module corner (the origin of a frame that is founded here) the asked turns choose between the two lines.
+                    if (fx < best || (side == 2 && fx == best && (turns & 1) != 0)) side = 3;
                     var cell = new Vector2Int(side == 1 ? mx + step : mx, side == 0 ? my + step : my);
                     int edge = (side & 1) == 0 ? 2 : 3;
                     // Front along the asked turns: of the two normals the one at most a quarter turn away.
@@ -317,20 +334,63 @@ namespace PlanetHarvest.Construction
             return false;
         }
 
-        // ------------------------------------------------------------------ sites (shared with BuildRules)
+        /// <summary>
+        /// True if a part of <paramref name="site"/> (existing or planned) would cut into a part or a building of another
+        /// site: constructions and buildings do not share a grid, so their volumes compare as boxes in space.
+        /// </summary>
+        private static bool BlockedAcross(ModuleEntry entry, in BuildSite site, ModuleAddress address, ModuleLedger modules,
+            BuildingLedger buildings, BuildSites sites)
+        {
+            return modules.OverlapsAcross(ModuleLedger.BoxOf(site, entry, address, false), false, site.Id, sites) ||
+                   (buildings != null &&
+                    buildings.OverlappingAcross(ModuleLedger.BoxOf(site, entry, address, true), site.Id, sites) != null);
+        }
+
+        // ------------------------------------------------------------------ sites
 
         /// <summary>
-        /// The site of an aimed point: the existing one containing it, or a planned new one (<see cref="BuildRules.PlanSite"/>:
-        /// origin at the point, or pushed outward until the circles touch). On failure a display-only site at the point
-        /// (id -1) and the reason.
+        /// Id of the site a part aimed at a planet-local point joins, -1 when it founds a construction frame of its own:
+        /// <para>the site of the part aimed at (<paramref name="preferred"/>, -1 = none) while parts stand there;</para>
+        /// <para>else of the constructions whose circle holds the point the one with the nearest part (ties: lower id), if
+        /// that part is within <see cref="JoinReach"/>. This holds for frames and for constructions standing in a ground
+        /// site (older saves) alike.</para>
         /// </summary>
-        private static string ResolveSite(BuildSites sites, Vector3 aim, out BuildSite site, out bool founds, out bool hasSite,
-            out Vector3 direction, out object argument)
+        public static int FindSite(BuildSites sites, ModuleLedger modules, Vector3 aim, int preferred = -1)
+        {
+            if (sites == null) return -1;
+            if (preferred >= 0 && sites.Has(preferred) && SiteInUse(preferred, modules)) return preferred;
+            int best = -1, empty = -1;
+            double nearest = double.PositiveInfinity;
+            for (int i = 0; modules != null && i < sites.Count; i++)
+            {
+                var site = sites[i];
+                if (!SurfaceGrid.Contains(site, aim)) continue;
+                if (modules.CountInSite(site.Id) == 0)
+                {
+                    // A frame without parts lives on only while a building stands on it: it takes parts again (lowest id).
+                    if (site.IsFrame && empty < 0) empty = site.Id;
+                    continue;
+                }
+                double gap = modules.GapTo(site, aim);
+                if (gap >= nearest || gap > JoinReach) continue;
+                nearest = gap;
+                best = site.Id;
+            }
+            return best >= 0 ? best : empty;
+        }
+
+        /// <summary>
+        /// The site of a part: the construction it joins (<see cref="FindSite"/>), or a planned new frame with its origin
+        /// exactly at the aimed point. On failure a display-only frame at the point (id -1) and the reason.
+        /// </summary>
+        private static string ResolveSite(in ModuleQuery q, ModuleLedger modules, BuildSites sites, out BuildSite site, out bool founds,
+            out bool hasSite, out Vector3 direction, out object argument)
         {
             founds = false;
             hasSite = false;
             argument = null;
-            int id = sites.Find(aim);
+            Vector3 aim = q.Aim;
+            int id = FindSite(sites, modules, aim, q.HasSite ? q.Site : -1);
             if (id >= 0 && sites.TryGet(id, out site))
             {
                 direction = site.Tangent;
@@ -338,27 +398,33 @@ namespace PlanetHarvest.Construction
                 return null;
             }
             direction = FoundingDirection(sites, aim);
-            var result = BuildRules.PlanSite(sites, aim, direction, out site, out hasSite);
+            var result = sites.Plan(aim, direction, SiteKind.Frame, out site);
             if (result == SiteFounding.Founded)
             {
                 founds = true;
+                hasSite = true;
                 return null;
             }
+            hasSite = SurfaceGrid.TryCreateSite(-1, aim, direction, SiteKind.Frame, out site);
             if (result == SiteFounding.Limit)
             {
-                argument = Boxed(BuildSites.MaxSites);
+                argument = Boxed(BuildSites.MaxFrames);
                 return "place.limit";
             }
             return "place.siteEdge";
         }
 
-        /// <summary>Tangent of the nearest site (by origin distance, ties: lower id) carried to the aimed point.</summary>
+        /// <summary>
+        /// Tangent of the nearest ground site (by origin distance, ties: lower id) carried to the aimed point, so that a
+        /// construction runs along the buildings of its base.
+        /// </summary>
         private static Vector3 FoundingDirection(BuildSites sites, Vector3 aim)
         {
             int nearest = -1;
             double best = double.MaxValue;
             for (int i = 0; i < sites.Count; i++)
             {
+                if (sites[i].IsFrame) continue;
                 Vector3 o = sites[i].Origin;
                 double dx = (double)aim.x - o.x, dy = (double)aim.y - o.y, dz = (double)aim.z - o.z;
                 double distance = dx * dx + dy * dy + dz * dz;
@@ -381,7 +447,7 @@ namespace PlanetHarvest.Construction
 
         /// <summary>
         /// Builds after a fresh, valid <see cref="Check"/> of <paramref name="kind"/>: re-checks what it can (limit, module
-        /// overlap, site), books the price once (<c>EarthFreight.Spend</c>), founds the site if needed (refunding when that
+        /// overlap, site), books the price once (<c>EarthFreight.Spend</c>), founds the frame if needed (refunding when that
         /// fails) and enters the module. False (nothing booked or changed) when refused.
         /// </summary>
         public static bool Place(in ModuleCheck check, ModuleKind kind, ModuleLedger modules, BuildSites sites, EarthFreight wallet,
@@ -396,6 +462,7 @@ namespace PlanetHarvest.Construction
             if (address.Level < ConstructionCatalog.MinLevel || address.Level > ConstructionCatalog.MaxLevel) return false;
             if (check.FoundsSite ? sites.Has(check.Site) : !sites.Has(check.Site)) return false;
             if (!check.FoundsSite && modules.Overlaps(kind, address, 0)) return false;
+            if (modules.OverlapsAcross(ModuleLedger.BoxOf(check.SiteGrid, entry, address, false), false, address.Site, sites)) return false;
             if (!wallet.Spend(entry.Price)) return false;
             if (check.FoundsSite && !BuildRules.FoundPlanned(sites, check.SiteGrid, check.SiteDirection))
             {
