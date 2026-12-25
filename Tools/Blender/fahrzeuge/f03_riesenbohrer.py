@@ -5,15 +5,17 @@ SILHOUETTE. Not a box with a cone but a chain of machines, read from front to ba
   round shield can -> open screw conveyor that climbs past the LEFT side of the cab -> shaking spout -> open ore bunker ->
   low engine block with radiator, two fans and two stacks. The cab is narrow and stands in the middle; its RIGHT side has a
   platform with railing, a ladder and a door of a man's height. The hull sides carry plain service panels and intake grilles
-  (no outriggers: the machine drills and drives without bracing); the running gear below lies open (swing arms, girder, tensioner).
+  (no outriggers: the machine drills and drives without bracing); the running gear below lies open: ten
+  trailing arms, each on its own coil-over strut in the lane between the narrow road wheels and the edge of the chain.
 
 MATERIAL (art bible "Stahlflut"). Bare light steel on wearing faces, dark steel and cast iron on bodies, orange only on joints,
   rims, rails and the cutting edge, cyan as operating light, amber on lamps, magenta only on the plasma stage.
 
 ANIMATION and the signal it hangs on (Vehicles/VehicleRig.cs):
-  Speed    sprockets, idlers, road wheels and rollers turn; swing arms work one after the other (paced by the way); louvres
-           open; the plough lifts its edge off the ground
-  way      the track runs: links scroll by less than one pitch (needs the new move "Scroll", see RIG["track"])
+  Speed    louvres open; the plough lifts its edge off the ground
+  Travel   stations 0-4 left, 5-9 right, front to rear: every road wheel follows the ground on its swing arm, the lower run
+           of the chain follows the wheels (see SUSPENSION GEAR below)
+  WayL/R   the track runs: links scroll by less than one pitch, sprockets, idlers, road wheels and rollers roll in step
   Steer    the two search lights on the cab roof look into the curve, the left lever follows
   Throttle right lever, exhaust flaps
   Dig      telescope runs out and hammers (the eight thrust rods pump with it), auger and pilot bit turn, the crown turns the
@@ -46,7 +48,7 @@ DESCRIPTION = ("Riesenbohrer: Tunnelbohrmaschine auf Ketten. Schnecke mit zwei d
                "Erzbunker mit Seitenklappen, offenes Fahrwerk mit Schwingarmen. Pivot = Boden.")
 SIZE = 10.0
 OLD_SIZE = (4.36, 4.05, 9.96)
-BUDGET = (68000, 23800, 5440)
+BUDGET = (73400, 25600, 5870)
 AO_REACH = 0.40
 PARTS = ("Bohrer", "Teleskop0", "Teleskop1", "Bohrspitze", "Kettenrad_L", "Kettenrad_R", "Statusleuchte",
          "Rampenschild", "Bunkermodul", "Grosskrone", "Plasmamodul", "Plasmaspule")
@@ -75,15 +77,46 @@ K_LINKS, M_LINKS = 7, 19
 PITCH = (TRACK_Z[1] - TRACK_Z[0]) / M_LINKS
 TRACK_R = K_LINKS * PITCH / math.pi         # radius of the link centres on the half rounds
 TRACK_Y = TRACK_R + TRACK_T / 2
-ROAD_Z = (-1.46, -0.62, 0.22, 1.06, 1.90)
+WHEELS = 5
+ROAD_Z = tuple(TRACK_Z[0] + (3.5 + 3 * i) * PITCH for i in range(WHEELS))       # three links apart, each over the middle of a link
 ROAD_R = 0.27
+ROAD_IN, ROAD_OUT = 0.26, 0.21              # half widths: the outer one leaves the lane in which arm and strut work
 ROAD_Y = TRACK_T + ROAD_R
-ROLLERS = (-0.55, 1.45)
+ROLLERS = (-0.32, 1.34)                     # between two struts
 ROLLER_R = 0.115
 ROLLER_Y = TRACK_Y + TRACK_R - TRACK_T / 2 - ROLLER_R
-SWING = 0.34                                # swing arm: its hinge lies so far behind the wheel
-SWING_Y = 0.80
-SWING_UP = 0.036                            # travel of a road wheel (upwards only)
+
+# -- SUSPENSION GEAR. Trailing arms: hinge SWING behind the wheel. Signal Travel<n> 1 = wheel TRAVEL[0] up, below 0 = hanging out.
+TRAVEL = (0.14, 0.10)                       # of a road wheel, in and out
+DROOP = -TRAVEL[1] / TRAVEL[0]              # the signal when a wheel hangs out completely
+SWING, SWING_Y = 0.36, 0.47
+_REACH, _DROP = math.hypot(SWING, SWING_Y - ROAD_Y), math.asin((SWING_Y - ROAD_Y) / math.hypot(SWING, SWING_Y - ROAD_Y))
+SWING_TURN = round(math.degrees(math.asin((TRAVEL[0] - (SWING_Y - ROAD_Y)) / _REACH) + _DROP), 2)      # degrees at signal 1
+LANE = 2.10                                 # |x| of the struts: outside the wheels, inside the ladder
+STRUT_A, STRUT_B = (-0.16, 1.13), (-0.02, 0.47)     # joints (z from the wheel, y): on the girder, on the arm
+STRUT_SEAT = 0.105                          # the spring's seats, from either joint
+# The lower run is a row of pieces from the sprocket to the idler: one link under every wheel (slides with it) and slopes
+# between them (two links; three to sprocket and idler). A slope is a guide "Kettenfuehrung_*" that slides and tilts between
+# the travels of its two ends, the links scroll inside it: so they run along the slope and not through it.
+SLOPES = [(0, 3)] + [(4 + 3 * i, 2) for i in range(WHEELS - 1)] + [(M_LINKS - 3, 3)]     # (first link, links)
+
+
+# Slide (m) and tilt (degrees) of a slope for one wheel fully in at one of its ends. While the chain runs, its end links pass the
+# corner to the level link by up to half a link; tilted a little less than the straight line, they stand as far above the
+# corner then as they lie below it at rest (0.014 m between a wheel fully in and one at rest) and stay out of the tyre. The
+# long slopes hold their far end just below the bend, so sprocket and idler run free.
+SLOPE_MOVE = {2: (TRAVEL[0] / 2, round(math.degrees(math.atan2(TRAVEL[0], 2.5 * PITCH)), 2)), 3: (0.060, 9.0)}
+
+
+def lower_piece(i, slope):
+    """Number of a piece of the lower run, counted from the sprocket: slope i or the link under wheel i."""
+    return 2 * i if slope else 2 * i + 1
+
+
+def station(s, i):
+    """Number of strut and station of wheel i (counted from the rear like the swing arms): 0-4 left, 5-9 right, front to rear."""
+    return WHEELS - 1 - i + (WHEELS if s > 0 else 0)
+
 
 # -- drill
 AXIS_Y = 2.02
@@ -356,12 +389,12 @@ def flight(part, m, table, core, rim, z0, z1, phase, section, per, cap):
 
 
 # ====================================================================== running gear
-def link_frames(x, where):
-    """(centre, outwards, tangent) of the links of one stretch: unten, oben, vorn, hinten."""
+def link_frames(x, where, links=(0, M_LINKS)):
+    """(centre, outwards, tangent) of the links of one stretch: unten, oben, vorn, hinten. links = (first, count) of a straight run."""
     out = []
     if where in ("unten", "oben"):
         s = 1 if where == "oben" else -1
-        for i in range(M_LINKS):
+        for i in range(links[0], links[0] + links[1]):
             out.append((Vector((x, TRACK_Y + s * TRACK_R, TRACK_Z[0] + (i + 0.5) * PITCH)), Vector((0, s, 0)), Vector((0, 0, -s))))
         return out
     f = 1 if where == "vorn" else -1
@@ -372,7 +405,7 @@ def link_frames(x, where):
     return out
 
 
-def shoes(part, x, where):
+def shoes(part, x, where, links=(0, M_LINKS)):
     """Track shoes: rolled plate with a tall and a low grouser, two chain rails (short enough for the bend) and the guide horn inside."""
     lod, p, w = part.tool.lod, PITCH, TRACK_W / 2
     if lod == 0:
@@ -380,7 +413,7 @@ def shoes(part, x, where):
                 (-0.25, 0.046), (-0.33, 0.046), (-0.38, 0.020), (-0.48, 0.020)]
     else:
         poly = [(-0.48, -0.022), (0.48, -0.022), (0.48, 0.020), (0.19, 0.068), (-0.48, 0.020)]
-    for c, o, t in link_frames(x, where):
+    for c, o, t in link_frames(x, where, links):
         f = HPen(part, bone_frame(c, t, o, X))                              # u = running direction, v = outwards, w = x
         f.plate([(u * p, v) for u, v in poly], -w, w, "rb_dark", 0, lv=1)
         if lod == 0:
@@ -391,47 +424,119 @@ def shoes(part, x, where):
 
 
 def track(r, body, s):
-    """The four chain parts of one side (names of the robot contract)."""
+    """The chain of one side: upper run and two bends in one part each, the lower run in pieces that follow the road wheels."""
     x, T = s * TRACK_X, tag(s)
-    lo = r.part("KetteUnten_" + T, (x, TRACK_Y - TRACK_R, TRACK_Z[0]), body)
+    y0, h = TRACK_Y - TRACK_R, 0.045
+
+    def lower(k, first, count, parent):
+        """Piece k of the lower run."""
+        z = TRACK_Z[0] + (first + count / 2) * PITCH
+        part = r.part(f"KetteUnten_{T}{k}", (x, y0, z), parent)
+        if r.lod < 2:
+            shoes(part, x, "unten", (first, count))
+        else:
+            HPen(part).box((x, y0, z), (TRACK_W, 2 * h, count * PITCH), "rb_dark", bevel=0, lv=2)
+
+    for i, (first, count) in enumerate(SLOPES):
+        z = TRACK_Z[0] + (first + count / 2) * PITCH
+        guide = r.part(f"Kettenfuehrung_{T}{i}", (x, y0, z), body)
+        for e in (-1, 1):                                                   # slide bars beside the horns, the links pass below
+            HPen(guide).box((x + e * 0.105, y0 + 0.040, z), (0.036, 0.024, 0.20), "rb_iron", bevel=0, lv=0)
+        lower(lower_piece(i, True), first, count, guide)
+        if i < WHEELS:
+            lower(lower_piece(i, False), first + count, 1, body)
     up = r.part("KetteOben_" + T, (x, TRACK_Y + TRACK_R, TRACK_Z[0]), body)
     fr = r.part("KetteVorn_" + T, (x, TRACK_Y, TRACK_Z[1]), body)
     bk = r.part("KetteHinten_" + T, (x, TRACK_Y, TRACK_Z[0]), body)
     if r.lod < 2:
-        for part, where in ((lo, "unten"), (up, "oben"), (fr, "vorn"), (bk, "hinten")):
+        for part, where in ((up, "oben"), (fr, "vorn"), (bk, "hinten")):
             shoes(part, x, where)
         return
-    h, w = 0.045, TRACK_W / 2
-    for part, y in ((lo, TRACK_Y - TRACK_R), (up, TRACK_Y + TRACK_R)):
-        HPen(part).box((x, y, sum(TRACK_Z) / 2), (TRACK_W, 2 * h, TRACK_Z[1] - TRACK_Z[0]), "rb_dark", bevel=0, lv=2)
+    w = TRACK_W / 2
+    HPen(up).box((x, TRACK_Y + TRACK_R, sum(TRACK_Z) / 2), (TRACK_W, 2 * h, TRACK_Z[1] - TRACK_Z[0]), "rb_dark", bevel=0, lv=2)
     prof = [(TRACK_R - h, -w), (TRACK_R + h, -w), (TRACK_R + h, w), (TRACK_R - h, w)]
     sector(fr, (x, TRACK_Y, TRACK_Z[1]), X, prof, 90, 270, "rb_dark", 15, lv=2)
     sector(bk, (x, TRACK_Y, TRACK_Z[0]), X, prof, -90, 90, "rb_dark", 15, lv=2)
 
 
 def road_wheel(part, c, s):
-    """Twin road wheel: two rubber tyres beside the guide horns, deep dish outside in which the swing arm holds it."""
-    c, r, h, g = Vector(c), ROAD_R - 0.002, 0.40, 0.075
+    """Twin road wheel: two rubber tyres beside the guide horns, dish outside in which the swing arm holds it."""
+    c, r, n, h, g = Vector(c), ROAD_R - 0.006, -ROAD_IN, ROAD_OUT, 0.075
     ax = (s, 0, 0)
     if part.tool.lod:
-        rows = [(0, -h, "rb_iron"), (r, -h, "rubber"), (r, h, "rb_steel"), (r * 0.70, h, "safety"), (0, h * 0.62, "rb_iron")]
+        rows = [(0, n, "rb_iron"), (r, n, "rubber"), (r, h, "rb_steel"), (r * 0.70, h, "safety"), (0, h * 0.62, "rb_iron")]
         solid(part, c, ax, rows if part.tool.lod == 1 else rows[:3] + [(0, h * 0.8, "rb_iron")], 28)
         return
-    shell(part, c, ax, [(0.05, -h * 0.9, "rb_iron"), (r * 0.93, -h, "rubber"), (r, -h * 0.9, "rubber"), (r, -g, "rb_iron"), (r * 0.62, -g, "rb_iron"),
-                        (r * 0.62, g, "rb_iron"), (r, g, "rubber"), (r, h * 0.9, "rubber"), (r * 0.94, h, "rb_steel"), (r * 0.80, h, "rb_steel"),
-                        (r * 0.68, h * 0.66, "safety"), (r * 0.42, h * 0.66, "rb_iron"), (0.05, h * 0.60, "rb_iron")], 32)
+    shell(part, c, ax, [(0.05, n * 0.9, "rb_iron"), (r, n, "rubber"), (r, -g, "rb_iron"), (r * 0.62, -g, "rb_iron"),
+                        (r * 0.62, g, "rb_iron"), (r, g, "rubber"), (r, h * 0.88, "rubber"), (r * 0.94, h, "rb_steel"), (r * 0.80, h, "rb_steel"),
+                        (r * 0.68, h * 0.55, "safety"), (r * 0.42, h * 0.55, "rb_iron"), (0.05, h * 0.48, "rb_iron")], 32)
 
 
 def swing_arm(part, z, s):
-    """Swing arm on the outer side: orange hinge boss on the girder, forged arm, hub that reaches into the dish of the wheel."""
+    """Trailing arm outside its wheel: orange hinge boss, forged arm, hub in the dish of the wheel, pin that carries the strut."""
     f = side(part, s)
-    a, b = (z - SWING, SWING_Y), (z, ROAD_Y)
-    f.plate(f.out((a[0], a[1], 0.075), (b[0], b[1], 0.095)), 2.140, 2.190, "rb_steel", 0.010, lv=1)
-    f.tube((a[0], a[1], 2.118), (a[0], a[1], 2.215), 0.088, "safety", 20, chamfer=0.012, lv=1)
-    f.tube((b[0], b[1], 2.030), (b[0], b[1], 2.160), 0.062, "iron", 14, chamfer=0, lv=0)
-    f.tube((b[0], b[1], 2.180), (b[0], b[1], 2.212), 0.066, "rb_iron", 14, chamfer=0.008, lv=0)
-    f.hexbolt((b[0], b[1], 2.212), (0, 0, 1), 0.032)
-    f.hexbolt((a[0], a[1], 2.215), (0, 0, 1), 0.040)
+    a, b, c = (z - SWING, SWING_Y), (z, ROAD_Y), (z + STRUT_B[0], STRUT_B[1])
+    f.plate(f.out((a[0], a[1], 0.066), (b[0], b[1], 0.088), (c[0], c[1], 0.060)), 1.942, 1.992, "rb_steel", 0.010, lv=1)
+    f.tube((a[0], a[1], 1.934), (a[0], a[1], 2.050), 0.078, "safety", 20, chamfer=0.012, lv=1)
+    f.hexbolt((a[0], a[1], 2.050), (0, 0, 1), 0.040)
+    f.tube((b[0], b[1], 1.800), (b[0], b[1], 1.970), 0.062, "iron", 14, chamfer=0, lv=0)
+    f.tube((b[0], b[1], 1.985), (b[0], b[1], 2.030), 0.060, "rb_iron", 14, chamfer=0, lv=0)
+    f.tube((c[0], c[1], 1.970), (c[0], c[1], 2.155), 0.028, "iron", 8, chamfer=0, lv=0)
+    f.tube((c[0], c[1], 2.150), (c[0], c[1], 2.182), 0.046, "safety", 14, chamfer=0, lv=0)
+
+
+def coil(part, a, b, radius, wire, turns, color, n=10):
+    """Compression spring from seat to seat: the first and the last turn lie flat, the others stand apart."""
+    if part.tool.lod:
+        return
+    m, h = axis_frame(a, Vector(b) - Vector(a)), (Vector(b) - Vector(a)).length
+    low, flat = wire * 0.55, wire * 2.15
+
+    def rise(t):
+        if t <= 1:
+            return low + flat * t
+        if t >= turns - 1:
+            return h - low - flat * (turns - t)
+        return low + flat + (h - 2 * (low + flat)) * (t - 1) / (turns - 2)
+    count = int(round(turns * n))
+    pts = []
+    for i in range(count + 1):
+        t = turns * i / count
+        pts.append(tuple(m @ Vector((radius * math.cos(2 * math.pi * t), radius * math.sin(2 * math.pi * t), rise(t)))))
+    part.add(K.geo_sweep(pts, V.circle(wire, 4)), None, color, keep=True)
+
+
+def strut_joints(z, s):
+    return Vector((s * LANE, STRUT_A[1], z + STRUT_A[0])), Vector((s * LANE, STRUT_B[1], z + STRUT_B[0]))
+
+
+def strut_length(signal):
+    """Distance of a strut's joints at a signal of its wheel."""
+    a = math.radians(SWING_TURN * signal)
+    v, u = STRUT_B[1] - SWING_Y, STRUT_B[0] + SWING
+    return math.hypot(SWING_Y + v * math.cos(a) + u * math.sin(a) - STRUT_A[1], -SWING + u * math.cos(a) - v * math.sin(a) - STRUT_A[0])
+
+
+def coil_over(r, n, body, arm, z, s):
+    """Strut of one wheel: heavy cylinder with two seats, chrome rod, spring of thick wire outside."""
+    a, b = strut_joints(z, s)
+    rest, short, far = strut_length(0), strut_length(1), strut_length(DROOP)
+    d, seat = (b - a) / rest, STRUT_SEAT
+    cyl, rod, spring = r.strut(n, body, arm, a, b, (round(rest - short, 4), round(far - rest, 4)), (seat, seat))
+    if r.lod > 1:
+        return
+    c, q = HPen(cyl), HPen(rod)
+    end = short - seat - 0.012                                              # of the cylinder: clear of the lower seat when closed
+    c.tube(a + d * 0.030, a + d * end, 0.054, "rb_iron", 16, chamfer=0, lv=1)
+    q.tube(b - d * 0.030, b - d * (short - seat - 0.012), 0.032, "chrome", 12, chamfer=0, lv=1)
+    if r.lod:
+        c.tube(a + d * seat, a + d * (end - 0.03), 0.082, "safety", 14, chamfer=0, lv=1)
+        return
+    for p, o, k in ((c, a, 1), (q, b, -1)):
+        p.tube(o - Vector((0.043, 0, 0)), o + Vector((0.043, 0, 0)), 0.060, "rb_dark", 16, chamfer=0, lv=0)
+        p.tube(o + d * k * (seat - 0.026), o + d * k * seat, 0.095, "rb_steel", 20, chamfer=0, lv=0)
+    q.tube(b - d * 0.030, b - d * (seat - 0.010), 0.050, "rb_dark", 14, chamfer=0, lv=0)
+    coil(spring, a + d * seat, b - d * seat, 0.0755, 0.0165, 6.5, "safety")
 
 
 def sprocket(part, c, s):
@@ -483,9 +588,10 @@ def running_gear(r, body, s):
     sprocket(r.part("Kettenrad_" + T, (x, TRACK_Y, TRACK_Z[0]), body), (x, TRACK_Y, TRACK_Z[0]), s)
     idler(r.part("Leitrad_" + T, (x, TRACK_Y, TRACK_Z[1]), body), (x, TRACK_Y, TRACK_Z[1]), s)
     for i, z in enumerate(ROAD_Z):
-        arm = r.part(f"Schwinge_{T}{i}", (s * 2.165, SWING_Y, z - SWING), body)
+        arm = r.part(f"Schwinge_{T}{i}", (s * 1.965, SWING_Y, z - SWING), body)
         swing_arm(arm, z, s)
         road_wheel(r.part(f"Laufrad_{T}{i}", (x, ROAD_Y, z), arm), (x, ROAD_Y, z), s)
+        coil_over(r, station(s, i), body, arm, z, s)
     for i, z in enumerate(ROLLERS):
         p = r.part(f"Stuetzrolle_{T}{i}", (x, ROLLER_Y, z), body)
         if r.lod < 2:
@@ -493,19 +599,32 @@ def running_gear(r, body, s):
     track(r, body, s)
 
     b, f = HPen(body), side(body, s)
-    # girder between the runs: chamfered box beam, its outer face carries the hinges; recessed fields, end caps
-    b.plate([(s * 1.06, 0.76), (s * 2.02, 0.76), (s * 2.085, 0.80), (s * 2.085, 0.92), (s * 2.02, 0.96), (s * 1.06, 0.96)], -1.90, 2.12, "rb_iron", 0.012, lv=2)
-    for z in ROAD_Z:
-        f.tube((z - SWING, SWING_Y, 2.05), (z - SWING, SWING_Y, 2.150), 0.036, "iron", 10, chamfer=0, lv=0)
-        f.box((z - SWING + 0.42, 0.862, 2.090), (0.30, 0.060, 0.022), "rb_steel", bevel=0, lv=0)
+    # girder between the runs, high enough for the wheels to rise below it; legs between the wheels carry the hinges
+    b.plate([(s * 1.06, 0.850), (s * 1.89, 0.850), (s * 1.930, 0.885), (s * 1.930, 0.940), (s * 1.89, 0.975), (s * 1.06, 0.975)], -1.82, 2.12, "rb_iron", 0.012, lv=2)
+    lo, hi = sorted((s * 1.36, s * 1.925))
+    leg = HPen(body, bone_frame((0, 0, 0), Z, Y, X))
+    for i, z in enumerate(ROAD_Z):
+        rear = [(-0.40, 0.40), (-0.40, 0.87)] if i == 0 else [(-0.415, 0.40), (-0.480, 0.62), (-0.520, 0.87)]      # the first one clears the sprocket
+        leg.plate([(z + u, v) for u, v in rear + [(-0.285, 0.87), (-0.325, 0.74), (-0.328, 0.40)]], lo, hi, "rb_iron", 0, lv=1)
+        f.tube((z - SWING, SWING_Y, 1.85), (z - SWING, SWING_Y, 1.960), 0.036, "iron", 10, chamfer=0, lv=0)
+        # tower on the girder with a fork for the upper end of the strut
+        u, v = z + STRUT_A[0], STRUT_A[1]
+        f.plate([(u - 0.15, 0.862), (u + 0.15, 0.862), (u + 0.15, 0.945), (u + 0.075, 1.07), (u + 0.075, 1.225), (u - 0.075, 1.225), (u - 0.075, 1.07), (u - 0.15, 0.945)],
+                1.915, 1.985, "rb_dark", 0.010, lv=1)
+        f.box((u, 1.213, 2.068), (0.104, 0.028, 0.190), "rb_dark", bevel=0, lv=1)
+        f.plate([(u - 0.055, 1.222), (u - 0.055, v - 0.01), (u - 0.03, v - 0.045), (u + 0.03, v - 0.045), (u + 0.055, v - 0.01), (u + 0.055, 1.222)], 2.152, 2.177, "rb_dark", 0, lv=0)
+        f.tube((u, v, 1.970), (u, v, 2.165), 0.028, "iron", 8, chamfer=0, lv=0)
+        f.tube((u, v, 2.170), (u, v, 2.200), 0.044, "safety", 14, chamfer=0, lv=0)
+        f.box((z + 0.17, 0.912, 1.930), (0.24, 0.045, 0.022), "rb_steel", bevel=0, lv=0)
         # bump stop above the wheel
-        b.box((s * 1.95, 0.748, z), (0.11, 0.026, 0.12), "rubber", bevel=0, lv=0)
+        b.box((s * 1.80, 0.843, z), (0.16, 0.026, 0.12), "rubber", bevel=0, lv=0)
     # brackets of the return rollers
     for z in ROLLERS:
-        b.box((s * 2.045, 1.03, z), (0.045, 0.20, 0.13), "rb_dark", bevel=0.008, lv=1)
-        f.tube((z, ROLLER_Y, 2.030), (z, ROLLER_Y, 2.085), 0.050, "safety", 12, chamfer=0.006, lv=0)
+        f.plate([(z - 0.085, 0.885), (z + 0.085, 0.885), (z + 0.055, ROLLER_Y + 0.055), (z - 0.055, ROLLER_Y + 0.055)], 2.018, 2.062, "rb_dark", 0.008, lv=1)
+        f.box((z, 0.922, 1.975), (0.13, 0.044, 0.110), "rb_dark", bevel=0, lv=1)
+        f.tube((z, ROLLER_Y, 2.030), (z, ROLLER_Y, 2.095), 0.050, "safety", 12, chamfer=0.006, lv=0)
     # tensioner: cylinder on the end of the girder, chrome rod, yoke that holds the idler from outside
-    f.box((2.06, 0.862, 2.10), (0.24, 0.13, 0.09), "rb_dark", bevel=0.012, lv=1)
+    f.box((2.06, 0.862, 2.03), (0.24, 0.13, 0.23), "rb_dark", bevel=0.012, lv=1)
     f.tube((2.02, 0.855, 2.165), (2.36, 0.795, 2.165), 0.060, "rb_light", 14, chamfer=0.01, lv=1)
     f.tube((2.34, 0.7985, 2.165), (2.62, 0.749, 2.165), 0.034, "chrome", 10, chamfer=0, lv=1)
     f.plate(f.out((2.62, 0.75, 0.075), (TRACK_Z[1], TRACK_Y, 0.125)), 2.130, 2.206, "safety", 0.012, lv=1)
@@ -1317,38 +1436,59 @@ def build(r):
     r.anchor("Augpunkt", EYE, body)
     r.anchor("Bohrpunkt", on_axis(TIP[1]), "Bohrspitze")
     r.anchor("Ladepunkt", (0, 3.20, -0.65), body)
+    for s in (-1, 1):
+        for i in reversed(range(WHEELS)):
+            r.station(station(s, i), (s * TRACK_X, TRACK_Y - TRACK_R - 0.068, ROAD_Z[i]), TRAVEL, body, f"road wheel Laufrad_{tag(s)}{i} on Schwinge_{tag(s)}{i}")
 
 
 # ====================================================================== motion
 ALWAYS, RIDDEN, PARKED, SPEED, STEER, THROTTLE, DIG, LOAD, UNLOAD = "Always", "Ridden", "Parked", "Speed", "Steer", "Throttle", "Dig", "Load", "Unload"
+FEEL = 20                                   # response per second of everything on a Travel signal: one value, or chain and wheels part
 
 
 def motions(r):
     def m(name, kind, axis, lo, hi, hint, *rows):
-        """rows: (move, amount, signal[, dict(ease, rate, delay, phase, pace)]) for the movement table."""
+        """rows: (move, amount, signal[, dict(ease, rate, delay, phase, pace, pitch, axis)]) for the movement table; axis: only
+        where a row moves about another axis than the part's own."""
         r.motion(name, kind, axis, lo, hi, hint, [row[:3] for row in rows])
         for entry, row in zip(r.motions[name]["drive"], rows):
             entry.update(row[3] if len(row) > 3 else {})
 
     def spin(rad):
         return round(math.degrees(DRIVE / rad))
-    # running gear
-    big = TRACK_R - TRACK_T / 2
-    for T in "LR":
-        for n in ("Kettenrad_", "Leitrad_"):
-            m(n + T, "spin", X, 0, spin(big), f"r {big:.3f} m, + rolls forward", ("Spin", spin(big), SPEED))
-        for i in range(len(ROAD_Z)):
-            up = math.degrees(SWING_UP / SWING)
-            m(f"Schwinge_{T}{i}", "turn", X, -round(up, 2), 0, "swing arm, - lifts its wheel; the arms work one after the other, never below the track",
-              ("Turn", -round(up / 2, 2), SPEED), ("Sway", round(up / 2, 2), SPEED, dict(rate=0.4, delay=0.2, pace="Way")))
-            m(f"Laufrad_{T}{i}", "spin", X, 0, spin(ROAD_R), "road wheel, rides on its swing arm", ("Spin", spin(ROAD_R), SPEED))
+    # running gear: everything on WayL / WayR runs in step (degrees per metre of way), everything on Travel<n> follows the ground
+    big, link, per_link = TRACK_R - TRACK_T / 2, round(PITCH, 5), round(180 / K_LINKS, 4)
+    toothed = round(180 / K_LINKS / PITCH, 4)
+    for s in (-1, 1):
+        T = tag(s)
+        way, sig = "Way" + T, [f"Travel{station(s, i)}" for i in range(WHEELS)]
+        run = ("Scroll", -link, way, dict(pitch=link, axis=[0, 0, 1]))
+
+        def rolls(name, rad, hint, degrees=None):
+            m(name, "spin", X, 0, spin(rad), hint, ("Roll", degrees or round(math.degrees(1 / rad), 4), way))
+        rolls("Kettenrad_" + T, big, f"r {big:.3f} m, teeth in step with the links, + rolls forward", toothed)
+        rolls("Leitrad_" + T, big, f"r {big:.3f} m, in step with the links, + rolls forward", toothed)
+        for i in range(WHEELS):
+            m(f"Schwinge_{T}{i}", "turn", X, -SWING_TURN, round(-SWING_TURN * DROOP, 2), "trailing arm, - lifts its wheel", ("Turn", -SWING_TURN, sig[i], dict(ease=FEEL)))
+            rolls(f"Laufrad_{T}{i}", ROAD_R, "road wheel, rides on its swing arm")
+            m(f"KetteUnten_{T}{lower_piece(i, False)}", "slide", Y, -TRAVEL[1], TRAVEL[0], f"link under Laufrad_{T}{i}: follows the wheel, scrolls along -z when driving forward",
+              ("Slide", TRAVEL[0], sig[i], dict(ease=FEEL)), run)
+        for i, (_, links) in enumerate(SLOPES):
+            (slide, turn), rows = SLOPE_MOVE[links], []
+            rear, front = sig[i - 1] if i else None, sig[i] if i < WHEELS else None
+            for at, sense in ((rear, 1), (front, -1)):
+                if at:
+                    rows += [("Slide", slide, at, dict(ease=FEEL, axis=[0, 1, 0])), ("Turn", sense * turn, at, dict(ease=FEEL))]
+            reach = turn * (1 - DROOP) if rear and front else turn
+            lo, hi = (-reach, reach) if rear and front else (turn * DROOP, turn) if rear else (-turn, -turn * DROOP)
+            m(f"Kettenfuehrung_{T}{i}", "turn", X, round(lo, 2), round(hi, 2), "slope of the lower run between two wheels: height = mean, tilt = difference of its ends", *rows)
+            m(f"KetteUnten_{T}{lower_piece(i, True)}", "slide", Z, -round(PITCH / 2, 4), round(PITCH / 2, 4), "links on that slope: scroll along it, -z when driving forward", run)
         for i in range(len(ROLLERS)):
-            m(f"Stuetzrolle_{T}{i}", "spin", X, 0, spin(ROLLER_R), "return roller", ("Spin", spin(ROLLER_R), SPEED))
+            rolls(f"Stuetzrolle_{T}{i}", ROLLER_R, "return roller")
         half, turn = round(PITCH / 2, 4), round(90 / K_LINKS, 3)
-        for n, d in (("KetteUnten_", "-z"), ("KetteOben_", "+z")):
-            m(n + T, "slide", Z, -half, half, f"straight run, pitch {PITCH:.4f} m: scrolls along {d} when driving forward (RIG.track)")
+        m("KetteOben_" + T, "slide", Z, -half, half, "upper run: scrolls along +z when driving forward", ("Scroll", link, way, dict(pitch=link)))
         for n in ("KetteVorn_", "KetteHinten_"):
-            m(n + T, "turn", X, -turn, turn, f"half round, {180 / K_LINKS:.3f} degrees per link: scrolls about +x in step with the straight runs (RIG.track)")
+            m(n + T, "turn", X, -turn, turn, "half round: scrolls about +x in step with the straight runs", ("ScrollTurn", per_link, way, dict(pitch=link)))
     # drill
     m("Bohrer", "spin", Z, -90, 0, "cutter crown, against the auger", ("Spin", -55, DIG), ("Spin", -6, RIDDEN))
     for i in range(4):
@@ -1390,11 +1530,31 @@ def motions(r):
 
 
 # ====================================================================== preview and checks
-def track_pose(f):
-    """Chain f of half a link further, as the game has to scroll it: all four pieces of a side in step, wheels with them."""
-    a, h = f * 90 / K_LINKS, f * PITCH / 2
-    return dict(name=f"{f:+.2f} half link", turns={n + T: a for n in ("KetteVorn_", "KetteHinten_", "Kettenrad_", "Leitrad_") for T in "LR"},
-                slides={n + T: (0, 0, d * h) for n, d in (("KetteOben_", 1), ("KetteUnten_", -1)) for T in "LR"})
+def gear_pose(travel=(), scroll=0.0, **more):
+    """Running gear as the game shows it. travel = {(side, wheel from the rear): signal}, or one value for all wheels; scroll = way of
+    the chain in half links, all pieces of a side in step. more = further entries of the pose (name, turns, slides)."""
+    if not isinstance(travel, dict):
+        travel = {(T, i): travel or 0.0 for T in "LR" for i in range(WHEELS)}
+    a, h = scroll * 90 / K_LINKS, scroll * PITCH / 2
+    turns = {n + T: a for n in ("KetteVorn_", "KetteHinten_", "Kettenrad_", "Leitrad_") for T in "LR"} if scroll else {}
+    slides = {"KetteOben_" + T: (0, 0, h) for T in "LR"} if scroll else {}
+    for T in "LR":
+        at = [travel.get((T, i), 0.0) for i in range(WHEELS)]
+        for i, v in enumerate(at):
+            slides[f"KetteUnten_{T}{lower_piece(i, False)}"] = (0, TRAVEL[0] * v, -h)
+            turns[f"Schwinge_{T}{i}"] = -SWING_TURN * v
+        for i, (_, links) in enumerate(SLOPES):
+            rear, front = at[i - 1] if i else 0.0, at[i] if i < WHEELS else 0.0
+            slide, turn = SLOPE_MOVE[links]
+            slides[f"Kettenfuehrung_{T}{i}"] = (0, slide * (rear + front), 0)
+            turns[f"Kettenfuehrung_{T}{i}"] = turn * (rear - front)
+            slides[f"KetteUnten_{T}{lower_piece(i, True)}"] = (0, 0, -h)
+    return dict(more, turns={**turns, **more.get("turns", {})}, slides={**slides, **more.get("slides", {})})
+
+
+ROCK = {("R", 2): 1.0, ("L", 1): 1.0}                                           # one wheel of each side on a rock, the others at rest
+ROUGH = {(T, i): v for T, row in (("R", (0.35, DROOP, 0.8, 0.1, -0.5)), ("L", (-0.4, 0.6, DROOP, 0.9, 0.2))) for i, v in enumerate(row)}
+WASHBOARD = {(T, i): 1.0 if (i + (T == "L")) % 2 else DROOP for T in "LR" for i in range(WHEELS)}      # the steepest slopes there are
 
 
 def dig_pose(grown=1.0):
@@ -1412,9 +1572,10 @@ POSES = {
     "graben": dig_pose(),
     "ausfahren": dig_pose(0.5),
     "geparkt": dict(turns={"Kabinentuer": -78, "Lukendeckel": -62}),
-    "fahrt": dict(turns={"Auspuffklappe_L": -55, "Auspuffklappe_R": -55, **{f"Lamelle{i}": 30 for i in range(6)}, "Antenne0": -12, "Suchscheinwerfer_L": 26,
-                         "Suchscheinwerfer_R": 26, "Steuerhebel_L": -18, "Steuerhebel_R": 22, "Rampenschild": -5, "Kettenrad_L": 17, "Kettenrad_R": 17,
-                         **{f"Schwinge_{T}{i}": -(i % 3) * 3 for T in "LR" for i in range(5)}}),
+    "fahrt": gear_pose(ROUGH, 0.0, turns={"Auspuffklappe_L": -55, "Auspuffklappe_R": -55, **{f"Lamelle{i}": 30 for i in range(6)}, "Antenne0": -12, "Suchscheinwerfer_L": 26,
+                         "Suchscheinwerfer_R": 26, "Steuerhebel_L": -18, "Steuerhebel_R": 22, "Rampenschild": -5}),
+    "feder_ein": gear_pose(1.0), "feder_aus": gear_pose(DROOP), "feder_fels": gear_pose(ROCK), "feder_gelaende": gear_pose(ROUGH, 0.6),
+    "feder_wechsel": gear_pose(WASHBOARD),
     "entladen": dict(turns={"Bunkerklappe_L": -FLAP_TURN, "Bunkerklappe_R": FLAP_TURN}, slides={"Erzhaufen": (0, HEAP_LIFT, 0), "Fuellstandzeiger": (0, 0.48, 0)}),
 }
 CLEAR = [
@@ -1426,15 +1587,23 @@ CLEAR = [
     ("entladen", "Bunkerklappe_R", ("Rumpf", "Bunkermodul")), ("entladen", "Fuellstandzeiger", ("Rumpf", "Bunkermodul")),
     ("fahrt", "Rampenschild", ("Rumpf", "Grosskrone", "Bohrer", "KetteVorn_L", "KetteVorn_R", "Teleskop1", "Plasmamodul")),
     ("fahrt", "Lamelle0", ("Rumpf", "Lamelle1")), ("graben", "Lamelle3", ("Rumpf", "Lamelle2", "Lamelle4")),
-    ("fahrt", "Laufrad_L1", ("KetteUnten_L", "Rumpf")), ("fahrt", "Laufrad_R2", ("KetteUnten_R", "Rumpf")),
+    *[(pose, f"Laufrad_{T}{i}", ("Rumpf", *[f"KetteUnten_{T}{k}" for k in range(2 * i, 2 * i + 3)]))
+      for pose in ("feder_ein", "feder_aus", "feder_fels", "feder_gelaende", "feder_wechsel") for T in "LR" for i in range(WHEELS)],
     ("fahrt", "Suchscheinwerfer_L", ("Rumpf", "Lukendeckel")), ("fahrt", "Suchscheinwerfer_R", ("Rumpf", "Lukendeckel")),
     ("geparkt", "Kabinentuer", ("Rumpf",)), ("geparkt", "Lukendeckel", ("Rumpf", "Statusleuchte", "Bunkermodul")), ("graben", "Wischer", ("Rumpf",)),
 ]
 
 # Exceptions of the geometry audit (fahrzeug_audit.py): (kind, moving part, other part, where, radius, reason)
+_CHAIN = "one chain: its pieces scroll in step and follow the wheels together, never one alone; the common way is checked in the groups Kette and Federung"
+_GROUND = "wheel and chain follow the ground on the same signal Travel<n>, never one alone; the common way is checked in the group Federung"
+_SLOPE = "the slope tilts only together with its slide, which holds its end at the bend; the common way is checked in the group Federung"
 AUDIT_ALLOW = (
-    ("motion", "Kette[UO]*", "Kette[VH]*", None, 0, "one chain: the four pieces scroll in step by half a link, never one alone; the common way is checked in the group Kette"),
-    ("motion", "Kette[VH]*", "Kette[UO]*", None, 0, "one chain: the four pieces scroll in step by half a link, never one alone; the common way is checked in the group Kette"),
+    ("motion", "Kette[UO]*", "Kette*", None, 0, _CHAIN),
+    ("motion", "Kette[VH]*", "Kette*", None, 0, _CHAIN),
+    ("motion", "Kettenfuehrung_?0", "Kettenrad_?", None, 0, _SLOPE),
+    ("motion", "Kettenfuehrung_?5", "Leitrad_?", None, 0, _SLOPE),
+    ("motion", "KetteUnten_*", "Laufrad_*", None, 0, _GROUND),
+    ("motion", "Schwinge_*", "KetteUnten_*", None, 0, _GROUND),
 )
 
 _RF = Vector((SEAT.x, FLOOR, SEAT.z))
@@ -1446,11 +1615,12 @@ RIDER_CLEAR = {"at": "Sitzpunkt", "pose": "kneel", "figure": "Yellow", "hands": 
 AUDIT_GROUPS = (
     {"name": "Graben", "poses": ("ausfahren", "graben")}, {"name": "Fahren", "poses": ("fahrt",)},
     {"name": "Entladen", "poses": ("entladen",)}, {"name": "Geparkt", "poses": ("geparkt",)},
-    {"name": "Kette", "parts": tuple(n + T for n in ("KetteOben_", "KetteUnten_", "KetteVorn_", "KetteHinten_") for T in "LR"),
-     "poses": tuple(track_pose(f) for f in (-1.0, -0.66, -0.33, 0.33, 0.66, 1.0))},
+    {"name": "Kette", "poses": tuple(gear_pose(0.0, f, name=f"{f:+.2f} half link") for f in (-1.0, -0.66, -0.33, 0.33, 0.66, 1.0))},
+    {"name": "Federung", "poses": tuple(gear_pose(travel, f, name=f"{label}, {f:+.1f} half link") for label, travel in
+                                        (("in", 1.0), ("half in", 0.5), ("half out", DROOP / 2), ("out", DROOP), ("rock", ROCK), ("rough", ROUGH), ("washboard", WASHBOARD))
+                                        for f in (0.0, -1.0, 0.5, 1.0))},
     ("Teleskop0", "Teleskop1"), ("Luefter0", "Luefter1"), ("Bohrer", "Bohrsegment0", "Bohrsegment1", "Bohrsegment2", "Bohrsegment3", "Bohrspitze"),
     tuple(f"Lamelle{i}" for i in range(6)), ("Erzhaufen", "Foerderschnecke", "Schurre"),
-    *[tuple(f"Schwinge_{T}{i}" for i in range(len(ROAD_Z))) for T in "LR"],
 )
 MID = (0, 1.95, 1.8)
 SHOTS = (
@@ -1474,6 +1644,19 @@ SHOTS = (
     ("bohrkopf", dict(target=(0, 2.0, 5.2), yaw=212, pitch=8, distance=7.5, stage=0)),
     ("vortrieb", dict(target=(0, 2.2, 4.2), yaw=236, pitch=18, distance=7.0, stage=0, pose="graben")),
     ("kette", dict(target=(1.7, 0.8, 0.3), yaw=-70, pitch=6, distance=8.0, stage=0)),
+    ("lauf_ruhe", dict(target=(1.9, 0.75, 0.3), yaw=-90, pitch=4, distance=8.0, stage=0)),
+    ("lauf_ein", dict(target=(1.9, 0.75, 0.3), yaw=-90, pitch=4, distance=8.0, stage=0, pose="feder_ein")),
+    ("lauf_aus", dict(target=(1.9, 0.75, 0.3), yaw=-90, pitch=4, distance=8.0, stage=0, pose="feder_aus")),
+    ("lauf_fels", dict(target=(1.9, 0.75, 0.3), yaw=-90, pitch=4, distance=8.0, stage=0, pose="feder_fels")),
+    ("lauf_wechsel", dict(target=(1.9, 0.75, 0.3), yaw=-90, pitch=4, distance=8.0, stage=0, pose="feder_wechsel")),
+    ("lauf_links", dict(target=(-1.9, 0.75, 0.3), yaw=90, pitch=4, distance=8.0, stage=0, pose="feder_fels")),
+    ("bein_ruhe", dict(target=(1.9, 0.75, 0.0), yaw=-62, pitch=10, distance=3.6, stage=0)),
+    ("bein_ein", dict(target=(1.9, 0.75, 0.0), yaw=-62, pitch=10, distance=3.6, stage=0, pose="feder_ein")),
+    ("bein_aus", dict(target=(1.9, 0.75, 0.0), yaw=-62, pitch=10, distance=3.6, stage=0, pose="feder_aus")),
+    ("bein_fels", dict(target=(1.9, 0.60, 0.25), yaw=-68, pitch=8, distance=4.0, stage=0, pose="feder_fels")),
+    ("gelaende", dict(target=(0, 1.6, 1.0), yaw=-50, pitch=12, distance=15.0, stage=0, pose="feder_gelaende")),
+    ("lauf_lod1", dict(target=(1.9, 0.75, 0.3), yaw=-70, pitch=8, distance=9.0, stage=0, level=1, pose="feder_fels")),
+    ("lauf_lod2", dict(target=(1.9, 0.75, 0.3), yaw=-70, pitch=8, distance=9.0, stage=0, level=2, pose="feder_fels")),
     ("foerderer", dict(target=(-1.2, 3.1, 1.0), yaw=62, pitch=32, distance=6.5, stage=0)),
     ("heck", dict(target=(0, 2.4, -2.4), yaw=24, pitch=28, distance=8.0, stage=0)),
     ("lod0", dict(target=MID, yaw=218, pitch=16, distance=17.5, stage=4)),
@@ -1482,7 +1665,10 @@ SHOTS = (
     ("lod1_hinten", dict(target=MID, yaw=38, pitch=20, distance=17.5, stage=0, level=1)),
     ("lod2_hinten", dict(target=MID, yaw=38, pitch=20, distance=17.5, stage=0, level=2)),
 )
+# the sprung hull (KIT_READY.md, Federung): a heavy machine, slow and well damped
+SUSPENSION = dict(frequency=1.1, damping=0.75, heave=0.05, pitch=1.4, roll=1.6, dive=0.9, lean=0.7)
 RIG = {"leans": False, "driveSpeed": DRIVE, "drillAxis": [0, AXIS_Y, 0], "stroke": STROKE, "riderFeet": FLOOR, "seat": [round(c, 3) for c in SEAT],
        "eye": [round(c, 3) for c in EYE],
        "track": {"pitch": round(PITCH, 5), "degreesPerLink": round(180 / K_LINKS, 4), "radius": round(TRACK_R, 5), "gauge": 2 * TRACK_X,
-                 "forward": {"KetteUnten": "-z", "KetteOben": "+z", "KetteVorn": "+x", "KetteHinten": "+x"}}}
+                 "forward": {"KetteUnten": "-z", "KetteOben": "+z", "KetteVorn": "+x", "KetteHinten": "+x"},
+                 "lowerRun": {"slopes": "Kettenfuehrung_* (slide, tilt) > KetteUnten_* even (scroll)", "wheels": "KetteUnten_* odd (slide + scroll)"}}}
