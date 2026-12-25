@@ -68,6 +68,8 @@ namespace PlanetHarvest.Vehicles
             public Material Blueprint, Lamps;
             public PartMotion Motion;
             public WalkerLegs Legs;
+            /// <summary>Struts of the kit (#527): aimed in the test run, as the delivered vehicle aims its own.</summary>
+            public StrutPairs Struts;
             /// <summary>Build drones with their anchors: tip of the welding arm (swings out with it) and start of the tractor beam.</summary>
             public Transform[] Drones, Torches, Tractors;
             public PlanetHarvest.Drones.DroneRig[] Rigs;
@@ -363,6 +365,7 @@ namespace PlanetHarvest.Vehicles
             AssemblyTest.Signals(p, total, signals, picture.Dig);
             picture.Motion?.Step(Settle, signals);
             picture.Legs?.Step(0, 0, 0, 0, 0);
+            picture.Struts?.Aim();
             if (picture.Boom) Luff(picture, BucketWheelRig.TravelLuff * AssemblyTest.Parked(p));
         }
 
@@ -506,6 +509,8 @@ namespace PlanetHarvest.Vehicles
             picture.Body = Frame(picture.Root, "Bausatz");
             var model = bay.SpawnModel(kind, picture.Body);
             RemoveColliders(picture.Body);
+            // Before the parts are read: a spring hangs in a holder of its strut from here on.
+            picture.Struts = StrutPairs.Create(model);
             picture.List = AssemblyParts.Read(model, picture.Body, picture.Table, out var nodes);
             // Everything that remembers rest poses is made before the first part moves.
             if (picture.Table != null)

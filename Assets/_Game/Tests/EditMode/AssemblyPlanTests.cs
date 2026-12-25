@@ -273,12 +273,15 @@ namespace PlanetHarvest.Tests
                 // An order of an older save has its own whole time.
                 foreach (float seconds in new[] { VehicleOrders.AssemblyDuration(kind), 5.3f })
                 {
+                    // As AssemblyView does: the struts of the kit are bound at rest and aimed after its parts have moved (#527).
+                    var struts = StrutPairs.Create(kit);
                     var end = new PartMotion(kit, AssemblyView.TestMoves(table));
                     var legs = WalkerLegs.Create(kit, table.Stroke, table.StepHeight, VehicleRig.PivotArm);
                     var signals = new float[2 * VehicleRig.Count];
                     AssemblyTest.Signals(1, seconds, signals, AssemblyTest.PeakOf(dig));
                     end.Step(AssemblyView.Settle, signals);
                     legs?.Step(0, 0, 0, 0, 0);
+                    struts?.Aim();
 
                     var rig = VehicleRig.Create(kind, delivered.transform, model);
                     Assert.IsNotNull(rig);

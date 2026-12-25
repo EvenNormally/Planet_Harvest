@@ -134,7 +134,9 @@ namespace PlanetHarvest.Tests
             try
             {
                 var drill = Object.Instantiate(asset, holder.transform).transform;
-                Transform upper = ModelLibrary.Find(drill, "KetteOben_L"), lower = ModelLibrary.Find(drill, "KetteUnten_L"), front = ModelLibrary.Find(drill, "KetteVorn_L");
+                Transform upper = ModelLibrary.Find(drill, "KetteOben_L"), front = ModelLibrary.Find(drill, "KetteVorn_L");
+                // The lower run is cut into pieces that follow the road wheels (#526): this one is the link under the rear wheel.
+                Transform lower = ModelLibrary.Find(drill, "KetteUnten_L1");
                 Assert.IsNotNull(upper);
                 Assert.IsNotNull(lower);
                 Assert.IsNotNull(front);

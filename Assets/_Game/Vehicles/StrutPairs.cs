@@ -54,16 +54,24 @@ namespace PlanetHarvest.Vehicles
                     CylinderAxis = cylinder.parent.InverseTransformDirection(axis), RodAxis = rod.parent.InverseTransformDirection(axis),
                     CylinderTurn = cylinder.localRotation, RodTurn = rod.localRotation
                 };
-                if (byName.TryGetValue("Federbein" + n + "_Spirale", out var spring) && spring.parent == cylinder)
+                if (byName.TryGetValue("Federbein" + n + "_Spirale", out var spring))
                 {
+                    string holderName = "Federbein" + n + "_Halter";
+                    // A model that was bound before keeps its holder.
+                    bool held = spring.parent && spring.parent != cylinder && spring.parent.parent == cylinder && spring.parent.name == holderName;
                     Vector3 far = byName.TryGetValue("Federbein" + n + "_Sitz", out var seat) ? seat.position : rod.position;
-                    strut.Span = Vector3.Dot(far - spring.position, axis);
-                    if (strut.Span > 1e-4f)
+                    strut.Span = held || spring.parent == cylinder ? Vector3.Dot(far - spring.position, axis) : 0;
+                    if (held) strut.Holder = spring.parent;
+                    else if (strut.Span > 1e-4f)
                     {
                         // A transform scales along its own axes only: a holder with its y along the strut carries the spring.
-                        var holder = new GameObject("Federbein" + n + "_Halter").transform;
+                        // It takes the spring's place among the cylinder's children: the order of the parts stays what the
+                        // model has (the assembly pairs the parts of two copies by their order).
+                        var holder = new GameObject(holderName).transform;
+                        int place = spring.GetSiblingIndex();
                         holder.SetParent(cylinder, false);
                         holder.SetPositionAndRotation(spring.position, Quaternion.FromToRotation(Vector3.up, axis));
+                        holder.SetSiblingIndex(place);
                         spring.SetParent(holder, true);
                         strut.Holder = holder;
                     }

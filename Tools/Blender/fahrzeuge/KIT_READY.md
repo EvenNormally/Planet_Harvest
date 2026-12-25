@@ -53,12 +53,12 @@ Budgets der heutigen Module (Richtwert für neue Fassungen: LOD0 bis rund 125 % 
 
 | Fahrzeug | LOD0 / LOD1 / LOD2 |
 | --- | --- |
-| HoverBike | 36.000 / 12.600 / 2.880 |
-| HoverHauler | 58.000 / 20.300 / 4.640 |
-| Riesenbohrer | 68.000 / 23.800 / 5.440 |
+| HoverBike | 38.500 / 13.400 / 3.050 |
+| HoverHauler | 61.500 / 21.500 / 4.900 |
+| Riesenbohrer | 73.400 / 25.600 / 5.870 |
 | Schaufelradbagger | 105.000 / 36.700 / 8.400 |
-| Schwebe-Sammler | 74.000 / 25.900 / 5.920 |
-| Kristall-Krabbler | 105.000 / 36.750 / 8.400 |
+| Schwebe-Sammler | 79.900 / 27.960 / 6.390 |
+| Kristall-Krabbler | 108.500 / 36.750 / 8.400 |
 | Leviathan | 115.000 / 40.000 / 9.200 |
 | Transportdrohne | 27.500 / 9.600 / 2.200 |
 
@@ -82,6 +82,13 @@ Jedes Fahrzeug mit Bodenkontakt hat eine Federung, die das Spiel aus dem echten 
 - An Federbein-Teilen hängt nichts. Posen, Bilder und die Netzprüfung richten die Federbeine wie das Spiel aus (`Vehicle.aim`).
 - `SUSPENSION` im Modul nennt die Zahlen des gefederten Körpers fürs Manifest: `frequency` (Hz), `damping` (1 = aperiodisch),
   `heave` (m), `pitch` und `roll` (Grad, größter Ausschlag), `dive` (Grad bei voller Bremsung), `lean` (Grad in der Kurve).
+  Das ist der Vorschlag des Modells. **Im Spiel gelten die Zahlen in `SuspensionSpec.Of` (`Vehicles/Suspension.cs`)**, die an der
+  Fahrmessung eingestellt sind (QA-033); nur die Federwege dort müssen die des Modells sein. `manifest_to_cs.py` druckt beide
+  als Kommentarzeile.
+- Alle Zeilen auf `Travel<i>`, die zusammen ein Bild ergeben (Rad, Schwinge, Kettenstück), tragen dieselbe `ease`; sonst trennen
+  sich Rad und Kette. Lenkung steht als letzte Zeile eines Teils, das auch wippt (spätere Zeilen drehen außen).
+- Stationen dürfen an einem anderen Teil als `Rumpf` hängen, wenn `Rumpf` sich dreht (Bagger: `Unterwagen`).
+- Die Montage (`AssemblyView`) richtet die Federbeine im Probelauf wie das gelieferte Fahrzeug aus.
 
 ## Regeln
 
