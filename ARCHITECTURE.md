@@ -97,12 +97,20 @@ Entscheidungen #362–#385. Die Kanone ersetzt den Space Elevator; `EarthElevato
   Erst die Ankunft zahlt Mengengeld und Bonus, schließt die Stufe, öffnet die nächste und meldet `ContractsRewarded`. `Hold`
   (Absenken) sperrt neue Laderfahrten und den Schuss; was schon am Arm hängt oder fliegt, kommt an, und die Plattform wartet
   darauf (#385). `ForceStage` nur für Entwicklermodus und Szenarien.
-- **Kernanker (#531):** Der Boden unter der Kanone ist nicht geschützt, auch nicht um den Kernanker unter dem Turm
-  (`EarthMining.IsProtected` kennt nur noch das Fundament eines Teleporters am Boden). Ist er abgebaut, steht der Stahlanker des
-  Modells (`SE_CoreAnchor`) frei; `EarthElevator.SolidAnchor` gibt ihm einen Körper aus den Maßen des Modellteils
-  (`SpaceElevatorRig.AnchorCentre/-Radius/-Length`) auf der Ebene `Structure`: Körper stoßen an, Werkzeuge zielen hindurch.
-  Das Absenken ist unverändert: `SampleFootprint` lässt den Bereich um den Anker aus, `ReleaseAnchor` räumt und bucht, was dort
-  noch steht. Für die Inselsuche der Drohnen ist der Bereich kein Anker mehr.
+- **Schaft statt Standfüße (#531, #532):** Die Kanone hat keine Beine. Sie steht auf einem Schaft, der von ihrer Nabe bis ins
+  Planetenherz reicht, und fährt beim Absenken an ihm herunter. Das Modell enthält ein Stück (`SE_Shaft_Segment`, 8 m, Ursprung
+  unten), den Anker auf dem Herz (`SE_Shaft_Foot`) und den Antrieb im Antriebsschacht der Nabe (`SE_Shaft_Drive`, sechs Ritzel
+  `SE_Shaft_Pinion_NN` auf Zahnstangen, sechs Bremsbacken `SE_Shaft_Clamp_NN`, Warnlampen `SE_Shaft_Signal`).
+  `Logistics/CannonShaft` stapelt Kopien des Stücks vom oberen Ende bei der Landung bis ins Herz, **fest am Planeten** (je
+  Kopie eine eigene Detailstufen-Gruppe), und schneidet den Stapel dort ab, wo die Plattform steht: Das angeschnittene Stück
+  bekommt ein eigenes Netz, dessen Punkte über der Schnittebene auf die Ebene gedrückt werden; sie liegt in der Nabe und ist nie
+  zu sehen. Regeln rein in `Logistics/ShaftPlan` (Anzahl, Schnitt, Ritzelwinkel, Backen). `SpaceElevatorRig.DriveShaft` dreht die
+  Ritzel um Tiefe ÷ Teilkreisradius und schiebt die Backen; sie öffnen in der Warnzeit und schließen nach dem Aufsetzen.
+  Alles folgt aus Landung und Tiefe der Plattform: nichts davon steht im Spielstand oder im Netz.
+  **Boden:** Unter der Kanone ist nichts geschützt, auch nicht um den Schaft (`EarthMining.IsProtected` kennt nur noch das
+  Fundament eines Teleporters am Boden). Der Schaft hat einen Körper auf der Ebene `Structure`: Körper stoßen an, Werkzeuge
+  zielen hindurch. Das Absenken ist unverändert: `SampleFootprint` lässt den Bereich um den Schaft aus, `ReleaseAnchor` räumt
+  und bucht, was dort noch steht. Für die Inselsuche der Drohnen ist der Bereich kein Anker mehr.
 - **Szene (`Logistics/EarthElevator`):** zwölf Plätze im Ring um das Rohr, Platz i gehört Material i des Programms (`BayAzimuth`,
   `Container(material)`; `Capsule(material)` nur, solange die Stufe es verlangt). Auf jedem steht immer eine `StageCapsule` aus
   der Vorlage ihres Materials (`SpaceElevatorRig.CapsuleFor(ContainerKind)`): offen (`Open`, Größe logarithmisch über `ScaleFor`,
@@ -327,7 +335,7 @@ Einstellung und Stufenwechsel #463, Vorladen #467, Kronen #468.
 
 ## Space Elevator v4: Plattform, Ports, Absenken
 
-> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten Plattform, Plätze, Ports mit Materialbindung, Beine, Rampen und Absenken (`Hold` hält jetzt Laderarm und Schuss an), nicht mehr die alten Container und die Kabinenfahrten. Das Versandterminal heißt jetzt Ladestand.
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten Plattform, Plätze, Ports mit Materialbindung, Rampen und Absenken (die Teleskopbeine sind seit #532 durch den Schaft ersetzt) (`Hold` hält jetzt Laderarm und Schuss an), nicht mehr die alten Container und die Kabinenfahrten. Das Versandterminal heißt jetzt Ladestand.
 
 Modell `BlenderExports/SpaceElevator/Scripts/se_build_v4.py`, Import Maßstab 1. `SpaceElevatorRig` liest Plätze
 (`SE_Slot_XX`), Ports (`SE_Port_XX` mit Ring/Licht/Schild), Teleskopbeine (`SE_Leg_XX`) und beide Rampen aus dem
