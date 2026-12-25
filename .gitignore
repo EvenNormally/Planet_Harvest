@@ -151,3 +151,7 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 __pycache__/
+
+# Sound kit: source packs stay with their authors, builds are regenerated (Tools/Audio/KIT_READY.md)
+/Tools/Audio/quellen/
+/Tools/Audio/out/

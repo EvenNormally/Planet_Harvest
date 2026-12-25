@@ -1,0 +1,692 @@
+{
+ "hinweis": "Fremde Aufnahmen für den Klangbausatz. Nur CC0. Eintragen mit fetch_quellen.py --add.",
+ "pakete": {
+  "kenney_scifi": {
+   "titel": "Sci-Fi Sounds",
+   "urheber": "Kenney",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/sci-fi-sounds",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/sci-fi_sounds.zip",
+     "sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04"
+    }
+   ]
+  },
+  "kenney_interface": {
+   "titel": "Interface Sounds",
+   "urheber": "Kenney",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/interface-sounds",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+     "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+    }
+   ]
+  },
+  "kenney_rpg": {
+   "titel": "50 RPG sound effects",
+   "urheber": "Kenney",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/50-rpg-sound-effects",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+     "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231"
+    }
+   ]
+  },
+  "kenney_ui": {
+   "titel": "51 UI sound effects (buttons, switches and clicks)",
+   "urheber": "Kenney",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/UI_SFX_Set.zip",
+     "sha256": "66026b9e39859b85964dbb3ee7a2d1fc46a6a406bb3e97c8b0defee0e25fb369"
+    }
+   ]
+  },
+  "kenney_digital": {
+   "titel": "63 Digital sound effects (lasers, phasers, space etc.)",
+   "urheber": "Kenney",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/Digital_SFX_Set.zip",
+     "sha256": "022f0f4b73da55989567fe2b373c8af89d74f5d015257e293cab497ca606d063"
+    }
+   ]
+  },
+  "tinyworlds_steps": {
+   "titel": "Different steps on wood, stone, leaves, gravel and mud",
+   "urheber": "TinyWorlds",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+     "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b"
+    }
+   ]
+  },
+  "fantozzi_steps": {
+   "titel": "Fantozzi's Footsteps (Grass/Sand & Stone)",
+   "urheber": "Fantozzi",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z",
+     "sha256": "415d360e0911c1c1c5355ee94023b772e6f4044f59b9b580610e7dbffd1840fd"
+    }
+   ]
+  },
+  "rubberduck_100a": {
+   "titel": "100 CC0 SFX",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/100-cc0-sfx",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+     "sha256": "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706"
+    }
+   ]
+  },
+  "rubberduck_100b": {
+   "titel": "100 CC0 SFX #2",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/100-cc0-sfx-2",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/sfx_100_v2.zip",
+     "sha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    }
+   ]
+  },
+  "rubberduck_break": {
+   "titel": "75 CC0 breaking / falling / hit sfx",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip",
+     "sha256": "e6ee04d91c5f4d30cfda1260d2c9d1faf96fda36319287215fbd07bcb1a80451"
+    }
+   ]
+  },
+  "rubberduck_water": {
+   "titel": "40 CC0 water / splash / slime SFX",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/water-splash-slime-sfx.zip",
+     "sha256": "7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba"
+    }
+   ]
+  },
+  "rubberduck_scifi": {
+   "titel": "50 CC0 Sci-Fi SFX",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/50-cc0-sci-fi-sfx",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/sci-fi-sfx.zip",
+     "sha256": "7824c08e54b5b68d6c70ced9d8fe9e47f86ce19c1d8d47d093e1dc1b579f78ec"
+    }
+   ]
+  },
+  "rubberduck_loops": {
+   "titel": "30 CC0 SFX loops",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/30-cc0-sfx-loops",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/sfx_loops.zip",
+     "sha256": "9c013474c7e56192a0d1b2840535a1e1d8b93166948d4a9f7136bb6c3d5421cd"
+    }
+   ]
+  },
+  "rubberduck_bang": {
+   "titel": "25 CC0 bang / firework SFX",
+   "urheber": "rubberduck",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/25-cc0-bang-firework-sfx",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/25-CC0-bang-sfx.zip",
+     "sha256": "c0c9ecc11e2dc0d190f0cced755569858234b8528286bc83becb6314c663407f"
+    }
+   ]
+  },
+  "oga_water_waves": {
+   "titel": "Water Waves",
+   "urheber": "transitking",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/water-waves",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/transitking-wave-prev.ogg",
+     "sha256": "4b7e6939f872ef8515f4ce511299c14d94efec8218c96c4fb74f5d5a7a105166"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_01_cc0-11505__transitking__wavesound.flac",
+     "sha256": "0bd84b2061a82c234470bd4e16efc6ab24851928d3f93e1757bfea048b2d7a33"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_02_cc0-11505__transitking__wavesound.flac",
+     "sha256": "afa112a66c4cafe06ef76d5e2d4d00a701d4520c58eef63b862afa771991d77a"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_03_cc0-11505__transitking__wavesound.flac",
+     "sha256": "1657a0002367e6e97eb34fc9f4d841f4a910981450c634bdc6c09ae1978049c1"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_04_cc0-11505__transitking__wavesound.flac",
+     "sha256": "6c5b59562bf9b00e77f7bd8d6550912b6326e190ce97e9b8c1a1faa887bb4fac"
+    }
+   ]
+  },
+  "oga_beach_waves": {
+   "titel": "Beach Ocean Waves",
+   "urheber": "jasinski",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/beach-ocean-waves",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/jasinski-wave-prev.ogg",
+     "sha256": "7f2069b19449a8eabbd9d738c2d5cb07e718db5481f41bdf1347d4d713141c81"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_01_cc0-18363__jasinski__alkaibeach.flac",
+     "sha256": "fcfca178eca2eac536e8c2a4ed5cf8096e44c921acd587047b3d9f1d7845435c"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_02_cc0-18363__jasinski__alkaibeach.flac",
+     "sha256": "53b5c28c0edc36f049e77e65f2cf8a86135103328c44c1507c416e6469d18096"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_03_cc0-18363__jasinski__alkaibeach.flac",
+     "sha256": "fc795f95f352b354867d69a587daecb8815334e28e3b56a7798c5f3005349054"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wave_04_cc0-18363__jasinski__alkaibeach.flac",
+     "sha256": "3c490e736365fdd617ce8405470d8878fc6146d9a8dba448d622addb01cfff3b"
+    }
+   ]
+  },
+  "oga_windy": {
+   "titel": "windy ambient noise",
+   "urheber": "Some Weirdo",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/windy-ambient-noise",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/windy_ambiance.ogg",
+     "sha256": "3ae3bcf15ae9d698eaad4effe4f76f245f9d25650eab7b082460e22975f9eee2"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/windy_ambiance_0.ogg",
+     "sha256": "3ae3bcf15ae9d698eaad4effe4f76f245f9d25650eab7b082460e22975f9eee2"
+    }
+   ]
+  },
+  "oga_wind_whoosh": {
+   "titel": "wind whoosh loop",
+   "urheber": "SketchMan3",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/wind-whoosh-loop",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/wind%20woosh%20loop.ogg",
+     "sha256": "0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/wind%20woosh%20loop_0.ogg",
+     "sha256": "0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac"
+    }
+   ]
+  },
+  "oga_metal_impact": {
+   "titel": "Metal Impact Sounds",
+   "urheber": "BMacZero",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/metal-impact-sounds",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/bing1.wav",
+     "sha256": "d14941ce27e6b409e0cd941eaad7201d613070a4c3eb9c3627fec4cf3ae686e4"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/bong1.wav",
+     "sha256": "a6558d186f2843aefa212d567963b0ad79a6f78614bcf650f519620fc1549a6d"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/clink1_0.wav",
+     "sha256": "0d439cd2b1f36f501b94c39661e39f91d160affe25c79f77dff7a2cd0ed7eadd"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/clink2.wav",
+     "sha256": "ecbf5a221f2aff32376b8584eea875d0b7d9963d22f6c16e237f5e7b63f51dc2"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/clink3.wav",
+     "sha256": "dd07516e51e9092efc36d13668de7d29d096955a437894cedeb5064933e2650f"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/thud2.wav",
+     "sha256": "5fb5c1b37a95cb6716d0bb529a0b9fe1ae9f3e2228b8f30c5c3dcbb1b570a3af"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/thud3.wav",
+     "sha256": "3aa636679ffdc9602d27655ca59a7c7342ae137b68e54c61aad0fb3c414506ca"
+    }
+   ]
+  },
+  "oga_metal_interactions": {
+   "titel": "Metal Interactions",
+   "urheber": "qubodup",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/metal-interactions",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/metal_interactions.7z",
+     "sha256": "f9443ead6d1346d89c899e7916494ebc88f050073e1604f1e2f27851dba35a34"
+    }
+   ]
+  },
+  "oga_steam": {
+   "titel": "Steam release sounds",
+   "urheber": "bart",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/steam-release-sounds",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/steam_hisses.zip",
+     "sha256": "7dc5ae6f43ef0e9a47b8333e1e1508463cb64877ab06baa0259c643a9ab4677f"
+    }
+   ]
+  },
+  "oga_drips": {
+   "titel": "Dripping water loop",
+   "urheber": "Independent.nu",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/dripping-water-loop",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/atmo.mp3",
+     "sha256": "8f68c1d115cf21b7fc952d1a7e95d17cb17c6153121171cdca51785dfff5397d"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/atmosbasement.mp3_.flac",
+     "sha256": "247c0ef181c8ba8d190a6194f6ea02d9defb23b70194c52c7f9187b5b7b1cc61"
+    }
+   ]
+  },
+  "oga_splashes": {
+   "titel": "6 Short water splashes",
+   "urheber": "ezwa",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/6-short-water-splashes",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/ezwa-water_splash.7z",
+     "sha256": "6187fa510cb7b5e8c3ac7c79f294ddc0e44d07472758bf6ecf2628a372ae9a26"
+    }
+   ]
+  },
+  "oga_alien_animals": {
+   "titel": "Alien Animal Sounds",
+   "urheber": "wubitog",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/alien-animal-sounds",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/Alien%20animals.zip",
+     "sha256": "52a649d2d1b9c1428509318156f796cd82f00aff42508256b65cf15b526b402e"
+    }
+   ]
+  },
+  "oga_metal_steps": {
+   "titel": "Metal footsteps on concrete",
+   "urheber": "Thimras",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/metal-footsteps-on-concrete",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/metal_steps_48k24b.7z",
+     "sha256": "3df6f81f669dd2f5bf83b8dab46cd0942bd86e7d33cc4409f1ba8470a9df488d"
+    }
+   ]
+  },
+  "oga_wood_metal": {
+   "titel": "Wood and Metal Sound Effects: Volume 2",
+   "urheber": "Ogrebane",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/wood-and-metal-sound-effects-volume-2",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/wood_and_metal_vol.2_0.zip",
+     "sha256": "91fd8fdac3d4f900223b96595e48610a6f3934c05cfa2bf5a4c9030f43a6f985"
+    }
+   ]
+  },
+  "oga_dungeon": {
+   "titel": "Loopable Dungeon Ambience",
+   "urheber": "JaggedStone",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/loopable-dungeon-ambience",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/dungeon_ambient_1.ogg",
+     "sha256": "df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/dungeon_ambient_1_0.ogg",
+     "sha256": "df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e"
+    }
+   ]
+  },
+  "oga_cave_in": {
+   "titel": "Cave In",
+   "urheber": "StarNinjas",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/cave-in",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/cave_in_-_starninjas.ogg",
+     "sha256": "345472d1ebf1517018463b9e314b9d99290881d587e543e7bb08219eb3a007b8"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/cave_in_-_starninjas_0.ogg",
+     "sha256": "345472d1ebf1517018463b9e314b9d99290881d587e543e7bb08219eb3a007b8"
+    }
+   ]
+  },
+  "oga_impact": {
+   "titel": "Impact",
+   "urheber": "qubodup",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/impact",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+     "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b"
+    }
+   ]
+  },
+  "oga_rain": {
+   "titel": "Rain (loopable)",
+   "urheber": "Ylmir",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/rain-loopable",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/Rain%20MP3.zip",
+     "sha256": "89c275fda7759584b471985af370386eff25a87ee7babfccd4e9d0ac2210c6df"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/Rain%20OGG.zip",
+     "sha256": "e68f3e1c77493cf43bec84cebff5043bff6be9ce16d59b24caa988cd460aa75b"
+    }
+   ]
+  },
+  "oga_swamp": {
+   "titel": "Swamp Environment Audio",
+   "urheber": "LokiF",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/swamp-environment-audio",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/swamp_sounds.zip",
+     "sha256": "9539b9c24e8e9f483b00db67ef93060af211ec09b33e71eb6e815f093b6453ac"
+    }
+   ]
+  },
+  "oga_steamboat": {
+   "titel": "Steamboat Engine Sound",
+   "urheber": "Spring Spring",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/steamboat-engine-sound",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/steamboat_engine.mp3",
+     "sha256": "3e2a91b3ea5a0c7ff8ef4b9d0173fd9a067c5b00515a821f27e6bc96776ef16d"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/steamboat_engine.wav",
+     "sha256": "6f96a92170ec7bccffde3236b7ce020b9e692bd607c398441dcbdbaf2db90677"
+    }
+   ]
+  },
+  "oga_device_loop": {
+   "titel": "Electronic device loop",
+   "urheber": "qubodup",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/electronic-device-loop",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/montageAudio-20120408%40142651.mp3",
+     "sha256": "6826df114c1909c50087549df936bfeba0bf19ff47dbba8775acee4bc29945dd"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/qubodup-edev.flac",
+     "sha256": "d361ad8b7762bde722c5c941cc754c9bb1a07e6b6f02029a499d23713100f9f0"
+    }
+   ]
+  },
+  "oga_machine_down": {
+   "titel": "Machine shutting down",
+   "urheber": "Cough-E",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/machine-shutting-down",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/MachinePowerOff.ogg",
+     "sha256": "95850bb053f906ab086c49f57f81bc861a2d9dc478fd7b5056a3997ce7359c3d"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/MachinePowerOff_0.ogg",
+     "sha256": "95850bb053f906ab086c49f57f81bc861a2d9dc478fd7b5056a3997ce7359c3d"
+    }
+   ]
+  },
+  "oga_drill": {
+   "titel": "Quick Drill Fix",
+   "urheber": "qubodup",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/quick-drill-fix",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/montageAudio-20120408%40153627.mp3",
+     "sha256": "3a8dd5ffba8d6472ec09788ca78b6f43a638d333676f68e3061356cdce2ed7a9"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/roboticsqueeze.flac",
+     "sha256": "a7b78d2ac9f2169e912f0f2efc635f42370b2abebee7569a56faaca932766480"
+    }
+   ]
+  },
+  "oga_electricity": {
+   "titel": "Electricity Game Sound Pack",
+   "urheber": "faxcorp",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/electricity-game-sound-pack",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/charge.wav",
+     "sha256": "397e4a4da793558cc541d9fce3da5791cb21dddadf31c02442e67f3a58cbe1c8"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/chargestart.wav",
+     "sha256": "af02239346e70f3a7d75113e19d0bf5c6605c1b3bc3cc3f38fffab2b1f731210"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/crackleelectricityloop.wav",
+     "sha256": "c872ff9719f9bdf503e5d87fe9b1b128255fe2f9506e3a380ff022b83e0b7be8"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/death_1.wav",
+     "sha256": "2314f32261ccd8d8aae0c96239107b91e5e0e93b2664f598a9495aa8cb02524d"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/deathboom.wav",
+     "sha256": "fa7943c117f367b205bf808486d249c22e894f19e5641608a1a25c25d6d7ad39"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/electricitysoundspreview.mp3",
+     "sha256": "80ef3c919328e9944abaf6f271c6bdb9ac5d852be024ec7dbc31667eb1a8d3d6"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/groundhit.wav",
+     "sha256": "34b04cf82aa1323dbb241567b0b4a1b64669984670f42f155b552860a9554174"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/hit.wav",
+     "sha256": "03d05a1249c45d795382f840c35563c0f151423afd47c04a4af7a81bad2f32fc"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/killconfirmed.wav",
+     "sha256": "d445a13e03d500b52c49be508955be2c0c97633d7b3ce8cdad53dff24513164f"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/powerdown.wav",
+     "sha256": "3db6a8a58a9b71460dda4208c14b347a02086c1567d0e870d1e5370f75611bb5"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/powerup.wav",
+     "sha256": "83995e33a847656ec6120e111de27293be962437ff79b7d85ca061ba374bfb4c"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/recharge.wav",
+     "sha256": "d79959002eae63aa86b506b3e1a3ef87f802d88a34227ae3ed19cf1211556f73"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/shieldhit.wav",
+     "sha256": "6213e372a3aaafa0a4b33cc04e2f62ca97d20f3d91cf3506464d8cc9dc899625"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/shieldloop.wav",
+     "sha256": "bb5fdba1fdbbd44a00143af7da8b86bf9581c3f2a8e22445c8601f51539dc801"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/snaploop.wav",
+     "sha256": "350f26e58c47d2f061b0aa6681c245357258cb3084bcb0c48d34ddc8fca28cde"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/teleport_1.wav",
+     "sha256": "93d6e931e26b93827a8980a21f203d8ca9d03ccc6dc19129e3241b900c11de49"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/turbo.wav",
+     "sha256": "427067b54b65d2f4c34850e94834cc4e96eb25d44443ee48087110253bfba802"
+    }
+   ]
+  },
+  "oga_space_winds": {
+   "titel": "Space Winds",
+   "urheber": "aquinn",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/space-winds",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/space-wind.mp3",
+     "sha256": "3bdabe35e510365c38bef3c47f140c05efb2ba677350e67390298dda001058dd"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/space-wind_0.mp3",
+     "sha256": "3bdabe35e510365c38bef3c47f140c05efb2ba677350e67390298dda001058dd"
+    }
+   ]
+  },
+  "oga_park": {
+   "titel": "Park ambiences",
+   "urheber": "Thimras",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/park-ambiences",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/ambience_preview.ogg",
+     "sha256": "13640a1e090bcbb94bf6f82731469c26e7297449f113823bde767a033bb50a2b"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/park_ambience_birds.wav",
+     "sha256": "dc1a5ac34b89cab7f8f261b53a23da7c1c5e3cc895aae4cb6fb4a1a04001b2af"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/park_ambience_river.wav",
+     "sha256": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/park_ambience_wind.wav",
+     "sha256": "5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a"
+    }
+   ]
+  },
+  "oga_far_explosion": {
+   "titel": "Muffled Distant Explosion",
+   "urheber": "NenadSimic",
+   "lizenz": "CC0",
+   "seite": "https://opengameart.org/content/muffled-distant-explosion",
+   "gelesen": "2026-12-25",
+   "dateien": [
+    {
+     "url": "https://opengameart.org/sites/default/files/NenadSimic%20-%20Muffled%20Distant%20Explosion.wav",
+     "sha256": "13a0bf75af94ec6d332bc71cba489b573466e05c4b17288158b3d683b41de39f"
+    },
+    {
+     "url": "https://opengameart.org/sites/default/files/nenadsimic__muffled%20distant%20explosion.ogg",
+     "sha256": "5bd6b9e520f5c92dbd830edd405613745e6c15b0cd9ee8e77e82bcb73d0ff375"
+    }
+   ]
+  }
+ }
+}
