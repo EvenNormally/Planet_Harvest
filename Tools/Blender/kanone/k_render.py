@@ -104,7 +104,8 @@ _stack = []
 
 
 def climb(travel=0.0, release=0.0, count=5):
-    """Climbing gear in a pose of k_shaft_pose: `count` stacked segments, cut at the top as in the game, foot on the heart."""
+    """Climbing gear in a pose of k_shaft_pose: `count` stacked segments, cut at the top as in the game, foot on the heart;
+    count 0 = the bare model as it is exported."""
     for o in _stack:
         bpy.data.objects.remove(o)
     _stack.clear()
@@ -112,9 +113,9 @@ def climb(travel=0.0, release=0.0, count=5):
     rest = {n: _base.setdefault(n, obj(n).matrix_world.copy()) for n in Sp.PINIONS + Sp.CLAMPS + (Sp.SEGMENT, Sp.FOOT)}
     for n, M in Sp.poses({n: K.U(rest[n].translation) for n in Sp.PINIONS + Sp.CLAMPS}, travel, release).items():
         obj(n).matrix_world = Ps.blender(M) @ rest[n]
-    obj(Sp.FOOT).matrix_world = Ps.blender(Sp.shaft(travel)) @ rest[Sp.FOOT]
+    obj(Sp.FOOT).matrix_world = Ps.blender(Sp.foot(travel)) @ rest[Sp.FOOT] if count else rest[Sp.FOOT]
     seg = obj(Sp.SEGMENT)
-    seg.hide_render = True
+    seg.hide_render = count > 0
     for i in range(count):
         M = Ps.blender(Sp.shaft(travel, i)) @ rest[Sp.SEGMENT]
         c = bpy.data.objects.new("K_Shaft_%d" % i, seg.data.copy())
@@ -162,7 +163,8 @@ def shaft_jobs(sun):
             extra = [lamp(*q) for q in lamps]
             r = Lo.HEART_R
             top = Lo.ANCHOR_TIP + travel
-            extra.append(lathe_ground("K_Heart", [(r * math.sin(math.radians(2 * k)), top - r + r * math.cos(math.radians(2 * k)) - 0.02) for k in range(24)], (0.02, 0.10, 0.13), glow=0.12))
+            if count:
+                extra.append(lathe_ground("K_Heart", [(r * math.sin(math.radians(2 * k)), top - r + r * math.cos(math.radians(2 * k)) - 0.02) for k in range(24)], (0.02, 0.10, 0.13), glow=0.12))
             if pit:
                 wall = [(26, -0.35), (24.5, -3), (25.2, -6), (22.5, -10), (23.0, -15), (20.2, -19), (20.6, -24), (17.5, -29), (13.6, top - 5.3)]
                 extra.append(lathe_ground("K_Turf", [(62, -6.5), (48, -2.6), (36, -0.9), wall[0], (25.9, -1.0)], (0.13, 0.33, 0.06), 95, 285))
@@ -171,7 +173,6 @@ def shaft_jobs(sun):
             climb(travel, release, count)
             job()
             climb(0, 0, 0)
-            bpy.data.objects[Sp.SEGMENT].hide_render = False
             for o in extra:
                 bpy.data.objects.remove(o)
             for o in gone:
@@ -188,6 +189,8 @@ def shaft_jobs(sun):
     jobs = {
         "shaft_full": view(lambda: shot("30_schaft_gesamt", (13, -7, 76), (0, 2.5, 0), 27, (1100, 1300)), pit=True, lamps=[(eye(17, 320, -12), 9000, 4.0), (eye(15, 40, -24), 5000, 4.0)]),
         "shaft_whole": view(lambda: shot("30b_schaft_ganze_kanone", (30, 6, 150), (0, 23, 0), 40, (900, 1500)), pit=True, lamps=[(eye(17, 320, -12), 9000, 4.0), (eye(15, 40, -24), 5000, 4.0)]),
+        "bare": view(lambda: shot("39_modell_ohne_welt", (50, 14, 135), (0, 38, 0), 40, (900, 1300)), count=0),
+        "bare_foot": view(lambda: shot("39b_modell_fuss_am_segment", eye(13, 24, Lo.FOOT_Y - 1.2), (0, Lo.FOOT_Y + 1.6, 0), 28), count=0, lamps=[(eye(10, 60, -9), 900, 1.5), (eye(10, 330, -4), 600, 1.5, (0.8, 0.9, 1))]),
         "shaft_pit": view(lambda: shot("31_grube_blick_nach_oben", eye(10.5, 44, -7.6), (0.2, 0.2, 0.0), 21), lamps=under),
         "shaft_pit_far": view(lambda: shot("31b_unterseite", eye(19, 40, -9), (0, 0.6, 0), 24), lamps=under + [(eye(15, 100, -8), 1500), (eye(15, 330, -8), 1500)]),
         "shaft_pit_low": view(lambda: shot("31c_schacht_senkrecht", eye(4.6, 47, -5.2), eye(2.6, 40, 1.0), 20), lamps=under + gear),

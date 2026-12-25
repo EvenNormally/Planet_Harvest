@@ -315,7 +315,10 @@ def shaft():
         expect(jump < 0.12, "LOD%d segment: shade jumps by %.2f at the joint" % (lod, jump))
         far = max(map(radius, local))
         expect(far <= Lo.SHAFT_R, "LOD%d segment radius %.3f" % (lod, far))
-        foot = [K.U(v.co) for v in bpy.data.objects["SE_Shaft_Foot" + tail].data.vertices]
+        anchor = bpy.data.objects["SE_Shaft_Foot" + tail]
+        at = K.U(anchor.matrix_world.translation)
+        expect((at - Vector((0, Lo.SHAFT_TOP - Lo.SHAFT_SEG, 0))).length < 1e-4, "LOD%d foot does not stand at the end of the segment" % lod)
+        foot = [K.U(v.co) for v in anchor.data.vertices]
         expect(max(q.y for q in foot) <= -0.03, "LOD%d foot reaches %.4f" % (lod, max(q.y for q in foot)))
         expect(max(map(radius, foot)) <= 6.0, "LOD%d foot radius %.3f" % (lod, max(map(radius, foot))))
         for n in SHAFT_PROPS:

@@ -36,8 +36,13 @@ def shaft(travel, index=0):
     return Matrix.Translation(UP * (travel - index * Lo.SHAFT_SEG))
 
 
+def foot(travel):
+    """The anchor on the heart (its top at Lo.ANCHOR_TIP in the renders), fixed to the planet like the shaft."""
+    return Matrix.Translation(UP * (Lo.ANCHOR_TIP - Lo.FOOT_Y + travel))
+
+
 def poses(pivots, travel=0.0, release=0.0):
-    """{part: Unity-space transform} for pivots = {part: Vector}; the shaft itself comes from shaft()."""
+    """{part: Unity-space transform} for pivots = {part: Vector}; shaft and anchor come from shaft() and foot()."""
     out = {n: pinion(pivots[n], travel) for n in PINIONS}
     out.update({n: clamp(pivots[n], release) for n in CLAMPS})
     return out

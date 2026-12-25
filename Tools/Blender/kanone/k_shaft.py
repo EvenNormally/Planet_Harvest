@@ -268,12 +268,13 @@ CLAW = [(2.95, -0.08, 0.34), (3.3, -0.045, 0.36), (4.55, -0.045, 0.38), (5.2, -0
 
 
 def build_foot(m):
-    y0 = Lo.ANCHOR_TIP
+    y0 = Lo.FOOT_Y
     f = m.part("SE_Shaft_Foot", "SUP", (0, y0, 0), {"ph_non_minable": True, "ph_length": Lo.HEART_R,
                "ph_role": "anchor of the shaft on the planet heart, pivot = highest point of the heart on the axis, ph_length = radius of the heart it is shaped for"})
     T = Matrix.Translation((0, y0, 0))
-    # collar the shaft stands in, saddle plate that follows the heart, skirt into it
-    f.lathe([(1.6, -0.9), (1.6, -0.05), (3.0, -0.05), (3.1, -0.11), (3.9, heart(3.9) + 0.17), (4.05, heart(4.05) + 0.1), (4.05, -1.12), (3.8, -1.12), (3.6, -0.9)], "graphite", n=24, closed=True, m=T, wear=0.5)
+    # collar the shaft stands in, saddle plate that follows the heart, skirt into it. The collar is closed across the axis: in
+    # the bare model it is the lid of the open tube above it, on the heart the shaft runs through it
+    f.lathe([(0, -0.9), (0, -0.05), (3.0, -0.05), (3.1, -0.11), (3.9, heart(3.9) + 0.17), (4.05, heart(4.05) + 0.1), (4.05, -1.12), (3.8, -1.12), (3.6, -0.9)], "graphite", n=24, closed=True, m=T, wear=0.5)
     if K.CUR_LOD == 0:
         f.rivets([(polar(3.5, 60 * k + s, y0 - 0.168), polar(0.13, 60 * k + s, 1)) for k in range(6) for s in (15, 22, 38, 45)], 0.08, 0.05, "steel", 4)
     n, trim = len(CLAW), 15 if K.CUR_LOD == 0 else 0

@@ -38,7 +38,7 @@ AUDIT_ALLOW = (
     ("group", "SE_Tower_Base", "SE_Tower_Segment_01", None, 0, "the shot drives the barrel into the hollow breech, that is the recoil"),
     ("graze", "SE_Bridge_Ramp", "SE_Bridge_Straight", None, 0, "railing and girder of the pitched ramp reach into the module before it and close the hinge"),
     ("graze", "SE_BridgeB_Ramp", "SE_BridgeB_Straight", None, 0, "railing and girder of the pitched ramp reach into the module before it and close the hinge"),
-    ("open", "SE_Shaft_Segment", "*", (0, -6.1, 0), 2.72, "open foot of the one modelled segment: the game stacks the next segment under it, the last one ends in the heart"),
+    ("open", "SE_Shaft_Segment", "*", (0, -6.1, 0), 2.72, "open foot of the one modelled segment: the game stacks the next segment under it, the last one ends in the heart; here the lid of SE_Shaft_Foot closes it"),
     ("open", "SE_Capsule_StasisRing_Glass", "*", None, 0, SHELL),
     ("open", "SE_Capsule_CoreField_Glass", "*", None, 0, SHELL),
     ("open", "SE_Capsule_PrismBox_Glass", "*", None, 0, SHELL),
