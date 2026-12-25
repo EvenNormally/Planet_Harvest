@@ -801,14 +801,38 @@ namespace PlanetHarvest.Vehicles
             {
                 float step = velocity.magnitude * dt;
                 Vector3 along = velocity.normalized;
-                if (!Blocked(p, along, localUp, heading, step)) next = p + along * step;
-                else
+                if (Blocked(p, along, localUp, heading, step))
                 {
                     // Runs out against what blocks it instead of losing all speed in one frame: an edge that blocks for a
                     // frame or two no longer makes the machine pull away anew each time (#528).
                     float held = Mathf.Exp(-dt / HeavyControl.BlockedEase);
                     driveNow *= held;
                     sideNow *= held;
+                }
+                else
+                {
+                    // Driving free, something stands within the braking way: the machine slows down in time and comes to
+                    // rest in front of it instead of stopping there in one frame (#528). Digging creeps anyway.
+                    float pace = velocity.magnitude, brake = top / HeavyControl.DriveRamp, way = pace * pace / (2 * brake);
+                    if (!Digging && way > step && Blocked(p, along, localUp, heading, way))
+                    {
+                        float free = step, taken = way;
+                        for (int i = 0; i < 5; i++)
+                        {
+                            float half = (free + taken) * .5f;
+                            if (Blocked(p, along, localUp, heading, half)) taken = half;
+                            else free = half;
+                        }
+                        float allowed = HeavyControl.Approach(free - step, brake);
+                        if (allowed < pace)
+                        {
+                            float share = allowed / pace;
+                            driveNow *= share;
+                            sideNow *= share;
+                            step *= share;
+                        }
+                    }
+                    next = p + along * step;
                 }
             }
             next = FollowGround(p, next, heading, dt, boring);
@@ -854,46 +878,43 @@ namespace PlanetHarvest.Vehicles
         /// the line counts as the ground; further above the ground it is let down to that distance, higher ground lifts
         /// it as always, and without ground it falls.</para>
         /// </summary>
+        /// <summary>One frame of falling along gravity, at most <paramref name="room"/> metres (the ground under the middle).</summary>
+        private Vector3 Fall(Vector3 next, Vector3 up, float dt, float room)
+        {
+            fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
+            liftSpeed = 0;
+            return next - up * Mathf.Min(fallSpeed * dt, room);
+        }
+
         private Vector3 FollowGround(Vector3 from, Vector3 next, Vector3 heading, float dt, bool onLine = false)
         {
             Vector3 up = Up(next);
             float reach = climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f + (onLine ? LineReach : 0);
-            if (!VoxelRay(next + up * climb, -up, reach, out float distance))
-            {
-                // No ground within reach: fall along gravity (the next frame looks further).
-                fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
-                liftSpeed = 0;
-                return next - up * fallSpeed * dt;
-            }
-            if (distance < .05f)
+            bool found = VoxelRay(next + up * climb, -up, reach, out float distance);
+            // No ground within a step under the middle. A long machine whose ends still stand does not fall for that: it
+            // spans a trench or a pit (#528); what stands on a line of its own (the boring drill) keeps to that line.
+            bool hangs = !found || distance > climb + Snap;
+            if (found && distance < .05f)
             {
                 // Embedded (a wall higher than one step): stay; if even the old pose is buried, climb out.
                 fallSpeed = 0;
                 liftSpeed = 0;
                 return next == from ? from + up * Mathf.Min(LiftRate * dt, .5f) : from;
             }
-            if (onLine && distance >= climb - Snap && distance <= climb + Snap + LineReach)
+            if (found && onLine && distance >= climb - Snap && distance <= climb + Snap + LineReach)
             {
                 fallSpeed = 0;
                 liftSpeed = 0;
                 return next - up * Mathf.Clamp(distance - climb - Snap, 0, LiftRate * 1.5f * dt);
             }
-            if (distance > climb + Snap)
-            {
-                fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
-                liftSpeed = 0;
-                return next - up * Mathf.Min(fallSpeed * dt, distance - climb);
-            }
-            // Landing: the soft following takes over at the speed of the fall instead of stopping it in one frame.
-            if (fallSpeed > 0) liftSpeed = -Mathf.Min(fallSpeed, LiftRate);
-            fallSpeed = 0;
+            if (hangs && onLine) return Fall(next, up, dt, found ? distance - climb : float.MaxValue);
             // The height is the mean over the footprint: three rows of nine probes, each row set off along the heading so
             // the rows do not cross the edges of the cells together. A probe that crosses an edge moves the mean by a
             // twenty-seventh of the step, and the body follows it like a sprung mass, not at once. The probes count in
             // pairs opposite each other about the middle, and only if both find ground: on a slope (and in the drill's own
             // tunnel) the mean is then the height under the middle, not pulled down by the side that falls away.
-            float sum = distance, lever = 0, leverAll = 0, lean = 0;
-            int count = 1;
+            float sum = hangs ? 0 : distance, lever = 0, leverAll = 0, lean = 0;
+            int count = hangs ? 0 : 1;
             float half = spec.Footprint.y * .35f, wide = spec.Footprint.x * .3f;
             Vector3 across = Vector3.Cross(up, heading).normalized;
             for (int row = 0; row <= 1; row++)
@@ -910,6 +931,13 @@ namespace PlanetHarvest.Vehicles
                 lean += ahead * (back - front);
                 lever += 2 * ahead * ahead;
             }
+            // Falling: nothing under the middle and not enough of the footprint stands on both sides of it.
+            // Spanned is only a gap under the middle: nearly the whole footprint ahead and behind it stands. A machine over
+            // a crater as wide as itself sinks into it as before.
+            if (hangs && (count == 0 || lever < HeavyControl.SpanShare * leverAll)) return Fall(next, up, dt, found ? distance - climb : float.MaxValue);
+            // Landing: the soft following takes over at the speed of the fall instead of stopping it in one frame.
+            if (fallSpeed > 0) liftSpeed = -Mathf.Min(fallSpeed, LiftRate);
+            fallSpeed = 0;
             float rise = climb - sum / count;
             // What the slope alone lifts the machine on this step is taken at once; only the rest is followed softly.
             // Without it the body hung behind on a climb, in the ground. The slope comes from all probes together and
