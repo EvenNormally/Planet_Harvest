@@ -26,6 +26,8 @@ ANIMATIONS and the state of the game that drives them (VehicleRig signals; COLLE
   hold filling ten storage cells rise out of the crescent on columns of light, one pair after another from the horns to the stern
                (Perle0..9); the crescent spreads; the fillings of the lanterns and bubbles grow
   unloading    the stern valve opens (Ventil0..3), feathers spread, cells and fillings pump in a wave towards the stern
+  springing    every lens hangs on a bellows below the bent tip of a horn (Federbein0..3) and rides over the ground on Travel0..3: folded
+               when the ground comes up, stretched with light in the folds when it hangs out
   parked       the lenses sink to the ground and carry the machine like feet, the saddle leaves and the back leaf close over the seat
                (Sattelblatt_*, Lehne), the yoke folds up, the mouth waits half open; all of it opens again when somebody mounts
   upgrades     1 Seitenspeicher: two lanterns in the free space beside the boat; 2 Heckspeicher: a lantern behind the rider;
@@ -45,8 +47,8 @@ from mathutils import Quaternion, Vector
 
 import f05_teile as T
 from f05_form import Form, mir
-from f05_mass import (ARC, BACK, BUBBLES, FANGS, FEATHERS, FIN_AT, FOOT, GRIP, HEAD, HEART, IRIS, LEAF, LENS, MOUTH, REAR, RING, SEAT_POINT, SEGMENTS, SIDE, SPIKES,
-                      TAIL, THROAT, VALVE, VALVES, WHIRL, cell, rib, segment_pivot)
+from f05_mass import (ARC, BACK, BUBBLES, FANGS, FEATHERS, FIN_AT, FOOT, GRIP, HEAD, HEART, IRIS, LEAF, LENS, LENS_LOW, LIFT_BOB, LIFT_PARKED, LIFT_TRAVEL, MOUTH, REAR, RING, SEAT_POINT,
+                      SEGMENTS, SIDE, SPIKES, STRUT_SEAT, TAIL, THROAT, VALVE, VALVES, WHIRL, cell, rib, segment_pivot, strut_joints, strut_stroke)
 from fahrzeug_kit import X, Y, Z
 
 NAME = "AlienVehicle_DriftCollector"
@@ -56,7 +58,7 @@ DESCRIPTION = ("Schwebe-Sammler: Gezeitensichel aus zwoelf schwebenden Wirbeln u
 SIZE = 4.4
 # x and z: footprint of the spec box (VehicleBay: 4.4 x 0.9 x 3.6 m, not fitted); y: height of the first model (0.955 m).
 OLD_SIZE = (4.4, 0.955, 3.6)
-BUDGET = (74000, 25900, 5920)
+BUDGET = (79900, 27960, 6390)
 AO_REACH = 0.26
 SIDES = ((1, "R"), (-1, "L"))
 CELLS = 10
@@ -110,6 +112,12 @@ def build(r):
         g = p(f"Auftrieb{k}", c, b, T.lens_ring, k)
         q = p(f"Kardan{k}", c, g, T.lens_gimbal, k)
         p(f"Schwebekissen{k}", c, q, T.rotor, k)
+        a, low = strut_joints(k)
+        top, foot, fold = r.strut(k, b, g, a, low, strut_stroke(k), (STRUT_SEAT, STRUT_SEAT))
+        T.bellows_end(Form(top), a, low - a)
+        T.bellows_end(Form(foot), low, a - low)
+        T.bellows(Form(fold), k)
+        r.station(k, (c.x, LENS_LOW, c.z), LIFT_TRAVEL, b, f"lift lens Auftrieb{k}, middle of its underside")
 
     side = p("Seitenspeicher", (0, SIDE.y, SIDE.z), b, T.side_store, stage=1)
     for s, t in SIDES:
@@ -214,9 +222,10 @@ def table():
     m("Ring", "spin", Y, 0, 400, "tide ring below the machine: stirs up loose material, races while collecting", row("Spin", 18, "Always"), row("Spin", 25, "Parked", ease=2), row("Spin", 70, "Speed", ease=2), row("Spin", 220, COLLECT, ease=2))
     for k in range(4):
         q = 1.0 if k < 2 else 0.75
-        m(f"Auftrieb{k}", "turn", X, -14, 14, "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
-          row("Turn", 11 * q, "Throttle", ease=7), row("Turn", -11 * q, "Brake", ease=7), row("Sway", 1.5, "Ridden", rate=(0.40, 0.36, 0.33, 0.30)[k]), row("Slide", -0.200, "Parked", ease=1.8, axis=Y),
-          row("Bob", 0.006, "Ridden", rate=0.45, phase=0.25 * k, axis=Y))
+        m(f"Auftrieb{k}", "slide", Y, -LIFT_PARKED - LIFT_TRAVEL[1] - LIFT_BOB, LIFT_TRAVEL[0] + LIFT_BOB,
+          "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
+          row("Turn", 11 * q, "Throttle", ease=7, axis=X), row("Turn", -11 * q, "Brake", ease=7, axis=X), row("Sway", 1.5, "Ridden", rate=(0.40, 0.36, 0.33, 0.30)[k], axis=X), row("Slide", -LIFT_PARKED, "Parked", ease=1.8),
+          row("Bob", LIFT_BOB, "Ridden", rate=0.45, phase=0.25 * k), row("Slide", max(LIFT_TRAVEL), f"Travel{k}"))
         m(f"Kardan{k}", "turn", Z, -26, 26, "inner ring of a lift lens: leans into the curve and against the side", row("Turn", -13, "Steer", ease=6), row("Turn", -9, "Strafe", ease=5), row("Sway", 2, "Ridden", rate=0.37, delay=0.25))
         m(f"Schwebekissen{k}", "spin", Y, 0, 1400, "rotor of the lens (odd = right, mirrored blades)",
           row("Spin", -80, "Always", mirror=True), row("Spin", -380, "Ridden", ease=2, mirror=True), row("Spin", -700, "Speed", ease=3, mirror=True), row("Pulse", 0.015, "Always", rate=0.45, delay=0.25))
@@ -307,6 +316,12 @@ def play(time=0.0, **signals):
     return dict(turns=turns, slides=slides, scales=scales)
 
 
+def travel(*metres):
+    """Signals Travel0..3 for four ways of the lenses (+ = pushed in)."""
+    return {f"Travel{k}": way / max(LIFT_TRAVEL) for k, way in enumerate(metres)}
+
+
+IN, OUT = LIFT_TRAVEL[0], -LIFT_TRAVEL[1]
 STATES = {                                                # signals of typical moments, also for f05_takt.py
     "geparkt": dict(Parked=1), "geparkt_voll": dict(Parked=1, Load=1), "geparkt_sammeln": dict(Parked=1, **{COLLECT: 1}, Load=0.4), "geparkt_schluck": dict(Parked=1, **{COLLECT: 1, GULP: 1}, Load=0.6),
     "schweben": dict(Ridden=1), "fahrt": dict(Ridden=1, Speed=1, Throttle=0.4), "sprint": dict(Ridden=1, Speed=1, Boost=1, Throttle=1, Load=1),
@@ -314,6 +329,9 @@ STATES = {                                                # signals of typical m
     "sammeln": dict(Ridden=1, Speed=0.3, Load=0.45, **{COLLECT: 1}), "sammeln_kurve": dict(Ridden=1, Speed=0.6, Steer=-1, Strafe=-0.5, Load=0.8, **{COLLECT: 1}),
     "schluck": dict(Ridden=1, Load=0.5, **{COLLECT: 1, GULP: 1}), "schluck_fahrt": dict(Ridden=1, Speed=1, Load=1, **{GULP: 1}),
     "entladen": dict(Ridden=1, Unload=1, Load=1), "entladen_leer": dict(Ridden=1, Unload=1, Brake=1, Steer=0.5), "geparkt_entladen": dict(Parked=1, Unload=1, Load=0.5),
+    "feder_ein": dict(Ridden=1, **travel(IN, IN, IN, IN)), "feder_aus": dict(Ridden=1, **travel(OUT, OUT, OUT, OUT)), "feder_geparkt": dict(Parked=1, Load=1, **travel(OUT, OUT, OUT, OUT)),
+    "feder_bremsen": dict(Ridden=1, Speed=0.5, Brake=1, **travel(IN, IN, OUT, OUT)), "feder_gas": dict(Ridden=1, Speed=0.5, Throttle=1, Load=1, **travel(OUT, OUT, IN, IN)),
+    "feder_kurve": dict(Ridden=1, Speed=1, Steer=1, Strafe=0.4, **travel(IN, OUT, IN, OUT)), "feder_sammeln": dict(Ridden=1, Speed=0.3, Load=0.6, Steer=-1, **{COLLECT: 1}, **travel(OUT, IN, OUT, IN)),
 }
 POSES = {name: play(0.9, **signals) for name, signals in STATES.items()}
 CLEAR = (
@@ -362,12 +380,21 @@ SHOTS = (
     ("lod0", dict(target=MID, yaw=214, pitch=22, distance=6.4, stage=4)),
     ("lod1", dict(target=MID, yaw=214, pitch=22, distance=6.4, stage=4, level=1)),
     ("lod2", dict(target=MID, yaw=214, pitch=22, distance=6.4, stage=4, level=2)),
+    ("feder_ruhe", dict(target=(1.12, 0.50, 0.93), yaw=226, pitch=27, distance=2.4, stage=0)),
+    ("feder_ein", dict(target=(1.12, 0.50, 0.93), yaw=226, pitch=27, distance=2.4, stage=0, pose="feder_ein")),
+    ("feder_aus", dict(target=(1.12, 0.50, 0.93), yaw=226, pitch=27, distance=2.4, stage=0, pose="feder_aus")),
+    ("feder_geparkt", dict(target=(1.12, 0.45, 0.93), yaw=226, pitch=27, distance=2.4, stage=0, pose="feder_geparkt")),
+    ("feder_heck", dict(target=(1.05, 0.55, -0.80), yaw=28, pitch=12, distance=2.4, stage=1)),
+    ("feder_heck_ein", dict(target=(1.05, 0.55, -0.80), yaw=28, pitch=12, distance=2.4, stage=1, pose="feder_ein")),
+    ("feder_heck_aus", dict(target=(1.05, 0.55, -0.80), yaw=28, pitch=12, distance=2.4, stage=1, pose="feder_aus")),
+    ("feder_ganz", dict(target=MID, yaw=196, pitch=10, distance=8.0, stage=0, pose="feder_kurve")),
     ("lod2_oben", dict(target=MID, yaw=180, pitch=84, distance=6.6, stage=4, level=2)),
 )
 AUDIT_ALLOW = (
     ("motion", "Iris*", "Iris*", None, 0, "the seven blades share one row of movement without delay, they only ever turn together; the group Iris0..6 and all states are checked in step"),
 )
 AUDIT_GROUPS = (tuple(f"Iris{i}" for i in range(IRIS)),) + tuple({"name": name, "poses": (name,)} for name in STATES)
-RIG = {"seat": list(SEAT_POINT), "eye": [0, 1.85, 0], "footY": 0.0, "lensTravel": 0.2, "petals": FANGS, "irisBlades": IRIS, "cells": CELLS,
+SUSPENSION = dict(frequency=1.1, damping=0.32, heave=0.10, pitch=5.0, roll=6.0, dive=2.5, lean=5.0)      # soft, floats on for two swings
+RIG = {"seat": list(SEAT_POINT), "eye": [0, 1.85, 0], "footY": 0.0, "lensTravel": LIFT_PARKED, "petals": FANGS, "irisBlades": IRIS, "cells": CELLS,
        "stages": {"1": "Seitenspeicher (800 m3)", "2": "Heckspeicher (1600 m3)", "3": "Sammelkrone (25 %, 50 m)", "4": "Grossspeicher (4000 m3)"},
        "signals": "VehicleRig as it is. For this vehicle Dig = takes material in (0/1), Charge = pulse when a pack was swallowed, Load = share of the hold, Unload = intake empties the hold"}

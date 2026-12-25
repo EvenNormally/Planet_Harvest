@@ -62,6 +62,27 @@ LENS = (Vector((-1.370, 0.300, 0.930)), Vector((1.370, 0.300, 0.930)), Vector((-
 LENS_R = ((0.236, 0.285), (0.182, 0.222), 0.166)         # outer ring, inner ring, rotor
 LENS_LOW = 0.200                                         # lowest point of a lens at rest = the way it sinks to the ground
 
+# suspension: a horn of the boat bends over the inner side of every lens, from its tip a bellows hangs down to a cup on the ring
+LIFT_TRAVEL = (0.12, 0.10)                               # way of a lens towards the body / away from it
+LIFT_PARKED, LIFT_BOB = 0.200, 0.006                     # what the ring moves besides: down to the ground while parked, breathing
+STRUT_TOP = (Vector((0.950, 0.800, 0.930)), Vector((1.075, 0.815, -0.865)))      # right side, front and rear
+STRUT_ARM = 0.375                                        # lower joint: this far inboard of the lens centre, ON the axis its ring tilts about
+STRUT_SEAT = 0.065                                       # bellows begin this far from either joint
+
+
+def strut_joints(k):
+    """(joint on the horn, joint on the ring) of lens k."""
+    c = LENS[k]
+    s = 1 if c.x > 0 else -1
+    return mir(STRUT_TOP[k // 2], s), c - Vector((s * STRUT_ARM, 0, 0))
+
+
+def strut_stroke(k):
+    """Metres the two joints come closer (fully in) and move apart (parked and hanging out)."""
+    a, b = strut_joints(k)
+    way = lambda y: (b + Vector((0, y, 0)) - a).length
+    return round(way(0) - way(LIFT_TRAVEL[0] + LIFT_BOB), 3), round(way(-LIFT_TRAVEL[1] - LIFT_PARKED - LIFT_BOB) - way(0), 3)
+
 
 # ------------------------------------------------------------------ the crescent
 class Crescent:

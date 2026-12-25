@@ -3931,58 +3931,68 @@
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
-     1.0,
      0.0,
+     1.0,
      0.0
     ],
     "rest": 0,
-    "min": -14,
-    "max": 14,
-    "unit": "deg",
-    "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+    "min": -0.30600000000000005,
+    "max": 0.126,
+    "unit": "m",
+    "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
     "drive": [
      {
       "move": "Turn",
       "amount": 11.0,
       "signal": "Throttle",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Turn",
       "amount": -11.0,
       "signal": "Brake",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Sway",
       "amount": 1.5,
       "signal": "Ridden",
-      "rate": 0.4
+      "rate": 0.4,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Slide",
       "amount": -0.2,
       "signal": "Parked",
-      "ease": 1.8,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "ease": 1.8
      },
      {
       "move": "Bob",
       "amount": 0.006,
       "signal": "Ridden",
       "rate": 0.45,
-      "phase": 0.0,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "phase": 0.0
+     },
+     {
+      "move": "Slide",
+      "amount": 0.12,
+      "signal": "Travel0"
      }
     ]
    }
@@ -4079,6 +4089,30 @@
     ]
    }
   },
+  "Federbein0_Zylinder": {
+   "pivot": [
+    -0.95,
+    0.8,
+    0.93
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein0_Stange": {
+   "pivot": [
+    -0.995,
+    0.3,
+    0.93
+   ],
+   "parent": "Auftrieb0"
+  },
+  "Federbein0_Spirale": {
+   "pivot": [
+    -0.9558,
+    0.7353,
+    0.93
+   ],
+   "parent": "Federbein0_Zylinder"
+  },
   "Auftrieb1": {
    "pivot": [
     1.37,
@@ -4087,58 +4121,68 @@
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
-     1.0,
      0.0,
+     1.0,
      0.0
     ],
     "rest": 0,
-    "min": -14,
-    "max": 14,
-    "unit": "deg",
-    "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+    "min": -0.30600000000000005,
+    "max": 0.126,
+    "unit": "m",
+    "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
     "drive": [
      {
       "move": "Turn",
       "amount": 11.0,
       "signal": "Throttle",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Turn",
       "amount": -11.0,
       "signal": "Brake",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Sway",
       "amount": 1.5,
       "signal": "Ridden",
-      "rate": 0.36
+      "rate": 0.36,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Slide",
       "amount": -0.2,
       "signal": "Parked",
-      "ease": 1.8,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "ease": 1.8
      },
      {
       "move": "Bob",
       "amount": 0.006,
       "signal": "Ridden",
       "rate": 0.45,
-      "phase": 0.25,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "phase": 0.25
+     },
+     {
+      "move": "Slide",
+      "amount": 0.12,
+      "signal": "Travel1"
      }
     ]
    }
@@ -4235,6 +4279,30 @@
     ]
    }
   },
+  "Federbein1_Zylinder": {
+   "pivot": [
+    0.95,
+    0.8,
+    0.93
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein1_Stange": {
+   "pivot": [
+    0.995,
+    0.3,
+    0.93
+   ],
+   "parent": "Auftrieb1"
+  },
+  "Federbein1_Spirale": {
+   "pivot": [
+    0.9558,
+    0.7353,
+    0.93
+   ],
+   "parent": "Federbein1_Zylinder"
+  },
   "Auftrieb2": {
    "pivot": [
     -1.52,
@@ -4243,58 +4311,68 @@
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
-     1.0,
      0.0,
+     1.0,
      0.0
     ],
     "rest": 0,
-    "min": -14,
-    "max": 14,
-    "unit": "deg",
-    "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+    "min": -0.30600000000000005,
+    "max": 0.126,
+    "unit": "m",
+    "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
     "drive": [
      {
       "move": "Turn",
       "amount": 8.25,
       "signal": "Throttle",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Turn",
       "amount": -8.25,
       "signal": "Brake",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Sway",
       "amount": 1.5,
       "signal": "Ridden",
-      "rate": 0.33
+      "rate": 0.33,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Slide",
       "amount": -0.2,
       "signal": "Parked",
-      "ease": 1.8,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "ease": 1.8
      },
      {
       "move": "Bob",
       "amount": 0.006,
       "signal": "Ridden",
       "rate": 0.45,
-      "phase": 0.5,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "phase": 0.5
+     },
+     {
+      "move": "Slide",
+      "amount": 0.12,
+      "signal": "Travel2"
      }
     ]
    }
@@ -4391,6 +4469,30 @@
     ]
    }
   },
+  "Federbein2_Zylinder": {
+   "pivot": [
+    -1.075,
+    0.815,
+    -0.865
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein2_Stange": {
+   "pivot": [
+    -1.145,
+    0.3,
+    -0.9
+   ],
+   "parent": "Auftrieb2"
+  },
+  "Federbein2_Spirale": {
+   "pivot": [
+    -1.0837,
+    0.7507,
+    -0.8694
+   ],
+   "parent": "Federbein2_Zylinder"
+  },
   "Auftrieb3": {
    "pivot": [
     1.52,
@@ -4399,58 +4501,68 @@
    ],
    "parent": "Rumpf",
    "motion": {
-    "kind": "turn",
+    "kind": "slide",
     "axis": [
-     1.0,
      0.0,
+     1.0,
      0.0
     ],
     "rest": 0,
-    "min": -14,
-    "max": 14,
-    "unit": "deg",
-    "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+    "min": -0.30600000000000005,
+    "max": 0.126,
+    "unit": "m",
+    "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
     "drive": [
      {
       "move": "Turn",
       "amount": 8.25,
       "signal": "Throttle",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Turn",
       "amount": -8.25,
       "signal": "Brake",
-      "ease": 7
+      "ease": 7,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Sway",
       "amount": 1.5,
       "signal": "Ridden",
-      "rate": 0.3
+      "rate": 0.3,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
      },
      {
       "move": "Slide",
       "amount": -0.2,
       "signal": "Parked",
-      "ease": 1.8,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "ease": 1.8
      },
      {
       "move": "Bob",
       "amount": 0.006,
       "signal": "Ridden",
       "rate": 0.45,
-      "phase": 0.75,
-      "axis": [
-       0.0,
-       1.0,
-       0.0
-      ]
+      "phase": 0.75
+     },
+     {
+      "move": "Slide",
+      "amount": 0.12,
+      "signal": "Travel3"
      }
     ]
    }
@@ -4546,6 +4658,30 @@
      }
     ]
    }
+  },
+  "Federbein3_Zylinder": {
+   "pivot": [
+    1.075,
+    0.815,
+    -0.865
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein3_Stange": {
+   "pivot": [
+    1.145,
+    0.3,
+    -0.9
+   ],
+   "parent": "Auftrieb3"
+  },
+  "Federbein3_Spirale": {
+   "pivot": [
+    1.0837,
+    0.7507,
+    -0.8694
+   ],
+   "parent": "Federbein3_Zylinder"
   },
   "Seitenspeicher": {
    "pivot": [
@@ -5385,6 +5521,70 @@
   }
  },
  "anchors": {
+  "Federbein0_Sitz": {
+   "point": [
+    -0.9892,
+    0.3647,
+    0.93
+   ],
+   "parent": "Federbein0_Stange"
+  },
+  "Federpunkt0": {
+   "point": [
+    -1.37,
+    0.2,
+    0.93
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein1_Sitz": {
+   "point": [
+    0.9892,
+    0.3647,
+    0.93
+   ],
+   "parent": "Federbein1_Stange"
+  },
+  "Federpunkt1": {
+   "point": [
+    1.37,
+    0.2,
+    0.93
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein2_Sitz": {
+   "point": [
+    -1.1363,
+    0.3643,
+    -0.8956
+   ],
+   "parent": "Federbein2_Stange"
+  },
+  "Federpunkt2": {
+   "point": [
+    -1.52,
+    0.2,
+    -0.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Federbein3_Sitz": {
+   "point": [
+    1.1363,
+    0.3643,
+    -0.8956
+   ],
+   "parent": "Federbein3_Stange"
+  },
+  "Federpunkt3": {
+   "point": [
+    1.52,
+    0.2,
+    -0.9
+   ],
+   "parent": "Rumpf"
+  },
   "Sitzpunkt": {
    "point": [
     0.0,
@@ -5530,9 +5730,9 @@
   1.81
  ],
  "triangles": [
-  73871,
-  25640,
-  5874
+  79773,
+  27784,
+  6086
  ],
  "moving": [
   {
@@ -9384,58 +9584,68 @@
     0.3,
     0.93
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
-    1.0,
     0.0,
+    1.0,
     0.0
    ],
    "rest": 0,
-   "min": -14,
-   "max": 14,
-   "unit": "deg",
-   "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+   "min": -0.30600000000000005,
+   "max": 0.126,
+   "unit": "m",
+   "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
    "drive": [
     {
      "move": "Turn",
      "amount": 11.0,
      "signal": "Throttle",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Turn",
      "amount": -11.0,
      "signal": "Brake",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Sway",
      "amount": 1.5,
      "signal": "Ridden",
-     "rate": 0.4
+     "rate": 0.4,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Slide",
      "amount": -0.2,
      "signal": "Parked",
-     "ease": 1.8,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "ease": 1.8
     },
     {
      "move": "Bob",
      "amount": 0.006,
      "signal": "Ridden",
      "rate": 0.45,
-     "phase": 0.0,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "phase": 0.0
+    },
+    {
+     "move": "Slide",
+     "amount": 0.12,
+     "signal": "Travel0"
     }
    ]
   },
@@ -9537,58 +9747,68 @@
     0.3,
     0.93
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
-    1.0,
     0.0,
+    1.0,
     0.0
    ],
    "rest": 0,
-   "min": -14,
-   "max": 14,
-   "unit": "deg",
-   "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+   "min": -0.30600000000000005,
+   "max": 0.126,
+   "unit": "m",
+   "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
    "drive": [
     {
      "move": "Turn",
      "amount": 11.0,
      "signal": "Throttle",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Turn",
      "amount": -11.0,
      "signal": "Brake",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Sway",
      "amount": 1.5,
      "signal": "Ridden",
-     "rate": 0.36
+     "rate": 0.36,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Slide",
      "amount": -0.2,
      "signal": "Parked",
-     "ease": 1.8,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "ease": 1.8
     },
     {
      "move": "Bob",
      "amount": 0.006,
      "signal": "Ridden",
      "rate": 0.45,
-     "phase": 0.25,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "phase": 0.25
+    },
+    {
+     "move": "Slide",
+     "amount": 0.12,
+     "signal": "Travel1"
     }
    ]
   },
@@ -9690,58 +9910,68 @@
     0.3,
     -0.9
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
-    1.0,
     0.0,
+    1.0,
     0.0
    ],
    "rest": 0,
-   "min": -14,
-   "max": 14,
-   "unit": "deg",
-   "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+   "min": -0.30600000000000005,
+   "max": 0.126,
+   "unit": "m",
+   "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
    "drive": [
     {
      "move": "Turn",
      "amount": 8.25,
      "signal": "Throttle",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Turn",
      "amount": -8.25,
      "signal": "Brake",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Sway",
      "amount": 1.5,
      "signal": "Ridden",
-     "rate": 0.33
+     "rate": 0.33,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Slide",
      "amount": -0.2,
      "signal": "Parked",
-     "ease": 1.8,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "ease": 1.8
     },
     {
      "move": "Bob",
      "amount": 0.006,
      "signal": "Ridden",
      "rate": 0.45,
-     "phase": 0.5,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "phase": 0.5
+    },
+    {
+     "move": "Slide",
+     "amount": 0.12,
+     "signal": "Travel2"
     }
    ]
   },
@@ -9843,58 +10073,68 @@
     0.3,
     -0.9
    ],
-   "kind": "turn",
+   "kind": "slide",
    "axis": [
-    1.0,
     0.0,
+    1.0,
     0.0
    ],
    "rest": 0,
-   "min": -14,
-   "max": 14,
-   "unit": "deg",
-   "hint": "outer ring of a lift lens, + tips its front edge down: forward on throttle, back on braking; sinks to the ground while parked",
+   "min": -0.30600000000000005,
+   "max": 0.126,
+   "unit": "m",
+   "hint": "outer ring of a lift lens: springs up and down with the ground below it, sinks to the ground while parked; turns about x (+ tips its front edge down): forward on throttle, back on braking",
    "drive": [
     {
      "move": "Turn",
      "amount": 8.25,
      "signal": "Throttle",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Turn",
      "amount": -8.25,
      "signal": "Brake",
-     "ease": 7
+     "ease": 7,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Sway",
      "amount": 1.5,
      "signal": "Ridden",
-     "rate": 0.3
+     "rate": 0.3,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
     },
     {
      "move": "Slide",
      "amount": -0.2,
      "signal": "Parked",
-     "ease": 1.8,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "ease": 1.8
     },
     {
      "move": "Bob",
      "amount": 0.006,
      "signal": "Ridden",
      "rate": 0.45,
-     "phase": 0.75,
-     "axis": [
-      0.0,
-      1.0,
-      0.0
-     ]
+     "phase": 0.75
+    },
+    {
+     "move": "Slide",
+     "amount": 0.12,
+     "signal": "Travel3"
     }
    ]
   },
@@ -10764,6 +11004,146 @@
    ]
   }
  ],
+ "struts": [
+  {
+   "n": 0,
+   "body": "Rumpf",
+   "mover": "Auftrieb0",
+   "a": [
+    -0.95,
+    0.8,
+    0.93
+   ],
+   "b": [
+    -0.995,
+    0.3,
+    0.93
+   ],
+   "in": 0.125,
+   "out": 0.305,
+   "seats": [
+    0.065,
+    0.065
+   ],
+   "spring": true
+  },
+  {
+   "n": 1,
+   "body": "Rumpf",
+   "mover": "Auftrieb1",
+   "a": [
+    0.95,
+    0.8,
+    0.93
+   ],
+   "b": [
+    0.995,
+    0.3,
+    0.93
+   ],
+   "in": 0.125,
+   "out": 0.305,
+   "seats": [
+    0.065,
+    0.065
+   ],
+   "spring": true
+  },
+  {
+   "n": 2,
+   "body": "Rumpf",
+   "mover": "Auftrieb2",
+   "a": [
+    -1.075,
+    0.815,
+    -0.865
+   ],
+   "b": [
+    -1.145,
+    0.3,
+    -0.9
+   ],
+   "in": 0.124,
+   "out": 0.304,
+   "seats": [
+    0.065,
+    0.065
+   ],
+   "spring": true
+  },
+  {
+   "n": 3,
+   "body": "Rumpf",
+   "mover": "Auftrieb3",
+   "a": [
+    1.075,
+    0.815,
+    -0.865
+   ],
+   "b": [
+    1.145,
+    0.3,
+    -0.9
+   ],
+   "in": 0.124,
+   "out": 0.304,
+   "seats": [
+    0.065,
+    0.065
+   ],
+   "spring": true
+  }
+ ],
+ "stations": [
+  {
+   "n": 0,
+   "at": [
+    -1.37,
+    0.2,
+    0.93
+   ],
+   "in": 0.12,
+   "out": 0.1,
+   "signal": "Travel0",
+   "hint": "lift lens Auftrieb0, middle of its underside"
+  },
+  {
+   "n": 1,
+   "at": [
+    1.37,
+    0.2,
+    0.93
+   ],
+   "in": 0.12,
+   "out": 0.1,
+   "signal": "Travel1",
+   "hint": "lift lens Auftrieb1, middle of its underside"
+  },
+  {
+   "n": 2,
+   "at": [
+    -1.52,
+    0.2,
+    -0.9
+   ],
+   "in": 0.12,
+   "out": 0.1,
+   "signal": "Travel2",
+   "hint": "lift lens Auftrieb2, middle of its underside"
+  },
+  {
+   "n": 3,
+   "at": [
+    1.52,
+    0.2,
+    -0.9
+   ],
+   "in": 0.12,
+   "out": 0.1,
+   "signal": "Travel3",
+   "hint": "lift lens Auftrieb3, middle of its underside"
+  }
+ ],
  "stages": {
   "1": [
    "Seitenfuellung_L",
@@ -10818,7 +11198,16 @@
   },
   "signals": "VehicleRig as it is. For this vehicle Dig = takes material in (0/1), Charge = pulse when a pack was swallowed, Load = share of the hold, Unload = intake empties the hold"
  },
+ "suspension": {
+  "frequency": 1.1,
+  "damping": 0.32,
+  "heave": 0.1,
+  "pitch": 5.0,
+  "roll": 6.0,
+  "dive": 2.5,
+  "lean": 5.0
+ },
  "contract": "ok",
  "audit": "ok",
- "sha256": "fcff81da32f8494d50c5b85d3e54109be8f32de54f5272be49f19183c64a6b29"
+ "sha256": "001156e513bf312a2923b44fa73fcdf0670d15501b0701691b39985a7369c748"
 }
