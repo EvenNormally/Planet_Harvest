@@ -31,6 +31,7 @@ import k_capsule as Ca  # noqa: E402
 import k_containers as Co  # noqa: E402
 import k_pose as Ps  # noqa: E402
 import k_deck as Dk  # noqa: E402
+import k_shaft as Sh  # noqa: E402
 import k_teleporter as Tp  # noqa: E402
 
 NAME = K.UNITY_NAME
@@ -102,7 +103,7 @@ def build_colliders(m):
               rot=(0, Lo.WATER_PORT_ANGLE, 0), props={"ph_follows": "SE_WaterPort"})
     m.col_box("COL_WaterRiser", tuple(polar(6.62, Lo.WATER_RISER_ANGLE, mid)), (0.5, h, 0.5), rot=(0, Lo.WATER_RISER_ANGLE, 0))
     m.col_cyl("COL_CoreAnchor_Keepout", (0, (Lo.UNDER + Lo.ANCHOR_TIP) / 2, 0), Lo.KEEP_R, Lo.UNDER - Lo.ANCHOR_TIP, 16,
-              {"ph_keepout": True, "ph_note": "narrow anchor pillar: terrain inside stays; sinks with the platform"})
+              {"ph_keepout": True, "ph_note": "region around the shaft that the sinking slab clears; its ground is minable"})
     Tp.build_colliders(m)
 
 
@@ -133,8 +134,7 @@ def build(lod, scene):
     Dk.build_ports(m)
     Dk.build_water_port(m)
     Dk.build_resource_dock(m)
-    Dk.build_legs(m)
-    Dk.build_core(m)
+    Sh.build(m)
     Dk.build_details(m)
     for prefix, yaw in (("SE_Bridge", 0.0), ("SE_BridgeB", 180.0)):
         for kind in ("connector", "straight", "ramp", "support"):

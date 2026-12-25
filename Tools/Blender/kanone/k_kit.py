@@ -751,7 +751,9 @@ def _hemisphere(n):
 
 
 def bake_surface(objs, reach=1.2, rays=14, strength=0.85):
-    """Vertex AO into the alpha of "Col", class + edge / wear mask into the UV set "Surface"."""
+    """Vertex AO into the alpha of "Col", class + edge / wear mask into the UV set "Surface". A part with k_tile (metres) is
+    stacked along y by the game: it only sees itself and its neighbours in the stack, else the shade of the place where the
+    one modelled piece stands would come back in every piece. The mark is taken off again, it is not for the game."""
     meshes = [o for o in objs if o.type == 'MESH' and not o.get("ph_collider")]
     verts, polys = [], []
     for o in meshes:
@@ -761,9 +763,17 @@ def bake_surface(objs, reach=1.2, rays=14, strength=0.85):
         polys.extend([base + i for i in p.vertices] for p in o.data.polygons)
     bvh = BVHTree.FromPolygons(verts, polys, all_triangles=False, epsilon=0.0)
     dirs = _hemisphere(rays)
+    whole = bvh
     for o in meshes:
         me = o.data
         mw = o.matrix_world
+        bvh = whole
+        if o.get("k_tile"):
+            step = B((0, o["k_tile"], 0))
+            del o["k_tile"]
+            n = len(me.vertices)
+            bvh = BVHTree.FromPolygons([mw @ v.co + step * k for k in (-1, 0, 1) for v in me.vertices],
+                                       [[k * n + i for i in p.vertices] for k in range(3) for p in me.polygons], all_triangles=False, epsilon=0.0)
         rot = mw.to_3x3().normalized()
         ao = []
         for v in me.vertices:

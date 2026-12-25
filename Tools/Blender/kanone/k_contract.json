@@ -967,7 +967,7 @@
    "props": {
     "ph_collider": true,
     "ph_keepout": true,
-    "ph_note": "narrow anchor pillar: terrain inside stays; sinks with the platform"
+    "ph_note": "region around the shaft that the sinking slab clears; its ground is minable"
    }
   },
   "COL_FireConsole": {
@@ -3557,13 +3557,13 @@
    ],
    "min": [
     -3.42,
-    -1.55,
+    0.33,
     -21.74
    ],
    "max": [
     3.42,
     4.89,
-    2.036
+    -15.264
    ],
    "slots": [
     "SE_Finish",
@@ -3665,8 +3665,8 @@
    ],
    "min": [
     -3.42,
-    -1.55,
-    -2.036
+    0.33,
+    15.264
    ],
    "max": [
     3.42,
@@ -5140,31 +5140,6 @@
     "ph_role": "chamber lamp 4: lit when the chamber is loaded (emission set in Unity)"
    }
   },
-  "SE_CoreAnchor": {
-   "pivot": [
-    -0.0,
-    0.0,
-    -0.0
-   ],
-   "min": [
-    -2.83,
-    -31.0,
-    -2.8
-   ],
-   "max": [
-    2.83,
-    0.5,
-    2.8
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_non_minable": true,
-    "ph_role": "core anchor pillar: terrain inside COL_CoreAnchor_Keepout stays"
-   }
-  },
   "SE_Details": {
    "pivot": [
     -0.0,
@@ -5258,906 +5233,6 @@
    "props": {
     "ph_follows": "SE_FireConsole",
     "ph_role": "fire lever, rests 18 deg towards the barrel; pull = turn around the console's tangential axis towards the player"
-   }
-  },
-  "SE_Leg_01": {
-   "pivot": [
-    3.9599,
-    0.45,
-    14.7787
-   ],
-   "min": [
-    3.15,
-    -1.47,
-    13.969
-   ],
-   "max": [
-    4.77,
-    0.45,
-    15.589
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 1,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_01_Foot": {
-   "pivot": [
-    3.9599,
-    -1.6,
-    14.7787
-   ],
-   "min": [
-    2.96,
-    -1.605,
-    13.779
-   ],
-   "max": [
-    4.96,
-    -0.92,
-    15.779
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_01_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_01_Inner": {
-   "pivot": [
-    3.9599,
-    -1.35,
-    14.7787
-   ],
-   "min": [
-    3.599,
-    -1.6,
-    14.399
-   ],
-   "max": [
-    4.321,
-    -1.35,
-    15.159
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_01",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_02": {
-   "pivot": [
-    10.8187,
-    0.45,
-    10.8187
-   ],
-   "min": [
-    10.055,
-    -1.47,
-    10.055
-   ],
-   "max": [
-    11.582,
-    0.45,
-    11.582
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 2,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_02_Foot": {
-   "pivot": [
-    10.8187,
-    -1.6,
-    10.8187
-   ],
-   "min": [
-    9.819,
-    -1.605,
-    9.819
-   ],
-   "max": [
-    11.819,
-    -0.92,
-    11.819
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_02_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_02_Inner": {
-   "pivot": [
-    10.8187,
-    -1.35,
-    10.8187
-   ],
-   "min": [
-    10.457,
-    -1.6,
-    10.439
-   ],
-   "max": [
-    11.18,
-    -1.35,
-    11.199
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_02",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_03": {
-   "pivot": [
-    14.7787,
-    0.45,
-    3.9599
-   ],
-   "min": [
-    13.969,
-    -1.47,
-    3.15
-   ],
-   "max": [
-    15.589,
-    0.45,
-    4.77
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 3,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_03_Foot": {
-   "pivot": [
-    14.7787,
-    -1.6,
-    3.9599
-   ],
-   "min": [
-    13.779,
-    -1.605,
-    2.96
-   ],
-   "max": [
-    15.779,
-    -0.92,
-    4.96
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_03_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_03_Inner": {
-   "pivot": [
-    14.7787,
-    -1.35,
-    3.9599
-   ],
-   "min": [
-    14.417,
-    -1.6,
-    3.58
-   ],
-   "max": [
-    15.14,
-    -1.35,
-    4.34
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_03",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_04": {
-   "pivot": [
-    14.7787,
-    0.45,
-    -3.9599
-   ],
-   "min": [
-    13.969,
-    -1.47,
-    -4.77
-   ],
-   "max": [
-    15.589,
-    0.45,
-    -3.15
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 4,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_04_Foot": {
-   "pivot": [
-    14.7787,
-    -1.6,
-    -3.9599
-   ],
-   "min": [
-    13.779,
-    -1.605,
-    -4.96
-   ],
-   "max": [
-    15.779,
-    -0.92,
-    -2.96
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_04_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_04_Inner": {
-   "pivot": [
-    14.7787,
-    -1.35,
-    -3.9599
-   ],
-   "min": [
-    14.417,
-    -1.6,
-    -4.34
-   ],
-   "max": [
-    15.14,
-    -1.35,
-    -3.58
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_04",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_05": {
-   "pivot": [
-    10.8187,
-    0.45,
-    -10.8187
-   ],
-   "min": [
-    10.055,
-    -1.47,
-    -11.582
-   ],
-   "max": [
-    11.582,
-    0.45,
-    -10.055
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 5,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_05_Foot": {
-   "pivot": [
-    10.8187,
-    -1.6,
-    -10.8187
-   ],
-   "min": [
-    9.819,
-    -1.605,
-    -11.819
-   ],
-   "max": [
-    11.819,
-    -0.92,
-    -9.819
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_05_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_05_Inner": {
-   "pivot": [
-    10.8187,
-    -1.35,
-    -10.8187
-   ],
-   "min": [
-    10.457,
-    -1.6,
-    -11.199
-   ],
-   "max": [
-    11.18,
-    -1.35,
-    -10.439
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_05",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_06": {
-   "pivot": [
-    3.9599,
-    0.45,
-    -14.7787
-   ],
-   "min": [
-    3.15,
-    -1.47,
-    -15.589
-   ],
-   "max": [
-    4.77,
-    0.45,
-    -13.969
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 6,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_06_Foot": {
-   "pivot": [
-    3.9599,
-    -1.6,
-    -14.7787
-   ],
-   "min": [
-    2.96,
-    -1.605,
-    -15.779
-   ],
-   "max": [
-    4.96,
-    -0.92,
-    -13.779
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_06_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_06_Inner": {
-   "pivot": [
-    3.9599,
-    -1.35,
-    -14.7787
-   ],
-   "min": [
-    3.599,
-    -1.6,
-    -15.159
-   ],
-   "max": [
-    4.321,
-    -1.35,
-    -14.399
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_06",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_07": {
-   "pivot": [
-    -3.9599,
-    0.45,
-    -14.7787
-   ],
-   "min": [
-    -4.77,
-    -1.47,
-    -15.589
-   ],
-   "max": [
-    -3.15,
-    0.45,
-    -13.969
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 7,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_07_Foot": {
-   "pivot": [
-    -3.9599,
-    -1.6,
-    -14.7787
-   ],
-   "min": [
-    -4.96,
-    -1.605,
-    -15.779
-   ],
-   "max": [
-    -2.96,
-    -0.92,
-    -13.779
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_07_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_07_Inner": {
-   "pivot": [
-    -3.9599,
-    -1.35,
-    -14.7787
-   ],
-   "min": [
-    -4.321,
-    -1.6,
-    -15.159
-   ],
-   "max": [
-    -3.599,
-    -1.35,
-    -14.399
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_07",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_08": {
-   "pivot": [
-    -10.8187,
-    0.45,
-    -10.8187
-   ],
-   "min": [
-    -11.582,
-    -1.47,
-    -11.582
-   ],
-   "max": [
-    -10.055,
-    0.45,
-    -10.055
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 8,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_08_Foot": {
-   "pivot": [
-    -10.8187,
-    -1.6,
-    -10.8187
-   ],
-   "min": [
-    -11.819,
-    -1.605,
-    -11.819
-   ],
-   "max": [
-    -9.819,
-    -0.92,
-    -9.819
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_08_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_08_Inner": {
-   "pivot": [
-    -10.8187,
-    -1.35,
-    -10.8187
-   ],
-   "min": [
-    -11.18,
-    -1.6,
-    -11.199
-   ],
-   "max": [
-    -10.457,
-    -1.35,
-    -10.439
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_08",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_09": {
-   "pivot": [
-    -14.7787,
-    0.45,
-    -3.9599
-   ],
-   "min": [
-    -15.589,
-    -1.47,
-    -4.77
-   ],
-   "max": [
-    -13.969,
-    0.45,
-    -3.15
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 9,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_09_Foot": {
-   "pivot": [
-    -14.7787,
-    -1.6,
-    -3.9599
-   ],
-   "min": [
-    -15.779,
-    -1.605,
-    -4.96
-   ],
-   "max": [
-    -13.779,
-    -0.92,
-    -2.96
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_09_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_09_Inner": {
-   "pivot": [
-    -14.7787,
-    -1.35,
-    -3.9599
-   ],
-   "min": [
-    -15.14,
-    -1.6,
-    -4.34
-   ],
-   "max": [
-    -14.417,
-    -1.35,
-    -3.58
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_09",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_10": {
-   "pivot": [
-    -14.7787,
-    0.45,
-    3.9599
-   ],
-   "min": [
-    -15.589,
-    -1.47,
-    3.15
-   ],
-   "max": [
-    -13.969,
-    0.45,
-    4.77
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 10,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_10_Foot": {
-   "pivot": [
-    -14.7787,
-    -1.6,
-    3.9599
-   ],
-   "min": [
-    -15.779,
-    -1.605,
-    2.96
-   ],
-   "max": [
-    -13.779,
-    -0.92,
-    4.96
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_10_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_10_Inner": {
-   "pivot": [
-    -14.7787,
-    -1.35,
-    3.9599
-   ],
-   "min": [
-    -15.14,
-    -1.6,
-    3.58
-   ],
-   "max": [
-    -14.417,
-    -1.35,
-    4.34
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_10",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_11": {
-   "pivot": [
-    -10.8187,
-    0.45,
-    10.8187
-   ],
-   "min": [
-    -11.582,
-    -1.47,
-    10.055
-   ],
-   "max": [
-    -10.055,
-    0.45,
-    11.582
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 11,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_11_Foot": {
-   "pivot": [
-    -10.8187,
-    -1.6,
-    10.8187
-   ],
-   "min": [
-    -11.819,
-    -1.605,
-    9.819
-   ],
-   "max": [
-    -9.819,
-    -0.92,
-    11.819
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_11_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_11_Inner": {
-   "pivot": [
-    -10.8187,
-    -1.35,
-    10.8187
-   ],
-   "min": [
-    -11.18,
-    -1.6,
-    10.439
-   ],
-   "max": [
-    -10.457,
-    -1.35,
-    11.199
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_11",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
-   }
-  },
-  "SE_Leg_12": {
-   "pivot": [
-    -3.9599,
-    0.45,
-    14.7787
-   ],
-   "min": [
-    -4.77,
-    -1.47,
-    13.969
-   ],
-   "max": [
-    -3.15,
-    0.45,
-    15.589
-   ],
-   "slots": [
-    "SE_Finish",
-    "SE_Glow"
-   ],
-   "props": {
-    "ph_leg": 12,
-    "ph_role": "telescopic leg sleeve"
-   }
-  },
-  "SE_Leg_12_Foot": {
-   "pivot": [
-    -3.9599,
-    -1.6,
-    14.7787
-   ],
-   "min": [
-    -4.96,
-    -1.605,
-    13.779
-   ],
-   "max": [
-    -2.96,
-    -0.92,
-    15.779
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_12_Inner",
-    "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"
-   }
-  },
-  "SE_Leg_12_Inner": {
-   "pivot": [
-    -3.9599,
-    -1.35,
-    14.7787
-   ],
-   "min": [
-    -4.321,
-    -1.6,
-    14.399
-   ],
-   "max": [
-    -3.599,
-    -1.35,
-    15.159
-   ],
-   "slots": [
-    "SE_Finish"
-   ],
-   "props": {
-    "ph_follows": "SE_Leg_12",
-    "ph_telescope": true,
-    "ph_length": 0.25,
-    "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"
    }
   },
   "SE_Platform": {
@@ -7795,6 +6870,413 @@
     "ph_ring_radius": 6.95,
     "ph_slot_angle": 270.0,
     "ph_role": "ring rail of the carriage around the breech; ph_ring_radius = crane rail, ph_slot_angle = switch to the vertical rail"
+   }
+  },
+  "SE_Shaft_Clamp_01": {
+   "pivot": [
+    -0.0,
+    0.76,
+    2.95
+   ],
+   "min": [
+    -0.4,
+    0.462,
+    2.46
+   ],
+   "max": [
+    0.4,
+    1.012,
+    3.8
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 0.22,
+    "ph_role": "brake jaw on the rail of the shaft, modelled closed; slides outwards (radially) by ph_travel_max to release"
+   }
+  },
+  "SE_Shaft_Clamp_02": {
+   "pivot": [
+    2.5548,
+    0.76,
+    1.475
+   ],
+   "min": [
+    1.988,
+    0.462,
+    0.962
+   ],
+   "max": [
+    3.346,
+    1.012,
+    1.995
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 0.22,
+    "ph_role": "brake jaw on the rail of the shaft, modelled closed; slides outwards (radially) by ph_travel_max to release"
+   }
+  },
+  "SE_Shaft_Clamp_03": {
+   "pivot": [
+    2.5548,
+    0.76,
+    -1.475
+   ],
+   "min": [
+    1.988,
+    0.462,
+    -1.995
+   ],
+   "max": [
+    3.346,
+    1.012,
+    -0.962
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 0.22,
+    "ph_role": "brake jaw on the rail of the shaft, modelled closed; slides outwards (radially) by ph_travel_max to release"
+   }
+  },
+  "SE_Shaft_Clamp_04": {
+   "pivot": [
+    0.0,
+    0.76,
+    -2.95
+   ],
+   "min": [
+    -0.4,
+    0.462,
+    -3.8
+   ],
+   "max": [
+    0.4,
+    1.012,
+    -2.46
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 0.22,
+    "ph_role": "brake jaw on the rail of the shaft, modelled closed; slides outwards (radially) by ph_travel_max to release"
+   }
+  },
+  "SE_Shaft_Clamp_05": {
+   "pivot": [
+    -2.5548,
+    0.76,
+    -1.475
+   ],
+   "min": [
+    -3.346,
+    0.462,
+    -1.995
+   ],
+   "max": [
+    -1.988,
+    1.012,
+    -0.962
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 0.22,
+    "ph_role": "brake jaw on the rail of the shaft, modelled closed; slides outwards (radially) by ph_travel_max to release"
+   }
+  },
+  "SE_Shaft_Clamp_06": {
+   "pivot": [
+    -2.5548,
+    0.76,
+    1.475
+   ],
+   "min": [
+    -3.346,
+    0.462,
+    0.962
+   ],
+   "max": [
+    -1.988,
+    1.012,
+    1.995
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_travel_min": 0.0,
+    "ph_travel_max": 0.22,
+    "ph_role": "brake jaw on the rail of the shaft, modelled closed; slides outwards (radially) by ph_travel_max to release"
+   }
+  },
+  "SE_Shaft_Drive": {
+   "pivot": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "min": [
+    -4.54,
+    0.448,
+    -4.54
+   ],
+   "max": [
+    4.54,
+    1.745,
+    4.54
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_role": "climbing gear in the well of the hub: ring frame, six gear units on the racks, six brake stations on the rails"
+   }
+  },
+  "SE_Shaft_Foot": {
+   "pivot": [
+    -0.0,
+    -31.0,
+    -0.0
+   ],
+   "min": [
+    -5.192,
+    -32.75,
+    -5.88
+   ],
+   "max": [
+    5.192,
+    -31.04,
+    5.88
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_non_minable": true,
+    "ph_length": 20.0,
+    "ph_role": "anchor of the shaft on the planet heart, pivot = highest point of the heart on the axis, ph_length = radius of the heart it is shaped for"
+   }
+  },
+  "SE_Shaft_Pinion_01": {
+   "pivot": [
+    1.5446,
+    1.1,
+    2.6754
+   ],
+   "min": [
+    1.082,
+    0.487,
+    2.054
+   ],
+   "max": [
+    2.007,
+    1.713,
+    3.296
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_length": 0.509296,
+    "ph_role": "drive pinion on the rack of the shaft, ph_length = pitch radius; turns about the tangential axis cross(up, radial) by travel / ph_length"
+   }
+  },
+  "SE_Shaft_Pinion_02": {
+   "pivot": [
+    3.0893,
+    1.1,
+    0.0
+   ],
+   "min": [
+    2.476,
+    0.487,
+    -0.31
+   ],
+   "max": [
+    3.703,
+    1.713,
+    0.31
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_length": 0.509296,
+    "ph_role": "drive pinion on the rack of the shaft, ph_length = pitch radius; turns about the tangential axis cross(up, radial) by travel / ph_length"
+   }
+  },
+  "SE_Shaft_Pinion_03": {
+   "pivot": [
+    1.5446,
+    1.1,
+    -2.6754
+   ],
+   "min": [
+    1.082,
+    0.487,
+    -3.296
+   ],
+   "max": [
+    2.007,
+    1.713,
+    -2.054
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_length": 0.509296,
+    "ph_role": "drive pinion on the rack of the shaft, ph_length = pitch radius; turns about the tangential axis cross(up, radial) by travel / ph_length"
+   }
+  },
+  "SE_Shaft_Pinion_04": {
+   "pivot": [
+    -1.5446,
+    1.1,
+    -2.6754
+   ],
+   "min": [
+    -2.007,
+    0.487,
+    -3.296
+   ],
+   "max": [
+    -1.082,
+    1.713,
+    -2.054
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_length": 0.509296,
+    "ph_role": "drive pinion on the rack of the shaft, ph_length = pitch radius; turns about the tangential axis cross(up, radial) by travel / ph_length"
+   }
+  },
+  "SE_Shaft_Pinion_05": {
+   "pivot": [
+    -3.0893,
+    1.1,
+    -0.0
+   ],
+   "min": [
+    -3.703,
+    0.487,
+    -0.31
+   ],
+   "max": [
+    -2.476,
+    1.713,
+    0.31
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_length": 0.509296,
+    "ph_role": "drive pinion on the rack of the shaft, ph_length = pitch radius; turns about the tangential axis cross(up, radial) by travel / ph_length"
+   }
+  },
+  "SE_Shaft_Pinion_06": {
+   "pivot": [
+    -1.5446,
+    1.1,
+    2.6754
+   ],
+   "min": [
+    -2.007,
+    0.487,
+    2.054
+   ],
+   "max": [
+    -1.082,
+    1.713,
+    3.296
+   ],
+   "slots": [
+    "SE_Finish"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_length": 0.509296,
+    "ph_role": "drive pinion on the rack of the shaft, ph_length = pitch radius; turns about the tangential axis cross(up, radial) by travel / ph_length"
+   }
+  },
+  "SE_Shaft_Segment": {
+   "pivot": [
+    -0.0,
+    -6.1,
+    -0.0
+   ],
+   "min": [
+    -2.67,
+    -6.1,
+    -2.64
+   ],
+   "max": [
+    2.67,
+    1.9,
+    2.64
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_length": 8.0,
+    "ph_non_minable": true,
+    "ph_role": "one piece of the shaft to the planet heart, pivot at its foot on the axis; stacked along -y, fixed to the planet"
+   }
+  },
+  "SE_Shaft_Signal": {
+   "pivot": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "min": [
+    -4.23,
+    0.447,
+    -4.4
+   ],
+   "max": [
+    4.23,
+    0.8,
+    4.4
+   ],
+   "slots": [
+    "SE_Finish",
+    "SE_Glow"
+   ],
+   "props": {
+    "ph_follows": "SE_Shaft_Drive",
+    "ph_anim": "blink emission",
+    "ph_role": "six warning lamps under the drive ring: blink while the platform is lowered"
    }
   },
   "SE_Slot_01": {
