@@ -534,6 +534,21 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Schichtfresser hält den Abstand zum Zentrum in `aim`. Zustand in `VehicleSnapshot.mode/pattern/aim`; Speichern rastet
   Umrüsten ein, `HeavyControl.Sanitize` macht ungültige Werte zu Fahrmodus bzw. erster Abbauart. Schwebefahrzeuge graben
   nicht; sie unterscheiden sich im Fahrgefühl (`VehicleBay.Handling` → `RadialPlayer.Acceleration`).
+- **Federung (#526–#530, nur Anzeige):** Jedes Fahrzeug mit Bodenkontakt hat Stationen im Modell (Anker `Federpunkt<i>`,
+  höchstens zwölf). `VehicleRig.Spring` misst dort je Bild den Boden (ein Strahl gegen das Gelände, `VehicleRig.Probe`; für
+  stehende Fahrzeuge zweimal je Sekunde), die reine Klasse `Vehicles/Suspension` liefert daraus den Federweg je Station als
+  Signal `Travel0`–`Travel11` (treibt gewöhnliche Zeilen in `VehicleMotions`) und den gefederten Körper (Hub, Nicken, Rollen:
+  gedämpfte Feder mit weichen Anschlägen; Stöße des Fahrwerks als Geschwindigkeitssprung, Eintauchen und Kurvenneigung aus
+  derselben Feder). Der Körper ist die Modellwurzel, beim Krabbler `Rumpf` (die Füße bleiben stehen; jede Kralle nimmt beim
+  Aufsetzen die Bodenhöhe, `WalkerLegs.GroundAt`). `BucketWheelRig` setzt Oberbau und Ausleger selbst und bekommt die Lage über
+  `VehicleBay.Sprung`. Kamera schwerer Fahrzeuge und Augen auf Schwebefahrzeugen (`RadialPlayer.LiftEyes`, ±0,25 m) folgen dem
+  Hub. Federbeine (`Federbein<N>_Zylinder/_Stange/_Spirale`) richtet `Vehicles/StrutPairs` nach allem anderen aus, auch in der
+  Montage (`AssemblyView`). Zahlen je Fahrzeug: `SuspensionSpec.Of`. Nichts davon wird gespeichert oder gesendet.
+- **Ruhige Fahrt schwerer Fahrzeuge (#528, #529):** Neigung aus der Ausgleichsebene aller Bodenproben; vor einem Hindernis
+  bremst die Maschine rechtzeitig (`HeavyControl.Approach`) und läuft am Hindernis aus statt in einem Bild zu halten; eine lange
+  Maschine fällt nicht, solange beide Enden ihrer Standfläche Boden haben (sie überbrückt Gräben); der Leviathan dreht, gleitet
+  und steigt über Rampen; Gäste sehen fremde schwere Fahrzeuge über `Core/PoseBuffer`. Messung: `VehicleSmoothnessPlayTests`
+  (Gerade, Kurve, gegrabener Absatz, echte Bildrate; Reihen je Bild in `Logs/smooth-*.csv`), Bericht QA-033.
 - **Großroboter** (bis 6) sind eine der drei Roboterflotten, siehe „Roboter“ im Abschnitt „Baumodus, Gebäude und Logistik“.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).

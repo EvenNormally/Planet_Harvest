@@ -54,7 +54,7 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
   Vertrag und Netz; `python3 Tools/Blender/werkzeuge/build_tool.py -- <modul> --out DIR --install` kopiert nur den geprüften
   Stand. Danach `gen_tool_rigs.py` und **Planet Harvest → Modelle → Werkzeuge aus Manifest übernehmen**. Fahrzeuge:
   `… --python Tools/Blender/fahrzeuge/build_fahrzeug.py -- fNN_… --out DIR [--render DIR --audit DIR] [--install]`, danach **Planet Harvest → Fahrzeug-Bilder backen**. Maße (±10 %), Anker, Ausbaustufen und die Namen, die der Code
-  liest (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`), sind Vertrag.
+  liest (`VehicleMotions`, `WalkerLegs`, `BucketWheelRig`, `StrutPairs`: `Federpunkt<i>`, `Federbein<N>_*`), sind Vertrag.
 - Orbitalkanone: `blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export unity`
   (`build` baut LOD0–2, `export` schreibt FBX, `.blend` und `measure.json` nach `Tools/Blender/kanone/out`, `unity` kopiert die
   drei FBX nach `Art/Models/Base`). Danach in Unity **Planet Harvest → Modelle → Orbitalkanone Prefab bauen**.
@@ -134,6 +134,10 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Montage (#454–#456):** Jeder Weg folgt allein aus dem Auftragsfortschritt (`Vehicles/AssemblyPlan`, rein), nie aus der Zeit; so
   zeigen Laden und Gast dasselbe ohne neue Daten. Kran, Arme und Drehteller der Werkstatt treibt `AssemblyView.Drive` nach dem
   Rig-Vertrag in `Buildings/WorkshopLayout`.
+- **Federung (#526–#530):** Nur Anzeige, nie gespeichert oder gesendet. Stationen `Federpunkt<i>` im Modell → Bodenprobe →
+  `Vehicles/Suspension` (rein) → Signale `Travel<i>` für Zeilen in `VehicleMotions` und der gefederte Körper für Modell und Kamera.
+  Federbeine folgen dem Namensvertrag `Federbein<N>_Zylinder/_Stange/_Spirale` (`Vehicles/StrutPairs`, auch in der Montage). Zahlen
+  nur in `SuspensionSpec.Of`; ob eine Änderung ruhiger fährt, sagt `VehicleSmoothnessPlayTests` (QA-033), nicht das Gefühl.
 - **Wasser:** Jeder Wasserkörper hat ein Reservoir (`Logistics/WaterWorks`) und einen Pegel (`Planets/WaterLevels`,
   Kurve aus `WaterBasins`). Pumpen sind Rastergebäude (`Buildings/PumpRules`, `WaterIntake`). Die Wellen kommen aus
   `Planets/WaterWaves` und müssen in C# und `Art/Shaders/WaterWaves.hlsl` gleich bleiben. Unterwasser: `Art/UnderwaterView`
