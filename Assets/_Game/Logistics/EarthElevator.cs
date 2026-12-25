@@ -193,7 +193,7 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Puts the base beside the landing site: bridge towards the spawn, platform over the highest ground so no hill
-        /// shows through the deck, struts and core anchor reaching below. Then lays the bridge and the containers.
+        /// shows through the deck, the shaft reaching below to the planet heart. Then lays the bridge and the containers.
         /// </summary>
         public void Place(VoxelPlanet planet, PlanetPlacement placement)
         {
@@ -206,7 +206,7 @@ namespace PlanetHarvest.Logistics
             Vector3 local = (spawn + BaseOffset).normalized;
             Vector3 toSpawn = planet.transform.TransformDirection(spawn.normalized - local);
             var site = placement.Site(PlaceableKind.ElevatorBase, local, toSpawn, 0, 6, null, transform, false);
-            // The base stays meshed while players are elsewhere (legs and ramps check their ground continuously).
+            // The base stays meshed while players are elsewhere (the ramps check their ground continuously).
             VoxelPlanet.AddFocus(transform);
             transform.SetPositionAndRotation(site.Pose.position, site.Pose.rotation);
             // Build site 0 is anchored at the landing foot and stays there when the platform sinks (Plan 3.2).
@@ -219,7 +219,6 @@ namespace PlanetHarvest.Logistics
                 Physics.SyncTransforms();
                 placementRef = placement;
                 planetRef = planet;
-                legProbe = LegDepth;
                 heightProbe = HeightAboveGround;
                 foreach (var ramp in Rig.Ramps)
                 {
@@ -228,14 +227,14 @@ namespace PlanetHarvest.Logistics
                     lifts.Add(new GravLift(set, transform, models, hardware));
                 }
                 LayBridge();
-                Rig.StandLegs(legProbe);
                 landingPose = new Pose(transform.position, transform.rotation);
                 placed = true;
+                // #532: no legs. The cannon stands on its shaft, which runs from the hub down to the planet heart.
+                shaft = CannonShaft.Build(Rig, planet.transform, field.PlanetHeartRadius);
             }
             Physics.SyncTransforms();
             planetRef = planet;
             MarkInteraction();
-            SolidAnchor();
             BuildContainers(planet, placement);
             UpdateTower();
             Physics.SyncTransforms();
@@ -268,31 +267,22 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        /// <summary>Name of the collider of the core anchor (<see cref="SolidAnchor"/>).</summary>
-        public const string AnchorColliderName = "COL_CoreAnchor";
-
         /// <summary>
-        /// #531: the ground round the core anchor may be mined, so the steel shaft of the cannon stands free under the
-        /// tower. It gets a body of its own, measured from the model part: nobody walks or drives through it, and on the
-        /// structure layer tools and E still aim through it at the ground behind.
+        /// #532: the shaft the cannon rides down on, fixed to the planet (null without a model that has one). The ground
+        /// round it may be mined (#531), so it stands free under the tower; its body is solid for bodies and open to the
+        /// aim of tools (structure layer).
         /// </summary>
-        private void SolidAnchor()
-        {
-            if (Rig == null || Rig.AnchorRadius <= 0 || Rig.Model.Find(AnchorColliderName)) return;
-            var body = new GameObject(AnchorColliderName) { layer = PhysicsLayers.Structure };
-            body.transform.SetParent(Rig.Model, false);
-            body.transform.localPosition = Rig.AnchorCentre;
-            var shaft = body.AddComponent<CapsuleCollider>();
-            shaft.direction = 1;
-            shaft.radius = Rig.AnchorRadius;
-            shaft.height = Mathf.Max(Rig.AnchorLength, 2 * Rig.AnchorRadius);
-        }
+        public CannonShaft Shaft => shaft;
+        private CannonShaft shaft;
+        private float shaftRelease;
 
-        /// <summary>Distance from a leg top down to the ground along the platform axis (the legs stretch along it).</summary>
-        private float? LegDepth(Vector3 world)
+        /// <summary>The climbing gear in the hub: jaws open for a descent and close after it, pinions roll with the depth.</summary>
+        private void DriveShaft()
         {
-            float? ground = GroundHeight(world);
-            return ground == null ? (float?)null : Vector3.Dot(world - transform.position, transform.up) - ground.Value;
+            if (Rig == null) return;
+            bool released = PlatformAlarm || !Mathf.Approximately(PlatformDrop, PlatformTarget);
+            shaftRelease = ShaftPlan.Release(shaftRelease, released, Time.deltaTime);
+            Rig.DriveShaft(PlatformDrop, ShaftPlan.Ease(shaftRelease));
         }
 
         /// <summary>How far the probe climbs out of rock (m) and how far below a free point it looks for ground.</summary>
@@ -326,7 +316,6 @@ namespace PlanetHarvest.Logistics
         private bool Solid(Vector3 world) =>
             planetRef.Data.IsSolid(Vector3Int.FloorToInt(planetRef.transform.InverseTransformPoint(world) / planetRef.CellSize));
 
-        private System.Func<Vector3, float?> legProbe;
         private System.Func<Vector3, float?> heightProbe;
         private readonly System.Collections.Generic.List<GravLift> lifts = new System.Collections.Generic.List<GravLift>();
         /// <summary>One grav lift per ramp; active while its ramp is retracted.</summary>
@@ -492,7 +481,11 @@ namespace PlanetHarvest.Logistics
             Rig.SetBuilt(InitialSegments + Freight.CompletedContracts);
         }
 
-        private void OnDestroy() => Destroy(hardware);
+        private void OnDestroy()
+        {
+            Destroy(hardware);
+            shaft?.Dispose();
+        }
 
         // ------------------------------------------------------------------ sinking platform (Paket 4)
         /// <summary>
@@ -514,7 +507,7 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Ground heights on a grid under the deck, leaving out the ground round the core anchor (the slab takes what is
+        /// Ground heights on a grid under the deck, leaving out the ground round the shaft (the slab takes what is
         /// left of it along, <see cref="ReleaseAnchor"/>; since #531 it may also be mined like any other), under the
         /// balcony and under both ramps (#255: the stairs have to be mined as well, kept apart in <see cref="stairsGround"/>).
         /// </summary>
@@ -793,7 +786,7 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// The slab sweeps through what still stands round the core anchor: those cells are removed and delivered straight
+        /// The slab sweeps through what still stands round the shaft: those cells are removed and delivered straight
         /// up the tower (contracts, credits, quota) – the global balance stays exact and 100 % stays reachable. The
         /// ground there is not protected (#531): whoever mined it before leaves nothing for the sweep.
         /// </summary>
@@ -818,7 +811,7 @@ namespace PlanetHarvest.Logistics
             PlatformNotice?.Invoke("platform.anchor", pack.Amount / HarvestInventory.CubicMetre);
         }
 
-        /// <summary>Moves the whole base (deck, containers, ports, cabin, legs) along its landing up axis.</summary>
+        /// <summary>Moves the whole base (deck, containers, ports, cabin) along its landing up axis; the shaft stays.</summary>
         private void MoveTo(float drop)
         {
             Vector3 before = transform.position;
@@ -826,7 +819,7 @@ namespace PlanetHarvest.Logistics
             transform.position = landingPose.position - landingPose.rotation * Vector3.up * drop;
             Physics.SyncTransforms();
             if (Rig == null || planetRef == null) return;
-            Rig.StandLegs(legProbe);
+            shaft?.Apply(drop);
             // The bridge follows the terrain at every step (B-01); the lift landing search is heavier and runs less often.
             LayBridge(Time.time >= nextLiftUpdate);
             Vector3 delta = transform.position - before;
@@ -879,13 +872,12 @@ namespace PlanetHarvest.Logistics
             return true;
         }
 
-        /// <summary>After sinking (or loading a sunk platform): ramps to the new ground, legs reset their reference.</summary>
+        /// <summary>After sinking (or loading a sunk platform): ramps to the new ground.</summary>
         private void Settle()
         {
             if (Rig == null || planetRef == null) return;
             Physics.SyncTransforms();
             LayBridge();
-            Rig.StandLegs(legProbe);
             checkedAt = float.NegativeInfinity;
             Physics.SyncTransforms();
             // The ports moved with the deck: every chain's hand-over is judged again (Plan 8, E1).
@@ -932,6 +924,7 @@ namespace PlanetHarvest.Logistics
             bool armed = Freight.CheckFire() == FireCheck.Ready;
             bool loading = Time.time < loadingUntil || step.Stage != LoaderStage.Rest;
             Rig.Alarm = PlatformAlarm;
+            DriveShaft();
             bool igniting = shot && !Firing.Fired;
             Rig.Animate(PlatformAlarm || igniting ? Loading : armed || shot ? Launch : loading ? Loading : Idle, shot ? stage : chambered, stage,
                 armed, Firing);

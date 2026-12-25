@@ -121,12 +121,13 @@ namespace PlanetHarvest.Tests
                 "SE_Cabin", "SE_Arm_Turret", "SE_Arm_Upper", "SE_Arm_Fore", "SE_Arm_Wrist", "SE_Tower_Crown", "SE_FireLever",
                 "SE_FireConsole_Light", "SE_Beacons", "SE_StatusDisplay", "SE_Teleporter_Ring", "SE_Teleporter_Lamp",
                 "SE_WaterPort", "SE_WaterPort_Ring", "SE_WaterPort_Light", "SE_Bridge_Straight", "SE_Bridge_Ramp", "SE_Bridge_Support",
-                "SE_BridgeB_Straight", "SE_BridgeB_Ramp", "SE_BridgeB_Support"
+                "SE_BridgeB_Straight", "SE_BridgeB_Ramp", "SE_BridgeB_Support",
+                // #532: the shaft is stacked on the planet, its drive moves.
+                "SE_Shaft_Segment", "SE_Shaft_Foot", "SE_Shaft_Signal"
             };
+            for (int i = 1; i <= 6; i++) { own.Add($"SE_Shaft_Pinion_{i:00}"); own.Add($"SE_Shaft_Clamp_{i:00}"); }
             for (int i = 1; i <= 12; i++)
             {
-                own.Add($"SE_Leg_{i:00}_Inner");
-                own.Add($"SE_Leg_{i:00}_Foot");
                 own.Add($"SE_Port_{i:00}");
                 own.Add($"SE_Port_{i:00}_Ring");
                 own.Add($"SE_Port_{i:00}_Light");
@@ -140,8 +141,8 @@ namespace PlanetHarvest.Tests
                 Assert.NotNull(part.GetComponent<MeshRenderer>(), name + " keeps its renderer");
             }
             // Places the rig only reads: the transform and its measures stay, the merged mesh draws them.
-            var read = new List<string> { "SE_Platform", "SE_Tower_Base", "SE_FireConsole", "SE_Buyer", "SE_Teleporter", "SE_Slot_Intake" };
-            for (int i = 1; i <= 12; i++) { read.Add($"SE_Bay_{i:00}"); read.Add($"SE_Slot_{i:00}"); read.Add($"SE_Leg_{i:00}"); }
+            var read = new List<string> { "SE_Platform", "SE_Tower_Base", "SE_FireConsole", "SE_Buyer", "SE_Teleporter", "SE_Slot_Intake", "SE_Shaft_Drive" };
+            for (int i = 1; i <= 12; i++) { read.Add($"SE_Bay_{i:00}"); read.Add($"SE_Slot_{i:00}"); }
             foreach (string name in read)
             {
                 Assert.IsTrue(parts.TryGetValue(name, out var part), name);

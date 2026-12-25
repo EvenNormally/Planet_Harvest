@@ -170,7 +170,9 @@ namespace PlanetHarvest.Editor
                     renderer.sharedMaterials = slots;
                     // Only the big structure casts shadows; small details, bridge rails and energy fields do not (QA budget).
                     var bounds = renderer.bounds;
-                    renderer.shadowCastingMode = bounds.size.magnitude > 4 && !field ? UnityEngine.Rendering.ShadowCastingMode.On
+                    // (The warning lamps of the shaft drive are six small lamps on a wide ring: their size is the ring's.)
+                    bool lamps = renderer.name.StartsWith("SE_Shaft_Signal", System.StringComparison.Ordinal);
+                    renderer.shadowCastingMode = bounds.size.magnitude > 4 && !field && !lamps ? UnityEngine.Rendering.ShadowCastingMode.On
                         : UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
                 for (int level = 0; level < levels.Length; level++)
@@ -242,12 +244,12 @@ namespace PlanetHarvest.Editor
         /// Kept in the .meta of the FBX files, so a changed merge reimports them on every machine. Raise the number when
         /// <see cref="Target"/> or <see cref="Build"/> change.
         /// </summary>
-        public const string ImportTag = "ph-merge-1";
+        public const string ImportTag = "ph-merge-2";
 
         /// <summary>Fixed parts of the deck by name; pedestals (SE_Bay_XX) and plots (SE_Slot_XX) come on top.</summary>
         private static readonly HashSet<string> Deck = new HashSet<string>
         {
-            "SE_Platform", "SE_Platform_Railing", "SE_CoreAnchor", "SE_Details", "SE_ResourceDock", "SE_Buyer", "SE_FireConsole",
+            "SE_Platform", "SE_Platform_Railing", "SE_Shaft_Drive", "SE_Details", "SE_ResourceDock", "SE_Buyer", "SE_FireConsole",
             "SE_Teleporter", "SE_Teleporter_Balcony", "SE_Tower_Base", "SE_Rail_Base", "SE_Ring_Rail", "SE_WaterRiser",
             "SE_Bridge_Connector", "SE_BridgeB_Connector"
         };
@@ -259,7 +261,7 @@ namespace PlanetHarvest.Editor
         public static string Target(string part)
         {
             if (Deck.Contains(part) || Numbered(part, "SE_Bay_") || Numbered(part, "SE_Slot_")) return StaticName;
-            if (part == "SE_Slot_Intake" || Numbered(part, "SE_Leg_")) return SmallName;
+            if (part == "SE_Slot_Intake") return SmallName;
             if (Numbered(part, "SE_Rail_")) return "SE_Tower_Segment_" + part.Substring("SE_Rail_".Length);
             if (part == "SE_Rail_Crown") return "SE_Tower_Crown";
             if (part == "SE_Cabin_Pinion" || Numbered(part, "SE_Cabin_RingPinion_")) return "SE_Cabin";

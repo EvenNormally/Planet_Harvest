@@ -313,7 +313,7 @@ namespace PlanetHarvest.Tests
             yield return AssertAccess(miner, body, "landing");
             yield return BackOnDeck(miner, body);
 
-            // Stage 1: ground 4 m below the origin. The ground round the core anchor is left standing here (since #531 it
+            // Stage 1: ground 4 m below the origin. The ground round the shaft is left standing here (since #531 it
             // may be mined like any other): the slab takes it along.
             bool Pillar(Vector3 local) => new Vector2(local.x, local.z).magnitude < rig.KeepoutRadius;
             Assert.Greater(DigUnder(miner, 4, keep: Pillar), 1000);
@@ -405,6 +405,135 @@ namespace PlanetHarvest.Tests
         /// B-09 rest: a vehicle parked in the pit under the slab is lifted onto the deck while the platform sinks, never
         /// pressed into or under it.
         /// </summary>
+        /// <summary>
+        /// #532: the cannon has no legs. It stands on a shaft that is fixed to the planet from its hub down into the heart
+        /// and rides down on it: brake jaws open before the descent and close after it, the pinions roll with the depth,
+        /// and the platform cuts the shaft off inside its hub.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheCannonRidesDownItsShaftToTheHeart()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var planet = miner.Planet;
+            var body = miner.GetComponent<Rigidbody>();
+            var shaft = elevator.Shaft;
+            Assert.NotNull(shaft, "the model has a shaft");
+            Assert.AreEqual(6, rig.DrivePinions);
+            Assert.AreEqual(6, rig.DriveClamps);
+            Transform Find(string name)
+            {
+                foreach (var t in rig.Model.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+                Assert.Fail(name + " missing");
+                return null;
+            }
+            foreach (var t in rig.Model.GetComponentsInChildren<Transform>(true))
+                Assert.IsFalse(t.name.StartsWith("SE_Leg_"), "the legs are gone");
+
+            // Fixed to the planet, from the hub down into the heart.
+            Vector3 centre = planet.transform.position, up = elevator.transform.up;
+            float heart = planet.Earth.PlanetHeartRadius;
+            Assert.AreEqual(planet.transform, shaft.Root.parent);
+            Assert.AreEqual(shaft.Count, shaft.Showing);
+            float slab = Vector3.Distance(elevator.transform.TransformPoint(new Vector3(0, rig.SlabBottom, 0)), centre);
+            float deck = Vector3.Distance(elevator.transform.TransformPoint(new Vector3(0, rig.DeckHeight, 0)), centre);
+            Assert.That(heart + shaft.Standing, Is.InRange(slab + 1, deck - .3f), "the shaft ends inside the hub");
+            Assert.GreaterOrEqual(shaft.Count * shaft.Segment, shaft.Standing + ShaftPlan.HeartBite - .01f);
+            Assert.Less((shaft.Count - 1) * shaft.Segment, shaft.Standing + ShaftPlan.HeartBite);
+            Assert.NotNull(shaft.Foot);
+            Assert.AreEqual(heart, Vector3.Distance(shaft.Foot.position, centre), .05f, "the anchor sits on the heart");
+            Assert.IsTrue(shaft.Foot.gameObject.activeInHierarchy);
+
+            // Highest and lowest point of everything of the shaft that is drawn (finest level).
+            (float low, float high) Reach()
+            {
+                float low = float.MaxValue, high = float.MinValue;
+                for (int i = 0; i < shaft.Root.childCount; i++)
+                {
+                    var piece = shaft.Root.GetChild(i);
+                    if (!piece.gameObject.activeSelf || !piece.name.StartsWith("SE_Shaft_Segment")) continue;
+                    var filter = piece.GetComponent<MeshFilter>();
+                    foreach (var v in filter.sharedMesh.vertices)
+                    {
+                        float r = Vector3.Dot(piece.TransformPoint(v) - centre, up);
+                        low = Mathf.Min(low, r);
+                        high = Mathf.Max(high, r);
+                    }
+                }
+                return (low, high);
+            }
+            var whole = Reach();
+            Assert.AreEqual(heart + shaft.Standing, whole.high, .02f, "the top piece is whole at the landing");
+            Assert.AreEqual(heart - ShaftPlan.HeartBite, whole.low, .02f, "the lowest piece is cut inside the heart");
+
+            var clamp = Find("SE_Shaft_Clamp_01");
+            var pinion = Find("SE_Shaft_Pinion_01");
+            float way = clamp.GetComponent<Art.ModelPart>().TravelMax, pitch = pinion.GetComponent<Art.ModelPart>().Length;
+            Vector3 clampRest = clamp.localPosition, rootAt = shaft.Root.position;
+            Quaternion pinionRest = pinion.localRotation;
+
+            // A descent: jaws open during the warning, stay open while it moves, close after the landing.
+            Assert.Greater(DigUnder(miner, 5), 1000);
+            yield return BackOnDeck(miner, body);
+            yield return Lower(elevator);
+            bool sank = false, openedBefore = false;
+            for (float end = Time.time + 45; Time.time < end;)
+            {
+                float open = (clamp.localPosition - clampRest).magnitude;
+                if (elevator.Platform == EarthElevator.PlatformState.Warning && Mathf.Approximately(elevator.PlatformDrop, 0) &&
+                    open > way * .98f) openedBefore = true;
+                if (elevator.Platform == EarthElevator.PlatformState.Sinking)
+                {
+                    sank = true;
+                    if (elevator.PlatformDrop > .05f)
+                    {
+                        Assert.AreEqual(way, open, .005f, "the jaws are off the rails while the platform moves");
+                        Assert.AreEqual(heart + shaft.Standing, Reach().high, .02f, "the shaft ends at the platform's cut");
+                    }
+                }
+                if (sank && elevator.Platform == EarthElevator.PlatformState.Standing) break;
+                yield return null;
+            }
+            Assert.IsTrue(sank, "the platform sank");
+            Assert.IsTrue(openedBefore, "the jaws were open before the platform moved");
+            yield return new WaitForSeconds(ShaftPlan.ReleaseSeconds + .3f);
+            float drop = elevator.PlatformDrop;
+            Assert.Greater(drop, 2);
+            Assert.AreEqual(0, (clamp.localPosition - clampRest).magnitude, 1e-3f, "the jaws grip again");
+            float turned = ShaftPlan.PinionAngle(drop, pitch);
+            Assert.AreEqual(Mathf.Min(turned, 360 - turned), Quaternion.Angle(pinionRest, pinion.localRotation), .5f, "the pinion rolled the way down");
+            Assert.Less(Vector3.Distance(rootAt, shaft.Root.position), 1e-3f, "the shaft stood still");
+            Assert.AreEqual(whole.high - drop, Reach().high, .02f, "the platform took its way off the top of the shaft");
+            Assert.AreEqual(whole.low, Reach().low, .02f);
+            Assert.AreEqual(heart, Vector3.Distance(shaft.Foot.position, centre), .05f, "the anchor stayed on the heart");
+            // The body ends with the shaft: solid beside the shaft below the slab, nothing above the deck.
+            Physics.SyncTransforms();
+            Vector3 below = elevator.transform.TransformPoint(new Vector3(rig.KeepoutRadius + 4, rig.SlabBottom - 2, 0));
+            Vector3 axis = elevator.transform.TransformPoint(new Vector3(0, rig.SlabBottom - 2, 0));
+            Assert.IsTrue(shaft.Body.Raycast(new Ray(below, (axis - below).normalized), out _, 20), "a body runs into the shaft");
+            var capsule = (CapsuleCollider)shaft.Body;
+            Vector3 bodyTop = capsule.transform.TransformPoint(capsule.center + Vector3.up * capsule.height * .5f);
+            Assert.AreEqual(heart + shaft.Standing, Vector3.Dot(bodyTop - centre, up), .05f, "the body ends at the cut, inside the hub");
+
+            // Whole pieces go into the hub one after the other; on the heart only a stub in the drive well is left.
+            elevator.RestorePlatform(drop + shaft.Segment * 2, true);
+            Assert.AreEqual(shaft.Count - ShaftPlan.Head(elevator.PlatformDrop, shaft.Segment, shaft.Count), shaft.Showing);
+            Assert.Less(shaft.Showing, shaft.Count - 1);
+            Assert.AreEqual(heart + shaft.Standing, Reach().high, .02f);
+            elevator.RestorePlatform(elevator.PlatformDrop + elevator.DropToHeart, true);
+            Assert.IsTrue(elevator.OnHeart);
+            Assert.That(shaft.Standing, Is.InRange(.5f, rig.DeckHeight - rig.SlabBottom), "a stub inside the hub");
+            Assert.AreEqual(heart + shaft.Standing, Reach().high, .02f);
+            Assert.AreEqual(whole.low, Reach().low, .02f);
+            // Back at the landing (another save): the whole shaft stands again.
+            elevator.RestorePlatform(0, true);
+            Assert.AreEqual(shaft.Count, shaft.Showing);
+            Assert.AreEqual(whole.high, Reach().high, .02f);
+        }
+
         [UnityTest]
         public IEnumerator AVehicleUnderTheSinkingSlabEndsOnTheDeck()
         {

@@ -141,15 +141,29 @@ namespace PlanetHarvest.Logistics
         private readonly List<RampSet> ramps = new List<RampSet>();
         private readonly List<DeckSlot> slots = new List<DeckSlot>();
         private readonly List<PortPart> ports = new List<PortPart>();
-        private readonly List<(Transform sleeve, Transform inner, Transform foot, float length)> legs =
-            new List<(Transform, Transform, Transform, float)>();
+        /// <summary>Drive pinions on the racks of the shaft: rest turn, axis in the parent's space, pitch radius.</summary>
+        private readonly List<(Transform part, Quaternion rest, Vector3 axis, float radius)> drivePinions =
+            new List<(Transform, Quaternion, Vector3, float)>();
+        /// <summary>Brake jaws on the shaft: rest place, way out in the parent's space (already times the travel).</summary>
+        private readonly List<(Transform part, Vector3 rest, Vector3 way)> driveClamps = new List<(Transform, Vector3, Vector3)>();
+        private float shownTravel = float.NaN, shownOpen = float.NaN;
         /// <summary>Container plots on the deck in reservation order (index 1..n).</summary>
         public IReadOnlyList<DeckSlot> Slots => slots;
         /// <summary>The intake hopper plot (index 0), or null on models without plots.</summary>
         public DeckSlot? IntakeSlot { get; private set; }
         public IReadOnlyList<PortPart> Ports => ports;
         public IReadOnlyList<RampSet> Ramps => ramps;
-        public int LegCount => legs.Count;
+        /// <summary>
+        /// #532: the cannon stands on a shaft down to the planet heart instead of legs. One repeatable piece of it (model
+        /// part SE_Shaft_Segment, pivot at its bottom, <see cref="ShaftSegmentLength"/> long) and the anchor on the heart
+        /// (SE_Shaft_Foot, pivot on the heart top); <see cref="CannonShaft"/> stacks them on the planet. Null on a model
+        /// without a shaft.
+        /// </summary>
+        public Transform ShaftSegment { get; }
+        public Transform ShaftFoot { get; }
+        public float ShaftSegmentLength { get; }
+        public int DrivePinions => drivePinions.Count;
+        public int DriveClamps => driveClamps.Count;
         /// <summary>Radius of the container plot centres.</summary>
         public float RingRadius { get; }
         /// <summary>Outer radius of the tower foot on the deck.</summary>
@@ -166,19 +180,12 @@ namespace PlanetHarvest.Logistics
         /// <summary>Full travel of the loader carriage along the complete barrel (model property ph_travel_max).</summary>
         public float FullTravel { get; }
         /// <summary>
-        /// Cylinder round the core anchor below the tower (model volume COL_CoreAnchor_Keepout). Its ground is not
+        /// Cylinder round the shaft below the tower (model volume COL_CoreAnchor_Keepout). Its ground is not
         /// protected (#531); the sinking slab sweeps what is left of it and the lowering check leaves it out.
         /// </summary>
         public float KeepoutRadius { get; }
         public float KeepoutBottom { get; }
         public float KeepoutTop { get; }
-        /// <summary>
-        /// The core anchor itself (model part SE_CoreAnchor): the steel shaft that stands under the tower once the ground
-        /// round it is mined. Middle in model space, radius and length along the axis; radius 0 for a model without one.
-        /// </summary>
-        public Vector3 AnchorCentre { get; }
-        public float AnchorRadius { get; }
-        public float AnchorLength { get; }
         /// <summary>The rail carriage the loader arm stands on (model name SE_Cabin, kept from the elevator).</summary>
         public Transform Cabin => cabin;
         public Transform Model => root;
@@ -277,14 +284,10 @@ namespace PlanetHarvest.Logistics
                 KeepoutBottom = keep.localPosition.y + keepInfo.Bounds.min.y;
                 KeepoutTop = keep.localPosition.y + keepInfo.Bounds.max.y;
             }
-            var anchor = Part("SE_CoreAnchor");
-            var anchorInfo = Info("SE_CoreAnchor");
-            if (anchor && anchorInfo)
-            {
-                AnchorCentre = anchor.localPosition + anchorInfo.Bounds.center;
-                AnchorRadius = Mathf.Min(anchorInfo.Bounds.extents.x, anchorInfo.Bounds.extents.z);
-                AnchorLength = anchorInfo.Bounds.size.y;
-            }
+            ShaftSegment = Part("SE_Shaft_Segment");
+            ShaftFoot = Part("SE_Shaft_Foot");
+            var pieceInfo = Info("SE_Shaft_Segment");
+            ShaftSegmentLength = pieceInfo && pieceInfo.Length > 0 ? pieceInfo.Length : pieceInfo ? pieceInfo.Bounds.size.y : 0;
             var hopper = Part("COL_ResourceHopper");
             Intake = hopper ? root.InverseTransformPoint(hopper.position) : new Vector3(5.3f, 2.6f, 0);
             foreach (var t in parts.Values)
@@ -341,6 +344,8 @@ namespace PlanetHarvest.Logistics
                 foreach (var filter in beaconRoot.GetComponentsInChildren<MeshFilter>(true))
                     if (filter.sharedMesh) beacons.Add(Beacon(filter));
             CollectGlow(beaconRoot, beaconGlow);
+            // The warning lamps of the shaft drive blink with the beacons (fast and bright while the platform sinks).
+            CollectGlow(Part("SE_Shaft_Signal"), beaconGlow);
             CollectGlow(Part("SE_StatusDisplay"), statusGlow);
             // The model's decorative containers (ph_optional) would double the gameplay containers on the deck.
             foreach (var t in parts.Values)
@@ -360,7 +365,7 @@ namespace PlanetHarvest.Logistics
             CollectPlots();
         }
 
-        /// <summary>Deck plots, beam ports and telescopic legs of the v4 model (all read from the model, no fixed numbers).</summary>
+        /// <summary>Deck plots, beam ports and the shaft drive of the model (all read from the model, no fixed numbers).</summary>
         private void CollectPlots()
         {
             foreach (var t in parts.Values)
@@ -381,14 +386,19 @@ namespace PlanetHarvest.Logistics
                     port.Angle = Mathf.Atan2(port.Receiver.x, port.Receiver.z) * Mathf.Rad2Deg;
                     ports.Add(port);
                 }
-                else if (t.name.StartsWith("SE_Leg_") && !t.name.Contains("_Inner") && !t.name.Contains("_Foot"))
+                else if (t.name.StartsWith("SE_Shaft_Pinion_") && t.parent)
                 {
-                    var inner = Part(t.name + "_Inner");
-                    var foot = Part(t.name + "_Foot");
-                    // The pad follows the end of the stretched tube by position only, so it must not inherit the stretch.
-                    if (foot && inner && foot.parent == inner) foot.SetParent(t, true);
-                    var innerInfo = inner ? inner.GetComponent<ModelPart>() : null;
-                    legs.Add((t, inner, foot, innerInfo && innerInfo.Length > 0 ? innerInfo.Length : 2.4f));
+                    // Parts carry no turn of their own: the axle is the tangent at the pinion's place round the shaft.
+                    Vector3 at = root.InverseTransformPoint(t.position);
+                    Vector3 axis = ShaftPlan.PinionAxis(Vector3.up, new Vector3(at.x, 0, at.z));
+                    drivePinions.Add((t, t.localRotation, t.parent.InverseTransformDirection(root.TransformDirection(axis)),
+                        info.Length > 0 ? info.Length : .4f));
+                }
+                else if (t.name.StartsWith("SE_Shaft_Clamp_") && t.parent)
+                {
+                    Vector3 at = root.InverseTransformPoint(t.position);
+                    Vector3 away = new Vector3(at.x, 0, at.z).normalized * info.TravelMax;
+                    driveClamps.Add((t, t.localPosition, t.parent.InverseTransformVector(root.TransformVector(away))));
                 }
             }
             slots.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -812,36 +822,24 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Telescopic legs: each inner tube (pivot at its top) is stretched along the platform's down axis to the ground
-        /// below its foot; the pad follows. Returns the share of legs that reach solid ground within their travel.
+        /// #532, the climbing gear in the drive well: the pinions have rolled <paramref name="travel"/> m down their racks
+        /// (the depth of the platform) and the brake jaws stand <paramref name="open"/> (0 on the rails … 1 released).
+        /// Writes transforms only when a value changed.
         /// </summary>
-        public float StandLegs(Func<Vector3, float?> depthBelow, float maxLength = 60)
+        public void DriveShaft(float travel, float open)
         {
-            if (legs.Count == 0) return 1;
-            int grounded = 0;
-            foreach (var (sleeve, inner, foot, length) in legs)
+            if (travel != shownTravel)
             {
-                if (!inner) continue;
-                float? depth = depthBelow(inner.position);
-                float needed = depth != null ? Mathf.Max(0, depth.Value) + .3f : length;
-                if (depth != null && needed <= maxLength) grounded++;
-                float stretch = Mathf.Clamp(needed, .3f, maxLength) / Mathf.Max(.01f, length);
-                inner.localScale = new Vector3(1, stretch, 1);
-                if (foot)
-                {
-                    // The pad sits at the end of the tube in the platform frame.
-                    Vector3 end = inner.position - root.up * Mathf.Clamp(needed, .3f, maxLength);
-                    foot.position = end;
-                }
+                shownTravel = travel;
+                foreach (var (part, rest, axis, radius) in drivePinions)
+                    if (part) part.localRotation = Quaternion.AngleAxis(ShaftPlan.PinionAngle(travel, radius), axis) * rest;
             }
-            return grounded / (float)legs.Count;
-        }
-
-        /// <summary>World positions of the leg tops (ground probes of the lowering rule).</summary>
-        public void LegTops(List<Vector3> into)
-        {
-            into.Clear();
-            foreach (var (_, inner, _, _) in legs) if (inner) into.Add(inner.position);
+            if (open != shownOpen)
+            {
+                shownOpen = open;
+                foreach (var (part, rest, way) in driveClamps)
+                    if (part) part.localPosition = rest + way * open;
+            }
         }
 
         /// <summary>

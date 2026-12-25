@@ -1439,7 +1439,7 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
-        /// The ground under the cannon mined away four metres deep, also round its core anchor (#531): what stands under the
+        /// The ground under the cannon mined away four metres deep, also round its shaft (#531, #532): what stands under the
         /// tower afterwards is the cannon's own anchor, no rock.
         /// </summary>
         [UnityTest, Timeout(300000)]
@@ -1488,6 +1488,63 @@ namespace PlanetHarvest.Tests
             yield return Shot(game, "kanone_unten_1_mitte", () => (At(1.5f, floor, -13), At(0, rig.SlabBottom - 1.5f, 0)), .8f);
             yield return Shot(game, "kanone_unten_2_nah", () => (At(6, floor, -5), At(0, rig.SlabBottom - 2, 0)), .8f);
             yield return Shot(game, "kanone_unten_3_weit", () => (At(-reach - 6, floor + 3, -reach - 6), At(0, rig.SlabBottom - 2, 0)), .8f);
+            // #532: the climbing gear in the hub from right below, standing and released.
+            yield return Shot(game, "kanone_unten_4_antrieb", () => (At(4.6f, floor - .2f, -3.4f), At(1.6f, rig.SlabBottom + .9f, -1.2f)), .8f);
+            string answer = elevator.RequestLower();
+            Debug.Log($"[Bilder] lower: {answer}");
+            for (float end = Time.time + 20; Time.time < end && elevator.Platform != EarthElevator.PlatformState.Sinking;) yield return null;
+            yield return Shot(game, "kanone_unten_5_geloest", () => (At(4.6f, floor - .2f, -3.4f), At(1.6f, rig.SlabBottom + .9f, -1.2f)), .1f);
+            for (float end = Time.time + 20; Time.time < end && elevator.Platform != EarthElevator.PlatformState.Standing;) yield return null;
+            yield return new WaitForSeconds(2f);
+            yield return Shot(game, "kanone_unten_6_gesenkt", () => (At(-reach - 4, floor + 4, -reach - 4), At(0, rig.SlabBottom - 1, 0)), .8f);
+        }
+
+        /// <summary>
+        /// #532: the shaft in a deep pit. A well 30 m deep and wide enough to stand in is dug round the shaft, the shots show
+        /// the stack of pieces with its joints, the cannon hanging on it and the view up from the bottom.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Rev12_TheShaft()
+        {
+            OnlyWithPictures();
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var planet = miner.Planet;
+            Assert.NotNull(elevator.Shaft, "the model has a shaft");
+            float reach = 13, depth = 30, top = rig.SlabBottom + 2, bottom = rig.SlabBottom - depth;
+            var low = Vector3Int.one * int.MaxValue;
+            var high = Vector3Int.one * int.MinValue;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var local = new Vector3((corner & 1) == 0 ? -reach : reach, (corner & 2) == 0 ? bottom : top, (corner & 4) == 0 ? -reach : reach);
+                var c = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(elevator.transform.TransformPoint(local)));
+                low = Vector3Int.Min(low, c);
+                high = Vector3Int.Max(high, c);
+            }
+            var pack = new HarvestInventory(4000000 * GameDriver.Unit);
+            var gate = CellGate.Unrestricted(miner.IsFoundation);
+            using (planet.Batch())
+                for (int x = low.x; x <= high.x; x++)
+                for (int y = low.y; y <= high.y; y++)
+                for (int z = low.z; z <= high.z; z++)
+                {
+                    var c = new Vector3Int(x, y, z);
+                    Vector3 local = elevator.transform.InverseTransformPoint(planet.transform.TransformPoint((Vector3)c + Vector3.one * .5f));
+                    if (new Vector2(local.x, local.z).magnitude > reach || local.y > top || local.y < bottom) continue;
+                    if (gate.Check(planet.Data, c) == Access.Allowed) planet.TryMine(pack, c, out _);
+                }
+            yield return new WaitForSeconds(3f);
+            Vector3 At(float x, float y, float z) => elevator.transform.TransformPoint(new Vector3(x, y, z));
+            Stand(game, At(0, bottom, -(reach - 2)), elevator.transform.forward);
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot(game, "schaft_1_von_unten", () => (At(2, bottom + 1.7f, -(reach - 2)), At(0, rig.SlabBottom - 4, 0)), .8f);
+            yield return Shot(game, "schaft_2_mitte", () => (At(7, bottom + 14, -8), At(0, bottom + 12, 0)), .8f);
+            yield return Shot(game, "schaft_3_fuge", () => (At(4.5f, rig.SlabBottom - 6.4f, -3), At(0, rig.SlabBottom - 6.6f, 0)), .8f);
+            yield return Shot(game, "schaft_4_oben", () => (At(8, rig.SlabBottom - 3, -8), At(0, rig.SlabBottom + .5f, 0)), .8f);
+            Debug.Log($"[Bilder] shaft: {elevator.Shaft.Count} pieces of {elevator.Shaft.Segment:F1} m, {elevator.Shaft.Standing:F1} m standing");
         }
     }
 }

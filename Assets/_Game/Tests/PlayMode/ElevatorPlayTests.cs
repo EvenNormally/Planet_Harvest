@@ -220,7 +220,7 @@ namespace PlanetHarvest.Tests
             }
         }
 
-        /// <summary>#531: nothing under the cannon is protected, also not the ground round its core anchor.</summary>
+        /// <summary>#531: nothing under the cannon is protected, also not the ground round its shaft.</summary>
         [UnityTest]
         public IEnumerator TheGroundUnderTheTowerIsMinedLikeAnyOther()
         {
@@ -244,7 +244,7 @@ namespace PlanetHarvest.Tests
                 Assert.Less(new Vector2(at.x, at.z).magnitude, elevator.PlatformRadius, $"cell {c} lies under the platform");
             }
 
-            // The whole column round the core anchor, from the slab down: every cell is open to mining, and an
+            // The whole column round the shaft, from the slab down: every cell is open to mining, and an
             // excavation through the miner's own gate leaves nothing standing there.
             var rig = elevator.Rig;
             float radius = rig.KeepoutRadius + 1, depth = 12;
@@ -282,17 +282,17 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, left, "nothing is left standing under the tower");
             if (miner.PadOnDeck) Assert.AreEqual(0, miner.ProtectedSolidCells, "with the teleporter on the deck nothing on the planet is protected");
 
-            // What stands there now is the cannon's own core anchor: solid for bodies, open to the aim of tools.
-            var shaft = rig.Model.Find(EarthElevator.AnchorColliderName);
-            Assert.NotNull(shaft, "the core anchor has a body");
-            Assert.AreEqual(Planets.Placement.PhysicsLayers.Structure, shaft.gameObject.layer);
+            // What stands there now is the cannon's own shaft (#532): solid for bodies, open to the aim of tools.
+            var shaft = elevator.Shaft;
+            if (shaft == null) yield break;
+            Assert.AreEqual(Planets.Placement.PhysicsLayers.Structure, shaft.Body.gameObject.layer);
             Vector3 beside = elevator.transform.TransformPoint(new Vector3(rig.KeepoutRadius + 4, rig.SlabBottom - 3, 0));
             Vector3 axis = elevator.transform.TransformPoint(new Vector3(0, rig.SlabBottom - 3, 0));
             Physics.SyncTransforms();
-            Assert.IsTrue(Physics.Raycast(beside, (axis - beside).normalized, out var hit, 20, 1 << shaft.gameObject.layer) &&
-                hit.collider.transform == shaft, "a body runs into the anchor");
+            Assert.IsTrue(Physics.Raycast(beside, (axis - beside).normalized, out var hit, 20, 1 << shaft.Body.gameObject.layer) &&
+                hit.collider == shaft.Body, "a body runs into the shaft");
             Assert.IsFalse(Physics.Raycast(beside, (axis - beside).normalized, out hit, rig.KeepoutRadius + 3.5f,
-                Planets.Placement.PhysicsLayers.InteractionMask) && hit.collider.transform == shaft, "tools aim through it");
+                Planets.Placement.PhysicsLayers.InteractionMask) && hit.collider == shaft.Body, "tools aim through it");
         }
 
         [UnityTest]

@@ -696,7 +696,7 @@ namespace PlanetHarvest.Mining
 
         /// <summary>
         /// World point below a base pad that stands on the ground (mining and building refused). Nothing under the cannon is
-        /// protected (#531): the ground round its core anchor is mined like any other, and what is left of it when the
+        /// protected (#531): the ground round its shaft is mined like any other, and what is left of it when the
         /// platform lowers the slab still takes with it (<c>EarthElevator.ReleaseAnchor</c>).
         /// </summary>
         public bool IsProtected(Vector3 world)
