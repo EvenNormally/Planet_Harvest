@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 import k_kit as K  # noqa: E402
 import k_layout as Lo  # noqa: E402
 import k_pose as Ps  # noqa: E402
+import k_shaft_pose as Sp  # noqa: E402
 
 SAMPLES = int(os.environ.get("PH_RENDER_SAMPLES", "24"))
 polar = K.polar
@@ -97,6 +98,115 @@ def container(k, scale=1.0, foot=None, turn=None):
         if o.name.startswith("SE_Capsule_" + Lo.KINDS[k]):
             r = _base.setdefault(o.name, o.matrix_world.copy())
             o.matrix_world = Ps.blender(T) @ r
+
+
+_stack = []
+
+
+def climb(travel=0.0, release=0.0, count=5):
+    """Climbing gear in a pose of k_shaft_pose: `count` stacked segments, cut at the top as in the game, foot on the heart;
+    count 0 = the bare model as it is exported."""
+    for o in _stack:
+        bpy.data.objects.remove(o)
+    _stack.clear()
+    obj = lambda n: bpy.data.objects[n]                      # noqa: E731
+    rest = {n: _base.setdefault(n, obj(n).matrix_world.copy()) for n in Sp.PINIONS + Sp.CLAMPS + (Sp.SEGMENT, Sp.FOOT)}
+    for n, M in Sp.poses({n: K.U(rest[n].translation) for n in Sp.PINIONS + Sp.CLAMPS}, travel, release).items():
+        obj(n).matrix_world = Ps.blender(M) @ rest[n]
+    obj(Sp.FOOT).matrix_world = Ps.blender(Sp.foot(travel)) @ rest[Sp.FOOT] if count else rest[Sp.FOOT]
+    seg = obj(Sp.SEGMENT)
+    seg.hide_render = count > 0
+    for i in range(count):
+        M = Ps.blender(Sp.shaft(travel, i)) @ rest[Sp.SEGMENT]
+        c = bpy.data.objects.new("K_Shaft_%d" % i, seg.data.copy())
+        bpy.context.scene.collection.objects.link(c)
+        c.matrix_world = M
+        for v in c.data.vertices:
+            q = M @ v.co
+            v.co = M.inverted() @ Vector((q.x, q.y, Sp.cut(q.z)))      # Blender z = Unity y
+        _stack.append(c)
+
+
+def lathe_ground(name, prof, rgb, a0=0.0, a1=360.0, glow=0.0, n=96):
+    verts, faces = K.geo_lathe(prof, n, a0=a0, a1=a1, caps=False)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([K.B(v) for v in verts], [], faces)
+    o = bpy.data.objects.new(name, me)
+    m = flat(name, rgb)
+    if glow:
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Emission Color"].default_value = (*rgb, 1)
+        b.inputs["Emission Strength"].default_value = glow
+    me.materials.append(m)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def lamp(pos, power, size=3.0, rgb=(1, 0.95, 0.88)):
+    o = bpy.data.objects.new("K_Lamp", bpy.data.lights.new("K_Lamp", 'POINT'))
+    o.data.energy, o.data.shadow_soft_size, o.data.color = power, size, rgb
+    o.location = K.B(pos)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def shaft_jobs(sun):
+    """Views of the climbing gear: the ground is mined away, the platform stands on its shaft."""
+    py, eye = Lo.PINION_Y, polar
+
+    def view(job, travel=0.0, release=0.0, count=5, hide=(), lamps=(), pit=False):
+        def run():
+            grass = [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name == "K_Grass"]
+            gone = grass + [o for o in bpy.data.objects if o.name.startswith(tuple(hide) or ("-",)) and not o.hide_render]
+            for o in gone:
+                o.hide_render = True
+            extra = [lamp(*q) for q in lamps]
+            r = Lo.HEART_R
+            top = Lo.ANCHOR_TIP + travel
+            if count:
+                extra.append(lathe_ground("K_Heart", [(r * math.sin(math.radians(2 * k)), top - r + r * math.cos(math.radians(2 * k)) - 0.02) for k in range(24)], (0.02, 0.10, 0.13), glow=0.12))
+            if pit:
+                wall = [(26, -0.35), (24.5, -3), (25.2, -6), (22.5, -10), (23.0, -15), (20.2, -19), (20.6, -24), (17.5, -29), (13.6, top - 5.3)]
+                extra.append(lathe_ground("K_Turf", [(62, -6.5), (48, -2.6), (36, -0.9), wall[0], (25.9, -1.0)], (0.13, 0.33, 0.06), 95, 285))
+                extra.append(lathe_ground("K_Soil", [(25.9, -1.0)] + wall[1:4], (0.24, 0.13, 0.07), 95, 285))
+                extra.append(lathe_ground("K_Rock", wall[3:], (0.16, 0.13, 0.13), 95, 285))
+            climb(travel, release, count)
+            job()
+            climb(0, 0, 0)
+            for o in extra:
+                bpy.data.objects.remove(o)
+            for o in gone:
+                o.hide_render = False
+            light(sun, (-0.55, 0.75, 0.7))
+        return run
+
+    under = [(eye(9, 70, -5), 900), (eye(9, 10, -4), 500, 3.0, (0.8, 0.9, 1)), (eye(4.0, 40, -3.0), 160, 0.5)]
+    gear = [(eye(5.2, 44, -0.9), 90, 0.5), (eye(4.4, 8, -1.2), 60, 0.4, (0.8, 0.9, 1)), (eye(3.4, 60, -0.6), 25, 0.3)]
+    # cut open towards the camera: without the platform the gear shows from outside
+    open_ = ("SE_Platform", "SE_Tower", "SE_Water", "SE_Details", "SE_Slot", "SE_Ring", "SE_Rail", "SE_Res", "SE_Shaft_Drive", "SE_Shaft_Clamp", "SE_Shaft_Signal")
+    front = [(eye(6, 60, 3), 250, 0.6), (eye(6, 0, 0), 160, 0.6, (0.8, 0.9, 1))]
+    c30, c60 = eye(2.75, 30, py), eye(2.75, 60, Lo.CLAMP_Y)
+    jobs = {
+        "shaft_full": view(lambda: shot("30_schaft_gesamt", (13, -7, 76), (0, 2.5, 0), 27, (1100, 1300)), pit=True, lamps=[(eye(17, 320, -12), 9000, 4.0), (eye(15, 40, -24), 5000, 4.0)]),
+        "shaft_whole": view(lambda: shot("30b_schaft_ganze_kanone", (30, 6, 150), (0, 23, 0), 40, (900, 1500)), pit=True, lamps=[(eye(17, 320, -12), 9000, 4.0), (eye(15, 40, -24), 5000, 4.0)]),
+        "bare": view(lambda: shot("39_modell_ohne_welt", (50, 14, 135), (0, 38, 0), 40, (900, 1300)), count=0),
+        "bare_foot": view(lambda: shot("39b_modell_fuss_am_segment", eye(13, 24, Lo.FOOT_Y - 1.2), (0, Lo.FOOT_Y + 1.6, 0), 28), count=0, lamps=[(eye(10, 60, -9), 900, 1.5), (eye(10, 330, -4), 600, 1.5, (0.8, 0.9, 1))]),
+        "shaft_pit": view(lambda: shot("31_grube_blick_nach_oben", eye(10.5, 44, -7.6), (0.2, 0.2, 0.0), 21), lamps=under),
+        "shaft_pit_far": view(lambda: shot("31b_unterseite", eye(19, 40, -9), (0, 0.6, 0), 24), lamps=under + [(eye(15, 100, -8), 1500), (eye(15, 330, -8), 1500)]),
+        "shaft_pit_low": view(lambda: shot("31c_schacht_senkrecht", eye(4.6, 47, -5.2), eye(2.6, 40, 1.0), 20), lamps=under + gear),
+        "shaft_gear": view(lambda: shot("32_antrieb_nah", eye(4.55, 47, -1.7), eye(3.1, 38, 0.95), 24), lamps=gear),
+        "clamp_closed": view(lambda: shot("34a_klemme_zu", eye(3.72, 70, -0.75), eye(2.86, 61.5, 0.78), 34, (1000, 900)), lamps=[(eye(4.2, 76, -1.2), 50, 0.3), (eye(3.2, 48, -0.8), 25, 0.3)]),
+        "clamp_open": view(lambda: shot("34b_klemme_offen", eye(3.72, 70, -0.75), eye(2.86, 61.5, 0.78), 34, (1000, 900)), release=1.0, lamps=[(eye(4.2, 76, -1.2), 50, 0.3), (eye(3.2, 48, -0.8), 25, 0.3)]),
+        "shaft_seam": view(lambda: shot("35_schaft_stoss", eye(6.4, 14, Lo.SHAFT_TOP - Lo.SHAFT_SEG + 1.6), eye(1.2, 20, Lo.SHAFT_TOP - Lo.SHAFT_SEG), 34), lamps=[(eye(7, 45, -4), 500, 1.0), (eye(7, 340, -7), 250, 1.0, (0.8, 0.9, 1))]),
+        "shaft_foot": view(lambda: shot("36_fuss_auf_dem_herzen", eye(12.5, 24, Lo.ANCHOR_TIP + 4.6), (0, Lo.ANCHOR_TIP + 0.1, 0), 30), lamps=[(eye(10, 60, Lo.ANCHOR_TIP + 6), 1500, 1.5), (eye(10, 330, Lo.ANCHOR_TIP + 5), 900, 1.5, (0.8, 0.9, 1))]),
+    }
+    for tag, t in (("a_0m", 0.0), ("b_0m10", 0.1), ("c_1m", 1.0), ("d_3m3", 3.3)):
+        jobs["pinion_" + tag] = view(lambda tag=tag: shot("33%s_ritzel" % tag, c30 + eye(2.5, 120, -0.75) + eye(0.5, 30), c30 + eye(0.16, 30), 36, (900, 900)), travel=t, release=1.0 if t else 0.0, hide=open_, lamps=front)
+    # whole gear without the hub, from below at an angle: released and travelled
+    hub = tuple(n for n in open_ if not n.startswith("SE_Shaft"))
+    jobs["gear_open"] = view(lambda: shot("37_antrieb_frei_3m3_offen", eye(7.4, 34, -2.4), (0, 0.8, 0), 30), travel=3.3, release=1.0, hide=hub, lamps=[(eye(7, 60, -3), 500, 1.0), (eye(7, 0, -2), 300, 1.0, (0.8, 0.9, 1)), (eye(7, 30, 5), 300)])
+    jobs["gear_top"] = view(lambda: shot("38_antrieb_von_oben", eye(8.0, 20, 7.5), (0, 0.9, 0), 32), hide=hub, lamps=[(eye(8, 60, 7), 700, 1.0), (eye(8, 330, 5), 400, 1.0, (0.8, 0.9, 1))])
+    return jobs
 
 
 def backface_view():
@@ -215,6 +325,7 @@ def main(names):
     }
     for k, kind in enumerate(Lo.KINDS):
         jobs[kind] = lambda k=k: single(k)
+    jobs.update(shaft_jobs(sun))
     for n in names or list(jobs):
         jobs[n]()
 

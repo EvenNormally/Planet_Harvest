@@ -694,10 +694,13 @@ namespace PlanetHarvest.Mining
 
         public bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
 
-        /// <summary>World point inside the elevator protection or below the base pad (mining and building refused).</summary>
+        /// <summary>
+        /// World point below a base pad that stands on the ground (mining and building refused). Nothing under the cannon is
+        /// protected (#531): the ground round its shaft is mined like any other, and what is left of it when the
+        /// platform lowers the slab still takes with it (<c>EarthElevator.ReleaseAnchor</c>).
+        /// </summary>
         public bool IsProtected(Vector3 world)
         {
-            if (Elevator && Elevator.InFootprint(Elevator.transform.InverseTransformPoint(world))) return true;
             if (!BasePad || PadOnDeck) return false;
             Vector3 pad = BasePad.transform.InverseTransformPoint(world);
             return Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f);
@@ -990,9 +993,9 @@ namespace PlanetHarvest.Mining
             planet.Data.InitialCount, planet.Data.RemovedCount, ProtectedSolidCells, Elevator.Freight, carried);
 
         /// <summary>
-        /// Solid cells that can never be mined right now: the elevator keep-out (it sinks with the platform, whose sweep
-        /// removes and books the cells it passes) and the teleporter foundation. Recounted at most once a second and only
-        /// after the terrain changed, so the finale's 99 % stays reachable without scanning the planet.
+        /// Solid cells that can never be mined right now: the foundation of a teleporter that stands on the ground (none
+        /// while it stands on the deck; the ground under the cannon is not protected, #531). Recounted at most once a
+        /// second and only after the terrain changed, so the finale's 99 % stays reachable without scanning the planet.
         /// </summary>
         public int ProtectedSolidCells
         {
@@ -1009,42 +1012,23 @@ namespace PlanetHarvest.Mining
         }
 
         private static readonly Unity.Profiling.ProfilerMarker CountProtectedMarker = new Unity.Profiling.ProfilerMarker("PH.CountProtected");
-        /// <summary>
-        /// Protected cells that were solid on the untouched planet, for the platform where it stands now: while it does not
-        /// move, a recount only asks which of these (about a thousand) were mined.
-        /// </summary>
-        private readonly List<Vector3Int> protectedSolid = new List<Vector3Int>(2048);
-        private Matrix4x4 protectedFrame;
-        private bool protectedKnown;
-
         private int CountProtected()
         {
             using var _ = CountProtectedMarker.Auto();
+            // Only a teleporter on the ground has a foundation (a few hundred cells at most).
+            if (!BasePad || PadOnDeck) return 0;
             var data = planet.Data;
-            // Planet cells in the frame of the elevator (its keep-out sinks with the platform).
-            var frame = Elevator.transform.worldToLocalMatrix * planet.transform.localToWorldMatrix;
-            // A teleporter on the ground has a foundation of its own that is not part of the frame: collected every time.
-            if (!protectedKnown || frame != protectedFrame || (BasePad && !PadOnDeck)) CollectProtected(frame);
+            GetCellBox(BasePad.transform, new Vector3(-2.6f, -(padFoundation + 2.5f), -2.6f), new Vector3(2.6f, 2.5f, 2.6f), out var low, out var high);
             int count = 0;
-            for (int i = 0; i < protectedSolid.Count; i++) if (!data.IsRemoved(protectedSolid[i])) count++;
-            return count;
-        }
-
-        private void CollectProtected(Matrix4x4 frame)
-        {
-            protectedSolid.Clear();
-            protectedFrame = frame;
-            protectedKnown = true;
-            var rig = Elevator.Rig;
-            float radius = (rig != null ? rig.KeepoutRadius : 3) + 1, bottom = (rig != null ? rig.KeepoutBottom : -8) - 1,
-                top = (rig != null ? rig.KeepoutTop : 2) + 1;
-            GetCellBox(Elevator.transform, new Vector3(-radius, bottom, -radius), new Vector3(radius, top, radius), out var lowA, out var highA);
-            CollectProtectedIn(lowA, highA, lowA, lowA - Vector3Int.one, frame);
-            if (BasePad && !PadOnDeck)
+            for (int x = low.x; x <= high.x; x++)
+            for (int y = low.y; y <= high.y; y++)
+            for (int z = low.z; z <= high.z; z++)
             {
-                GetCellBox(BasePad.transform, new Vector3(-2.6f, -(padFoundation + 2.5f), -2.6f), new Vector3(2.6f, 2.5f, 2.6f), out var lowB, out var highB);
-                CollectProtectedIn(lowB, highB, lowA, highA, frame);
+                var cell = new Vector3Int(x, y, z);
+                // The indestructible heart is not part of the initial count (VoxelData), so it is not subtracted either.
+                if (IsFoundation(cell) && data.IsOriginalSolid(cell) && !data.IsRemoved(cell)) count++;
             }
+            return count;
         }
 
         /// <summary>Planet-cell bounds of a box given in the local space of a transform.</summary>
@@ -1060,26 +1044,6 @@ namespace PlanetHarvest.Mining
             }
             low = Vector3Int.FloorToInt(lo);
             high = Vector3Int.FloorToInt(hi);
-        }
-
-        /// <summary>Protected cells of a cell box that were solid originally, skipping cells of an already collected box.</summary>
-        private void CollectProtectedIn(Vector3Int low, Vector3Int high, Vector3Int skipLow, Vector3Int skipHigh, Matrix4x4 frame)
-        {
-            var data = planet.Data;
-            bool pad = BasePad && !PadOnDeck;
-            for (int x = low.x; x <= high.x; x++)
-            for (int y = low.y; y <= high.y; y++)
-            for (int z = low.z; z <= high.z; z++)
-            {
-                if (x >= skipLow.x && x <= skipHigh.x && y >= skipLow.y && y <= skipHigh.y && z >= skipLow.z && z <= skipHigh.z) continue;
-                var cell = new Vector3Int(x, y, z);
-                // Same rule as IsFoundation, with one matrix instead of two transforms. It comes first: the box round the
-                // tilted keep-out holds some thirty times the cells of the keep-out, and a cell of a chunk that is not
-                // sampled is computed from the planet field.
-                if (!Elevator.InFootprint(frame.MultiplyPoint3x4(new Vector3(x + .5f, y + .5f, z + .5f))) && !(pad && IsFoundation(cell))) continue;
-                // The indestructible heart is not part of the initial count (VoxelData), so it is not subtracted either.
-                if (data.IsOriginalSolid(cell)) protectedSolid.Add(cell);
-            }
         }
 
         /// <summary>

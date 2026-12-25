@@ -325,8 +325,8 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Switches "ignore hardness" for the local player's hand tools (layers only; heart, foundations and the elevator
-        /// keep-out stay protected). Marks the session like every other cheat.
+        /// Switches "ignore hardness" for the local player's hand tools (layers only; the heart and the foundation
+        /// of a ground pad stay protected). Marks the session like every other cheat.
         /// </summary>
         public bool SetIgnoreHardness(bool on)
         {

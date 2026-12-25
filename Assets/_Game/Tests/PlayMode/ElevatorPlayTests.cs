@@ -220,36 +220,79 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        /// <summary>#531: nothing under the cannon is protected, also not the ground round its shaft.</summary>
         [UnityTest]
-        public IEnumerator KeepoutStopsMiningAndStaysSmall()
+        public IEnumerator TheGroundUnderTheTowerIsMinedLikeAnyOther()
         {
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var elevator = miner.Elevator;
             var planet = miner.Planet;
-            // A cell right inside the anchor volume, three metres below the original surface.
+            // A cell right under the tower axis, three metres below the original surface.
             Vector3 inside = elevator.transform.TransformPoint(new Vector3(.5f, -3, .5f));
             var cell = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(inside));
-            Assert.IsTrue(miner.IsFoundation(cell), "Anchor cell protected");
+            Assert.IsFalse(miner.IsFoundation(cell), "The ground under the tower is not protected");
             Assert.AreNotEqual(MaterialId.None, planet.Data.MaterialAt(cell));
             var removed = new List<Vector3Int>();
             DrillStroke.Cut(planet, miner.Inventory, cell, planet.transform.InverseTransformDirection(-elevator.transform.up),
                 DrillProfile.Bowl, 3, miner.IsFoundation, removed);
-            foreach (var c in removed) Assert.IsFalse(miner.IsFoundation(c), $"Protected cell {c} mined");
-            Assert.AreNotEqual(MaterialId.None, planet.Data.MaterialAt(cell));
-            // The protected volume costs well under the 0.5 % the finale may leave behind.
-            int count = 0;
-            int r = Mathf.CeilToInt(elevator.Rig.KeepoutRadius) + 1;
-            Vector3Int centre = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(elevator.transform.position));
-            for (int x = -r - 20; x <= r + 20; x++)
-            for (int y = -r - 20; y <= r + 20; y++)
-            for (int z = -r - 20; z <= r + 20; z++)
+            // The bowl lies ahead of the contact along the stroke: it cuts under the tower, where it was refused before.
+            Assert.Greater(removed.Count, 0, "A stroke under the tower cuts");
+            foreach (var c in removed)
             {
-                var c = centre + new Vector3Int(x, y, z);
-                if (miner.IsFoundation(c) && planet.Data.MaterialAt(c) != MaterialId.None) count++;
+                Vector3 at = elevator.transform.InverseTransformPoint(planet.transform.TransformPoint((Vector3)c + Vector3.one * .5f));
+                Assert.Less(new Vector2(at.x, at.z).magnitude, elevator.PlatformRadius, $"cell {c} lies under the platform");
             }
-            float share = count / (float)planet.Data.InitialCount;
-            Assert.Less(share, .004f, $"{count} protected cells = {share:P2} of the planet");
+
+            // The whole column round the shaft, from the slab down: every cell is open to mining, and an
+            // excavation through the miner's own gate leaves nothing standing there.
+            var rig = elevator.Rig;
+            float radius = rig.KeepoutRadius + 1, depth = 12;
+            var low = Vector3Int.one * int.MaxValue;
+            var high = Vector3Int.one * int.MinValue;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var local = new Vector3((corner & 1) == 0 ? -radius : radius, (corner & 2) == 0 ? rig.SlabBottom - depth : rig.SlabBottom + 1,
+                    (corner & 4) == 0 ? -radius : radius);
+                var c = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(elevator.transform.TransformPoint(local)));
+                low = Vector3Int.Min(low, c);
+                high = Vector3Int.Max(high, c);
+            }
+            var pack = new HarvestInventory(400000 * GameDriver.Unit);
+            int stood = 0, left = 0;
+            var column = new List<Vector3Int>();
+            for (int x = low.x; x <= high.x; x++)
+            for (int y = low.y; y <= high.y; y++)
+            for (int z = low.z; z <= high.z; z++)
+            {
+                var c = new Vector3Int(x, y, z);
+                Vector3 local = elevator.transform.InverseTransformPoint(planet.transform.TransformPoint((Vector3)c + Vector3.one * .5f));
+                if (new Vector2(local.x, local.z).magnitude > radius || local.y > rig.SlabBottom + 1 || local.y < rig.SlabBottom - depth) continue;
+                Assert.IsFalse(miner.IsFoundation(c), $"cell {c} under the tower is protected");
+                if (!planet.Data.IsSolid(c) || planet.Data.IsHeart(c)) continue;
+                stood++;
+                column.Add(c);
+            }
+            Assert.Greater(stood, 200, "ground stood under the tower");
+            var gate = CellGate.Unrestricted(miner.IsFoundation);
+            using (planet.Batch())
+                foreach (var c in column)
+                    if (gate.Check(planet.Data, c) == Access.Allowed) planet.TryMine(pack, c, out _);
+            foreach (var c in column) if (planet.Data.IsSolid(c)) left++;
+            Assert.AreEqual(0, left, "nothing is left standing under the tower");
+            if (miner.PadOnDeck) Assert.AreEqual(0, miner.ProtectedSolidCells, "with the teleporter on the deck nothing on the planet is protected");
+
+            // What stands there now is the cannon's own shaft (#532): solid for bodies, open to the aim of tools.
+            var shaft = elevator.Shaft;
+            if (shaft == null) yield break;
+            Assert.AreEqual(Planets.Placement.PhysicsLayers.Structure, shaft.Body.gameObject.layer);
+            Vector3 beside = elevator.transform.TransformPoint(new Vector3(rig.KeepoutRadius + 4, rig.SlabBottom - 3, 0));
+            Vector3 axis = elevator.transform.TransformPoint(new Vector3(0, rig.SlabBottom - 3, 0));
+            Physics.SyncTransforms();
+            Assert.IsTrue(Physics.Raycast(beside, (axis - beside).normalized, out var hit, 20, 1 << shaft.Body.gameObject.layer) &&
+                hit.collider == shaft.Body, "a body runs into the shaft");
+            Assert.IsFalse(Physics.Raycast(beside, (axis - beside).normalized, out hit, rig.KeepoutRadius + 3.5f,
+                Planets.Placement.PhysicsLayers.InteractionMask) && hit.collider == shaft.Body, "tools aim through it");
         }
 
         [UnityTest]

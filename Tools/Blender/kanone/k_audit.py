@@ -4,9 +4,10 @@ findings (k_audit_known.json: number per level and class); more than that stops 
 `k_build.py -- build export known`.
 
 All three levels of detail in the rest pose, then the parts the game moves (SpaceElevatorRig, LoaderArm, TeleportPad): recoil
-of the barrel, legs, fire lever, light rings and lamp of the teleporter, contents of the containers. The carriage with its arm and the
+of the barrel, brakes and pinions on the shaft, fire lever, light rings and lamp of the teleporter, contents of the containers. The carriage with its arm and the
 containers is checked by k_check.clearance in all its poses."""
 import json
+import math
 import os
 import sys
 
@@ -20,6 +21,7 @@ sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "common")))
 import k_kit as K  # noqa: E402
 import k_layout as Lo  # noqa: E402
 import k_pose as Ps  # noqa: E402
+import k_shaft_pose as Sp  # noqa: E402
 import mesh_audit as A  # noqa: E402
 
 SIZE = 14.0                     # players stand right next to it: the height of 115 m is no measure for a gap
@@ -36,6 +38,7 @@ AUDIT_ALLOW = (
     ("group", "SE_Tower_Base", "SE_Tower_Segment_01", None, 0, "the shot drives the barrel into the hollow breech, that is the recoil"),
     ("graze", "SE_Bridge_Ramp", "SE_Bridge_Straight", None, 0, "railing and girder of the pitched ramp reach into the module before it and close the hinge"),
     ("graze", "SE_BridgeB_Ramp", "SE_BridgeB_Straight", None, 0, "railing and girder of the pitched ramp reach into the module before it and close the hinge"),
+    ("open", "SE_Shaft_Segment", "*", (0, -6.1, 0), 2.72, "open foot of the one modelled segment: the game stacks the next segment under it, the last one ends in the heart; here the lid of SE_Shaft_Foot closes it"),
     ("open", "SE_Capsule_StasisRing_Glass", "*", None, 0, SHELL),
     ("open", "SE_Capsule_CoreField_Glass", "*", None, 0, SHELL),
     ("open", "SE_Capsule_PrismBox_Glass", "*", None, 0, SHELL),
@@ -94,6 +97,16 @@ class Cannon(A.Subject):
         poses = tuple(dict(name="%d %%" % (share * 100), slides={n: (0, -Lo.RECOIL * share, 0) for n in barrel}, turns={},
                            scales={n: (1.0, 1 - min(0.4, Lo.RECOIL * share * 1.5 / length), 1.0) for n, length in rods.items()}) for share in (0.1, 0.5, 1.0))
         self.groups = ({"name": "recoil", "parts": (*barrel, *rods), "poses": poses},) if barrel and only is None else ()
+        # the ride down the shaft over one pitch of the rack (after that the picture repeats): brakes open, pinions rolling; the
+        # platform stays and the shaft rises instead, see k_shaft_pose. Its top stays inside the solid hub over this way
+        gear = (Sp.SEGMENT, *Sp.PINIONS, *Sp.CLAMPS)
+        if all(n in self.objects for n in gear) and only is None:
+            q = {n: K.U(self.rest[n].translation) for n in gear}
+            way = {n: tuple(Sp.radial(q[n]) * self.objects[n]["ph_travel_max"]) for n in Sp.CLAMPS}
+            ride = tuple(dict(name="%d cm" % round(s * 100), slides={Sp.SEGMENT: (0, s, 0), **way}, scales={},
+                              turns={n: (tuple(Sp.UP.cross(Sp.radial(q[n]))), -math.degrees(s / self.objects[n]["ph_length"])) for n in Sp.PINIONS})
+                         for s in (0.0, 0.07, 0.13, 0.2, 0.27, 0.33))
+            self.groups += ({"name": "climb", "parts": gear, "poses": ride},)
         self.moves = tuple(m for m in self._moves() if m[0] in self.objects)
 
     def _moves(self):
@@ -101,6 +114,8 @@ class Cannon(A.Subject):
         for n in self.objects:
             if n.startswith("SE_Recoil_"):
                 yield n, "stretch", (0, 1, 0), 0.6, 1.0
+            elif n in Sp.CLAMPS:
+                yield n, "slide", tuple(Sp.radial(K.U(self.objects[n].matrix_world.translation))), 0, self.objects[n]["ph_travel_max"]
             elif n.startswith("SE_Capsule_") and n.endswith("_Fill"):
                 yield n, "stretch", (0, 1, 0), 0.02, 1.0
         yield "SE_FireLever", "turn", lever, 0, 50

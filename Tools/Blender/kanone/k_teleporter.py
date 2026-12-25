@@ -1,7 +1,8 @@
 """Planet Harvest · Orbital cannon: base teleporter on a supported balcony at the outer deck ring (Unity space).
 
 The balcony sits behind the intake hopper (TP_ANGLE, see k_layout): no port, no ramp, no beam path and no cabin
-portal there. Its top is flush with the walking plates; two struts carry it into the leg mounts at +-15 deg.
+portal there. Its top is flush with the walking plates; two struts carry it into the girder ring at +-15 deg, where two
+cantilevers of the platform end (k_deck.build_underside).
 
 Parts (all direct children of the root, as every part):
   SE_Teleporter_Balcony   slab, fascia, cantilevers, struts, railing, supply conduit and floor channel
@@ -113,7 +114,7 @@ def build_balcony(m):
                   rot=(0, Lo.TP_ANGLE - 90, 0), bev=0.01, d=1)
     for i in (2.2, 0.0, -2.2):
         b.beam(P(i, -1.5, SLAB_BOT - W - 0.15), P(i, 1.5, SLAB_BOT - W - 0.15), 0.26, 0.3, "graphite", up=(0, 1, 0), bev=0.02, d=1)
-    # struts: from the leg mounts (+-15 deg) to the balcony underside, cast end lugs with pins
+    # struts: from the girder ring at the ends of two cantilevers (+-15 deg) to the balcony underside, cast end lugs with pins
     for s in (-1, 1):
         a = Lo.TP_ANGLE + 15 * s * (1 if side.z > 0 else -1)
         lo = polar(16.05, a, 0.95)

@@ -1,6 +1,6 @@
 """Planet Harvest · Orbital cannon: platform (load-bearing ring body, plate division, profiled rim, readable
-underside), railing, intake grates, beam ports, intake hopper, telescopic legs, core anchor, deck details, beacons
-and the ramp modules (Unity space, see k_kit)."""
+underside with the well of the shaft and its cantilevers), railing, intake grates, beam ports, intake hopper, deck
+details, beacons and the ramp modules (Unity space, see k_kit). The shaft and its climbing gear: k_shaft."""
 import math
 
 from mathutils import Matrix, Vector
@@ -60,25 +60,72 @@ def arcs_without(gap_fn, r, res=0.5):
 
 
 # ------------------------------------------------------------------ platform
+RING_Y = 0.9               # underside of the girder ring under the rim
+HUB_N = 48                 # facets of the hub, shared by what lies on it
+
+
+def build_underside(p):
+    """What carries the platform on its shaft: twelve twin-web cantilevers from the well ring out to the girder ring, ribs in
+    the pocket ring of the hub, warning paint and guide light at the mouth of the well. Nothing reaches below Lo.UNDER."""
+    down = Vector((0, -1, 0))
+    w, u = Lo.WELL_R, Lo.UNDER
+
+    def low(r):
+        """Underside of the webs = middle of the bottom flange."""
+        return 0.49 + (r - 5.6) / 10.0 * (RING_Y - 0.55)
+    for k in range(12):
+        F = rframe(15 + 30 * k, 0, 0)
+        for e in (-1, 1):
+            z0, z1 = sorted((e * 0.24, e * 0.34))
+            r0, r1 = 7.5, 14.5
+            p.frame_prism([(r0, low(r0)), (r1, low(r1)), (r1, 2.63), (r0, 2.63)],
+                          [(r0 + 0.8, low(r0) + 0.45), (r1 - 0.5, low(r1) + 0.4), (r1 - 0.5, 2.1), (r0 + 0.8, 2.1)], z0, z1, "blue", m=F, wear=0.4)
+        p.beam(F @ Vector((5.62, low(5.62), 0)), F @ Vector((15.75, low(15.75), 0)), 0.86, 0.12, "blue", bev=0, wear=0.45)
+        # stiffeners between the webs, clamp shoe at the girder ring, bolts along the flange
+        for r in (9.9, 12.4):
+            p.box((r, (low(r) + 2.64) / 2, 0), (0.1, 2.56 - low(r), 0.5), "red", m=F, bev=0, d=1, wear=0.4)
+        p.box((15.3, RING_Y - 0.01, 0), (0.7, 0.18, 1.3), "red", m=F, bev=0, wear=0.5)
+        p.rivets([(F @ Vector((r, low(r) - 0.061, e * 0.3)), down) for r in (7.9, 12.6) for e in (-1, 1)] +
+                 [(F @ Vector((15.3, RING_Y - 0.1, z)), down) for z in (-0.52, 0.52)], 0.08, 0.05, "steel", 4)
+        # rib in the pocket ring in line with the girder, work lights beside it
+        G = rframe(30 * k, 0, 0)
+        p.box((6.13, 0.55, 0), (1.3, 0.24, 0.16), "gun", m=G, bev=0, d=1, wear=0.5)
+        for e in (-1, 1):
+            p.box((6.13, 0.62, e * 0.62), (0.42, 0.08, 0.13), "warn", m=G, bev=0, d=1)
+    # mouth of the well: warning paint on the chamfer, ring of light on the wall above it
+    q0, q1 = Vector((w, u + 0.32)), Vector((w + 0.35, u))
+    n = Vector((q0.y - q1.y, q1.x - q0.x)).normalized() * -1            # out of the chamfer: to the axis and down
+    a, b = q0.lerp(q1, 0.14), q0.lerp(q1, 0.84)
+    prof = [tuple(q + n * t) for q, t in ((a, 0.022), (b, 0.022), (b, -0.03), (a, -0.03))]
+    if K.CUR_LOD == 0:
+        step = 360.0 / HUB_N
+        for k in range(HUB_N // 2):
+            p.lathe(prof, "hazard" if k % 2 == 0 else "graphite_dark", n=HUB_N, closed=True, a0=2 * step * k, a1=2 * step * k + step, wear=0.4)
+    for k in range(6):
+        p.lathe([(w - 0.03, 0.82), (w + 0.03, 0.82), (w + 0.03, 0.88), (w - 0.03, 0.88)], "cyan", n=HUB_N, closed=True, a0=60 * k + 15, a1=60 * k + 45, d=1)
+
+
 def build_platform(m):
     p = m.part("SE_Platform", "PLAT", (0, D, 0), {"ph_role": "walkable deck, top at local y=0.05",
                                                   "ph_platform_radius": Lo.PR, "ph_ring_radius": Lo.RING_C,
                                                   "ph_tower_foot": Lo.TOWER_FOOT})
     n = 80
-    # --- load-bearing body: core hub over the anchor pillar, radial girders, leg girder ring, rim beam, top slab
-    p.lathe([(0, Lo.UNDER), (7.0, Lo.UNDER), (7.6, 1.0), (7.6, 2.62), (3.85, 2.62), (3.85, 2.38), (0, 2.38)], "graphite",
-            n=64, bev=0.03)
+    # --- load-bearing body: core hub with the well around the shaft, radial girders, girder ring, rim beam, top slab.
+    # Around the mouth of the well a flat load ring (the lowest face), then a pocket ring with ribs
+    w, wt, u = Lo.WELL_R, Lo.WELL_TOP, Lo.UNDER
+    p.lathe([(0, wt), (w, wt), (w, u + 0.32), (w + 0.35, u), (5.45, u), (5.55, 0.64), (6.7, 0.64), (6.8, u), (7.0, u), (7.6, 1.0), (7.6, 2.62), (3.85, 2.62), (3.85, 2.38), (0, 2.38)],
+            "graphite", n=HUB_N, wear=0.4)
     p.lathe([(3.85, 2.62), (16.3, 2.62), (16.3, D), (3.85, D)], "graphite_dark", n=n, closed=True)
-    p.lathe([(14.4, 1.35), (14.7, Lo.LEG_TOP_Y), (15.95, Lo.LEG_TOP_Y), (16.25, 0.75), (16.25, 2.62), (14.4, 2.62)], "graphite",
+    p.lathe([(14.4, 1.35), (14.7, RING_Y), (15.95, RING_Y), (16.25, RING_Y + 0.2), (16.25, 2.62), (14.4, 2.62)], "graphite",
             n=n, closed=True, bev=0.03)
+    build_underside(p)
     # stiffener rings under the slab (visible from below)
     for r in (9.6, 12.2):
-        p.lathe([(r - 0.12, 2.3), (r + 0.12, 2.3), (r + 0.12, 2.64), (r - 0.12, 2.64)], "graphite", n=n, closed=True, d=1)
-    # radial girders: tapering webs with cut-outs between flanges (blue flanges, graphite webs, red stiffeners)
-    for k in range(24):
-        a = 7.5 + 15 * k
-        F = rframe(a, 0, 0)
-        bays = [(7.6, 9.8), (9.8, 12.2), (12.2, 14.4)]
+        p.lathe([(r - 0.12, 2.64), (r - 0.12, 2.3), (r + 0.12, 2.3), (r + 0.12, 2.64)], "graphite", n=n, caps=False, d=1)
+    # radial girders between the cantilevers: tapering webs with cut-outs, red stiffeners
+    for k in range(12):
+        F = rframe(30 * k, 0, 0)
+        bays = [(7.6, 10.9), (10.9, 14.4)]
         for (r0, r1) in bays:
             def bot(r):
                 return 0.55 + (r - 7.6) / (14.4 - 7.6) * (1.35 - 0.55)
@@ -365,78 +412,7 @@ def build_resource_dock(m):
     return d
 
 
-# ------------------------------------------------------------------ telescopic legs
-def build_legs(m):
-    """Cast mount with clevis and joint pin under the girder ring, blue sleeve with an red locking collar and a
-    wiper seal; the steel inner tube (pivot at its top) is stretched in the game, the cast foot follows its end."""
-    for i, a in enumerate(Lo.LEG_ANGLES):
-        idx = i + 1
-        top = polar(Lo.LEG_R, a, Lo.LEG_TOP_Y)
-        sl = m.part("SE_Leg_%02d" % idx, "SUP", tuple(top), {"ph_leg": idx, "ph_role": "telescopic leg sleeve"})
-        F = Matrix.Translation(top) @ Matrix.Rotation(math.radians(a), 4, 'Y')
-        # mount plate (octagon) bolted under the girder ring, four radiating gussets
-        sl.prism(chamfer_rect(1.5, 1.5, 0.42), 0.0, 0.16, "graphite", m=F @ trs((0, 0, 0), (90, 0, 0)), bev=0.02)
-        for k in range(4):
-            q = F @ Vector((0.6 * math.cos(math.pi * k / 2 + 0.79), -0.17, 0.6 * math.sin(math.pi * k / 2 + 0.79)))
-            sl.bolt(q, (0, -1, 0), d=2)
-        for k in range(4):
-            G = F @ Matrix.Rotation(math.radians(45 + 90 * k), 4, 'Y')
-            sl.prism([(0.3, 0), (0.7, 0), (0.3, -0.62)], -0.05, 0.05, "red", m=G @ Matrix.Translation((0, -0.16, 0)),
-                     bev=0.01, d=1)
-        # clevis cheeks and joint pin (tangential axis), knuckle of the sleeve between them
-        for s in (-1, 1):
-            sl.prism(K.rounded_rect(0.62, 0.78, 0.3, 3), -0.06, 0.06, "red",
-                     m=F @ trs((0, -0.5, s * 0.34)), bev=0.012, wear=0.4)
-        sl.cyl(tuple(F @ Vector((0, -0.62, 0))), 0.14, 0.86, "steel", n=10, rot=(90, a, 0), bev=0.01)
-        for s in (-1, 1):
-            sl.cyl(tuple(F @ Vector((0, -0.62, s * 0.43))), 0.2, 0.06, "graphite", n=10, rot=(90, a, 0), d=1)
-        sl.lathe([(0, -0.93), (0.27, -0.93), (0.27, -0.62), (0.22, -0.4), (0, -0.4)], "graphite", pos=tuple(top), n=10, bev=0.01)
-        # sleeve housing with chamfers, locking collar with bolts, wiper seal
-        sl.lathe([(0.4, -1.86), (0.5, -1.86), (0.56, -1.78), (0.56, -0.98), (0.5, -0.9), (0.24, -0.9), (0.3, -0.96), (0.3, -1.86)], "blue",
-                 pos=tuple(top), n=10, closed=True, bev=0.01, wear=0.25)
-        sl.lathe([(0.5, -1.62), (0.62, -1.6), (0.64, -1.55), (0.64, -1.4), (0.62, -1.36), (0.5, -1.34)], "red",
-                 pos=tuple(top), n=10, closed=True, wear=0.5)
-        for k in range(3):
-            # on the flat of the ten-sided collar, not on its circle
-            t = a + 30 + 120 * k
-            off = t % 36 - 18
-            sl.bolt(top + polar(0.64 * math.cos(math.radians(18)) / math.cos(math.radians(off)), t, -1.48), polar(1, t - off), r=0.04, h=0.04, d=2)
-        sl.lathe([(0.39, -1.92), (0.47, -1.92), (0.47, -1.84), (0.39, -1.84)], "rubber", pos=tuple(top), n=10, closed=True, d=1)
-        sl.box(tuple(top + polar(0.57, a, -1.2)), (0.12, 0.5, 0.03), "cyan", rot=(0, a, 0), bev=0, d=1)
-        inner_top = Lo.LEG_TOP_Y - 1.8
-        length = inner_top - Lo.LEG_FOOT_Y
-        inner = m.part("SE_Leg_%02d_Inner" % idx, "SUP", (top.x, inner_top, top.z), {"ph_follows": "SE_Leg_%02d" % idx,
-                       "ph_telescope": True, "ph_length": round(length, 3),
-                       "ph_role": "inner tube (piston), pivot at the top; scale local Y to reach the ground"})
-        inner.cyl((top.x, inner_top - length / 2, top.z), 0.38, length, "steel", n=10)
-        foot = m.part("SE_Leg_%02d_Foot" % idx, "SUP", (top.x, Lo.LEG_FOOT_Y, top.z), {"ph_follows": "SE_Leg_%02d_Inner" % idx,
-                      "ph_role": "cast foot at the end of the inner tube (sits 0.3 m into the ground)"})
-        fy = Lo.LEG_FOOT_Y
-        foot.lathe([(0, fy - 0.005), (1.0, fy - 0.005), (1.0, fy + 0.18), (0.86, fy + 0.32), (0.56, fy + 0.4), (0, fy + 0.4)], "graphite",
-                   pos=(top.x, 0, top.z), n=8, bev=0.02, wear=0.45)
-        foot.lathe([(0.0, fy + 0.4), (0.48, fy + 0.4), (0.48, fy + 0.5), (0.42, fy + 0.62), (0, fy + 0.62)], "red",
-                   pos=(top.x, 0, top.z), n=10, bev=0.01, wear=0.5)
-        foot.lathe([(0.0, fy + 0.62), (0.4, fy + 0.62), (0.4, fy + 0.68), (0, fy + 0.68)], "steel_dark", pos=(top.x, 0, top.z),
-                   n=10, d=1)
-        for k in range(4):
-            q = Vector((top.x, fy + 0.2, top.z)) + polar(0.82, a + 45 + 90 * k, 0.05)
-            foot.bolt(q, (0, 1, 0), r=0.05, h=0.05, d=2)
-
-
-def build_core(m):
-    c = m.part("SE_CoreAnchor", "SUP", (0, 0, 0), {"ph_non_minable": True,
-               "ph_role": "core anchor pillar: terrain inside COL_CoreAnchor_Keepout stays"})
-    c.lathe([(0, Lo.ANCHOR_TIP), (Lo.PILLAR_R * .5, Lo.ANCHOR_TIP + 2.0), (Lo.PILLAR_R, Lo.ANCHOR_TIP + 4.0),
-             (Lo.PILLAR_R, Lo.UNDER + 0.1), (0, Lo.UNDER + 0.1)], "graphite", n=24, bev=0.04)
-    for k in range(6):
-        a = 30 + 60 * k
-        c.box(polar(Lo.PILLAR_R + 0.08, a, (Lo.ANCHOR_TIP + 4 + Lo.UNDER) / 2), (0.42, Lo.UNDER - Lo.ANCHOR_TIP - 4.2, 0.3),
-              "gun", rot=(0, a, 0), bev=0.04)
-    for y in range(-4, int(Lo.ANCHOR_TIP) + 4, -5):
-        c.ring(Lo.PILLAR_R + 0.02, Lo.PILLAR_R + 0.2, y - 0.15, y + 0.15, "cyan", n=24, d=1)
-    return c
-
-
+# ------------------------------------------------------------------ deck details
 def build_details(m):
     """Lane to the breech, warning ring of the loading arm, ring main with feeders to the plots and the breech,
     and the beacons on the deck, the lower barrel and the muzzle ring."""
@@ -586,11 +562,12 @@ def build_bridge_module(m, kind, prefix, yaw):
     p = m.part(prefix + name, "BRIDGE", tuple(start), props)
     T = Matrix.Translation(start)
     # build in module space, then move to the start (as se_build.py: p.M = translation)
-    p_add = p.add
+    p_add, p_rivets = p.add, p.rivets
 
     def add(geo, mm, color, bev=0.0, d=0, wear=0.0, angle=40.0, segments=1):
         return p_add(geo, T @ (mm if mm is not None else Matrix.Identity(4)), color, bev, d, wear, angle, segments)
     p.add = add
+    p.rivets = lambda items, *rest: p_rivets([(T @ Vector(q), n) for q, n in items], *rest)      # rivets and bolts do not go through add
     if kind == "connector":
         Lz = Lo.BRIDGE_LEN["connector"]
         p.props.update(ph_length=Lz, ph_note="clamps onto the platform rim at local z<0; hinge at z=+%.1f" % Lz)
@@ -641,7 +618,7 @@ def build_bridge_module(m, kind, prefix, yaw):
             p.box(tuple(bot + Vector((0, -0.3, 0))), (1.9, 0.6, 1.9), "graphite", bev=0.08, wear=0.5)
         p.beam((-2.9, -3.8 - leg * 0.15, 0.02), (3.2, -3.3 - leg * 0.75, 0.02), 0.26, 0.26, "graphite", up=(0, 0, 1), bev=0.02, d=1)
         p.beam((2.9, -3.8 - leg * 0.15, -0.02), (-3.2, -3.3 - leg * 0.75, -0.02), 0.26, 0.26, "graphite", up=(0, 0, 1), bev=0.02, d=1)
-    p.add = p_add
+    p.add, p.rivets = p_add, p_rivets
     if yaw:
         p.mesh_transform = K.unity_rotation_y(yaw)
         p.pivot = Matrix.Rotation(math.radians(yaw), 4, 'Y') @ p.pivot

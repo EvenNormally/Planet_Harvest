@@ -5,7 +5,8 @@ them (and k_contract, k_audit) on the fresh scene before it hands the FBX files 
 
 Reports closed shells with inverted normals, z-fighting (parallel faces of the same direction closer than 1.5 mm that
 both could be seen), the interface values the game relies on, the container templates (parts, size, contents inside the
-walls at every fill level), the reach of the arm to every cradle, and that the carriage with its arm touches nothing on
+walls at every fill level), the shaft with its climbing gear (measures, joint of the segments, teeth in mesh over the whole
+way, brakes free when open), the reach of the arm to every cradle, and that the carriage with its arm touches nothing on
 the full circle, on the way up the rail and while it holds a container on any cradle.
 """
 import json
@@ -23,6 +24,7 @@ sys.path.insert(0, HERE)
 import k_kit as K  # noqa: E402
 import k_layout as Lo  # noqa: E402
 import k_pose as Ps  # noqa: E402
+import k_shaft_pose as Sp  # noqa: E402
 
 KINDS = ("Barrel", "PressTub", "MagneticBin", "OreHopper", "PrismBox", "GlassSphere", "OrganicTank", "GlowPrism", "GoldVault", "HeavyDuty", "StasisRing", "CoreField")
 ANGLES = (333, 27, 312, 48, 291, 69, 249, 111, 228, 132, 207, 153)      # contract: next to the main ramp first, sides alternating
@@ -106,7 +108,7 @@ def interface():
                            "SE_FireConsole_Light", "COL_FireConsole", "SE_Buyer"]
                + ["SE_Tower_Segment_%02d" % k for k in range(1, 9)] + ["SE_Rail_%02d" % k for k in range(1, 9)] + ["SE_Slot_%02d" % k for k in range(1, 13)]
                + ["SE_Port_%02d%s" % (k, t) for k in range(1, 13) for t in ("", "_Ring", "_Light", "_Sign")] + ["COL_Port_%02d" % k for k in range(1, 13)]
-               + ["SE_Leg_%02d%s" % (k, t) for k in range(1, 13) for t in ("", "_Inner", "_Foot")] + ["SE_Bay_%02d" % k for k in range(1, 13)] + ["COL_Bay_%02d" % k for k in range(1, 13)]
+               + sorted(SHAFT_PROPS) + ["SE_Bay_%02d" % k for k in range(1, 13)] + ["COL_Bay_%02d" % k for k in range(1, 13)]
                + ["SE_Capsule_%s%s" % (k, t) for k in KINDS for t in ("", "_Fill", "_Lamp")]
                + ["SE_Chamber_Light_%02d" % k for k in range(1, 5)] + ["SE_Recoil_%02d" % k for k in range(1, 5)] + ["SE_Arm_Claw_%02d" % k for k in range(1, 4)]
                if n not in o]
@@ -254,6 +256,128 @@ def clearance(step=0.5):
 polar_at = K.polar
 
 
+# ------------------------------------------------------------------ shaft and climbing gear
+SHAFT_PROPS = {"SE_Shaft_Segment": {"ph_length": 8.0, "ph_non_minable": True}, "SE_Shaft_Drive": {}, "SE_Shaft_Signal": {"ph_follows": "SE_Shaft_Drive"},
+               "SE_Shaft_Foot": {"ph_length": 20.0, "ph_non_minable": True},
+               **{"SE_Shaft_Pinion_%02d" % k: {"ph_follows": "SE_Shaft_Drive", "ph_length": round(Lo.PINION_R, 6)} for k in range(1, 7)},
+               **{"SE_Shaft_Clamp_%02d" % k: {"ph_follows": "SE_Shaft_Drive", "ph_travel_min": 0.0, "ph_travel_max": 0.22} for k in range(1, 7)}}
+
+
+def gap(a, b):
+    """Smallest distance between two triangle soups (vertices of either against the faces of the other)."""
+    best = 9.0
+    for (v, _, _), (w, t, _) in ((a, b), (b, a)):
+        bvh = BVHTree.FromPolygons(w, t, all_triangles=True)
+        best = min([best] + [hit[3] for hit in (bvh.find_nearest(q, best) for q in v) if hit[0] is not None])
+    return best
+
+
+def shaft():
+    bad = []
+
+    def expect(ok, text):
+        if not ok:
+            bad.append(text)
+    old = [o.name for o in bpy.data.objects if o.name.startswith(("SE_Leg_", "SE_CoreAnchor"))]
+    expect(not old, "parts of the old legs: %s" % old[:4])
+    radius = lambda q: math.hypot(q.x, q.z)                 # noqa: E731
+    for lod in (0, 1, 2):
+        tail = "_LOD%d" % lod if lod else ""
+        lost = [n for n in (*SHAFT_PROPS, "SE_Platform") if n + tail not in bpy.data.objects]
+        expect(not lost, "LOD%d misses %s" % (lod, lost))
+        if lost:
+            continue
+        for n, props in SHAFT_PROPS.items():
+            o = bpy.data.objects[n + tail]
+            wrong = [k for k, v in props.items() if o.get(k) != v] + ["ph_role"] * (not o.get("ph_role"))
+            expect(not wrong, "%s%s props %s" % (n, tail, wrong))
+        pts = lambda n: [K.U(bpy.data.objects[n + tail].matrix_world @ v.co) for v in bpy.data.objects[n + tail].data.vertices]        # noqa: E731,B023
+        low = min(q.y for q in pts("SE_Platform"))
+        expect(abs(low - Lo.UNDER) < 1e-4, "LOD%d SE_Platform lowest point %.4f" % (lod, low))
+        # the well: nothing of the platform stands in it
+        expect(not [q for q in pts("SE_Platform") if radius(q) < 4.5 and q.y < Lo.WELL_TOP - 0.001], "LOD%d platform reaches into the well" % lod)
+        o = bpy.data.objects["SE_Shaft_Segment" + tail]
+        local = [K.U(v.co) for v in o.data.vertices]
+        y0, y1 = min(q.y for q in local), max(q.y for q in local)
+        expect(abs(y0) < 1e-4 and abs(y1 - Lo.SHAFT_SEG) < 1e-4, "LOD%d segment spans %.4f .. %.4f" % (lod, y0, y1))
+        rings = [{(round(q.x, 4), round(q.z, 4)) for q in local if abs(q.y - y) < 1e-4} for y in (0.0, Lo.SHAFT_SEG)]
+        lonely = [p for a, b in (rings, rings[::-1]) for p in a if min(math.dist(p, q) for q in b) > 2e-4]
+        expect(rings[0] and not lonely, "LOD%d segment: end sections differ in %d points" % (lod, len(lonely)))
+        # the baked shade has to go on over the joint as well
+        shade, col = ({}, {}), o.data.color_attributes["Col"].data
+        for p in o.data.polygons:
+            for li in p.loop_indices:
+                q = local[o.data.loops[li].vertex_index]
+                for end, y in enumerate((0.0, Lo.SHAFT_SEG)):
+                    if abs(q.y - y) < 1e-4:
+                        shade[end][(round(q.x, 2), round(q.z, 2))] = col[li].color_srgb[3]
+        jump = max((abs(shade[0][k] - shade[1][k]) for k in shade[0] if k in shade[1]), default=1.0)
+        expect(jump < 0.12, "LOD%d segment: shade jumps by %.2f at the joint" % (lod, jump))
+        far = max(map(radius, local))
+        expect(far <= Lo.SHAFT_R, "LOD%d segment radius %.3f" % (lod, far))
+        anchor = bpy.data.objects["SE_Shaft_Foot" + tail]
+        at = K.U(anchor.matrix_world.translation)
+        expect((at - Vector((0, Lo.SHAFT_TOP - Lo.SHAFT_SEG, 0))).length < 1e-4, "LOD%d foot does not stand at the end of the segment" % lod)
+        foot = [K.U(v.co) for v in anchor.data.vertices]
+        expect(max(q.y for q in foot) <= -0.03, "LOD%d foot reaches %.4f" % (lod, max(q.y for q in foot)))
+        expect(max(map(radius, foot)) <= 6.0, "LOD%d foot radius %.3f" % (lod, max(map(radius, foot))))
+        for n in SHAFT_PROPS:
+            if n in (Sp.SEGMENT, Sp.FOOT):
+                continue
+            q = pts(n)
+            expect(min(p.y for p in q) >= 0.42 and max(p.y for p in q) <= Lo.WELL_TOP and max(map(radius, q)) <= Lo.DRIVE_R, "%s%s leaves the well" % (n, tail))
+            if n in ("SE_Shaft_Drive", "SE_Shaft_Signal"):      # only the rollers come up to the brake rails
+                near = [p for p in q if radius(p) < 2.75 and not (radius(p) >= Lo.BRAKE_TIP and abs(math.radians(math.remainder(math.degrees(math.atan2(p.x, p.z)), 60)) * radius(p)) < 0.11)]
+                expect(not near, "%s%s: %d points in the envelope of the shaft" % (n, tail, len(near)))
+        if lod == 0:
+            print("[check] shaft: segment r %.3f, foot top %.3f, foot r %.3f" % (far, max(q.y for q in foot), max(map(radius, foot))))
+    if bad:
+        print(*("[check] SHAFT " + b for b in bad), sep="\n")
+        return len(bad)
+    # rack and pinion: whole pitches per segment, one circular pitch, then the teeth over the whole way, stacked segments included
+    pitch = 2 * math.pi * bpy.data.objects["SE_Shaft_Pinion_01"]["ph_length"] / Lo.PINION_TEETH
+    expect(abs(pitch - Lo.RACK_PITCH) < 1e-4 and abs(Lo.SHAFT_SEG / Lo.RACK_PITCH - round(Lo.SHAFT_SEG / Lo.RACK_PITCH)) < 1e-9, "pitch of the pinion %.5f, rack %.5f" % (pitch, Lo.RACK_PITCH))
+    seg = soup([Sp.SEGMENT])
+    keep = [t for t in seg[1] if max(seg[0][i].y for i in t) > -3.0]
+    move = lambda s, m: ([m @ q for q in s[0]], s[1], s[2])          # noqa: E731
+    pivots = {n: K.U(bpy.data.objects[n].matrix_world.translation) for n in Sp.PINIONS + Sp.CLAMPS}
+    parts = {n: soup([n]) for n in pivots}
+    fixed = soup(["SE_Shaft_Drive", "SE_Shaft_Signal", "SE_Platform"])
+    air = []
+    for s in [0.02 * k for k in range(20)] + [1.0, 3.3, 7.9]:
+        # two segments, the upper one as far as the solid hub reaches (the game cuts it at the roof of the well)
+        rack = [move((seg[0], keep if i else seg[1], None), Sp.shaft(s % Lo.SHAFT_SEG, i)) for i in ((0, 1) if s > 1 else (0,))]
+        M = Sp.poses(pivots, s, 1.0)
+        trees = [BVHTree.FromPolygons(v, t, all_triangles=True) for v, t, _ in rack]
+        for n in Sp.PINIONS:
+            p = move(parts[n], M[n])
+            mine = BVHTree.FromPolygons(p[0], p[1], all_triangles=True)
+            expect(not any(mine.overlap(t) for t in trees), "%s cuts the rack at travel %.2f" % (n, s))
+            if n == Sp.PINIONS[0]:
+                air.append(min(gap(p, r) for r in rack))
+    expect(max(air) < 0.012, "teeth out of mesh, gap %.4f" % max(air))
+    print("[check] shaft: rack pitch %.4f, circular pitch of the pinion %.4f, gap between the teeth over the way %.4f .. %.4f" % (Lo.RACK_PITCH, pitch, min(air), max(air)))
+    # brakes: linings on the rail, open clear of it, never into the housing
+    M = Sp.poses(pivots, 0.0, 1.0)
+    at = BVHTree.FromPolygons(seg[0], seg[1], all_triangles=True)
+    body = BVHTree.FromPolygons(fixed[0], fixed[1], all_triangles=True)
+    shut, free = [], []
+    for n in Sp.CLAMPS:
+        p, q = parts[n], move(parts[n], M[n])
+        shut.append(gap(p, seg))
+        free.append(gap(q, seg))
+        for text, (v, t, _) in (("closed", p), ("open", q)):
+            mine = BVHTree.FromPolygons(v, t, all_triangles=True)
+            expect(not mine.overlap(at), "%s %s cuts the rail" % (n, text))
+            into = {fixed[2][j] for _, j in mine.overlap(body)} - {"SE_Shaft_Drive"}
+            expect(not into, "%s %s cuts %s" % (n, text, sorted(into)))
+    expect(max(shut) < 0.003 and min(free) > 0.03, "brakes: closed gap %.4f, open gap %.4f" % (max(shut), min(free)))
+    print("[check] shaft: brake gap closed %.4f, open %.4f" % (max(shut), min(free)))
+    for b in bad:
+        print("[check] SHAFT", b)
+    return len(bad)
+
+
 def contents():
     """The filling stays inside its container at every level: no vertex beyond the largest radius of the filling's own
     straight column (contents taper only upwards), and it starts at its pivot."""
@@ -279,7 +403,7 @@ def contents():
 def main():
     """Runs every check and returns the number of findings."""
     total = 0
-    for text, test in (("inverted shells", inverted), ("z-fighting pairs", z_fighting), ("interface errors", interface), ("contents errors", contents),
+    for text, test in (("inverted shells", inverted), ("z-fighting pairs", z_fighting), ("interface errors", interface), ("contents errors", contents), ("shaft errors", shaft),
                        ("contacts of carriage and arm", clearance)):
         n = test()
         print("[check] %s %d" % (text, n), flush=True)

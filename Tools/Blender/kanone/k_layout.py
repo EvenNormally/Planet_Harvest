@@ -1,8 +1,9 @@
 """Planet Harvest · Orbital cannon: measures and plot layout (Unity space, metres).
 
-Deck, ramps, legs, plots, ports and the teleporter keep the values of the space elevator (se5_layout.py of the
-removed elevator kit): the game reads them from the model and places everything around them. The deck ring holds twelve
-container plots, one per material, and the intake hopper. A ring rail runs around the collar of the breech above the heads
+Deck, ramps, plots, ports and the teleporter keep the values of the space elevator (se5_layout.py of the
+removed elevator kit): the game reads them from the model and places everything around them. The platform stands on no
+legs: it rides down one central shaft that reaches to the planet heart. The deck ring holds twelve container plots, one
+per material, and the intake hopper. A ring rail runs around the collar of the breech above the heads
 of the players; the carriage with the loading arm circles on it and changes at 270 deg onto the vertical rail.
 """
 import math
@@ -25,13 +26,8 @@ RAMP_HALF = 3.2
 RAMPS = (0.0, 180.0)
 PORT_R = PR + 1.05
 PORT_Y = DECK + 2.2
-LEG_R = PR - 2.2
-LEG_ANGLES = [15 + 30 * k for k in range(12)]
-LEG_TOP_Y = DECK - 2.55    # sleeve pivot (0.45)
-LEG_FOOT_Y = -1.6
-PILLAR_R = 2.6
-KEEP_R = 3.0
-ANCHOR_TIP = -31.0
+KEEP_R = 3.0               # region the sinking slab clears (COL_CoreAnchor_Keepout); the ground in it is minable like any other
+ANCHOR_TIP = -31.0         # foot of that region; in the renders the top of the planet heart lies here
 INTAKE_SLOT_ANGLE = 90.0
 WATER_PORT_ANGLE = 20.0
 WATER_RISER_ANGLE = 68.0
@@ -40,6 +36,29 @@ BRIDGE_STARTS = {"connector": PR - 0.2, "straight": PR + 3.8, "ramp": PR + 11.8}
 BRIDGE_LEN = {"connector": 4.0, "straight": 8.0, "ramp": 10.0}
 RAMP_DROP = 3.0
 SUPPORT_LEG = 4.5
+
+# ------------------------------------------------------------------ shaft and climbing gear (k_shaft; read by the game from the parts)
+WELL_TOP = 1.75            # roof of the well in the hub: nothing of the shaft shows above it
+WELL_R = 4.6               # wall of the well
+DRIVE_R = 4.55             # largest radius of the climbing gear
+SHAFT_TOP = WELL_TOP + 0.15                    # the shaft ends inside the solid hub
+SHAFT_SEG = 8.0            # height of one segment
+FOOT_Y = SHAFT_TOP - SHAFT_SEG                  # pivot of the anchor in the model file: the end of the one segment (the game puts it on the heart)
+SHAFT_R = 2.7              # envelope of the shaft with racks and rails
+RACK_PITCH = 0.4           # 20 teeth per segment
+PINION_TEETH = 8
+PINION_R = RACK_PITCH * PINION_TEETH / (2 * math.pi)                # pitch radius 0.50930
+PRESSURE = 25.0            # pressure angle (deg): eight teeth without undercut
+BACKLASH = 0.02            # play at the pitch line, along the rack
+RACK_LINE = 2.58           # pitch line of the racks
+PINION_C = RACK_LINE + PINION_R                # axle
+PINION_Y = 1.1             # 18 rack pitches above the foot of the modelled segment = middle of a gap
+BRAKE_TIP, BRAKE_HALF, BRAKE_TAPER = 2.64, 0.11, 0.375              # fin of a brake rail: crown radius, half width there, taper of the flanks
+CLAMP_R, CLAMP_Y, CLAMP_HALF_Y = 2.95, 0.76, 0.24                   # pivot and half height of a brake jaw
+CLAMP_TRAVEL = 0.22        # way of a jaw: the linings (from PAD_R0) then stand outside the crown of the rail
+PAD_R0 = 2.46
+ROLLER_R = 0.17
+HEART_R = 20.0             # planet heart the anchor is shaped for
 
 # ------------------------------------------------------------------ barrel
 BASE_TOP = DECK + 7.0      # 10: first barrel segment

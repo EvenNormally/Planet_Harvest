@@ -19,7 +19,7 @@ namespace PlanetHarvest.Progression
         public readonly int InitialCells;
         /// <summary>Cells removed so far (by hand, machines, dynamite, the sinking platform).</summary>
         public readonly int RemovedCells;
-        /// <summary>Solid cells that can never be mined right now: elevator keep-out and teleporter foundation.</summary>
+        /// <summary>Solid cells that can never be mined right now: the foundation of a teleporter on the ground.</summary>
         public readonly int UnminableCells;
 
         public PlanetProgress(long initialVolume, long inOrbit, long inFlight, long atElevator, long carried,

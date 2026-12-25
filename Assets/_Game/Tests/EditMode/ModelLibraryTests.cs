@@ -68,20 +68,58 @@ namespace PlanetHarvest.Tests
                 Assert.IsNull(t.GetComponent<Renderer>(), $"{t.name} is never rendered");
                 if (t != keepout) Assert.NotNull(t.GetComponent<Collider>(), $"{t.name} has a collider");
             }
-            // 12 container plots + intake plot, one port per container plot, 12 telescopic legs, two ramps.
-            int plots = 0, ports = 0, legs = 0;
+            // 12 container plots + intake plot, one port per container plot, two ramps; no legs (#532).
+            int plots = 0, ports = 0, legs = 0, pinions = 0, clamps = 0;
             foreach (var part in prefab.GetComponentsInChildren<ModelPart>(true))
             {
                 if (part.name.StartsWith("SE_Slot_") && part.Slot > 0) plots++;
                 if (part.name.StartsWith("SE_Port_") && part.Port > 0 && !part.name.Contains("_Ring") && !part.name.Contains("_Light")
                     && !part.name.Contains("_Sign")) ports++;
-                if (part.name.StartsWith("SE_Leg_") && part.name.Length == "SE_Leg_01".Length) legs++;
+                if (part.name.StartsWith("SE_Leg_")) legs++;
+                if (part.name.StartsWith("SE_Shaft_Pinion_") && !part.name.Contains("_LOD"))
+                {
+                    pinions++;
+                    Assert.Greater(part.Length, .1f, part.name + " names its pitch radius");
+                    Assert.AreEqual(Part("SE_Shaft_Drive"), part.transform.parent, part.name + " rides on the drive");
+                }
+                if (part.name.StartsWith("SE_Shaft_Clamp_") && !part.name.Contains("_LOD"))
+                {
+                    clamps++;
+                    Assert.Greater(part.TravelMax, .05f, part.name + " names its way");
+                    Assert.AreEqual(Part("SE_Shaft_Drive"), part.transform.parent, part.name + " rides on the drive");
+                }
             }
             int kinds = Enum.GetValues(typeof(ContainerKind)).Length;
             Assert.AreEqual(12, kinds);
             Assert.AreEqual(kinds, plots);
             Assert.AreEqual(kinds, ports);
-            Assert.AreEqual(12, legs);
+            // #532: the cannon stands on a shaft with a climbing gear instead of legs.
+            Assert.AreEqual(0, legs, "the legs are gone");
+            foreach (var t in prefab.GetComponentsInChildren<Transform>(true))
+                Assert.IsFalse(t.name.StartsWith("SE_CoreAnchor"), "the shaft replaces the anchor pillar");
+            Assert.AreEqual(6, pinions);
+            Assert.AreEqual(6, clamps);
+            var piece = Part("SE_Shaft_Segment");
+            Assert.NotNull(piece);
+            var pieceInfo = piece.GetComponent<ModelPart>();
+            Assert.AreEqual(8f, pieceInfo.Length, .01f, "one piece of the shaft");
+            Assert.AreEqual(0, pieceInfo.Bounds.min.y, .02f, "pivot at its bottom");
+            Assert.AreEqual(pieceInfo.Length, pieceInfo.Bounds.max.y, .02f);
+            Assert.Less(Mathf.Max(pieceInfo.Bounds.extents.x, pieceInfo.Bounds.extents.z), keepout.GetComponent<ModelPart>().Bounds.extents.x,
+                "the slab clears the ground round the whole shaft");
+            Assert.AreEqual(0, new Vector2(piece.localPosition.x, piece.localPosition.z).magnitude, .01f, "on the axis");
+            float slab = Part("SE_Platform").localPosition.y + Part("SE_Platform").GetComponent<ModelPart>().Bounds.min.y;
+            Assert.Greater(piece.localPosition.y + pieceInfo.Length, slab + 1, "its top ends inside the hub");
+            Assert.Less(piece.localPosition.y + pieceInfo.Length, Part("SE_Platform").localPosition.y, "below the deck");
+            var anchorFoot = Part("SE_Shaft_Foot");
+            Assert.NotNull(anchorFoot);
+            Assert.LessOrEqual(anchorFoot.GetComponent<ModelPart>().Bounds.max.y, 0, "the anchor stays below the plane the slab rests on");
+            Assert.NotNull(Part("SE_Shaft_Signal"));
+            foreach (string name in new[] { "SE_Shaft_Segment", "SE_Shaft_Foot", "SE_Shaft_Pinion_01", "SE_Shaft_Clamp_01" })
+            {
+                Assert.AreEqual(Part(name), Part(name + "_LOD1").parent, name + " carries its coarser levels");
+                Assert.AreEqual(Part(name), Part(name + "_LOD2").parent, name);
+            }
             Assert.AreEqual(0, Part("SE_Slot_Intake").GetComponent<ModelPart>().Slot);
             Assert.NotNull(Part("SE_BridgeB_Ramp"));
             // Moving parts carry their followers and every LOD.
@@ -108,7 +146,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Logistics.SpaceElevatorRig.WaterPortName, Part("SE_WaterPort").name);
             Assert.AreEqual(18.55f, new Vector2(Part("SE_WaterPort").localPosition.x, Part("SE_WaterPort").localPosition.z).magnitude, .05f,
                 "on the rim like the material ports");
-            Assert.AreEqual(Part("SE_Leg_01"), Part("SE_Leg_01_Inner").parent);
             Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_LOD1").parent);
             // The cannon's own parts: a pedestal per material in reach of the arm, a container template per kind with its fill
             // on the inner floor, eight barrel segments with their rail, four chamber lamps and recoil rods, console and hatch.

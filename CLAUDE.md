@@ -155,8 +155,9 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`FloraRange`, `FloraQuality`, #463, #467), nie aus der Augenhöhe; die Stufen wechseln sofort. `FloraSight.Keep` und `FloraKeep` in
   `Flora.hlsl` müssen gleich bleiben (#434), ebenso `FloraSight.LodSize` und `FloraLodSize`.
 - **Orbitalkanone (Klassen heißen weiter `EarthElevator`/`SpaceElevatorRig`):** `SpaceElevatorRig` liest alle Maße, Plätze
-  (`SE_Slot_XX`), Ports (`SE_Port_XX`), Beine, Kapselplätze und den Laderarm aus dem importierten Blender-Modell; nicht hart
-  codieren. Stufenregeln stehen rein in `EarthFreight` (ENTSCHEIDUNGEN #362–#375): je Anforderung eine Kapsel in Auftragsgröße,
+  (`SE_Slot_XX`), Ports (`SE_Port_XX`), Kapselplätze, den Laderarm und den Schaft samt Antrieb (`SE_Shaft_*`, #532) aus dem importierten
+  Blender-Modell; nicht hart codieren. Die Kanone hat keine Beine: Sie fährt an einem Schaft zum Planetenherz herunter, der fest am
+  Planeten steht (`Logistics/CannonShaft`, Regeln rein in `ShaftPlan`); nur Anzeige und Körper, nie gespeichert oder gesendet. Stufenregeln stehen rein in `EarthFreight` (ENTSCHEIDUNGEN #362–#375): je Anforderung eine Kapsel in Auftragsgröße,
   alles andere wird sofort verkauft, kein Übertrag, ein Schuss je Stufe, gefeuert nur durch den Spieler.
   Zwölf Behälter stehen immer im Ring, einer je Material (verschlossen, wenn die Stufe ihn nicht braucht); der Laderarm läuft auf der
   Ringschiene (`LoaderMotion`). Der Schuss folgt `FiringSequence` (Schuss bei 9 s, Ankunft und Buchung bei 21 s, #378–#385).

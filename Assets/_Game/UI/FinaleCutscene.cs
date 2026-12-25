@@ -420,6 +420,9 @@ namespace PlanetHarvest.UI
         /// </summary>
         public void SetAftermath(bool present)
         {
+            // #532: the anchor of the cannon's shaft grips the heart and goes with it.
+            var shaft = mining && mining.Elevator ? mining.Elevator.Shaft : null;
+            if (shaft != null) shaft.FootShown = !present;
             if (!present)
             {
                 if (aftermath) Destroy(aftermath.gameObject);

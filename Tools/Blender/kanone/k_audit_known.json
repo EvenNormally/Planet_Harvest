@@ -2,10 +2,10 @@
  "LOD0": {
   "hygiene": 0,
   "zfight": 8,
-  "near": 72,
-  "graze": 266,
-  "open": 48,
-  "float": 20,
+  "near": 48,
+  "graze": 258,
+  "open": 0,
+  "float": 12,
   "motion": 0,
   "recoil": 0
  },
@@ -13,7 +13,7 @@
   "hygiene": 0,
   "zfight": 10,
   "near": 118,
-  "graze": 451,
+  "graze": 441,
   "open": 1,
   "float": 26
  },
@@ -23,6 +23,6 @@
   "near": 80,
   "graze": 505,
   "open": 373,
-  "float": 77
+  "float": 73
  }
 }
