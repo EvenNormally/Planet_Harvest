@@ -92,6 +92,18 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Travel of a station as a signal: 1 = pushed in by <see cref="SuspensionSpec.FullTravel"/>, negative = hanging out.</summary>
         public float Travel(int station) => (uint)station < (uint)travel.Length ? travel[station] : 0;
 
+        /// <summary>
+        /// The same for a model drawn at <paramref name="scale"/>: the ways of the spec and the ground are metres of the
+        /// world, the rows of the model move metres of the model. The part then follows the ground exactly, as far as the
+        /// model's own way reaches.
+        /// </summary>
+        public float Signal(int station, float scale)
+        {
+            float full = spec.FullTravel;
+            if (full <= 0 || scale <= 1e-4f) return 0;
+            return Mathf.Clamp(Travel(station) / scale, -spec.TravelOut / full, spec.TravelIn / full);
+        }
+
         /// <summary>Back to rest at once (the vehicle was set somewhere, not driven there).</summary>
         public void Reset()
         {

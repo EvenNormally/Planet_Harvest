@@ -1,5 +1,6 @@
 using System;
 using PlanetHarvest.Art;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace PlanetHarvest.Vehicles
@@ -67,6 +68,9 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Probes start this far above a station and reach this far below it (m); a standing vehicle looks again after so many seconds.</summary>
         public const float ProbeUp = 1.2f, ProbeDown = 1.2f, ProbeEvery = .5f;
 
+        /// <summary>What the suspension costs each frame (probes, springs, struts), for the profiler and QA-033.</summary>
+        public const string SpringCostName = "PH.Suspension";
+        private static readonly ProfilerMarker SpringCost = new ProfilerMarker(SpringCostName);
         private readonly Suspension springs;
         private readonly StrutPairs struts;
         /// <summary>The part that takes the sprung pose: the hull of a walker (its feet stay), otherwise the whole model.</summary>
@@ -225,13 +229,22 @@ namespace PlanetHarvest.Vehicles
                 signals[WayL] = (float)wayL;
                 signals[WayR] = (float)wayR;
             }
-            if (springs != null) Spring(seconds, up, moved, driven, scale);
+            if (springs != null)
+            {
+                SpringCost.Begin();
+                Spring(seconds, up, moved, driven, scale);
+                SpringCost.End();
+            }
             motion.Step(seconds, signals, gone);
+            SpringCost.Begin();
             if (springs != null) PoseSprung();
             // Hover machines lean into the curve, dip under braking and rise under throttle; tracked ones stay level.
             else if (leans) model.localRotation = Quaternion.Euler(-Pitch * push, 0, -Lean * turn * signals[Speed]) * upright;
+            SpringCost.End();
             legs?.Step(gone, signals[Walk], signals[Shuffle], signals[Pivot], signals[Gait]);
+            SpringCost.Begin();
             struts?.Aim();
+            SpringCost.End();
         }
 
         /// <summary>
@@ -282,7 +295,7 @@ namespace PlanetHarvest.Vehicles
                     for (int i = 0; i < ground.Length; i++) ground[i] -= sum / found;
             }
             springs.Step(seconds, ground, lift, nodded, swayed, push, turn * signals[Speed]);
-            for (int i = 0; i < ground.Length; i++) signals[Travel0 + i] = springs.Travel(i);
+            for (int i = 0; i < ground.Length; i++) signals[Travel0 + i] = springs.Signal(i, scale);
         }
 
         /// <summary>

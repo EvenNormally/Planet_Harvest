@@ -3,6 +3,7 @@ using System.Globalization;
 using NUnit.Framework;
 using PlanetHarvest.Core;
 using PlanetHarvest.Vehicles;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -410,6 +411,9 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             var stage = new Stage();
             yield return Ready(game, kind, stage);
+            // What the suspension itself costs each frame (all vehicles that stand in the world together).
+            var cost = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, VehicleRig.SpringCostName, 1024);
+            double spent = 0, most = 0;
             try
             {
                 yield return Record(game, stage, 6, 0, false);
@@ -417,13 +421,22 @@ namespace PlanetHarvest.Tests
             finally
             {
                 InputSystem.RemoveDevice(stage.Mouse);
+                for (int i = 0; i < cost.Count; i++)
+                {
+                    double ms = cost.GetSample(i).Value * 1e-6;
+                    spent += ms;
+                    most = System.Math.Max(most, ms);
+                }
+                if (cost.Count > 0) spent /= cost.Count;
+                cost.Dispose();
             }
             WriteSeries(kind + "-real", stage);
             var view = Measure(stage.Eye, stage.EyeTurn, stage.Count, stage.Centre, Frame, Settle, stage.Steps);
             var shell = Measure(stage.Hull, stage.HullTurn, stage.Count, stage.Centre, Frame, Settle, stage.Steps);
             float longest = 0;
             for (int i = 1; i < stage.Count; i++) longest = Mathf.Max(longest, stage.Steps[i]);
-            string frames = string.Format(CultureInfo.InvariantCulture, "{0} frames, longest {1:0.0} ms", stage.Count, longest * 1000);
+            string frames = string.Format(CultureInfo.InvariantCulture, "{0} frames, longest {1:0.0} ms, suspension {2:0.000}/{3:0.000} ms",
+                stage.Count, longest * 1000, spent, most);
             Debug.Log($"[QA] smooth {kind} real rate ({frames}): camera {view} | body {shell}");
             TestContext.WriteLine($"{kind} real rate ({frames}): camera {view} | body {shell}");
             Assert.Greater(view.Distance, 3, "it drove");

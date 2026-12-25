@@ -247,5 +247,23 @@ namespace PlanetHarvest.Tests
                 Object.DestroyImmediate(model.gameObject);
             }
         }
+
+        [Test]
+        public void ASmallerModelMovesItsGearFurtherInItsOwnMetres()
+        {
+            var s = Car(Spec);
+            var ground = new float[4];
+            ground[0] = .5f * Spec.TravelIn;
+            s.Step(1 / 60f, ground, 0, 0, 0, 0, 0);
+            float world = s.Travel(0);
+            Assert.Greater(world, .2f);
+            Assert.AreEqual(world, s.Signal(0, 1), 1e-6f, "a model at full size: the signal is the travel");
+            Assert.AreEqual(Mathf.Min(world / .8f, Spec.TravelIn / Spec.FullTravel), s.Signal(0, .8f), 1e-6f, "a smaller model moves further");
+            ground[0] = 10;
+            s.Reset();
+            s.Step(1 / 60f, ground, 0, 0, 0, 0, 0);
+            Assert.AreEqual(Spec.TravelIn / Spec.FullTravel, s.Signal(0, .5f), 1e-6f, "never past the way of the model");
+            Assert.AreEqual(0, s.Signal(0, 0), "no scale, no signal");
+        }
     }
 }
