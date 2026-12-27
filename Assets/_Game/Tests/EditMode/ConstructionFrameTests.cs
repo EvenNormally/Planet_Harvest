@@ -299,7 +299,6 @@ namespace PlanetHarvest.Tests
             string json = JsonUtility.ToJson(state).Replace(",\"kind\":0}", "}");
             var loaded = JsonUtility.FromJson<ExpeditionSnapshot>(json);
             loaded.Upgrade(program);
-            Assert.AreEqual(35, loaded.version);
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, loaded.version);
             Assert.AreEqual(0, loaded.sites[0].kind);
             Assert.DoesNotThrow(() => loaded.ValidateBuildState(Radius, program, true));

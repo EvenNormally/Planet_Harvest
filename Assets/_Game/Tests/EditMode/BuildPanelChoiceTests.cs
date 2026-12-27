@@ -122,7 +122,9 @@ namespace PlanetHarvest.Tests
         [Test]
         public void TheConstructionKitIsTheSixthCategoryAndNoCatalogueEntryUsesIt()
         {
-            Assert.AreEqual(6, BuildPanel.Categories);
+            Assert.AreEqual(7, BuildPanel.Categories);
+            Assert.AreEqual(6, (int)BuildingCategory.Furnishing);
+            Assert.AreEqual("furnishing", BuildPanel.CategoryId((int)BuildingCategory.Furnishing));
             Assert.AreEqual(5, (int)BuildingCategory.Construction);
             Assert.AreEqual("construction", BuildPanel.CategoryId((int)BuildingCategory.Construction));
             foreach (var entry in BuildingCatalog.Entries)
@@ -134,7 +136,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual((int)BuildingCategory.Construction, BuildPanel.CategoryOf(module.Id), module.Id);
             Assert.AreEqual(-1, BuildPanel.CategoryOf(BuildCardFacts.BeamLine), "the beam licence is sold aboard the station, not in the build plan");
             Assert.AreEqual(-1, BuildPanel.CategoryOf("noSuchEntry"));
-            Assert.IsNull(BuildPanel.CategoryId(6));
+            Assert.IsNull(BuildPanel.CategoryId(7));
         }
 
         [Test]
@@ -241,7 +243,7 @@ namespace PlanetHarvest.Tests
             try
             {
                 Localization.Language = GameLanguage.German;
-                Assert.AreEqual("Zu hoch: 1,5 m über der Mündung der Kanone", Localization.Format("place.tooHigh", 1.5f).Replace('.', ','));
+                Assert.AreEqual("Zu hoch: 1,5 m über der erlaubten Bauhöhe", Localization.Format("place.tooHigh", 1.5f).Replace('.', ','));
                 Assert.AreEqual("Trägt: Pufferlager", Localization.Format("construct.carries", Localization.Text("building.buffer")));
                 Assert.AreEqual("Konstruktion", Localization.Text("building.category.construction"));
             }

@@ -141,6 +141,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(0, all & bit, bit.ToString());
                 all |= bit;
             }
+            // The emote (#543): four bits of the held state and the two upper bits of the gesture, beside everything else.
+            Assert.AreEqual(0, all & PlanetHarvest.Fun.EmoteCode.Bits & ~gestures, "the emote bits are free");
+            all |= PlanetHarvest.Fun.EmoteCode.Bits;
             Assert.AreEqual(ExpeditionCrew.ActMask, all);
         }
     }

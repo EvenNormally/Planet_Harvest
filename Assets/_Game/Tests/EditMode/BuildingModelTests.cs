@@ -84,13 +84,15 @@ namespace PlanetHarvest.Tests
                 Assert.GreaterOrEqual(bounds.min.z, -size.y * .5f - Margin, kind + " -z");
                 Assert.GreaterOrEqual(bounds.min.y, -.05f, kind + " stands on its origin");
                 Assert.LessOrEqual(bounds.max.y, BuildingModels.BodyHeight(kind) + Margin, kind + " is as tall as the rules assume");
-                Assert.Greater(bounds.max.y, 2.5f, kind + " is a building, not a prop");
+                // Furniture (#545) is a prop: no lamp, no console, no ports; its own anchors are checked in FunModelTests.
+                bool furniture = PlanetHarvest.Fun.Furnishings.Is(kind);
+                if (!furniture) Assert.Greater(bounds.max.y, 2.5f, kind + " is a building, not a prop");
 
                 // Primitives get the box collider of the registry; Blender models bring their own.
                 Assert.AreEqual(!BuildingModels.AwaitsModel(kind), points.OwnColliders, kind + " brings its colliders");
-                Assert.NotNull(points.Lamp, kind + " status lamp");
-                Assert.NotNull(points.Console, kind + " console");
-                Assert.AreEqual("Test." + BuildingModels.ConsoleName, points.Console.name);
+                Assert.AreEqual(!furniture, points.Lamp != null, kind + " status lamp");
+                Assert.AreEqual(!furniture, points.Console != null, kind + " console");
+                if (!furniture) Assert.AreEqual("Test." + BuildingModels.ConsoleName, points.Console.name);
                 foreach (var part in root.GetComponentsInChildren<Transform>(true))
                     if (part.name.StartsWith(BuildingModelSet.ColliderPrefix, StringComparison.Ordinal))
                     {
@@ -227,7 +229,8 @@ namespace PlanetHarvest.Tests
                 const float e = .02f;
                 Assert.LessOrEqual(bounds.max.x, max.x + e, entry.Id + " +x");
                 Assert.GreaterOrEqual(bounds.min.x, min.x - e, entry.Id + " -x");
-                Assert.LessOrEqual(bounds.max.z, max.z + e, entry.Id + " +z");
+                // The leaf of a sliding door hangs in front of the outside of its frame (k11, k12): 11 cm, where nothing is built.
+                Assert.LessOrEqual(bounds.max.z, max.z + (DoorRule.Moves(entry.Kind) && !DoorRule.IsGate(entry.Kind) ? .12f : e), entry.Id + " +z");
                 Assert.GreaterOrEqual(bounds.min.z, min.z - e, entry.Id + " -z");
                 Assert.GreaterOrEqual(bounds.min.y, min.y - e, entry.Id + " below");
                 // Hand rails of stairs and the curb of the ramp stand above the walking surface, at most a rail's height.
@@ -267,7 +270,8 @@ namespace PlanetHarvest.Tests
                 {
                     Assert.AreEqual(entry.Cells.x * cell, bounds.size.x, e, entry.Id + " exactly one module side long");
                     Assert.AreEqual(0, bounds.center.x, e, entry.Id + " centred on its edge");
-                    Assert.LessOrEqual(bounds.size.z, ConstructionCatalog.WallThickness + e, entry.Id + " thickness");
+                    Assert.LessOrEqual(bounds.size.z, ConstructionCatalog.WallThickness + (DoorRule.Moves(entry.Kind) && !DoorRule.IsGate(entry.Kind) ? .12f : e),
+                        entry.Id + " thickness");
                 }
                 Object.DestroyImmediate(root.gameObject);
             }

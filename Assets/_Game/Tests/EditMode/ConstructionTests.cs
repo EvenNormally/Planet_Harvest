@@ -90,10 +90,14 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(6, (int)ModuleKind.DoorFrame);
             Assert.AreEqual(7, (int)ModuleKind.Railing);
             Assert.AreEqual(8, (int)ModuleKind.Corner);
+            Assert.AreEqual(9, (int)ModuleKind.Door);
+            Assert.AreEqual(10, (int)ModuleKind.BarDoor);
+            Assert.AreEqual(11, (int)ModuleKind.Gate);
+            Assert.AreEqual(12, (int)ModuleKind.Window);
 
             var ids = new HashSet<string>();
             var kinds = new HashSet<ModuleKind>();
-            Assert.AreEqual(8, ConstructionCatalog.Entries.Count);
+            Assert.AreEqual(12, ConstructionCatalog.Entries.Count);
             foreach (var entry in ConstructionCatalog.Entries)
             {
                 Assert.IsTrue(ids.Add(entry.Id), $"id {entry.Id} twice");
@@ -411,6 +415,22 @@ namespace PlanetHarvest.Tests
 
             setup.World.TopRadius = 0;
             Assert.IsTrue(setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 10)).Valid, "0 = no limit");
+        }
+
+        [Test]
+        public void GroundAboveTheMuzzleCarriesPartsUpToItsOwnRoom()
+        {
+            const float radius = 50;
+            var setup = new Setup(planetRadius: radius);
+            setup.World.TopRadius = radius - 30;
+            Assert.AreEqual("place.tooHigh", setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 0)).Reason);
+            setup.World.SurfaceRadius = _ => radius;
+            var ground = setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, 0));
+            Assert.IsTrue(ground.Valid, ground.Reason);
+            int room = (int)HeightLimit.GroundRoom;
+            Assert.IsTrue(setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, room - 1)).Valid);
+            Assert.AreEqual("place.tooHigh", setup.Check(setup.Floor(ModuleKind.Floor, new Vector2Int(0, 0), 0, room + 1)).Reason,
+                "no towers into the sky");
         }
 
         [Test]

@@ -17,7 +17,9 @@ namespace PlanetHarvest.Tests
         private static readonly string[] PlanIds =
         {
             "route", "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "silo", "greatstore", "dock", "collector", "teleporter", "depot", "pump", "pumphub", "floatpump",
-            "suctiontower", "balltank", "waterbeam", "sweeper", "sorter", "merger", "dronesender", "dronereceiver", "giant", "hangar", "elevatorBase"
+            "suctiontower", "balltank", "waterbeam", "sweeper", "sorter", "merger", "dronesender", "dronereceiver", "giant", "hangar", "elevatorBase",
+            // furniture (#545)
+            "bench", "plantpot", "table", "armchair", "lamp", "planttree", "flowerbed", "trampoline", "airhockey", "foosball"
         };
 
         [Test]
@@ -68,7 +70,12 @@ namespace PlanetHarvest.Tests
                 ["floatpump"] = new Vector2Int(3, 3), ["suctiontower"] = new Vector2Int(3, 3), ["balltank"] = new Vector2Int(2, 2),
                 ["merger"] = new Vector2Int(2, 2), ["dronesender"] = new Vector2Int(3, 3), ["dronereceiver"] = new Vector2Int(3, 3),
                 ["silo"] = new Vector2Int(2, 2), ["greatstore"] = new Vector2Int(4, 4),
-                ["dock"] = new Vector2Int(4, 4), ["collector"] = new Vector2Int(3, 3)
+                ["dock"] = new Vector2Int(4, 4), ["collector"] = new Vector2Int(3, 3),
+                // Furniture (#545) is the first to stand on a single cell; the air hockey table takes two.
+                ["bench"] = new Vector2Int(1, 1), ["plantpot"] = new Vector2Int(1, 1), ["table"] = new Vector2Int(1, 1),
+                ["armchair"] = new Vector2Int(1, 1), ["lamp"] = new Vector2Int(1, 1), ["planttree"] = new Vector2Int(1, 1),
+                ["flowerbed"] = new Vector2Int(1, 1), ["trampoline"] = new Vector2Int(1, 1), ["airhockey"] = new Vector2Int(1, 2),
+                ["foosball"] = new Vector2Int(1, 1)
             };
             foreach (var entry in BuildingCatalog.Entries)
             {
