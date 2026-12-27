@@ -4,16 +4,18 @@ using UnityEngine;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>Height limit of everything built: top radius, oriented box corners, tolerance, counting.</summary>
+    /// <summary>Height limit of everything built: top radius, oriented box corners, tolerance.</summary>
     public class HeightLimitTests
     {
         private static readonly Vector3 Min = new Vector3(-1, 0, -1), Max = new Vector3(1, 2, 1);
 
         [Test]
-        public void TopRadiusIsLandingPlusCrownMinusDrop()
+        public void TheMuzzleLimitsThePlainsAndTheGroundTheMountains()
         {
-            Assert.AreEqual(1038f, HeightLimit.TopRadius(1000, 50, 12), 1e-4f);
-            Assert.AreEqual(1050f, HeightLimit.TopRadius(1000, 50, 0), 1e-4f);
+            Assert.AreEqual(403f, HeightLimit.TopRadiusAt(403, 350), 1e-4f, "low ground: the muzzle");
+            Assert.AreEqual(406f + HeightLimit.GroundRoom, HeightLimit.TopRadiusAt(403, 406), 1e-4f, "a peak above the muzzle");
+            Assert.AreEqual(395f + HeightLimit.GroundRoom, HeightLimit.TopRadiusAt(403, 395), 1e-4f, "just below the muzzle");
+            Assert.AreEqual(0f, HeightLimit.TopRadiusAt(0, 406), "unknown muzzle: no limit");
         }
 
         [Test]
@@ -61,16 +63,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual("place.tooHigh", Construction.ModuleRules.TooHigh(centre, tilt, min, max, limit, out object over));
             Assert.AreEqual(Mathf.Max(.1f, Mathf.Round((corner - limit) * 10) / 10), (float)over, 1e-5f);
             Assert.IsNull(Construction.ModuleRules.TooHigh(centre, tilt, min, max, corner + .005f, out _), "within the tolerance");
-            // Grandfathered parts: what stands is only counted (the lowering warning), never refused or removed.
-            Assert.AreEqual(1, HeightLimit.CountAbove(new[] { corner, axisTop - 1 }, limit));
-        }
-
-        [Test]
-        public void CountAboveCountsOnlyTheOvershoots()
-        {
-            Assert.AreEqual(2, HeightLimit.CountAbove(new[] { 99f, 100.005f, 100.5f, 140f }, 100));
-            Assert.AreEqual(0, HeightLimit.CountAbove(new float[0], 100));
-            Assert.AreEqual(0, HeightLimit.CountAbove(null, 100));
         }
     }
 }

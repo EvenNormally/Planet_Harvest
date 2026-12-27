@@ -1490,20 +1490,19 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Height limit (rule 7) of a new or moved hopper or mast: no corner of its footprint box up to its body height above
-        /// the built tower's top (<see cref="EarthElevator.TopRadius"/>; 0 = unknown, no limit). Standing nodes are never
+        /// the limit at its place (<see cref="EarthElevator.TopRadiusAt"/>; 0 = unknown, no limit). Standing nodes are never
         /// re-checked (grandfathered).
         /// </summary>
         private PlacementResult HeightRule(PlacementResult result, PlaceableKind kind)
         {
-            float top = elevator ? elevator.TopRadius : 0;
-            if (!result.Valid || !(top > 0)) return result;
+            if (!result.Valid || !elevator) return result;
             var footprint = placement.Catalog.Footprint(kind);
             var frame = planet.transform;
             Vector3 centre = frame.InverseTransformPoint(result.Pose.position);
             Quaternion rotation = Quaternion.Inverse(frame.rotation) * result.Pose.rotation;
             Vector2 half = footprint.Size * .5f;
             string reason = Construction.ModuleRules.TooHigh(centre, rotation, new Vector3(-half.x, 0, -half.y),
-                new Vector3(half.x, footprint.BodyHeight, half.y), top, out object over);
+                new Vector3(half.x, footprint.BodyHeight, half.y), elevator.TopRadiusAt(centre), out object over);
             return reason != null ? result.Reject(reason, over) : result;
         }
 

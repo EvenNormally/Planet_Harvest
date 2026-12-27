@@ -839,7 +839,16 @@ namespace PlanetHarvest.Tests
             world.TopRadius = 0;
             Assert.IsTrue(BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Valid, "0 = unknown, no limit");
 
-            // Built before the tower was lowered: it stays, works and can be removed; it cannot be moved above the limit.
+            // Ground above the muzzle (#542): the original surface at the place gives room of its own.
+            world.TopRadius = highest - 40;
+            world.SurfaceRadius = local => local.magnitude;
+            var peak = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.IsTrue(peak.Valid, peak.Reason);
+            world.SurfaceRadius = local => local.magnitude - HeightLimit.GroundRoom;
+            Assert.AreEqual("place.tooHigh", BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Reason);
+            world.SurfaceRadius = null;
+
+            // A building that stands above the limit stays, works and can be removed; it cannot be moved above the limit.
             int id = setup.Place(query);
             world.TopRadius = highest - .5f;
             Assert.AreEqual(SupportState.Carries, BuildRules.Support(id, setup.Ledger, setup.Sites, Matrix4x4.identity, setup.Ground, out _));

@@ -1,13 +1,13 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace PlanetHarvest.Buildings
 {
     /// <summary>
-    /// Height limit of everything built on the planet (pure): nothing may reach above a radius derived from the elevator
-    /// landing. Distances are measured from the planet centre, the origin of planet-local space (radial gravity: world y is
-    /// never "up").
+    /// Height limit of everything built on the planet (pure, ENTSCHEIDUNGEN.md #182, #542): nothing may reach above the
+    /// muzzle of the cannon as it stood at the landing, or above the original ground at its own place plus
+    /// <see cref="GroundRoom"/>, whichever is higher. The limit never sinks with the platform.
+    /// Distances are measured from the planet centre, the origin of planet-local space (radial gravity: world y is never "up").
     /// </summary>
     public static class HeightLimit
     {
@@ -15,10 +15,17 @@ namespace PlanetHarvest.Buildings
         public const float Tolerance = .01f;
 
         /// <summary>
-        /// Highest allowed radius: the landing radius plus the crown height above the landing, minus the safety drop.
+        /// Metres that may always be built above the original ground, however high it lies (six storeys: the tallest
+        /// building measures 10.5 m, the rest is room for slopes and foundations).
         /// </summary>
-        public static float TopRadius(float landingRadius, float crownAboveLanding, float drop) =>
-            landingRadius + crownAboveLanding - drop;
+        public const float GroundRoom = 24;
+
+        /// <summary>
+        /// Highest allowed radius at a place: the muzzle at landing height or the original surface there plus
+        /// <see cref="GroundRoom"/>. An unknown muzzle (≤ 0) stays 0 = no limit.
+        /// </summary>
+        public static float TopRadiusAt(float muzzleRadius, float surfaceRadius) =>
+            muzzleRadius > 0 ? Mathf.Max(muzzleRadius, surfaceRadius + GroundRoom) : 0;
 
         /// <summary>
         /// Largest distance from the planet centre over the 8 corners of an oriented box: local bounds
@@ -55,16 +62,6 @@ namespace PlanetHarvest.Buildings
             }
             over = 0;
             return false;
-        }
-
-        /// <summary>Number of radii that exceed the limit (see <see cref="Exceeds"/>); 0 for null.</summary>
-        public static int CountAbove(IReadOnlyList<float> highestRadii, float topRadius)
-        {
-            if (highestRadii == null) return 0;
-            int count = 0;
-            for (int i = 0; i < highestRadii.Count; i++)
-                if (Exceeds(highestRadii[i], topRadius, out _)) count++;
-            return count;
         }
     }
 }

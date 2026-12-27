@@ -1227,7 +1227,7 @@ namespace PlanetHarvest.UI
             // {0}: metres above the top of the elevator crown (float).
             ["place.hoverTooHigh"] = ("Zu hoch: Schwebeknoten höchstens 12 m über dem Boden", "Too high: hover nodes stay within 12 m of the ground"),
             ["build.hoverHeight"] = ("Schwebehöhe {0:0} m", "Hover height {0:0} m"),
-            ["place.tooHigh"] = ("Zu hoch: {0:0.0} m über der Mündung der Kanone", "Too high: {0:0.0} m above the cannon's muzzle"),
+            ["place.tooHigh"] = ("Zu hoch: {0:0.0} m über der erlaubten Bauhöhe", "Too high: {0:0.0} m above the build height limit"),
             ["place.deckPartial"] = ("Plattform deckt die Stellfläche nicht", "The platform does not cover the footprint"),
             ["place.deckOnly"] = ("Nur auf gewachsenem Boden", "Only on natural ground"),
             // Demolish mode (plan §7): {0}/{1} of demolish.hint are the bound keys as chips (remove, finish).
@@ -1273,7 +1273,6 @@ namespace PlanetHarvest.UI
             ["panel.moving"] = ("{0} wird umgesetzt", "Moving {0}"),
             ["panel.moveTitle"] = ("{0} umsetzen", "Move {0}"),
             ["panel.moveCancelled"] = ("Umsetzen abgebrochen", "Move cancelled"),
-            ["platform.partsAbove"] = ("{0} Bauteile stehen danach über der Mündung der Kanone", "{0} parts will then stand above the cannon's muzzle"),
             ["panel.hintModule"] = ("[LMB]/[E] Bauen   [RMB]/[Esc] Abbrechen   [Q]/[R] Drehen   [Bild auf]/[Bild ab] Geschoss   [Shift]+[Mausrad] Höhe 1 m   [N] Abbauen",
                 "[LMB]/[E] Build   [RMB]/[Esc] Cancel   [Q]/[R] Rotate   [PgUp]/[PgDn] Storey   [Shift]+[Wheel] Height 1 m   [N] Remove"),
             ["panel.hintGrid"] = ("[LMB]/[E] Bauen   [RMB]/[Esc] Abbrechen   [Q]/[R] Drehen   [V] Baupanel",

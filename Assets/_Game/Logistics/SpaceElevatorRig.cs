@@ -571,7 +571,7 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Top edge of the built tower crown (local y of the model root). It rises with every tower segment
-        /// (<see cref="SetBuilt"/>) and is the build height limit of the planet (Buildings.HeightLimit), so the recoil of a
+        /// (<see cref="SetBuilt"/>) and carries the build height limit of the planet (Buildings.HeightLimit), so the recoil of a
         /// shot does not count.
         /// </summary>
         public float CrownTop

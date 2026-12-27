@@ -176,6 +176,8 @@ namespace PlanetHarvest.Buildings
         private VoxelGround voxelGround;
         private Func<PlacementRequest, PlacementResult> evaluate;
         private Func<Pose, BuildingEntry, string> deckCheck;
+        /// <summary>Original surface of the planet for the height limit (cached: the preview checks every frame).</summary>
+        private Func<Vector3, float> surfaceRadius;
         private Transform ignoredRoot;
         private Func<HarvestInventory, bool> remover;
         private int removingId, removedRefund;
@@ -252,6 +254,7 @@ namespace PlanetHarvest.Buildings
             // (BuildWorld.Modules), so a plate above the roof or a wall along the outline does not block.
             evaluate = request => miner.Placement.Evaluate(request, null, ignoredRoot, true, false, true);
             deckCheck = (pose, entry) => miner.Placement.Obstruction(pose, entry.Footprint, ignoredRoot);
+            surfaceRadius = planet.Earth != null ? planet.Earth.SurfaceRadius : null;
             remover = catcher => BuildRules.Remove(removingId, Ledger, Sites, Wallet, catcher, out removedRefund, out removeReason,
                 Modules);
             planet.CellMined += OnCellMined;
@@ -1787,33 +1790,14 @@ namespace PlanetHarvest.Buildings
         /// <summary>
         /// Context of every check: the terrain-only ground line (natural sites unchanged), the module ledger whose decks
         /// carry buildings (<see cref="BuildRules.AllowedOnDeck"/>) and whose volumes block, the scene check of a building
-        /// on a deck, and the height limit of the built tower (0 = unknown, no limit).
+        /// on a deck, and the height limit (muzzle at landing height or original ground, 0 = unknown, no limit).
         /// </summary>
         private BuildWorld World(Vector3 viewer, float reach) => new BuildWorld
         {
             PlanetToWorld = PlanetToWorld, Ground = miner.Placement.Ground, Viewer = viewer, MaxReach = reach, Modules = Modules,
             Water = Levels,
-            TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0, DeckCheck = deckCheck
+            TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0, SurfaceRadius = surfaceRadius, DeckCheck = deckCheck
         };
-
-        /// <summary>
-        /// Buildings that reach above a height limit (radius from the planet centre): grandfathered ones stay and work, new
-        /// or moved ones would be refused. 0 when <paramref name="topRadius"/> is unknown (≤ 0).
-        /// </summary>
-        public int CountAbove(float topRadius)
-        {
-            if (!(topRadius > 0) || Sites == null) return 0;
-            var world = new BuildWorld { PlanetToWorld = Matrix4x4.identity, TopRadius = topRadius };
-            int count = 0;
-            for (int i = 0; i < Ledger.Count; i++)
-            {
-                var building = Ledger[i];
-                if (BuildRules.TryPose(building, Sites, Matrix4x4.identity, out Pose pose) &&
-                    BuildRules.TooHigh(building.Entry, pose, world, out _) != null)
-                    count++;
-            }
-            return count;
-        }
 
         /// <summary>Host: builds for crew member <paramref name="owner"/> (eye <paramref name="viewer"/>, reach in metres). Returns the id or 0.</summary>
         internal int PlaceFor(in BuildQuery query, Vector3 viewer, float reach, int owner, out BuildCheck check)
