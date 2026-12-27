@@ -7,8 +7,13 @@ namespace PlanetHarvest.UI
     {
         None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade, Fire,
         /// <summary>A mount of the tool wall: the key buys or equips what hangs there, without a window.</summary>
-        Mount
+        Mount,
+        /// <summary>Furniture to sit on, a side of a game table, a crew member to nudge or to meet with a raised hand (#543–#547).</summary>
+        Seat, Table, Mate, HighFive
     }
+
+    /// <summary>What the player does for fun right now; each has its own short key list (<see cref="ActionGuide.Fun"/>).</summary>
+    public enum GuideFun { None, Emote, Seat, Hockey, Football }
 
     /// <summary>What the selected hotbar tile holds; decides what the fire key does.</summary>
     public enum GuideHand { Empty, Tool, Scanner, Consumable, BuildPlan, Pin }
@@ -157,11 +162,38 @@ namespace PlanetHarvest.UI
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Logistics, Icon.ActFlow, "guide.logistics", GuideTier.More));
             }
             if (c.Skills) into.Add(new GuideAction(null, GuideKey.Skills, Icon.Star, "guide.skills", GuideTier.More));
+            into.Add(new GuideAction(null, GuideKey.Emote, Icon.Emote, "guide.emote", GuideTier.More, null, true));
             into.Add(new GuideAction(Sprint, GuideKey.None, Icon.ActWalk, "guide.sprint", GuideTier.More, null, true));
             into.Add(new GuideAction(Jump, GuideKey.None, Icon.ActJump, c.Thrust ? "guide.thrust" : "guide.jump", GuideTier.More, null, c.Thrust));
             if (c.Dash) into.Add(new GuideAction(Dash, GuideKey.None, Icon.Speed, "guide.dash", GuideTier.More));
             into.Add(new GuideAction(null, GuideKey.Settings, Icon.ActPower, "guide.settings", GuideTier.More));
             into.Add(new GuideAction(null, GuideKey.Pause, Icon.ActList, "guide.pause", GuideTier.More));
+        }
+
+        /// <summary>Held emote, seat or game table (#543–#547): the few keys that count there, the way out first.</summary>
+        public static void Fun(GuideFun fun, List<GuideAction> into)
+        {
+            into.Clear();
+            switch (fun)
+            {
+                case GuideFun.Emote:
+                    into.Add(new GuideAction(null, GuideKey.Walk, Icon.ActWalk, "guide.emoteEnd", GuideTier.Spot));
+                    into.Add(new GuideAction(null, GuideKey.Emote, Icon.Emote, "guide.emote", GuideTier.Hand, null, true));
+                    break;
+                case GuideFun.Seat:
+                    into.Add(new GuideAction(Interact, GuideKey.None, Icon.ActWalk, "guide.standUp", GuideTier.Spot));
+                    into.Add(new GuideAction(null, GuideKey.Emote, Icon.Emote, "guide.emote", GuideTier.Hand, null, true));
+                    break;
+                case GuideFun.Hockey:
+                    into.Add(new GuideAction(null, GuideKey.Steer, Icon.ActRotate, "guide.mallet", GuideTier.Spot));
+                    into.Add(new GuideAction(Interact, GuideKey.None, Icon.ActWalk, "guide.leaveTable", GuideTier.Hand));
+                    break;
+                case GuideFun.Football:
+                    into.Add(new GuideAction(null, GuideKey.Steer, Icon.ActRotate, "guide.rods", GuideTier.Spot));
+                    into.Add(new GuideAction(Fire, GuideKey.None, Icon.ActThrow, "guide.kick", GuideTier.Spot));
+                    into.Add(new GuideAction(Interact, GuideKey.None, Icon.ActWalk, "guide.leaveTable", GuideTier.Hand));
+                    break;
+            }
         }
 
         /// <summary>Riding a light vehicle (heavy vehicles bring their own key line, see <see cref="Parse"/>).</summary>
@@ -197,6 +229,10 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Bin: action = new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.binLoad", GuideTier.Spot, c.SpotName); break;
                 case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.ActJump, "guide.fire", GuideTier.Spot, null, true); break;
                 case GuideSpot.Arcade: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.arcade", GuideTier.Spot); break;
+                case GuideSpot.Seat: action = new GuideAction(Interact, GuideKey.None, Icon.Seat, "guide.sit", GuideTier.Spot); break;
+                case GuideSpot.Table: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.playTable", GuideTier.Spot); break;
+                case GuideSpot.Mate: action = new GuideAction(Interact, GuideKey.None, Icon.Emote, "guide.nudge", GuideTier.Spot, c.SpotName); break;
+                case GuideSpot.HighFive: action = new GuideAction(Interact, GuideKey.None, Icon.Emote, "guide.highFive", GuideTier.Spot); break;
                 case GuideSpot.Mount: action = new GuideAction(Interact, GuideKey.None, Icon.ActUpgrade, c.SpotVerb ?? "bank.buy", GuideTier.Spot, c.SpotAmount); break;
                 default: return;
             }

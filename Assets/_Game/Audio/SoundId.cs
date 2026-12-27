@@ -753,6 +753,48 @@ namespace PlanetHarvest.Audio
         SplashOut = 361,
         /// <summary>A single gust of wind passing</summary>
         AmbGust = 362,
+        // Emotes
+        /// <summary>Emote: a small suited figure claps its gloves, three or four soft friendly claps</summary>
+        EmoteClap = 363,
+        /// <summary>Emote: two gloves meet in one full happy smack, a small bright spark rings after it</summary>
+        EmoteHighFive = 364,
+        /// <summary>Emote: 'there!', a short rising two-tone robot whistle</summary>
+        EmotePoint = 365,
+        /// <summary>Emote: 'hm?', a short falling whistle that ends on a question</summary>
+        EmoteShrug = 366,
+        /// <summary>Emote, exactly two bars at 112 beats a minute (4.2857 s): small groove out of a helmet radio, bass pulse, clicks and a whistled hook</summary>
+        EmoteDance = 367,
+        /// <summary>Emote: sitting down, suit cloth rustles, a soft set-down, a short content sigh as a whistle</summary>
+        EmoteSit = 368,
+        /// <summary>A crew member is nudged: soft dull bump with a small comic boing squeak</summary>
+        CrewNudge = 369,
+        // Furniture
+        /// <summary>Trampoline throws someone up: elastic boing over jingling springs</summary>
+        TrampolineBounce = 370,
+        /// <summary>Sliding door of a player's base opens: rollers on a rail, a short run-up, a soft stop</summary>
+        KitDoorOpen = 371,
+        /// <summary>The same sliding door closes and falls into its latch with a full clack</summary>
+        KitDoorClose = 372,
+        /// <summary>Heavy two-leaf sheet metal gate swings open: hinges groan a little, the sheets wobble</summary>
+        KitGateOpen = 373,
+        /// <summary>The gate swings shut, its two leaves clang together one just after the other</summary>
+        KitGateClose = 374,
+        /// <summary>Air hockey: mallet hits the puck, hard bright plastic clack</summary>
+        HockeyMallet = 375,
+        /// <summary>Air hockey: puck bounces off the rail, shorter and duller tock</summary>
+        HockeyWall = 376,
+        /// <summary>Air hockey table running: quiet even rush of its air cushion over a small blower hum</summary>
+        HockeyAir = 377,
+        /// <summary>Table football: a figure strikes the ball, dry tack and a short rattle of the rod</summary>
+        FoosballKick = 378,
+        /// <summary>Table football: ball bounces off the rail or a figure, small wooden tock</summary>
+        FoosballBounce = 379,
+        /// <summary>Table football: small hard ball rolling over the board (level follows its speed)</summary>
+        FoosballRoll = 380,
+        /// <summary>Goal at a games table: ball or puck tumbles down the chute, then a short happy flourish of three notes</summary>
+        TableGoal = 381,
+        /// <summary>Game won at a games table: small cheerful fanfare, toy-like, not pompous</summary>
+        TableWin = 382,
     }
 
     /// <summary>Mix group of a sound. Numbers are the format of <see cref="SoundBank"/>: only append.</summary>
@@ -761,6 +803,6 @@ namespace PlanetHarvest.Audio
     public static class SoundIds
     {
         /// <summary>The highest number in use, for tables indexed by <see cref="SoundId"/>.</summary>
-        public const int Last = 362;
+        public const int Last = 382;
     }
 }

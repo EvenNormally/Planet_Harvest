@@ -139,19 +139,26 @@ namespace PlanetHarvest.Logistics
         public EarthFreight Freight { get; private set; }
         public SpaceElevatorRig Rig { get; private set; }
         /// <summary>
-        /// Distance of the built tower crown's top edge from the planet centre (metres), with the platform's current
-        /// drop: the build height limit (Buildings.HeightLimit). It rises with every tower segment and falls when the
-        /// platform sinks. 0 while there is no planet or no elevator model (then nothing is limited).
+        /// Distance of the built tower crown's top edge from the planet centre (metres) as if the platform still stood at
+        /// its landing height: the build height limit (Buildings.HeightLimit). It rises with every tower segment and does
+        /// not fall when the platform sinks (#542). 0 while there is no planet or no elevator model (nothing is limited).
         /// </summary>
-        public float TopRadius => TopRadiusAfter(Vector3.zero);
+        public float TopRadius => planetRef && Rig != null && Rig.CrownTop > 0
+            ? Vector3.Distance(Rig.Model.TransformPoint(new Vector3(0, Rig.CrownTop, 0)) +
+                               landingPose.rotation * Vector3.up * PlatformDrop, planetRef.transform.position)
+            : 0;
 
         /// <summary>
-        /// <see cref="TopRadius"/> after the platform moved by a world <paramref name="shift"/> (the sinking warning passes
-        /// <see cref="PlannedShift"/>): how high may be built once it has landed. 0 when unknown.
+        /// Highest allowed radius at a planet-local point: <see cref="TopRadius"/>, on high ground the original surface
+        /// there plus <see cref="Buildings.HeightLimit.GroundRoom"/>. 0 when unknown (no limit).
         /// </summary>
-        public float TopRadiusAfter(Vector3 shift) => planetRef && Rig != null && Rig.CrownTop > 0
-            ? Vector3.Distance(Rig.Model.TransformPoint(new Vector3(0, Rig.CrownTop, 0)) + shift, planetRef.transform.position)
-            : 0;
+        public float TopRadiusAt(Vector3 planetLocal)
+        {
+            float top = TopRadius;
+            return top > 0 && planetRef.Earth != null
+                ? Buildings.HeightLimit.TopRadiusAt(top, planetRef.Earth.SurfaceRadius(planetLocal))
+                : top;
+        }
 
         /// <summary>Platform radius from the model (metres).</summary>
         public float PlatformRadius => Rig != null ? Rig.PlatformRadius : 7.7f;
@@ -839,12 +846,14 @@ namespace PlanetHarvest.Logistics
             if (Vector3.Dot(delta, -transform.up) <= 0) return;
             foreach (var player in Player.RadialPlayer.Active)
             {
-                // Seated players count when their seat moves with them (a light vehicle under the rider, B-09); heavy
-                // vehicles are moved by the bay with their driver on the roof.
-                if (!player || player.Flying || (player.Seated && !(RescueSeated?.Invoke(player) ?? false))) continue;
+                if (!player || player.Flying) continue;
                 // Body centre 1.1 m above the feet; the head reaches 2.2 m.
                 Vector3 feet = player.transform.position - player.transform.up * 1.1f;
                 if (!DeckRescue(feet, 2.2f, 0, GravLift.BodyHeight, out var world, out var up)) continue;
+                // Seated players count when their seat moves with them (a light vehicle under the rider, B-09) or lets go
+                // (a bench, a game table); heavy vehicles are moved by the bay with their driver on the roof. Asked only
+                // for a body the slab really reaches: letting go of a seat is not undone.
+                if (player.Seated && !(RescueSeated?.Invoke(player) ?? false)) continue;
                 Vector3 forward = Logistics.PlatformLowering.SafeHeading(up, player.transform.forward, transform.forward);
                 player.Teleport(world, Quaternion.LookRotation(forward, up), player.Gravity);
                 PlatformNotice?.Invoke("platform.rescued", null);

@@ -39,6 +39,8 @@ namespace PlanetHarvest.Net
             public Vector3 Position;
             public Quaternion Rotation = Quaternion.identity;
             public bool Posed, Airborne;
+            /// <summary>Emote flags from the wire and the gesture counter last seen (-1: none yet, the first only syncs).</summary>
+            public int Act, GestureSeen = -1;
             public string Look;
             public Characters.CharacterAvatar Figure;
             public Transform Avatar;
@@ -56,6 +58,13 @@ namespace PlanetHarvest.Net
         public const float LookInterval = 2;
         private int self = -1;
         private bool online;
+        private Fun.LobbyEmotes emotes;
+
+        /// <summary>The local player's emotes in this room (#550).</summary>
+        public Fun.LobbyEmotes Emotes => emotes;
+        /// <summary>The figure of the <paramref name="index"/>-th other player in the room, null before its first pose (tests).</summary>
+        public Characters.CharacterRig RigOf(int index) =>
+            index >= 0 && index < remotes.Count && remotes[index].Figure ? remotes[index].Figure.Rig : null;
 
         private TMP_FontAsset font;
         private TextMeshProUGUI heading, status, hint, startHeading;
@@ -104,6 +113,11 @@ namespace PlanetHarvest.Net
             }
             // Key names in the hints (coming from the boot scene nothing has attached the actions yet).
             if (player && player.Actions) InputHints.Attach(player.Actions);
+            if (player)
+            {
+                emotes = player.gameObject.AddComponent<Fun.LobbyEmotes>();
+                emotes.Initialize(player, view, models);
+            }
             BuildHud();
             if (online && CrewSession.Hosting)
                 foreach (int peer in CrewSession.OpenPeers) OnPeerOpened(peer);
@@ -210,6 +224,7 @@ namespace PlanetHarvest.Net
                     remote.Position = packet.position;
                     remote.Rotation = packet.rotation;
                     remote.Airborne = packet.airborne;
+                    remote.Act = packet.act & Fun.LobbyEmotes.ActBits;
                     remote.Posed = true;
                 }
                 return;
@@ -242,6 +257,7 @@ namespace PlanetHarvest.Net
                     remote.Position = entry.position;
                     remote.Rotation = entry.rotation;
                     remote.Airborne = entry.airborne;
+                    remote.Act = entry.act & Fun.LobbyEmotes.ActBits;
                     remote.Posed = true;
                 }
             }
@@ -312,12 +328,30 @@ namespace PlanetHarvest.Net
                     remote.Avatar.SetPositionAndRotation(remote.Position, remote.Rotation);
                     remote.Figure.Rig.SetGrounded(!remote.Airborne);
                     remote.Figure.Rig.Observe(remote.Position, remote.Rotation, now);
+                    ShowEmotes(remote);
                 }
                 else remote.Avatar.SetPositionAndRotation(Vector3.Lerp(remote.Avatar.position, remote.Position, blend),
                     Quaternion.Slerp(remote.Avatar.rotation, remote.Rotation, blend));
             }
             if (rosterSeen || CrewSession.Hosting) roomKnown = true;
             if (now >= nextHud) RefreshHud(now);
+        }
+
+        /// <summary>
+        /// What another player does for fun (#550): the held emote for as long as its flag is set, a gesture once when
+        /// its counter moves (the first value seen only syncs, so walking in replays nothing).
+        /// </summary>
+        private static void ShowEmotes(Remote remote)
+        {
+            var rig = remote.Figure.Rig;
+            rig.SetEmote(remote.Airborne ? Characters.Emote.None : Fun.LobbyEmotes.Shown(remote.Act));
+            int counter = remote.Act >> Fun.LobbyEmotes.CounterShift & 7, code = Fun.EmoteCode.Gesture(remote.Act);
+            if (remote.GestureSeen >= 0 && counter != remote.GestureSeen && Fun.EmoteCode.Playable(code))
+            {
+                rig.Play((Characters.Gesture)code);
+                Fun.FunDriver.GestureSound((Characters.Gesture)code, remote.Position, false);
+            }
+            remote.GestureSeen = counter;
         }
 
         private void LateUpdate()
@@ -335,7 +369,7 @@ namespace PlanetHarvest.Net
             {
                 kind = CrewSession.PoseKind, version = ExpeditionSnapshot.CurrentVersion, id = CrewIdentity.Id, name = CrewIdentity.Name,
                 position = player.transform.position, rotation = player.transform.rotation, airborne = !player.IsGrounded,
-                look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null
+                look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null, act = emotes ? emotes.Act : 0
             }));
         }
 
@@ -353,7 +387,7 @@ namespace PlanetHarvest.Net
                 peer = CrewPeers.HostPeer, id = CrewIdentity.Id, name = CrewIdentity.Name,
                 position = player ? player.transform.position : transform.position, rotation = player ? player.transform.rotation : transform.rotation,
                 airborne = player && !player.IsGrounded,
-                look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null
+                look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null, act = emotes ? emotes.Act : 0
             };
             int index = 1;
             foreach (var remote in remotes)
@@ -361,7 +395,7 @@ namespace PlanetHarvest.Net
                     players[index++] = new LobbyPlayer
                     {
                         peer = remote.Peer, id = remote.Id, name = remote.Name, position = remote.Position, rotation = remote.Rotation,
-                        airborne = remote.Airborne, look = sendLook ? remote.Look : null
+                        airborne = remote.Airborne, look = sendLook ? remote.Look : null, act = remote.Act
                     };
             var packet = new LobbyPacket { kind = CrewSession.RosterKind, players = players };
             foreach (var remote in remotes)
@@ -428,6 +462,7 @@ namespace PlanetHarvest.Net
             var back = FrameKit.Tile(startDialog, 24, 190, 372, 46, 17, Icon.StateCross, () => OpenStart(false), ButtonVoice.Back);
             back.label.text = Localization.Text("lobby.back");
             startDialog.gameObject.SetActive(false);
+            if (emotes) canvas.AddComponent<EmoteWheel>().Initialize(() => emotes, screen);
         }
 
         private void OpenStart(bool open)
@@ -449,8 +484,8 @@ namespace PlanetHarvest.Net
                 consoleSign.text = Localization.Format("frame.lobbyConsole", interact);
                 // Only the keyboard frees the mouse (RadialPlayer reads Esc directly).
                 string free = InputHints.Raw(GuideKey.Pause, InputScheme.KeyboardMouse);
-                hint.text = UiText.Keys(CrewSession.Hosting ? Localization.Format("frame.lobbyHost", interact, free)
-                    : Localization.Format("frame.lobbyGuest", free));
+                hint.text = UiText.Keys((CrewSession.Hosting ? Localization.Format("frame.lobbyHost", interact, free)
+                    : Localization.Format("frame.lobbyGuest", free)) + Localization.Format("frame.lobbyEmote", InputHints.Raw(GuideKey.Emote)));
             }
             UiGauges.SetLamp(statusLamp, online ? UiKit.Mint : UiKit.Steel, false);
             if (!online) status.text = Localization.Text("lobby.offline");

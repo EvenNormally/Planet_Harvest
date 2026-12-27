@@ -43,7 +43,25 @@ namespace PlanetHarvest.Buildings
         /// <summary>Cargo dock: 4 × 4 cells and a free 4 × 4 pad; unloads or loads a parked vehicle (#305).</summary>
         CargoDock = 18,
         /// <summary>Collection drone station: its drones empty robot boxes in a circle into its store (#306).</summary>
-        CollectorStation = 19
+        CollectorStation = 19,
+        // Furniture of a base (#545, Fun.Furnishings): no window, no store, no ports; one level.
+        /// <summary>Bench for two.</summary>
+        Bench = 20,
+        Armchair = 21,
+        Table = 22,
+        /// <summary>Fern in a tub.</summary>
+        PlantPot = 23,
+        /// <summary>Small tree in a tub.</summary>
+        PlantTree = 24,
+        /// <summary>Planter with glowing flowers.</summary>
+        FlowerBed = 25,
+        /// <summary>Floor lamp (glows, casts no light).</summary>
+        Lamp = 26,
+        /// <summary>Throws whoever lands on it back up (#546).</summary>
+        Trampoline = 27,
+        /// <summary>Game table for two, played in the world (#547).</summary>
+        AirHockey = 28,
+        Foosball = 29
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -55,7 +73,9 @@ namespace PlanetHarvest.Buildings
         Resources = 3,
         Base = 4,
         /// <summary>Construction kit (plates, stairs, walls …). No catalogue entry uses it: the modules live in Construction.ConstructionCatalog.</summary>
-        Construction = 5
+        Construction = 5,
+        /// <summary>Furniture and game tables of a base (#545).</summary>
+        Furnishing = 6
     }
 
     /// <summary>How an entry is placed.</summary>
@@ -297,6 +317,17 @@ namespace PlanetHarvest.Buildings
                     new[] { 3000 }, new[] { Gate.RobotWorks }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,
                     20, 2f, 30, HangarTiers.Prices(), HangarTiers.Contracts()),
+                // Furniture (#545): one 2 m cell, light, on the ground or on a deck; it comes a little with every stage.
+                Furniture("bench", BuildingKind.Bench, 1, 1, 40, Gate.Landing),
+                Furniture("plantpot", BuildingKind.PlantPot, 1, 1, 30, Gate.Landing),
+                Furniture("table", BuildingKind.Table, 1, 1, 50, Gate.ToolForge),
+                Furniture("armchair", BuildingKind.Armchair, 1, 1, 60, Gate.ToolForge),
+                Furniture("lamp", BuildingKind.Lamp, 1, 1, 45, Gate.ToolForge),
+                Furniture("planttree", BuildingKind.PlantTree, 1, 1, 80, Gate.Suction),
+                Furniture("flowerbed", BuildingKind.FlowerBed, 1, 1, 60, Gate.Suction),
+                Furniture("trampoline", BuildingKind.Trampoline, 1, 1, 150, Gate.Suction),
+                Furniture("airhockey", BuildingKind.AirHockey, 1, 2, 400, Gate.Workshop),
+                Furniture("foosball", BuildingKind.Foosball, 1, 1, 300, Gate.FirstEbb),
                 new BuildingEntry("elevatorBase", BuildingKind.None, BuildingCategory.Base, BuildingPlacement.DisplayOnly,
                     Vector2Int.zero, new Vector2(35, 35), Vector2Int.zero, null, PlaceableKind.ElevatorBase,
                     GroundLoss.OwnLowering, false, Array.Empty<int>(), Array.Empty<int>())
@@ -316,6 +347,11 @@ namespace PlanetHarvest.Buildings
             GroundLoss loss, int[] prices, int[] unlocks) =>
             new BuildingEntry(id, BuildingKind.None, category, BuildingPlacement.Device, Vector2Int.zero, size, Vector2Int.zero,
                 null, placeable, loss, false, prices, unlocks);
+
+        /// <summary>A piece of furniture: light, no plinth to speak of, sinks only a finger's breadth, keeps standing when the ground goes.</summary>
+        private static BuildingEntry Furniture(string id, BuildingKind kind, int cellsX, int cellsZ, int price, int gate) =>
+            Grid(id, kind, BuildingCategory.Furnishing, new Vector2Int(cellsX, cellsZ), Vector2Int.zero, 20, 1.2f, 3, new[] { price },
+                new[] { gate }, sink: .02f);
 
         private static BuildingEntry Grid(string id, BuildingKind kind, BuildingCategory category, Vector2Int cells,
             Vector2Int reserved, float maxSlope, float maxFoundation, float clearance, int[] prices, int[] unlocks,
@@ -393,7 +429,8 @@ namespace PlanetHarvest.Buildings
                 case "giant": return DepotRules.Limit(DepotRobot.Giant, depotLevel);
                 case "hangar": return HangarLimit;
                 case "elevatorBase": return 1;
-                default: return 0;
+                // Furniture (#545): plenty, the game tables a few.
+                default: return Math.Max(0, Fun.Furnishings.LimitOf(entry.Kind));
             }
         }
 

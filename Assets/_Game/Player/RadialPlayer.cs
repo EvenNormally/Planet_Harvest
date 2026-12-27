@@ -152,6 +152,33 @@ namespace PlanetHarvest.Player
             }
         }
         private bool seated;
+
+        /// <summary>
+        /// The body stands still by the player's own will (emote, #543): move, jump and dash are not taken and the look
+        /// input no longer turns the body; the caller collects it with <see cref="TakeYaw"/> and reads <see cref="Pitch"/>
+        /// for its own camera. Gravity, collisions and a moving deck keep working, unlike <see cref="Seated"/>.
+        /// </summary>
+        public bool Posed
+        {
+            get => posed;
+            set
+            {
+                if (posed == value) return;
+                posed = value;
+                pendingYaw = 0;
+                jumpQueued = false;
+                dashQueued = false;
+            }
+        }
+        private bool posed;
+        /// <summary>The look input is not read at all (the emote wheel takes the pointer).</summary>
+        public bool LookLocked { get; set; }
+        /// <summary>Pitch of the view in degrees (negative looks up).</summary>
+        public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -85, 85); }
+        /// <summary>What the move control gives right now, also while <see cref="Posed"/> (the wish to walk ends an emote).</summary>
+        public Vector2 RawMove => Captured ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
+        /// <summary>Jump pressed in this frame, also while <see cref="Posed"/>.</summary>
+        public bool JumpPressed => Captured && jump.WasPressedThisFrame();
         /// <summary>
         /// Hover vehicles (#472): metres the capsule floats over the ground while riding one, 0 on foot. A spring holds
         /// that clearance over the ground under and just ahead of the rider, so the capsule no longer runs over every
@@ -364,7 +391,7 @@ namespace PlanetHarvest.Player
         {
             if (!menuOpen && menuChangedFrame != Time.frameCount && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 SetCapture(!Captured);
-            if (Captured)
+            if (Captured && !LookLocked)
             {
                 Vector2 delta = look.ReadValue<Vector2>();
                 float sensitivity = look.activeControl?.device is Gamepad ? 120f * Time.deltaTime : 0.12f;
@@ -378,10 +405,10 @@ namespace PlanetHarvest.Player
                 if (Captured) eyes.localRotation = Quaternion.Euler(pitch, 0, 0);
             }
             else eyes.rotation = ViewRotation * Quaternion.Euler(pitch, 0, 0);
-            movement = Captured ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
-            if (Captured && jump.WasPressedThisFrame()) jumpQueued = true;
-            jumpHeld = Captured && jump.IsPressed();
-            if (Captured && dash != null && dash.WasPressedThisFrame()) dashQueued = true;
+            movement = Captured && !posed ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
+            if (Captured && !posed && jump.WasPressedThisFrame()) jumpQueued = true;
+            jumpHeld = Captured && !posed && jump.IsPressed();
+            if (Captured && !posed && dash != null && dash.WasPressedThisFrame()) dashQueued = true;
             bool sprintHeld = Captured && sprint != null && sprint.IsPressed();
             Sprinting = sprintHeld && (flying || movement.y > .2f);
             // Flight and swimming: Space up, C / left Ctrl / gamepad B down.
@@ -411,8 +438,12 @@ namespace PlanetHarvest.Player
             Vector3 up = source.Up(body.position);
             Quaternion rotation = source.FrameTurn * body.rotation;
             rotation = Quaternion.FromToRotation(rotation * Vector3.up, up) * rotation;
-            rotation = Quaternion.AngleAxis(pendingYaw, up) * rotation;
-            pendingYaw = 0;
+            // A posed body keeps its heading; its yaw waits for the camera that shows it from outside.
+            if (!posed)
+            {
+                rotation = Quaternion.AngleAxis(pendingYaw, up) * rotation;
+                pendingYaw = 0;
+            }
             body.MoveRotation(rotation);
             if (flying)
             {

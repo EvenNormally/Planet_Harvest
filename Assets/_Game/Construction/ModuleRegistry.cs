@@ -31,6 +31,12 @@ namespace PlanetHarvest.Construction
             public ModuleAddress Address;
             public Transform Root;
             public int Seen;
+            // Doors and the gate (#548): the leaves, how far they stand open and where they are going (-1 = not looked at yet).
+            public Transform Leaf, SecondLeaf;
+            public Collider[] LeafColliders;
+            public float Open;
+            public int Wanted = -1, Side = 1;
+            public bool Solid = true;
         }
 
         /// <summary>Scene object name of the posts the kit sets by itself (<see cref="ModuleJoints"/>).</summary>
@@ -41,9 +47,12 @@ namespace PlanetHarvest.Construction
         private readonly Dictionary<ModuleJoint, Transform> posts = new Dictionary<ModuleJoint, Transform>(64);
         private readonly HashSet<ModuleJoint> wanted = new HashSet<ModuleJoint>();
         private readonly List<int> stale = new List<int>(16);
+        private readonly List<View> doors = new List<View>(16);
         private readonly List<DeckLoad> loads = new List<DeckLoad>(16);
         private readonly RaycastHit[] hits = new RaycastHit[AimHits];
         private EarthMining miner;
+        /// <summary>Original surface of the planet for the height limit (cached: the preview checks every frame).</summary>
+        private Func<Vector3, float> surfaceRadius;
         private Transform planet;
         private Material finish;
         private int shownRevision = -1, shownSites = -1, stamp, loadsFrame = -1;
@@ -77,6 +86,7 @@ namespace PlanetHarvest.Construction
         {
             miner = mining ? mining : throw new ArgumentNullException(nameof(mining));
             planet = miner.Planet.transform;
+            surfaceRadius = miner.Planet.Earth != null ? miner.Planet.Earth.SurfaceRadius : null;
             finish = Art.FieldProps.Finish();
             hopperKey = BuildingCatalog.TryGet("hopper", out var hopper) ? hopper.NameKey : "build.hopper";
             mastKey = BuildingCatalog.TryGet("mast", out var mast) ? mast.NameKey : "build.hopper";
@@ -103,6 +113,7 @@ namespace PlanetHarvest.Construction
         {
             long started = global::PlanetHarvest.Core.FrameMeter.Begin();
             if (miner && Sites != null && (Ledger.Revision != shownRevision || Sites.Revision != shownSites)) Sync();
+            if (doors.Count > 0) MoveDoors();
             LastFrameMs = global::PlanetHarvest.Core.FrameMeter.End(started, out _);
         }
 
@@ -175,6 +186,75 @@ namespace PlanetHarvest.Construction
             }
             SyncPosts(sitesChanged);
             loadsFrame = -1;
+            doors.Clear();
+            foreach (var pair in views)
+                if (pair.Value.Leaf) doors.Add(pair.Value);
+        }
+
+        // ------------------------------------------------------------------ doors and gates
+
+        /// <summary>Doors and gates that stand in the world (tests).</summary>
+        public int DoorCount => doors.Count;
+
+        /// <summary>How far the door or gate of a module stands open (0 shut … 1 open; -1 for a part without a leaf).</summary>
+        public float DoorOpen(int id) => views.TryGetValue(id, out var view) && view.Leaf ? view.Open : -1;
+
+        /// <summary>
+        /// Doors open for whoever stands near (<see cref="DoorRule"/>): the local player and every crew member this machine
+        /// shows. Display and bodies only, derived on every machine from the poses; nothing is saved or sent. A door that is
+        /// seen for the first time stands as it wants to at once and makes no sound.
+        /// </summary>
+        private void MoveDoors()
+        {
+            if (!miner) return;
+            var crew = miner.Crew;
+            bool local = miner.Location == Station.CrewLocation.Planet;
+            Vector3 own = miner.transform.position;
+            float seconds = Time.deltaTime;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                var door = doors[i];
+                if (!door.Root || !door.Root.gameObject.activeInHierarchy) continue;
+                Vector3 middle = door.Root.position + door.Root.up * DoorRule.Middle;
+                bool open = door.Wanted > 0, wanted = false;
+                Vector3 nearest = default;
+                if (local && DoorRule.Wanted((own - middle).sqrMagnitude, door.Kind, open))
+                {
+                    wanted = true;
+                    nearest = own;
+                }
+                for (int seat = 0; !wanted && crew && seat < Core.CrewRoster.MaxPlayers; seat++)
+                {
+                    var mate = crew.MemberAt(seat);
+                    if (mate == null || !mate.Avatar || mate.Location != Station.CrewLocation.Planet) continue;
+                    if (!DoorRule.Wanted((mate.Avatar.position - middle).sqrMagnitude, door.Kind, open)) continue;
+                    wanted = true;
+                    nearest = mate.Avatar.position;
+                }
+                int target = wanted ? 1 : 0;
+                if (door.Wanted != target)
+                {
+                    bool first = door.Wanted < 0;
+                    door.Wanted = target;
+                    // a gate swings away from whoever comes; it keeps that way until it is shut again
+                    if (wanted && door.Open <= 0) door.Side = DoorRule.SwingSide(door.Root.InverseTransformPoint(nearest).z);
+                    if (first) door.Open = target;
+                    else
+                    {
+                        bool gate = DoorRule.IsGate(door.Kind);
+                        Audio.SoundBoard.PlayAt(wanted ? gate ? Audio.SoundId.KitGateOpen : Audio.SoundId.KitDoorOpen
+                            : gate ? Audio.SoundId.KitGateClose : Audio.SoundId.KitDoorClose, middle);
+                    }
+                }
+                else if (door.Open == target) continue;
+                door.Open = DoorRule.Step(door.Open, wanted, seconds, door.Kind);
+                ModuleModels.PoseLeaves(door.Kind, door.Leaf, door.SecondLeaf, door.Open, door.Side);
+                bool solid = DoorRule.Solid(door.Kind, door.Open);
+                if (solid == door.Solid) continue;
+                door.Solid = solid;
+                for (int c = 0; c < door.LeafColliders.Length; c++)
+                    if (door.LeafColliders[c]) door.LeafColliders[c].enabled = solid;
+            }
         }
 
         /// <summary>
@@ -222,8 +302,21 @@ namespace PlanetHarvest.Construction
             // Default layer: the colliders carry the player, block placements and take the aim ray.
             root.gameObject.AddComponent<ModuleMarker>().Id = module.Id;
             var models = miner.Elevator ? miner.Elevator.Models : null;
-            ModuleModels.Build(module.Kind, root, finish, models, true);
-            return new View { Id = module.Id, Kind = module.Kind, Root = root };
+            var model = ModuleModels.Build(module.Kind, root, finish, models, true);
+            var view = new View { Id = module.Id, Kind = module.Kind, Root = root };
+            if (DoorRule.Moves(module.Kind))
+            {
+                view.Leaf = model.Find(ModuleModels.Leaf);
+                view.SecondLeaf = model.Find(ModuleModels.SecondLeaf);
+                if (view.Leaf)
+                {
+                    var found = new List<Collider>(4);
+                    view.Leaf.GetComponentsInChildren(true, found);
+                    if (view.SecondLeaf) found.AddRange(view.SecondLeaf.GetComponentsInChildren<Collider>(true));
+                    view.LeafColliders = found.ToArray();
+                }
+            }
+            return view;
         }
 
         private void Place(View view, Module module)
@@ -257,10 +350,14 @@ namespace PlanetHarvest.Construction
 
         // ------------------------------------------------------------------ queries
 
-        /// <summary>Context of a check: completed contracts and the height limit of the built tower (0 = unknown, no limit).</summary>
+        /// <summary>
+        /// Context of a check: completed contracts and the height limit (muzzle at landing height or original ground,
+        /// 0 = unknown, no limit).
+        /// </summary>
         public ModuleWorld World() => new ModuleWorld
         {
-            CompletedContracts = Wallet.CompletedContracts, TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0
+            CompletedContracts = Wallet.CompletedContracts, TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0,
+            SurfaceRadius = surfaceRadius
         };
 
         /// <summary>Checks a module without changing anything (ghost, guest preview, host decision). No allocation.</summary>
@@ -373,26 +470,6 @@ namespace PlanetHarvest.Construction
             string reason = ModuleRules.LockReason(id, Ledger, Loads, out argument);
             if (reason != null && argument is string key) argument = UI.Localization.Text(key);
             return reason;
-        }
-
-        /// <summary>
-        /// Modules that reach above a height limit (radius from the planet centre; grandfathered parts that stay but would
-        /// be refused as new ones). 0 when <paramref name="topRadius"/> is unknown (≤ 0).
-        /// </summary>
-        public int CountAbove(float topRadius)
-        {
-            if (!(topRadius > 0) || Sites == null) return 0;
-            int count = 0;
-            var all = Ledger.All;
-            for (int i = 0; i < all.Count; i++)
-            {
-                var module = all[i];
-                if (!Sites.TryGet(module.Address.Site, out var site)) continue;
-                ModuleRules.Pose(site, module.Address, module.Entry, out Vector3 position, out Quaternion rotation);
-                ModuleRules.Bounds(module.Entry, out Vector3 min, out Vector3 max);
-                if (HeightLimit.Exceeds(HeightLimit.HighestRadius(position, rotation, min, max), topRadius, out _)) count++;
-            }
-            return count;
         }
 
         // ------------------------------------------------------------------ build and remove (local API)

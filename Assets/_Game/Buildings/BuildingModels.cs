@@ -99,6 +99,17 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.FloatPump: return 3.8f;
                 case BuildingKind.SuctionTower: return 10.5f;
                 case BuildingKind.BallTank: return 5.2f;
+                // Tools/Blender/gebaeude g20–g29 (furniture).
+                case BuildingKind.Bench: return .9f;
+                case BuildingKind.Armchair: return 1f;
+                case BuildingKind.Table: return .9f;
+                case BuildingKind.PlantPot: return 1.15f;
+                case BuildingKind.PlantTree: return 2.6f;
+                case BuildingKind.FlowerBed: return .95f;
+                case BuildingKind.Lamp: return 2.5f;
+                case BuildingKind.Trampoline: return .5f;
+                case BuildingKind.AirHockey: return 2.15f;
+                case BuildingKind.Foosball: return 1.1f;
                 default: return 3f;
             }
         }
@@ -127,6 +138,16 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Merger: return "Building_Merger";
                 case BuildingKind.DroneSender: return "Building_DroneSender";
                 case BuildingKind.DroneReceiver: return "Building_DroneReceiver";
+                case BuildingKind.Bench: return "Building_Bench";
+                case BuildingKind.Armchair: return "Building_Armchair";
+                case BuildingKind.Table: return "Building_Table";
+                case BuildingKind.PlantPot: return "Building_PlantPot";
+                case BuildingKind.PlantTree: return "Building_PlantTree";
+                case BuildingKind.FlowerBed: return "Building_FlowerBed";
+                case BuildingKind.Lamp: return "Building_Lamp";
+                case BuildingKind.Trampoline: return "Building_Trampoline";
+                case BuildingKind.AirHockey: return "Building_AirHockey";
+                case BuildingKind.Foosball: return "Building_Foosball";
                 default: return null;
             }
         }

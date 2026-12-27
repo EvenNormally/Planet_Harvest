@@ -64,7 +64,8 @@ namespace PlanetHarvest.Mining
 
         private bool deviceOpened;
         /// <summary>One building stands and no window was opened yet: the moment for the one-time tip.</summary>
-        public bool FirstBuildingWaits => !deviceOpened && Buildings && Buildings.Ledger.Count == 1;
+        public bool FirstBuildingWaits => !deviceOpened && Buildings && Buildings.Ledger.Count == 1 &&
+                                          !global::PlanetHarvest.Fun.Furnishings.Is(Buildings.Ledger[0].Kind);
 
         public bool DeviceExists(in DeviceTarget target)
         {

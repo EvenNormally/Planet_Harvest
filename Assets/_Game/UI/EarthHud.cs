@@ -392,6 +392,7 @@ namespace PlanetHarvest.UI
             gameObject.AddComponent<SkillMenu>().Initialize(mining, screen);
             Minigame = gameObject.AddComponent<MinigameView>();
             Minigame.Initialize(mining, screen);
+            gameObject.AddComponent<EmoteWheel>().Initialize(() => mining ? mining.Fun : null, screen);
             gameObject.AddComponent<BankMenu>().Initialize(mining, screen);
             // Build panel (V / d-pad up on foot, key 7).
             Builds = gameObject.AddComponent<BuildPanel>();
@@ -811,8 +812,9 @@ namespace PlanetHarvest.UI
         {
             const long unit = HarvestInventory.CubicMetre;
             var planner = mining.Planner;
+            var fun = mining.Fun ? mining.Fun.State : GuideFun.None;
             int mode = planner && planner.Active != BuildChoice.None ? 1 : mining.Demolishing ? 2 : mining.Linking ? 3
-                : mining.Riding != null ? 5 : mining.LogisticsMode ? 4 : 0;
+                : mining.Riding != null ? 5 : mining.LogisticsMode ? 4 : fun != GuideFun.None ? 6 : 0;
             int signature = unchecked((Localization.Revision * 31 + InputHints.Revision) * 31 + mode * 7 + (expanded ? 3 : 0));
             switch (mode)
             {
@@ -828,6 +830,7 @@ namespace PlanetHarvest.UI
                     var ridden = mining.Vehicles.Driver(mining.Riding.Value);
                     signature = unchecked(signature * 31 + (int)mining.Riding.Value * 17 + (ridden != null ? ridden.HintKey.GetHashCode() : 0));
                     break;
+                case 6: signature = unchecked(signature * 31 + (int)fun); break;
                 default:
                     // The time of a first look runs out by itself: the signature changes once when it does.
                     signature = unchecked((signature * 31 + FootSignature(cargo, pack)) * 31 + (firstLook.Running(Time.unscaledTime) ? 1 : 0));
@@ -864,6 +867,11 @@ namespace PlanetHarvest.UI
                         ActionGuide.Riding(null, guideActions, global::PlanetHarvest.Vehicles.HoldAccess.Open(mining.Riding.Value));
                         ActionGuide.Resolve(guideActions, guideRows);
                     }
+                    break;
+                case 6:
+                    // Emote, seat or game table: the few keys that count there.
+                    ActionGuide.Fun(fun, guideActions);
+                    ActionGuide.Resolve(guideActions, guideRows);
                     break;
                 default:
                     var context = FootContext(cargo, pack);
@@ -914,6 +922,8 @@ namespace PlanetHarvest.UI
                 // Which desk or mount is looked at, and for a mount what it offers now: card and key change from one
                 // mount to the next without the look ever leaving the wall.
                 var spot = mining.Spot;
+                // A crew member in reach, a raised hand, free seats and the score of a table change card and key.
+                if (mining.Fun) hash = hash * 31 + mining.Fun.GuideSignature;
                 if (spot) hash = hash * 31 + (int)spot.Desk * 64 + spot.Place + 1;
                 if (IsMount(spot)) hash = hash * 31 + MountOffer(spot).Signature();
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
@@ -940,6 +950,15 @@ namespace PlanetHarvest.UI
             if (mining.Buildings && mining.Buildings.Aimed > 0) { target = DeviceTarget.Building(mining.Buildings.Aimed); return true; }
             if (mining.AimedCapsule < 0 && mining.AimedMast != null && mining.AimedMastNode >= 0) { target = DeviceTarget.Of(mining.AimedMast, mining.AimedMastNode); return true; }
             target = default;
+            return false;
+        }
+
+        /// <summary>The piece of furniture under the crosshair (#545): no device, it has no window.</summary>
+        private bool AimedFurniture(out Buildings.Building furniture)
+        {
+            furniture = mining.Buildings && mining.Buildings.Aimed > 0 && mining.AimedMachine == null ? mining.Buildings.Ledger.Find(mining.Buildings.Aimed) : null;
+            if (furniture != null && Fun.Furnishings.Is(furniture.Kind)) return true;
+            furniture = null;
             return false;
         }
 
@@ -1011,7 +1030,24 @@ namespace PlanetHarvest.UI
                 default: context.Hand = GuideHand.Empty; break;
             }
             // The same order in which the interact key is spent (EarthMining.Update).
-            if (AimedDevice(out _)) context.Spot = GuideSpot.Device;
+            var fun = mining.Fun;
+            if (fun && fun.AimedMate >= 0)
+            {
+                // A crew member in reach of the hand: a raised hand is met, anybody else is nudged (#544).
+                context.Spot = fun.MateHandUp ? GuideSpot.HighFive : GuideSpot.Mate;
+                context.SpotName = mining.Crew.NameOf(fun.AimedMate);
+            }
+            else if (AimedFurniture(out var furniture))
+            {
+                // Furniture has no window (#545): the key sits down or starts a game, on a plant it does nothing.
+                if (Fun.Furnishings.Seats(furniture.Kind) > 0)
+                {
+                    context.Spot = GuideSpot.Seat;
+                    if (fun.FreeSeats(furniture) == 0) { context.SpotBlocked = true; context.SpotReason = "guide.spot.seatFull"; }
+                }
+                else if (Fun.Furnishings.IsTable(furniture.Kind)) context.Spot = GuideSpot.Table;
+            }
+            else if (AimedDevice(out _)) context.Spot = GuideSpot.Device;
             else if (mining.AimedCapsule >= 0)
             {
                 context.Spot = GuideSpot.Capsule;
@@ -1146,8 +1182,43 @@ namespace PlanetHarvest.UI
             look.Hide();
             string key = InputHints.Key(ActionGuide.Interact);
             bool free = !context.SpotBlocked;
+            if (context.Spot == GuideSpot.None && AimedFurniture(out var decor))
+            {
+                // Furniture without a use: its name and what it is for, no key.
+                aim.Show(Localization.Text(decor.Entry.NameKey), null,
+                    Localization.Text(Fun.Furnishings.IsTrampoline(decor.Kind) ? "guide.spot.trampoline" : decor.Entry.PurposeKey), UiKit.Muted, false, -1, null, null, false);
+                return;
+            }
             switch (context.Spot)
             {
+                case GuideSpot.Seat:
+                {
+                    AimedFurniture(out var seat);
+                    int seats = Fun.Furnishings.Seats(seat.Kind), open = mining.Fun.FreeSeats(seat);
+                    aim.Show(Localization.Text(seat.Entry.NameKey), null,
+                        free ? Localization.Format("guide.spot.seatFree", open, seats) : Localization.Text("guide.spot.seatFull"),
+                        free ? (Color32)UiKit.Muted : (Color32)UiKit.Selection, false, -1, key, Localization.Text("guide.sit"), free);
+                    return;
+                }
+                case GuideSpot.Table:
+                {
+                    AimedFurniture(out var board);
+                    var table = mining.Fun.Tables.Of(board);
+                    bool running = table != null && table.Manned && !table.Game.Over;
+                    aim.Show(Localization.Text(board.Entry.NameKey), null, running
+                            ? Localization.Format("guide.spot.tableRunning", table.Game.ScoreA, table.Game.ScoreB)
+                            : Localization.Format("guide.spot.tableFree", Fun.AirHockeyRules.WinScore),
+                        running ? (Color32)UiKit.Mint : (Color32)UiKit.Muted, false, -1, key, Localization.Text("guide.playTable"), true);
+                    return;
+                }
+                case GuideSpot.Mate:
+                    aim.Show(context.SpotName, null, Localization.Text("guide.spot.mate"), UiKit.Muted, false, -1, key,
+                        Localization.Format("guide.nudge", context.SpotName), true);
+                    return;
+                case GuideSpot.HighFive:
+                    aim.Show(context.SpotName, null, Localization.Text("guide.spot.handUp"), UiKit.Mint, false, -1, key,
+                        Localization.Text("guide.highFive"), true);
+                    return;
                 case GuideSpot.Device:
                 {
                     DeviceTarget target;

@@ -21,6 +21,8 @@ namespace PlanetHarvest.Net
         public bool airborne;
         /// <summary>Pose: the sender's character look (Characters.CharacterLook), only every <c>LobbyRoom.LookInterval</c>.</summary>
         public string look;
+        /// <summary>Pose: emote flags of the sender (<c>Fun.LobbyEmotes.Act</c>: gesture, its counter, held emote). Display only.</summary>
+        public int act;
     }
 
     [Serializable]
@@ -34,6 +36,8 @@ namespace PlanetHarvest.Net
         public bool airborne;
         /// <summary>Character look, only in every <c>LobbyRoom.LookInterval</c>-th roster; empty = unchanged.</summary>
         public string look;
+        /// <summary>Emote flags (<see cref="LobbyPacket.act"/>).</summary>
+        public int act;
     }
 
     /// <summary>

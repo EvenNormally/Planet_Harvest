@@ -40,7 +40,9 @@ namespace PlanetHarvest.Editor
         private static readonly string[] OtherClips =
             { "JumpUp", "Fall", "Land", "Cheer", "Swim", "SwimTread", "Ride", "Hold", "Drill" };
         /// <summary>Upper-body triggers, in the order of <c>Characters.Gesture</c>.</summary>
-        private static readonly string[] Gestures = { "Switch", "Interact", "Deliver", "Wave" };
+        private static readonly string[] Gestures = { "Switch", "Interact", "Deliver", "Wave", "Clap", "Point", "Shrug", "HighFive" };
+        /// <summary>Whole-body emote loops and their value of the parameter "Emote" (<c>Characters.Emote</c>).</summary>
+        private static readonly (string clip, int emote)[] EmoteLoops = { ("Dance", 1), ("SitGround", 2), ("SitSeat", 3) };
         private static readonly string[] UpperBones =
             { "Chest", "Neck", "Head", "HelmetSocket", "Shoulder_", "UpperArm_", "LowerArm_", "Hand_", "ToolSocket" };
 
@@ -53,7 +55,8 @@ namespace PlanetHarvest.Editor
             if (models.Any(m => !m)) throw new FileNotFoundException("Charaktermodelle fehlen (Tools/Blender/charaktere/build_characters.py).");
             // checked before the controller is taken apart: an old export without a clip changes nothing
             foreach (var model in models)
-                foreach (var clip in Locomotion.Select(l => l.clip).Concat(OtherClips).Concat(Gestures)) Clip(model, clip);
+                foreach (var clip in Locomotion.Select(l => l.clip).Concat(OtherClips).Concat(Gestures).Concat(EmoteLoops.Select(e => e.clip)))
+                    Clip(model, clip);
             var manifests = CharacterModelImport.All().ToDictionary(m => m.name);
             manifests.TryGetValue("CH_Player_" + Names[0], out var first);
             var mask = Mask(models[0]);
@@ -171,6 +174,7 @@ namespace PlanetHarvest.Editor
             controller.AddParameter("Upper", AnimatorControllerParameterType.Int);
             controller.AddParameter("Cheer", AnimatorControllerParameterType.Bool);
             controller.AddParameter("Mode", AnimatorControllerParameterType.Int);
+            controller.AddParameter("Emote", AnimatorControllerParameterType.Int);
             foreach (var trigger in Gestures) controller.AddParameter(trigger, AnimatorControllerParameterType.Trigger);
 
             // --- base layer
@@ -231,6 +235,18 @@ namespace PlanetHarvest.Editor
                 enter.duration = .25f;
                 enter.canTransitionToSelf = false;
                 Transition(state, locomotion, .3f, ("Mode", AnimatorConditionMode.Equals, 0));
+            }
+
+            // held emotes (dance, sitting): like a mode, only on the ground; any move of the player sets the parameter back
+            foreach (var (clip, value) in EmoteLoops)
+            {
+                var state = State(baseMachine, clip, model);
+                var enter = baseMachine.AddAnyStateTransition(state);
+                enter.AddCondition(AnimatorConditionMode.Equals, value, "Emote");
+                enter.AddCondition(AnimatorConditionMode.Equals, 0, "Mode");
+                enter.duration = .25f;
+                enter.canTransitionToSelf = false;
+                Transition(state, locomotion, .25f, ("Emote", AnimatorConditionMode.NotEqual, value));
             }
 
             // --- upper body layer (mask: chest, head, arms)

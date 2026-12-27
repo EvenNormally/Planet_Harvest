@@ -274,8 +274,11 @@ namespace PlanetHarvest.Core
         /// <para>Version 35: every construction of the players has a frame of its own among <see cref="sites"/> (new field
         /// <c>kind</c>, 0 = ground site as before). Constructions of older saves stay in their ground site, pose for pose; a
         /// build of version 34 would refuse the overlapping circles.</para>
+        /// <para>Version 36: furniture (<see cref="Buildings.BuildingKind"/> 20–29) and the doors, the gate and the window of
+        /// the construction kit (<see cref="Construction.ModuleKind"/> 9–12) may stand in a save. Nothing moves in older
+        /// saves; the number rises so that an older build refuses such a save instead of dropping what it does not know.</para>
         /// </summary>
-        public const int CurrentVersion = 35;
+        public const int CurrentVersion = 36;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
         /// <summary>Biomass (cm³) of one harvested plant in versions 4–31 (migration to <see cref="plantBiomass"/>).</summary>
@@ -719,6 +722,8 @@ namespace PlanetHarvest.Core
             if (version == 33) version = 34;
             // 34 → 35: nothing to move. Sites without a kind are ground sites, and the constructions in them stay where they are.
             if (version == 34) version = 35;
+            // 35 → 36: nothing to move. Furniture, doors, gate and window are new kinds an older save cannot hold.
+            if (version == 35) version = 36;
         }
 
         /// <summary>

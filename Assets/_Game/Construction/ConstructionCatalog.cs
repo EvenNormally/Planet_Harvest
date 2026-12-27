@@ -18,7 +18,16 @@ namespace PlanetHarvest.Construction
         Wall = 5,
         DoorFrame = 6,
         Railing = 7,
-        Corner = 8
+        Corner = 8,
+        // Doors, gate and window (#548): edge parts like the wall; the leaves move by <see cref="DoorRule"/>.
+        /// <summary>Door frame with a sliding leaf.</summary>
+        Door = 9,
+        /// <summary>Door frame with a sliding lattice leaf.</summary>
+        BarDoor = 10,
+        /// <summary>Wide gate with two swinging leaves (3.2 m clear).</summary>
+        Gate = 11,
+        /// <summary>Wall with an open window hatch.</summary>
+        Window = 12
     }
 
     /// <summary>Where a module sits in the grid of its build site.</summary>
@@ -218,6 +227,10 @@ namespace PlanetHarvest.Construction
                 new ModuleEntry("ramp", ModuleKind.Ramp, ModuleSlot.Floor, new Vector2Int(2, 4), 5, 4, 40, 1),
                 new ModuleEntry("wall", ModuleKind.Wall, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 8, 1),
                 new ModuleEntry("doorframe", ModuleKind.DoorFrame, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 10, 1),
+                new ModuleEntry("door", ModuleKind.Door, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 16, 1),
+                new ModuleEntry("bardoor", ModuleKind.BarDoor, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 14, 1),
+                new ModuleEntry("gate", ModuleKind.Gate, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 30, 1),
+                new ModuleEntry("window", ModuleKind.Window, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 10, 1),
                 new ModuleEntry("railing", ModuleKind.Railing, ModuleSlot.Edge, new Vector2Int(2, 0), 1.1f, 0, 4, 1),
                 new ModuleEntry("corner", ModuleKind.Corner, ModuleSlot.Vertex, Vector2Int.zero, 1.1f, 0, 3, 1)
             };

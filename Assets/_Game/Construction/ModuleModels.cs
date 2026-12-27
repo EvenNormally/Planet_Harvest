@@ -34,8 +34,44 @@ namespace PlanetHarvest.Construction
                 case ModuleKind.DoorFrame: return "Kit_DoorFrame";
                 case ModuleKind.Railing: return "Kit_Railing";
                 case ModuleKind.Corner: return "Kit_Corner";
+                // The doors stand in the door frame; their leaves are models of their own (LeafName).
+                case ModuleKind.Door: case ModuleKind.BarDoor: return "Kit_DoorFrame";
+                case ModuleKind.Gate: return "Kit_GateFrame";
+                case ModuleKind.Window: return "Kit_Window";
                 default: return null;
             }
+        }
+
+        /// <summary>Names of the moving leaves below the model root of a door or gate (the second only at a gate).</summary>
+        public const string Leaf = "Blatt", SecondLeaf = "Blatt2";
+
+        /// <summary>Model name of the leaf of a door or gate; null for a part without one.</summary>
+        public static string LeafName(ModuleKind kind)
+        {
+            switch (kind)
+            {
+                case ModuleKind.Door: return "Kit_DoorLeaf";
+                case ModuleKind.BarDoor: return "Kit_BarLeaf";
+                case ModuleKind.Gate: return "Kit_GateLeaf";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Puts the leaves of a door or gate where <paramref name="open"/> (0 shut … 1 open) says; <paramref name="side"/>
+        /// is the way a gate swings (<see cref="DoorRule.Angle"/>). The second leaf is null for a sliding door.
+        /// </summary>
+        public static void PoseLeaves(ModuleKind kind, Transform leaf, Transform second, float open, int side)
+        {
+            if (!leaf) return;
+            if (!DoorRule.IsGate(kind))
+            {
+                leaf.localPosition = new Vector3(DoorRule.Slide(open), 0, 0);
+                return;
+            }
+            float angle = DoorRule.Angle(open, side);
+            leaf.SetLocalPositionAndRotation(new Vector3(-DoorRule.Hinge, 0, 0), Quaternion.Euler(0, angle, 0));
+            if (second) second.SetLocalPositionAndRotation(new Vector3(DoorRule.Hinge, 0, 0), Quaternion.Euler(0, 180 - angle, 0));
         }
 
         /// <summary>
@@ -53,6 +89,16 @@ namespace PlanetHarvest.Construction
             {
                 authored.localPosition = Vector3.zero;
                 authored.localRotation = Quaternion.identity;
+                // Doors and the gate: the leaves stand shut in the frame (scene object, ghost and icon alike).
+                string leafName = LeafName(kind);
+                var leaf = leafName != null ? set.Spawn(leafName, root, finish, colliders) : null;
+                if (leaf)
+                {
+                    leaf.name = Leaf;
+                    var second = DoorRule.IsGate(kind) ? set.Spawn(leafName, root, finish, colliders) : null;
+                    if (second) second.name = SecondLeaf;
+                    PoseLeaves(kind, leaf, second, 0, 1);
+                }
                 return root;
             }
 
