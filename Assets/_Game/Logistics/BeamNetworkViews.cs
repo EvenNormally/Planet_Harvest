@@ -57,13 +57,15 @@ namespace PlanetHarvest.Logistics
     public sealed partial class BeamNetwork
     {
         /// <summary>Up to here a node has its own model; it keeps it until <see cref="KeepRange"/>, so it never flickers.</summary>
-        public const float NearRange = 110, KeepRange = 130;
+        /// <remarks>Not constants: film pictures widen them (#541); the game never changes them.</remarks>
+        public static float NearRange = 110, KeepRange = 130;
         /// <summary>Distance up to which the idle animation of a node (ring, core, fans) runs; beyond it is below a pixel (QA-010).</summary>
-        private const float LivingRange = 60;
+        private static float LivingRange = 60;
         /// <summary>Nodes measured against the viewer per frame, and models spawned per frame.</summary>
         private const int MeasuredPerFrame = 96, SpawnedPerFrame = 8;
         private const float FeedWidth = .42f, BeamWidth = .78f, WaterWidth = .95f;
-        private const float FlowSpeed = 4.5f, OrbitRange = 90, CargoRange = 420;
+        private const float FlowSpeed = 4.5f;
+        private static float OrbitRange = 90, CargoRange = 420;
         /// <summary>
         /// Plate of a junction mast. It lies in the gap below the fork, which TractorMast and HoverNode share: the bearing disc
         /// of "Schwenkgabel" starts at 2.60 m (pivot 2.66 − 0.06). Below it end the flywheel "Ring" of the mast (2.55 m), and the

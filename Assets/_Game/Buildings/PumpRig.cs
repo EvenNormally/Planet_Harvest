@@ -31,7 +31,8 @@ namespace PlanetHarvest.Buildings
     public sealed class PumpRig
     {
         /// <summary>Fully animated up to this camera distance, every third frame up to <see cref="ReducedDistance"/>, then not at all.</summary>
-        public const float FullDistance = 60, ReducedDistance = 140;
+        /// <remarks>Not constants: film pictures widen them (#541); the game never changes them.</remarks>
+        public static float FullDistance = 60, ReducedDistance = 140;
         /// <summary>Seconds a valve wheel takes to open or close, the outriggers to swing, the telescope to run out.</summary>
         public const float ValveSeconds = 1.6f, LegSeconds = 2.4f, TelescopeSeconds = 5f;
         /// <summary>Needle angle at zero and sweep to full (degrees, negative = clockwise seen from the front).</summary>

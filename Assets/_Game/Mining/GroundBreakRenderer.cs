@@ -15,7 +15,8 @@ namespace PlanetHarvest.Mining
     {
         public const int MostPieces = 1500, Batch = 256, Shapes = 4;
         /// <summary>Breaks farther from the camera than this are not shown (m).</summary>
-        public const float Reach = 130;
+        /// <remarks>Not a constant: film pictures widen it (#541); the game never changes it.</remarks>
+        public static float Reach = 130;
         /// <summary>Longest fall looked up for a lump (cells).</summary>
         private const int DeepestDrop = 10;
 
