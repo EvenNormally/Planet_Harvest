@@ -29,6 +29,11 @@ A module provides:
     WORK, WORK_VIEWS (optional)     signal values of a working picture (gebaeude_kit: MOTION TABLE) and its views ("arbeit")
     BUDGET (optional)               (lod0, lod1, lod2) most triangles; level 1 <= 35 %, level 2 <= 8 % of level 0. Beam
                                     devices (DEVICE = True) keep (least, most) of level 0 and the shares of s_hilfe
+    FURNITURE = True (optional)     furniture (g20..): no status lamp, console, port, level marks or least height; every point stays
+                                    5 cm inside FOOTPRINT (gebaeude_kit.furniture_rules)
+    BAKE_APART (optional)           parts that leave their rest place in the game (puck, ball): baked alone, no shade of theirs
+                                    stays on the rest of the model
+    SHADE (optional)                function(parts, reach) run after the occlusion bake of every level (g20_formen.lift_buried)
     AUDIT_ALLOW, AUDIT_MOVES, AUDIT_GROUPS (optional)   see gebaeude_audit.py
 """
 import importlib

@@ -6,7 +6,8 @@
 
 Per character: Assets/_Game/Art/Models/Characters/CH_Player_<Name>.fbx (rig "Rig", meshes Body_LOD0..2, clips),
 Tools/Blender/charaktere/blend/CH_Player_<Name>.blend and manifest/CH_Player_<Name>.json (triangles, face rect, clips).
---clipcheck tests every clip (parts through each other, soles below the ground, sliding feet); a failure ends with exit code 1.
+--clipcheck tests every clip (parts through each other, soles below the ground, sliding feet, sitting clips on
+their seat); a failure ends with exit code 1.
 --bend renders joint tests (deep knee bend, elbows, raised arms, long step, toe roll) without needing the clips.
 --lineup renders all given characters side by side (front, side, back, helmets, pack) into DIR.
 """
@@ -148,8 +149,13 @@ for name in names:
         for r in feet:
             print(f"[clipcheck] {name} {r['clip']:12s} sole {r['lowest'] * 100:6.2f} cm at frame {r['frame']:6.2f}, slip "
                   f"{r['slip'] * 100:5.2f} cm, float {r['float'] * 100:5.2f} cm  {'ok' if r['ok'] else 'FAILED'}")
+        seats = clipcheck.seat(rig, meshes[0], made, C.apply_pose, A.SEATS)
+        C.clear_pose(rig)
+        for r in seats:
+            print(f"[clipcheck] {name} {r['clip']:12s} seat {r['rest'] * 100:6.2f} cm, trunk {r['above'] * 100:6.2f} cm above it, "
+                  f"soles {r['sole'] * 100:5.2f} cm, lowest {r['lowest'] * 100:5.2f} cm  {'ok' if r['ok'] else 'FAILED'}")
         # the bind pose is listed for the modeller, the game never shows it
-        failures += sum(h[0] != "Rest" for h in hits) + sum(not r["ok"] for r in feet)
+        failures += sum(h[0] != "Rest" for h in hits) + sum(not r["ok"] for r in feet + seats)
     if compare_dir:
         import compare
         for o in meshes[1:]:

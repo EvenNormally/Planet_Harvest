@@ -1,4 +1,4 @@
-"""Shapes shared by the construction parts k01..k10. Unity space, metres.
+"""Shapes shared by the construction parts k01..k15. Unity space, metres.
 
 Joint rules every shape here follows (k_fugen.py checks them):
   * MODULE LINE   what ends on it ends exactly on it and square: 4.000 m walls, 4.000 m plates.
@@ -14,6 +14,7 @@ Joint rules every shape here follows (k_fugen.py checks them):
   * CORNER ZONE   for the same reason a wall has only foot, coping and end stile within the last 16 cm, all other ledges are sloped or
                   stop at STILE, which is more than half the wall thickness.
   * POSTS         0.34 m, 2 cm in front of the walls on every side; top 4 mm below the plate and 4 mm above the coping.
+  * LEAVES        of sliding doors run in front of the outer face, 1 cm clear of the posts (LEAF_Z); inserts are checked by k_einsatz.py.
 """
 import math
 
@@ -322,3 +323,43 @@ class Slope:
         vm, wm = (v[0] + v[1]) / 2, (w[0] + w[1]) / 2
         centre = ((x[0] + x[1]) / 2, vm * s + wm * c, self.z0 + vm * c - wm * s)
         r.slope(name, centre, (x[1] - x[0], w[1] - w[0], v[1] - v[0]), math.degrees(self.angle))
+
+
+# ------------------------------------------------------------------ sliding leaves (k11, k12): inserts of Kit_DoorFrame
+LEAF = 0.75                        # half width: 5 cm more than the opening on either side
+LEAF_FOOT, LEAF_TOP = 0.01, 2.65   # 1 cm above the plate, 5 cm above the opening
+LEAF_Z = (0.18, 0.24)              # 30 mm in front of foot and coping (0.15), 10 mm in front of a wall post (0.17)
+LEAF_HI = (LEAF, 2.79, 0.29)       # with rollers and handles
+LEAF_WAY = 1.25                    # the open leaf ends on the module line x = 2; 1.20 m of the opening are free
+
+
+def both(p):
+    """Front and back face of a leaf as (pen, sign of u, function: depth z -> height w on this face)."""
+    return ((front(p.p), 1, lambda z: z), (back(p.p), -1, lambda z: -z))
+
+
+def hangers(p):
+    """Two rollers on straps at the head of a leaf."""
+    if p.lod == 2:
+        return
+    a, b = LEAF_Z
+    for x in (-0.48, 0.48):
+        y = LEAF_TOP + 0.082
+        p.solid((x, y, 0), Z, [(0.052, a + 0.006), (0.057, a + 0.014), (0.057, b - 0.022), (0.052, b - 0.014)], "steel_light", 12, lv=1)
+        if p.lod == 0:
+            p.plate([(x - 0.06, LEAF_TOP - 0.17), (x + 0.06, LEAF_TOP - 0.17), (x + 0.06, LEAF_TOP + 0.02), (x + 0.032, LEAF_TOP + 0.125), (x - 0.032, LEAF_TOP + 0.125),
+                     (x - 0.06, LEAF_TOP + 0.02)], b - 0.006, b + 0.012, "steel_mid")
+            p.tube((x, y, a + 0.03), (x, y, b + 0.024), 0.02, "frame_dark2")
+            for d in (-0.13, -0.05):
+                p.screw((x, LEAF_TOP + d, b + 0.012), Z, 0.017)
+        else:
+            p.span((x - 0.05, x + 0.05), (LEAF_TOP - 0.17, LEAF_TOP + 0.12), (b - 0.018, b + 0.012), "steel_mid", lv=1)
+
+
+def grip(p, x, y, plate, deep):
+    """Pull in a bezel on both faces. plate = (back, front) depth the bezel sits on, deep = how far it may stand out there."""
+    for (f, s, w), base, out in zip(both(p), (plate[1], plate[0]), deep):
+        lift = lambda t: w(base) + t                       # noqa: E731
+        u = sorted((s * (x - 0.075), s * (x + 0.075)))
+        f.frame(u, (y - 0.19, y + 0.19), (lift(-0.004), lift(out)), 0.026, "frame_dark2")
+        f.tube((s * x, y - 0.18, lift(out * 0.55)), (s * x, y + 0.18, lift(out * 0.55)), 0.016 if out > 0.02 else 0.0075, "safety", 6)

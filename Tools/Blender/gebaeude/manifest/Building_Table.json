@@ -1,0 +1,84 @@
+{
+ "name": "Building_Table",
+ "description": "Tisch 1,4 x 0,9 m, Platte bei 0,75 m: Holzplanken im genieteten Stahlrahmen, vier gespreizte Beine, darauf Becher, Schraubenschluessel und Karte.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Table.fbx",
+ "module": "g22_tisch",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.413,
+  0.847,
+  0.913
+ ],
+ "lo": [
+  -0.707,
+  0.0,
+  -0.457
+ ],
+ "hi": [
+  0.707,
+  0.847,
+  0.457
+ ],
+ "triangles": [
+  2854,
+  420,
+  72
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 0.85,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Platte": {
+   "centre": [
+    0.0,
+    0.7,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.1,
+    0.9
+   ]
+  },
+  "COL_Box_Gestell0": {
+   "centre": [
+    -0.6,
+    0.325,
+    0.0
+   ],
+   "size": [
+    0.16,
+    0.65,
+    0.84
+   ]
+  },
+  "COL_Box_Gestell1": {
+   "centre": [
+    0.6,
+    0.325,
+    0.0
+   ],
+   "size": [
+    0.16,
+    0.65,
+    0.84
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "b4ab33997a8c59b0c24bb5e41ff13ea62acf6a8762173425e9696fa997dd0f81"
+}

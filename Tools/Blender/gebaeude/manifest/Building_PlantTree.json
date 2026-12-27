@@ -1,0 +1,68 @@
+{
+ "name": "Building_PlantTree",
+ "description": "Pflanzkasten 0,8 x 0,8 m, 0,5 m hoch, aus genietetem Stahl mit Holzfuellung, darin ein Baeumchen mit gebogenem Stamm und facettierter Krone bis 2,6 m.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_PlantTree.fbx",
+ "module": "g24_baum",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Laub": {
+   "pivot": [
+    0,
+    0.44,
+    0
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.617,
+  2.546,
+  1.603
+ ],
+ "lo": [
+  -0.815,
+  0.0,
+  -0.797
+ ],
+ "hi": [
+  0.802,
+  2.546,
+  0.806
+ ],
+ "triangles": [
+  7804,
+  1638,
+  248
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 2.6,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Kuebel": {
+   "centre": [
+    0.0,
+    0.25,
+    0.0
+   ],
+   "size": [
+    0.8,
+    0.5,
+    0.8
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "dc4d4d65d76415935c4eb3ae25516ae9d3eb4084db224e9d18a8e5d88f4cebee"
+}

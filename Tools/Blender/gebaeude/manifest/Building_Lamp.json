@@ -1,0 +1,81 @@
+{
+ "name": "Building_Lamp",
+ "description": "Stehlampe 2,45 m: schwerer genieteter Fuss mit Schalter, Mast mit Kabel, Laterne mit warmem Leuchtkoerper im Korb unter einer Haube. Anker Licht.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Lamp.fbx",
+ "module": "g26_lampe",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {
+  "Licht": {
+   "point": [
+    0,
+    2.115,
+    0
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "size": [
+  0.614,
+  2.445,
+  0.614
+ ],
+ "lo": [
+  -0.307,
+  0.0,
+  -0.307
+ ],
+ "hi": [
+  0.307,
+  2.445,
+  0.307
+ ],
+ "triangles": [
+  4292,
+  1032,
+  164
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 2.45,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Fuss": {
+   "centre": [
+    0.0,
+    0.05,
+    0.0
+   ],
+   "size": [
+    0.5,
+    0.1,
+    0.5
+   ]
+  },
+  "COL_Box_Mast": {
+   "centre": [
+    0.0,
+    1.225,
+    0.0
+   ],
+   "size": [
+    0.16,
+    2.25,
+    0.16
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "c58c6aec79d8f970cde9df082980bfb2833c0019f0e03842e6d438206eb47cee"
+}

@@ -56,7 +56,10 @@ bzw. `Logistics/BeamDeviceMotions.cs`. Teile, die `PumpRig` oder `LogisticsRig` 
 | `VIEWS`, `WORK`, `WORK_VIEWS` | Prüfbilder, Signalwerte und Ansichten für ein Arbeitsbild |
 | `build(r)` | Teile, bewegte Teile (`moving`), Anker, Kollider; läuft einmal je Stufe |
 | `BUDGET` | Dreiecke LOD0, LOD1, LOD2; dazu LOD1 ≤ 35 % und LOD2 ≤ 8 % von LOD0. Strahlgeräte (`DEVICE = True`): (mindestens, höchstens) für LOD0, `LEVEL_BUDGET` für alle Stufen |
+| `FURNITURE = True` | optional: Möbel (ab g20). Keine `Statuslampe`, kein Pult, kein Anschluss, keine Stufen, keine Mindesthöhe; dafür bleibt jeder Punkt 5 cm innerhalb der `FOOTPRINT` (`furniture_rules`) |
+| `SHADE` | optional: Funktion `(parts, reach)` nach dem Verdeckungs-Bake; `g20_formen.lift_buried` hellt Punkte auf, die im Nachbarn stecken |
 | `AUDIT_ALLOW`, `AUDIT_GROUPS` | optional: Ausnahmen mit Grund, gemeinsam bewegte Teile |
+| `BAKE_APART` | optional: Teile, die ihren Ruheplatz verlassen (Puck, Ball, Stangen); einzeln verdeckt, ihr Schatten bleibt nicht im Modell |
 | `AUDIT_MOVES` | optional: Teile, die `PumpRig`/`LogisticsRig` bewegen, mit Achse und Bereich, damit die Prüfung sie mitbewegt |
 
 ## Regeln
@@ -65,4 +68,10 @@ bzw. `Logistics/BeamDeviceMotions.cs`. Teile, die `PumpRig` oder `LogisticsRig` 
 - Grundfläche, Höhengrenze, Anschlüsse, `Statuslampe`, `Stufe1..3`, `COL_Box_*` und die vom Code gelesenen Namen bleiben.
 - Werkstatt (g01): Kran, Abtastring, Teilelift, Drehteller und Schweißarme folgen dem Rig-Vertrag in `Buildings/WorkshopLayout.cs`.
   Wege und Achsen nur auf beiden Seiten zugleich ändern.
+- Spieltische (g28 Airhockey, g29 Tischkicker, Formen in `g28_formen.py`): Der Spielcode bewegt `Puck`, `Schlaeger_A/B`, `Ball` und
+  `Stange_A1..4`/`Stange_B1..4` selbst (keine Bewegungszeile, nur `AUDIT_MOVES`). Diese Namen, ihre Ruhelagen und die Anker `Feld`,
+  `Seite_A/B` und `Anzeige` sind Vertrag. `r.anchor(…, yaw=180)` dreht einen Anker um y; der Winkel steht im Manifest.
 - Fenster sind echte Öffnungen, der Spielshader kennt kein durchsichtiges Glas.
+- Möbel g20–g27 (Bank, Sessel, Tisch, Farn, Baum, Leuchtblumen, Lampe, Trampolin): `FURNITURE = True`, eine Zelle von 2 × 2 m, Formen in
+  `g20_formen.py`. Anker `Sitz1..n` (+z = Blickrichtung), `Licht` an der Lampe; `Sprungtuch` bewegt der Spielcode entlang y. Polster, Holz und Laub
+  tragen Klassen, die der abgenutzte Metallshader nicht umfärbt.

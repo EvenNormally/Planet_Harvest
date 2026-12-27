@@ -1,0 +1,198 @@
+{
+ "name": "Building_AirHockey",
+ "description": "Airhockey-Tisch 1,3 x 2,4 m auf Feld 2 x 4 m: Spielflaeche mit Luftduesen auf 0,82 m, Bande, Tore an beiden Stirnseiten, Geblaese unter dem Tisch, Galgen mit offenem Anzeigerahmen. Seite A orange (+z), Seite B blau (-z). Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_AirHockey.fbx",
+ "module": "g28_airhockey",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Galgen": {
+   "pivot": [
+    0.76,
+    0,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Puck": {
+   "pivot": [
+    0,
+    0.82,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Schlaeger_A": {
+   "pivot": [
+    0,
+    0.82,
+    0.7
+   ],
+   "parent": "Rumpf"
+  },
+  "Schlaeger_B": {
+   "pivot": [
+    0,
+    0.82,
+    -0.7
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Feld": {
+   "point": [
+    0,
+    0.82,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Seite_A": {
+   "point": [
+    0,
+    0,
+    1.75
+   ],
+   "parent": "Rumpf",
+   "yaw": 180.0
+  },
+  "Seite_B": {
+   "point": [
+    0,
+    0,
+    -1.75
+   ],
+   "parent": "Rumpf"
+  },
+  "Anzeige": {
+   "point": [
+    0,
+    1.9,
+    0
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  1.496,
+  2.135,
+  2.4
+ ],
+ "lo": [
+  -0.651,
+  0.0,
+  -1.2
+ ],
+ "hi": [
+  0.845,
+  2.135,
+  1.2
+ ],
+ "triangles": [
+  11740,
+  2864,
+  606
+ ],
+ "footprint": [
+  2.0,
+  4.0
+ ],
+ "height": 2.14,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Tisch": {
+   "centre": [
+    0.0,
+    0.655,
+    0.0
+   ],
+   "size": [
+    1.3,
+    0.33,
+    2.4
+   ]
+  },
+  "COL_Box_Bein0": {
+   "centre": [
+    0.5,
+    0.25,
+    0.92
+   ],
+   "size": [
+    0.14,
+    0.5,
+    0.14
+   ]
+  },
+  "COL_Box_Bein1": {
+   "centre": [
+    -0.5,
+    0.25,
+    0.92
+   ],
+   "size": [
+    0.14,
+    0.5,
+    0.14
+   ]
+  },
+  "COL_Box_Bein2": {
+   "centre": [
+    -0.5,
+    0.25,
+    -0.92
+   ],
+   "size": [
+    0.14,
+    0.5,
+    0.14
+   ]
+  },
+  "COL_Box_Bein3": {
+   "centre": [
+    0.5,
+    0.25,
+    -0.92
+   ],
+   "size": [
+    0.14,
+    0.5,
+    0.14
+   ]
+  },
+  "COL_Box_Geblaese": {
+   "centre": [
+    0.0,
+    0.38,
+    0.0
+   ],
+   "size": [
+    0.42,
+    0.24,
+    0.42
+   ]
+  },
+  "COL_Box_Galgen": {
+   "centre": [
+    0.76,
+    1.065,
+    0.0
+   ],
+   "size": [
+    0.09,
+    2.13,
+    0.09
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "6c6a1c881d4e80d5fc480546d43de9f789b404cf183783b21a929e7baba2f131"
+}

@@ -1,0 +1,68 @@
+{
+ "name": "Building_PlantPot",
+ "description": "Kuebel, 0,6 m Durchmesser und 0,45 m hoch, genietet, mit orangem Ring und Fuesschen, darin ein ueppiger Farn bis 1,1 m.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_PlantPot.fbx",
+ "module": "g23_farn",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Laub": {
+   "pivot": [
+    0,
+    0.4,
+    0
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.225,
+  1.112,
+  1.337
+ ],
+ "lo": [
+  -0.589,
+  0.0,
+  -0.69
+ ],
+ "hi": [
+  0.636,
+  1.112,
+  0.648
+ ],
+ "triangles": [
+  7538,
+  2240,
+  320
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 1.1,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Kuebel": {
+   "centre": [
+    0.0,
+    0.225,
+    0.0
+   ],
+   "size": [
+    0.54,
+    0.45,
+    0.54
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "bdec168fc82657136e9eb39c07f891568bde19547430d3d90fa5cb153668b90b"
+}

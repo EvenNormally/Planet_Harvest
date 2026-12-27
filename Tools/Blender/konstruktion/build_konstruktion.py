@@ -7,10 +7,10 @@
     python3 Tools/Blender/konstruktion/build_konstruktion.py -- all --out DIR --install
 
 The runner, the mesh audit and the installer are those of the building kit (../gebaeude, ../common); what is different for construction
-parts stands in k_kit.py (contract, tilted colliders, shade) and k_fugen.py (joint check).
+parts stands in k_kit.py (contract, tilted colliders, shade), k_fugen.py (joint check) and k_einsatz.py (way of the inserts).
 
-An export needs three clean results: contract, mesh audit of the part, joint check of ALL ten parts (a change of one part can open the joint
-of another). Otherwise nothing is written and the exit code is 1; there is no --force. The manifest notes "contract", "audit", "joints", the
+An export needs three clean results: contract, mesh audit of the part, joint check of ALL parts (a change of one part can open the joint
+of another; inserts are moved through their frame instead). Otherwise nothing is written and the exit code is 1; there is no --force. The manifest notes "contract", "audit", "joints", the
 checksum of the FBX and the state of all parts the joints were checked with.
 --install copies FBX, .blend and manifest and works without Blender. It refuses a part whose joints were checked with other neighbours than
 the ones that lie in --out or, if missing there, in the project.
@@ -90,6 +90,7 @@ if export and "--no-bake" in argv:
 
 import k_kit  # noqa: E402
 import k_fugen  # noqa: E402
+import k_einsatz  # noqa: E402
 
 G = k_kit.G
 
@@ -105,11 +106,14 @@ def built(name, bake):
 
 joints = None
 if joints_dir or export:
-    shapes = {}
+    shapes, inserts = {}, {}
     for name in MODULES:
         mod, b = built(name, False)
         shapes[b.name] = k_fugen.Shape(b, name, G.SRC)
+        if getattr(mod, "INSERT", None):
+            inserts[b.name] = mod.INSERT
     joints = k_fugen.run(shapes, joints_dir or os.path.join(out_dir, "audit"), option("--case"))
+    joints["defects"] += sum(len(k_einsatz.run(name, insert, shapes)) for name, insert in inserts.items())
 failed = bool(joints and joints["defects"])
 
 for name in modules:

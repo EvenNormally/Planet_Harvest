@@ -18,7 +18,9 @@
   "kanone": {"ordner": "Cannon", "bus": "Cannon", "klasse": "kanone", "reichweite": 900},
   "station": {"ordner": "Station", "bus": "World", "klasse": "aktion", "reichweite": 25},
   "ereignis": {"ordner": "Events", "bus": "World", "klasse": "signal", "reichweite": 0},
-  "umgebung": {"ordner": "Ambience", "bus": "Ambience", "klasse": "umgebung", "reichweite": 0}
+  "umgebung": {"ordner": "Ambience", "bus": "Ambience", "klasse": "umgebung", "reichweite": 0},
+  "emotes": {"ordner": "Emotes", "bus": "Player", "klasse": "koerper", "reichweite": 30},
+  "einrichtung": {"ordner": "Furniture", "bus": "World", "klasse": "aktion", "reichweite": 20}
  },
  "klassen": {
   "ui": {"ziel": -30, "pitch": 0, "luecke": 0.03},
@@ -395,6 +397,26 @@
   {"id": "AmbUnderwater", "nr": 359, "g": "umgebung", "a": "L", "n": 1, "s": [6.0, 10.0], "stereo": true, "text": "Under water: muffled low rumble with slow bubbles"},
   {"id": "SplashIn", "nr": 360, "g": "umgebung", "a": "1", "n": 2, "s": [0.5, 1.2], "k": "koerper", "trocken": true, "text": "Head goes under water: splash that turns muffled, bubbles"},
   {"id": "SplashOut", "nr": 361, "g": "umgebung", "a": "1", "n": 2, "s": [0.4, 1.0], "k": "koerper", "trocken": true, "text": "Head comes out of the water: surfacing splash, water running off"},
-  {"id": "AmbGust", "nr": 362, "g": "umgebung", "a": "1", "n": 3, "s": [2.0, 4.0], "stereo": true, "text": "A single gust of wind passing"}
+  {"id": "AmbGust", "nr": 362, "g": "umgebung", "a": "1", "n": 3, "s": [2.0, 4.0], "stereo": true, "text": "A single gust of wind passing"},
+  {"id": "EmoteClap", "nr": 363, "g": "emotes", "a": "1", "n": 3, "s": [0.8, 1.4], "text": "Emote: a small suited figure claps its gloves, three or four soft friendly claps"},
+  {"id": "EmoteHighFive", "nr": 364, "g": "emotes", "a": "1", "n": 2, "s": [0.5, 1.0], "ziel": -24, "text": "Emote: two gloves meet in one full happy smack, a small bright spark rings after it"},
+  {"id": "EmotePoint", "nr": 365, "g": "emotes", "a": "1", "n": 2, "s": [0.2, 0.5], "pitch": 0.0, "text": "Emote: 'there!', a short rising two-tone robot whistle"},
+  {"id": "EmoteShrug", "nr": 366, "g": "emotes", "a": "1", "n": 2, "s": [0.3, 0.6], "pitch": 0.0, "text": "Emote: 'hm?', a short falling whistle that ends on a question"},
+  {"id": "EmoteDance", "nr": 367, "g": "emotes", "a": "L", "n": 1, "s": [4.28, 4.29], "exakt": 4.2857, "ziel": -31, "pitch": 0.0, "text": "Emote, exactly two bars at 112 beats a minute (4.2857 s): small groove out of a helmet radio, bass pulse, clicks and a whistled hook"},
+  {"id": "EmoteSit", "nr": 368, "g": "emotes", "a": "1", "n": 2, "s": [0.7, 1.2], "ziel": -29, "pitch": 0.02, "text": "Emote: sitting down, suit cloth rustles, a soft set-down, a short content sigh as a whistle"},
+  {"id": "CrewNudge", "nr": 369, "g": "emotes", "a": "1", "n": 2, "s": [0.25, 0.6], "text": "A crew member is nudged: soft dull bump with a small comic boing squeak"},
+  {"id": "TrampolineBounce", "nr": 370, "g": "einrichtung", "a": "1", "n": 3, "s": [0.5, 1.0], "ziel": -25, "pitch": 0.06, "r": 35.0, "text": "Trampoline throws someone up: elastic boing over jingling springs"},
+  {"id": "KitDoorOpen", "nr": 371, "g": "einrichtung", "a": "1", "n": 2, "s": [0.4, 0.65], "r": 25.0, "text": "Sliding door of a player's base opens: rollers on a rail, a short run-up, a soft stop"},
+  {"id": "KitDoorClose", "nr": 372, "g": "einrichtung", "a": "1", "n": 2, "s": [0.4, 0.7], "r": 25.0, "text": "The same sliding door closes and falls into its latch with a full clack"},
+  {"id": "KitGateOpen", "nr": 373, "g": "einrichtung", "a": "1", "n": 2, "s": [0.6, 1.1], "r": 35.0, "text": "Heavy two-leaf sheet metal gate swings open: hinges groan a little, the sheets wobble"},
+  {"id": "KitGateClose", "nr": 374, "g": "einrichtung", "a": "1", "n": 2, "s": [0.6, 1.2], "r": 35.0, "text": "The gate swings shut, its two leaves clang together one just after the other"},
+  {"id": "HockeyMallet", "nr": 375, "g": "einrichtung", "a": "1", "n": 4, "s": [0.06, 0.25], "ziel": -28, "luecke": 0.03, "text": "Air hockey: mallet hits the puck, hard bright plastic clack"},
+  {"id": "HockeyWall", "nr": 376, "g": "einrichtung", "a": "1", "n": 4, "s": [0.04, 0.2], "ziel": -31, "luecke": 0.03, "text": "Air hockey: puck bounces off the rail, shorter and duller tock"},
+  {"id": "HockeyAir", "nr": 377, "g": "einrichtung", "a": "L", "n": 1, "s": [2.5, 4.0], "k": "maschine", "ziel": -37, "r": 12.0, "text": "Air hockey table running: quiet even rush of its air cushion over a small blower hum"},
+  {"id": "FoosballKick", "nr": 378, "g": "einrichtung", "a": "1", "n": 4, "s": [0.1, 0.35], "ziel": -28, "luecke": 0.03, "text": "Table football: a figure strikes the ball, dry tack and a short rattle of the rod"},
+  {"id": "FoosballBounce", "nr": 379, "g": "einrichtung", "a": "1", "n": 4, "s": [0.04, 0.2], "ziel": -32, "luecke": 0.03, "text": "Table football: ball bounces off the rail or a figure, small wooden tock"},
+  {"id": "FoosballRoll", "nr": 380, "g": "einrichtung", "a": "L", "n": 1, "s": [2.5, 4.0], "k": "maschine", "ziel": -34, "r": 12.0, "text": "Table football: small hard ball rolling over the board (level follows its speed)"},
+  {"id": "TableGoal", "nr": 381, "g": "einrichtung", "a": "1", "n": 2, "s": [0.9, 1.6], "ziel": -25, "pitch": 0.0, "text": "Goal at a games table: ball or puck tumbles down the chute, then a short happy flourish of three notes"},
+  {"id": "TableWin", "nr": 382, "g": "einrichtung", "a": "1", "n": 1, "s": [1.5, 2.2], "ziel": -24, "pitch": 0.0, "text": "Game won at a games table: small cheerful fanfare, toy-like, not pompous"}
  ]
 }

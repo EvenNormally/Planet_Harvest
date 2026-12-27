@@ -1,0 +1,116 @@
+{
+ "name": "Building_Trampoline",
+ "description": "Trampolin, 1,8 m Durchmesser, Rand bei 0,45 m: Rohrrahmen auf sechs Beinen, 20 Federn, Polsterkranz, Sprungtuch als eigenes Teil (Hub entlang y).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Trampoline.fbx",
+ "module": "g27_trampolin",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Sprungtuch": {
+   "pivot": [
+    0,
+    0.45,
+    0
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.817,
+  0.454,
+  1.817
+ ],
+ "lo": [
+  -0.908,
+  0.0,
+  -0.908
+ ],
+ "hi": [
+  0.908,
+  0.454,
+  0.908
+ ],
+ "triangles": [
+  6240,
+  1776,
+  240
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 0.45,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Tuch": {
+   "centre": [
+    0.0,
+    0.225,
+    0.0
+   ],
+   "size": [
+    1.24,
+    0.45,
+    1.24
+   ]
+  },
+  "COL_Box_Rahmen0": {
+   "centre": [
+    0.755,
+    0.225,
+    0.0
+   ],
+   "size": [
+    0.27,
+    0.45,
+    0.8
+   ]
+  },
+  "COL_Box_Rahmen1": {
+   "centre": [
+    -0.755,
+    0.225,
+    0.0
+   ],
+   "size": [
+    0.27,
+    0.45,
+    0.8
+   ]
+  },
+  "COL_Box_Rahmen2": {
+   "centre": [
+    0.0,
+    0.225,
+    0.755
+   ],
+   "size": [
+    0.8,
+    0.45,
+    0.27
+   ]
+  },
+  "COL_Box_Rahmen3": {
+   "centre": [
+    0.0,
+    0.225,
+    -0.755
+   ],
+   "size": [
+    0.8,
+    0.45,
+    0.27
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "7f5a8f12e1f8c357b7b713ba3b707e3f6a6fd698aca988921eb325bc330ccfc4"
+}

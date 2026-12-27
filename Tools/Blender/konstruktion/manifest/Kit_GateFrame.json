@@ -1,0 +1,108 @@
+{
+ "name": "Kit_GateFrame",
+ "description": "Torrahmen 4 x 4 m an einer Kante, Oeffnung 3,2 x 3,4 m in der Mitte, Aussenseite +z: Pfosten mit Warnstreifen, Sturz mit Licht, Angeln bei x = +-1,6.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_GateFrame.fbx",
+ "module": "k13_torrahmen",
+ "parts": {
+  "Torrahmen": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  4.0,
+  4.01,
+  0.3
+ ],
+ "lo": [
+  -2.0,
+  -0.018,
+  -0.15
+ ],
+ "hi": [
+  2.0,
+  3.992,
+  0.15
+ ],
+ "triangles": [
+  1412,
+  392,
+  112
+ ],
+ "colliders": {
+  "COL_Box_Links": {
+   "centre": [
+    -1.8,
+    2.0,
+    0.0
+   ],
+   "size": [
+    0.4,
+    4.0,
+    0.3
+   ]
+  },
+  "COL_Box_Rechts": {
+   "centre": [
+    1.8,
+    2.0,
+    0.0
+   ],
+   "size": [
+    0.4,
+    4.0,
+    0.3
+   ]
+  },
+  "COL_Box_Sturz": {
+   "centre": [
+    0.0,
+    3.7,
+    0.0
+   ],
+   "size": [
+    3.2,
+    0.6,
+    0.3
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -2.0,
+   -0.019,
+   -0.15
+  ],
+  "hi": [
+   2.0,
+   3.9921,
+   0.15
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "06fb923f1d8b0fe7d90205b8f550a26ede40d923a565200d2b3ae528f7a16fb9",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3",
+  "Kit_DoorLeaf": "a56180d0218f24fd",
+  "Kit_BarLeaf": "0fb136c66dd25070",
+  "Kit_GateFrame": "c1ea09cc8f91ff38",
+  "Kit_GateLeaf": "eb577a5263933789",
+  "Kit_Window": "b0bccf1ebc120570"
+ }
+}
