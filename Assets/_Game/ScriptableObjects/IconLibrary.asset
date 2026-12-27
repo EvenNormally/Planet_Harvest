@@ -71,6 +71,16 @@ MonoBehaviour:
   - dronereceiver
   - giant
   - hangar
+  - bench
+  - plantpot
+  - table
+  - armchair
+  - lamp
+  - planttree
+  - flowerbed
+  - trampoline
+  - airhockey
+  - foosball
   - elevatorBase
   - beam
   - floor
@@ -79,6 +89,10 @@ MonoBehaviour:
   - ramp
   - wall
   - doorframe
+  - door
+  - bardoor
+  - gate
+  - window
   - railing
   - corner
   buildSprites:
@@ -109,6 +123,16 @@ MonoBehaviour:
   - {fileID: 21300000, guid: e082256d48ba38c49a996056edead959, type: 3}
   - {fileID: 21300000, guid: 6b900c7d329bfe64a96c0840c5aa3ab5, type: 3}
   - {fileID: 21300000, guid: 3ddfdac1191ed964ebfe8d182e8ea7af, type: 3}
+  - {fileID: 21300000, guid: f9648ef6f46f9487e8760a00efdfac4f, type: 3}
+  - {fileID: 21300000, guid: 71f3fd12ef27c4292b227b4f1d757233, type: 3}
+  - {fileID: 21300000, guid: 5570e8aedd0b94adf8c09e25ac5fecdb, type: 3}
+  - {fileID: 21300000, guid: 05041b124282044aa9dfdcc8c4affb3a, type: 3}
+  - {fileID: 21300000, guid: 32c560c8cea8345459a58d7834d6f785, type: 3}
+  - {fileID: 21300000, guid: f7bebaeb1e19e4559996676bb3374506, type: 3}
+  - {fileID: 21300000, guid: dc6c845d607ab4dc6adb051fcd87e621, type: 3}
+  - {fileID: 21300000, guid: fc28bcf73f42f4aef87f86a40de2e4d3, type: 3}
+  - {fileID: 21300000, guid: dd1ee33b7d61b484b8c045b5fd9e3be4, type: 3}
+  - {fileID: 21300000, guid: 63220970945ca447ba8d4d735321fc7e, type: 3}
   - {fileID: 21300000, guid: fff9b41f52b21bb43800606e774bf9bd, type: 3}
   - {fileID: 21300000, guid: 48b6d68d2c96e9541a1b9f7b732504f8, type: 3}
   - {fileID: 21300000, guid: 9643de1bb4e019145b9db08354fefb7d, type: 3}
@@ -117,6 +141,10 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 7f3f9c4b368ea124baa2860adfd893b7, type: 3}
   - {fileID: 21300000, guid: 3d48fb4662200964c8bf8de952571448, type: 3}
   - {fileID: 21300000, guid: 62719a542fd07e743bc851044a215cb9, type: 3}
+  - {fileID: 21300000, guid: 10f55fc210771408c8fdce7ab6555c0c, type: 3}
+  - {fileID: 21300000, guid: aed6fb495432a4eb09c0a84ccd148f56, type: 3}
+  - {fileID: 21300000, guid: 999a1ea50f0634c6389c6c1660d3d21b, type: 3}
+  - {fileID: 21300000, guid: efcbbe94ec19f4ec5b59e4c5cc6993c9, type: 3}
   - {fileID: 21300000, guid: 992adb2cb8c2cfa44b6c452220ee183f, type: 3}
   - {fileID: 21300000, guid: 5fea11c93974d944988e865f4ec2a591, type: 3}
   vehicles:

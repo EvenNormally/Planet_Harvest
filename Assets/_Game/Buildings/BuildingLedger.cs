@@ -157,7 +157,7 @@ namespace PlanetHarvest.Buildings
     public sealed class BuildingLedger
     {
         /// <summary>Most buildings on a planet (save validation).</summary>
-        public const int MaxBuildings = 256;
+        public const int MaxBuildings = 512;
         /// <summary>Largest absolute foot height (metres) a save may hold.</summary>
         public const float MaxFoot = 2000;
         /// <summary>Every <see cref="BuildingFlags"/> bit a save may hold.</summary>

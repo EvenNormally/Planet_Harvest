@@ -272,6 +272,14 @@ namespace PlanetHarvest.Mining
         public HarvestInventory Inventory { get; } = new HarvestInventory(PackCapacity);
         public DrillProfile Profile { get; internal set; }
         public ExpeditionCrew Crew { get; private set; }
+        /// <summary>Emotes, seats, game tables and what players do with each other (#543 ff.).</summary>
+        public global::PlanetHarvest.Fun.FunDriver Fun { get; private set; }
+
+        /// <summary>A small burst of confetti (hands that meet, a won game). Display only.</summary>
+        public void Confetti(Vector3 point, Vector3 up)
+        {
+            if (debris) debris.Confetti(point, up);
+        }
         public VoxelPlanet Planet => planet;
         internal Camera View => view;
         internal Audio.ExpeditionAudio Sound => feedback;
@@ -516,6 +524,8 @@ namespace PlanetHarvest.Mining
         /// </summary>
         internal void CancelTransientWork()
         {
+            // whoever sits or plays lets go first: the state that follows places the body itself (#545)
+            if (Fun) Fun.Cancel();
             if (Excavations) Excavations.CancelAll();
             System.Array.Clear(swarms, 0, swarms.Length);
             DynamiteCharge.ClearAll();
@@ -736,7 +746,8 @@ namespace PlanetHarvest.Mining
                 if (Vector3.Dot(delta, Elevator.transform.up) < 0 && Vehicles.LiftOutFromUnder(Elevator) > 0)
                     Notify(UI.Localization.Text("platform.vehicleRescued"));
             };
-            Elevator.RescueSeated = rider => Riding is { } kind && !global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Heavy;
+            Elevator.RescueSeated = rider => (Riding is { } kind && !global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Heavy) ||
+                                             (Riding == null && Fun && Fun.Rescue());
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
             padFinish = Art.FieldProps.Finish();
@@ -869,6 +880,8 @@ namespace PlanetHarvest.Mining
             Finale.Initialize(this);
             gameObject.AddComponent<UI.ShotShow>().Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
+            Fun = gameObject.AddComponent<global::PlanetHarvest.Fun.FunDriver>();
+            Fun.Initialize(this);
             Crew.Initialize(this);
             feedback = gameObject.AddComponent<Audio.ExpeditionAudio>();
             feedback.Initialize(this);
@@ -1935,21 +1948,20 @@ namespace PlanetHarvest.Mining
 
         /// <summary>
         /// Height limit (rule 7) of a valid device placement (robot, hopper, mast …) at its evaluated pose: the footprint box
-        /// up to its body height may not reach above <see cref="EarthElevator.TopRadius"/>. Returns <c>place.tooHigh</c>
+        /// up to its body height may not reach above <see cref="EarthElevator.TopRadiusAt"/>. Returns <c>place.tooHigh</c>
         /// (argument = metres over) or null; null as well when the limit is unknown or the placement is already refused.
         /// </summary>
         internal string HeightProblem(in Planets.Placement.PlacementResult result, Planets.Placement.PlacementFootprint footprint,
             out object argument)
         {
             argument = null;
-            float top = Elevator ? Elevator.TopRadius : 0;
-            if (!result.Valid || !(top > 0) || footprint == null) return null;
+            if (!result.Valid || !Elevator || footprint == null) return null;
             var frame = planet.transform;
             Vector3 centre = frame.InverseTransformPoint(result.Pose.position);
             Quaternion rotation = Quaternion.Inverse(frame.rotation) * result.Pose.rotation;
             Vector2 half = footprint.Size * .5f;
             return global::PlanetHarvest.Construction.ModuleRules.TooHigh(centre, rotation, new Vector3(-half.x, 0, -half.y),
-                new Vector3(half.x, footprint.BodyHeight, half.y), top, out argument);
+                new Vector3(half.x, footprint.BodyHeight, half.y), Elevator.TopRadiusAt(centre), out argument);
         }
 
         /// <summary>New rules of a sorter (host and solo, #238); the ledger checks them.</summary>
@@ -2287,7 +2299,6 @@ namespace PlanetHarvest.Mining
         private void WarnChains(Vector3 portShift)
         {
             if (Crew != null && Crew.IsGuest) return;
-            WarnPartsAbove(portShift);
             if (!Beams) return;
             int count = Beams.LinesOutOfRangeAfter(portShift, chainsAtRisk);
             if (count == 0) return;
@@ -2303,27 +2314,6 @@ namespace PlanetHarvest.Mining
             if (names.Length > 0) text += ": " + names;
             Notify(MessageTime == Time.unscaledTime && !string.IsNullOrEmpty(BuildMessage) ? BuildMessage + "  ·  " + text : text);
             if (Crew) Crew.NoticeGuests("platform.chainsAtRisk", count);
-        }
-
-        /// <summary>Parts (construction modules and buildings) above the height limit once the platform has sunk by <paramref name="shift"/>.</summary>
-        public int PartsAboveAfter(Vector3 shift)
-        {
-            float top = Elevator ? Elevator.TopRadiusAfter(shift) : 0;
-            if (!(top > 0)) return 0;
-            return (Modules ? Modules.CountAbove(top) : 0) + (Buildings ? Buildings.CountAbove(top) : 0);
-        }
-
-        /// <summary>
-        /// Rule 8: the sinking warning also names how many parts will stand above the lowered height limit (they stay and
-        /// keep working; only new or moved ones are refused). Appended to the platform notice of the same frame.
-        /// </summary>
-        private void WarnPartsAbove(Vector3 shift)
-        {
-            int parts = PartsAboveAfter(shift);
-            if (parts == 0) return;
-            string text = UI.Localization.Format("platform.partsAbove", parts);
-            Notify(MessageTime == Time.unscaledTime && !string.IsNullOrEmpty(BuildMessage) ? BuildMessage + "  ·  " + text : text);
-            if (Crew) Crew.NoticeGuests("platform.partsAbove", parts);
         }
 
         /// <summary>
@@ -3350,6 +3340,8 @@ namespace PlanetHarvest.Mining
                 return;
             }
             if (lift != null) return;
+            // Emote wheel, a held emote, a seat or a game table take the frame (#543 ff.).
+            if (Fun && Fun.Step()) return;
             if (Location == Station.CrewLocation.Planet && Elevator && Elevator.LiftAt(transform.position, out bool fromDeck) is Logistics.GravLift near)
             {
                 AtLift = fromDeck ? 1 : 2;
@@ -3547,6 +3539,8 @@ namespace PlanetHarvest.Mining
                 Buildings.Aim(building.Id);
                 if (player.InteractPressed)
                 {
+                    // Furniture has no window (#545): E sits down or starts a game, on anything else of it E does nothing.
+                    if (Fun && Fun.Use(Buildings.Ledger.Find(building.Id))) return;
                     Crew.ShowGesture(Characters.Gesture.Interact);
                     Buildings.Use(building.Id);
                     Equipment.Select(Equipment.Slot, Inventory);

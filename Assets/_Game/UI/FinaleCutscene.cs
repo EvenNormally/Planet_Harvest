@@ -28,6 +28,12 @@ namespace PlanetHarvest.UI
     public sealed class FinaleCutscene : MonoBehaviour
     {
         private const float FarPlane = 6500, SpaceHaze = .04f;
+        /// <summary>
+        /// Clock of the shake (s). The game leaves it empty and shakes in real time; the film tools, whose pictures take
+        /// longer than a sixtieth to draw, set the time of the film (#541).
+        /// </summary>
+        public static float? ShakeTime;
+
         /// <summary>Strongest shake of the scene with "reduce motion" (m).</summary>
         private const float GentleShake = .06f;
 
@@ -280,7 +286,7 @@ namespace PlanetHarvest.UI
                 }
             }
             if (UiMotion.Reduced) shake = Mathf.Min(shake, GentleShake * (phase == FinalePhase.Explosion ? 10 : 1));
-            float now = Time.unscaledTime * 11;
+            float now = (ShakeTime ?? Time.unscaledTime) * 11;
             eye += side * ((Mathf.PerlinNoise(now, .3f) - .5f) * 2 * shake) + up * ((Mathf.PerlinNoise(.7f, now) - .5f) * 2 * shake) +
                    other * ((Mathf.PerlinNoise(now, 5.1f) - .5f) * 2 * shake);
             Vector3 direction = look - eye;

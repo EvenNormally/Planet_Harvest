@@ -42,7 +42,7 @@ sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "pumpen")))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "common")))
 
 import bpy  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import mesh_audit  # noqa: E402
@@ -336,7 +336,10 @@ class Building(P.Pump):
         self.motion = {}
         self.boxes = {}
         self.bright = set()
+        self.apart = tuple(getattr(mod, "BAKE_APART", ()))    # parts that wander: baked alone, they leave no shade on the others
+        self.facing = {}                      # anchor -> yaw in degrees (only anchors that do not look along +z)
         self.bake = True                      # False: no occlusion bake (quick audit runs, never for an export)
+        self.shade = getattr(mod, "SHADE", None)    # optional function(parts, reach) that corrects the baked occlusion of a level
 
     def part(self, name, pivot=(0, 0, 0), parent=None):
         if isinstance(parent, str):
@@ -349,6 +352,12 @@ class Building(P.Pump):
         if self.lod == 0:
             self.boxes[P.COLLIDER + name] = (tuple(p - s / 2 for p, s in zip(pos, size)), tuple(p + s / 2 for p, s in zip(pos, size)))
         super().collider(name, pos, size)
+
+    def anchor(self, name, point, parent, yaw=0.0):
+        """yaw: the anchor's own +z turned about y (Unity: Quaternion.AngleAxis(yaw, up)); 0 = as the model."""
+        super().anchor(name, point, parent)
+        if self.lod == 0 and yaw:
+            self.facing[name] = yaw
 
     def moving(self, name, pivot, parent, move, axis, amount, signal, hint, bright=False):
         """Declares a moving part (MOTION TABLE at the top). `bright` parts are hidden in the rest pose (telescopes): they
@@ -388,10 +397,23 @@ class Building(P.Pump):
         plain = K.bake_surface
         if not self.bake:
             K.bake_surface = lambda tool, reach=0.0: None
+        elif self.shade:
+            K.bake_surface = lambda tool, reach=0.0: (plain(tool, reach), self.shade(tool.parts, reach))
+        elif self.apart:
+            def bake(tool, reach=0.0):
+                plain(P.SimpleNamespace(parts=[p for p in tool.parts if p.name not in self.apart]), reach)
+                for p in tool.parts:
+                    if p.name in self.apart:
+                        plain(P.SimpleNamespace(parts=[p]), reach)
+            K.bake_surface = bake
         try:
             super().build_levels(build)
         finally:
             K.bake_surface = plain
+        for name, yaw in self.facing.items():
+            o = self.collection.objects[name]
+            o.rotation_mode = 'QUATERNION'
+            o.rotation_quaternion = Quaternion((0, 0, 1), math.radians(-yaw))
         for o in self.collection.objects:
             if o.type == 'MESH' and o.name.split("__")[0] in self.bright:
                 col = o.data.color_attributes["Col"]
@@ -429,6 +451,8 @@ class Building(P.Pump):
         parents = {p.name: p.parent.name if p.parent else None for p in self.parts}
         entry["moving"] = [{"name": n, "parent": parents[n], "pivot": pivots[n], **m} for n, m in self.motion.items()]
         entry["parts"] = {k: v for k, v in entry["parts"].items() if not self._proxy(k)}
+        for name, yaw in self.facing.items():
+            entry["anchors"][name]["yaw"] = yaw
         entry["colliders"] = {n: {"centre": [round((a + b) / 2, 4) for a, b in zip(lo, hi)], "size": [round(b - a, 4) for a, b in zip(lo, hi)]}
                               for n, (lo, hi) in self.boxes.items()}
         with open(path, "w", encoding="utf-8") as fh:
@@ -471,9 +495,30 @@ class Building(P.Pump):
         return out
 
 
+def furniture_rules(r, mod):
+    """Rules of a module with FURNITURE = True, in place of the pump kit's building rules: a piece of furniture on a grid cell has
+    no status lamp, console, port or least height. PARTS and ANCHORS have to be there, a collider too, and every point stays
+    5 cm inside the footprint, so two pieces on neighbouring cells never touch."""
+    parts, anchors = {p.name for p in r.parts}, {n for n, _, _ in r.anchors}
+    bad = [f"part {n} missing" for n in mod.PARTS if n not in parts]
+    bad += [f"anchor {n} missing" for n in getattr(mod, "ANCHORS", ()) if n not in anchors]
+    if not any(r._proxy(n) for n in parts):
+        bad.append("no collider proxy")
+    lo, hi = r.visible_bounds()
+    for i, axis, side in ((0, "x", r.footprint[0]), (2, "z", r.footprint[1])):
+        if lo[i] < 0.05 - side / 2 or hi[i] > side / 2 - 0.05:
+            bad.append(f"{axis} {lo[i]:.3f}..{hi[i]:.3f} is not 5 cm inside the footprint of {side} m")
+    if lo[1] < -0.04:
+        bad.append(f"reaches {lo[1]:.3f} m below the foot")
+    if abs(hi[1] - r.height) > 0.08:
+        bad.append(f"top at {hi[1]:.3f} m, the rules assume {r.height} m")
+    return bad
+
+
 def check(r, mod):
-    """Contract violations (empty = fine): the pump kit's building rules plus the module's clear volumes and motion list."""
-    bad = P.check(r, mod)
+    """Contract violations (empty = fine): the pump kit's building rules (furniture: its own) plus the module's clear volumes and
+    motion list."""
+    bad = furniture_rules(r, mod) if getattr(mod, "FURNITURE", False) else P.check(r, mod)
     names = {p.name for p in r.parts}
     for n in r.motion:
         if n not in names:

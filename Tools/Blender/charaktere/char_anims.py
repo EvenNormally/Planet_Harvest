@@ -10,9 +10,15 @@ joints. Every ground gait starts with the touchdown of the left foot, so the cli
 
 Clip contract (Assets/_Game/Editor/CharacterAssetBuilder.cs): base layer Idle, Stroll, Walk, Run, WalkBack, StrafeLeft,
 StrafeRight, JumpUp, Fall, Land, Cheer, Swim, SwimTread, Ride; upper-body layer (chest, neck, head, arms) Hold, Drill,
-Switch, Interact, Deliver, Wave. Speeds and strides: KIT_READY.md, section Manifest.
+Switch, Interact, Deliver, Wave. Emotes and seats: whole body Dance, SitGround, SitSeat (loops); upper body Clap, Point,
+Shrug, HighFive (once, from and back to the relaxed stance of Wave; pelvis and legs stay in it). Speeds, strides and the
+frames of a hit: KIT_READY.md.
+
+Hands that meet or rest on something are placed like the feet: Skeleton.solve_arm() bends the arm to a target.
 """
 import math
+
+from mathutils import Vector
 
 import char_gait as G
 
@@ -522,9 +528,179 @@ def wave(P, B, t):
     return stand(B, p)
 
 
+# ------------------------------------------------------------------ emotes
+# The gestures play on the masked upper-body layer: they bend the chest, never spine, pelvis or legs (those are masked out).
+def shoulder_at(B, s):
+    """Rest place of a shoulder joint (armature space: right, forward, up). Hand targets are measured from it, so they
+    follow the proportions of the build."""
+    return B.sk.rest["UpperArm_" + ("R" if s > 0 else "L")].translation
+
+
+def glove(P):
+    """Scale of the glove (char_specs.build_glove); the curled fingers stand 0.09 of it out of the palm."""
+    return 1.10 * P["G"]
+
+
+def dance(P, B, t):
+    """Four beats per cycle at 120 a minute: the weight swings from foot to foot and the free heel comes up on its ball,
+    the arm over the standing foot goes up while the other one pumps low, the trunk turns once each way."""
+    st = style(P)
+    ph = TAU * t
+    side = math.sin(2 * ph)  # +1 = weight on the right foot; one foot per beat
+    beat = math.cos(4 * ph)  # +1 between the beats: knees soft, -1 on the beat: hips out, body tall
+    p = base(P)
+    p.add("Hips", 2, 8 * math.sin(ph) - 3 * side, -8 * side)
+    p.add("Spine", 2 + 2 * beat, 5 * math.sin(ph) + 2 * side, 11 * side)
+    p.add("Chest", 1.5 * beat, 5 * math.sin(ph - 0.4), 4 * side)
+    p.add("Head", -4 + 5 * math.cos(4 * ph - 0.7), -9 * math.sin(ph), -13 * math.sin(2 * ph - 0.4))
+    late = math.sin(2 * ph - 0.35)
+    for name, s in (("L", -1), ("R", 1)):
+        up = smooth(0.5 + 0.5 * late * s)
+        p.add("UpperArm_" + name, lerp(16, 12, up), 0, side_out(s, lerp(16, 108, up) + st["out"] * (1 - up)))
+        p.add("LowerArm_" + name, lerp(62, 12, up) + 7 * math.cos(4 * ph - 0.5))
+        p.add("Shoulder_" + name, 0, 0, side_out(s, 9 * up))
+    p.add("BackpackSocket", 2.5 * st["lag"] * math.cos(4 * ph - 1.0), 0, 2 * math.sin(2 * ph - 0.8))
+    p.root(-0.034 - 0.020 * st["bounce"] * beat, 0, 0.058 * side)
+    return stand(B, p, {"L": dict(pitch=-24 * smooth(side)), "R": dict(pitch=-24 * smooth(-side))})
+
+
+def seated_breath(p, t):
+    """Two breaths and a slow look to both sides; pelvis and legs rest."""
+    breath, late = math.sin(2 * TAU * t), math.sin(2 * TAU * t - 0.6)
+    p.add("Chest", 1.6 * breath).add("Spine", 0.5 * breath)
+    p.add("Head", -1.4 * late, 9 * math.sin(TAU * t), 1.5 * math.sin(TAU * t))
+    p.add("BackpackSocket", 0.7 * late)
+    for side, s in (("L", -1), ("R", 1)):
+        p.add("Shoulder_" + side, 0, 0, side_out(s, 1.2 * breath))
+    return p
+
+
+def seated(P, B, height, feet, trunk, hands, knee_out):
+    """t -> pose of a figure that sits at `height`: Body.sit finds the pelvis once, the hands stay on the legs while the
+    chest breathes. hands(side, s, pose) -> arguments for Skeleton.solve_arm."""
+    rest = B.sit(Pose(trunk), height, feet, knee_out)
+
+    def pose(t):
+        p = seated_breath(Pose(rest), t)
+        for side, s in (("L", -1), ("R", 1)):
+            B.sk.solve_arm(p, side, *hands(side, s, p))
+        return p
+
+    return pose
+
+
+def thigh_line(B, p, side):
+    return B.sk.world(p, "UpperLeg_" + side).translation, B.sk.world(p, "LowerLeg_" + side).translation
+
+
+def sit_ground(P, B):
+    """On the ground, leaning back a little: legs forward with raised knees, heels down and toes up, the arms prop the
+    figure up beside the pelvis."""
+    g = glove(P)
+    trunk = Pose(base(P)).add("Hips", -6).add("Spine", 2).add("Chest", 3).add("Head", -3)
+    feet = {side: dict(x=s * 0.05, y=0.53, yaw=-s * 16.0, pitch=24.0) for side, s in (("L", -1), ("R", 1))}
+
+    def hands(side, s, p):
+        wrist = (s * (0.30 * P["W"] + 0.12), -0.04, 0.235 * g)
+        return wrist, (s * 0.4, -1.0, 0.0), (0, 0.3, -1), (s * 0.25, 0.1, -1)
+
+    return seated(P, B, SEATS["SitGround"], feet, trunk, hands, 9.0)
+
+
+def sit_seat(P, B):
+    """On a bench whose top is SEATS["SitSeat"] above the ground, the figure root on the ground below the seat: shins
+    upright, soles flat in front of the edge, hands on the thighs."""
+    g = glove(P)
+    # the pelvis sits a little in front of the root, so calves and heels clear the edge and the pack a backrest
+    trunk = Pose(base(P)).add("Spine", 8).add("Chest", 5).add("Head", -11).root(0, 0.08)
+    feet = {side: dict(x=s * 0.012, y=0.39, yaw=-s * 4.0) for side, s in (("L", -1), ("R", 1))}
+
+    def hands(side, s, p):
+        hip, knee = thigh_line(B, p, side)
+        wrist = hip.lerp(knee, 0.90) + Vector((s * 0.13 * P["L"] ** 2, 0, 0.022 + 0.158 * lerp(P["L"], P["D"], 0.5) + 0.085 * g))
+        return wrist, (s * 1.0, 0.0, 0.3), (0, -0.2, -1), (-s * 0.25, 1, -0.25)
+
+    return seated(P, B, SEATS["SitSeat"], feet, trunk, hands, 2.0)
+
+
+#: clap: frames of the four hits, for the sound
+CLAP_FRAMES, CLAP_HITS = 40, (10, 16, 22, 28)
+
+
+def clap(P, B, t):
+    """Four claps in front of the chest."""
+    rest = base(P)
+    g = glove(P)
+    f = t * CLAP_FRAMES
+    shut = G.Curve([(6, 0.0)] + [k for hit in CLAP_HITS for k in ((hit, 1.0), (hit + 3, 0.0))])(f)
+    k = smooth(f / 7) if f < 20 else 1 - smooth((f - 30) / 10)
+
+    def arms(x, fwd, up, tent):
+        p = Pose(base(P)).add("Chest", 2).add("Head", 3)
+        for side, s in (("L", -1), ("R", 1)):
+            p.add("Shoulder_" + side, 18)
+            sh = shoulder_at(B, s)
+            B.sk.solve_arm(p, side, (s * x, sh.y + fwd, sh.z + up), (s * 1.0, 0.0, -0.2), (-s, -tent, 0.0), (-s * tent, 0.72, 0.70))
+        return p
+
+    x = abs(shoulder_at(B, 1).x)
+    # the fingertips meet: 0.177 of the glove between wrist and middle at this slant leaves half a centimetre
+    apart, closed = (x + 0.14, 0.34, -0.12, 0.2), (0.177 * g, 0.42, -0.06, 0.6)
+    p = mix(rest, arms(*(lerp(a, c, shut) for a, c in zip(apart, closed))), k)
+    p.add("Head", 3 * shut * k).add("BackpackSocket", 1.5 * shut * k)
+    return stand(B, p)
+
+
+def point(P, B, t):
+    """The right arm stretches forward at shoulder height and stays there for half a second."""
+    rest = base(P)
+    aim = Pose(base(P)).add("Chest", 4, 12).add("Head", -2, -10)
+    sh = shoulder_at(B, 1)
+    B.sk.solve_arm(aim, "R", (sh.x + 0.03, sh.y + 0.60, sh.z + 0.02), (0.7, 0, -1), (-0.35, 0, -1), (0, 1, 0.06))
+    aim.add("UpperArm_L", -6, 0, side_out(-1, 4)).add("LowerArm_L", 14)
+    f = t * 32
+    k = G.Curve(((0, 0), (2, -0.06), (8, 1.04), (11, 1.0), (22, 1.0), (32, 0)))(f)
+    return stand(B, mix(rest, aim, k))
+
+
+def shrug(P, B, t):
+    """Shoulders up, forearms out, palms to the sky, the head tilts."""
+    rest = base(P)
+    up = Pose(base(P)).add("Head", -3, 0, 9).add("Chest", -2)
+    for side, s in (("L", -1), ("R", 1)):
+        up.add("Shoulder_" + side, 0, 0, side_out(s, 13))
+        sh = shoulder_at(B, s)
+        B.sk.solve_arm(up, side, (sh.x + s * 0.20, sh.y + 0.20, sh.z - 0.13), (s * 0.25, -0.5, -1), (0, 0, 1), (s * 0.75, 0.65, 0.0))
+    f = t * 32
+    k = G.Curve(((0, 0), (8, 1.05), (11, 1.0), (15, 0.94), (20, 1.0), (32, 0)))(f)
+    return stand(B, mix(rest, up, k))
+
+
+def high_five(P, B, t):
+    """The right hand goes up beside the helmet, palm forward, waits a second and slaps forward in the middle of it."""
+    rest = base(P)
+
+    def hand(fwd, up, tip):
+        p = Pose(base(P)).add("Chest", 0, 7, -11).add("Head", -4, -5, -4)
+        p.add("Shoulder_R", 0, 0, side_out(1, 20))
+        sh = shoulder_at(B, 1)
+        B.sk.solve_arm(p, "R", (sh.x + 0.26, sh.y + fwd, sh.z + up), (1, -0.2, -0.3), (-0.1, 1, tip), (0.12, -tip, 1))
+        p.add("UpperArm_L", -8, 0, side_out(-1, 6)).add("LowerArm_L", 18)
+        return p
+
+    f = t * 40
+    slap = G.Curve(((14, 0), (17, -0.25), (20, 1.0), (25, 0)))(f)
+    k = G.Curve(((0, 0), (8, 1.0), (32, 1.0), (40, 0)))(f)
+    return stand(B, mix(rest, mix(hand(0.17, 0.55, 0.0), hand(0.36, 0.48, -0.35), slap), k))
+
+
 #: clips whose feet stay on (or return to) the ground: the clip check wants no sole below it
 GROUND = ("Idle", "Stroll", "Walk", "Run", "WalkBack", "StrafeLeft", "StrafeRight", "JumpUp", "Land", "Cheer", "Hold",
-          "Drill", "Switch", "Interact", "Deliver", "Wave")
+          "Drill", "Switch", "Interact", "Deliver", "Wave", "Dance", "SitGround", "SitSeat", "Clap", "Point", "Shrug",
+          "HighFive")
+#: clips that sit: height of the seat above the ground (metres). Their feet are checked like all others; clipcheck.seat()
+#: also wants pelvis and thighs on the seat and nothing else of the figure below it
+SEATS = {"SitGround": 0.0, "SitSeat": 0.45}
 
 
 def clips(P, body=None):
@@ -559,4 +735,11 @@ def clips(P, body=None):
         still("SwimTread", 40, True, tread),
         still("Ride", 48, True, ride),
         still("Wave", 40, False, wave, B),
+        still("Dance", 48, True, dance, B),
+        ("SitGround", 96, True, sit_ground(P, B), {"speed": 0.0}),
+        ("SitSeat", 96, True, sit_seat(P, B), {"speed": 0.0}),
+        still("Clap", CLAP_FRAMES, False, clap, B),
+        still("Point", 32, False, point, B),
+        still("Shrug", 32, False, shrug, B),
+        still("HighFive", 40, False, high_five, B),
     ]

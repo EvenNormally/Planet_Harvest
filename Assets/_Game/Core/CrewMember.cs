@@ -65,6 +65,11 @@ namespace PlanetHarvest.Core
         public int Act;
         /// <summary>Gesture counter last played on this member's figure (-1: none seen yet, the first one only syncs).</summary>
         public int GestureSeen = -1;
+        /// <summary>Last gesture played on this member's figure and when (unscaled seconds): the high-five rule reads it.</summary>
+        public int GestureCode;
+        public float GestureAt = float.NegativeInfinity;
+        /// <summary>Host: when this member last nudged somebody (spam guard).</summary>
+        public float NudgeAt = -10;
         public TMPro.TextMeshPro Tag;
 
         public CrewMember(int seat, UpgradeCatalog catalog)

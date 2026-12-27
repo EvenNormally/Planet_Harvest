@@ -38,8 +38,10 @@ namespace PlanetHarvest.Construction
     public struct ModuleWorld
     {
         public int CompletedContracts;
-        /// <summary>Highest allowed distance from the planet centre (<see cref="HeightLimit.TopRadius"/>); 0 = no limit.</summary>
+        /// <summary>Muzzle radius of the height limit (<see cref="HeightLimit.TopRadiusAt"/>); 0 = no limit.</summary>
         public float TopRadius;
+        /// <summary>Original surface radius at a planet-local point (cached delegate); null = only <see cref="TopRadius"/> limits.</summary>
+        public Func<Vector3, float> SurfaceRadius;
     }
 
     /// <summary>Outcome of <see cref="ModuleRules.Check"/>; the geometry is filled also when the check fails (ghost).</summary>
@@ -171,12 +173,10 @@ namespace PlanetHarvest.Construction
             else if (world.TopRadius > 0)
             {
                 Bounds(entry, out Vector3 min, out Vector3 max);
-                float highest = HeightLimit.HighestRadius(check.Position, check.Rotation, min, max);
-                if (HeightLimit.Exceeds(highest, world.TopRadius, out float over))
-                {
-                    placeReason = "place.tooHigh";
-                    placeArgument = TooHighArgument(over);
-                }
+                float top = world.SurfaceRadius != null
+                    ? HeightLimit.TopRadiusAt(world.TopRadius, world.SurfaceRadius(check.Position))
+                    : world.TopRadius;
+                placeReason = TooHigh(check.Position, check.Rotation, min, max, top, out placeArgument);
             }
 
             if (reason == null && placeReason != null)

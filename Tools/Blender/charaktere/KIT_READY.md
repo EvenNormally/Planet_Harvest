@@ -32,10 +32,33 @@ Abspieltempo in Unity: `animator.speed = echtes Tempo / speed` (Maßstab der Fig
 | `WalkBack` | 3,0 | rückwärts (−Z) |
 | `StrafeLeft` | 3,5 | links (−X) |
 | `StrafeRight` | 3,5 | rechts (+X) |
-| alle übrigen (`Idle`, `JumpUp`, `Fall`, `Land`, `Cheer`, `Hold`, `Drill`, `Switch`, `Interact`, `Deliver`, `Swim`, `SwimTread`, `Ride`, `Wave`) | 0 | keine |
+| alle übrigen (`Idle`, `JumpUp`, `Fall`, `Land`, `Cheer`, `Hold`, `Drill`, `Switch`, `Interact`, `Deliver`, `Swim`, `SwimTread`, `Ride`, `Wave`, `Dance`, `SitGround`, `SitSeat`, `Clap`, `Point`, `Shrug`, `HighFive`) | 0 | keine |
 
 Phasenlage: `Stroll`, `Walk`, `Run`, `WalkBack` und die Seitschritte beginnen bei t = 0 mit dem Aufsatz des linken Fußes,
 der rechte setzt bei t = 0,5 auf. In einem Mischbaum mit normierter Zeit laufen sie deshalb synchron.
+
+### Emotes und Sitzen
+
+| Clip | Bilder | Ebene | Inhalt und wichtige Bilder (24 je Sekunde) |
+| --- | --- | --- | --- |
+| `Dance` | 48, Schleife | ganzer Körper | vier Schläge zu 12 Bildern (120 je Minute); das Gewicht wechselt je Schlag den Fuß, der Ballen bleibt stehen |
+| `SitGround` | 96, Schleife | ganzer Körper | sitzt am Boden, Beine nach vorn, Hände seitlich aufgestützt |
+| `SitSeat` | 96, Schleife | ganzer Körper | sitzt auf 0,45 m, Wurzel am Boden unter dem Sitz, Hände auf den Oberschenkeln |
+| `Clap` | 40, einmalig | Oberkörper | vier Schläge bei Bild 10, 16, 22 und 28 (`CLAP_HITS`) |
+| `Point` | 32, einmalig | Oberkörper | rechter Arm nach vorn, gestreckt von Bild 8 bis 22 |
+| `Shrug` | 32, einmalig | Oberkörper | Schultern oben von Bild 8 bis 20 |
+| `HighFive` | 40, einmalig | Oberkörper | rechte Hand oben von Bild 8 bis 32, Schlag nach vorn bei Bild 20 |
+
+- Die Gesten beginnen und enden in der Ruhehaltung von `Wave` und bewegen nur, was auf der Oberkörper-Ebene ankommt
+  (Brust, Kopf, Arme); Becken, Bauch und Beine stehen still.
+- **Bank für `SitSeat`:** Die Unterschenkel sind kurz (Kniegelenk 0,50 m über dem Boden), deshalb fallen die Oberschenkel nach
+  vorn ab. Das Becken sitzt 8 cm vor der Wurzel, das Gesäß liegt bei 0 bis 5 cm vor ihr auf; davor sinken die Oberschenkel
+  bis zu 8 cm in die Fläche ein (von außen nicht zu sehen). Vorderkante der Sitzfläche deshalb höchstens 15 cm vor der Wurzel (Waden
+  beginnen bei 18 bis 20 cm, bei Yellow schon bei 14 cm), Lehne mindestens 40 cm dahinter (Rucksack, Yellow 39 cm). Breite je Platz 0,8 bis 0,95 m,
+  Yellow 1,2 m; Scheitel auf 1,71 m, Yellow 1,84 m.
+- `HighFive`: Der Arm ist kurz; die Fingerspitzen kommen auf 1,95 bis 2,08 m, also etwa auf Helmhöhe, neben dem Helm. Bei Bild 20 liegt die Hand
+  0,40 m rechts und 0,31 m vor der Wurzel (Yellow 0,49 / 0,35). Rechte Hände zweier Figuren treffen sich also, wenn beide sich mit
+  0,8 m Abstand und 0,8 m seitlichem Versatz (der andere steht rechts) gegenüberstehen.
 
 ## Körper
 
@@ -94,7 +117,11 @@ aus der Armatur, die Sohlenform aus `Body_LOD0`: Nach Änderungen am Körper nur
 - **Charakter je Figur:** `STYLES`. Paare wie `walk=(14, 4)` sind Bilder je Zyklus und Bilder Standphase; die Bildzahl
   bleibt gerade, damit beide Aufsätze auf ganze Bilder fallen.
 - **Stehende Clips:** `stand(B, pose, feet)` stellt die Füße, egal wo das Becken ist. Beinwinkel nie von Hand setzen.
+- **Hände mit Ziel:** `Skeleton.solve_arm` beugt den Arm zu einem Punkt (Klatschen, Hände auf den Beinen, High-Five) und dreht
+  die Handfläche. Ziele an Schultergelenk, `W`, `L` und `glove(P)` messen, damit alle vier Figuren sie treffen.
+- **Sitzen:** `Body.sit` senkt das Becken, bis die Unterseite hinter den Hüftgelenken auf der Höhe aus `SEATS` liegt.
 - **Prüfung:** `… build_characters.py -- Orange Blue Yellow Green --no-export --clipcheck`. Grenzen je Bodenclip: Sohle
   höchstens 1 cm unter dem Boden; in den Laufclips Rutschen höchstens 2 cm je Standphase, Standfuß höchstens 1 cm über dem
-  Boden. Gemessen wird auch zwischen den Bildern (kubisch, wie im Spiel). Verstöße und Durchdringungen in einem Clip enden mit
+  Boden. Sitzclips (`SEATS`) prüft zusätzlich `clipcheck.seat`: Gesäß höchstens 1 cm neben der Sitzhöhe, Rumpf, Rucksack und
+  Arme nicht darunter, beide Sohlen am Boden, nichts tiefer als 1 cm darunter. Gemessen wird auch zwischen den Bildern (kubisch, wie im Spiel). Verstöße und Durchdringungen in einem Clip enden mit
   Rückgabewert 1; die Ruhehaltung (`Rest`) wird nur gemeldet, das Spiel zeigt sie nie.

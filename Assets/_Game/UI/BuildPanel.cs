@@ -49,11 +49,11 @@ namespace PlanetHarvest.UI
             UnpinName = "HotbarEntfernen", OverlayName = "HotbarZuweisung", DetailName = "Details";
         /// <summary>A second click on the same card or upgrade within this time is a double click.</summary>
         public const float DoubleClickSeconds = .3f;
-        /// <summary>Category pills: <see cref="BuildingCategory"/> 0..5.</summary>
-        public const int Categories = 6;
+        /// <summary>Category pills: <see cref="BuildingCategory"/> 0..6.</summary>
+        public const int Categories = 7;
 
         // Layout in reference pixels (ScreenKit.Veil scales the sheet to the screen).
-        private const float Width = 1180, Height = 700, PillY = 66, PillW = 176, PillH = 40, PillGap = 10, PillX = 24,
+        private const float Width = 1180, Height = 700, PillY = 66, PillW = 154, PillH = 40, PillGap = 8, PillX = 24,
             BodyY = 116, BodyH = 524, GridX = 20, GridW = 792, DetailX = 824, DetailW = 336, FooterY = 656,
             CardW = 244, CardH = 196, GapX = 12, GapY = 14, Inset = 6, ViewportX = 12, ViewportY = 12, ViewportH = 500,
             BarW = 66, RowY = 200, RowStep = 21;
@@ -61,17 +61,17 @@ namespace PlanetHarvest.UI
         private const string CancelAction = "Build/Cancel", RemoveAction = "Build/Remove", MoveAction = "Build/Move",
             UpgradeAction = "Build/Upgrade";
 
-        private static readonly string[] CategoryIds = { "logistics", "vehicles", "robots", "resources", "base", "construction" };
+        private static readonly string[] CategoryIds = { "logistics", "vehicles", "robots", "resources", "base", "construction", "furnishing" };
         private static readonly string[] CategoryKeys =
         {
             "building.category.logistics", "building.category.vehicles", "building.category.robots", "building.category.resources",
-            "building.category.base", "building.category.construction"
+            "building.category.base", "building.category.construction", "building.category.furnishing"
         };
         private static readonly string[] SlotKeys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
         private static readonly Key[] DigitKeys =
             { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
         /// <summary>Symbols of the category tabs, in the order of <see cref="CategoryIds"/>.</summary>
-        private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Robot, Icon.ActMine, Icon.Building, Icon.ActBuild };
+        private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Robot, Icon.ActMine, Icon.Building, Icon.ActBuild, Icon.Seat };
 
         private sealed class FactView
         {
@@ -116,7 +116,15 @@ namespace PlanetHarvest.UI
         private Card[] visible;
         private int visibleCount;
         private Card selected;
-        private readonly int[] remembered = { -1, -1, -1, -1, -1, -1 };
+        /// <summary>Last selected card per category (-1 = none yet); one place per category, however many there are.</summary>
+        private readonly int[] remembered = NoneRemembered();
+
+        private static int[] NoneRemembered()
+        {
+            var none = new int[Categories];
+            for (int i = 0; i < none.Length; i++) none[i] = -1;
+            return none;
+        }
         private int category, lastCategory = -1;
         private readonly Button[] pills = new Button[Categories];
         private readonly TextMeshProUGUI[] pillLabels = new TextMeshProUGUI[Categories];

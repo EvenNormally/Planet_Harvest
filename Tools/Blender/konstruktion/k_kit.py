@@ -23,6 +23,8 @@ A module provides
     GROUND (optional)               ground of the mesh audit, default None: plates hang below y = 0 and walls reach into them, so
                                     every side counts as visible
     AUDIT_ALLOW, JOINT_ALLOW        exceptions with reason (../common/README.md, k_fugen.py)
+    INSERT (optional)               a leaf that the game hangs into a frame and moves as a whole (k_einsatz.py): its own volume in LO/HI,
+                                    no joint check, EXACT is free. Everything else holds for it like for the parts of the grid
     VIEWS, LIFT                     review pictures; LIFT raises the part above the picture's ground
     build(r)                        draws the part and declares the colliders (runs once per level of detail)
 """
@@ -225,6 +227,8 @@ class Construction(G.Building):
         for key in ("footprint", "height", "moving"):
             entry.pop(key, None)
         entry["volume"] = {"lo": list(self.mod.LO), "hi": list(self.mod.HI)}
+        if getattr(self.mod, "INSERT", None):
+            entry["insert"] = self.mod.INSERT
         for name, degrees in self.tilt.items():
             entry["colliders"][name]["unity_euler"] = [round(-degrees, 4), 0, 0]
         with open(path, "w", encoding="utf-8") as fh:
@@ -254,13 +258,14 @@ def check(r, mod):
     have = sorted(n[len(P.COLLIDER):] for n in r.boxes)
     if have != sorted(mod.COLLIDERS):
         bad.append(f"colliders {have}, expected {sorted(mod.COLLIDERS)}")
+    exact = getattr(mod, "EXACT", {}) if getattr(mod, "INSERT", None) else mod.EXACT
     for level in range(3):
         lo, hi = r.level_bounds(level)
         for i, axis in enumerate("xyz"):
             if lo[i] < mod.LO[i] - TOLERANCE or hi[i] > mod.HI[i] + TOLERANCE:
                 bad.append(f"LOD{level}: {axis} {lo[i]:.4f}..{hi[i]:.4f} leaves the module volume {mod.LO[i]}..{mod.HI[i]}")
-            if axis in mod.EXACT:
-                a, b = mod.EXACT[axis]
+            if axis in exact:
+                a, b = exact[axis]
                 if abs(lo[i] - a) > TOLERANCE or abs(hi[i] - b) > TOLERANCE:
                     bad.append(f"LOD{level}: {axis} {lo[i]:.4f}..{hi[i]:.4f}, must be exactly {a}..{b}")
     for title, lo, hi in getattr(mod, "CLEAR", ()):

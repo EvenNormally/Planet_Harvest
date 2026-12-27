@@ -16,7 +16,9 @@ namespace PlanetHarvest.Planets
     [DefaultExecutionOrder(200)]
     public sealed class GrassRenderer : MonoBehaviour
     {
-        public const float Radius = 36, NearRadius = 16;
+        public const float NearRadius = 16;
+        /// <summary>Not a constant: film pictures draw the grass farther (#541); the game never changes it.</summary>
+        public static float Radius = 36;
         /// <summary>
         /// Chunk generation budget per frame (milliseconds). Chunks changed by mining get more, nearest first, but no longer
         /// all at once: a big cut shows all its chunks in one frame (VoxelPlanet), and the grass follows over a few frames.
@@ -325,7 +327,7 @@ namespace PlanetHarvest.Planets
             block.SetColor("_Base", baseColour);
             block.SetColor("_Tip", tip);
             // Near clumps shrink away 12–16 m, far clumps grow in 11–15 m and shrink away 30–36 m.
-            block.SetVector("_Fade", near ? new Vector4(-2, -1, 12, NearRadius) : new Vector4(11, 15, 30, Radius));
+            block.SetVector("_Fade", near ? new Vector4(-2, -1, 12, NearRadius) : new Vector4(11, 15, Radius - 6, Radius));
             blocks[id] = block;
             return block;
         }

@@ -24,7 +24,9 @@ namespace PlanetHarvest.UI
         MouseLeft, MouseRight, MouseWheel,
         // Things that used to share the post on a base (#483): robot, the build plan (sheet with pen), a building, a
         // measure, the two heavy vehicles, the transport drone and the figure of the player.
-        Robot, Blueprint, Building, Measure, Borer, Excavator, Drone, Figure
+        Robot, Blueprint, Building, Measure, Borer, Excavator, Drone, Figure,
+        // Fun and furniture (#543 ff.): a seat (also the furnishing tab), the emote wheel and its fields.
+        Seat, Emote, Hand, HighFive, Clap, Note, Cheer, Shrug, Point
     }
 
     /// <summary>
@@ -145,6 +147,8 @@ namespace PlanetHarvest.UI
             Icon.Fork or Icon.Lash or Icon.Grapple or Icon.Splitter or Icon.Swarm or Icon.Singularity => UiKit.Cyan,
             Icon.Collector or Icon.Crawler or Icon.Leviathan or Icon.Teleport or Icon.Blueprint => UiKit.Cyan,
             Icon.Bike or Icon.Hauler or Icon.Drone or Icon.Radius or Icon.Measure or Icon.Figure => UiKit.Mint,
+            Icon.Seat => UiKit.Orange,
+            >= Icon.Emote and <= Icon.Point => UiKit.Mint,
             Icon.Lock => UiKit.Muted,
             >= Icon.ActOpen and <= Icon.MouseWheel => UiKit.Paper,
             _ => UiKit.Selection
@@ -194,8 +198,23 @@ namespace PlanetHarvest.UI
 
         private static float MouseBody(Vector2 p) => Box(p, new Vector2(0, 0), new Vector2(.56f, .84f), .5f);
 
-        /// <summary>Glyphs (action and mouse symbols) are drawn in one colour without the dark comic outline.</summary>
-        public static bool IsGlyph(Icon icon) => icon >= Icon.ActOpen && icon <= Icon.MouseWheel;
+        /// <summary>Glyphs (action and mouse symbols, the fun symbols) are drawn in one colour without the dark comic outline.</summary>
+        public static bool IsGlyph(Icon icon) => (icon >= Icon.ActOpen && icon <= Icon.MouseWheel) || (icon >= Icon.Seat && icon <= Icon.Point);
+
+        /// <summary>An open hand, fingers up: palm, four fingers, thumb to the left.</summary>
+        private static float OpenHand(Vector2 p)
+        {
+            float d = Box(p, new Vector2(.04f, -.36f), new Vector2(.36f, .34f), .2f);
+            d = Union(d, Stroke(p, new Vector2(-.24f, -.1f), new Vector2(-.3f, .5f), .095f));
+            d = Union(d, Stroke(p, new Vector2(-.04f, -.1f), new Vector2(-.06f, .7f), .095f));
+            d = Union(d, Stroke(p, new Vector2(.16f, -.1f), new Vector2(.18f, .64f), .095f));
+            d = Union(d, Stroke(p, new Vector2(.34f, -.14f), new Vector2(.4f, .42f), .09f));
+            return Union(d, Stroke(p, new Vector2(-.3f, -.4f), new Vector2(-.64f, -.06f), .1f));
+        }
+
+        /// <summary>A small figure: head, body, legs; the arms come from the caller.</summary>
+        private static float Body(Vector2 p) => Union(Union(Circle(p, new Vector2(0, .5f), .2f), Box(p, new Vector2(0, -.02f), new Vector2(.15f, .28f), .1f)),
+            Union(Stroke(p, new Vector2(-.08f, -.3f), new Vector2(-.2f, -.84f), .09f), Stroke(p, new Vector2(.08f, -.3f), new Vector2(.2f, -.84f), .09f)));
 
         private static float Shape(Icon icon, Vector2 p)
         {
@@ -526,6 +545,58 @@ namespace PlanetHarvest.UI
                     }
                     return d;
                 }
+                case Icon.Seat:
+                    // Armchair from the side: back, seat, arm rest, two legs.
+                    return Union(Union(Box(p, new Vector2(-.5f, .12f), new Vector2(.15f, .62f), .12f), Box(p, new Vector2(.04f, -.22f), new Vector2(.66f, .15f), .1f)),
+                        Union(Union(Box(p, new Vector2(-.5f, -.62f), new Vector2(.09f, .24f), .04f), Box(p, new Vector2(.56f, -.62f), new Vector2(.09f, .24f), .04f)),
+                            Union(Box(p, new Vector2(.5f, .04f), new Vector2(.09f, .22f), .04f), Box(p, new Vector2(.2f, .26f), new Vector2(.42f, .09f), .08f))));
+                case Icon.Emote:
+                {
+                    // A laughing face.
+                    float eyes = Union(Circle(p, new Vector2(-.3f, .22f), .12f), Circle(p, new Vector2(.3f, .22f), .12f));
+                    float mouth = Mathf.Max(Circle(p, new Vector2(0, -.08f), .46f), p.y + .12f);
+                    return Cut(Circle(p, Vector2.zero, .84f), Union(eyes, mouth));
+                }
+                case Icon.Hand:
+                    // Waving: the hand a little tilted, two short arcs of movement beside it.
+                    return Union(OpenHand(Rotate(p - new Vector2(-.12f, -.04f), -14) / .86f) * .86f,
+                        Union(Stroke(p, new Vector2(.62f, .5f), new Vector2(.78f, .2f), .07f), Stroke(p, new Vector2(.74f, -.06f), new Vector2(.84f, -.3f), .07f)));
+                case Icon.HighFive:
+                {
+                    // A hand and the burst of the clap above it.
+                    float hand = OpenHand((p - new Vector2(-.14f, -.2f)) / .8f) * .8f;
+                    float burst = Union(Stroke(p, new Vector2(.52f, .52f), new Vector2(.8f, .8f), .075f),
+                        Union(Stroke(p, new Vector2(.6f, .22f), new Vector2(.9f, .26f), .075f), Stroke(p, new Vector2(.3f, .66f), new Vector2(.34f, .92f), .075f)));
+                    return Union(hand, burst);
+                }
+                case Icon.Clap:
+                {
+                    // Two hands meeting, sparks above.
+                    float left = Box(Rotate(p - new Vector2(-.26f, -.2f), 24), Vector2.zero, new Vector2(.2f, .52f), .18f);
+                    float right = Box(Rotate(p - new Vector2(.26f, -.2f), -24), Vector2.zero, new Vector2(.2f, .52f), .18f);
+                    float sparks = Union(Stroke(p, new Vector2(0, .56f), new Vector2(0, .86f), .075f),
+                        Union(Stroke(p, new Vector2(-.34f, .5f), new Vector2(-.56f, .74f), .075f), Stroke(p, new Vector2(.34f, .5f), new Vector2(.56f, .74f), .075f)));
+                    return Union(Union(left, right), sparks);
+                }
+                case Icon.Note:
+                {
+                    // Two notes on one beam: dancing.
+                    float heads = Union(Circle(p, new Vector2(-.44f, -.52f), .24f), Circle(p, new Vector2(.36f, -.38f), .24f));
+                    float stems = Union(Box(p, new Vector2(-.26f, .06f), new Vector2(.07f, .6f)), Box(p, new Vector2(.54f, .2f), new Vector2(.07f, .6f)));
+                    float beam = Polygon(p, new Vector2(-.33f, .66f), new Vector2(.61f, .8f), new Vector2(.61f, .5f), new Vector2(-.33f, .36f));
+                    return Union(Union(heads, stems), beam);
+                }
+                case Icon.Cheer:
+                    // A figure with both arms up.
+                    return Union(Body(p), Union(Stroke(p, new Vector2(-.14f, .2f), new Vector2(-.56f, .74f), .09f), Stroke(p, new Vector2(.14f, .2f), new Vector2(.56f, .74f), .09f)));
+                case Icon.Shrug:
+                    // A figure with both forearms out and the palms up.
+                    return Union(Body(p), Union(Union(Stroke(p, new Vector2(-.14f, .2f), new Vector2(-.46f, -.02f), .09f), Stroke(p, new Vector2(-.46f, -.02f), new Vector2(-.76f, .2f), .09f)),
+                        Union(Stroke(p, new Vector2(.14f, .2f), new Vector2(.46f, -.02f), .09f), Stroke(p, new Vector2(.46f, -.02f), new Vector2(.76f, .2f), .09f))));
+                case Icon.Point:
+                    // A figure with one arm stretched out to the side.
+                    return Union(Body(p - new Vector2(-.22f, 0)), Union(Stroke(p, new Vector2(-.08f, .2f), new Vector2(.62f, .3f), .09f),
+                        Polygon(p, new Vector2(.94f, .34f), new Vector2(.58f, .56f), new Vector2(.62f, .08f))));
                 case Icon.Figure:
                     // Head and shoulders.
                     return Union(Circle(p, new Vector2(0, .4f), .34f),

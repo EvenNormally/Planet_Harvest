@@ -102,10 +102,18 @@ namespace PlanetHarvest.Tests
         {
             var ids = new List<string> { "hopper", "waterbeam", "mast", "robot", "sweeper", "giant" };
             ids.Add("hovernode");
-            foreach (var kind in Kinds) if (BuildingCatalog.IsGridKind(kind)) ids.Add(BuildingCatalog.Get(kind).Id);
+            foreach (var kind in Kinds) if (BuildingCatalog.IsGridKind(kind) && !Fun.Furnishings.Is(kind)) ids.Add(BuildingCatalog.Get(kind).Id);
             foreach (string id in ids)
             foreach (string key in new[] { "help." + id, BuildingSheet.PurposeKey(id), BuildingSheet.PortsKey(id) })
                 Assert.AreNotEqual(key, Localization.Text(key), key + " is missing");
+            // Furniture opens no window (#545), so it has no guide; the build plan still names its purpose and connections.
+            foreach (var kind in Kinds)
+            {
+                if (!Fun.Furnishings.Is(kind)) continue;
+                string id = BuildingCatalog.Get(kind).Id;
+                foreach (string key in new[] { BuildingSheet.PurposeKey(id), BuildingSheet.PortsKey(id) })
+                    Assert.AreNotEqual(key, Localization.Text(key), key + " is missing");
+            }
         }
 
         [Test]
@@ -119,8 +127,10 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(SheetPart.Receiver, BuildingSheet.Part(BuildingKind.DroneReceiver));
             Assert.AreEqual(SheetPart.Hangar, BuildingSheet.Part(BuildingKind.Hangar));
             Assert.AreEqual(SheetPart.Survey, BuildingSheet.Part(BuildingKind.Survey));
+            // Furniture opens no window (#545): it is the only grid building without a face of its own.
             foreach (var kind in Kinds)
-                if (BuildingCatalog.IsGridKind(kind)) Assert.AreNotEqual(SheetPart.Plain, BuildingSheet.Part(kind), kind + " has a face of its own");
+                if (BuildingCatalog.IsGridKind(kind))
+                    Assert.AreEqual(Fun.Furnishings.Is(kind), BuildingSheet.Part(kind) == SheetPart.Plain, kind + " has a face of its own");
         }
 
         [Test]

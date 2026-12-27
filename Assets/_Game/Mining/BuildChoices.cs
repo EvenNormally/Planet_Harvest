@@ -58,6 +58,16 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.GreatStore: return BuildChoice.GreatStore;
                 case BuildingKind.CargoDock: return BuildChoice.CargoDock;
                 case BuildingKind.CollectorStation: return BuildChoice.CollectorStation;
+                case BuildingKind.Bench: return BuildChoice.Bench;
+                case BuildingKind.Armchair: return BuildChoice.Armchair;
+                case BuildingKind.Table: return BuildChoice.Table;
+                case BuildingKind.PlantPot: return BuildChoice.PlantPot;
+                case BuildingKind.PlantTree: return BuildChoice.PlantTree;
+                case BuildingKind.FlowerBed: return BuildChoice.FlowerBed;
+                case BuildingKind.Lamp: return BuildChoice.Lamp;
+                case BuildingKind.Trampoline: return BuildChoice.Trampoline;
+                case BuildingKind.AirHockey: return BuildChoice.AirHockey;
+                case BuildingKind.Foosball: return BuildChoice.Foosball;
                 default: return BuildChoice.None;
             }
         }
@@ -86,6 +96,16 @@ namespace PlanetHarvest.Mining
                 case BuildChoice.GreatStore: return BuildingKind.GreatStore;
                 case BuildChoice.CargoDock: return BuildingKind.CargoDock;
                 case BuildChoice.CollectorStation: return BuildingKind.CollectorStation;
+                case BuildChoice.Bench: return BuildingKind.Bench;
+                case BuildChoice.Armchair: return BuildingKind.Armchair;
+                case BuildChoice.Table: return BuildingKind.Table;
+                case BuildChoice.PlantPot: return BuildingKind.PlantPot;
+                case BuildChoice.PlantTree: return BuildingKind.PlantTree;
+                case BuildChoice.FlowerBed: return BuildingKind.FlowerBed;
+                case BuildChoice.Lamp: return BuildingKind.Lamp;
+                case BuildChoice.Trampoline: return BuildingKind.Trampoline;
+                case BuildChoice.AirHockey: return BuildingKind.AirHockey;
+                case BuildChoice.Foosball: return BuildingKind.Foosball;
                 default: return BuildingKind.None;
             }
         }

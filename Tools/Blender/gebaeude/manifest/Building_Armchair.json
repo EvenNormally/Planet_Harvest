@@ -1,0 +1,105 @@
+{
+ "name": "Building_Armchair",
+ "description": "Sessel 0,9 x 0,85 m: gepolsterte Schale aus genietetem Stahl, Armlehnen mit Holzauflage, Nackenrolle. Anker Sitz1 (+z = Blickrichtung).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Armchair.fbx",
+ "module": "g21_sessel",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {
+  "Sitz1": {
+   "point": [
+    0,
+    0.45,
+    0.05
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "size": [
+  0.898,
+  0.988,
+  0.855
+ ],
+ "lo": [
+  -0.449,
+  0.0,
+  -0.439
+ ],
+ "hi": [
+  0.449,
+  0.988,
+  0.416
+ ],
+ "triangles": [
+  5188,
+  586,
+  84
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 1.0,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Sitz": {
+   "centre": [
+    0.0,
+    0.225,
+    0.0
+   ],
+   "size": [
+    0.88,
+    0.45,
+    0.78
+   ]
+  },
+  "COL_Box_Lehne": {
+   "centre": [
+    0.0,
+    0.72,
+    -0.35
+   ],
+   "size": [
+    0.76,
+    0.54,
+    0.15
+   ]
+  },
+  "COL_Box_Arm0": {
+   "centre": [
+    -0.365,
+    0.527,
+    0.01
+   ],
+   "size": [
+    0.15,
+    0.154,
+    0.74
+   ]
+  },
+  "COL_Box_Arm1": {
+   "centre": [
+    0.365,
+    0.527,
+    0.01
+   ],
+   "size": [
+    0.15,
+    0.154,
+    0.74
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "c2df7a6cff17b97c80447160127688f77daa98adae920b3db97ab18dfb9e8009"
+}

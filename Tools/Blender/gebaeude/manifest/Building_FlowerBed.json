@@ -1,0 +1,68 @@
+{
+ "name": "Building_FlowerBed",
+ "description": "Pflanzkasten 1,6 x 0,5 x 0,45 m aus Holz mit Stahlecken, darin Leuchtblumen mit cyan und violett leuchtenden Blueten bis 0,9 m.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_FlowerBed.fbx",
+ "module": "g25_blumen",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Laub": {
+   "pivot": [
+    0,
+    0.385,
+    0
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.654,
+  0.909,
+  0.606
+ ],
+ "lo": [
+  -0.838,
+  0.0,
+  -0.276
+ ],
+ "hi": [
+  0.816,
+  0.909,
+  0.329
+ ],
+ "triangles": [
+  7646,
+  1946,
+  392
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 0.9,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Kasten": {
+   "centre": [
+    0.0,
+    0.225,
+    0.0
+   ],
+   "size": [
+    1.62,
+    0.45,
+    0.52
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "2b2a8e27e3966cf5344db81ff5e6f7af89f1b672d244c2f709f3f20101678938"
+}

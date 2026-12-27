@@ -9,7 +9,13 @@ namespace PlanetHarvest.Characters
     public enum UpperAction { None = 0, Hold = 1, Drill = 2 }
 
     /// <summary>One-shot gestures of the upper body (the order is the network code in <c>ExpeditionCrew</c>, never reorder).</summary>
-    public enum Gesture { Switch, Interact, Deliver, Wave }
+    public enum Gesture { Switch, Interact, Deliver, Wave, Clap, Point, Shrug, HighFive }
+
+    /// <summary>
+    /// An emote that is held (animator parameter "Emote" for the whole-body loops; the numbers are the network code in
+    /// <c>Fun.EmoteCode</c>, never reorder): dancing, sitting on the ground, sitting on a seat, cheering, playing at a table.
+    /// </summary>
+    public enum Emote { None = 0, Dance = 1, SitGround = 2, SitSeat = 3, Cheer = 4, Play = 5 }
 
     /// <summary>Whole-body mode (animator parameter "Mode"): on foot, swimming, riding a vehicle.</summary>
     public enum BodyMode { Ground = 0, Swim = 1, Ride = 2 }
@@ -41,10 +47,12 @@ namespace PlanetHarvest.Characters
         private static readonly int UpperId = Animator.StringToHash("Upper");
         private static readonly int CheerId = Animator.StringToHash("Cheer");
         private static readonly int ModeId = Animator.StringToHash("Mode");
+        private static readonly int EmoteId = Animator.StringToHash("Emote");
         private static readonly int[] GestureIds =
         {
             Animator.StringToHash("Switch"), Animator.StringToHash("Interact"), Animator.StringToHash("Deliver"),
-            Animator.StringToHash("Wave")
+            Animator.StringToHash("Wave"), Animator.StringToHash("Clap"), Animator.StringToHash("Point"),
+            Animator.StringToHash("Shrug"), Animator.StringToHash("HighFive")
         };
 
         [SerializeField] private Vector4 faceRect = new Vector4(.1485f, .12f, .8515f, .92f);
@@ -93,6 +101,7 @@ namespace PlanetHarvest.Characters
         private float usualSpeed;
         private int air;
         private BodyMode mode;
+        private Emote emote;
         private bool driven, contactKnown, contact;
 
         private FootPlanting feet;
@@ -348,6 +357,28 @@ namespace PlanetHarvest.Characters
             if (animator && animator.isActiveAndEnabled) animator.SetBool(CheerId, cheer);
         }
 
+        /// <summary>The held emote right now.</summary>
+        public Emote Emote => emote;
+
+        /// <summary>
+        /// Holds an emote until it is set back to none. The whole-body loops (dance, sitting) replace the walk cycle and
+        /// let the feet go; cheering uses the cheer state; playing at a table only raises the hands (the caller sets the
+        /// upper body). Only on the ground: swimming and riding win.
+        /// </summary>
+        public void SetEmote(Emote value)
+        {
+            Setup();
+            if (value == emote) return;
+            bool cheered = emote == Emote.Cheer;
+            emote = value;
+            if (!animator || !animator.isActiveAndEnabled) return;
+            animator.SetInteger(EmoteId, BodyLoop(value) ? (int)value : 0);
+            if (cheered != (value == Emote.Cheer)) animator.SetBool(CheerId, value == Emote.Cheer);
+        }
+
+        /// <summary>True for emotes whose clip moves the whole body, legs included.</summary>
+        public static bool BodyLoop(Emote value) => value == Emote.Dance || value == Emote.SitGround || value == Emote.SitSeat;
+
         /// <summary>
         /// Drives locomotion directly: metres per second along the body's forward and right. One call is enough, the
         /// figure eases into it over the next frames.
@@ -490,7 +521,7 @@ namespace PlanetHarvest.Characters
         private void LateUpdate()
         {
             float dt = FrameTime;
-            feet?.Apply(plantFeet && air == 0 && mode == BodyMode.Ground && (plantAlways || nearest && nearest.isVisible), dt);
+            feet?.Apply(plantFeet && air == 0 && mode == BodyMode.Ground && !BodyLoop(emote) && (plantAlways || nearest && nearest.isVisible), dt);
             MoveTool(dt);
         }
 

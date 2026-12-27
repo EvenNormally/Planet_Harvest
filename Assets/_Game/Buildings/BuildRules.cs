@@ -50,8 +50,10 @@ namespace PlanetHarvest.Buildings
         /// Their decks are standing ground (<see cref="BuildRules.AllowedOnDeck"/>).
         /// </summary>
         public ModuleLedger Modules;
-        /// <summary>Highest allowed radius of a new or moved building (<see cref="HeightLimit"/>); 0 = no limit.</summary>
+        /// <summary>Muzzle radius of the height limit (<see cref="HeightLimit.TopRadiusAt"/>); 0 = no limit.</summary>
         public float TopRadius;
+        /// <summary>Original surface radius at a planet-local point (cached delegate); null = only <see cref="TopRadius"/> limits.</summary>
+        public Func<Vector3, float> SurfaceRadius;
         /// <summary>
         /// Scene check of a building standing on a deck (protected zones, players, vehicles, decoration; the modules
         /// themselves are decided by the ledger): a localization key or null. Null = no such check (tests).
@@ -148,6 +150,8 @@ namespace PlanetHarvest.Buildings
         /// </summary>
         public static bool AllowedOnDeck(BuildingKind kind)
         {
+            // Furniture belongs into the rooms the players build (#545).
+            if (Fun.Furnishings.Is(kind)) return true;
             switch (kind)
             {
                 case BuildingKind.Buffer:
@@ -304,7 +308,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>
         /// <c>place.tooHigh</c> (argument = metres over, one decimal) when a corner of the building's box at a world pose
-        /// (footprint centre at the foot) lies above <see cref="BuildWorld.TopRadius"/>; null otherwise.
+        /// (footprint centre at the foot) lies above the limit there (<see cref="HeightLimit.TopRadiusAt"/>); null otherwise.
         /// </summary>
         public static string TooHigh(BuildingEntry entry, Pose pose, in BuildWorld world, out object argument)
         {
@@ -317,8 +321,11 @@ namespace PlanetHarvest.Buildings
             if (forward.sqrMagnitude < 1e-12f || up.sqrMagnitude < 1e-12f) return null;
             Quaternion rotation = Quaternion.LookRotation(forward, up);
             float halfX = entry.Cells.x * SurfaceGrid.CellSize * .5f, halfZ = entry.Cells.y * SurfaceGrid.CellSize * .5f;
+            float top = world.SurfaceRadius != null
+                ? HeightLimit.TopRadiusAt(world.TopRadius, world.SurfaceRadius(centre))
+                : world.TopRadius;
             return ModuleRules.TooHigh(centre, rotation, new Vector3(-halfX, 0, -halfZ),
-                new Vector3(halfX, BuildingModels.BodyHeight(entry.Kind), halfZ), world.TopRadius, out argument);
+                new Vector3(halfX, BuildingModels.BodyHeight(entry.Kind), halfZ), top, out argument);
         }
 
         /// <summary>The address a query snaps to on a site (view or absolute turns, <see cref="BuildQuery.View"/>).</summary>

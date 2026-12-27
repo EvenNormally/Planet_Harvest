@@ -79,6 +79,12 @@ namespace PlanetHarvest.Core
         /// </summary>
         public BreakNote[] breaks;
         /// <summary>
+        /// Host → guest ("table"): state of a running game table (<see cref="Fun.ITableGame.Write"/>); the building is in
+        /// <see cref="choice"/>, the crew seats of both sides in <see cref="contact"/>, the inputs the host used in
+        /// <see cref="target"/> and <see cref="normal"/>. Display only (#547).
+        /// </summary>
+        public float[] table;
+        /// <summary>
         /// Host → guest ("update"): bits of the parts of <see cref="state"/> that were left out because they did not change
         /// since the last update (<see cref="CrewSections"/>); the guest keeps its copy. 0 = everything is carried ("world").
         /// </summary>
@@ -88,7 +94,7 @@ namespace PlanetHarvest.Core
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
     public enum HelloVerdict { Accepted, NotHello, OtherVersion, OtherWorld }
 
-    public sealed class ExpeditionCrew : MonoBehaviour
+    public sealed partial class ExpeditionCrew : MonoBehaviour
     {
         /// <summary>
         /// Pure handshake rule: only a "hello" of the same game version (save and network format) and the same world is
@@ -1161,6 +1167,19 @@ namespace PlanetHarvest.Core
         private ExpeditionSnapshot CaptureSave()
         {
             var state = Capture(true);
+            // #545: who sits is saved standing in front of the seat, so loading never starts inside the furniture.
+            if (miner.Fun && miner.Fun.SavePose(out var standing, out var facing))
+            {
+                state.host.position = standing;
+                state.host.rotation = facing;
+            }
+            foreach (var saved in state.guests)
+            {
+                if (saved.location != (int)Station.CrewLocation.Planet || Fun.EmoteCode.State(saved.act) != Characters.Emote.SitSeat) continue;
+                Fun.FunDriver.StandPoseOf(saved.position, saved.rotation, out var beside, out var heading);
+                saved.position = beside;
+                saved.rotation = heading;
+            }
             // B-12: sticks still burning left the stock at the throw; the save keeps them in the thrower's stock.
             AddPendingSticks(state.host, miner.Inventory);
             foreach (var saved in state.guests) AddPendingSticks(saved, members[saved.seat].Pack);
@@ -1948,6 +1967,7 @@ namespace PlanetHarvest.Core
                 if (ready) miner.PlayFinaleFromHost();
                 return;
             }
+            if (ReceiveFun(packet)) return;
             if (packet.kind == "site")
             {
                 if (ready) miner.SiteFinishedByHost(packet.choice, packet.zone, packet.contact.x, packet.contact.y, packet.contact.z);
@@ -2045,6 +2065,7 @@ namespace PlanetHarvest.Core
             ShowMember(m);
             if (p.kind == "pose") return;
             bool At(Station.StationDesk desk) => miner.NearDesk(desk, m.Location, p.position);
+            if (HandleFunIntent(m, p)) return;
             if (p.kind == "vehicle_buy")
             {
                 // No vehicle is sold aboard the station any more: the workshop on the planet builds them ("workshop_order").
@@ -2809,7 +2830,13 @@ namespace PlanetHarvest.Core
         /// the thrown charge of the held tool is still out.
         /// </summary>
         public const int ActHolding = 1, ActWorking = 2, ActSwimming = 4, ActRiding = 8,
-            ActGestureShift = 4, ActCounterShift = 6, ActAirborne = 512, ActAiming = 1024, ActToolOut = 2048, ActMask = 0xFFF;
+            ActGestureShift = 4, ActCounterShift = 6, ActAirborne = 512, ActAiming = 1024, ActToolOut = 2048;
+        /// <summary>
+        /// Bits 12-15: the emote the member holds (<see cref="Characters.Emote"/>: dancing, sitting, cheering, playing at
+        /// a table); bits 16-17: the upper bits of the gesture code, so the wheel's gestures fit (<see cref="Fun.EmoteCode"/>, #543).
+        /// </summary>
+        public const int ActEmoteShift = Fun.EmoteCode.StateShift, ActGestureHighShift = Fun.EmoteCode.GestureHighShift,
+            ActMask = 0xFFF | Fun.EmoteCode.Bits;
 
         /// <summary>Guest: the host says that the own tool's swarm or thrown charge is still out (display only).</summary>
         internal bool OwnToolOut { get; private set; }
@@ -2823,18 +2850,35 @@ namespace PlanetHarvest.Core
             if (gesture == Characters.Gesture.Switch) return;
             gestureCode = (int)gesture;
             gestureCounter = (gestureCounter + 1) & 7;
+            GestureAt = Time.unscaledTime;
         }
+
+        /// <summary>Last gesture of the local player and when it started (unscaled seconds); the own figure and the
+        /// high-five rule read it.</summary>
+        public Characters.Gesture LocalGesture => (Characters.Gesture)gestureCode;
+        public float GestureAt { get; private set; } = float.NegativeInfinity;
+        public int GestureCount => gestureCounter;
+
+        /// <summary>The emote the local player holds (dance, sitting, cheering, playing at a table): the crew sees it on
+        /// this player's figure for as long as it is set. Display only.</summary>
+        public Characters.Emote LocalEmote { get; private set; }
+
+        public void ShowEmote(Characters.Emote emote) => LocalEmote = emote;
         /// <summary>Host: least time between two accepted looks of one member (the editor sends on "apply" only).</summary>
         public const float LookInterval = .25f;
 
         private int LocalAct()
         {
-            int act = gestureCode << ActGestureShift | gestureCounter << ActCounterShift;
+            int act = Fun.EmoteCode.GestureBits(gestureCode) | gestureCounter << ActCounterShift;
             if (!miner) return act;
             if (miner.Riding != null) return act | ActRiding;
             if (miner.Swimming) act |= ActSwimming;
-            // A switched-off controller (cutscene) keeps its last value, so it counts as standing.
-            else if (mover && mover.isActiveAndEnabled && !mover.IsGrounded) act |= ActAirborne;
+            else
+            {
+                act |= Fun.EmoteCode.StateBits(LocalEmote);
+                // A switched-off controller (cutscene) keeps its last value, so it counts as standing.
+                if (mover && mover.isActiveAndEnabled && !mover.Seated && !mover.IsGrounded) act |= ActAirborne;
+            }
             var equipment = miner.Equipment;
             if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0)
                 act |= ActHolding | (equipment.Working ? ActWorking : 0) | (equipment.Preparing ? ActAiming : 0) |
@@ -2910,17 +2954,25 @@ namespace PlanetHarvest.Core
             int act = member.Act;
             rig.SetGrounded((act & ActAirborne) == 0);
             rig.Observe(member.Avatar.position, member.Avatar.rotation, Time.time);
-            bool holding = (act & ActHolding) != 0;
+            // A held emote (never while riding or swimming) puts the tool away.
+            var emote = (act & (ActRiding | ActSwimming)) != 0 ? Characters.Emote.None : Fun.EmoteCode.State(act);
+            bool holding = (act & ActHolding) != 0 && emote == Characters.Emote.None;
             rig.SetToolState(member.Tools.Level(member.Tools.Active), (act & ActAiming) != 0, (act & ActToolOut) != 0);
             figure.HoldTool(holding ? (int)member.Tools.Active : -1);
-            rig.SetUpper(!holding ? Characters.UpperAction.None
+            rig.SetUpper(emote == Characters.Emote.Play ? Characters.UpperAction.Hold : !holding ? Characters.UpperAction.None
                 : (act & ActWorking) != 0 ? Characters.UpperAction.Drill : Characters.UpperAction.Hold);
+            rig.SetEmote(emote);
             rig.SetMode((act & ActRiding) != 0 ? Characters.BodyMode.Ride
                 : (act & ActSwimming) != 0 ? Characters.BodyMode.Swim : Characters.BodyMode.Ground);
             rig.SetPack(member.Pack);
             // one-shot gesture: plays when the counter moves (the first value seen only syncs, so a join replays nothing)
-            int counter = act >> ActCounterShift & 7, code = act >> ActGestureShift & 3;
-            if (member.GestureSeen >= 0 && counter != member.GestureSeen && code != 0) rig.Play((Characters.Gesture)code);
+            int counter = act >> ActCounterShift & 7, code = Fun.EmoteCode.Gesture(act);
+            if (member.GestureSeen >= 0 && counter != member.GestureSeen && Fun.EmoteCode.Playable(code))
+            {
+                rig.Play((Characters.Gesture)code);
+                member.GestureAt = Time.unscaledTime;
+                member.GestureCode = code;
+            }
             member.GestureSeen = counter;
         }
 

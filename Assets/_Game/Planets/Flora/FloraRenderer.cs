@@ -46,11 +46,39 @@ namespace PlanetHarvest.Planets.Flora
         /// <summary>Meshes per species: 3 levels and 2 shadow levels with up to six shapes.</summary>
         private const int Levels = FloraSight.DetailLevels, Slots = Levels * FloraField.Variants, ShadowLevel = FloraSight.SeenLevels,
             MaxPerCall = 1023;
-        private static readonly Rings TreeRings = new Rings(true), UnderRings = new Rings(false),
+        private static Rings TreeRings = new Rings(true), UnderRings = new Rings(false),
             TreeSquares = TreeRings.Squared(), UnderSquares = UnderRings.Squared();
         /// <summary>Distances up to which a tree is in the array of the close shadows, from and up to which in that of the wide ones.</summary>
-        private static readonly float ShadowCloseEnd = Reach(true, ShadowLevel).y, ShadowWideStart = Reach(true, ShadowLevel + 1).x,
+        private static float ShadowCloseEnd = Reach(true, ShadowLevel).y, ShadowWideStart = Reach(true, ShadowLevel + 1).x,
             ShadowEnd = Reach(true, ShadowLevel + 1).y;
+
+        /// <summary>
+        /// Film and review pictures (#541): every plant is drawn at one level of detail (0 near, 1 middle, 2 far) whatever its
+        /// distance, and every tree within <paramref name="shadows"/> metres casts the whole shadow of its middle mesh, so
+        /// nothing changes while a camera moves. A negative level brings the rules of the game back. Never set while playing.
+        /// </summary>
+        public static void FixLevel(int level, float shadows = 0)
+        {
+            if (level < 0)
+            {
+                TreeRings = new Rings(true);
+                UnderRings = new Rings(false);
+                ShadowCloseEnd = Reach(true, ShadowLevel).y;
+                ShadowWideStart = Reach(true, ShadowLevel + 1).x;
+                ShadowEnd = Reach(true, ShadowLevel + 1).y;
+            }
+            else
+            {
+                const float never = float.PositiveInfinity;
+                // Rings.Only: all before MiddleStart is near, all from MiddleEnd on is far, between NearEnd and FarStart middle.
+                TreeRings = UnderRings = level == 0 ? new Rings(never, never, never, never)
+                    : level == 1 ? new Rings(-1, -1, never, never) : new Rings(-1, -1, -1, -1);
+                ShadowCloseEnd = ShadowEnd = shadows;
+                ShadowWideStart = never;
+            }
+            TreeSquares = TreeRings.Squared();
+            UnderSquares = UnderRings.Squared();
+        }
 
         /// <summary>Where a level is drawn, wider than in the shader by the way the eye may go before the next sorting.</summary>
         private static Vector2 Reach(bool tree, int level) => FloraSight.LodReach(tree, level, FloraHold.EyeSlack);
@@ -65,7 +93,7 @@ namespace PlanetHarvest.Planets.Flora
 
             public Rings(bool tree) : this(Reach(tree, 1).x, Reach(tree, 0).y, Reach(tree, 2).x, Reach(tree, 1).y) { }
 
-            private Rings(float middleStart, float nearEnd, float farStart, float middleEnd)
+            public Rings(float middleStart, float nearEnd, float farStart, float middleEnd)
             {
                 MiddleStart = middleStart;
                 NearEnd = nearEnd;

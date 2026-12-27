@@ -19,7 +19,9 @@ namespace PlanetHarvest.UI
     public enum GuideKey
     {
         None, Inventory, ToolOption, Scan, Sonar, Skills, Logistics, Demolish, Link, Robot, GiantRobot, Beam, QuickThrow,
-        CancelTool, Pause, Settings, Help, Slots, Map
+        CancelTool, Pause, Settings, Help, Slots, Map,
+        /// <summary>The emote wheel (held), walking, and steering a mallet or rods at a game table (#543, #547).</summary>
+        Emote, Walk, Steer
     }
 
     /// <summary>
@@ -169,6 +171,9 @@ namespace PlanetHarvest.UI
                 case GuideKey.Help: return pad ? Unbound : "F1";
                 case GuideKey.Slots: return pad ? "LB/RB" : "1-0";
                 case GuideKey.Map: return pad ? Unbound : "M";
+                case GuideKey.Emote: return pad ? "RT" : "T";
+                case GuideKey.Walk: return pad ? "L-Stick" : "WASD";
+                case GuideKey.Steer: return pad ? "L-Stick" : "Mouse";
                 default: return Unknown;
             }
         }

@@ -1,0 +1,106 @@
+{
+ "name": "Kit_GateLeaf",
+ "description": "Torfluegel 1,6 x 3,4 m fuer Kit_GateFrame, Ursprung auf der Angelachse am Fuss, Fluegel entlang +x, z = 0 ist seine Mitte.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_GateLeaf.fbx",
+ "module": "k14_torfluegel",
+ "parts": {
+  "Fluegel": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.642,
+  3.355,
+  0.193
+ ],
+ "lo": [
+  -0.047,
+  0.03,
+  -0.097
+ ],
+ "hi": [
+  1.595,
+  3.385,
+  0.097
+ ],
+ "triangles": [
+  1140,
+  292,
+  84
+ ],
+ "colliders": {
+  "COL_Box_Fluegel": {
+   "centre": [
+    0.8,
+    1.7,
+    0.0
+   ],
+   "size": [
+    1.6,
+    3.4,
+    0.09
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -0.05,
+   0.03,
+   -0.1
+  ],
+  "hi": [
+   1.595,
+   3.385,
+   0.1
+  ]
+ },
+ "insert": {
+  "frame": "Kit_GateFrame",
+  "places": [
+   [
+    [
+     -1.6,
+     0,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     1.6,
+     0,
+     0
+    ],
+    180
+   ]
+  ],
+  "turn": 90
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "516a18f677dde04dd9a07ff5ce21927ae475aa5680967eb0a23ce96d19745633",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3",
+  "Kit_DoorLeaf": "a56180d0218f24fd",
+  "Kit_BarLeaf": "0fb136c66dd25070",
+  "Kit_GateFrame": "c1ea09cc8f91ff38",
+  "Kit_GateLeaf": "eb577a5263933789",
+  "Kit_Window": "b0bccf1ebc120570"
+ }
+}

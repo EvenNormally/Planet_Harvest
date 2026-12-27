@@ -4371,3 +4371,275 @@ MonoBehaviour:
     Gap: 0
     Reach: 0
     Dry: 0
+  - Id: 363
+    Bus: 1
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 83ba4eadb7a454cd08e4ca740d0e6d59, type: 3}
+    - {fileID: 8300000, guid: fab68f67858654f7bbdb50846f612220, type: 3}
+    - {fileID: 8300000, guid: 63469b25677b446d4b465ecc201fcd0c, type: 3}
+    Gains:
+    - 0.64565426
+    - 0.64565426
+    - 0.64565426
+    Pitch: 0.04
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 364
+    Bus: 1
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 884c663ab2406491baca0f25a72e1c4c, type: 3}
+    - {fileID: 8300000, guid: 9c321ed15f5aa428f8df9b7b9de78563, type: 3}
+    Gains:
+    - 0.78342956
+    - 0.78342956
+    Pitch: 0.04
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 365
+    Bus: 1
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 2da24d5d16f0d4564830551882726dba, type: 3}
+    - {fileID: 8300000, guid: 81fe46a73507d4105919a5ded5a0be8b, type: 3}
+    Gains:
+    - 0.16943377
+    - 0.16943377
+    Pitch: 0
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 366
+    Bus: 1
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 743cfa2710cea48f2bab16b485fd8cff, type: 3}
+    - {fileID: 8300000, guid: 2d3abc01f436c4bb3915162f416863fb, type: 3}
+    Gains:
+    - 0.19906732
+    - 0.19906732
+    Pitch: 0
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 367
+    Bus: 1
+    Loop: 1
+    Clips:
+    - {fileID: 8300000, guid: abc43042a474642a493f49db00861e46, type: 3}
+    Gains:
+    - 0.16730157
+    Pitch: 0
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 368
+    Bus: 1
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 1c421f72e65bf425db4afdf446def265, type: 3}
+    - {fileID: 8300000, guid: 788a5a01e9c3049868a670066fc1176c, type: 3}
+    Gains:
+    - 0.40040544
+    - 0.40040544
+    Pitch: 0.02
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 369
+    Bus: 1
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 5d4f9fd3c16df4404b60a1537d6ecbf1, type: 3}
+    - {fileID: 8300000, guid: 729a8e59d3bf145dfa92abb3f17cc2db, type: 3}
+    Gains:
+    - 0.7345138
+    - 0.7345138
+    Pitch: 0.04
+    Gap: 0.05
+    Reach: 30
+    Dry: 0
+  - Id: 370
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 4a25e4fa7fac94748b03837888cf6251, type: 3}
+    - {fileID: 8300000, guid: 8d06e150a700f453cb8ae60ea8b1c9fc, type: 3}
+    - {fileID: 8300000, guid: c6e36295366b34373a47de8482438e82, type: 3}
+    Gains:
+    - 0.79341424
+    - 0.79341424
+    - 0.79341424
+    Pitch: 0.06
+    Gap: 0.05
+    Reach: 35
+    Dry: 0
+  - Id: 371
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 4ed5e591b2df9473aad960747cc0b469, type: 3}
+    - {fileID: 8300000, guid: 5a9a8cf21ca0749fcb71eb864ed63c09, type: 3}
+    Gains:
+    - 0.5146358
+    - 0.5146358
+    Pitch: 0.03
+    Gap: 0.05
+    Reach: 25
+    Dry: 0
+  - Id: 372
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 4eb345dcc3955478988f9b6bbb5a2104, type: 3}
+    - {fileID: 8300000, guid: 52c52aea2ee0047ec9fa7a56384dc848, type: 3}
+    Gains:
+    - 0.68627787
+    - 0.68627787
+    Pitch: 0.03
+    Gap: 0.05
+    Reach: 25
+    Dry: 0
+  - Id: 373
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 59a92d744c3c143f0b94f05f1bc55798, type: 3}
+    - {fileID: 8300000, guid: 03fabd22a9c414b298f3779b60c1815d, type: 3}
+    Gains:
+    - 0.49545017
+    - 0.49545017
+    Pitch: 0.03
+    Gap: 0.05
+    Reach: 35
+    Dry: 0
+  - Id: 374
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: ba575f32b09194b1da680710ead375e9, type: 3}
+    - {fileID: 8300000, guid: baa562d857e9a4c799764bf2c1dbcd65, type: 3}
+    Gains:
+    - 0.31805333
+    - 0.31805333
+    Pitch: 0.03
+    Gap: 0.05
+    Reach: 35
+    Dry: 0
+  - Id: 375
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: bf7bc5c28b9d44002b17fdeb0ff6a244, type: 3}
+    - {fileID: 8300000, guid: cb8e65339815943feaaea22b6ff2323b, type: 3}
+    - {fileID: 8300000, guid: bfc42a0a716984329a03ead19abadcf8, type: 3}
+    - {fileID: 8300000, guid: 06bca9e90c0604366bfba9ce86554b96, type: 3}
+    Gains:
+    - 0.72443604
+    - 0.72443604
+    - 0.72443604
+    - 0.72443604
+    Pitch: 0.03
+    Gap: 0.03
+    Reach: 20
+    Dry: 0
+  - Id: 376
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 20e659cb774a34515acfe3411cd9bb88, type: 3}
+    - {fileID: 8300000, guid: e8351714fce304e108099742a9cf7bb4, type: 3}
+    - {fileID: 8300000, guid: 076f114eb77994587987794a878ac2df, type: 3}
+    - {fileID: 8300000, guid: 2d531d40d5cc34e92af54257cde109ce, type: 3}
+    Gains:
+    - 0.6434281
+    - 0.6434281
+    - 0.6434281
+    - 0.6434281
+    Pitch: 0.03
+    Gap: 0.03
+    Reach: 20
+    Dry: 0
+  - Id: 377
+    Bus: 3
+    Loop: 1
+    Clips:
+    - {fileID: 8300000, guid: 1b7f9eb3ac3764defb6f68e00f798328, type: 3}
+    Gains:
+    - 0.10197648
+    Pitch: 0
+    Gap: 0
+    Reach: 12
+    Dry: 0
+  - Id: 378
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 19fb0b11df9124bb3b4619cc50c8e3dd, type: 3}
+    - {fileID: 8300000, guid: f4469046941c24213bf1a650ffa0b136, type: 3}
+    - {fileID: 8300000, guid: 88ee613dd85e348baaef43f3ff675495, type: 3}
+    - {fileID: 8300000, guid: b580aa8e311f24e29bdc45e02e9e9aae, type: 3}
+    Gains:
+    - 0.5539876
+    - 0.5539876
+    - 0.5539876
+    - 0.5539876
+    Pitch: 0.03
+    Gap: 0.03
+    Reach: 20
+    Dry: 0
+  - Id: 379
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: ed7a7a46003c3448aa7087afc705d01c, type: 3}
+    - {fileID: 8300000, guid: 2e3cf717d9c4b4360b773b7ae4751fc6, type: 3}
+    - {fileID: 8300000, guid: 1382905d0bca045279645ec5036c4bdb, type: 3}
+    - {fileID: 8300000, guid: 0bea5baec40da4cc4ab740b72a2e7469, type: 3}
+    Gains:
+    - 0.4886524
+    - 0.4886524
+    - 0.4886524
+    - 0.4886524
+    Pitch: 0.03
+    Gap: 0.03
+    Reach: 20
+    Dry: 0
+  - Id: 380
+    Bus: 3
+    Loop: 1
+    Clips:
+    - {fileID: 8300000, guid: ad65a80c06d7d42cdb560796a9ade22b, type: 3}
+    Gains:
+    - 0.30304
+    Pitch: 0
+    Gap: 0
+    Reach: 12
+    Dry: 0
+  - Id: 381
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: c104a95ec5ad245b5b72f53fc0360084, type: 3}
+    - {fileID: 8300000, guid: d8fb0faf8c9394493ae4e579d41f12ff, type: 3}
+    Gains:
+    - 0.47151983
+    - 0.47151983
+    Pitch: 0
+    Gap: 0.05
+    Reach: 20
+    Dry: 0
+  - Id: 382
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: bbfabe6b5f44a4997a73478d074dcfbc, type: 3}
+    Gains:
+    - 0.36391506
+    Pitch: 0
+    Gap: 0.05
+    Reach: 20
+    Dry: 0

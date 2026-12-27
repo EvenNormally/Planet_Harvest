@@ -154,6 +154,55 @@
    "loop": false,
    "speed": 0.0,
    "stride": 0.0
+  },
+  {
+   "name": "Dance",
+   "frames": 48,
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "SitGround",
+   "frames": 96,
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "SitSeat",
+   "frames": 96,
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "Clap",
+   "frames": 40,
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "Point",
+   "frames": 32,
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "Shrug",
+   "frames": 32,
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "HighFive",
+   "frames": 40,
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   }
  ]
 }

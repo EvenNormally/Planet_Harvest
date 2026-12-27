@@ -615,6 +615,72 @@ namespace PlanetHarvest.Tests
             miner.Planner.Cancel();
         }
 
+        /// <summary>
+        /// #542: the cannon stands just above the planet heart, all ground lies far above its muzzle. Buildings, parts, masts
+        /// and robots can still be placed there, and the limit is the one of the landing.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Con06_GroundAboveTheLoweredCannonStaysBuildable()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var miner = game.Miner;
+            var elevator = miner.Elevator;
+            var planet = miner.Planet.transform;
+            float top = elevator.TopRadius;
+            elevator.RestorePlatform(elevator.PlatformDrop + elevator.DropToHeart - 14, true);
+            yield return Stand(game);
+            Vector3 feet = GroundBelow(game, game.Player.transform.position);
+            float ground = Vector3.Distance(feet, planet.position);
+            float muzzle = Vector3.Distance(elevator.Rig.Model.TransformPoint(new Vector3(0, elevator.Rig.CrownTop, 0)), planet.position);
+            Assert.Less(muzzle, ground - 50, "the muzzle stands far below the meadow");
+            Assert.AreEqual(top, elevator.TopRadius, .05f, "the limit stays where the landing put it");
+
+            FirstDeck(game, ModuleKind.Floor, 5, 1);
+
+            Vector3 up = Up(game, feet);
+            Vector3 ahead = Vector3.ProjectOnPlane(game.Player.transform.forward, up).normalized;
+            Vector3 side = Vector3.Cross(up, ahead);
+            bool building = false, mast = false, robot = false;
+            string buildingReason = null, mastReason = null, robotReason = null;
+            for (int distance = 14; distance <= 44; distance += 6)
+            for (int across = -18; across <= 18; across += 9)
+            {
+                Vector3 n = planet.InverseTransformPoint(feet + ahead * distance + side * across).normalized;
+                if (!miner.Placement.Surface(n, out Vector3 point, out Vector3 normal)) continue;
+                if (!mast)
+                {
+                    var plan = miner.Beams.Plan(point, 0, normal);
+                    mast = plan.Valid;
+                    mastReason = plan.Reason;
+                    Assert.AreNotEqual("place.tooHigh", mastReason, "mast");
+                }
+                if (!robot)
+                {
+                    var plan = miner.Precision.Plan(DrillRobotPlayTests.OrderAt(miner.Precision, miner.Planet, point), point, 0, normal);
+                    robot = plan.Valid;
+                    robotReason = plan.Reason;
+                    Assert.AreNotEqual("place.tooHigh", robotReason, "robot");
+                }
+                if (!building)
+                {
+                    miner.Place(Station.CrewLocation.Planet, point + up * (FeetBelowRoot + .1f) - ahead * 7, Quaternion.LookRotation(ahead, up));
+                    yield return null;
+                    var query = new BuildQuery
+                    {
+                        Kind = BuildingKind.Buffer, Aim = planet.InverseTransformPoint(point), View = planet.InverseTransformDirection(ahead)
+                    };
+                    building = miner.Buildings.TryPlace(in query, out var check);
+                    buildingReason = check.Reason;
+                    Assert.AreNotEqual("place.tooHigh", buildingReason, "building");
+                }
+            }
+            Assert.IsTrue(building, $"building: {buildingReason}");
+            Assert.IsTrue(mast, $"mast: {mastReason}");
+            Assert.IsTrue(robot, $"robot: {robotReason}");
+        }
+
         [UnityTest]
         public IEnumerator Con05_TheDeckUnderABufferCannotBeRemovedAFreeRailingCanWithOneRefund()
         {
@@ -758,7 +824,7 @@ namespace PlanetHarvest.Tests
             double syncMs = registry.LastFrameMs;
             yield return new WaitForSeconds(2);
 
-            // One call of what a frame does at most once: preview check, aim ray, deck under the feet, locks, height count.
+            // One call of what a frame does at most once: preview check, aim ray, deck under the feet, locks.
             const int rounds = 2000;
             var probe = new ModuleQuery
             {
@@ -780,9 +846,6 @@ namespace PlanetHarvest.Tests
             clock.Restart();
             for (int i = 0; i < rounds; i++) registry.LockReason(first.Id, out _);
             double lockMs = clock.Elapsed.TotalMilliseconds / rounds;
-            clock.Restart();
-            for (int i = 0; i < rounds; i++) registry.CountAbove(miner.Elevator.TopRadius);
-            double countMs = clock.Elapsed.TotalMilliseconds / rounds;
 
             // Per frame: the probes of the systems and the whole frame, idle / part preview / demolish mode.
             double[] systems = new double[3], frames = new double[3], peaks = new double[3];
@@ -835,12 +898,12 @@ namespace PlanetHarvest.Tests
                 "Teile {0}, Gebäude auf Deck 1\n" +
                 "Setzen der 299 Teile samt Szenenobjekten: {1:0.0} ms gesamt · Folgeframe der Teileverwaltung: {2:0.00} ms\n" +
                 "Ein Aufruf: Vorschauprüfung {3:0.0000} ms · Zielstrahl {4:0.0000} ms · Deck unter den Füßen {5:0.0000} ms · " +
-                "Rückbausperre {6:0.0000} ms · Teile über der Bauhöhe {7:0.0000} ms\n" +
-                "Systeme je Frame (Teile + Gebäude + Strahlnetz), Mittel / Spitze: Leerlauf {8:0.000} / {9:0.000} ms · " +
-                "Teilvorschau {10:0.000} / {11:0.000} ms · Abbaumodus {12:0.000} / {13:0.000} ms\n" +
-                "Ganzer Frame im Editor: Leerlauf {14:0.00} ms · Teilvorschau {15:0.00} ms · Abbaumodus {16:0.00} ms\n" +
-                "Spielstand: {17:0.0} ms, {18} Bytes, Teile gepackt in {19} Zahlen\n",
-                registry.Count, placeMs, syncMs, checkMs, aimMs, deckMs, lockMs, countMs,
+                "Rückbausperre {6:0.0000} ms\n" +
+                "Systeme je Frame (Teile + Gebäude + Strahlnetz), Mittel / Spitze: Leerlauf {7:0.000} / {8:0.000} ms · " +
+                "Teilvorschau {9:0.000} / {10:0.000} ms · Abbaumodus {11:0.000} / {12:0.000} ms\n" +
+                "Ganzer Frame im Editor: Leerlauf {13:0.00} ms · Teilvorschau {14:0.00} ms · Abbaumodus {15:0.00} ms\n" +
+                "Spielstand: {16:0.0} ms, {17} Bytes, Teile gepackt in {18} Zahlen\n",
+                registry.Count, placeMs, syncMs, checkMs, aimMs, deckMs, lockMs,
                 systems[0], peaks[0], systems[1], peaks[1], systems[2], peaks[2], frames[0], frames[1], frames[2],
                 saveMs, saveBytes, packed);
             Directory.CreateDirectory("Logs");

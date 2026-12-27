@@ -141,6 +141,48 @@ class Skeleton:
             above = m
         return short
 
+    def solve_arm(self, pose, side, wrist, elbow, palm=None, fingers=None):
+        """Sets upper arm, forearm and hand so that the wrist sits at `wrist`; `elbow` is the direction the elbow gives way
+        to, `palm` the direction the palm faces and `fingers` the one the fingers point to (default: on with the forearm).
+        For hands that meet, rest on something or reach a place on every build. Call it after the trunk is posed. Returns
+        by how much the target was out of reach (metres)."""
+        s = 1 if side == "R" else -1
+        up, low, hand = ("UpperArm_" + side, "LowerArm_" + side, "Hand_" + side)
+        base = self.world(pose, "Shoulder_" + side)
+        shoulder = base @ self.rel[up].translation
+        a = (self.rest[low].translation - self.rest[up].translation).length
+        b = (self.rest[hand].translation - self.rest[low].translation).length
+        d = Vector(wrist) - shoulder
+        dist = d.length
+        short = max(0.0, dist - REACH * (a + b))
+        dist = min(max(dist, FOLD * (a + b)), REACH * (a + b))
+        d.normalize()
+        pole = Vector(elbow)
+        pole = (pole - d * pole.dot(d)).normalized()
+        along = (a * a + dist * dist - b * b) / (2 * dist)
+        mid = shoulder + d * along + pole * math.sqrt(max(0.0, a * a - along * along))
+        y1, y2 = (mid - shoulder).normalized(), (shoulder + d * dist - mid).normalized()
+        hinge = y1.cross(y2).normalized()  # a bent elbow turns about +X
+
+        def frame(y):
+            return Matrix((hinge, y, hinge.cross(y))).transposed()
+
+        def attitude(y, p):
+            p = (p - y * p.dot(y)).normalized()
+            return Matrix((y, p, y.cross(p))).transposed()
+
+        chain = [(up, frame(y1)), (low, frame(y2))]
+        if palm is not None:
+            rest = self.rest[hand].to_3x3()
+            y = Vector(fingers).normalized() if fingers is not None else y2
+            chain.append((hand, attitude(y, Vector(palm)) @ attitude(rest.col[1].normalized(), Vector((-s, 0, 0))).transposed() @ rest))
+        above = base.to_3x3()
+        for bone, m in chain:
+            basis = (above @ self.rel[bone].to_3x3()).inverted() @ m
+            pose[bone] = tuple(math.degrees(v) for v in basis.to_euler('XYZ', Euler((0.0, 0.0, 0.0), 'XYZ')))
+            above = m
+        return short
+
 
 # ------------------------------------------------------------------ sole
 class Sole:
@@ -215,10 +257,38 @@ def table(values, s):
     return values[i] + (values[i + 1] - values[i]) * (x - i)
 
 
+# ------------------------------------------------------------------ seat
+class Seat:
+    """What a sitting figure rests on: pelvis and thighs behind the hip joints. The thighs slope down to the knees in front
+    of them (shins are short), there the padding gives way to the edge of a bench."""
+
+    BONES = ("Hips", "UpperLeg_L", "UpperLeg_R")
+
+    def __init__(self, sk, body):
+        self.sk = sk
+        names = {g.index: g.name for g in body.vertex_groups}
+        co, weights = [], []
+        for v in body.data.vertices:
+            w = {names.get(g.group): g.weight for g in v.groups}
+            row = [w.get(b, 0.0) for b in self.BONES]
+            if sum(row) > 0.5:
+                co.append((*v.co, 1.0))
+                weights.append([x / sum(row) for x in row])
+        self.co, self.w = np.array(co), np.array(weights)
+
+    def lowest(self, pose):
+        out = np.zeros((len(self.co), 3))
+        for k, b in enumerate(self.BONES):
+            m = np.array(self.sk.world(pose, b) @ self.sk.rest[b].inverted())
+            out += self.w[:, k:k + 1] * (self.co @ m.T)[:, :3]
+        return float(out[out[:, 1] <= self.sk.hip_joint(pose, "R").y, 2].min())
+
+
 # ------------------------------------------------------------------ body: skeleton and soles of the figure being baked
 class Body:
     def __init__(self, rig, mesh=None):
         self.sk = Skeleton(rig)
+        self.seat = Seat(self.sk, mesh) if mesh else None
         self.sole = {s: Sole(self.sk, s, mesh) for s, _ in SIDES}
 
     @staticmethod
@@ -248,6 +318,20 @@ class Body:
                 ankle.y += b * (1 - math.cos(rad))
             self.sk.solve_leg(pose, side, ankle, yaw, pitch, bend, knee_out)
         return pose
+
+    def sit(self, pose, height, feet, knee_out=2.0):
+        """Lowers the figure until seat and thighs rest at `height` above the ground, feet planted as in plant()."""
+        # start low: with the thighs level, not hanging like a standing figure's
+        x, _, z = pose.get("Root@", (0.0, 0.0, 0.0))
+        pose["Root@"] = (x, height + 0.12 - self.sk.rest["UpperLeg_R"].translation.z, z)
+        for _ in range(12):
+            self.plant(pose, feet, knee_out)
+            gap = self.seat.lowest(pose) - height
+            if abs(gap) < 0.0002:
+                break
+            x, y, z = pose.get("Root@", (0.0, 0.0, 0.0))
+            pose["Root@"] = (x, y - gap, z)
+        return self.plant(pose, feet, knee_out)
 
 
 # ------------------------------------------------------------------ gait

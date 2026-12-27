@@ -4,7 +4,9 @@
     and reports triangle pairs of parts that must never meet (forearm or glove in body, helmet or pack; glove in glove;
     leg in leg). Parts that are built to overlap at a joint (shoulder in chest, thigh in hip) are not compared.
   * ground(): feet. Plays the clips as the game does (poses keyed on whole frames, cubic in between) and measures the
-    lowest point of the boots, and in the gaits how far the standing sole slides against the ground at clip speed."""
+    lowest point of the boots, and in the gaits how far the standing sole slides against the ground at clip speed.
+  * seat(): sitting clips. Pelvis and thighs rest on the seat, trunk, pack and arms stay above it, both boots touch the
+    ground and nothing goes below it."""
 import numpy as np
 
 import bpy
@@ -157,5 +159,37 @@ def ground(rig, body, clips, apply_pose, ground_names, fps=24, sub=4):
                         row["slip"] = max(row["slip"], float(np.hypot(slid[0], slid[1])))
                     last = (p, h)
         row["ok"] = lowest >= -MAX_DEPTH and row["slip"] <= MAX_SLIP and row["float"] <= MAX_FLOAT
+        report.append(row)
+    return report
+
+
+# ------------------------------------------------------------------ seats
+MAX_GAP = 0.01  # pelvis against the seat, soles and everything else against the ground (metres)
+LEGS = tuple(b + s for b in ("UpperLeg_", "LowerLeg_", "Foot_", "Toe_") for s in ("L", "R"))
+
+
+def seat(rig, body, clips, apply_pose, seats, samples=16):
+    """seats: {clip: height of the seat}. Returns [{clip, rest, above, sole, lowest, ok}]: lowest point of pelvis and
+    thighs behind the hip joints and of trunk, pack, head and arms, both measured from the seat; the higher one of the two
+    soles and the lowest point of the figure, measured from the ground. Worst sample each."""
+    report = []
+    for name, frames, loop, fn, meta in clips:
+        if name not in seats:
+            continue
+        rest, above, sole, lowest = [], [], [], []
+        for k in range(samples):
+            apply_pose(rig, fn(k / samples))
+            bpy.context.view_layer.update()
+            verts, tris = regions(body)
+            hip = rig.pose.bones["UpperLeg_R"].matrix.translation.y
+            low = {b: min(verts[i].z for t in ts for i in t) for b, ts in tris.items() if b}
+            under = [verts[i].z for b in ("Hips", "UpperLeg_L", "UpperLeg_R") for t in tris[b] for i in t if verts[i].y <= hip]
+            rest.append(min(under) - seats[name])
+            above.append(min(z for b, z in low.items() if b not in LEGS and b != "Hips") - seats[name])
+            sole.append(max(min(low["Foot_" + s], low["Toe_" + s]) for s in ("L", "R")))
+            lowest.append(min(low.values()))
+        row = {"clip": name, "rest": max(rest, key=abs), "above": min(above), "sole": max(sole), "lowest": min(lowest)}
+        row["ok"] = (abs(row["rest"]) <= MAX_GAP and row["above"] >= -MAX_GAP and row["sole"] <= MAX_GAP
+                     and row["lowest"] >= -MAX_GAP)
         report.append(row)
     return report

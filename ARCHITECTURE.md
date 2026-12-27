@@ -748,7 +748,7 @@ Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Kons
 - **Konstruktion (`Construction/`):** `ConstructionCatalog` (`ModuleKind` ist Save- und Netzformat), `ModuleLedger`
   (IDs werden nie wiederverwendet), `ModuleRules` (Check/Place/Remove, Rückbausperre), `DeckGround` (Boden = Gelände
   oder Deckoberseite, rechnerisch), dazu `Buildings/BuildVolumes` (räumliche Überlappung) und `Buildings/HeightLimit`
-  (Mündung der Kanone, #182). `Construction/ModuleRegistry` ist die Szenenseite (ein Objekt je Teil, geteilte Meshes),
+  (am Ort das Größere von Mündung in Landehöhe und ursprünglichem Gelände + 24 m, sinkt nie mit der Plattform, #182, #542). `Construction/ModuleRegistry` ist die Szenenseite (ein Objekt je Teil, geteilte Meshes),
   `BuildPlanner` führt die Arbeitsebene. `PlanetPlacement.Ground` bleibt geländeblind (Elevator); Bauregel, Halt und
   sinkende Masten fragen den Deckboden. Gebäude auf Decks speichern `onDeck`/`deckLevel` und verlieren nie den Halt.
 - **Abbaumodus:** `Mining/EarthMiningDemolish` (Teil von `EarthMining`) bestimmt je Frame das Ziel
@@ -915,7 +915,7 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v35 (`ExpeditionSnapshot.CurrentVersion`; v35: `BuildSiteSnapshot.kind` für die Rahmen der Konstruktionen, der Schritt 34 → 35 bewegt nichts, #525; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v36 (`ExpeditionSnapshot.CurrentVersion`; v36: kein neues Feld, trennt Stände und Crews mit Möbeln, Türen, Tor und Fenster von älteren Builds, #548; v35: `BuildSiteSnapshot.kind` für die Rahmen der Konstruktionen, der Schritt 34 → 35 bewegt nichts, #525; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
 „Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
 (`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
@@ -936,7 +936,7 @@ mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt
   bei jedem Knoten der Ankerpunkt (`nodes`), die Drehung und die Stufe (`chain.tiers`); kein neues Feld.
 - **Bauen:** `Plan`, `PlanMove` und `PlanInsert` prüfen Mk-IV-Knoten mit `HoverPlacement` (kein Fels am Anker und am
   Strahlkern, Sichtlinie, `BeamTiers.HoverProblem`: höchstens 12 m über `BuildGround`) und werten sie im Luftmodus mit
-  derselben Kettenregel (`ChainRule`/`NodeRule`, Turmkrone, Mastlimit). Der Host leitet den Luftmodus aus der Stufe ab;
+  derselben Kettenregel (`ChainRule`/`NodeRule`, Bauhöhe, Mastlimit). Der Host leitet den Luftmodus aus der Stufe ab;
   der Gast sendet die Stufe wie bisher in `contact.x`. Die Lizenz setzt die Baustufe höchstens auf Mk III; Mk IV wählt
   die Karte `hovernode` (`BuildPlanner.ChooseHover`). Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
   Shift + Mausrad 1 m).
@@ -1438,7 +1438,7 @@ Entscheidungen #509–#515. Kein neues Feld in Spielstand oder Netz, Weltkennung
 
 Entscheidungen #533–#540. Klang ist nur Anzeige: nie gespeichert, nie gesendet, kein Netzfeld.
 
-- **Bausatz `Tools/Audio`:** `katalog.json` (362 Klänge, einzige Quelle) → Rezepte `rezepte/r_<gruppe>.py` (je Kennung eine
+- **Bausatz `Tools/Audio`:** `katalog.json` (382 Klänge seit #549, einzige Quelle) → Rezepte `rezepte/r_<gruppe>.py` (je Kennung eine
   Funktion, Hilfen in `h_<gruppe>.py`, Werkzeugkasten `au_core.py`) → Prüfung `au_audit.py` (sperrt `--install`) →
   Kontrollblätter `au_sheet.py` → `--install` kopiert nach `Art/Audio/<Ordner>` und schreibt `manifest.json` und
   `Art/Audio/Quellen_CC0.txt`. Fremde Aufnahmen nur CC0, festgehalten in `quellen.json` (`fetch_quellen.py`). Läuft in
@@ -1473,3 +1473,72 @@ Entscheidungen #533–#540. Klang ist nur Anzeige: nie gespeichert, nie gesendet
   `YardToneTests`, `StationToneTests`, `EngineToneTests`, `VehicleWatchTests`, `AmbienceMixTests`, `AmbienceScanTests`,
   `UiSoundTests`; Bank und Herkunft `SoundBankTests`; Szene `SoundBoardPlayTests`, `SoundPlayTests` (Schritte, Sprung, Fenster,
   Werkzeug, Fahrzeug, keine Allokation je Bild, Summenpegel des größten Schusses).
+
+## Spaß und Einrichtung (Stand 27.12.2026, Spielstand v36)
+
+Entscheidungen #543–#550. Emotes, Stupser, Sitzen, Trampolin, Türen und Spieltische sind Anzeige oder ein kleiner Schubs: nichts
+davon steht im Spielstand, nichts davon berührt Wirtschaft oder Material. Gespeichert werden nur die Möbel (als Gebäude) und die
+neuen Bauteile.
+
+- **Reine Regeln (`Assets/_Game/Fun`, EditMode):** `EmoteCode` (Zustand und Geste in den Anzeigebits der Pose: Bits 12–15 und
+  16–17 von `act`), `EmoteWheelRule` (acht Felder, Winkel → Feld, Tippen), `HighFiveRule`, `SeatRule` (Platz belegt, wer weicht),
+  `BounceRule`, `Furnishings` (die eine Stelle, die weiß, was ein Möbel kann, und die Namen seiner Anker), `ITableGame` mit
+  `AirHockeyRules` und `FoosballRules` (fester Schritt 1/120 s, eigener Gegner `Bot`, Zustand als `float[]` für das Netz).
+  Türen: `Construction/DoorRule`.
+- **Szene:** `Fun/FunDriver` (Teilklassen: Rad und Emotes, `…Crew` Stupser und High-Five, `…Seats` Sitzen und Trampolin,
+  `…Tables` Spielen) hängt am Spieler; `EarthMining` ruft je Bild `Fun.Step()` (wahr: das Bild gehört dem Spaß) und bei E auf
+  einem Gebäude `Fun.Use(...)` vor dem Gerätefenster. Ein Bild, in dem `Step` nicht lief (Menü, Baumodus, Fahrzeug, Lift), beendet
+  alles (`Cancel`). `Player/EmoteView` zeigt die eigene Figur von außen (eigene `CharacterAvatar`, Kamera auf den Augen des
+  Spielers, `RadialPlayer.Posed` hält den Körper still). `Fun/GameTables` rechnet und zeigt die Tische, `UI/EmoteWheel` das Rad.
+- **Figur:** `CharacterRig.Gesture` (Clap, Point, Shrug, HighFive hinten) und `CharacterRig.Emote` (None, Dance, SitGround,
+  SitSeat, Cheer, Play) als gehaltener Zustand (`SetEmote`, Animator-Parameter `Emote`); Clips aus `Tools/Blender/charaktere`,
+  Zustände aus `Editor/CharacterAssetBuilder`.
+- **Koop:** Emote und Sitzen brauchen kein Paket, sie stehen in `act` (`ExpeditionCrew.LocalAct`, `ActMask`, `ActOf`).
+  Neu sind zwei Absichten und zwei Einmal-Pakete (`Core/ExpeditionCrewFun.cs`): `nudge` (Host prüft Ort, Abstand, Takt →
+  Paket `nudge` an alle) und `table_input` (Eingabe eines Gasts; zählt nur für die Seite, an der sein Körper mit `Play` steht) →
+  Paket `table` (Zustand des laufenden Tischs, 30 Hz, Feld `CrewPacket.table`). Wer sitzt und wer spielt, leitet jeder Rechner
+  aus Pose und Zustand ab; bei Gleichstand weicht der höhere Crewplatz (`SeatRule.Yields`).
+- **Möbel:** `BuildingKind` 20–29, `BuildingCategory.Furnishing`, Einträge über `BuildingCatalog.Furniture(...)` (eine Zelle,
+  Airhockey zwei; eine Stufe; auf Decks erlaubt). Kein Fenster, keine Lampe, kein Pult, keine Ports (`BuildingModelTests` nimmt
+  sie aus, `FunModelTests` prüft stattdessen ihre Anker). Modelle g20–g29 im Gebäude-Bausatz; Vertragsnamen: `Sitz1`/`Sitz2`,
+  `Sprungtuch`, `Seite_A`/`Seite_B`, `Feld`, `Anzeige`, `Puck`, `Schlaeger_A/B`, `Ball`, `Stange_A1..A4`/`Stange_B1..B4`.
+  Der Ursprung eines Rastergebäudes liegt an seiner Vorderkante (das Modell steht eine halbe Tiefe dahinter): am Möbel wird
+  immer über Anker gemessen, nie über `RootOf(...)`.
+- **Türen:** `ModuleKind.Door`, `BarDoor`, `Gate`, `Window` (9–12). `ModuleModels.Build` hängt die Blätter (`Blatt`, `Blatt2`)
+  unter das Rahmenmodell, `ModuleRegistry.MoveDoors` öffnet sie für die eigene Figur und die Crew und spielt die Klänge;
+  `PoseLeaves` schiebt (1,25 m entlang +x) oder schwenkt (Scharniere bei ∓1,6 m). Modelle k11–k15 im Bausatz `konstruktion`.
+- **Lobbyraum (#550):** `Fun/LobbyEmotes` am Spieler des Lobbyraums nutzt dasselbe Rad (`UI/EmoteWheel` fragt nur ein
+  `IEmoteWheelSource`), dieselbe Hand am Rad (`Fun/EmoteWheelInput`) und dieselbe Außenkamera (`EmoteView` mit eigener Probenmaske);
+  `act` reist in `LobbyPacket`/`LobbyPlayer`, `LobbyRoom.ShowEmotes` zeigt es an den Figuren. Keine Sitze, Tische, Stupser.
+- **Was beim Umbau hält:** Die Registry tauscht bei geändertem Fundament nur das Modell unter derselben Wurzel. Tische suchen ihre
+  Teile dann neu (`GameTables.Bind`, Spiel und Spieler bleiben), Trampoline ihr Tuch, Sitze ihre Anker (`SeatAnchors`).
+- **Klang:** Kennungen 363–382; der eigene Körper klingt aus `FunDriver`, die anderen aus ihren Anzeigebits (`WatchCrew`). Ein Gast
+  hört am Tisch, was der Host gezählt hat, nicht den eigenen Vorlauf.
+- **Tests:** EditMode `FunRulesTests`, `FunModelTests`, `AirHockeyRulesTests`, `FoosballRulesTests`; PlayMode `FunPlayTests`
+  (Rad, Bank, Trampolin auf Deck, Türen samt Speichern, beide Tische) und `FunNetworkPlayTests` (Host + `GuestProbe`:
+  Emote, Stupser, High-Five, geteilte Bank, Airhockey mit Gast bis zum Tor; Emotes im Lobbyraum).
+
+## Trailer (Stand 26.12.2026, nur Editor und Werkzeuge; Spielstand v35 unverändert)
+
+Der Trailer wird im laufenden Spiel gedreht (ENTSCHEIDUNGEN #541). Nichts davon läuft im Spiel mit.
+
+- **Aufnahme (`Assets/_Game/Editor`, Editor-Assembly):** `TrailerShots` (jede Einstellung eine Methode, Menü **Planet Harvest → Trailer**),
+  `TrailerFilm` (Ablauf einer Einstellung: Aufbau, Gelände laden, Probelauf, Vorlauf, Aufnahme in 3840×2160 mit 60 Bildern/s nach
+  `Builds/Trailer2/shots/<Name>` samt Bericht `<Name>.json` mit Kameramaßen und gespielten Klängen), `TrailerPath` (Kamera als
+  Spline, rein aus der Bildnummer), `TrailerDetail` (höchste Detailstufe, Gelände einfrieren, Fernschale und Sonne festsetzen,
+  Tore je Bild), `TrailerKit` (Figuren, Fahrzeuge, Graben, Ich-Sicht), `TrailerPlanet` + `TrailerAir.shader` (Ersatzplanet für
+  Ansichten von außen), `TrailerExport` (Weltdaten für den Bausatz).
+- **Naht in der Runtime:** Sichtweiten von Pflanzen, Gras, Strahlen, Robotern, Pumpen und Brocken sind statische Felder mit den
+  alten Werten (`FloraRenderer.FixLevel`, `GrassRenderer.Radius`, `BeamNetwork.NearRange` …). Nur die Aufnahme setzt sie.
+  Dazu `FinaleCutscene.ShakeTime`: Das Wackeln des Finales läuft im Spiel in Echtzeit (Feld leer), in der Aufnahme nach Filmzeit,
+  weil ein 4K-Bild länger als ein Sechzigstel braucht und aus dem Wackeln sonst Zittern würde.
+- **Ersatzplanet:** `Tools/Blender/trailer/build_ersatzplanet.py` rechnet aus `Builds/Trailer2/ersatzplanet/basis` (1281² je
+  Würfelfläche, geschrieben von `TrailerExport`) ein Feinrelief und eine Wolkenschicht; Küsten, Plätze und Pflanzflächen bleiben.
+  `TrailerPlanet` baut daraus 1536 Kacheln mit dem Material der Fernschale (Vertexfarben nach deren Vertrag) und kann Krater
+  einrechnen (`Carve`). Keine Datei davon liegt unter `Assets/`.
+- **Schnitt und Ton (`Tools/Trailer`):** `edl.py` (Schnittliste, Titel de/en, Musikpunkte, Geräusche), `cut.py`, `render.py`,
+  `mix.py`, `titles.py`, `check.py`, `music.py` (Partitur, reine Synthese), `qc.py`/`sheet.py` (Prüfung der Einstellungen),
+  `despeckle.py` (bessert Leuchtpunkte aus, die nur ein einziges Bild lang da sind; schlägt vor, ausgebessert wird nur Bestätigtes;
+  `--calm` beruhigt einen klein gesehenen, funkelnden Planeten).
+  Jedes Quellbild ist genau ein Filmbild. Aufrufe: `Tools/Trailer/README.md`.
+

@@ -43,7 +43,9 @@ namespace PlanetHarvest.Mining
         /// <summary>Cargo dock (#305).</summary>
         CargoDock,
         /// <summary>Collection drone station (#306).</summary>
-        CollectorStation
+        CollectorStation,
+        /// <summary>Furniture (#545): grid buildings of the tab "Einrichtung".</summary>
+        Bench, Armchair, Table, PlantPot, PlantTree, FlowerBed, Lamp, Trampoline, AirHockey, Foosball
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>

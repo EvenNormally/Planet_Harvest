@@ -35,10 +35,10 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Ist der Editor offen: `Tools/Invoke-UnityPipeline.ps1 -Command <cmd>` spricht die lokale Unity-Pipeline an
   (Token aus `Library/Pipeline/.unity-pipeline-port`). Im Paketmanifest ist außerdem CoplayDev Unity MCP eingetragen.
 - CI (`.github/workflows/repository-integrity.yml`) führt nur `Validate-Repository.ps1` aus. Unity-Tests laufen ausschließlich lokal.
-- Gebäude (g01–g19, auch Wasser und Logistik) und Strahlgeräte (s01–s05): `… --python Tools/Blender/gebaeude/build_gebaeude.py --
+- Gebäude (g01–g19, auch Wasser und Logistik), Möbel (g20–g29) und Strahlgeräte (s01–s05): `… --python Tools/Blender/gebaeude/build_gebaeude.py --
   <modul> --out DIR`, danach `python3 Tools/Blender/gebaeude/build_gebaeude.py -- <modul> --out DIR --install` (kopiert nur). Bewegungszeilen
   aus dem Manifest: `fahrzeuge/manifest_to_cs.py`. Roboter: `Tools/Blender/roboter`. Import über `RobotModelImport` + `BuildingModelImport`.
-- Bauteile der Spieler (k01–k10): `… --python Tools/Blender/konstruktion/build_konstruktion.py -- all --out DIR [--house DIR]`, danach
+- Bauteile der Spieler (k01–k15, darunter Türblätter als „Einsatz“ ohne Fugenprüfung): `… --python Tools/Blender/konstruktion/build_konstruktion.py -- all --out DIR [--house DIR]`, danach
   `python3 … -- all --out DIR --install` (kopiert nur) und **Planet Harvest → Modelle → Gebäudemodelle importieren**. Immer `all`: Die
   Fugenprüfung stellt jedes Paar aneinander und sperrt Export und `--install`. Maße und Achsen sind Vertrag (#480).
 - Icons: **Planet Harvest → Icons backen** (alles), danach **Icons → Kontrollblatt schreiben** (`Logs/icon-sheet-N.png`) durchsehen.
@@ -112,7 +112,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
   Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v35), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v36), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
   schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
@@ -136,6 +136,11 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `ModuleLedger.PhaseAt`). Kantenteile decken genau eine Modulkante und werden gewendet, nicht gedreht. Pfosten sind reine Ableitung
   (`Construction/ModuleJoints`), nie gespeichert oder gesendet. Jede Konstruktion hat einen eigenen Rahmen (`SiteKind.Frame`, #525), damit
   sie an ihrem Platz waagrecht steht; welcher Rahmen gilt, sagt nur `ModuleRules.FindSite`. Gebäude am Boden nutzen nur Baufelder.
+- **Spaß und Einrichtung (#543–#550):** Emotes, Stupser, Sitzen, Trampolin und Türen sind nur Anzeige: Sie reisen in den Anzeigebits der
+  Pose (`Fun/EmoteCode`) oder folgen aus der Nähe (`Construction/DoorRule`), nie gespeichert. Möbel sind Rastergebäude ohne Fenster,
+  Lampe, Pult und Ports; was ein Möbel kann, sagt allein `Fun/Furnishings`, Plätze und bewegte Teile kommen als Anker aus dem Modell
+  (`Sitz<N>`, `Seite_A/B`, `Feld`, `Stange_*` …, der Ursprung eines Gebäudes liegt an seiner Vorderkante). Spieltische rechnet der Host
+  mit reinen Regeln (`ITableGame`); sie zahlen nie etwas aus. Szenenseite: `Fun/FunDriver`, `Fun/GameTables`, `Player/EmoteView`; im Lobbyraum `Fun/LobbyEmotes` (nur Emotes).
 - **Montage (#454–#456):** Jeder Weg folgt allein aus dem Auftragsfortschritt (`Vehicles/AssemblyPlan`, rein), nie aus der Zeit; so
   zeigen Laden und Gast dasselbe ohne neue Daten. Kran, Arme und Drehteller der Werkstatt treibt `AssemblyView.Drive` nach dem
   Rig-Vertrag in `Buildings/WorkshopLayout`.

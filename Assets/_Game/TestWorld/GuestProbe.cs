@@ -60,6 +60,38 @@ namespace PlanetHarvest.TestWorld
         /// <summary>Sites whose animation the host announced, in order (once per site).</summary>
         public List<int> SitesShown { get; } = new List<int>();
 
+        /// <summary>Nudges the host announced (#544) and the crew seat of the last one.</summary>
+        public int Nudges { get; private set; }
+        public int NudgedSeat { get; private set; } = -1;
+        /// <summary>Game table packets (#547): how many, the last table, its state and who plays its two sides.</summary>
+        public int Tables { get; private set; }
+        public int TableId { get; private set; }
+        public float[] TableState { get; private set; }
+        public Vector2Int TablePlayers { get; private set; } = new Vector2Int(-1, -1);
+
+        /// <summary>A pose with display flags (emote, gesture) of a guest that stands at <paramref name="feet"/> and faces <paramref name="forward"/>.</summary>
+        public void SendPose(Vector3 feet, Vector3 up, Vector3 forward, int act) => SendFacing("pose", feet, up, forward, act, null);
+
+        /// <summary>The guest nudges the crew member at <paramref name="seat"/>.</summary>
+        public void SendNudge(int seat, Vector3 feet, Vector3 up, Vector3 forward) =>
+            SendFacing("nudge", feet, up, forward, 0, packet => packet.choice = seat);
+
+        /// <summary>The guest's input at a game table, with the pose and flags that put it at its side.</summary>
+        public void SendTableInput(int building, float x, float y, bool kick, Vector3 feet, Vector3 up, Vector3 forward, int act) =>
+            SendFacing("table_input", feet, up, forward, act, packet =>
+            {
+                packet.choice = building;
+                packet.target = new Vector3(x, y, kick ? 1 : 0);
+            });
+
+        private void SendFacing(string kind, Vector3 feet, Vector3 up, Vector3 forward, int act, Action<CrewPacket> fill) =>
+            Send(kind, feet, up, forward, packet =>
+            {
+                packet.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(forward, up).normalized, up);
+                packet.act = act;
+                fill?.Invoke(packet);
+            });
+
         public void Join(int port) => link.Join("127.0.0.1", port, Time.unscaledTime);
 
         public void Tick()
@@ -163,6 +195,16 @@ namespace PlanetHarvest.TestWorld
                     break;
                 case "site":
                     SitesShown.Add(packet.choice);
+                    break;
+                case "nudge":
+                    Nudges++;
+                    NudgedSeat = packet.seat;
+                    break;
+                case "table":
+                    Tables++;
+                    TableId = packet.choice;
+                    TableState = packet.table;
+                    TablePlayers = new Vector2Int(packet.contact.x, packet.contact.y);
                     break;
                 case "notice":
                 case "reject":

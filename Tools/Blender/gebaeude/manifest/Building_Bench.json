@@ -1,0 +1,89 @@
+{
+ "name": "Building_Bench",
+ "description": "Bank 1,8 x 0,6 m: Holzplanken auf zwei genieteten Stahlwangen, zwei Sitzkissen, Lehne an -z. Anker Sitz1, Sitz2 (+z = Blickrichtung).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Bench.fbx",
+ "module": "g20_bank",
+ "parts": {
+  "Koerper": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {
+  "Sitz1": {
+   "point": [
+    -0.45,
+    0.45,
+    0.05
+   ],
+   "parent": "Koerper"
+  },
+  "Sitz2": {
+   "point": [
+    0.45,
+    0.45,
+    0.05
+   ],
+   "parent": "Koerper"
+  }
+ },
+ "size": [
+  1.8,
+  0.887,
+  0.602
+ ],
+ "lo": [
+  -0.9,
+  0.0,
+  -0.302
+ ],
+ "hi": [
+  0.9,
+  0.887,
+  0.3
+ ],
+ "triangles": [
+  3372,
+  448,
+  96
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 0.9,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Sitz": {
+   "centre": [
+    0.0,
+    0.225,
+    0.02
+   ],
+   "size": [
+    1.8,
+    0.45,
+    0.56
+   ]
+  },
+  "COL_Box_Lehne": {
+   "centre": [
+    0.0,
+    0.675,
+    -0.215
+   ],
+   "size": [
+    1.8,
+    0.45,
+    0.13
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "b50df39e1aefc4532fff774f2e98ecc5784b2670e213a1270a9d11888ee02488"
+}

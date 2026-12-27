@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python Tools/Blender/konstruktion/build_konstruktion.py -- --joints DIR
 
-All ten parts are built first (without shade), then every case of CASES is set up on all three levels of detail. Findings:
+All parts are built first (without shade; inserts stand in no case, see k_einsatz.py), then every case of CASES is set up on all three levels of detail. Findings:
 
   zfight   faces of two parts that look the same way and lie on each other (closer than 0.2 mm) where somebody can see them
   near     the same, closer than NEAR
@@ -43,6 +43,7 @@ DIRS = A._sphere(48)
 
 F, PL, ST, RA, W, D, G, C, PW, PR = ("Kit_Floor", "Kit_Platform", "Kit_Stairs", "Kit_Ramp", "Kit_Wall", "Kit_DoorFrame", "Kit_Railing", "Kit_Corner",
                                      "Kit_Post_Wall", "Kit_Post_Rail")
+T, V = "Kit_GateFrame", "Kit_Window"
 O = (0, 0, 0)
 RIDGES = (-0.0205, -0.2795)         # the two contact lines on the flank of a plate
 
@@ -123,6 +124,41 @@ CASES = {
     "Rampe | Rampe": dict(parts=[(RA, O, 0), (RA, (4, 0, 0), 0)], apart=[(0, 1, "x")]),
     "Rampe neben Wand": dict(parts=[(RA, O, 0), (W, (2, 0, -2), 1), (W, (2, 0, 2), 1)]),
 }
+
+
+def wall_like(title, X):
+    """The cases of a part that stands in line with the wall: beside, over the corner, between plates, on another storey."""
+    lights = [((2, 0.02, 1), (2, 3.97, 1), (0, 0, -1), 2)]
+    under = 1.1 if X == V else 0.18                       # common face of its foot with the wall below
+    span = {"z": (-0.15, 0.15), "x": (-2, 2)}
+    return {
+        f"{title} | Wand": dict(parts=[(X, O, 0), (W, (4, 0, 0), 0), (W, (-4, 0, 0), 2)], touch=[wall_touch(0, 1, 2), wall_touch(0, 2, -2)],
+                                apart=[(0, 1, "x"), (2, 0, "x")], light=lights),
+        f"{title} | gewendet": dict(parts=[(X, O, 0), (X, (4, 0, 0), 2)], touch=[wall_touch(0, 1, 2)], apart=[(0, 1, "x")], light=lights),
+        f"{title} | {title}": dict(parts=[(X, O, 0), (X, (4, 0, 0), 0)], touch=[wall_touch(0, 1, 2)], apart=[(0, 1, "x")], light=lights),
+        f"{title} | Tuerrahmen": dict(parts=[(X, O, 0), (D, (4, 0, 0), 0)], touch=[wall_touch(0, 1, 2)], apart=[(0, 1, "x")], light=lights),
+        **{f"{title} ueber Eck {a}{b}{n}": dict(parts=[(X, (0, 0, 2), a), (W, (2, 0, 0), b)] + q)
+           for a in (0, 2) for b in (1, 3) for n, q in (("", []), (" mit Pfosten", [(PW, (2, 0, 2), 0)]))},
+        f"{title} ueber Eck mit {title}": dict(parts=corner(X, 0, 1)),
+        f"{title} im Kreuz mit Pfosten": dict(parts=[(X, (0, 0, 2), 0), (W, (4, 0, 2), 2), (X, (2, 0, 0), 1), (W, (2, 0, 4), 3), (PW, (2, 0, 2), 0)]),
+        f"{title}, Stoss mit Pfosten": dict(parts=[(X, O, 0), (W, (4, 0, 0), 0), (PW, (2, 0, 0), 0)]),
+        f"{title} | Gelaender mit Pfosten": dict(parts=[(X, O, 0), (G, (4, 0, 0), 0), (PW, (2, 0, 0), 0)]),
+        f"{title} | Gelaender": dict(parts=[(X, O, 0), (G, (4, 0, 0), 0)]),
+        f"{title} zwischen Platten, Platten darueber": dict(parts=[(F, O, 0), (F, (0, 0, 4), 0), (X, (0, 0, 2), 0), (F, (0, 4, 0), 0), (F, (0, 4, 4), 0)],
+                                                            edge=[(2, 3, ((-1.9, 4, 1.99), (1.9, 4, 1.99)), 0.012)], light=[((-1.9, 3.96, 3), (1.9, 3.96, 3), (0, 0, -1), 1.2)]),
+        f"{title} auf Plattformkante": dict(parts=[(PL, O, 0), (X, (2, 0, 4), 2)]),
+        f"{title} auf Wand": dict(parts=[(W, O, 0), (X, (0, 4, 0), 0)], touch=[(0, 1, under, span)]),
+        f"{title} auf Wand, gewendet": dict(parts=[(W, O, 0), (X, (0, 4, 0), 2)]),
+        f"Wand auf {title}": dict(parts=[(X, O, 0), (W, (0, 4, 0), 0)], touch=[(0, 1, 1.1, span)], light=[((-1.9, 3.985, 1), (1.9, 3.985, 1), (0, 0, -1), 2)]),
+        f"{title} vor Rampe": dict(parts=[(X, (0, 0, -4), 2), (RA, O, 0), (F, (0, 0, -6), 0)]),
+        f"{title} neben Rampe": dict(parts=[(RA, O, 0), (X, (2, 0, -2), 1), (X, (2, 0, 2), 1)]),
+        f"{title} neben Treppe": dict(parts=[(ST, O, 0), (X, (1, 0, -1), 1)]),
+        f"Gelaender auf Dach ueber {title}": dict(parts=[(F, (0, 4, 0), 0), (X, (0, 0, 2), 0), (G, (0, 4, 2), 0)]),
+    }
+
+
+CASES.update({**wall_like("Tor", T), **wall_like("Fenster", V)})
+CASES["Tor | Fenster"] = dict(parts=[(T, O, 0), (V, (4, 0, 0), 0)], touch=[wall_touch(0, 1, 2)], apart=[(0, 1, "x")])
 
 # the little house of the pictures: every part at least once
 HOUSE = [(F, (x, 0, z), 0) for x in (-2, 2) for z in (-2, 2)] + [(PL, (0, 4, 0), 0)] + \

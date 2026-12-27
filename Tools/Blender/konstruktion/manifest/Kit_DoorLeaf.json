@@ -1,0 +1,105 @@
+{
+ "name": "Kit_DoorLeaf",
+ "description": "Schiebetuerblatt 1,5 x 2,64 m fuer Kit_DoorFrame, gleicher Ursprung wie der Rahmen, geschlossen vor der Aussenseite +z, faehrt entlang +x.",
+ "fbx": "Assets/_Game/Art/Models/Construction/Kit_DoorLeaf.fbx",
+ "module": "k11_tuerblatt",
+ "parts": {
+  "Tuerblatt": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.5,
+  2.775,
+  0.084
+ ],
+ "lo": [
+  -0.75,
+  0.01,
+  0.18
+ ],
+ "hi": [
+  0.75,
+  2.785,
+  0.264
+ ],
+ "triangles": [
+  1406,
+  376,
+  84
+ ],
+ "colliders": {
+  "COL_Box_Blatt": {
+   "centre": [
+    0.0,
+    1.33,
+    0.21
+   ],
+   "size": [
+    1.5,
+    2.64,
+    0.06
+   ]
+  }
+ },
+ "volume": {
+  "lo": [
+   -0.75,
+   0.01,
+   0.18
+  ],
+  "hi": [
+   0.75,
+   2.79,
+   0.29
+  ]
+ },
+ "insert": {
+  "frame": "Kit_DoorFrame",
+  "places": [
+   [
+    [
+     0,
+     0,
+     0
+    ],
+    0
+   ]
+  ],
+  "slide": [
+   [
+    1,
+    0,
+    0
+   ],
+   1.25
+  ]
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "a99f04997a348b8dfa4b563ddd94635563eb19587271dde40502c55ab340f713",
+ "joints": "ok",
+ "joints_with": {
+  "Kit_Floor": "7dec14d830b0c9d8",
+  "Kit_Platform": "b984e440b8bb3435",
+  "Kit_Stairs": "94d62951cc0ee066",
+  "Kit_Ramp": "cdf08bcf20b70b14",
+  "Kit_Wall": "ffb2c648d551b800",
+  "Kit_DoorFrame": "35f8951cebb1cfd3",
+  "Kit_Railing": "89513a023ad21965",
+  "Kit_Corner": "c2492035c847a663",
+  "Kit_Post_Wall": "e691176bff3551c7",
+  "Kit_Post_Rail": "e5754bff27a61ee3",
+  "Kit_DoorLeaf": "a56180d0218f24fd",
+  "Kit_BarLeaf": "0fb136c66dd25070",
+  "Kit_GateFrame": "c1ea09cc8f91ff38",
+  "Kit_GateLeaf": "eb577a5263933789",
+  "Kit_Window": "b0bccf1ebc120570"
+ }
+}

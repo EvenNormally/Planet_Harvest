@@ -16,8 +16,9 @@ namespace PlanetHarvest.Tests
         {
             foreach (BuildingKind kind in Enum.GetValues(typeof(BuildingKind)))
             {
+                // furniture is no machine (#545): what it sounds like comes from whoever uses it
                 bool silent = kind == BuildingKind.None || kind == BuildingKind.Hangar || kind == BuildingKind.DroneSender ||
-                              kind == BuildingKind.DroneReceiver || kind == BuildingKind.CollectorStation;
+                              kind == BuildingKind.DroneReceiver || kind == BuildingKind.CollectorStation || Fun.Furnishings.Is(kind);
                 Assert.AreEqual(silent, MachineTone.LoopOf(kind) == SoundId.None, kind.ToString());
                 Assert.AreEqual(PumpRules.IsPump(kind), MachineTone.IsPumpLoop(MachineTone.LoopOf(kind)), kind + " counts as a pump");
             }

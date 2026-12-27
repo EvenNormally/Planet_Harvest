@@ -1,0 +1,270 @@
+{
+ "name": "Building_Foosball",
+ "description": "Tischkicker 1,5 x 0,8 m auf Feld 2 x 2 m: Spielfeld auf 0,80 m, acht Stangen mit Bergleuten, Tore an den Stirnseiten (x), Schiebezaehler am +x-Ende. Seite A orange (+z), Seite B blau (-z). Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Foosball.fbx",
+ "module": "g29_tischkicker",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Zaehler": {
+   "pivot": [
+    0.85,
+    0.7,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_A1": {
+   "pivot": [
+    -0.525,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_A2": {
+   "pivot": [
+    -0.375,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_B4": {
+   "pivot": [
+    -0.225,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_A3": {
+   "pivot": [
+    -0.075,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_B3": {
+   "pivot": [
+    0.075,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_A4": {
+   "pivot": [
+    0.225,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_B2": {
+   "pivot": [
+    0.375,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange_B1": {
+   "pivot": [
+    0.525,
+    0.885,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Ball": {
+   "pivot": [
+    0,
+    0.82,
+    0
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Feld": {
+   "point": [
+    0,
+    0.8,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Seite_A": {
+   "point": [
+    0,
+    0,
+    0.8
+   ],
+   "parent": "Rumpf",
+   "yaw": 180.0
+  },
+  "Seite_B": {
+   "point": [
+    0,
+    0,
+    -0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Anzeige": {
+   "point": [
+    0.85,
+    1.15,
+    0
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  1.692,
+  1.045,
+  1.476
+ ],
+ "lo": [
+  -0.757,
+  0.0,
+  -0.738
+ ],
+ "hi": [
+  0.935,
+  1.045,
+  0.738
+ ],
+ "triangles": [
+  11852,
+  3272,
+  786
+ ],
+ "footprint": [
+  2.0,
+  2.0
+ ],
+ "height": 1.06,
+ "moving": [],
+ "colliders": {
+  "COL_Box_Tisch": {
+   "centre": [
+    0.0,
+    0.645,
+    0.0
+   ],
+   "size": [
+    1.5,
+    0.31,
+    0.8
+   ]
+  },
+  "COL_Box_Bande_B": {
+   "centre": [
+    0.0,
+    0.86,
+    -0.37
+   ],
+   "size": [
+    1.5,
+    0.12,
+    0.06
+   ]
+  },
+  "COL_Box_Stirn_A": {
+   "centre": [
+    -0.675,
+    0.856,
+    0.0
+   ],
+   "size": [
+    0.15,
+    0.112,
+    0.68
+   ]
+  },
+  "COL_Box_Bande_A": {
+   "centre": [
+    0.0,
+    0.86,
+    0.37
+   ],
+   "size": [
+    1.5,
+    0.12,
+    0.06
+   ]
+  },
+  "COL_Box_Stirn_B": {
+   "centre": [
+    0.675,
+    0.856,
+    0.0
+   ],
+   "size": [
+    0.15,
+    0.112,
+    0.68
+   ]
+  },
+  "COL_Box_Bein0": {
+   "centre": [
+    0.64,
+    0.25,
+    0.3
+   ],
+   "size": [
+    0.13,
+    0.5,
+    0.13
+   ]
+  },
+  "COL_Box_Bein1": {
+   "centre": [
+    -0.64,
+    0.25,
+    0.3
+   ],
+   "size": [
+    0.13,
+    0.5,
+    0.13
+   ]
+  },
+  "COL_Box_Bein2": {
+   "centre": [
+    -0.64,
+    0.25,
+    -0.3
+   ],
+   "size": [
+    0.13,
+    0.5,
+    0.13
+   ]
+  },
+  "COL_Box_Bein3": {
+   "centre": [
+    0.64,
+    0.25,
+    -0.3
+   ],
+   "size": [
+    0.13,
+    0.5,
+    0.13
+   ]
+  }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "d0c1d0d25646ae058fbf8121f718996d665bdeaed5cd4876e230e19a8f8d8baa"
+}

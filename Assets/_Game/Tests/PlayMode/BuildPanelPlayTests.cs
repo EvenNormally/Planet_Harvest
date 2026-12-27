@@ -84,7 +84,7 @@ namespace PlanetHarvest.Tests
             GameDriver.Require("Gebäude:" + id);
         }
 
-        private static readonly string[] CategoryIds = { "logistics", "vehicles", "robots", "resources", "base", "construction" };
+        private static readonly string[] CategoryIds = { "logistics", "vehicles", "robots", "resources", "base", "construction", "furnishing" };
 
         private static GameObject Details(GameObject panel)
         {
@@ -297,7 +297,7 @@ namespace PlanetHarvest.Tests
             var panel = GameDriver.Require("Baupanel");
             GameDriver.Click("BuildCategory:construction");
             yield return null;
-            Assert.AreEqual(8, ConstructionCatalog.Entries.Count);
+            Assert.AreEqual(12, ConstructionCatalog.Entries.Count);
             foreach (var module in ConstructionCatalog.Entries)
             {
                 var card = GameDriver.Require("BuildEntry:" + module.Id);

@@ -18,7 +18,8 @@ namespace PlanetHarvest.Machines
     public sealed class RobotRig : MonoBehaviour
     {
         /// <summary>Camera distances (m) of full and reduced animation.</summary>
-        public const float FullDistance = 80, ReducedDistance = 250;
+        /// <remarks>Not constants: film pictures widen them (#541); the game never changes them.</remarks>
+        public static float FullDistance = 80, ReducedDistance = 250;
         private const float ReducedStep = 1 / 14f, FarStep = .25f;
 
         /// <summary>

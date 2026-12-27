@@ -475,3 +475,13 @@ Klang: verwendete Aufnahmen
   SplashIn: rubberduck_water/bubble_01.ogg, rubberduck_water/bubble_02.ogg, rubberduck_water/splash_03.ogg, rubberduck_water/splash_07.ogg, rubberduck_water/splash_08.ogg, rubberduck_water/splash_14.ogg
   SplashOut: rubberduck_water/bubble_02.ogg, rubberduck_water/splash_05.ogg, rubberduck_water/splash_11.ogg, rubberduck_water/splash_12.ogg, rubberduck_water/splash_15.ogg
   AmbGust: fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR1.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR2.flac, fantozzi_steps/Fantozzi-footsteps/flac/Fantozzi-SandR3.flac, tinyworlds_steps/leaves01.ogg, tinyworlds_steps/leaves02.ogg
+  EmoteClap: kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth3.ogg, kenney_rpg/OGG/cloth4.ogg
+  EmoteHighFive: kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth3.ogg, kenney_rpg/OGG/cloth4.ogg
+  EmoteDance: kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth3.ogg, kenney_rpg/OGG/cloth4.ogg
+  EmoteSit: kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth2.ogg, kenney_rpg/OGG/cloth3.ogg, kenney_rpg/OGG/cloth4.ogg, kenney_rpg/OGG/dropLeather.ogg, kenney_rpg/OGG/handleSmallLeather.ogg, kenney_rpg/OGG/handleSmallLeather2.ogg
+  CrewNudge: kenney_rpg/OGG/cloth1.ogg, kenney_rpg/OGG/cloth4.ogg
+  TrampolineBounce: rubberduck_100a/spring_04.ogg, rubberduck_100a/spring_06.ogg
+  KitDoorOpen: kenney_rpg/OGG/metalLatch.ogg
+  KitDoorClose: kenney_rpg/OGG/metalLatch.ogg
+  KitGateOpen: kenney_rpg/OGG/creak1.ogg, kenney_rpg/OGG/creak2.ogg, rubberduck_100a/metal_03.ogg, rubberduck_100a/metal_06.ogg
+  KitGateClose: kenney_rpg/OGG/creak1.ogg, kenney_rpg/OGG/creak2.ogg, kenney_rpg/OGG/metalClick.ogg, oga_metal_impact/thud2.wav, oga_metal_impact/thud3.wav, rubberduck_100a/metal_07.ogg, rubberduck_100a/metal_09.ogg
