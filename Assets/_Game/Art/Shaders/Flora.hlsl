@@ -12,6 +12,18 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
 float4 _PH_GrassPush;   // xyz eye of the player, w = radius (written by GrassRenderer)
+float4 _PH_FloraEye;    // xyz eye of a camera that travels through plants, w = radius (m), 0 = none (HeavyVehicleDriver)
+
+// Plants right at such an eye are left out, with a dithered rim (#554). The leviathan's camera hangs 70 m behind it and
+// goes through whole forests: a trunk or a cap that crossed the lens filled the picture with its colour for a frame.
+// Every pass that writes depth or colour for the camera calls this; shadows stay.
+void FloraEyeClip(float3 positionWS, float4 positionCS)
+{
+    if (_PH_FloraEye.w <= 0) return;
+    float near = distance(positionWS, _PH_FloraEye.xyz) / _PH_FloraEye.w;
+    float dither = frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715))));
+    clip(near - 0.7 - 0.3 * dither);
+}
 
 struct FloraInput
 {

@@ -82,6 +82,7 @@ Shader "Planet Harvest/Flora"
 
             half4 Frag(Output i) : SV_Target
             {
+                FloraEyeClip(i.positionWS, i.pos);
                 half3 normalWS = normalize(i.normalWS);
                 int cls = (int)round(i.surface.x);
                 half3 albedo = i.color.rgb;
@@ -163,16 +164,17 @@ Shader "Planet Harvest/Flora"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-            struct Output { float4 pos : SV_POSITION; };
+            struct Output { float4 pos : SV_POSITION; float3 positionWS : TEXCOORD0; };
             Output Vert(FloraInput v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
                 Output o;
                 FloraVertex plant = FloraShape(v);
                 o.pos = TransformWorldToHClip(plant.positionWS);
+                o.positionWS = plant.positionWS;
                 return o;
             }
-            half Frag(Output i) : SV_Target { return i.pos.z; }
+            half Frag(Output i) : SV_Target { FloraEyeClip(i.positionWS, i.pos); return i.pos.z; }
             ENDHLSL
         }
 
@@ -185,7 +187,7 @@ Shader "Planet Harvest/Flora"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-            struct Output { float4 pos : SV_POSITION; half3 normalWS : TEXCOORD0; };
+            struct Output { float4 pos : SV_POSITION; half3 normalWS : TEXCOORD0; float3 positionWS : TEXCOORD1; };
             Output Vert(FloraInput v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
@@ -193,9 +195,10 @@ Shader "Planet Harvest/Flora"
                 FloraVertex plant = FloraShape(v);
                 o.pos = TransformWorldToHClip(plant.positionWS);
                 o.normalWS = plant.normalWS;
+                o.positionWS = plant.positionWS;
                 return o;
             }
-            half4 Frag(Output i) : SV_Target { return half4(NormalizeNormalPerPixel(i.normalWS), 0); }
+            half4 Frag(Output i) : SV_Target { FloraEyeClip(i.positionWS, i.pos); return half4(NormalizeNormalPerPixel(i.normalWS), 0); }
             ENDHLSL
         }
     }

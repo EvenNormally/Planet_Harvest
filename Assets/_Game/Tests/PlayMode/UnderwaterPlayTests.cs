@@ -52,6 +52,8 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(view.Volume.enabled, "no second grade above water");
             Assert.IsFalse(view.LowPass.enabled);
             bool fog = RenderSettings.fog;
+            float haze = RenderSettings.fogDensity;
+            Assert.Greater(haze, 0, "haze in the air");
             int enqueued = UnderwaterFeature.Enqueued;
             yield return new WaitForSeconds(.5f);
             Assert.AreEqual(enqueued, UnderwaterFeature.Enqueued, "above water the pass is never enqueued");
@@ -76,7 +78,10 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1, view.Volume.weight, .01f, "the grade has faded in");
             Assert.IsTrue(view.LowPass.enabled);
             Assert.AreEqual(UnderwaterView.MuffledCutoff, view.LowPass.cutoffFrequency, 1);
-            Assert.IsFalse(RenderSettings.fog, "the scene haze belongs to the air");
+            // The haze of the air has no density under water; the fog itself stays on, or every shader changes its variant (#553).
+            Assert.IsTrue(RenderSettings.fog, "the fog is never switched");
+            Assert.AreEqual(0, RenderSettings.fogDensity, "the scene haze belongs to the air");
+            Assert.IsTrue(PlanetAtmosphere.Submerged);
             Assert.Greater(view.Motes.particleCount, 0);
             Assert.AreEqual(1, view.Splashes);
             Assert.Greater(UnderwaterFeature.Enqueued, enqueued, "the pass runs under water");
@@ -90,7 +95,8 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(view.Under, "back in the air");
             Assert.IsFalse(view.Volume.enabled);
             Assert.IsFalse(view.LowPass.enabled);
-            Assert.AreEqual(fog, RenderSettings.fog, "the haze is back as it was");
+            Assert.AreEqual(fog, RenderSettings.fog);
+            Assert.AreEqual(haze, RenderSettings.fogDensity, 1e-7f, "the haze is back as it was");
             Assert.AreEqual(2, view.Splashes);
         }
 

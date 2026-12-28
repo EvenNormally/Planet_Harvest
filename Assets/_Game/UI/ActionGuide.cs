@@ -51,7 +51,7 @@ namespace PlanetHarvest.UI
         public bool ToolBusy;
         public string HandName;
 
-        public bool AimsRock, AimsPlant, AimsHeart, TargetLocked;
+        public bool AimsRock, AimsPlant, AimsHeart, TargetLocked, TargetWaterLocked;
         public string TargetName;
         public bool PackFull;
         /// <summary>Excavation site under the crosshair (its earth or masonry); null = none.</summary>
@@ -256,7 +256,7 @@ namespace PlanetHarvest.UI
                     var mine = c.AimsRock && c.TargetName != null
                         ? new GuideAction(Fire, GuideKey.None, Icon.ActMine, "guide.mine", GuideTier.Hand, c.TargetName, c.HoldToUse)
                         : new GuideAction(Fire, GuideKey.None, Icon.ActMine, "guide.use", GuideTier.Hand, c.HandName, c.HoldToUse);
-                    into.Add(c.AimsHeart ? mine.Blocked("guide.reason.heart") : c.TargetLocked ? mine.Blocked("guide.reason.tooHard")
+                    into.Add(c.AimsHeart ? mine.Blocked("guide.reason.heart") : c.TargetWaterLocked ? mine.Blocked("guide.reason.water") : c.TargetLocked ? mine.Blocked("guide.reason.tooHard")
                         : c.PackFull ? mine.Blocked("guide.reason.packFull") : mine);
                     return;
                 case GuideHand.Scanner:

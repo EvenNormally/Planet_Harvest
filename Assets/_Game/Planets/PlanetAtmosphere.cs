@@ -46,17 +46,34 @@ namespace PlanetHarvest.Planets
             if (look == null) return;
             hazeScale = look.haze;
             if (lookSun) lookSun.intensity = look.sunIntensity;
-            RenderSettings.fogDensity = CurrentHazeDensity * fogThinning;
+            PushHaze();
             Shader.SetGlobalVector(ShadowTintId, (Vector4)look.shadowTint.linear + new Vector4(0, 0, 0, 1));
         }
 
         private static float fogThinning = 1;
+        private static bool submerged;
+
+        /// <summary>True while the viewer's lens is under water: the air's haze is off, the water has its own.</summary>
+        public static bool Submerged => submerged;
+
+        private static void PushHaze() => RenderSettings.fogDensity = submerged ? 0 : CurrentHazeDensity * fogThinning;
 
         /// <summary>Thins the haze for a place (1 = planet air; aboard the station less) on top of the look.</summary>
         public static void SetHazeThinning(float factor)
         {
             fogThinning = factor;
-            RenderSettings.fogDensity = CurrentHazeDensity * fogThinning;
+            PushHaze();
+        }
+
+        /// <summary>
+        /// Under water the air's haze has no density (Art/UnderwaterView). The fog itself stays on: switching
+        /// <c>RenderSettings.fog</c> moves every shader with fog to another variant, which a build compiles with a jolt
+        /// and the editor shows as flat cyan until it is compiled (#553).
+        /// </summary>
+        public static void SetSubmerged(bool under)
+        {
+            submerged = under;
+            PushHaze();
         }
 
         private static readonly int SkySpaceId = Shader.PropertyToID("_PH_SkySpace");
@@ -98,6 +115,7 @@ namespace PlanetHarvest.Planets
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Haze;
+            submerged = false;
             RenderSettings.fogDensity = HazeDensity;
             Shader.SetGlobalVector(SkyAmbientId, SkyFill.linear);
             Shader.SetGlobalVector(GroundAmbientId, GroundFill.linear);

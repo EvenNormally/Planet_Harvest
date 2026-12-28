@@ -299,7 +299,7 @@ namespace PlanetHarvest.Mining
         /// <summary>The one gate of every hand path: layer hardness against the tool stage, heart, foundations.</summary>
         internal CellGate ToolGate(HarvestInventory pack, Clearance clearance)
         {
-            if (foundation == null) foundation = IsFoundation;
+            if (foundation == null) foundation = IsKept;
             return new CellGate(planet.Strata, IgnoresHardness(pack) ? Clearance.Unrestricted : clearance, foundation);
         }
 
@@ -391,6 +391,7 @@ namespace PlanetHarvest.Mining
             var gate = ToolGate(pack, HandToolCatalog.ClearanceAt(tool, level, heat));
             int through = values.Has(ToolFeature.ThroughShot) ? HandToolCatalog.ThroughShotDepth : 0;
             var result = DrillStroke.CutPattern(planet, pack, cell, axis, pattern, length, gate, cut, through);
+            if (result.Contact == Access.Protected) RefusedByWater(cell, owner);
             if (result.Contact == Access.TooHard) NoticeTo(owner, "tool.tooHard", result.HardestRefused.ToString());
             return cut.Count > 0;
         }
@@ -429,7 +430,8 @@ namespace PlanetHarvest.Mining
         private bool StartExcavation(HarvestInventory pack, MiningTool tool, int level, DrillProfile profile, Vector3Int cell,
             Vector3 forward, int owner, ToolShot shot)
         {
-            if (!Excavations || !planet.Data.IsSolid(cell) || IsFoundation(cell) || pack.FreeForOre < HarvestInventory.CubicMetre) return false;
+            if (planet.Data.IsSolid(cell) && RefusedByWater(cell, owner)) return false;
+            if (!Excavations || !planet.Data.IsSolid(cell) || IsKept(cell) || pack.FreeForOre < HarvestInventory.CubicMetre) return false;
             Vector3 axis = planet.transform.InverseTransformDirection(forward);
             if (axis.sqrMagnitude < 1e-6f) return false;
             var values = HandToolCatalog.Stage(tool, level);
@@ -457,7 +459,7 @@ namespace PlanetHarvest.Mining
                 // Tuning fork: only the aimed material resonates; everything else stays like a protected cell.
                 var tuned = planet.Data.MaterialAt(cell);
                 var data = planet.Data;
-                if (foundation == null) foundation = IsFoundation;
+                if (foundation == null) foundation = IsKept;
                 var protect = foundation;
                 gate = new CellGate(planet.Strata, IgnoresHardness(pack) ? Clearance.Unrestricted : values.Clearance,
                     c => protect(c) || data.MaterialAt(c) != tuned);
@@ -497,7 +499,7 @@ namespace PlanetHarvest.Mining
             for (int i = 0; i < targets && shapes < cutShapes.Length; i++)
             {
                 var target = grabTargets[i];
-                if (target != cell && (!planet.Data.IsSolid(target) || IsFoundation(target))) continue;
+                if (target != cell && (!planet.Data.IsSolid(target) || IsKept(target))) continue;
                 Vector3 centre = AlienToolRules.Centre(target);
                 Vector3 along = target == cell || !shot.HasEye ? axis : centre - eye;
                 if (along.sqrMagnitude < 1e-6f) along = axis;
@@ -535,7 +537,7 @@ namespace PlanetHarvest.Mining
 
         private bool StartSwarm(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, int owner)
         {
-            if (!Excavations || (uint)owner >= Core.CrewRoster.MaxPlayers || IsFoundation(cell)) return false;
+            if (!Excavations || (uint)owner >= Core.CrewRoster.MaxPlayers || RefusedByWater(cell, owner) || IsKept(cell)) return false;
             var values = HandToolCatalog.Stage(tool, level);
             int slots = values.Has(ToolFeature.TwinSwarm) ? 2 : 1, free = -1;
             for (int slot = 0; slot < slots && free < 0; slot++)
@@ -667,6 +669,8 @@ namespace PlanetHarvest.Mining
         public MiningTool TargetNeeds { get; private set; }
         public int TargetNeedsStage { get; private set; }
         public bool TargetNeedsKnown { get; private set; }
+        /// <summary>The aimed cell holds water back and cannot be cut before the level sinks (also <see cref="TargetLocked"/>).</summary>
+        public bool TargetWaterLocked { get; private set; }
         /// <summary>Why the continuous tool does (not) cut right now.</summary>
         public ContinuousState ContinuousState { get; private set; }
         /// <summary>Heat of the charging tool (0..1) and its overheat lock.</summary>
@@ -685,8 +689,10 @@ namespace PlanetHarvest.Mining
             TargetStratum = planet.Strata != null ? planet.Strata.At(cell) : Stratum.None;
             TargetLocked = false;
             TargetNeedsKnown = false;
+            TargetWaterLocked = false;
             if (Target == MaterialId.None) return;
             if (Target == MaterialId.PlanetHeart || TargetStratum == Stratum.Heart) { TargetLocked = true; return; }
+            if (IsWaterLocked(cell)) { TargetLocked = TargetWaterLocked = true; return; }
             if (TargetStratum == Stratum.None || IgnoresHardness(Inventory)) return;
             int hardness = StrataMap.Hardness(TargetStratum);
             if (hardness <= HandToolCatalog.ClearanceAt(tool, level, 1).For(Target)) return;
@@ -701,6 +707,29 @@ namespace PlanetHarvest.Mining
             TargetStratum = Stratum.None;
             TargetLocked = false;
             TargetNeedsKnown = false;
+            TargetWaterLocked = false;
+        }
+
+        /// <summary>
+        /// The ground at this cell holds water back (<see cref="Planets.WaterShell"/>, #556): it stays until the water beside
+        /// or above it is pumped down. Buried ruins are left out, so every dig on the coast can be finished.
+        /// </summary>
+        public bool IsWaterLocked(Vector3Int cell)
+        {
+            if (!landscape || landscape.Shell == null) return false;
+            Vector3 centre = (Vector3)cell + Vector3.one * .5f;
+            return landscape.Shell.Holds(centre, landscape.Water) && (Digs == null || Digs.SiteAt(centre) < 0);
+        }
+
+        /// <summary>Cells no tool, robot, drone, vehicle or blast may take right now: foundations and the shell round the water.</summary>
+        public bool IsKept(Vector3Int cell) => IsFoundation(cell) || IsWaterLocked(cell);
+
+        /// <summary>Tells the crew member why nothing was cut if the cell belongs to the shell round the water.</summary>
+        private bool RefusedByWater(Vector3Int cell, int owner)
+        {
+            if (!IsWaterLocked(cell)) return false;
+            NoticeTo(owner, "tool.waterLocked");
+            return true;
         }
 
         public bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
@@ -1664,7 +1693,7 @@ namespace PlanetHarvest.Mining
             }
             residueSearch.Cancel();
             scanPingCount = 0;
-            if (foundation == null) foundation = IsFoundation;
+            if (foundation == null) foundation = IsKept;
             if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, searchRadius, out var cell, out var material, foundation))
                 return Say(UI.Localization.Text("scanner.none"));
             Vector3 world = PlaceScanPing(0, cell);
@@ -1709,7 +1738,7 @@ namespace PlanetHarvest.Mining
             if (!residueSearch.Running || planet == null) return;
             long limit = System.Diagnostics.Stopwatch.GetTimestamp() +
                 (long)(ScanSliceMs * System.Diagnostics.Stopwatch.Frequency / 1000);
-            if (foundation == null) foundation = IsFoundation;
+            if (foundation == null) foundation = IsKept;
             var source = new Progression.VoxelOreSource(planet.Data, foundation);
             while (residueSearch.Step(source, ScanSliceCells) && System.Diagnostics.Stopwatch.GetTimestamp() < limit) { }
             if (!residueSearch.Running) ShowResidues();
@@ -1883,7 +1912,7 @@ namespace PlanetHarvest.Mining
         {
             var fleet = new GameObject(name).AddComponent<Machines.MiningRobotFleet>();
             fleet.transform.SetParent(planet.transform.parent, false);
-            fleet.Initialize(spec, planet, Zones, RobotZones, Elevator.Freight, Beams, Excavations, IsFoundation, NearBase, Placement,
+            fleet.Initialize(spec, planet, Zones, RobotZones, Elevator.Freight, Beams, Excavations, IsKept, NearBase, Placement,
                 Elevator.Models);
             var footprint = Placement.Catalog.Footprint(spec.Placeable);
             fleet.HeightRule = result =>

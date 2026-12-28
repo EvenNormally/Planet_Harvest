@@ -839,7 +839,7 @@ namespace PlanetHarvest.Drones
 
             private bool Protected(Vector3Int cell)
             {
-                if (miner.IsFoundation(cell)) return true;
+                if (miner.IsKept(cell)) return true;
                 for (var type = RobotFleet.Precision; type <= RobotFleet.Giant; type++)
                 {
                     var fleet = miner.FleetOf(type);
