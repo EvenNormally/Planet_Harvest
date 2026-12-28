@@ -525,7 +525,11 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Third-Person-Kamera; Fahrzeug ist Streaming-Fokus. Im Riesenbohrer kniet die Figur in der Kabine und dreht sich mit der
   Maschine (`HeavyVehicleDriver.CabPose`, #447), die Kamera bleibt über dem Dach.
   Liegt der Drehpunkt der Kamera im Fels, rückt er zum Rumpf (`FreePivot`, fragt die Voxel); der Abstand verkürzt sich
-  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan nimmt vor jedem Biss die Pflanzen in der Kugel weg
+  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan schwimmt durch Fels und hat eigene Regeln (#551): Der Drehpunkt
+  bleibt über dem Dach; hat er Platz, zieht Fels (Voxel, Kollider) und jede Ruine die Kamera heran, sonst behält der Ausleger
+  seine Länge und `LiftEye` hebt das Auge nahe der Oberfläche auf 5 m über den Boden oder lässt es tief unten im Fels. Die
+  Zustände wechseln erst nach 0,3 s (`HeavyControl.SwimSide`, `EyeInRock`, `EyeLift`, rein). Pflanzen näher als 7 m an diesem
+  Auge zeichnet `Flora.shader` nicht (`_PH_FloraEye`, #554). Der Leviathan nimmt vor jedem Biss die Pflanzen in der Kugel weg
   (`SwallowPlants`) und beißt erst wieder, wenn der letzte Biss zu sehen ist (`BiteShown`, höchstens 0,5 s, #435, #436).
   Koop: Gast sendet `vehicle_drive` (Achsen + Bits: 1 graben, 2/4 seitwärts), der Host simuliert; Pose, Laderaum, Modus
   und Abbauart kommen über den Snapshot.
@@ -802,7 +806,7 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   im Fragment-Shader kommen Lackabplatzer, Kratzer, Rost, Rauheitswechsel und Relief aus `_PH_WearDetail`
   (`Art/WearTextures`, zur Laufzeit erzeugt, triplanar im Objektraum). Ohne gesetzten Look (`_PH_Wear.x = 0`) sieht der
   Shader aus wie `FieldFinish`; Icons sind gebackene Bilder und zeigen weiter die Modellfarben.
-- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein). Erz zeichnet `OreHabit` je Material mit eigenem Wuchs (Eigenschaft `_Ore`, gesetzt in `VoxelPlanet.OreFinish`: Lagen, Adern, Splitter, Nuggets, Platten, Gitter, Risse; #520); neue Erze bekommen dort eine eigene Nummer, nie das Muster eines anderen. Das Erz reicht genau bis zur Blockkante (#523, der Saum aus #522 ist entfernt): Jeder Erzblock zeigt Mineral und sein Wirtsgestein einen schwachen Stich der Erzfarbe. Je Stück eine Farbe in zwei Helligkeiten (`PieceOf`); die zweite Farbe eines Erzes (blankes Kupfer, weißer Quarz) ist `_Element`. Nachbarblöcke zeigen nie Erz.
+- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein). Erz ist der Fels der Schicht in der Erzfarbe (#555): dieselben Faktoren wie `StoneRock`, dazu je Material ein weiches Merkmal aus `OreHabit` (Eigenschaft `_Ore`, gesetzt in `VoxelPlanet.OreFinish`: Lagen, Schlieren, Wolken, Flecken, Platten, Gitter, glühende Fugen); neue Erze bekommen dort eine eigene Nummer, nie das Merkmal eines anderen. Ein Merkmal ist mindestens einen halben Meter groß, hat weiche Kanten und ändert die Helligkeit höchstens um ein Sechstel. Die Farbe endet genau an der Blockkante (#523); die zweite Farbe eines Erzes (`_Element`) tönt nur das Merkmal. Nachbarblöcke zeigen nie Erz.
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
   Streuung als reine Logik in `Planets/GrassField` (`GrassFieldTests`). Ausschluss unter statischen Kollidern, Daten weit
@@ -962,8 +966,15 @@ mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt
   Wer eine Seite ändert, ändert beide.
 - **Oberfläche:** `Resources/LakeWater.shader`, ein Material je Körper, Rauschen aus `Art/WaterTextures` (Laufzeit-Textur),
   Störringe aus `Art/WaterRipples` (Ringpuffer mit acht Einträgen, ohne Allokation).
-- **Unterwasser:** `Art/UnderwaterState` (rein) bestimmt Körper, Tauchtiefe und Blend der Linse. `Art/UnderwaterView`
-  (an der Kamera) steuert Volume, Schwebeteilchen und Tiefpass, zählt Ein- und Auftauchen (`Splashes`) und setzt
+- **Schale (#556):** `Planets/WaterShell` hält 8 m Ufer und 6 m unter dem Grund bis zum aktuellen Logikpegel fest, solange dort
+  Wasser steht. Jeder Abbauweg fragt `EarthMining.IsKept` (Fundamente + Schale) über sein `CellGate`; `IsFoundation` allein gilt
+  nur für Anker und `ProtectedSolidCells`. Grabungsstätten sind ausgenommen. Berechnet im Hintergrund beim Laden, nie gespeichert.
+  Unter der Schale ist es trocken (`WaterShell.Dry`, #557): Die Antwort hängt nur vom Ort ab, nie vom Dach über dem Auge.
+- **Unterwasser:** `Art/UnderwaterState` (rein) bestimmt Körper, Tauchtiefe und Blend der Linse. Unter der Wasserlinie ist
+  alles Wasser außer dem Fels selbst (`WaterReach.Open`, #552) und allem unter der Schale (#557); die Szene fragt nur über `EarthLandscape.Underwater` und
+  `TryWaterDepth`, damit Bild, Schwimmen und Klang gleich urteilen. Der Dunst der Luft bekommt unter Wasser die Dichte 0
+  (`PlanetAtmosphere.SetSubmerged`); `RenderSettings.fog` wird nie geschaltet (#553). `Art/UnderwaterView`
+  (an der Kamera, läuft nach allem, was die Kamera setzt) steuert Volume, Schwebeteilchen und Tiefpass, zählt Ein- und Auftauchen (`Splashes`) und setzt
   `UnderwaterFeature.Blend`; das Rauschen unter Wasser ist ein Bett der Umgebungsmischung (`Audio/AmbienceSound`, #537), der Pass
   (`Resources/Underwater.shader`) wird nur bei Blend > 0 eingereiht. Den Renderer-Eintrag setzt ausschließlich
   `Editor/UnderwaterFeatureSetup`.
