@@ -68,6 +68,7 @@ namespace PlanetHarvest.UI
             ["guide.reason.packFull"] = ("Rucksack voll", "backpack full"),
             ["guide.reason.packEmpty"] = ("Rucksack leer", "backpack empty"),
             ["guide.reason.heart"] = ("unzerstörbar", "indestructible"),
+            ["guide.reason.water"] = ("hält das Wasser", "holds the water"),
             ["guide.reason.tooHard"] = ("zu hart", "too hard"),
             ["guide.reason.nothingToLoad"] = ("nichts davon dabei", "none of it with you"),
             ["guide.reason.binFull"] = ("Kapsel voll", "capsule full"),

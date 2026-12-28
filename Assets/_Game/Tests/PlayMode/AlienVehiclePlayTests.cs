@@ -257,6 +257,71 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// #551: the picture must not flicker while the leviathan swims through the ground and eats. Its rider's eye
+        /// hangs 70 m behind it; it used to jump between the tunnel, the rock and the surface from frame to frame, and
+        /// under a lake the underwater look came and went with it. Now the eye changes sides of the ground rarely, and
+        /// the look with it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Avh08_TheLeviathansViewDoesNotFlickerUnderALake()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.Leviathan));
+            yield return null;
+            var body = miner.Vehicles.Body(VehicleKind.Leviathan);
+            miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
+            var planet = miner.Planet;
+            var field = planet.Earth;
+            // A lake (not the sea): the leviathan is set 70 m beside its middle, 20 m below the bed, heading under it.
+            Vector3 lake = default;
+            for (int i = 0; i < 40000 && lake == default; i++)
+            {
+                Vector3 d = Planets.CoastWorldSurvey.Fibonacci(i, 40000);
+                int at = field.WaterBodyAt(d);
+                if (at >= 0 && at != field.SeaIndex && field.LevelOf(at) - field.SurfaceRadius(d) > 2) lake = d;
+            }
+            Assert.AreNotEqual(default(Vector3), lake, "a lake");
+            Vector3 side = Vector3.Cross(lake, Vector3.up).normalized;
+            float bed = field.SurfaceRadius(lake);
+            Vector3 start = (lake * bed + side * 70).normalized * (bed - 20);
+            // The bay's own pose setter (internal): the machine and its rider are there at once. The view gets a moment
+            // to arrive before it is watched.
+            typeof(VehicleBay).GetMethod("SetPose", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .Invoke(miner.Vehicles, new object[] { VehicleKind.Leviathan, planet.transform.TransformPoint(start),
+                    Quaternion.LookRotation(planet.transform.TransformDirection(-side), planet.transform.TransformDirection(start.normalized)) });
+            yield return new WaitForSeconds(6);
+            var eyes = Camera.main.transform;
+            var view = Camera.main.GetComponent<Art.UnderwaterView>();
+            bool InRock() => planet.Data.IsSolid(Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(eyes.position) / planet.CellSize));
+            int sides = 0, looks = 0, frames = 0;
+            bool rock = InRock(), wet = view.Blend > .5f, fog = RenderSettings.fog;
+            Assert.IsTrue(fog, "the fog is on");
+            // Swim under the lake, then eat on the way.
+            for (int leg = 0; leg < 2; leg++)
+            {
+                if (leg == 0) game.Hold(Key.W);
+                else game.Hold(Key.W, Key.F);
+                for (float end = Time.time + 6; Time.time < end; frames++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (InRock() != rock) { rock = !rock; sides++; }
+                    if (view.Blend > .5f != wet) { wet = !wet; looks++; }
+                    Assert.IsTrue(RenderSettings.fog, "the fog is never switched (#553)");
+                }
+            }
+            game.Release();
+            miner.Excavations.CompleteAll();
+            Debug.Log($"[QA] leviathan view: {frames} frames, eye changed sides of the ground {sides} times, underwater look changed {looks} times");
+            Assert.LessOrEqual(sides, 2, "the eye does not flicker between rock and open");
+            Assert.LessOrEqual(looks, 2, "the underwater look does not come and go");
+        }
+
+        /// <summary>
         /// The ground must not flicker while the maw eats: as long as a bite waits, none of its chunks shows a new mesh, and
         /// then all of them do in the same frame. Developer flush: nothing waits afterwards.
         /// </summary>

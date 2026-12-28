@@ -141,10 +141,11 @@ Shader "Planet Harvest/Earth Terrain"
                 return lerp(f, glint, InDeep(depth));
             }
 
-            // ---- Ore (Voxel/VoxelPlanet.cs sets _Ore per material). Every ore grows its own way, so a wall reads by its
-            // pattern as well as by its colour: 0 iron = rusty beds with nuggets, 1 copper = branching veins with a patina,
-            // 2 quartz = upright crystal shards, 3 gold = nuggets and flecks, 4 titanium = angular plates, 5 alien alloy = a
-            // lattice no rock grows, 6 core material = glowing cracks in a crust, 7 planet heart = molten blotches.
+            // ---- Ore (Voxel/VoxelPlanet.cs sets _Ore per material). An ore is a stratum of its own (#555): the rock of its
+            // neighbours in the ore's colour, with the same grain, bands and joints, and one soft mark of its own on top:
+            // 0 iron = broad rusty beds, 1 copper = a few soft streaks of the metal, 2 quartz = pale clouds, 3 gold = single
+            // bright patches, 4 titanium = large plates, 5 alien alloy = a faint lattice, 6 core material = a dark crust
+            // with wide glowing cracks, 7 planet heart = molten blotches.
             // Three random numbers of a cell without a sine: the cells ask for it 27 times a pixel.
             float3 Hash3(float3 p)
             {
@@ -181,126 +182,81 @@ Shader "Planet Harvest/Earth Terrain"
                 return 1 + 0.16 * smoothstep(0.86, 0.95, band) - 0.13 * (1 - smoothstep(0.0, 0.22, band));
             }
 
-            // x = share of mineral (0 host rock .. 1 mineral), y = brightness of the mineral, z = glow.
-            // crust = brightness of the host rock (the core material sits in a dark crust), element = share of the second
-            // colour in the mineral (_Element: the dark lumps of iron, the metal of copper, the white of quartz).
-            // An ore is never wallpaper: "rich" gathers it into pockets a few metres wide with poorer rock between them,
-            // but never leaves a block bare: a vein is only a few cells thick and may lie wholly between two pockets.
-            // The drawing stays plain on purpose: a piece is one colour in two or three steps of brightness. The ore ends
-            // with its block, so the square of an ore block shows which cell to mine.
-            // A cell is a piece when its random number passes the threshold; what is left of the number above it is the
-            // piece's own random number again (0 .. 1), for its brightness.
-            float PieceOf(float id, float threshold, out float own)
-            {
-                own = saturate((id - threshold) / max(1 - threshold, 1e-3));
-                return step(threshold, id);
-            }
-
+            // The mark of an ore on its rock: x = share of the mark's colour, y = brightness of the block, z = glow.
+            // crust = brightness of the rock under the mark (the core material is a dark crust), element = which colour
+            // the mark has (0 = _Mark, 1 = _Element: the dark metal of iron, the metal of copper, the white of quartz).
+            // Calm on purpose: a mark is at least half a metre wide, its edges are soft, and it moves the brightness of
+            // the block by a sixth at most, as bands and joints do in plain rock (the core material more: it glows). The
+            // block is read by its colour, which ends with the block: the square of an ore block shows which cell to mine.
             half3 OreHabit(float3 p, float radius, float patch, float3 turned, out half crust, out half element)
             {
                 int habit = (int)round(_Ore);
                 float amount = 0, shade = 1, glow = 0;
-                float pocket = smoothstep(0.32, 0.62, Noise(p * 0.31 + 5.3) * 0.7 + patch * 0.3);
-                float rich = max(pocket, 0.3);
                 crust = 1;
                 element = 0;
                 // Real branches: flattened, every pixel would pay for all habits.
                 UNITY_BRANCH
                 if (habit == 0)
                 {
-                    // Iron: beds of rust that break off and start again, with dark lumps of the metal between them.
-                    float bed = frac(radius * 0.85 + patch * 1.6 + Noise(p * 0.5 + 1.7) * 0.9);
-                    float band = smoothstep(0.50, 0.55, bed) * (1 - smoothstep(0.80, 0.85, bed)) * smoothstep(0.42, 0.52, Noise(p * 0.9 + 3.1) * 0.6 + rich * 0.4);
-                    float3 c = Cells(p * 2.2);
-                    float own;
-                    float lump = PieceOf(c.z, lerp(0.9, 0.55, rich), own) * smoothstep(0.05, 0.1, c.y);
-                    amount = max(band, lump);
-                    // Rust is matt; of the lumps some are a step brighter, as dull metal is.
-                    shade = lerp(0.78 + 0.22 * Noise(p * 5.0), 0.8 + 0.9 * step(0.55, own), lump);
-                    element = lump;
+                    // Iron: broad beds of darker metal that wander a little, two metres from one to the next.
+                    float bed = frac(radius * 0.5 + patch * 1.2 + Noise(p * 0.4 + 1.7) * 0.6);
+                    float band = smoothstep(0.36, 0.44, bed) * (1 - smoothstep(0.76, 0.84, bed));
+                    amount = band * 0.3;
+                    shade = 1.06 - 0.1 * band;
+                    element = 1;
                 }
                 else UNITY_BRANCH if (habit == 1)
                 {
-                    // Copper: one vein in its turquoise patina that swells and thins (a level line of noise), finer branches
-                    // in the rich rock, and spots of the bare metal beside it.
-                    float a = Noise(p * 0.55 + 3.1) + 0.3 * Noise(p * 1.9 + 7.7);
-                    float b = Noise(p * 1.3 + 11.3) + 0.3 * Noise(p * 3.1 + 1.9);
-                    float offA = abs(a - 0.66), offB = abs(b - 0.7);
-                    float width = lerp(0.008, 0.024, Noise(p * 1.1 + 4.2));
-                    float vein = max(1 - smoothstep(width, width + 0.010, offA), (1 - smoothstep(0.007, 0.015, offB)) * step(0.5, rich));
-                    float metal = step(offA, 0.1) * smoothstep(0.54, 0.57, Noise(p * 4.6 + 2.0)) * (1 - vein);
-                    amount = max(vein, metal);
-                    shade = lerp(0.85, 0.8 + 0.2 * Noise(p * 7.0), vein);
-                    element = metal;
-                    glow = vein;
+                    // Copper: a few streaks where the patina is thin and the rock darker (a level line of slow noise).
+                    // The metal's own orange only tints them: mixed in fully, turquoise and orange give a dirty violet.
+                    float a = Noise(p * 0.5 + 3.1) + 0.25 * Noise(p * 1.4 + 7.7);
+                    float streak = 1 - smoothstep(0.035, 0.07, abs(a - 0.66));
+                    amount = streak * 0.12;
+                    shade = 1.04 - 0.14 * streak;
+                    element = 1;
+                    glow = 0.25;
                 }
                 else UNITY_BRANCH if (habit == 2)
                 {
-                    // Quartz: druses of crystals that stand upright (cells stretched along the radius), bare rock between
-                    // them. A point is dir * radius, so stretching needs a fixed part: across the wall the cells are about
-                    // 0.3 m wide, along the radius about 1 m (260 = the scale Fracture uses for its columns).
-                    float3 dir = p / max(radius, 1e-3);
-                    float3 c = Cells(dir * (260.0 * 2.4 + radius * 1.0));
-                    float own;
-                    float shard = PieceOf(c.z, lerp(0.95, 0.35, rich), own) * smoothstep(0.03, 0.08, c.y);
-                    amount = shard;
-                    // White crystal; about every fourth one keeps the pink of the chip, so the wall still reads by colour.
-                    shade = 0.78 + 0.22 * own;
-                    element = step(0.25, own);
-                    glow = shard * 0.35;
+                    // Quartz: pale clouds of the white crystal in the pink.
+                    float cloud = smoothstep(0.52, 0.62, Noise(p * 0.8 + 2.3) * 0.7 + patch * 0.3);
+                    amount = cloud * 0.32;
+                    shade = 1 + 0.06 * cloud;
+                    element = 1;
+                    glow = 0.3;
                 }
                 else UNITY_BRANCH if (habit == 3)
                 {
-                    // Gold: small angular nuggets in the rich rock, flecks round them, bare rock elsewhere.
-                    float3 big = Cells(p * 3.6);
-                    // Flecks only in the rich rock: the second set of cells is not paid for in barren rock.
-                    float3 tiny = float3(1, 0, 0);
-                    UNITY_BRANCH
-                    if (pocket > 0.03) tiny = Cells(p * 7.0 + 5.2);
-                    float own, ownTiny;
-                    float nugget = PieceOf(big.z, lerp(0.97, 0.66, rich), own) * smoothstep(0.05, 0.1, big.y);
-                    float fleck = PieceOf(tiny.z, lerp(0.97, 0.8, pocket), ownTiny) * smoothstep(0.08, 0.14, tiny.y);
-                    amount = max(nugget, fleck);
-                    shade = 0.72 + 0.28 * step(0.45, nugget > fleck ? own : ownTiny);
-                    glow = amount;
+                    // Gold: single soft patches where the metal lies bright.
+                    float spot = smoothstep(0.64, 0.72, Noise(p * 1.5 + 5.2));
+                    shade = 0.95 + 0.2 * spot;
+                    glow = 0.25 + 0.5 * spot;
                 }
                 else UNITY_BRANCH if (habit == 4)
                 {
-                    // Titanium: flat angular plates with a bright bevel, set apart by a gap of host rock.
-                    float3 c = Cells(p * 1.5);
-                    float own;
-                    float plate = PieceOf(c.z, lerp(0.9, 0.38, rich), own) * smoothstep(0.03, 0.06, c.y);
-                    amount = plate;
-                    shade = 0.66 + 0.3 * own + 0.26 * (1 - smoothstep(0.06, 0.12, c.y));
-                    glow = plate * 0.45;
+                    // Titanium: large plates, each a slightly different grey, with a soft joint between them.
+                    float3 c = Cells(p * 0.85);
+                    shade = (0.93 + 0.13 * c.z) * (1 - 0.1 * (1 - smoothstep(0.0, 0.09, c.y)));
+                    glow = 0.25;
                 }
                 else UNITY_BRANCH if (habit == 5)
                 {
-                    // Alien alloy: a thin regular lattice with a few filled nodes, turned against the voxel grid so no cut
-                    // face lies in it. No pockets: it was built, it did not grow.
+                    // Alien alloy: a faint regular lattice, turned against the voxel grid so no cut face lies in it. It was
+                    // built, it did not grow.
                     float3 q = turned * 0.5;
                     float3 wall = 0.5 - abs(frac(q) - 0.5);
-                    float nearestWall = min(wall.x, min(wall.y, wall.z));
-                    float bar = 1 - smoothstep(0.016, 0.03, nearestWall);
-                    float node = step(0.82, Hash(floor(q) + 0.5)) * smoothstep(0.2, 0.23, nearestWall);
-                    amount = max(bar, node * 0.85);
-                    shade = lerp(0.62 + 0.2 * Hash(floor(q * 4.0)), 1.1, bar);
-                    glow = bar + node * 0.3;
+                    float bar = 1 - smoothstep(0.025, 0.05, min(wall.x, min(wall.y, wall.z)));
+                    shade = 0.96 + 0.17 * bar;
+                    glow = 0.3 + 0.9 * bar;
                 }
                 else UNITY_BRANCH if (habit == 6)
                 {
-                    // Core material: a dark crust broken into plates; the wide cracks glow, fine ones branch off beside them.
+                    // Core material: a dark crust in plates; the wide joints between them glow softly.
                     float3 wide = Cells(p * 0.7);
-                    float3 thin = float3(1, 1, 0);
-                    UNITY_BRANCH
-                    if (wide.y < 0.3) thin = Cells(p * 2.3 + 9.1);
-                    float crack = 1 - smoothstep(0.012, 0.05, wide.y);
-                    float branch = (1 - smoothstep(0.006, 0.024, thin.y)) * (1 - smoothstep(0.08, 0.3, wide.y));
-                    float heat = 1 - smoothstep(0.04, 0.26, wide.y);
-                    amount = max(max(crack, branch * 0.8), heat * 0.22);
-                    shade = 0.85 + 0.4 * crack;
-                    glow = crack * 1.5 + branch * 0.6;
-                    crust = 0.42 + 0.28 * wide.z;
+                    float crack = 1 - smoothstep(0.02, 0.07, wide.y);
+                    amount = crack * 0.6;
+                    glow = crack * 2.2;
+                    crust = 0.56 + 0.08 * wide.z;
                 }
                 else
                 {
@@ -698,29 +654,38 @@ Shader "Planet Harvest/Earth Terrain"
                 }
                 else
                 {
-                    // Ore: the host rock of the stratum with the ore's own habit in it (OreHabit). Only the host rock is
-                    // grained and jointed: the mineral stays clean and readable. Far away the habit is smaller than a
-                    // pixel and would flicker, so it settles into its mean colour.
-                    // Beyond that nothing of it is computed.
-                    half crustFar = _Ore > 5.5 && _Ore < 6.5 ? 0.56h : 1.0h;
+                    // Ore (#555): the rock of the stratum in the ore's colour, with the mark of its habit (OreHabit). Grain,
+                    // bands and joints are exactly those of plain stone, so they run on from the neighbours and only the
+                    // colour changes at the edge of the block. Far away the mark settles into its mean; beyond that
+                    // nothing of it is computed.
+                    bool heart = _Ore > 6.5;
+                    half crustFar = _Ore > 5.5 && !heart ? 0.6h : 1.0h;
+                    half markFar = heart ? 0.3h : 0.1h;
                     half crust = crustFar;
-                    ore = half3(0.3h, 1.0h, 0.0h);
+                    ore = half3(markFar, 1.0h, 0.0h);
                     UNITY_BRANCH
                     if (eyeDistance < 150) ore = OreHabit(p, radius, patch, turned, crust, element);
                     half away = smoothstep(45, 150, eyeDistance);
-                    ore.x = lerp(ore.x, 0.3h, away);
+                    ore.x = lerp(ore.x, markFar, away);
                     ore.y = lerp(ore.y, 1.0h, away);
                     ore.z *= 1 - away;
                     crust = lerp(crust, crustFar, away);
-                    element *= 1 - away;
-                    half3 host = lerp(DepthRamp(depth), _Ground.rgb, 0.6) * rockTone * (0.9 + 0.16 * patch) * Fracture(p, radius, depth, patch) * crust;
-                    // The whole block leans a little towards its ore, so its square stands out from the neighbours
-                    // between the pieces as well.
-                    host = lerp(host, _Mark.rgb * crust, 0.1h);
-                    color = lerp(host, lerp(_Mark.rgb, _Element.rgb, element) * ore.y, ore.x);
-                    // A dark seam where mineral meets rock, as drawn with a pen.
-                    color *= 1 - 0.3h * (1 - away) * ore.x * (1 - ore.x) * 4;
-                    relief = 0.6h;
+                    half3 host = lerp(DepthRamp(depth), _Ground.rgb, 0.6);
+                    half fracture = Fracture(p, radius, depth, patch);
+                    if (heart)
+                    {
+                        // The planet heart stays as it was: clean molten blotches in grained rock, with a dark seam.
+                        host = lerp(host * rockTone * (0.9 + 0.16 * patch) * fracture, _Mark.rgb, 0.1h);
+                        color = lerp(host, _Mark.rgb * ore.y, ore.x);
+                        color *= 1 - 0.3h * (1 - away) * ore.x * (1 - ore.x) * 4;
+                        relief = 0.6h;
+                    }
+                    else
+                    {
+                        half3 body = lerp(host, _Mark.rgb * 0.85h, 0.62h) * crust;
+                        body = lerp(body, lerp(_Mark.rgb, _Element.rgb, element), ore.x) * ore.y;
+                        color = body * (0.9 + 0.16 * patch) * Bands(radius, patch, 1.4) * fracture * (0.94 + 0.1 * fine) * rockTone;
+                    }
                 }
                 half3 normalWS = normalize(i.normalWS);
                 // Relief: the grain catches the sun as a soft change of brightness (an emboss). The lighting itself keeps
@@ -731,7 +696,7 @@ Shader "Planet Harvest/Earth Terrain"
                 color *= 1 + 0.7h * emboss;
                 half3 lit = PlanetToonLightFull(PlanetMatte(color), i.positionWS, normalWS, i.clip);
                 // Ore facets glow a little so they read in dark tunnels (art bible: emission only on crystals and devices).
-                if (_Layer > 1.5) lit += lerp(_Mark.rgb, _Element.rgb, element) * 0.28 * ore.z;
+                if (_Layer > 1.5) lit += lerp(_Mark.rgb, _Element.rgb, element) * (_Ore > 6.5 ? 0.28h : 0.12h) * ore.z;
                 // Planet heart (pattern alpha below 1): a slowly pulsing self-lit surface that bloom picks up.
                 if (_Mark.a < 0.99)
                     lit += _Mark.rgb * (1 - _Mark.a) * 3 * (0.65 + 0.35 * sin(_Time.y * 1.7 + Noise(p * 0.35) * 6.2832));

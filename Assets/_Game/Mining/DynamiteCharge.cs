@@ -240,7 +240,7 @@ namespace PlanetHarvest.Mining
         {
             var planet = miner.Planet;
             var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(world), radius);
-            var job = new ExcavationJob(shape, pack, BlastGate(planet.Strata, miner.IsFoundation),
+            var job = new ExcavationJob(shape, pack, BlastGate(planet.Strata, miner.IsKept),
                 new HarvestInventory(OverflowCapacity(radius)))
             {
                 Break = new BreakSource(BreakStyle.Blast, shape.From, radius: radius)

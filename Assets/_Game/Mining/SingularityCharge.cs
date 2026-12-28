@@ -270,7 +270,7 @@ namespace PlanetHarvest.Mining
         private static System.Predicate<Vector3Int> Keeps(EarthMining miner, EarthFreight freight)
         {
             var terrain = miner.Planet.Data;
-            return cell => miner.IsFoundation(cell) || (freight != null && !freight.Program.Contains(terrain.MaterialAt(cell)));
+            return cell => miner.IsKept(cell) || (freight != null && !freight.Program.Contains(terrain.MaterialAt(cell)));
         }
 
         /// <summary>

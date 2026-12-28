@@ -14,7 +14,10 @@ namespace PlanetHarvest.Art
     /// distortion), drifting motes with a burst of bubbles on entry, and the sound (low-pass on the listener, a splash on
     /// entering and leaving). The rumble under water is a bed of <see cref="AmbienceSound"/>; without a sound bank rumble
     /// and splash are synthesized here. Purely display and per client. No allocation per frame.
+    /// Runs after everything that places the camera in LateUpdate (a ridden machine, the emote view): judged a frame
+    /// late, a camera that is pulled below the water line shows one dry picture first (#552).
     /// </summary>
+    [DefaultExecutionOrder(1000)]
     public sealed class UnderwaterView : MonoBehaviour
     {
         /// <summary>Listener low-pass cutoff under water (Hz) and the open value.</summary>
@@ -37,7 +40,7 @@ namespace PlanetHarvest.Art
         private AudioLowPassFilter lowPass;
         private AudioSource rumble, cue;
         private AudioClip rumbleClip, splashClip;
-        private bool fogBefore, under, looked;
+        private bool under, looked;
         private Vector3 lastEye;
         private int body = -1;
 
@@ -188,8 +191,7 @@ namespace PlanetHarvest.Art
             bool moved = looked && (worldEye - lastEye).sqrMagnitude <= Leap * Leap;
             looked = true;
             lastEye = worldEye;
-            Vector3 eye = landscape.transform.InverseTransformPoint(worldEye);
-            bool wet = UnderwaterState.Evaluate(landscape.Water, eye, out var sample);
+            bool wet = landscape.Underwater(worldEye, out var sample);
             Blend = wet ? sample.Blend : 0;
             Depth = wet ? Mathf.Max(0, sample.Depth) : 0;
             UnderwaterFeature.Blend = Blend;
@@ -252,9 +254,9 @@ namespace PlanetHarvest.Art
             if (down)
             {
                 PrepareRumble();
-                // The pass fogs what is seen through water; the scene haze belongs to the air.
-                fogBefore = RenderSettings.fog;
-                RenderSettings.fog = false;
+                // The pass fogs what is seen through water; the scene haze belongs to the air. Its density goes to zero,
+                // the fog itself stays on: switching it would move every shader to another variant (#553).
+                PlanetAtmosphere.SetSubmerged(true);
                 motes.Play(true);
                 // Bubbles torn down with the head.
                 motes.Emit(46);
@@ -262,14 +264,14 @@ namespace PlanetHarvest.Art
             else
             {
                 motes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                if (fogBefore) RenderSettings.fog = true;
+                PlanetAtmosphere.SetSubmerged(false);
             }
         }
 
         private void OnDisable()
         {
             UnderwaterFeature.Blend = 0;
-            if (under && fogBefore) RenderSettings.fog = true;
+            if (under) PlanetAtmosphere.SetSubmerged(false);
             under = false;
             Blend = 0;
             if (volume) { volume.weight = 0; volume.enabled = false; }

@@ -33,6 +33,8 @@ namespace PlanetHarvest.Planets
         public readonly List<Transform> WaterBodies = new List<Transform>();
         /// <summary>Current water line of every body: the one source for swimming, placement and the surfaces.</summary>
         public WaterLevels Water { get; private set; }
+        /// <summary>Ground round the water that cannot be mined while the water stands there (#556).</summary>
+        public WaterShell Shell { get; private set; }
         private int shownRevision = -1;
         /// <summary>One material per water body (colours, swell, level), in the order of <see cref="WaterBodies"/>.</summary>
         private readonly List<Material> waterMaterials = new List<Material>();
@@ -175,6 +177,7 @@ namespace PlanetHarvest.Planets
             view.clearFlags = CameraClearFlags.Skybox;
             var lotus = models ? models.Prop(PropModel.AlienLakeLotus) : null;
             Water = new WaterLevels(moon.Earth) { Swell = 1 };
+            Shell = new WaterShell(moon.Earth);
             if (camera && !camera.GetComponent<UnderwaterView>()) camera.gameObject.AddComponent<UnderwaterView>().Initialize(this);
             Shader.SetGlobalVectorArray("_PH_WaveVectors", Water.Waves.Vectors);
             var amplitudes = Water.Waves.Amplitudes;
@@ -478,8 +481,43 @@ namespace PlanetHarvest.Planets
         public bool TryWaterDepth(Vector3 world, out float depth)
         {
             depth = 0;
-            return planet && Water != null && Water.TryDepth(transform.InverseTransformPoint(world), out depth);
+            if (!planet || Water == null) return false;
+            Vector3 local = transform.InverseTransformPoint(world);
+            if (!Water.TryDepth(local, out depth)) return false;
+            // Below the line, but inside the rock: no water there (#552).
+            if (depth > 0 && !Art.WaterReach.Open(Rock, local, planet.CellSize)) { depth = 0; return false; }
+            return true;
         }
+
+        private System.Predicate<Vector3Int> rock;
+        /// <summary>
+        /// Cells no water reaches (made once: the water rules ask it every frame): rock, and everything below the crust
+        /// under the water, so a tunnel down there is dry (#557).
+        /// </summary>
+        private System.Predicate<Vector3Int> Rock => rock ??= cell => planet && (planet.Data.IsSolid(cell) ||
+            (Shell != null && Shell.Dry(((Vector3)cell + Vector3.one * .5f) * planet.CellSize)));
+
+        /// <summary>
+        /// Where an eye (world) is relative to the water, for the underwater look: the same rule as
+        /// <see cref="TryWaterDepth"/>, so picture, swimming and sound agree.
+        /// </summary>
+        public bool Underwater(Vector3 worldEye, out Art.UnderwaterSample sample)
+        {
+            sample = new Art.UnderwaterSample { Body = -1 };
+            if (!planet || Water == null) return false;
+            Vector3 local = transform.InverseTransformPoint(worldEye);
+            if (Art.UnderwaterState.Evaluate(Water, local, out sample, Rock, planet.CellSize)) { rockDry = 0; return true; }
+            // An eye that only brushes the rock for a moment stays in the water: the look is the whole picture, and
+            // must not go and come back within a few frames.
+            if (!Art.UnderwaterState.Evaluate(Water, local, out var plain)) { rockDry = RockDryHold; return false; }
+            rockDry += Time.unscaledDeltaTime;
+            if (rockDry < RockDryHold) { sample = plain; return true; }
+            return false;
+        }
+
+        /// <summary>Seconds an eye below the water line must lie in the rock before the underwater look ends.</summary>
+        private const float RockDryHold = .3f;
+        private float rockDry = RockDryHold;
 
         /// <summary>
         /// True if a world point lies in a water body below its current water line (placement rule). Ground laid dry by

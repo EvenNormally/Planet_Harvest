@@ -599,6 +599,19 @@ namespace PlanetHarvest.Voxel
             Flush(int.MaxValue);
         }
 
+        /// <summary>
+        /// True if the budget does not hold another chunk like the longest one of this frame (one is always built, so the
+        /// work goes on). Asking only whether the budget is over spent up to a whole chunk more than it allows.
+        /// </summary>
+        private static bool Spent(long limit, ref long last, ref long longest)
+        {
+            if (limit == long.MaxValue) return false;
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            longest = System.Math.Max(longest, now - last);
+            last = now;
+            return now + longest > limit;
+        }
+
         private void Flush(int budget, double milliseconds = double.MaxValue)
         {
             RebuildDirty(budget, milliseconds);
@@ -641,11 +654,12 @@ namespace PlanetHarvest.Voxel
             deferColliders = true;
             try
             {
+                long last = started, longest = 0;
                 foreach (var key in rebuildBatch)
                 {
                     Rebuild(key);
                     Clean(key);
-                    if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                    if (Spent(limit, ref last, ref longest)) break;
                 }
             }
             finally
@@ -1317,6 +1331,7 @@ namespace PlanetHarvest.Voxel
             deferColliders = true;
             try
             {
+                long last = started, longest = 0;
                 while (pending.Count > 0)
                 {
                     var (_, key) = pending[pending.Count - 1];
@@ -1324,7 +1339,7 @@ namespace PlanetHarvest.Voxel
                     pendingSet.Remove(key);
                     if (chunks.ContainsKey(key) || emptyKeys.Contains(key) || cutOf.ContainsKey(key)) continue;
                     Rebuild(key);
-                    if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                    if (Spent(limit, ref last, ref longest)) break;
                 }
             }
             finally

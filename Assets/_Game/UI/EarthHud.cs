@@ -975,7 +975,7 @@ namespace PlanetHarvest.UI
                 AimsRock = mining.Target != MaterialId.None,
                 AimsHeart = mining.Target == MaterialId.PlanetHeart,
                 AimsPlant = mining.AimingAtPlant,
-                TargetLocked = mining.TargetLocked,
+                TargetLocked = mining.TargetLocked, TargetWaterLocked = mining.TargetWaterLocked,
                 TargetName = mining.Target != MaterialId.None ? mining.Target.Name() : null,
                 PackFull = pack.Free < unit,
                 ToolBusy = mining.ToolBusy,
@@ -1124,7 +1124,7 @@ namespace PlanetHarvest.UI
         {
             var material = mining.Target;
             string hardness = Localization.Format("guide.hardness", mining.TargetHardness);
-            string needs = !context.TargetLocked ? null : !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
+            string needs = !context.TargetLocked ? null : mining.TargetWaterLocked ? Localization.Text("hud.waterLocked") : !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
                 : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage);
             bool owned = pack.AmountOf(material) > 0 || cargo.Delivered(material) > 0;
             if (cardFree && firstLook.Card(material, owned, Time.unscaledTime))
@@ -1489,7 +1489,7 @@ namespace PlanetHarvest.UI
             string line = Localization.Format("hud.toolTarget", Localization.Text("stratum." + (int)mining.TargetStratum),
                 mining.TargetHardness, mining.Target.Name());
             if (!mining.TargetLocked) return line;
-            string needs = !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
+            string needs = mining.TargetWaterLocked ? Localization.Text("hud.waterLocked") : !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
                 : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage);
             return line + "  ·  " + UiKit.BadTag + needs + UiKit.EndTag;
         }
@@ -1527,7 +1527,7 @@ namespace PlanetHarvest.UI
             var tools = mining.Equipment.Tools;
             return (((int)mining.TargetStratum * 2 + (mining.TargetLocked ? 1 : 0)) * 8 + tools.Level(tools.Active)) * 16 +
                 (int)mining.ContinuousState + (int)mining.Profile * 4096 + (mining.PlanArmed ? 1 << 16 : 0) +
-                (mining.TargetNeedsKnown ? ((int)mining.TargetNeeds + 1) << 18 : 0);
+                (mining.TargetNeedsKnown ? ((int)mining.TargetNeeds + 1) << 18 : 0) + (mining.TargetWaterLocked ? 1 << 28 : 0);
         }
 
         // ------------------------------------------------------------------ chain and robot status (cached lines)
