@@ -181,7 +181,7 @@ namespace PlanetHarvest.Audio
 
         /// <summary>Windows that lie on top of the title or the pause menu.</summary>
         private static bool Sheet(FieldMenu menu) =>
-            menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader;
+            menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader || menu == FieldMenu.Tutorial;
     }
 
     /// <summary>What a held tool does in a frame that is heard once.</summary>

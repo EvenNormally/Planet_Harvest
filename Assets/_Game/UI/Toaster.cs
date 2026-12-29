@@ -156,7 +156,7 @@ namespace PlanetHarvest.UI
         private static readonly string[] DoneKeys =
         {
             "build.built", "unload.done", "unload.sold", "unload.both", "hud.arrival", "msg.saved", "skill.bought", "tool.stageBought", "survey.found",
-            "teleporter.arrived", "teleport.arrivedField", "place.ok", "station.bought", "station.boughtBundle"
+            "teleporter.arrived", "teleport.arrivedField", "place.ok", "station.bought", "station.boughtBundle", "tutorial.chapterDone"
         };
         /// <summary>Refusals outside the placement rules ("place.*") and the "...Failed" messages.</summary>
         private static readonly string[] RefusedKeys =

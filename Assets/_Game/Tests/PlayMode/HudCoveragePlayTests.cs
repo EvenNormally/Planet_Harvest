@@ -58,7 +58,8 @@ namespace PlanetHarvest.Tests
                     // The aim card takes the place of the look line.
                     hud.Look.Hide();
                     hud.TipCard.gameObject.SetActive(true);
-                    hud.ShowTip(Localization.Text("tip.beam"));
+                    // The longest step of the tutorial, with its chapter heading and the bar of its steps.
+                    hud.ShowTip(LongestTip(), TutorialText.Heading(Progression.TutorialChapter.Beams), .4f);
                     hud.Aim.Show("Pufferlager", Localization.Format("device.level", 2, 3), Localization.Text("guide.spot.terminalInfo"), UiKit.Mint, false,
                         .6f, "E", Localization.Text("guide.open"), true);
                     yield return new WaitForSecondsRealtime(UiMotion.FadeSeconds * 2);
@@ -77,6 +78,19 @@ namespace PlanetHarvest.Tests
                 scaler.enabled = true;
                 hud.enabled = true;
             }
+        }
+
+        /// <summary>The longest text the next-step card can show in the current language, filled like the layout test fills it.</summary>
+        private static string LongestTip()
+        {
+            string longest = string.Empty;
+            foreach (var entry in Localization.All)
+            {
+                if (!entry.Key.StartsWith("tip.")) continue;
+                string text = string.Format(Localization.Text(entry.Key), 99, 99, 99);
+                if (text.Length > longest.Length) longest = text;
+            }
+            return longest;
         }
 
         /// <summary>Share of the canvas covered by opaque HUD graphics (union on a coarse grid).</summary>

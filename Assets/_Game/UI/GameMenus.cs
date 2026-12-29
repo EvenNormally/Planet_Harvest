@@ -57,7 +57,7 @@ namespace PlanetHarvest.UI
         private RectTransform BuildPause(RectTransform screen)
         {
             var veil = Fullscreen(screen, "Pause", FrameKit.Fade(UiKit.InkLine, 150));
-            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(CardWidth, 572), UiKit.Deep);
+            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(CardWidth, 616), UiKit.Deep);
             card.gameObject.AddComponent<FitToScreen>();
             UiKit.Raster(card);
             pauseTitle = UiKit.Label(card, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);
@@ -65,9 +65,10 @@ namespace PlanetHarvest.UI
             MenuButton(card, 1, Icon.ActLoad, "frame.save", () => { mining.Crew.Save(); pauseStatus.text = mining.Crew.LastFailed || mining.Crew.IsGuest ? mining.Crew.Status : Localization.Text("msg.saved"); }, 0);
             MenuButton(card, 2, Icon.ActUnload, "frame.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 1);
             MenuButton(card, 3, Icon.ActList, "settings.title", () => mining.OpenMenu(FieldMenu.Settings), 2);
-            MenuButton(card, 4, Icon.ActOpen, "pause.title2", LeaveToTitle);
-            MenuButton(card, 5, Icon.ActPower, "pause.quit", Application.Quit);
-            pauseStatus = UiKit.Label(card, font, Side, 324, Inner, 40, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineLeft);
+            MenuButton(card, 4, Icon.StateQuestion, "frame.tutorial", () => mining.OpenMenu(FieldMenu.Tutorial));
+            MenuButton(card, 5, Icon.ActOpen, "pause.title2", LeaveToTitle);
+            MenuButton(card, 6, Icon.ActPower, "pause.quit", Application.Quit);
+            pauseStatus = UiKit.Label(card, font, Side, 368, Inner, 40, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineLeft);
             BuildCrew(card);
             veil.gameObject.SetActive(false);
             return veil;
@@ -87,12 +88,12 @@ namespace PlanetHarvest.UI
         /// <summary>Crew section of the pause card: status, address, join, host/disconnect, save hint.</summary>
         private void BuildCrew(RectTransform card)
         {
-            UiGauges.Seam(card, Side, 370, Inner).name = "Trenner";
-            crewHeading = UiKit.Label(card, font, Side, 378, Inner, 22, 14, UiKit.Cyan, TextRole.Heading, true);
+            UiGauges.Seam(card, Side, 414, Inner).name = "Trenner";
+            crewHeading = UiKit.Label(card, font, Side, 422, Inner, 22, 14, UiKit.Cyan, TextRole.Heading, true);
             crewHeading.characterSpacing = 2;
-            crewLamp = UiGauges.Lamp(card, "Crewlampe", Side, 407);
-            crewStatus = UiKit.Label(card, font, Side + 20, 402, Inner - 20, 22, 13, UiKit.Paper, TextRole.Value);
-            var field = UiKit.Box(card, Side, 430, 214, 38, ScreenKit.Well);
+            crewLamp = UiGauges.Lamp(card, "Crewlampe", Side, 451);
+            crewStatus = UiKit.Label(card, font, Side + 20, 446, Inner - 20, 22, 13, UiKit.Paper, TextRole.Value);
+            var field = UiKit.Box(card, Side, 474, 214, 38, ScreenKit.Well);
             field.name = "Adresse";
             UiKit.Round(field, 19);
             field.raycastTarget = true;
@@ -104,15 +105,15 @@ namespace PlanetHarvest.UI
             address.characterValidation = TMP_InputField.CharacterValidation.None;
             address.characterLimit = 45;
             address.text = "127.0.0.1";
-            var (_, joinLabel) = FrameKit.Tile(card, Side + 224, 430, 176, 38, 15, Icon.ActLink, () => mining.Crew.Join(address.text));
+            var (_, joinLabel) = FrameKit.Tile(card, Side + 224, 474, 176, 38, 15, Icon.ActLink, () => mining.Crew.Join(address.text));
             captions.Add((joinLabel, "inv.join"));
             joinLabel.text = Localization.Text("inv.join");
-            (_, crewButton) = FrameKit.Tile(card, Side, 474, Inner, 38, 15, Icon.ActScan, () =>
+            (_, crewButton) = FrameKit.Tile(card, Side, 518, Inner, 38, 15, Icon.ActScan, () =>
             {
                 if (mining.Crew.Hosting || mining.Crew.IsGuest) mining.Crew.StopSession();
                 else mining.Crew.Host();
             });
-            crewHint = UiKit.Label(card, font, Side, 520, Inner, 34, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineLeft);
+            crewHint = UiKit.Label(card, font, Side, 564, Inner, 34, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineLeft);
         }
 
         /// <summary>
