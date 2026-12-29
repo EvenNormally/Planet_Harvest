@@ -825,14 +825,19 @@ namespace PlanetHarvest.Planets
                 // Act 1: copper (or quartz) pockets close to the surface, richest under mushroom forest and meadows.
                 Vector3Int shallow = Vector3Int.FloorToInt(p / 5);
                 float roll = UnitHash(shallow.x, shallow.y, shallow.z, 15);
-                if (depth > 2.5f && roll < .2f * OreDistribution.MaxRichness)
+                if (depth > 2.5f && roll < .2f * OreDistribution.MaxRichness + (baked != null ? StarterOre.PocketBonus : 0))
                 {
                     Vector3 core = (Vector3)(shallow * 5) + Vector3.one * 2.5f;
                     if ((p - core).sqrMagnitude < 2.2f)
                     {
+                        // Start region (#576): iron pockets on top of the usual ones.
+                        float extra = StarterOre.PocketBonus * StarterIron(core);
+                        if (roll >= .2f * OreDistribution.MaxRichness + extra) return MaterialId.Stone;
                         var biome = BiomeAt(core);
-                        if (roll < .2f * OreDistribution.RichnessOf(biome))
+                        float usual = .2f * OreDistribution.RichnessOf(biome);
+                        if (roll < usual)
                             return OreDistribution.VeinMineral(biome, Stratum.Topsoil, UnitHash(shallow.x, shallow.y, shallow.z, 16));
+                        if (roll < usual + extra) return MaterialId.IronOre;
                     }
                 }
                 return MaterialId.Stone;
@@ -872,19 +877,26 @@ namespace PlanetHarvest.Planets
             // Below the rock-zone depth veins are twice as frequent (Felszone).
             float chance = depth > RockZoneDepth ? Mathf.Min(0.6f, oreChance * 2) : oreChance;
             float deposit = UnitHash(key.x, key.y, key.z);
-            if (deposit >= chance * OreDistribution.MaxRichness) return MaterialId.Stone;
+            if (deposit >= chance * (OreDistribution.MaxRichness + (baked != null ? StarterOre.DepositBonus : 0))) return MaterialId.Stone;
             Vector3 offset = new Vector3(UnitHash(key.x, key.y, key.z, 1),
                 UnitHash(key.x, key.y, key.z, 2), UnitHash(key.x, key.y, key.z, 3));
             Vector3 centre = (Vector3)(key * 6) + Vector3.one * 2 + offset * 2;
             Vector3 delta = p - centre;
             delta.y *= 1.35f;
             if (delta.sqrMagnitude >= 3.2f) return MaterialId.Stone;
+            // Start region (#576): iron deposits on top of the usual ones.
+            float bonus = StarterOre.DepositBonus * StarterIron(centre);
+            if (deposit >= chance * (OreDistribution.MaxRichness + bonus)) return MaterialId.Stone;
             var province = BiomeAt(centre);
-            if (deposit >= chance * OreDistribution.RichnessOf(province)) return MaterialId.Stone;
+            float richness = OreDistribution.RichnessOf(province);
+            if (deposit >= chance * richness) return deposit < chance * (richness + bonus) ? MaterialId.IronOre : MaterialId.Stone;
             // Layer of the deposit centre (radial offset from this point), so one deposit is one mineral.
             float centreDepth = Mathf.Max(oreDepth, depth + p.magnitude - centre.magnitude);
             return OreDistribution.VeinMineral(province, Strata.Classify(centreDepth, centre.magnitude), UnitHash(key.x, key.y, key.z, 4));
         }
+
+        /// <summary>Strength of the start region's iron bonus at a deposit centre (baked worlds only).</summary>
+        private float StarterIron(Vector3 centre) => baked != null ? StarterOre.IronBonus(centre, spawnDirection, radius) : 0;
 
         /// <summary>Highest alien-alloy and metal-seam roll any biome accepts (cells above are rejected without a biome lookup).</summary>
         private static readonly float AlienCap = MaxAbundance(MaterialId.AlienAlloy),

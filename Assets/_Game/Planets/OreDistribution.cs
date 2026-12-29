@@ -14,7 +14,7 @@ namespace PlanetHarvest.Planets
     public static class OreDistribution
     {
         /// <summary>Part of the world key: saves of another ore layout are refused instead of failing the balance.</summary>
-        public const int Version = 3;
+        public const int Version = 4;
 
         /// <summary>Ore layout plants and seabed finds were scattered with; stays, so that new ore never moves them (#563).</summary>
         private const string ScatterSuffix = "/erz2";

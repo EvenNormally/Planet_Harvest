@@ -10,10 +10,30 @@ namespace PlanetHarvest.Planets
     /// nothing is baked; a world without that cave gets none. The front seams lie above the topsoil bound (4 m), where the
     /// starting drill already cuts, the others lead down to the chamber. Moving a seam changes the material of untouched
     /// cells: raise <see cref="OreDistribution.Version"/>.
+    /// Round the base the generator also scatters additional iron (#576, <see cref="IronBonus"/>).
     /// </summary>
     public static class StarterOre
     {
         public const string SiteName = "cave.first";
+
+        /// <summary>
+        /// Start region (#576): surface distance from the spawn (m) up to which the full iron bonus holds, and where it ends.
+        /// </summary>
+        public const float RegionFull = 110, RegionEnd = 150;
+
+        /// <summary>
+        /// Additional iron deposits in the start region, as a share of the deposit chance, and the chance of an iron pocket
+        /// close to the surface. They come on top of the ore provinces: no other deposit changes or disappears.
+        /// </summary>
+        public const float DepositBonus = .5f, PocketBonus = .12f;
+
+        /// <summary>Strength of the iron bonus (1 at the base, 0 outside the start region) at a planet-local deposit centre.</summary>
+        public static float IronBonus(Vector3 centre, Vector3 spawnDirection, float radius)
+        {
+            float cos = Vector3.Dot(centre, spawnDirection) / centre.magnitude;
+            if (cos <= 0) return 0;
+            return Mathf.Clamp01((RegionEnd - Mathf.Acos(Mathf.Min(1, cos)) * radius) / (RegionEnd - RegionFull));
+        }
 
         /// <summary>One seam along a gallery wall: share of the way in, depth below the surface, both at three places.</summary>
         private readonly struct Seam
@@ -37,9 +57,9 @@ namespace PlanetHarvest.Planets
         /// <summary>Iron on the right wall, copper on the left; seen from the mouth.</summary>
         private static readonly Seam[] Seams =
         {
-            new Seam(MaterialId.IronOre, 1, 1.55f, .45f, new Vector3(.27f, .40f, .53f), new Vector3(1.5f, 2.0f, 2.4f)),
+            new Seam(MaterialId.IronOre, 1, 2.0f, .45f, new Vector3(.27f, .40f, .53f), new Vector3(1.5f, 2.0f, 2.4f)),
             new Seam(MaterialId.CopperOre, -1, 1.45f, .45f, new Vector3(.30f, .42f, .53f), new Vector3(1.6f, 2.0f, 2.4f)),
-            new Seam(MaterialId.IronOre, 1, 1.65f, .5f, new Vector3(.64f, .76f, .88f), new Vector3(5.0f, 6.4f, 7.9f)),
+            new Seam(MaterialId.IronOre, 1, 2.1f, .5f, new Vector3(.64f, .76f, .88f), new Vector3(5.0f, 6.4f, 7.9f)),
             new Seam(MaterialId.CopperOre, -1, 1.65f, .5f, new Vector3(.62f, .76f, .90f), new Vector3(4.9f, 6.4f, 8.1f)),
         };
 

@@ -183,6 +183,43 @@ namespace PlanetHarvest.Tests
             Assert.GreaterOrEqual(copperShown, 25, "the copper of stage 2 lies open: " + found);
         }
 
+        /// <summary>#576: the start region holds clearly more iron than the land around it, also close to the surface.</summary>
+        [Test]
+        public void TheStartRegionHoldsMoreIron()
+        {
+            var field = ShippedWorld.Field;
+            Vector3 spawn = field.SpawnDirection, right = Vector3.Cross(spawn, Vector3.right).normalized, ahead = Vector3.Cross(spawn, right);
+            // Share of iron per zone (start region, ring outside it) and depth band (pockets, sediment, basalt).
+            var solid = new int[2, 3];
+            var iron = new int[2, 3];
+            const float reach = 260;
+            for (float x = -reach; x <= reach; x += 2)
+            for (float y = -reach; y <= reach; y += 2)
+            {
+                float arc = Mathf.Sqrt(x * x + y * y);
+                if (arc < 20 || arc > reach || (arc > StarterOre.RegionFull && arc < StarterOre.RegionEnd)) continue;
+                int zone = arc <= StarterOre.RegionFull ? 0 : 1;
+                float angle = arc / field.Radius;
+                Vector3 normal = (spawn * Mathf.Cos(angle) + (right * x + ahead * y) / arc * Mathf.Sin(angle)).normalized;
+                float top = field.SurfaceRadius(normal);
+                for (float depth = 2.6f; depth < 30; depth += 1)
+                {
+                    var material = field.MaterialAt(normal * (top - depth));
+                    if (material == MaterialId.None) continue;
+                    int band = depth < 7 ? 0 : depth < 13 ? 1 : 2;
+                    solid[zone, band]++;
+                    if (material == MaterialId.IronOre) iron[zone, band]++;
+                }
+            }
+            float Share(int zone, int band) => iron[zone, band] / (float)solid[zone, band];
+            string found = $"iron at the base {Share(0, 0):P2} / {Share(0, 1):P2} / {Share(0, 2):P2}, outside {Share(1, 0):P2} / {Share(1, 1):P2} / {Share(1, 2):P2}";
+            TestContext.WriteLine(found);
+            Assert.Greater(Share(0, 0), .005f, "iron pockets close to the surface: " + found);
+            Assert.Greater(Share(0, 1), Share(1, 1) * 2, found);
+            Assert.Greater(Share(0, 2), Share(1, 2) * 1.5f, found);
+            Assert.AreEqual(0, StarterOre.IronBonus(-spawn * field.Radius, spawn, field.Radius), "nothing on the far side");
+        }
+
         /// <summary>New ore never moves plants and seabed finds: they keep the seed key of the layout they were scattered with.</summary>
         [Test]
         public void PlantsAndFindsKeepTheirSeedKey()
