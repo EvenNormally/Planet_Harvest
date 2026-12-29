@@ -1337,11 +1337,11 @@ namespace PlanetHarvest.Core
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
-            // Hopper and mast get the crew's licensed tier from the host (#560).
+            // Hopper and mast get the crew's licensed tier from the host (#560); contact.x = Mk IV asks for a hover node (#565).
             // contact.y: bit 0 = a chain started now is a water line (#239), from bit 1 on the part; contact.z = aimed endpoint.
             if (kind == "build" || kind == "build_air")
             {
-                command.contact = new Vector3Int(0, (miner.Beams.BuildWater ? 1 : 0) | (int)part << 1, endpoint);
+                command.contact = new Vector3Int(miner.Beams.BuildTier, (miner.Beams.BuildWater ? 1 : 0) | (int)part << 1, endpoint);
                 command.zone = source.id;
                 command.depth = source.device;
                 command.filter = source.outlet;
@@ -1405,19 +1405,19 @@ namespace PlanetHarvest.Core
             try { order = JsonUtility.FromJson<RouteOrder>(p.text); }
             catch (ArgumentException) { return; }
             if (order == null) return;
-            order.tier = miner.Beams.BuildTier;
+            order.tier = BeamTiers.StandingTier(miner.Beams.License);
             miner.BuildRoute(order, m.Seat);
         }
 
         /// <summary>
         /// Guest: moving a node ("beam_move") or inserting a mast before it ("beam_insert") with the previewed pose
-        /// (planet-local target and normal, yaw). contact = (node, node count seen, 0).
+        /// (planet-local target and normal, yaw). contact = (node, node count seen, the guest's build tier).
         /// </summary>
         public void RequestBeamPlacement(string kind, BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal)
         {
             if (!link.Joined || !ready || line == null) return;
             var command = Pose(kind, line.Id);
-            command.contact = new Vector3Int(node, line.NodeCount, 0);
+            command.contact = new Vector3Int(node, line.NodeCount, miner.Beams.BuildTier);
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
@@ -2524,8 +2524,18 @@ namespace PlanetHarvest.Core
                 miner.MoveBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat);
                 return;
             }
-            miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat);
+            int own = miner.Beams.BuildTier;
+            TakeBuildTier(p.contact.z);
+            try { miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat); }
+            finally { miner.Beams.BuildTier = own; }
         }
+
+        /// <summary>
+        /// Host: the kind of node a guest builds: a hover node when it asks for Mk IV (the network clamps to the licence), else the
+        /// crew's licensed standing tier (#560, #565). The caller restores the host's own build tier.
+        /// </summary>
+        private void TakeBuildTier(int asked) =>
+            miner.Beams.BuildTier = BeamTiers.Hovers(asked) ? BeamTiers.MkIV : BeamTiers.StandingTier(miner.Beams.License);
 
         /// <summary>
         /// The guest stands near the chain or the partner it names (the link mode's reach plus the way walked while the
@@ -2753,8 +2763,10 @@ namespace PlanetHarvest.Core
             var planet = miner.Planet.transform;
             Vector3 world = planet.TransformPoint(p.target);
             Vector3 normal = planet.TransformDirection(p.normal);
-            // The tier is the crew's licence (#560); the host's own medium is restored afterwards, whatever happens.
+            // The host's own build tier and medium are restored afterwards, whatever happens.
+            int ownTier = miner.Beams.BuildTier;
             bool ownWater = miner.Beams.BuildWater;
+            TakeBuildTier(p.contact.x);
             miner.Beams.BuildWater = (p.contact.y & 1) != 0;
             try
             {
@@ -2767,6 +2779,7 @@ namespace PlanetHarvest.Core
             finally
             {
                 miner.Beams.BuildWater = ownWater;
+                miner.Beams.BuildTier = ownTier;
             }
         }
 

@@ -178,7 +178,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
   (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
   reine Regeln in `Logistics/BeamBuild`) oder der Verknüpfen-Modus.
-  Die Strahl-Lizenz ist die Stufe aller Masten und Trichter, einzelne Knoten rüstet niemand aus (#560); der Sammeltrichter hat kein
+  Die Strahl-Lizenz ist bis Mk III die Stufe aller Masten und Trichter, einzelne Knoten rüstet niemand aus (#560); Mk IV ist eine eigene
+  Mastart (Schwebeknoten), ihre Lizenz schaltet nur die Karte frei (#565); der Sammeltrichter hat kein
   Mengenlimit (#559).
 - **Klang (#533–#540):** Nur Anzeige, nie gespeichert oder gesendet; nach Laden und Beitreten klingt nichts, was schon steht. Alles
   spielt über `Audio/SoundBoard` (`Play`, `PlayAt`, `SoundLoop`, `SoundVoices`), nie über eigene Tonquellen. Was wann klingt, sagen

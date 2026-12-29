@@ -39,6 +39,12 @@ namespace PlanetHarvest.Logistics
         public static bool Hovers(int tier) => tier >= MkIV;
 
         /// <summary>
+        /// Tier the licence gives funnels and masts on the ground: at most Mk III. Mk IV is a kind of its own, the hover node;
+        /// its licence only opens that card and raises nothing (#565).
+        /// </summary>
+        public static int StandingTier(int license) => Math.Min(Clamp(license), MkIII);
+
+        /// <summary>
         /// Hover rule (#197): a hover node's anchor may lie at most <see cref="HoverMaxHeight"/> above the ground below it
         /// when it is built or moved (<paramref name="heightAboveGround"/> &lt; 0: no ground found below = too high).
         /// Returns the localization key of the problem or null.

@@ -156,8 +156,8 @@ namespace PlanetHarvest.Tests
                     Assert.AreEqual(unlocks[i], entry.UnlockContracts(i), $"{id} level {i + 1}");
                 }
             }
-            Levels("hopper", new[] { 30, 30, 30, 30 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea });
-            Levels("mast", new[] { 40, 40, 40, 40 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea });
+            Levels("hopper", new[] { 30, 30, 30 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb });
+            Levels("mast", new[] { 40, 40, 40 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb });
             Levels("hovernode", new[] { 40 }, new[] { Gate.DrySea });
             Levels("workshop", new[] { 120 }, new[] { Gate.Workshop });
             Levels("robot", new[] { 300 }, new[] { Gate.RobotWorks });

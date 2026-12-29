@@ -288,7 +288,7 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             var planet = miner.Planet.transform;
             var old = NetworkPlayTests.LongestChain(beams);
-            int port = old.Port, tier = beams.BuildTier;
+            int port = old.Port, tier = BeamTiers.StandingTier(beams.License);
             Vector3 from = old.NodeLocal(0), foot = planet.TransformPoint(from), up = (foot - planet.position).normalized;
             var bin = new HarvestInventory(long.MaxValue / 8);
             Assert.IsTrue(beams.TryRemoveFrom(old, 0, freight, bin, out string reason), reason);

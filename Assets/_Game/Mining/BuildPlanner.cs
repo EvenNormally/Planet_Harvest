@@ -83,8 +83,6 @@ namespace PlanetHarvest.Mining
         /// <summary>Aimed node of a standing chain: it goes on there, a branch starts there, or the open chain ends there (junction mast, #292).</summary>
         private Logistics.BeamLine jointLine;
         private int jointNode, jointPrice;
-        // The hover node card is chosen: new nodes are lifted by HoverHeight.
-        private bool hoverCard;
         private bool gridShown;
         // A choice made this frame (panel click, pad A) never confirms in the same frame.
         private int armedFrame = -1;
@@ -491,7 +489,7 @@ namespace PlanetHarvest.Mining
             if (Active == BuildChoice.None) return false;
             if (!ghost) ghost = PlacementGhost.Create(null);
             var mouse = Mouse.current;
-            if (Active == BuildChoice.Route) return TickRoute(cancelPressed, mouse?.scroll.ReadValue().y ?? 0);
+            if (Active == BuildChoice.Route) return TickRoute(cancelPressed);
             // The cancel key first ends the open chain (or lets go of the source), Esc leaves the tool at once.
             if (!cancelPressed && Input.Cancel && HasChain)
             {
@@ -639,7 +637,7 @@ namespace PlanetHarvest.Mining
         /// <summary>True while the beam preview lifts a new hover node or moves a standing Mk IV node: the height controls apply.</summary>
         public bool HoverPreview => Active == BuildChoice.Beam && miner && miner.Beams &&
             (moving == BuildMove.Node ? movingLine != null && BeamTiers.Hovers(movingLine.Tier(movingNode))
-                : moving == BuildMove.None && hoverCard && BeamTiers.Hovers(miner.Beams.BuildTier));
+                : moving == BuildMove.None && BeamTiers.Hovers(miner.Beams.BuildTier));
 
         /// <summary>
         /// Hover height input (#197): Shift + wheel 1 m, PageUp/PageDown (pad d-pad) <see cref="HoverStorey"/> m, clamped to
@@ -669,10 +667,13 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// The hover node card (#197) builds in the air: its node is lifted by <see cref="HoverHeight"/>. Funnel and mast stand
-        /// where they are aimed, also when the licence makes them hover (#560).
+        /// The hover node card (#197) builds Mk IV, lifted by <see cref="HoverHeight"/>; funnel, mast and route stay on the
+        /// ground, at most Mk III (#565).
         /// </summary>
-        public void ChooseHover(bool hover) => hoverCard = hover;
+        public void ChooseHover(bool hover)
+        {
+            if (miner && miner.Beams) miner.Beams.ChooseHover(hover);
+        }
 
         // ------------------------------------------------------------------ construction parts (plan §6)
 

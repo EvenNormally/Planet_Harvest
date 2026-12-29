@@ -42,17 +42,15 @@ namespace PlanetHarvest.Mining
         /// <summary>Points set so far (the first mast of a route from the ground counts).</summary>
         public int RoutePoints => routePoints.Count;
 
-        /// <summary>Tier of the planned route: the licensed one (#560).</summary>
-        public int RouteTier => miner && miner.Beams ? miner.Beams.BuildTier : 0;
-
-        private bool RouteHovers => Active == BuildChoice.Route && BeamTiers.Hovers(RouteTier);
+        /// <summary>Tier of the planned route: the licensed one (#560), at most Mk III; hover nodes are set one by one (#565).</summary>
+        public int RouteTier => miner && miner.Beams ? BeamTiers.StandingTier(miner.Beams.BuildTier) : 0;
 
         /// <summary>The preview could be built as it is shown.</summary>
         public bool RouteReady => routeRefused == null && routePlan.Valid && Preview.Valid && (routePlan.Nodes.Count > 0 || routeOrder.HasEnd);
 
         // ------------------------------------------------------------------ frame
 
-        private bool TickRoute(bool cancelAll, float scroll)
+        private bool TickRoute(bool cancelAll)
         {
             bool giveUp = cancelAll;
             if (!giveUp && Input.Cancel)
@@ -68,9 +66,6 @@ namespace PlanetHarvest.Mining
                 miner.Notify(Localization.Text("build.cancelled"));
                 return true;
             }
-            float height = HoverHeight;
-            if (RouteHovers) ReadHoverInput(scroll);
-            if (!Mathf.Approximately(height, HoverHeight)) routeDirty = true;
             Evaluate();
             Show();
             if (Time.frameCount <= armedFrame) return true;
@@ -179,7 +174,6 @@ namespace PlanetHarvest.Mining
             order.source = routeStart.source;
             order.endLine = order.endNode = order.endNodes = order.port = order.endpoint = 0;
             order.tier = RouteTier;
-            order.hover = HoverHeight;
             routeRefused = null;
             routeTakesPoint = false;
             Vector3 local = miner.Planet.transform.InverseTransformPoint(aim.Point);

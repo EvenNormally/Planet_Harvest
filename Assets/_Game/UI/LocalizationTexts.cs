@@ -232,6 +232,7 @@ namespace PlanetHarvest.UI
             ["beam.removeMastsFirst"] = ("Erst die Masten dieser Kette abbauen", "Remove this chain's masts first"),
             ["beam.spillFull"] = ("Kein Platz für den Inhalt", "No room for the contents"),
             ["beam.hopperMixed"] = ("Filter: gemischt", "Filter: mixed"),
+            ["beam.licenseHover"] = ("Strahl-Lizenz Mk {0} · Schwebeknoten freigeschaltet", "Beam licence Mk {0} · hover node unlocked"),
             ["beam.licenseBought"] = ("Strahl-Lizenz Mk {0} · {1} Masten und Trichter aufgerüstet", "Beam licence Mk {0} · {1} masts and hoppers upgraded"),
             ["beam.selected"] = ("Kette wird verlängert", "Extending this chain"),
             ["beam.selectRefused"] = ("Diese Kette kann nicht verlängert werden", "This chain cannot be extended"),

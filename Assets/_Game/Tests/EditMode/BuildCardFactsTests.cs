@@ -128,6 +128,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(BeamTiers.Range(beam, 2), Find(facts, count, BuildCardFacts.LabelRange).Value, "the owned licence counts");
             Assert.AreEqual(BeamTiers.PortRange(beam, 2), Find(facts, count, BuildCardFacts.LabelPortRange).Value);
 
+            count = BuildCardFacts.Fill("mast", Context(BeamTiers.MkIV), facts);
+            Assert.AreEqual(BeamTiers.Range(beam, BeamTiers.MkIII), Find(facts, count, BuildCardFacts.LabelRange).Value, "a mast ends at Mk III (#565)");
+
             count = BuildCardFacts.Fill("robot", context, facts);
             Assert.AreEqual(8, Find(facts, count, BuildCardFacts.LabelArea).Value, "typical zone width at the surface");
             Assert.AreEqual(RobotCatalog.Precision.CubicMetresPerMinute, Find(facts, count, BuildCardFacts.LabelRate).Value);

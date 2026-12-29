@@ -648,8 +648,8 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
-  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Die Lizenz ist die Stufe des ganzen Netzes (#560): `TryBuyLicense` hebt
-  jeden Knoten samt Knotenmasten an, neue entstehen gleich in ihr; einen Einzelausbau gibt es nicht, der Preis je Bauart ist fest.
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Die Lizenz ist bis Mk III die Stufe des ganzen Netzes (#560, `BeamTiers.StandingTier`):
+  `TryBuyLicense` hebt jeden Knoten samt Knotenmasten an, neue entstehen gleich in ihr; Mk IV hebt nichts an (#565); einen Einzelausbau gibt es nicht, der Preis je Bauart ist fest.
   Sammeltrichter haben kein Mengenlimit (#559): `FillHopper` nimmt alles, was das Ziel grundsätzlich annimmt, der Trichter wächst mit;
   `BeamTiers.HopperVolume` gilt nur noch für Mastpuffer und verknüpfte Quellen. Jede Kette hat eine feste Kennung (`BeamLine.Id`,
   `FindLine`, nie wiederverwendet, seit v27); Spielstand und Gast-Absichten nennen sie statt des Listenindex. `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
@@ -947,8 +947,9 @@ mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt
 - **Bauen:** `Plan`, `PlanMove` und `PlanInsert` prüfen Mk-IV-Knoten mit `HoverPlacement` (kein Fels am Anker und am
   Strahlkern, Sichtlinie, `BeamTiers.HoverProblem`: höchstens 12 m über `BuildGround`) und werten sie im Luftmodus mit
   derselben Kettenregel (`ChainRule`/`NodeRule`, Bauhöhe, Mastlimit). Der Host leitet den Luftmodus aus der Stufe ab;
-  der Gast sendet die Stufe wie bisher in `contact.x`. Mit der Lizenz Mk IV schweben alle Masten und Trichter (#560); frei in die
-  Luft baut die Karte `hovernode` (`BuildPlanner.ChooseHover`). Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
+  der Gast sendet die Stufe wie bisher in `contact.x`. Mk IV ist eine eigene Mastart (#565): Die Lizenz hebt keinen stehenden
+  Knoten an, nur die Karte `hovernode` baut sie (`BeamNetwork.ChooseHover`); Trichter, Mast und Strecke bleiben bei Mk III. Vom Gast
+  zählt nur, ob er Mk IV verlangt; sonst baut der Host in der Lizenzstufe. Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
   Shift + Mausrad 1 m).
 - **Modelle:** `GameModel.HoverNode`/`HoverHopper` (`Tools/Blender/logistics/models_hover_node.py`, LOD0–2 über
   `Schale_LOD0..2`, Teile `Ring`, `Strahlkern`, `Feld`). Ein Stufenwechsel auf oder von Mk IV baut die Knotenmodelle neu,

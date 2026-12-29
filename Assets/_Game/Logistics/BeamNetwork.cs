@@ -497,13 +497,25 @@ namespace PlanetHarvest.Logistics
         public bool Connected => StatusLine != null && IsConnected(StatusLine);
 
         // ------------------------------------------------------------------ tiers and licence
-        /// <summary>Licensed tier (0 = Mk I … 3 = Mk IV): every standing and every new node has it. Saved; bought with <see cref="TryBuyLicense"/>.</summary>
+        /// <summary>
+        /// Licensed tier (0 = Mk I … 3 = Mk IV). Every funnel and mast has it up to Mk III (<see cref="BeamTiers.StandingTier"/>);
+        /// Mk IV opens the hover node (#565). Saved; bought with <see cref="TryBuyLicense"/>.
+        /// </summary>
         public int License { get; private set; }
-        /// <summary>Tier new nodes are built with: the licensed one (#560). Only the test world and tests set a lower one.</summary>
+        /// <summary>
+        /// Tier new nodes are built with: the licensed standing one (#560), or Mk IV while the hover node card is chosen
+        /// (<see cref="ChooseHover"/>). Only the test world and tests set a lower one.
+        /// </summary>
         public int BuildTier
         {
             get => Math.Min(buildTier, License);
             set => buildTier = Mathf.Clamp(value, 0, License);
+        }
+        /// <summary>New nodes are hover nodes (Mk IV, when licensed) or stand on the ground again (#565).</summary>
+        public void ChooseHover(bool hover)
+        {
+            if (hover) BuildTier = BeamTiers.MkIV;
+            else if (BeamTiers.Hovers(BuildTier)) BuildTier = BeamTiers.StandingTier(License);
         }
         /// <summary>Port reach of the best licensed tier (display). Every check uses the tier of the sending mast.</summary>
         public float PortRange => PortRangeOf(License);
@@ -555,8 +567,8 @@ namespace PlanetHarvest.Logistics
         public int NextPrice => PriceOf(BeamPart.Auto);
 
         /// <summary>
-        /// Buys the next licence tier (once each) and raises every standing node to it for free (#560); how many is in
-        /// <see cref="LastRaised"/>. The reason is localized.
+        /// Buys the next licence tier (once each). Mk II and III raise every funnel and mast for free (#560); how many is in
+        /// <see cref="LastRaised"/>. Mk IV raises none: it opens the hover node (#565). The reason is localized.
         /// </summary>
         public bool TryBuyLicense(EarthFreight wallet, out string reason)
         {
@@ -568,12 +580,13 @@ namespace PlanetHarvest.Logistics
                 return false;
             }
             License = owned;
-            buildTier = License;
+            int standing = BeamTiers.StandingTier(License);
+            buildTier = standing;
             LastRaised = 0;
             // A junction mast belongs to several chains: raised with the first one, it has the tier for the others.
             for (int l = 0; l < lines.Count; l++)
                 for (int node = 0; node < lines[l].Nodes.Count; node++)
-                    if (lines[l].Tier(node) < License && RaiseNode(lines[l], node, License)) LastRaised++;
+                    if (lines[l].Tier(node) < standing && RaiseNode(lines[l], node, standing)) LastRaised++;
             LayoutRevision++;
             reason = null;
             return true;
@@ -2286,7 +2299,7 @@ namespace PlanetHarvest.Logistics
             if (license != License)
             {
                 License = license;
-                buildTier = License;
+                buildTier = BeamTiers.StandingTier(License);
             }
             var incoming = state.lines;
             if (incoming == null)

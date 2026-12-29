@@ -73,6 +73,7 @@ namespace PlanetHarvest.Mining
         public bool SelectBeam(BeamPart part)
         {
             if (!Select(BuildChoice.Beam)) return false;
+            ChooseHover(false);
             if (Part == part) return true;
             EndChain();
             Part = part;
@@ -496,8 +497,7 @@ namespace PlanetHarvest.Mining
             var shown = ShownResult();
             Vector3 foot = shown.Pose.position;
             bool hopper = moving == BuildMove.Node ? movingLine.IsFunnel(movingNode) : jointLine != null ? jointLine.IsFunnel(jointNode) : Part == BeamPart.Funnel;
-            bool hovers = jointLine != null ? BeamTiers.Hovers(jointLine.Tier(jointNode))
-                : HoverPreview || moving == BuildMove.None && BeamTiers.Hovers(beams.BuildTier);
+            bool hovers = jointLine != null ? BeamTiers.Hovers(jointLine.Tier(jointNode)) : HoverPreview;
             ghost.Show(hopper ? (hovers ? Art.GameModel.HoverHopper : Art.GameModel.BeamHopper)
                 : hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, miner.Elevator.Models);
             ghost.Pose(shown, miner.Placement.Catalog.Footprint(hopper ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast), airTarget || hovers);

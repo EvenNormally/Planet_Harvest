@@ -3781,7 +3781,7 @@ namespace PlanetHarvest.Mining
             if (line != null)
             {
                 if (move) Planner.BeginMoveNode(line, node);
-                else if (line.Tier(node) >= BeamTiers.Highest) Notify(UI.Localization.Text("bank.maxed"));
+                else if (line.Tier(node) >= BeamTiers.MkIII) Notify(UI.Localization.Text("bank.maxed"));
                 // The tier comes with the licence, for every mast at once (#560).
                 else Notify(UI.Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(line.Tier(node) + 1)));
                 return true;
