@@ -11,7 +11,6 @@ using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
-    public enum InventoryTab { Backpack, Tools, Upgrades, Blueprints }
     public enum ResourceFilter { All, Ores, Liquid, Organic }
 
     /// <summary>
@@ -23,7 +22,10 @@ namespace PlanetHarvest.UI
     {
         private static bool Pad => InputHints.Scheme == InputScheme.Gamepad;
         public static string Tabs => Pad ? "[LB]/[RB]" : "[Q]/[R]";
-        /// <summary>Acts on the focused tile or card of the inventory.</summary>
+        /// <summary>One of the <see cref="Tabs"/> keys went down in this frame (inventory and world map change places).</summary>
+        public static bool TabPressed => Keyboard.current?.qKey.wasPressedThisFrame == true || Keyboard.current?.rKey.wasPressedThisFrame == true ||
+            Gamepad.current?.leftShoulder.wasPressedThisFrame == true || Gamepad.current?.rightShoulder.wasPressedThisFrame == true;
+        /// <summary>Acts on the focused tile of the inventory.</summary>
         public static string Act => Pad ? "[A]" : "[E]";
         /// <summary>Presses the focused button.</summary>
         public static string Submit => Pad ? "[A]" : "[Enter]";
@@ -34,20 +36,18 @@ namespace PlanetHarvest.UI
 
     /// <summary>
     /// Inventory after Docs/Art/Referenzen/Referenz_Inventar.png (FieldMenu.Inventory): header with logo, title,
-    /// four tabs (backpack, tools, upgrades, blueprints) and credits; the backpack tab shows the collected resources
-    /// as a filterable tile grid with amount badges and the backpack bar (m³), on the right the crew figure (3D
-    /// preview), equipment slots, active upgrades and the detail card of the selected tile; the other tabs show
-    /// cards. The hotbar stays visible below, key chips on the right. Q/R or the shoulder buttons switch tabs,
-    /// E acts on the selection (equip, build), Esc/B closes. Purchases stay at the desks of the station.
+    /// two tabs (backpack, logistics) and credits; the page shows the collected resources as a filterable tile grid with
+    /// amount badges and the backpack bar (m³), on the right the crew figure (3D preview), equipment slots, active upgrades
+    /// and the detail card of the selected tile. The logistics tab is the world map, a menu of its own. The hotbar stays
+    /// visible below, key chips on the right. Q/R or the shoulder buttons change between the two, E selects, Esc/B closes.
+    /// Tools, upgrades and the look of the figure belong to the station, building to the build plan (#561).
     /// </summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
         public const float Width = 1220, Height = 660;
         private const float LeftWidth = 700, RightX = 736, RightWidth = 464, BodyY = 84, BodyHeight = 476;
-        private const int Columns = 4, MinimumTiles = 12, CardCount = 6;
+        private const int Columns = 4, MinimumTiles = 12;
         private const float TileW = 158, TileH = 100, TileGap = 12;
-        private const float CardW = 368, CardH = 200, CardText = 116, CardPipY = 112;
-        private const int MaxCardPips = 12;
 
         private sealed class Tile
         {
@@ -57,28 +57,15 @@ namespace PlanetHarvest.UI
             public TextMeshProUGUI Badge, Plus;
         }
 
-        private sealed class Card
-        {
-            public RectTransform Rect;
-            public Image Frame, Icon, Light, Coin, StatusIcon;
-            public TextMeshProUGUI Name, Line1, Line2, Status, ActionLabel;
-            public Button Action;
-            public Image[] Pips;
-            public int PipCount = -1;
-            public System.Action OnAction;
-        }
-
         private EarthMining mining;
-        private RectTransform veil, card, backpack, cards, gridContent, gridViewport;
-        private CanvasGroup backpackFade, cardsFade;
-        private readonly Button[] tabs = new Button[4];
-        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[4];
+        private RectTransform veil, card, backpack, gridContent, gridViewport;
+        private Button backpackTab, logisticsTab;
+        private TextMeshProUGUI backpackTabLabel, logisticsTabLabel;
         private readonly Button[] filters = new Button[4];
         private readonly TextMeshProUGUI[] filterLabels = new TextMeshProUGUI[4];
         private readonly List<Tile> tiles = new List<Tile>();
-        private readonly Card[] cardViews = new Card[CardCount];
         private TextMeshProUGUI title, subtitle, wallet, resourcesHeading, packLabel, packPercent, equipmentHeading, upgradesHeading,
-            detailName, detailText, cardsHeading, cardsHint, footer;
+            detailName, detailText, footer;
         private readonly TextMeshProUGUI[] slotCaptions = new TextMeshProUGUI[3];
         private readonly Image[] slotIcons = new Image[3];
         private readonly Image[] upgradeIcons = new Image[UpgradeCatalog.AxisCount];
@@ -103,17 +90,16 @@ namespace PlanetHarvest.UI
         private InventoryPreview preview;
         private HotbarView hotbar;
         private bool open;
-        private float nextRefresh, switchedAt = -10;
+        private float nextRefresh;
         private int language = -1, footerShown = -1;
         private MaterialId selected = MaterialId.None;
         private readonly List<MaterialId> visible = new List<MaterialId>();
 
-        public InventoryTab Tab { get; private set; }
         public ResourceFilter Filter { get; private set; }
         /// <summary>Resource tiles with content in the current filter (tests).</summary>
         public int ResourceTiles => visible.Count;
         public RectTransform Root => veil;
-        public bool PreviewRendering => preview && figure && figure.texture && open && Tab == InventoryTab.Backpack;
+        public bool PreviewRendering => preview && figure && figure.texture && open;
 
         public void Initialize(EarthMining owner, RectTransform screen)
         {
@@ -125,7 +111,6 @@ namespace PlanetHarvest.UI
             UiKit.Round(background, 30);
             BuildHeader();
             BuildBackpack();
-            BuildCards();
             hotbar = HotbarView.Create(card, UiKit.Font, "Inventar-Hotbar", new Vector2(20, 10));
             var bar = (RectTransform)hotbar.transform;
             bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.zero;
@@ -147,20 +132,11 @@ namespace PlanetHarvest.UI
             title = UiKit.Label(card, UiKit.Font, 96, 12, TabLeft - 102, 38, 30, UiKit.Paper, TextRole.Title, true);
             subtitle = UiKit.Label(card, UiKit.Font, 98, 51, TabLeft - 104, 18, 11, UiKit.Muted, TextRole.Caption, true);
             subtitle.characterSpacing = 18;
-            Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Blueprint, UiKit.Paper) };
-            for (int i = 0; i < tabs.Length; i++)
-            {
-                int index = i;
-                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, TabLeft + i * TabStride, 16, TabWidth, 48, 18, () => ShowTab((InventoryTab)index), ButtonVoice.Tab);
-                TabIcon(tabs[i], tabLabels[i], icons[i]);
-            }
-            // Fifth tab: the character screen (its own menu; closing it comes back here).
-            (characterTab, characterTabLabel) = ScreenKit.Pill(card, TabLeft + tabs.Length * TabStride, 16, TabWidth, 48, 18,
-                () => mining.OpenMenu(FieldMenu.Character), ButtonVoice.Tab);
-            TabIcon(characterTab, characterTabLabel, IconKit.Get(Icon.Radius, UiKit.Paper));
-            ScreenKit.SetActive(characterTab, characterTabLabel, false);
-            // Sixth tab: the logistics overview (#301), its own menu.
-            (logisticsTab, logisticsTabLabel) = ScreenKit.Pill(card, TabLeft + (tabs.Length + 1) * TabStride, 16, TabWidth, 48, 18,
+            (backpackTab, backpackTabLabel) = ScreenKit.Pill(card, TabLeft, 16, TabWidth, 48, 18, Focus, ButtonVoice.Tab);
+            TabIcon(backpackTab, backpackTabLabel, IconKit.Get(Icon.Backpack, UiKit.Paper));
+            ScreenKit.SetActive(backpackTab, backpackTabLabel, true);
+            // The logistics overview (#301) is a menu of its own; the same keys lead back here.
+            (logisticsTab, logisticsTabLabel) = ScreenKit.Pill(card, TabLeft + TabStride, 16, TabWidth, 48, 18,
                 () => mining.OpenMenu(FieldMenu.Logistics), ButtonVoice.Tab);
             logisticsTab.name = LogisticsTabName;
             TabIcon(logisticsTab, logisticsTabLabel, IconKit.Get(Icon.StateTick, UiKit.Paper));
@@ -171,12 +147,10 @@ namespace PlanetHarvest.UI
             wallet = UiKit.Label(card, UiKit.Font, 1108, 20, 92, 38, 22, UiKit.Selection, TextRole.Value, true);
         }
 
-        // Six tabs between the title and the credits (306 … 1066).
-        private const float TabLeft = 306, TabStride = 127, TabWidth = 123;
+        // Two tabs behind the title.
+        private const float TabLeft = 306, TabStride = 176, TabWidth = 168;
         /// <summary>Name of the logistics tab (test contract).</summary>
         public const string LogisticsTabName = "Reiter:Logistik";
-        private Button characterTab, logisticsTab;
-        private TextMeshProUGUI characterTabLabel, logisticsTabLabel;
 
         private static void TabIcon(Button tab, TextMeshProUGUI label, Sprite sprite)
         {
@@ -423,62 +397,6 @@ namespace PlanetHarvest.UI
             return tile;
         }
 
-        private void BuildCards()
-        {
-            cards = (RectTransform)new GameObject("Karten", typeof(RectTransform)).transform;
-            cards.SetParent(card, false);
-            cards.anchorMin = cards.anchorMax = cards.pivot = new Vector2(0, 1);
-            cards.sizeDelta = new Vector2(Width, BodyHeight);
-            cards.anchoredPosition = new Vector2(0, -BodyY);
-            var panel = ScreenKit.Panel(cards, "Kartenbereich", 20, 0, Width - 40, BodyHeight).rectTransform;
-            cardsHeading = ScreenKit.Heading(panel, IconKit.Get(Icon.Star, UiKit.Cyan), 18, 12, 300);
-            // Card pages (B-07): the tool tab holds more tools than cards.
-            (cardsPage, cardsPageLabel) = ScreenKit.Pill(panel, 330, 10, 220, 34, 14, NextCardPage, ButtonVoice.Tab);
-            // Blueprint tab: the way into the build panel (grid buildings, robots, beam tiers). Same spot as the page pill,
-            // which only the tool tab shows; ends before the hint at x 600.
-            (buildPanel, buildPanelLabel) = ScreenKit.Pill(panel, 330, 10, 250, 34, 14, () => OpenBuildPanel());
-            buildPanel.name = "OpenBuildPanel";
-            buildPanel.gameObject.SetActive(false);
-            cardsHint = UiKit.Label(panel, UiKit.Font, 600, 14, Width - 40 - 620, 28, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineRight);
-            const float w = CardW, h = CardH, gap = 14;
-            for (int i = 0; i < CardCount; i++)
-            {
-                var view = new Card();
-                float x = 18 + (i % 3) * (w + gap), y = 52 + (i / 3) * (h + gap);
-                view.Frame = UiKit.Box(panel, x, y, w, h, UiKit.DeepTile);
-                view.Frame.name = "Karte";
-                UiKit.Round(view.Frame, 18);
-                view.Rect = view.Frame.rectTransform;
-                view.Icon = UiKit.Box(view.Rect, 12, 14, 92, 92, Color.white);
-                view.Icon.name = "Symbol";
-                view.Icon.preserveAspect = true;
-                view.Light = ScreenKit.Light(view.Rect, h);
-                view.Light.gameObject.SetActive(false);
-                view.Name = UiKit.Label(view.Rect, UiKit.Font, CardText, 12, w - 130, 28, 18, UiKit.Paper, TextRole.Heading, true);
-                view.Line1 = UiKit.Label(view.Rect, UiKit.Font, CardText, 42, w - 130, 40, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-                view.Coin = UiKit.Picture(view.Rect, "Credits-Symbol", IconKit.Get(Icon.Credits), CardText, 86, 18, 18);
-                view.Line2 = UiKit.Label(view.Rect, UiKit.Font, CardText, 84, w - 130, 22, 13, UiKit.Selection, TextRole.Value, true);
-                view.Pips = ScreenKit.Pips(view.Rect, CardText, CardPipY, MaxCardPips, 10);
-                view.StatusIcon = UiKit.Picture(view.Rect, "Zustandssymbol", IconKit.Get(Icon.StateTick, UiKit.Mint), 14, 129, 16, 16);
-                view.Status = UiKit.Label(view.Rect, UiKit.Font, 36, 124, w - 50, 26, 13, UiKit.Mint, TextRole.Value, true);
-                var current = view;
-                (view.Action, view.ActionLabel) = ScreenKit.Pill(view.Rect, 14, h - 46, w - 28, 36, 15, () => current.OnAction?.Invoke());
-                cardViews[i] = view;
-            }
-            cards.gameObject.SetActive(false);
-        }
-
-        public void ShowTab(InventoryTab tab)
-        {
-            if (Tab != tab) switchedAt = Time.unscaledTime;
-            Tab = tab;
-            backpack.gameObject.SetActive(tab == InventoryTab.Backpack);
-            cards.gameObject.SetActive(tab != InventoryTab.Backpack);
-            for (int i = 0; i < tabs.Length; i++) ScreenKit.SetActive(tabs[i], tabLabels[i], i == (int)tab);
-            Refresh();
-            Focus();
-        }
-
         public void ShowFilter(ResourceFilter filter)
         {
             Filter = filter;
@@ -507,10 +425,8 @@ namespace PlanetHarvest.UI
             language = Localization.Revision;
             title.text = Localization.Text("inv.title").ToUpperInvariant();
             subtitle.text = Localization.Text("hud.brand");
-            string[] tabKeys = { "inv.tabBackpack", "inv.tabTools", "inv.tabUpgrades", "inv.tabBlueprints" };
-            characterTabLabel.text = Localization.Text("inv.tabCharacter");
+            backpackTabLabel.text = Localization.Text("inv.tabBackpack");
             logisticsTabLabel.text = Localization.Text("inv.tabLogistics");
-            for (int i = 0; i < tabLabels.Length; i++) tabLabels[i].text = Localization.Text(tabKeys[i]);
             string[] filterKeys = { "inv.filterAll", "inv.filterOres", "inv.filterLiquid", "inv.filterOrganic" };
             for (int i = 0; i < filterLabels.Length; i++) filterLabels[i].text = Localization.Text(filterKeys[i]);
             resourcesHeading.text = Localization.Text("inv.collected");
@@ -526,22 +442,16 @@ namespace PlanetHarvest.UI
             wallet.text = Localization.Number(freight.Credits);
             RefreshFooter();
             hotbar.Refresh(mining);
-            if (Tab == InventoryTab.Backpack) RefreshBackpack(freight);
-            else RefreshCards(freight);
+            RefreshBackpack(freight);
         }
 
-        /// <summary>Keys of the tab; rebuilt only when tab, language or input device changed.</summary>
+        /// <summary>Keys of the page; rebuilt only when language or input device changed.</summary>
         private void RefreshFooter()
         {
-            int signature = unchecked((Localization.Revision * 31 + InputHints.Revision) * 31 + (int)Tab);
+            int signature = unchecked(Localization.Revision * 31 + InputHints.Revision);
             if (signature == footerShown) return;
             footerShown = signature;
-            string back = MenuKeys.Of(GuideKey.Pause);
-            footer.text = UiText.Keys(Tab == InventoryTab.Upgrades ? Localization.Format("field.keysTabs", MenuKeys.Tabs, back)
-                : Localization.Format(Tab switch
-                {
-                    InventoryTab.Tools => "field.keysTools", InventoryTab.Blueprints => "field.keysBlueprints", _ => "field.keysBackpack"
-                }, MenuKeys.Tabs, MenuKeys.Act, back));
+            footer.text = UiText.Keys(Localization.Format("field.keysBackpack", MenuKeys.Tabs, MenuKeys.Act, MenuKeys.Of(GuideKey.Pause)));
         }
 
         /// <summary>The whole backpack by material (every filter), in program order like the bar of the HUD.</summary>
@@ -644,301 +554,22 @@ namespace PlanetHarvest.UI
             return (stage < 0 ? 1000 : stage) * 100 + freight.Program.IndexOf(material);
         }
 
-        private void RefreshCards(EarthFreight freight)
-        {
-            for (int i = 0; i < CardCount; i++) cardViews[i].OnAction = null;
-            buildPanel.gameObject.SetActive(Tab == InventoryTab.Blueprints);
-            if (Tab == InventoryTab.Tools) ToolCards(freight);
-            else if (Tab == InventoryTab.Upgrades) UpgradeCards();
-            else BlueprintCards(freight);
-        }
-
-        private void Show(Card view, bool shown)
-        {
-            view.Rect.gameObject.SetActive(shown);
-        }
-
-        /// <summary>Card of the thing in hand: dark teal with the light strip, like an active tab.</summary>
-        private static void SetCardActive(Card view, bool active)
-        {
-            view.Frame.color = active ? UiKit.TileActive : UiKit.DeepTile;
-            view.Light.gameObject.SetActive(active);
-        }
-
-        /// <summary>Level pips of a card, as wide as the count allows; 0 hides them.</summary>
-        private static void SetCardPips(Card view, int count, int reached)
-        {
-            count = Mathf.Min(count, view.Pips.Length);
-            if (count != view.PipCount)
-            {
-                view.PipCount = count;
-                float width = Mathf.Min(26, (CardW - 130 - 4 * (count - 1)) / Mathf.Max(1, count));
-                for (int i = 0; i < view.Pips.Length; i++)
-                {
-                    view.Pips[i].gameObject.SetActive(i < count);
-                    view.Pips[i].rectTransform.anchoredPosition = new Vector2(CardText + i * (width + 4), -CardPipY);
-                    view.Pips[i].rectTransform.sizeDelta = new Vector2(width, 10);
-                }
-            }
-            ScreenKit.SetPips(view.Pips, reached);
-        }
-
-        /// <summary>The value line shows a price: coin in front of it.</summary>
-        private static void SetPrice(Card view, bool price)
-        {
-            view.Coin.gameObject.SetActive(price);
-            float x = price ? CardText + 22 : CardText;
-            view.Line2.rectTransform.anchoredPosition = new Vector2(x, -84);
-            view.Line2.rectTransform.sizeDelta = new Vector2(CardW - 14 - x, 22);
-        }
-
-        /// <summary>Symbol and colour of the status line: ochre with a lock says why something cannot be used yet.</summary>
-        private static void SetStatus(Card view, Icon icon, Color32 tone)
-        {
-            view.StatusIcon.sprite = IconKit.Get(icon, tone);
-            view.Status.color = tone;
-        }
-
-        private Button cardsPage, buildPanel;
-        private TextMeshProUGUI cardsPageLabel, buildPanelLabel;
-        /// <summary>Page of the tool cards (six per page).</summary>
-        public int CardPage { get; private set; }
-        public static int ToolPages => (MiningTools.Count + CardCount - 1) / CardCount;
-
-        /// <summary>Next page of the tool cards (wraps around); the page pill, tests and screenshots.</summary>
-        public void NextCardPage()
-        {
-            CardPage = (CardPage + 1) % ToolPages;
-            Refresh();
-        }
-
-        private void ToolCards(EarthFreight freight)
-        {
-            cardsHeading.text = Localization.Text("inv.tabTools").ToUpperInvariant();
-            cardsHint.text = Localization.Text("inv.toolsHint");
-            var tools = mining.Equipment.Tools;
-            if (CardPage >= ToolPages) CardPage = 0;
-            cardsPage.gameObject.SetActive(ToolPages > 1);
-            cardsPageLabel.text = Localization.Format("bank.page", CardPage + 1, ToolPages) + "  ▶";
-            for (int i = 0; i < CardCount; i++)
-            {
-                var view = cardViews[i];
-                int index = CardPage * CardCount + i;
-                bool exists = index < MiningTools.Count;
-                Show(view, exists);
-                if (!exists) continue;
-                var tool = (MiningTool)index;
-                var spec = MiningTools.Spec(tool);
-                bool owned = tools.Owns(tool), active = tools.Active == tool;
-                view.Icon.sprite = GameIcons.Tool(tool);
-                view.Icon.color = owned ? Color.white : (Color)UiKit.Steel;
-                view.Name.text = spec.Name;
-                view.Line1.text = spec.Description;
-                // Every tool has its own stage (Plan 3.3): its values (size, reach, hardness), the stage as pips below.
-                view.Line2.text = owned ? BankToolCards.Summary(tool, tools.Level(tool)) : Localization.Format("bank.price", Localization.Number(spec.Price));
-                SetPrice(view, !owned);
-                SetCardPips(view, owned ? MiningTools.MaxStage : 0, owned ? tools.Level(tool) : 0);
-                bool sold = owned || MiningTools.Unlocked(tool, freight);
-                view.Status.text = active ? Localization.Text("bank.equipped") : owned ? Localization.Text("bank.owned")
-                    : sold ? Localization.Text("inv.buyAtBank") : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
-                SetStatus(view, sold ? owned ? Icon.StateTick : Icon.StateRing : Icon.Lock,
-                    active ? UiKit.Cyan : owned ? UiKit.Mint : sold ? UiKit.Muted : UiKit.Selection);
-                view.Action.gameObject.SetActive(owned);
-                view.Action.interactable = owned && !active;
-                view.ActionLabel.text = Localization.Text(active ? "bank.equipped" : "bank.equip");
-                ScreenKit.SetActive(view.Action, view.ActionLabel, active);
-                SetCardActive(view, active);
-                view.OnAction = () => mining.EquipTool(tool);
-            }
-        }
-
-        private void UpgradeCards()
-        {
-            cardsPage.gameObject.SetActive(false);
-            cardsHeading.text = Localization.Text("inv.tabUpgrades").ToUpperInvariant();
-            cardsHint.text = Localization.Text("inv.upgradesHint");
-            var upgrades = mining.Equipment.Upgrades;
-            Icon[] axisIcons = { Icon.Radius, Icon.Speed, Icon.Backpack };
-            for (int i = 0; i < CardCount; i++)
-            {
-                var view = cardViews[i];
-                bool exists = i < UpgradeCatalog.AxisCount;
-                Show(view, exists);
-                if (!exists) continue;
-                var axis = (UpgradeAxis)i;
-                int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
-                view.Icon.sprite = IconKit.Get(axisIcons[i]);
-                view.Icon.color = Color.white;
-                view.Name.text = level > 0 ? $"{upgrades.Catalog.Name(axis)} {ScreenKit.Roman(level)}" : upgrades.Catalog.Name(axis);
-                string now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
-                view.Line1.text = upgrades.IsMaxed(axis) ? Localization.Format("inv.upgradeMax", now)
-                    : Localization.Format("inv.upgradeNext", now, Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value));
-                view.Line2.text = upgrades.IsMaxed(axis) ? string.Empty : Localization.Format("bank.price", Localization.Number(upgrades.NextPrice(axis)));
-                SetPrice(view, !upgrades.IsMaxed(axis));
-                SetCardPips(view, max, level);
-                view.Status.text = Localization.Format("inv.level", level, max);
-                SetStatus(view, upgrades.IsMaxed(axis) ? Icon.StateTick : Icon.ActUpgrade, UiKit.Mint);
-                view.Action.gameObject.SetActive(false);
-                SetCardActive(view, false);
-            }
-        }
-
-        private void BlueprintCards(EarthFreight freight)
-        {
-            cardsPage.gameObject.SetActive(false);
-            cardsHeading.text = Localization.Text("inv.tabBlueprints").ToUpperInvariant();
-            cardsHint.text = Localization.Text("inv.blueprintsHint");
-            var beams = mining.Beams;
-            var robots = mining.Precision;
-            bool onPlanet = mining.Location == Station.CrewLocation.Planet;
-            buildPanelLabel.text = Localization.Text("inv.openBuildPanel");
-            buildPanel.interactable = CanOpenBuildPanel;
-            // Hopper, mast, robot and shore pump (all placed with the build mode).
-            for (int i = 0; i < CardCount; i++)
-            {
-                var view = cardViews[i];
-                Show(view, i < 4);
-                if (i >= 4) continue;
-                SetCardPips(view, 0, 0);
-                SetPrice(view, true);
-                SetCardActive(view, false);
-                bool unlocked;
-                bool buildable;
-                BuildChoice choice = BuildChoice.None;
-                // Catalogue entry the card's "Build" starts (EarthMining.ChooseBuilding).
-                string entryId = null;
-                switch (i)
-                {
-                    case 0:
-                        view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, false);
-                        view.Name.text = Localization.Text("build.hopper");
-                        view.Line1.text = Localization.Text("inv.bpHopper");
-                        // Price of the selected build tier; the tier is named once a higher one is licensed.
-                        view.Line2.text = TierPrice(beams, beams.HopperPrice);
-                        unlocked = beams.Unlocked;
-                        buildable = unlocked;
-                        view.Status.text = unlocked ? Localization.Text("inv.bpReady")
-                            : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
-                        choice = BuildChoice.Beam;
-                        entryId = "hopper";
-                        break;
-                    case 1:
-                        view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, true);
-                        view.Name.text = Localization.Text("hotbar.mast");
-                        // Reach and price of the selected build tier (Mk I: the TractorBeam asset values).
-                        view.Line1.text = Localization.Format("inv.bpMast", beams.RangeOf(beams.BuildTier));
-                        view.Line2.text = TierPrice(beams, beams.MastPrice);
-                        unlocked = beams.Unlocked;
-                        buildable = unlocked;
-                        view.Status.text = !unlocked ? Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts)
-                            : beams.TotalMasts > 0 ? Localization.Format("inv.bpMasts", beams.TotalMasts) : Localization.Text("inv.bpReady");
-                        choice = BuildChoice.Beam;
-                        entryId = "mast";
-                        break;
-                    case 2:
-                        view.Icon.sprite = GameIcons.Building(BuildChoice.Robot, false);
-                        view.Name.text = Localization.Text("build.robot");
-                        view.Line1.text = Localization.Text("inv.bpRobot");
-                        view.Line2.text = Localization.Format("bank.price", Localization.Number(robots.Spec.Price));
-                        unlocked = robots.Unlocked;
-                        buildable = unlocked && !robots.AtLimit;
-                        view.Status.text = unlocked && robots.AtLimit ? Localization.Text("inv.bpPlaced") : unlocked ? Localization.Text("inv.bpReady")
-                            : Localization.Format("bank.lockedAfter", robots.Spec.UnlockAfterContracts);
-                        choice = BuildChoice.Robot;
-                        entryId = "robot";
-                        break;
-                    default:
-                        view.Icon.sprite = GameIcons.Build("pump");
-                        view.Name.text = Localization.Text("inv.bpPump");
-                        view.Line1.text = Localization.Text("inv.bpPumpText");
-                    {
-                        // The shore pump: a grid building like the others, placed at any shore with the build mode.
-                        var pumpEntry = Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump);
-                        var registry = mining.Buildings;
-                        int standing = registry ? registry.CountOf(pumpEntry) : 0;
-                        view.Line2.text = Localization.Format("bank.price", Localization.Number(pumpEntry.Price(0)));
-                        unlocked = mining.Elevator.Freight.CompletedContracts >= pumpEntry.UnlockContracts(0);
-                        buildable = unlocked && registry && standing < registry.LimitOf(pumpEntry);
-                        view.Status.text = !unlocked ? Localization.Format("bank.lockedAfter", pumpEntry.UnlockContracts(0))
-                            : standing > 0 ? Localization.Text("inv.bpBuilt") : Localization.Text("inv.bpPumpWhere");
-                        choice = BuildChoice.Pump;
-                        entryId = "pump";
-                        break;
-                    }
-                }
-                SetStatus(view, unlocked ? Icon.StateTick : Icon.Lock, unlocked ? UiKit.Mint : UiKit.Selection);
-                view.Icon.color = unlocked || buildable ? Color.white : (Color)UiKit.Steel;
-                view.Action.gameObject.SetActive(choice != BuildChoice.None);
-                view.Action.interactable = buildable && onPlanet && mining.Riding == null;
-                view.ActionLabel.text = Localization.Text("inv.bpBuild");
-                ScreenKit.SetActive(view.Action, view.ActionLabel, false);
-                var build = entryId;
-                view.OnAction = () => StartBuilding(build);
-            }
-        }
-
-        /// <summary>"120 Credits", or with a licence beyond Mk I "Mk II · 120 Credits" (the selected build tier).</summary>
-        private static string TierPrice(Logistics.BeamNetwork beams, int price) =>
-            beams.License > 0 ? Localization.Format("inv.bpTier", Logistics.BeamTiers.Numeral(beams.BuildTier), price)
-                : Localization.Format("bank.price", Localization.Number(price));
-
-        /// <summary>
-        /// Blueprint "Build": starts the preview of the card's catalogue entry with the rules of the build panel
-        /// (<see cref="EarthMining.ChooseBuilding"/>: the inventory closes when the preview runs; a locked or unaffordable
-        /// entry names its reason and the inventory stays open). Works without any hotbar tile.
-        /// </summary>
-        public bool StartBuilding(string entryId)
-        {
-            if (!mining || mining.Menu != FieldMenu.Inventory || string.IsNullOrEmpty(entryId) ||
-                !global::PlanetHarvest.Buildings.BuildingCatalog.TryGet(entryId, out var entry)) return false;
-            return mining.ChooseBuilding(entry);
-        }
-
-        /// <summary>Same conditions as <see cref="EarthMining.OpenBuildPanel"/>: on the planet and not riding a vehicle.</summary>
-        private bool CanOpenBuildPanel => mining && mining.Location == Station.CrewLocation.Planet && mining.Riding == null;
-
-        /// <summary>
-        /// Blueprint tab button "Open build panel": closes the inventory, then opens the build panel. Checks the panel's
-        /// conditions first, so a refused request leaves the inventory open. False if the panel did not open.
-        /// </summary>
-        public bool OpenBuildPanel()
-        {
-            if (!CanOpenBuildPanel || mining.Menu != FieldMenu.Inventory) return false;
-            mining.CloseMenu();
-            return mining.OpenBuildPanel();
-        }
-
-        private static string Describe(UpgradeAxis axis, float value) => axis == UpgradeAxis.Capacity ? $"{value:0} m³" : $"×{value:0.##}";
-
         private void Focus()
         {
             var events = EventSystem.current;
             if (!events) return;
-            GameObject target = tabs[(int)Tab].gameObject;
-            if (Tab == InventoryTab.Backpack && tiles.Count > 0 && tiles[0].Button.interactable) target = tiles[0].Button.gameObject;
-            else if (Tab != InventoryTab.Backpack)
-                foreach (var view in cardViews)
-                    if (view.Rect.gameObject.activeSelf && view.Action.gameObject.activeSelf && view.Action.interactable) { target = view.Action.gameObject; break; }
-            events.SetSelectedGameObject(target);
+            events.SetSelectedGameObject(tiles.Count > 0 && tiles[0].Button.interactable ? tiles[0].Button.gameObject : backpackTab.gameObject);
         }
 
         private void Update()
         {
-            if (!open) return;
-            var keys = Keyboard.current;
-            var pad = Gamepad.current;
-            int step = 0;
-            if (keys?.qKey.wasPressedThisFrame == true || pad?.leftShoulder.wasPressedThisFrame == true) step = -1;
-            if (keys?.rKey.wasPressedThisFrame == true || pad?.rightShoulder.wasPressedThisFrame == true) step = 1;
-            if (step != 0)
-            {
-                UiSound.Press(ButtonVoice.Tab);
-                ShowTab((InventoryTab)(((int)Tab + step + 4) % 4));
-            }
-            if (keys?.eKey.wasPressedThisFrame == true) Activate();
+            if (!open || mining.Menu != FieldMenu.Inventory) return;
+            // The map brings its own opening sound.
+            if (MenuKeys.TabPressed) mining.OpenMenu(FieldMenu.Logistics);
+            else if (Keyboard.current?.eKey.wasPressedThisFrame == true) Activate();
         }
 
-        /// <summary>E: acts on the focused tile or card (select resource, equip tool, start building).</summary>
+        /// <summary>E: acts on the focused tile or button.</summary>
         private void Activate()
         {
             var current = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
@@ -953,26 +584,14 @@ namespace PlanetHarvest.UI
             {
                 open = wanted;
                 veil.gameObject.SetActive(open);
-                if (open) ShowTab(Tab);
+                if (open) { Refresh(); Focus(); }
             }
-            preview.Show(open && Tab == InventoryTab.Backpack);
+            preview.Show(open);
             if (!open) return;
             preview.ShowPack(mining.Inventory);
-            // Tab switch: the new page fades in (it stays in place, so nothing ever leaves the card).
-            float age = Time.unscaledTime - switchedAt;
-            var page = Tab == InventoryTab.Backpack ? backpack : cards;
-            var fade = page == backpack ? backpackFade : cardsFade;
-            if (!fade)
-            {
-                // Looked up once per page, not every frame (B-20).
-                fade = page.GetComponent<CanvasGroup>();
-                if (!fade) fade = page.gameObject.AddComponent<CanvasGroup>();
-                if (page == backpack) backpackFade = fade; else cardsFade = fade;
-            }
-            fade.alpha = Mathf.Lerp(.35f, 1, Mathf.Clamp01(age / .18f));
             // Gamepad/keyboard focus on a tile selects it for the detail card.
             var focused = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
-            if (focused && Tab == InventoryTab.Backpack)
+            if (focused)
                 foreach (var tile in tiles)
                     if (tile.Button.gameObject == focused && tile.Material != MaterialId.None && tile.Material != selected)
                     {

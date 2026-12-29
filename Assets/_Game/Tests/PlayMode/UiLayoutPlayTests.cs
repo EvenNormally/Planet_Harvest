@@ -34,7 +34,7 @@ namespace PlanetHarvest.Tests
         private enum Screen
         {
             Hud, Pause, Settings, Inventory, BankToolStages, BankPack, BankVehicles, BankMachines, BankBeam, Title, Ending,
-            InventoryOres, InventoryLiquid, InventoryTools, InventoryUpgrades, InventoryBlueprints, Shipping,
+            InventoryOres, InventoryLiquid, Shipping,
             // Build plan: logistics cards with the detail view (mast with the beam line), construction kit, hotbar overlay.
             BuildPlan, BuildPlanConstruction, BuildPlanHotbar,
             // Logistics overview (#301).
@@ -114,11 +114,6 @@ namespace PlanetHarvest.Tests
                                 bank.ShowDesk(Station.StationDesk.ToolStages + (screen - Screen.BankToolStages));
                             if (Menu(screen) == FieldMenu.Inventory)
                             {
-                                inventory.ShowTab(screen switch
-                                {
-                                    Screen.InventoryTools => InventoryTab.Tools, Screen.InventoryUpgrades => InventoryTab.Upgrades,
-                                    Screen.InventoryBlueprints => InventoryTab.Blueprints, _ => InventoryTab.Backpack
-                                });
                                 inventory.ShowFilter(screen == Screen.InventoryOres ? ResourceFilter.Ores
                                     : screen == Screen.InventoryLiquid ? ResourceFilter.Liquid : ResourceFilter.All);
                             }
@@ -192,8 +187,7 @@ namespace PlanetHarvest.Tests
         {
             Screen.Pause => FieldMenu.Pause,
             Screen.Settings => FieldMenu.Settings,
-            Screen.Inventory or Screen.InventoryOres or Screen.InventoryLiquid or Screen.InventoryTools or Screen.InventoryUpgrades
-                or Screen.InventoryBlueprints => FieldMenu.Inventory,
+            Screen.Inventory or Screen.InventoryOres or Screen.InventoryLiquid => FieldMenu.Inventory,
             Screen.Shipping => FieldMenu.Shipping,
             Screen.BankToolStages or Screen.BankPack or Screen.BankVehicles or Screen.BankMachines
                 or Screen.BankBeam => FieldMenu.Workshop,

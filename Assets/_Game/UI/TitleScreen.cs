@@ -32,7 +32,7 @@ namespace PlanetHarvest.UI
         private readonly System.Collections.Generic.List<(TextMeshProUGUI label, string key)> captions =
             new System.Collections.Generic.List<(TextMeshProUGUI, string)>();
         private Button continueButton, newButton, slotsBack, infoBack, confirmNo;
-        private readonly Button[] mainButtons = new Button[8];
+        private readonly Button[] mainButtons = new Button[7];
         private readonly SlotRow[] rows = new SlotRow[SaveSlots.Count];
         private readonly SlotInfo[] slots = new SlotInfo[SaveSlots.Count];
         private TitleShow show;
@@ -129,10 +129,9 @@ namespace PlanetHarvest.UI
             newButton = mainButtons[1] = MenuButton(mainPage, Icon.ActMine, "title.new", StartNew, ButtonVoice.None);
             mainButtons[2] = MenuButton(mainPage, Icon.ActLoad, "title.expeditions", () => OpenSlots(false));
             mainButtons[3] = MenuButton(mainPage, Icon.ActLink, "title.multiplayer", () => OpenSlots(true));
-            mainButtons[4] = MenuButton(mainPage, Icon.Figure, "title.character", () => mining.OpenMenu(FieldMenu.Character));
-            mainButtons[5] = MenuButton(mainPage, Icon.ActList, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
-            mainButtons[6] = MenuButton(mainPage, Icon.StateQuestion, "title.info", () => ShowPage(Page.Info));
-            mainButtons[7] = MenuButton(mainPage, Icon.ActPower, "title.quit", Application.Quit);
+            mainButtons[4] = MenuButton(mainPage, Icon.ActList, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
+            mainButtons[5] = MenuButton(mainPage, Icon.StateQuestion, "title.info", () => ShowPage(Page.Info));
+            mainButtons[6] = MenuButton(mainPage, Icon.ActPower, "title.quit", Application.Quit);
             continueInfo = UiKit.Label(mainPage, UiKit.Font, MenuWidth + 16, 0, ColumnWidth - MenuWidth - 16, MenuHeight, 14, UiKit.Paper, TextRole.Value, false);
             UiText.Readable(continueInfo, .16f);
             // One status line for all pages; it lives in the column so it survives page changes.

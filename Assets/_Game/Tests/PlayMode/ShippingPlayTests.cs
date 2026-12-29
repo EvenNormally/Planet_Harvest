@@ -391,7 +391,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator GamepadWalksThroughEveryInventoryTab()
+        public IEnumerator GamepadChangesBetweenBackpackAndLogistics()
         {
             var pad = InputSystem.AddDevice<Gamepad>();
             try
@@ -403,23 +403,21 @@ namespace PlanetHarvest.Tests
                 var inventory = mining.GetComponent<EarthHud>().Inventory;
                 yield return Press(pad, GamepadButton.Select);
                 Assert.AreEqual(FieldMenu.Inventory, mining.Menu);
-                Assert.AreEqual(InventoryTab.Backpack, inventory.Tab);
                 Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, "A tile has the focus");
                 Assert.AreEqual(2, inventory.ResourceTiles);
                 // D-pad right moves the focus to the next tile.
                 var before = EventSystem.current.currentSelectedGameObject;
                 yield return Press(pad, GamepadButton.DpadRight);
                 Assert.AreNotSame(before, EventSystem.current.currentSelectedGameObject, "Focus moves inside the grid");
-                var seen = new List<InventoryTab> { inventory.Tab };
-                for (int i = 0; i < 4; i++)
+                foreach (var button in new[] { GamepadButton.RightShoulder, GamepadButton.LeftShoulder })
                 {
-                    yield return Press(pad, GamepadButton.RightShoulder);
-                    seen.Add(inventory.Tab);
-                    Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, $"Focus on tab {inventory.Tab}");
+                    yield return Press(pad, button);
+                    Assert.AreEqual(FieldMenu.Logistics, mining.Menu, $"{button} opens the map, once");
+                    Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, "Focus on the map");
+                    yield return Press(pad, button);
+                    Assert.AreEqual(FieldMenu.Inventory, mining.Menu, $"{button} leads back");
+                    Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, "Focus in the backpack");
                 }
-                CollectionAssert.AreEqual(new[] { InventoryTab.Backpack, InventoryTab.Tools, InventoryTab.Upgrades, InventoryTab.Blueprints, InventoryTab.Backpack }, seen);
-                yield return Press(pad, GamepadButton.LeftShoulder);
-                Assert.AreEqual(InventoryTab.Blueprints, inventory.Tab);
                 yield return Press(pad, GamepadButton.East);
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
             }

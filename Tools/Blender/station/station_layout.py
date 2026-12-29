@@ -61,6 +61,7 @@ ARCADES = (6.15, 7.75)                  # w of the two places on the wall u = -h
 ARCADE_U = -(QUARTERS.half - 0.52)
 STATUS_W, STATUS_Y = 7.4, 1.62          # on the wall u = +half
 TABLE2_W = 11.1
+WARDROBE_W, WARDROBE_WIDE = 13.22, 1.66  # on the wall u = +half, as deep as a rack
 
 # outside
 TRUSS_Y, TRUSS_Z, TRUSS_HALF, TRUSS_LONG = 7.2, 9.0, 1.2, 48.0

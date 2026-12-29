@@ -64,6 +64,8 @@ namespace PlanetHarvest.Station
         /// <summary>Metres (in the floor plane) from a tool mount within which the tool wall counts as reached.</summary>
         public const float ToolReach = 4;
         public const float ArcadeReach = 2.2f;
+        /// <summary>Metres (in the floor plane) from the wardrobe of the quarters within which the look can be changed.</summary>
+        public const float WardrobeReach = 2;
         /// <summary>Height of a standing crew member's centre above the floor.</summary>
         public const float StandHeight = 1.2f;
 
@@ -74,7 +76,7 @@ namespace PlanetHarvest.Station
         public const float WingRange = 60;
 
         public const string PadName = "ST_Pad", TurntableName = "ST_Turntable", BeamFromName = "ST_BeamFrom", BeamToName = "ST_BeamTo",
-            HoloName = "ST_Holo", StatusName = "ST_Status", TurntableTopName = "ST_Turntable_Top", BeamEmitterName = "ST_BeamEmitter",
+            HoloName = "ST_Holo", StatusName = "ST_Status", WardrobeName = "ST_Wardrobe", TurntableTopName = "ST_Turntable_Top", BeamEmitterName = "ST_BeamEmitter",
             DishName = "ST_Dish", PadIrisName = "ST_PadIris", PadLampName = "ST_PadLamp", PadTopName = "ST_PadTop";
         /// <summary>Rooms with a sliding door to the arrival node.</summary>
         private static readonly string[] DoorRooms = { "Tools", "Upgrades", "Cupola", "Quarters" };
@@ -115,6 +117,7 @@ namespace PlanetHarvest.Station
             yield return BeamToName;
             yield return HoloName;
             yield return StatusName;
+            yield return WardrobeName;
             for (int i = 0; i < ToolPlaces; i++) yield return ToolName(i);
             for (int i = 1; i < DeskNames.Length; i++) yield return DeskNames[i];
             for (int i = 0; i < ArcadePlaces; i++) yield return Numbered("ST_Arcade_", i);
@@ -153,7 +156,7 @@ namespace PlanetHarvest.Station
 
         /// <summary>True when the places come from the station model.</summary>
         public bool FromModel { get; private set; }
-        public Pose Pad, Turntable, BeamFrom, BeamTo, Holo, Status;
+        public Pose Pad, Turntable, BeamFrom, BeamTo, Holo, Status, Wardrobe;
         public readonly Pose[] Tools = new Pose[ToolPlaces];
         public readonly Pose[] Desks = new Pose[DeskNames.Length];
         public readonly Pose[] Arcades = new Pose[ArcadePlaces];
@@ -214,7 +217,7 @@ namespace PlanetHarvest.Station
             var layout = new StationLayout
             {
                 FromModel = true, Pad = At(PadName), Turntable = At(TurntableName), BeamFrom = At(BeamFromName), BeamTo = At(BeamToName),
-                Holo = At(HoloName), Status = At(StatusName),
+                Holo = At(HoloName), Status = At(StatusName), Wardrobe = At(WardrobeName),
                 TurntableTop = Part(TurntableTopName), BeamEmitter = Part(BeamEmitterName), Dish = Part(DishName)
             };
             for (int i = 0; i < ToolPlaces; i++)
@@ -277,6 +280,7 @@ namespace PlanetHarvest.Station
             layout.BeamTo = new Pose(new Vector3(1.5f, 1.4f, 44), fromRight);
             layout.Holo = new Pose(new Vector3(0, .95f, -5), Quaternion.identity);
             layout.Status = new Pose(new Vector3(0, 1.6f, -8), Quaternion.identity);
+            layout.Wardrobe = new Pose(new Vector3(0, 0, -7), Quaternion.LookRotation(Vector3.forward));
             for (int i = 0; i < ArcadePlaces; i++) layout.Arcades[i] = new Pose(new Vector3(i == 0 ? -6 : 6, 0, -4), Quaternion.LookRotation(Vector3.forward));
             for (int i = 0; i < CrewPlaces; i++) layout.Crew[i] = new Pose(new Vector3(i == 0 ? -1.8f : 1.8f, 0, -2), Quaternion.identity);
             for (int i = 0; i < WindowCount; i++) layout.Windows[i] = new Pose(new Vector3(0, 1.6f, -10), Quaternion.LookRotation(Vector3.back));
@@ -355,6 +359,13 @@ namespace PlanetHarvest.Station
             var pose = Desks[Mathf.Clamp((int)desk, 1, Desks.Length - 1)];
             Vector3 spot = pose.position + pose.rotation * Vector3.forward * 1.1f;
             return new Vector3(spot.x, Pad.position.y + StandHeight, spot.z);
+        }
+
+        /// <summary>True if a station-local position stands before the wardrobe of the quarters.</summary>
+        public bool AtWardrobe(Vector3 local)
+        {
+            Vector3 d = local - Wardrobe.position;
+            return Mathf.Abs(d.y) <= 3 && d.x * d.x + d.z * d.z < WardrobeReach * WardrobeReach;
         }
 
         /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>

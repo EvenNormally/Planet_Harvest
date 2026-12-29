@@ -606,6 +606,7 @@ namespace PlanetHarvest.Core
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(Localization.Text("dev.station.cupola"))) StandAtWindow();
             if (GUILayout.Button(Localization.Text("dev.station.arcades"))) StandAtArcades();
+            if (GUILayout.Button(Localization.Text("dev.station.wardrobe"))) StandAtWardrobe();
             if (GUILayout.Button(Localization.Text("dev.station.status"))) StandAtStatus();
             GUILayout.EndHorizontal();
 
@@ -757,6 +758,15 @@ namespace PlanetHarvest.Core
             var machines = miner.Hub.Layout.Arcades;
             Vector3 middle = (machines[0].position + machines[1].position) * .5f, room = machines[0].rotation * Vector3.forward;
             return StandAboard(middle + room * 1.8f, -room);
+        }
+
+        /// <summary>Stands in the quarters before the wardrobe.</summary>
+        public bool StandAtWardrobe()
+        {
+            if (!CanVisit()) return false;
+            var wardrobe = miner.Hub.Layout.Wardrobe;
+            Vector3 room = wardrobe.rotation * Vector3.forward;
+            return StandAboard(wardrobe.position + room * 1.4f, -room);
         }
 
         /// <summary>Stands in the quarters before the status wall.</summary>

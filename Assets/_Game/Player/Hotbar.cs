@@ -61,7 +61,7 @@ namespace PlanetHarvest.Player
         public const int MaxSlots = 10;
         /// <summary>
         /// Tool tiles at most (B-07, ENTSCHEIDUNGEN.md #120): the active tool plus the strongest other owned tools, in
-        /// tier order. Every owned tool stays selectable in the inventory.
+        /// tier order. The wheel and LB/RB reach every owned tool, also those without a tile (<see cref="Step"/>).
         /// </summary>
         public const int MaxToolSlots = 6;
         /// <summary>Slot of the build plan (key 7): fixed from the first frame of a new game, never assignable.</summary>
@@ -120,6 +120,49 @@ namespace PlanetHarvest.Player
                 if (consumables.Has((ConsumableKind)i))
                     PutAutomatic(into, HotbarEntry.ForConsumable((ConsumableKind)i, consumables.Count((ConsumableKind)i)));
             if (scanner) PutAutomatic(into, HotbarEntry.Scanner);
+        }
+
+        /// <summary>
+        /// One notch of the wheel or LB/RB (#561): walks through all owned tools in tier order, also those without a tile,
+        /// then over the other tiles; empty slots are skipped. Returns the tile to select, or −1. With −1 a
+        /// <paramref name="hidden"/> tool may be named: it is owned, has no tile yet and gets one by being equipped.
+        /// </summary>
+        public static int Step(MiningTools tools, IReadOnlyList<HotbarEntry> entries, int slot, int step, out MiningTool? hidden)
+        {
+            hidden = null;
+            int count = entries.Count;
+            if (count == 0 || step == 0) return -1;
+            step = step > 0 ? 1 : -1;
+            slot = slot < 0 ? 0 : slot >= count ? count - 1 : slot;
+            bool fromTool = entries[slot].Kind == HotbarKind.Tool;
+            if (fromTool && NextOwned(tools, (int)entries[slot].Tool + step, step, out var next)) return TileOf(entries, next, ref hidden);
+            int at = slot;
+            for (int n = 0; n < count; n++)
+            {
+                at = (at + step + count) % count;
+                if (entries[at].Kind != HotbarKind.Empty) break;
+            }
+            if (at == slot || entries[at].Kind == HotbarKind.Empty) return -1;
+            // Entering the tools from the other tiles: at the weakest going up, at the strongest going down.
+            if (!fromTool && entries[at].Kind == HotbarKind.Tool &&
+                NextOwned(tools, step > 0 ? 0 : MiningTools.Count - 1, step, out var first)) return TileOf(entries, first, ref hidden);
+            return at;
+        }
+
+        private static bool NextOwned(MiningTools tools, int from, int step, out MiningTool tool)
+        {
+            for (int i = from; tools != null && i >= 0 && i < MiningTools.Count; i += step)
+                if (tools.Owns((MiningTool)i)) { tool = (MiningTool)i; return true; }
+            tool = default;
+            return false;
+        }
+
+        private static int TileOf(IReadOnlyList<HotbarEntry> entries, MiningTool tool, ref MiningTool? hidden)
+        {
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i].Kind == HotbarKind.Tool && entries[i].Tool == tool) return i;
+            hidden = tool;
+            return -1;
         }
 
         /// <summary>Automatic tiles look for room behind the build plan first, then towards the tools.</summary>

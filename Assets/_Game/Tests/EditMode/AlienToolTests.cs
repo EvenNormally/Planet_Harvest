@@ -234,6 +234,41 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind, "the build plan keeps key 7");
         }
 
+        /// <summary>The inventory has no tool page any more (#561): the wheel must reach every owned tool, both ways round.</summary>
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void TheWheelReachesEveryOwnedToolAndTheOtherTiles(int step)
+        {
+            var tools = new MiningTools();
+            var entries = new List<HotbarEntry>();
+            tools.Restore(MiningTools.AllOwned, MiningTool.PlasmaDrill);
+            Hotbar.ComposeFixed(tools, null, true, null, entries);
+            int slot = entries.FindIndex(e => e.Tool == MiningTool.PlasmaDrill && e.Kind == HotbarKind.Tool);
+            var seen = new List<MiningTool>();
+            bool plan = false, scanner = false;
+            for (int i = 0; i < MiningTools.Count + 2; i++)
+            {
+                int next = Hotbar.Step(tools, entries, slot, step, out var hidden);
+                Assert.AreNotEqual(next >= 0, hidden.HasValue, "either a tile or a tool without one");
+                var tool = hidden ?? entries[next].Tool;
+                bool isTool = hidden.HasValue || entries[next].Kind == HotbarKind.Tool;
+                if (isTool)
+                {
+                    seen.Add(tool);
+                    Assert.IsTrue(tools.Select(tool, null, false));
+                    Hotbar.ComposeFixed(tools, null, true, null, entries);
+                    next = entries.FindIndex(e => e.Kind == HotbarKind.Tool && e.Tool == tool);
+                }
+                else if (entries[next].Kind == HotbarKind.BuildTool) plan = true;
+                else if (entries[next].Kind == HotbarKind.Scanner) scanner = true;
+                slot = next;
+            }
+            CollectionAssert.AllItemsAreUnique(seen);
+            Assert.AreEqual(MiningTools.Count, seen.Count, "one round shows every tool once");
+            Assert.AreEqual(MiningTool.PlasmaDrill, seen[seen.Count - 1], "and ends where it began");
+            Assert.IsTrue(plan && scanner);
+        }
+
         [Test]
         public void ToolLevelsSurviveTheSaveAndVersion15Migrates()
         {

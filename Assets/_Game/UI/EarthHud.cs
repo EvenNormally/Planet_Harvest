@@ -927,7 +927,7 @@ namespace PlanetHarvest.UI
                 if (spot) hash = hash * 31 + (int)spot.Desk * 64 + spot.Place + 1;
                 if (IsMount(spot)) hash = hash * 31 + MountOffer(spot).Signature();
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
-                    hash = hash * 31 + mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
+                    hash = hash * 31 + mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) * 2 + (mining.AtWardrobe ? 1 : 0);
                 return hash;
             }
         }
@@ -1095,6 +1095,7 @@ namespace PlanetHarvest.UI
             }
             else if (!onPlanet && mining.Hub && mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) != 0)
                 context.Spot = GuideSpot.Arcade;
+            else if (mining.AtWardrobe) context.Spot = GuideSpot.Wardrobe;
             return context;
         }
 
@@ -1295,6 +1296,10 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Arcade:
                     aim.Show(Localization.Text("guide.spot.arcade"), null, Localization.Text("guide.spot.arcadeInfo"), UiKit.Muted, false, -1, key,
                         Localization.Text("guide.arcade"), true);
+                    return;
+                case GuideSpot.Wardrobe:
+                    aim.Show(Localization.Text("guide.spot.wardrobe"), null, Localization.Text("guide.spot.wardrobeInfo"), UiKit.Muted, false, -1, key,
+                        Localization.Text("guide.wardrobe"), true);
                     return;
             }
             if (context.AimsPlant)

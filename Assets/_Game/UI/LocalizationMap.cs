@@ -11,7 +11,7 @@ namespace PlanetHarvest.UI
         {
             ["map.title"] = ("Weltkarte", "World map"),
             // The bound controls come in as arguments (InputHints).
-            ["map.keys"] = ("{0} Drehen   {1} Zoom   {2} Öffnen   {3} Schließen", "{0} Turn   {1} Zoom   {2} Open   {3} Close"),
+            ["map.keys"] = ("{0} Drehen   {1} Zoom   {2} Öffnen   {4} Rucksack   {3} Schließen", "{0} Turn   {1} Zoom   {2} Open   {4} Backpack   {3} Close"),
             ["map.toMe"] = ("Zu mir", "To me"),
             ["map.refresh"] = ("Neu aufnehmen", "New snapshot"),
             ["map.legend"] = ("Strahlen", "Beams"),

@@ -70,6 +70,7 @@ Alle Böden liegen auf y = 0, ohne Stufen. Türen 1,8 × 2,5 m.
 | `ST_Turntable` | Mitte Drehteller, Oberkante; Kind von `ST_Turntable_Top`, dreht also mit |
 | `ST_BeamFrom`, `ST_BeamTo` | Mündung (Kind von `ST_BeamEmitter`) und Zielscheibe |
 | `ST_Arcade_01`, `_02` | Bodenmitte der beiden Automaten, Stellplatz je 1,2 × 1,0 m; +z = Blickrichtung des Bildschirms |
+| `ST_Wardrobe` | Bodenmitte vor dem Kleiderspind im Quartier (w = 13,22), +z = in den Raum; hier öffnet E die Figurenanpassung (#561) |
 | `ST_Holo`, `ST_Status` | Oberkante Hologrammsockel, Mitte der Statustafel |
 | `ST_Window_01` … `_07` | Mitte jeder Fensteröffnung, +z nach außen; 01 ist das mittlere |
 | `ST_Crew_01`, `_02` | Stehplätze für zwei Figuren |
@@ -118,6 +119,7 @@ halbe Strecke dorthin (alle Winkel × 0,5): Zwischen beiden Posen alle Gelenke g
 - Fenster sind echte Öffnungen, geschlossen nur durch Kollider. Luken und Luftschleuse sind Attrappen.
 - Der Vertrag prüft auch: freie Türen und Gänge, freie Pad-Fläche, Weg vom Pad in jeden Raum (Kapselradius 0,4 m), Kollider hinter jeder
   sichtbaren Wand auf Gehhöhe, höchstens 160 Boxen, Dreiecke 600.000 / 140.000 / 20.000 (ENTSCHEIDUNGEN #503).
+- Der Kleiderspind (`wardrobe` in `sta_quartier.py`, offene Nische und Spiegel) ist fester Teil von `ST_In_Quarters`; das Schild „AUSSEHEN“ hängt der Code darüber.
 - Die Spielautomaten (`cabinet` in `sta_quartier.py`: 01 Schrottball orange, 02 Frachtsortierer mint) sind fester Teil von `ST_In_Quarters`
   ohne Schrift; das Spiel ergänzt nur Kollider, Schild und Bedienung. Der Vertrag hält sie in 1,1 × 1,9 × 0,7 m um ihren Anker und verlangt
   dafür die Kollider `Arcade_01`, `_02` (1,1 × 1,6 × 0,7 m).

@@ -326,16 +326,18 @@ namespace PlanetHarvest.Player
         /// Reads keys 1–9 and 0, the mouse wheel and the shoulder buttons. Returns the newly chosen tile index or -1.
         /// The caller decides what a tile does (equip, scan, build plan, pin).
         /// </summary>
-        public int ReadSelection() => ReadSelection(out _);
+        public int ReadSelection() => ReadSelection(out _, out _);
 
         /// <summary>
         /// Same, and tells how the tile was chosen: a number key (fixed index, <paramref name="cycled"/> false) uses the
         /// tile, also the one already selected; the wheel and LB/RB (<paramref name="cycled"/> true) only move the
-        /// selection and skip empty slots. A number key on an empty slot does nothing.
+        /// selection and skip empty slots. A number key on an empty slot does nothing. The wheel may reach an owned tool
+        /// without a tile (<paramref name="hidden"/>, see <see cref="Hotbar.Step"/>).
         /// </summary>
-        public int ReadSelection(out bool cycled)
+        public int ReadSelection(out bool cycled, out MiningTool? hidden)
         {
             cycled = false;
+            hidden = null;
             int count = entries.Count;
             if (count == 0) return -1;
             var keyboard = Keyboard.current;
@@ -347,14 +349,8 @@ namespace PlanetHarvest.Player
             if (scroll < 0 || (pad != null && pad.rightShoulder.wasPressedThisFrame)) step++;
             if (scroll > 0 || (pad != null && pad.leftShoulder.wasPressedThisFrame)) step--;
             if (step == 0) return -1;
-            int next = Mathf.Clamp(Slot, 0, count - 1);
-            for (int n = 0; n < count; n++)
-            {
-                next = (next + step + count) % count;
-                if (entries[next].Kind != HotbarKind.Empty) break;
-            }
-            if (next == Slot || entries[next].Kind == HotbarKind.Empty) return -1;
-            cycled = true;
+            int next = Hotbar.Step(Tools, entries, Slot, step, out hidden);
+            cycled = next >= 0;
             return next;
         }
 

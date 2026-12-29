@@ -334,8 +334,11 @@ namespace PlanetHarvest.UI
                 shownSignature = int.MinValue;
                 if (open) Begin();
                 else End();
+                return;
             }
             if (!open) return;
+            // Not in the frame it opened: the same press brought the player here from the backpack.
+            if (MenuKeys.TabPressed) { mining.OpenMenu(FieldMenu.Inventory); return; }
             if (seenFocus != mining.MapFocusRevision)
             {
                 seenFocus = mining.MapFocusRevision;
@@ -514,7 +517,7 @@ namespace PlanetHarvest.UI
             bool pad = InputHints.Scheme == InputScheme.Gamepad;
             string turn = Key(pad ? "<Gamepad>/rightStick" : "<Mouse>/leftButton");
             string zoom = pad ? Key("<Gamepad>/leftTrigger") + "/" + Key("<Gamepad>/rightTrigger") : Key("<Mouse>/scroll");
-            footer.text = UiText.Keys(Localization.Format("map.keys", turn, zoom, MenuKeys.Click, MenuKeys.Of(GuideKey.Pause)));
+            footer.text = UiText.Keys(Localization.Format("map.keys", turn, zoom, MenuKeys.Click, MenuKeys.Of(GuideKey.Pause), MenuKeys.Tabs));
             legendHeading.text = Localization.Text("map.legend");
             for (int i = 0; i < States; i++) legend[i].text = Localization.Text("logistics.state." + i);
             RefreshTotals(stats.Totals);

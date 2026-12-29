@@ -590,6 +590,19 @@
    ],
    "parent": "ST_In_Quarters"
   },
+  "ST_Wardrobe": {
+   "point": [
+    13.22,
+    0.0,
+    -1.92
+   ],
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "parent": "ST_In_Quarters"
+  },
   "ST_Status": {
    "point": [
     7.4,

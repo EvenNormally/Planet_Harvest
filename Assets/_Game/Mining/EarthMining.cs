@@ -967,21 +967,23 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// Closes the open menu. Settings and the character screen go back to where they were opened from (title screen,
-        /// inventory), otherwise into the game.
+        /// Closes the open menu. Settings opened from the title screen go back there, everything else into the game.
         /// </summary>
         public void CloseMenu() => SetMenu(IsSubMenu(Menu) ? menuReturn : FieldMenu.Closed);
 
-        /// <summary>Opens a menu from UI buttons (pause, title, settings, character).</summary>
+        /// <summary>Opens a menu from UI buttons (pause, title, settings) or at its place (character screen).</summary>
         public void OpenMenu(FieldMenu menu)
         {
             // the return target first: SetMenu decides from it whether time stands still
             if (IsSubMenu(menu) && !IsSubMenu(Menu))
-                menuReturn = Menu == FieldMenu.Title || (Menu == FieldMenu.Inventory && menu == FieldMenu.Character) ? Menu : FieldMenu.Closed;
+                menuReturn = Menu == FieldMenu.Title ? Menu : FieldMenu.Closed;
             SetMenu(menu);
         }
 
         private static bool IsSubMenu(FieldMenu menu) => menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader;
+
+        /// <summary>Stands before the wardrobe in the quarters of the station, the only place to change the look (#561).</summary>
+        public bool AtWardrobe => Location == Station.CrewLocation.Station && Hub && Hub.Layout.AtWardrobe(Hub.ToLocal(transform.position));
 
         /// <summary>Where settings or the character screen return to (Closed: into the game).</summary>
         private FieldMenu menuReturn;
@@ -1008,7 +1010,7 @@ namespace PlanetHarvest.Mining
             Equipment.gameObject.SetActive(menu == FieldMenu.Closed || menu == FieldMenu.Shader);
         }
 
-        /// <summary>Equips a tool: owned tools anywhere (hotbar, inventory), new tools only at the tool wall of the station.</summary>
+        /// <summary>Equips a tool: owned tools anywhere (hotbar), new tools only at the tool wall of the station.</summary>
         public bool EquipTool(MiningTool tool)
         {
             bool owned = Equipment.Tools.Owns(tool);
@@ -3322,6 +3324,7 @@ namespace PlanetHarvest.Mining
                     SetMenu(FieldMenu.Minigame);
                     return;
                 }
+                if (AtWardrobe) { OpenMenu(FieldMenu.Character); return; }
             }
             var riding = Riding;
             player.SpeedFactor = riding != null ? Vehicles.SpeedFactor(riding.Value) : 1;
@@ -3420,8 +3423,14 @@ namespace PlanetHarvest.Mining
             }
             // Number keys use their tile, the wheel and LB/RB only move the selection (empty slots are skipped); LMB uses
             // a selected build plan or pin tile.
-            int chosen = Equipment.ReadSelection(out bool cycled);
-            if (chosen >= 0)
+            int chosen = Equipment.ReadSelection(out bool cycled, out var hidden);
+            if (hidden.HasValue)
+            {
+                // The wheel reached an owned tool beyond the six tiles: it goes into the hand and gets a tile (#561).
+                Planner.Cancel();
+                EquipTool(hidden.Value);
+            }
+            else if (chosen >= 0)
             {
                 if (cycled) SelectHotbar(chosen);
                 else UseHotbar(chosen);
