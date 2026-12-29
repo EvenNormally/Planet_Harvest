@@ -589,6 +589,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &105869696173135975
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 285015834856845384}
+  - component: {fileID: 704261191683525485}
+  - component: {fileID: 2923743604882935483}
+  m_Layer: 0
+  m_Name: COL_Railing_01
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &285015834856845384
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 105869696173135975}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 6.403041, y: 3.6, z: 15.94817}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &704261191683525485
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 105869696173135975}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1.0708184, y: 0.5999999, z: 0.5077648}
+--- !u!64 &2923743604882935483
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 105869696173135975}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -5812230877714730364, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &110619302541875095
 GameObject:
   m_ObjectHideFlags: 0
@@ -679,6 +774,100 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &111327847178052495
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8549874513721095300}
+  - component: {fileID: 7923078277136228316}
+  - component: {fileID: 3474239131053657667}
+  m_Layer: 0
+  m_Name: COL_Bridge_Connector_Rail_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8549874513721095300
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 111327847178052495}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3, y: 0.5675001, z: 2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5161445034826357065}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7923078277136228316
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 111327847178052495}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_Bridge_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.099999905, y: 0.5675001, z: 2}
+--- !u!65 &3474239131053657667
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 111327847178052495}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.19999981, y: 1.1350002, z: 4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &113765349640629839
 GameObject:
   m_ObjectHideFlags: 0
@@ -1222,7 +1411,7 @@ Transform:
   m_GameObject: {fileID: 210161486378797692}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 9.566919, y: 3.6, z: -14.317906}
+  m_LocalPosition: {x: 4.157563, y: 3.6, z: -16.675104}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1266,8 +1455,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 1.0127802, y: 0.5999999, z: 0.72274303}
+    m_Center: {x: -0.00000011920929, y: 0, z: 0}
+    m_Extent: {x: 1.1408478, y: 0.5999999, z: 0.37792778}
 --- !u!64 &4957216665154224507
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -1450,7 +1639,7 @@ Transform:
   m_GameObject: {fileID: 231179636651370375}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 5.5351877, y: 3.6, z: 16.306137}
+  m_LocalPosition: {x: 8.3644905, y: 3.6, z: 15.012606}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1494,8 +1683,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0.00000047683716}
-    m_Extent: {x: 1.1222897, y: 0.5999999, z: 0.4647479}
+    m_Center: {x: 0.00000023841858, y: 0, z: 0}
+    m_Extent: {x: 1.0216005, y: 0.5999999, z: 0.62943745}
 --- !u!64 &2667327569248116996
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -2056,6 +2245,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &277694355305009573
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8272974534688315556}
+  - component: {fileID: 68289672054648730}
+  - component: {fileID: 4823486066646933959}
+  m_Layer: 0
+  m_Name: COL_Railing_23
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8272974534688315556
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 277694355305009573}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -10.153986, y: 3.6, z: -13.865583}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &68289672054648730
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 277694355305009573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.95215416, y: 0.5999999, z: 0.73468876}
+--- !u!64 &4823486066646933959
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 277694355305009573}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -4768196955495465653, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &282736537774190759
 GameObject:
   m_ObjectHideFlags: 0
@@ -2293,7 +2577,7 @@ Transform:
   m_GameObject: {fileID: 292736600633197133}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 12.946681, y: 3.6, z: 11.353935}
+  m_LocalPosition: {x: 14.594004, y: 3.6, z: 9.075134}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2338,7 +2622,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.83425045, y: 0.5999999, z: 0.9314842}
+    m_Extent: {x: 0.6730566, y: 0.5999999, z: 0.9986067}
 --- !u!64 &1080217323199317715
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -2870,6 +3154,101 @@ MonoBehaviour:
   bounds:
     m_Center: {x: -0.11204475, y: -0.023000017, z: 0.0037563741}
     m_Extent: {x: 0.67907673, y: 0.27499998, z: 0.5165063}
+--- !u!1 &362123853840328047
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3079977751771035580}
+  - component: {fileID: 6012689255228438617}
+  - component: {fileID: 4246796224872755356}
+  m_Layer: 0
+  m_Name: COL_BridgeB_Ramp_Rail_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3079977751771035580
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 362123853840328047}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -2.9999998, y: -0.9324999, z: -5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4866287079737739616}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6012689255228438617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 362123853840328047}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_BridgeB_Ramp
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.10000038, y: 2.0675, z: 5}
+--- !u!64 &4246796224872755356
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 362123853840328047}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 5188204784898904563, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &364685595926354202
 GameObject:
   m_ObjectHideFlags: 0
@@ -3520,7 +3899,7 @@ Transform:
   m_GameObject: {fileID: 412448440060529685}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -17.18313, y: 3.6, z: -1.1262419}
+  m_LocalPosition: {x: -14.466971, y: 3.6, z: 9.277099}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3565,7 +3944,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.17508125, y: 0.5999999, z: 1.1553173}
+    m_Extent: {x: 0.6817093, y: 0.5999999, z: 0.98578644}
 --- !u!64 &2866830519170376331
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -3937,6 +4316,101 @@ MonoBehaviour:
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
     m_Extent: {x: 0.5041847, y: 0.7049999, z: 0.5457468}
+--- !u!1 &474722393565168278
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9146968802476044271}
+  - component: {fileID: 8206192421783312543}
+  - component: {fileID: 8652191884209676055}
+  m_Layer: 0
+  m_Name: COL_Railing_25
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9146968802476044271
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 474722393565168278}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -13.284941, y: 3.6, z: -10.902669}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8206192421783312543
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 474722393565168278}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.7795334, y: 0.5999999, z: 0.91911125}
+--- !u!64 &8652191884209676055
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 474722393565168278}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4601063428548561935, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &479519106469716847
 GameObject:
   m_ObjectHideFlags: 0
@@ -4533,6 +5007,100 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 6425228182771660049, guid: 92432e818532448e287aedc69b484ce5, type: 3}
+--- !u!1 &522327763720915920
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6980936959384709187}
+  - component: {fileID: 8444868190532452829}
+  - component: {fileID: 3822482035015917242}
+  m_Layer: 0
+  m_Name: COL_BridgeB_Post_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6980936959384709187
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 522327763720915920}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.22, y: 0.94499993, z: -0.12000084}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 992150434553478425}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8444868190532452829
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 522327763720915920}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_BridgeB_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.13000011, y: 0.94499993, z: 0.12999916}
+--- !u!65 &3822482035015917242
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 522327763720915920}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.26000023, y: 1.8899999, z: 0.25999832}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &524369879383688494
 GameObject:
   m_ObjectHideFlags: 0
@@ -4968,7 +5536,7 @@ Transform:
   m_GameObject: {fileID: 571850056167598098}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 3.12, y: 0.5999999, z: 4}
+  m_LocalPosition: {x: 3, y: 0.5675001, z: 4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -5013,7 +5581,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.099999905, y: 0.5999999, z: 6}
+    m_Extent: {x: 0.099999905, y: 0.5675001, z: 4}
 --- !u!65 &4167926800524788198
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -5033,7 +5601,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.19999981, y: 1.1999998, z: 12}
+  m_Size: {x: 0.19999981, y: 1.1350002, z: 8}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &586576560127313157
 GameObject:
@@ -6089,6 +6657,101 @@ MonoBehaviour:
   bounds:
     m_Center: {x: 0.605, y: 4, z: 0}
     m_Extent: {x: 0.605, y: 4, z: 1.146}
+--- !u!1 &707149469545602167
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5275603693215938253}
+  - component: {fileID: 459804872192198151}
+  - component: {fileID: 2694413518756616494}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_11
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5275603693215938253
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 707149469545602167}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 23.987228, y: 3.6, z: 0.45425144}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &459804872192198151
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 707149469545602167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: -0.000000014901161}
+    m_Extent: {x: 0.16525269, y: 0.5999999, z: 0.4927047}
+--- !u!64 &2694413518756616494
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 707149469545602167}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -3904639052966095408, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &718536722132493097
 GameObject:
   m_ObjectHideFlags: 0
@@ -6618,6 +7281,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &768469015746555070
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 429976353024185552}
+  - component: {fileID: 6634175584457856747}
+  - component: {fileID: 5244841800788841353}
+  m_Layer: 0
+  m_Name: COL_Railing_00
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &429976353024185552
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 768469015746555070}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 4.302921, y: 3.6, z: 16.638187}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6634175584457856747
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 768469015746555070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: -0.00000011920929, y: 0, z: 0}
+    m_Extent: {x: 1.1391989, y: 0.5999999, z: 0.38744164}
+--- !u!64 &5244841800788841353
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 768469015746555070}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4081086166293520485, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &781273993549510662
 GameObject:
   m_ObjectHideFlags: 0
@@ -7692,7 +8450,7 @@ Transform:
   m_GameObject: {fileID: 961172634635559617}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -3.1199996, y: 0.5999999, z: -4}
+  m_LocalPosition: {x: -2.9999995, y: 0.5675001, z: -4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7737,7 +8495,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.10000062, y: 0.5999999, z: 6}
+    m_Extent: {x: 0.10000038, y: 0.5675001, z: 4}
 --- !u!65 &2154074815256781547
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -7757,7 +8515,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.20000124, y: 1.1999998, z: 12}
+  m_Size: {x: 0.20000076, y: 1.1350002, z: 8}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &982564308675398426
 GameObject:
@@ -8136,7 +8894,7 @@ Transform:
   m_GameObject: {fileID: 1027751011129655278}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -7.6162114, y: 3.6, z: -15.444149}
+  m_LocalPosition: {x: -15.580103, y: 3.6, z: -7.253839}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8180,8 +8938,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000047683716}
-    m_Extent: {x: 1.0767465, y: 0.5999999, z: 0.59886885}
+    m_Center: {x: -0.00000047683716, y: 0, z: 0}
+    m_Extent: {x: 0.5578704, y: 0.5999999, z: 1.0457091}
 --- !u!64 &1968272120563223595
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -9034,7 +9792,7 @@ Transform:
   m_GameObject: {fileID: 1078639937824803746}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 11.353935, y: 3.6, z: -12.946681}
+  m_LocalPosition: {x: 6.2636247, y: 3.6, z: -16.003437}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9079,7 +9837,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.9314842, y: 0.5999999, z: 0.83425045}
+    m_Extent: {x: 1.0735888, y: 0.5999999, z: 0.49905014}
 --- !u!64 &3378090811483847131
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -9916,6 +10674,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1306202125309361449
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 419909008542860140}
+  - component: {fileID: 3091312984255199559}
+  - component: {fileID: 5176263457416517573}
+  m_Layer: 0
+  m_Name: COL_Railing_12
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &419909008542860140
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1306202125309361449}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 15.559513, y: 3.6, z: -7.2968884}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3091312984255199559
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1306202125309361449}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: -0.00000047683716, y: 0, z: 0}
+    m_Extent: {x: 0.56343126, y: 0.5999999, z: 1.0508318}
+--- !u!64 &5176263457416517573
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1306202125309361449}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 7616625181600338741, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &1315799438726139596
 GameObject:
   m_ObjectHideFlags: 0
@@ -10048,7 +10901,7 @@ Transform:
   m_GameObject: {fileID: 1338472657390536075}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -11.353935, y: 3.6, z: -12.946681}
+  m_LocalPosition: {x: -16.895082, y: 3.6, z: -3.1486511}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10092,8 +10945,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.9314842, y: 0.5999999, z: 0.83425045}
+    m_Center: {x: 0, y: 0, z: -0.00000011920929}
+    m_Extent: {x: 0.3011074, y: 0.5999999, z: 1.1065191}
 --- !u!64 &2183066358145996848
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -10875,6 +11728,8 @@ Transform:
   m_Children:
   - {fileID: 1189969568977703638}
   - {fileID: 4931976291576539572}
+  - {fileID: 429976353024185552}
+  - {fileID: 285015834856845384}
   - {fileID: 1055141104379422465}
   - {fileID: 5854563901609604667}
   - {fileID: 6961113161569153499}
@@ -10884,6 +11739,8 @@ Transform:
   - {fileID: 6072643415421851341}
   - {fileID: 7022903286079139066}
   - {fileID: 624129696713081094}
+  - {fileID: 9128358842962444472}
+  - {fileID: 419909008542860140}
   - {fileID: 6523774098891634465}
   - {fileID: 8234506218036421256}
   - {fileID: 1479089092868122025}
@@ -10893,6 +11750,10 @@ Transform:
   - {fileID: 57026741779789799}
   - {fileID: 656384478960880565}
   - {fileID: 7818767816288903369}
+  - {fileID: 247415790160763726}
+  - {fileID: 8272974534688315556}
+  - {fileID: 4409598785495483267}
+  - {fileID: 9146968802476044271}
   - {fileID: 6261339722743314626}
   - {fileID: 1434685140851531582}
   - {fileID: 6723288189541055978}
@@ -10909,10 +11770,6 @@ Transform:
   - {fileID: 6643711920024862374}
   - {fileID: 6372616047235246360}
   - {fileID: 1800954857252830038}
-  - {fileID: 4453041775748620961}
-  - {fileID: 8120841223081795983}
-  - {fileID: 8060741546631681715}
-  - {fileID: 9094902428853048872}
   - {fileID: 4599714372769801399}
   - {fileID: 6374360287219371264}
   - {fileID: 2479047966483613167}
@@ -10944,6 +11801,16 @@ Transform:
   - {fileID: 8048888578028110080}
   - {fileID: 891542169640180468}
   - {fileID: 8387969762527393120}
+  - {fileID: 5275603693215938253}
+  - {fileID: 1634553376508368048}
+  - {fileID: 5717826397910845582}
+  - {fileID: 5335251128187652635}
+  - {fileID: 8535090033544364726}
+  - {fileID: 5609984364410802408}
+  - {fileID: 1817317136870769969}
+  - {fileID: 1639670195512369959}
+  - {fileID: 4542887523159663994}
+  - {fileID: 4656001111796328441}
   - {fileID: 1661780903467205737}
   - {fileID: 7206823928905960338}
   - {fileID: 5831622965638623719}
@@ -12764,6 +13631,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1784867427639474999
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4542887523159663994}
+  - component: {fileID: 2338079396530275816}
+  - component: {fileID: 3283672328821872104}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_19
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4542887523159663994
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1784867427639474999}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 18.405207, y: 3.6, z: 2.39711}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2338079396530275816
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1784867427639474999}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.41846085, y: 0.5999999, z: 0.40663362}
+--- !u!64 &3283672328821872104
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1784867427639474999}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -7891867601559821572, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &1802999037235816499
 GameObject:
   m_ObjectHideFlags: 0
@@ -13230,6 +14192,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1839499669218722406
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4409598785495483267}
+  - component: {fileID: 6624053371137514584}
+  - component: {fileID: 5957126293381273792}
+  m_Layer: 0
+  m_Name: COL_Railing_24
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4409598785495483267
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1839499669218722406}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -11.812727, y: 3.6, z: -12.482679}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6624053371137514584
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1839499669218722406}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.8727331, y: 0.5999999, z: 0.83348083}
+--- !u!64 &5957126293381273792
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1839499669218722406}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -9048107758080065798, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &1856113335955140762
 GameObject:
   m_ObjectHideFlags: 0
@@ -13779,7 +14836,7 @@ Transform:
   m_GameObject: {fileID: 1906906275457716405}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -14.317906, y: 3.6, z: 9.566919}
+  m_LocalPosition: {x: -6.244733, y: 3.6, z: 16.011282}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13823,8 +14880,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.7227421, y: 0.5999999, z: 1.0127802}
+    m_Center: {x: 0, y: 0, z: -0.00000047683716}
+    m_Extent: {x: 1.0676093, y: 0.5999999, z: 0.4953828}
 --- !u!64 &637456468164569773
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -14823,7 +15880,7 @@ Transform:
   m_GameObject: {fileID: 2040531655638997305}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 15.444149, y: 3.6, z: 7.6162114}
+  m_LocalPosition: {x: 16.401382, y: 3.6, z: 5.132024}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -14867,8 +15924,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.59886885, y: 0.5999999, z: 1.0767465}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.42803, y: 0.5999999, z: 1.0927944}
 --- !u!64 &5447094381717709627
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -15318,6 +16375,101 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7845977429985906310}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2142503766196436579
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 247415790160763726}
+  - component: {fileID: 7800173207971697654}
+  - component: {fileID: 7731734351279724001}
+  m_Layer: 0
+  m_Name: COL_Railing_22
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &247415790160763726
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2142503766196436579}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -8.334908, y: 3.6, z: -15.029541}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7800173207971697654
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2142503766196436579}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: -0.00000023841858, y: 0, z: 0}
+    m_Extent: {x: 1.0165384, y: 0.5999999, z: 0.62429714}
+--- !u!64 &7731734351279724001
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2142503766196436579}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -6116091338385507044, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &2146619556790332405
 GameObject:
   m_ObjectHideFlags: 0
@@ -17380,7 +18532,7 @@ Transform:
   m_GameObject: {fileID: 2363685837353493550}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 16.889122, y: 3.6, z: 3.3594553}
+  m_LocalPosition: {x: 16.897816, y: 3.6, z: -3.1318178}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17424,8 +18576,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000011920929}
-    m_Extent: {x: 0.3226738, y: 0.5999999, z: 1.14863}
+    m_Center: {x: 0, y: 0, z: 0.000000059604645}
+    m_Extent: {x: 0.3105526, y: 0.5999999, z: 1.149951}
 --- !u!64 &9104388298625787159
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -18054,7 +19206,7 @@ Transform:
   m_GameObject: {fileID: 2519584889663319500}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 18.936485, y: 3.65, z: -2.6610322}
+  m_LocalPosition: {x: 17.58366, y: 3.6, z: -2.0822783}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18098,8 +19250,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.92264366, y: 0.5999999, z: 0.6581993}
+    m_Center: {x: 0, y: 0, z: 0.000000059604645}
+    m_Extent: {x: 0.5157623, y: 0.5999999, z: 0.10239321}
 --- !u!64 &8396131763463739614
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -18728,7 +19880,7 @@ Transform:
   m_GameObject: {fileID: 2601031815794890132}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -12.946681, y: 3.6, z: 11.353935}
+  m_LocalPosition: {x: -4.1510534, y: 3.6, z: 16.67717}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18773,7 +19925,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.83425045, y: 0.5999999, z: 0.9314842}
+    m_Extent: {x: 1.1343093, y: 0.5999999, z: 0.3758316}
 --- !u!64 &5299093001721077870
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19170,7 +20322,7 @@ Transform:
   m_GameObject: {fileID: 2672030800871346634}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -15.444149, y: 3.6, z: 7.6162114}
+  m_LocalPosition: {x: -8.203435, y: 3.6, z: 15.101704}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -19214,8 +20366,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: -0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.59886885, y: 0.5999999, z: 1.0767465}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1.020421, y: 0.5999999, z: 0.61624813}
 --- !u!64 &6638449666293726944
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20059,6 +21211,8 @@ Transform:
   - {fileID: 8241640618953482098}
   - {fileID: 4051048884869008090}
   - {fileID: 3295745013510413724}
+  - {fileID: 2987651754912186521}
+  - {fileID: 3079977751771035580}
   m_Father: {fileID: 8839597451242302539}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &7574283313338956576
@@ -20723,7 +21877,7 @@ Transform:
   m_GameObject: {fileID: 2784213703125374638}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 17.591644, y: 3.65, z: -2.092278}
+  m_LocalPosition: {x: 23.740849, y: 3.6, z: -1.3287077}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -20767,8 +21921,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.54982376, y: 0.5999999, z: 0.10848451}
+    m_Center: {x: 0, y: 0, z: 0.000000029802322}
+    m_Extent: {x: 0.28525352, y: 0.5999999, z: 0.48315313}
 --- !u!64 &8039370764381735585
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21073,7 +22227,7 @@ Transform:
   m_GameObject: {fileID: 2860926817314198039}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -12.946681, y: 3.6, z: -11.353935}
+  m_LocalPosition: {x: -17.15657, y: 3.6, z: -1.004947}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -21118,7 +22272,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.83425045, y: 0.5999999, z: 0.9314842}
+    m_Extent: {x: 0.1645565, y: 0.5999999, z: 1.1108878}
 --- !u!64 &4059639768649962881
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -25170,7 +26324,7 @@ Transform:
   m_GameObject: {fileID: 3522684828557240631}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 15.444149, y: 3.6, z: -7.6162114}
+  m_LocalPosition: {x: 11.747908, y: 3.6, z: -12.543114}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -25214,8 +26368,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.59886885, y: 0.5999999, z: 1.0767465}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.88124657, y: 0.5999999, z: 0.8343382}
 --- !u!64 &8329641397724382479
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -25908,7 +27062,7 @@ Transform:
   m_GameObject: {fileID: 3603659482884462630}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 14.317906, y: 3.6, z: 9.566919}
+  m_LocalPosition: {x: 15.622597, y: 3.6, z: 7.16083}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -25952,8 +27106,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.72274303, y: 0.5999999, z: 1.0127792}
+    m_Center: {x: 0.00000047683716, y: 0, z: 0}
+    m_Extent: {x: 0.55498075, y: 0.5999999, z: 1.0541282}
 --- !u!64 &4790207500548483415
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -26003,7 +27157,7 @@ Transform:
   m_GameObject: {fileID: 3619451239490338732}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -9.566919, y: 3.6, z: -14.317906}
+  m_LocalPosition: {x: -16.366814, y: 3.6, z: -5.242637}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -26048,7 +27202,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 1.0127792, y: 0.5999999, z: 0.72274303}
+    m_Extent: {x: 0.4329071, y: 0.5999999, z: 1.0846782}
 --- !u!64 &7524305092287090775
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -26476,6 +27630,100 @@ MonoBehaviour:
   bounds:
     m_Center: {x: -0.06999922, y: -0.36012745, z: 0}
     m_Extent: {x: 0.2750001, y: 0.45863342, z: 0.23}
+--- !u!1 &3654315240110924001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 769582244172633397}
+  - component: {fileID: 5046491413029650875}
+  - component: {fileID: 1851743495843048152}
+  m_Layer: 0
+  m_Name: COL_BridgeB_Connector_Rail_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &769582244172633397
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3654315240110924001}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -2.9999998, y: 0.5675001, z: -2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 992150434553478425}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5046491413029650875
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3654315240110924001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_BridgeB_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.10000014, y: 0.5675001, z: 2}
+--- !u!65 &1851743495843048152
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3654315240110924001}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.20000029, y: 1.1350002, z: 4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3667823545929873653
 GameObject:
   m_ObjectHideFlags: 0
@@ -26503,7 +27751,7 @@ Transform:
   m_GameObject: {fileID: 3667823545929873653}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -16.306137, y: 3.6, z: -5.5351877}
+  m_LocalPosition: {x: -16.32044, y: 3.6, z: 5.3852634}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -26547,8 +27795,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.46474695, y: 0.5999999, z: 1.1222897}
+    m_Center: {x: -0.00000047683716, y: 0, z: 0}
+    m_Extent: {x: 0.44182348, y: 0.5999999, z: 1.082521}
 --- !u!64 &4639851916777429836
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -28240,7 +29488,7 @@ Transform:
   m_GameObject: {fileID: 3946768208677320060}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 22.623749, y: 3.65, z: 2.5476012}
+  m_LocalPosition: {x: 21.790829, y: 3.6, z: -3.1340563}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -28284,8 +29532,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0.000000059604645}
-    m_Extent: {x: 0.89068985, y: 0.5999999, z: 0.70687646}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.4895687, y: 0.5999999, z: 0.25339866}
 --- !u!64 &7187755899209073729
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -28335,7 +29583,7 @@ Transform:
   m_GameObject: {fileID: 3947350986229845557}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -17.18313, y: 3.6, z: 1.1262419}
+  m_LocalPosition: {x: -13.189292, y: 3.6, z: 11.018185}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -28380,7 +29628,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.17508125, y: 0.5999999, z: 1.1553173}
+    m_Extent: {x: 0.78641605, y: 0.5999999, z: 0.91362286}
 --- !u!64 &1750649671891869039
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -28749,6 +29997,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3987673645377514456
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2987651754912186521}
+  - component: {fileID: 1388705654267781876}
+  - component: {fileID: 5725122749368524913}
+  m_Layer: 0
+  m_Name: COL_BridgeB_Ramp_Rail_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2987651754912186521
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3987673645377514456}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.0000002, y: -0.9324999, z: -5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4866287079737739616}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1388705654267781876
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3987673645377514456}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_BridgeB_Ramp
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.10000038, y: 2.0675, z: 5}
+--- !u!64 &5725122749368524913
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3987673645377514456}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 6346030179931924599, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &4010803660939584316
 GameObject:
   m_ObjectHideFlags: 0
@@ -29197,6 +30540,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4055479371340422729
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5335251128187652635}
+  - component: {fileID: 4343888462682197916}
+  - component: {fileID: 2663432720351846181}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_14
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5335251128187652635
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4055479371340422729}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 22.59989, y: 3.6, z: 2.720779}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4343888462682197916
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4055479371340422729}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.4537239, y: 0.5999999, z: 0.35884142}
+--- !u!64 &2663432720351846181
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4055479371340422729}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 7073554289689979910, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &4055964088076855523
 GameObject:
   m_ObjectHideFlags: 0
@@ -29966,7 +31404,7 @@ Transform:
   m_GameObject: {fileID: 4143515059234481546}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 22.623749, y: 3.65, z: -2.5476012}
+  m_LocalPosition: {x: 19.141289, y: 3.6, z: -2.9296136}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -30010,8 +31448,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.000000059604645}
-    m_Extent: {x: 0.89068985, y: 0.5999999, z: 0.70687646}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.47387505, y: 0.5999999, z: 0.315418}
 --- !u!64 &672672183948871433
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -32199,7 +33637,7 @@ Transform:
   m_GameObject: {fileID: 4412284749870945950}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 20.79816, y: 3.65, z: 3.1908367}
+  m_LocalPosition: {x: 22.59989, y: 3.6, z: -2.720779}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -32244,7 +33682,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 1.0431747, y: 0.5999999, z: 0.13194919}
+    m_Extent: {x: 0.4537239, y: 0.5999999, z: 0.35884142}
 --- !u!64 &2753969883957055381
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -32439,6 +33877,8 @@ Transform:
   - {fileID: 5932736258403528253}
   - {fileID: 1627449392696585250}
   - {fileID: 3038266032772775133}
+  - {fileID: 3130084652295398896}
+  - {fileID: 7531441907436900803}
   m_Father: {fileID: 8839597451242302539}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &3819529418262322268
@@ -32905,6 +34345,195 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4518855408867791276
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3130084652295398896}
+  - component: {fileID: 5177267899848755039}
+  - component: {fileID: 6054712069861195865}
+  m_Layer: 0
+  m_Name: COL_Bridge_Ramp_Rail_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3130084652295398896
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4518855408867791276}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -3, y: -0.9324999, z: 5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5600576233099992694}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5177267899848755039
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4518855408867791276}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_Bridge_Ramp
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.099999905, y: 2.0675, z: 5}
+--- !u!64 &6054712069861195865
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4518855408867791276}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -8263466681221953325, guid: 92432e818532448e287aedc69b484ce5, type: 3}
+--- !u!1 &4558343239074105407
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3603472668501077561}
+  - component: {fileID: 7445312236469169645}
+  - component: {fileID: 1938669665251694730}
+  m_Layer: 0
+  m_Name: COL_Bridge_Connector_Rail_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3603472668501077561
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4558343239074105407}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -3, y: 0.5675001, z: 2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5161445034826357065}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7445312236469169645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4558343239074105407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_Bridge_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.099999905, y: 0.5675001, z: 2}
+--- !u!65 &1938669665251694730
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4558343239074105407}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.19999981, y: 1.1350002, z: 4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &4589224808963819519
 GameObject:
   m_ObjectHideFlags: 0
@@ -33983,7 +35612,7 @@ Transform:
   m_GameObject: {fileID: 4677127400393168060}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 16.306137, y: 3.6, z: 5.5351877}
+  m_LocalPosition: {x: 16.924503, y: 3.6, z: 2.984239}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -34027,8 +35656,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.4647479, y: 0.5999999, z: 1.1222897}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.30082893, y: 0.5999999, z: 1.1509023}
 --- !u!64 &6744045552912827014
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -34113,6 +35742,101 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4510115143193481605}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4758587641354496528
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5717826397910845582}
+  - component: {fileID: 857652558018112051}
+  - component: {fileID: 2045085047856215742}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_13
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5717826397910845582
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4758587641354496528}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 23.266552, y: 3.6, z: 2.1035757}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &857652558018112051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4758587641354496528}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.3838768, y: 0.5999999, z: 0.4373889}
+--- !u!64 &2045085047856215742
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4758587641354496528}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 3400418002867657678, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &4762850387100619211
 GameObject:
   m_ObjectHideFlags: 0
@@ -34294,101 +36018,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &4771489104136777865
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8120841223081795983}
-  - component: {fileID: 291516956140104016}
-  - component: {fileID: 6940326099978622861}
-  m_Layer: 0
-  m_Name: COL_Railing_43
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8120841223081795983
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4771489104136777865}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -9.566919, y: 3.6, z: 14.317906}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8839597451242302539}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &291516956140104016
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4771489104136777865}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
-  follows: 
-  anim: 
-  role: 
-  module: 
-  note: 
-  colliderProxy: 1
-  keepout: 0
-  nonMinable: 0
-  optional: 0
-  travelMin: 0
-  travelMax: 0
-  length: 0
-  drop: 0
-  leg: 0
-  segmentIndex: 0
-  slot: -1
-  port: 0
-  legIndex: 0
-  ramp: 0
-  slotAngle: 0
-  platformRadius: 0
-  ringRadius: 0
-  towerFoot: 0
-  telescope: 0
-  tint: 0
-  bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 1.0127792, y: 0.5999999, z: 0.72274303}
---- !u!64 &6940326099978622861
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4771489104136777865}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8473001531667646272, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &4811717558975498820
 GameObject:
   m_ObjectHideFlags: 0
@@ -34416,7 +36045,7 @@ Transform:
   m_GameObject: {fileID: 4811717558975498820}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 7.6162114, y: 3.6, z: 15.444149}
+  m_LocalPosition: {x: 10.192192, y: 3.6, z: 13.836988}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -34460,8 +36089,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0.00000047683716}
-    m_Extent: {x: 1.0767465, y: 0.5999999, z: 0.59886885}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.95604706, y: 0.5999999, z: 0.741045}
 --- !u!64 &9125911072359738373
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -35307,7 +36936,7 @@ Transform:
   m_GameObject: {fileID: 4919357180629944772}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 16.306137, y: 3.6, z: -5.5351877}
+  m_LocalPosition: {x: 13.23691, y: 3.6, z: -10.960257}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -35351,8 +36980,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.4647479, y: 0.5999999, z: 1.1222897}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.7873297, y: 0.5999999, z: 0.9216261}
 --- !u!64 &4659605251377712886
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -37245,7 +38874,7 @@ Transform:
   m_GameObject: {fileID: 5251513689870859143}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 7.6162114, y: 3.6, z: -15.444149}
+  m_LocalPosition: {x: -4.296429, y: 3.6, z: -16.64031}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -37289,8 +38918,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000047683716}
-    m_Extent: {x: 1.0767465, y: 0.5999999, z: 0.59886885}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1.132679, y: 0.5999999, z: 0.38529015}
 --- !u!64 &7804044023302971438
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -38167,101 +39796,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &5388279852071034495
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4453041775748620961}
-  - component: {fileID: 3446012546516395204}
-  - component: {fileID: 6934331384103074475}
-  m_Layer: 0
-  m_Name: COL_Railing_42
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &4453041775748620961
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5388279852071034495}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -11.353935, y: 3.6, z: 12.946681}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8839597451242302539}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &3446012546516395204
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5388279852071034495}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
-  follows: 
-  anim: 
-  role: 
-  module: 
-  note: 
-  colliderProxy: 1
-  keepout: 0
-  nonMinable: 0
-  optional: 0
-  travelMin: 0
-  travelMax: 0
-  length: 0
-  drop: 0
-  leg: 0
-  segmentIndex: 0
-  slot: -1
-  port: 0
-  legIndex: 0
-  ramp: 0
-  slotAngle: 0
-  platformRadius: 0
-  ringRadius: 0
-  towerFoot: 0
-  telescope: 0
-  tint: 0
-  bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.9314842, y: 0.5999999, z: 0.83425045}
---- !u!64 &6934331384103074475
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5388279852071034495}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 6859425769916447343, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &5415265126356599225
 GameObject:
   m_ObjectHideFlags: 0
@@ -39770,7 +41304,7 @@ Transform:
   m_GameObject: {fileID: 5600853170012089235}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 14.317906, y: 3.6, z: -9.566919}
+  m_LocalPosition: {x: 10.071054, y: 3.6, z: -13.925404}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -39815,7 +41349,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.72274303, y: 0.5999999, z: 1.0127802}
+    m_Extent: {x: 0.96107197, y: 0.5999999, z: 0.7337084}
 --- !u!64 &4686399324471197863
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -40082,7 +41616,7 @@ Transform:
   m_GameObject: {fileID: 5652882970960670863}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -16.889122, y: 3.6, z: -3.3594553}
+  m_LocalPosition: {x: -15.516211, y: 3.6, z: 7.3895226}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -40126,8 +41660,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0.00000011920929}
-    m_Extent: {x: 0.3226738, y: 0.5999999, z: 1.14863}
+    m_Center: {x: -0.00000047683716, y: 0, z: 0}
+    m_Extent: {x: 0.5662379, y: 0.5999999, z: 1.0423832}
 --- !u!64 &4321298682006145945
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -40862,6 +42396,101 @@ MonoBehaviour:
   bounds:
     m_Center: {x: 0, y: 0.00000023841858, z: 0}
     m_Extent: {x: 0.5500002, y: 0.029999971, z: 0.5500002}
+--- !u!1 &5726912373287440839
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1639670195512369959}
+  - component: {fileID: 2236352758328753331}
+  - component: {fileID: 3801351875004728967}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_18
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1639670195512369959
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5726912373287440839}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 19.141289, y: 3.6, z: 2.9296136}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2236352758328753331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5726912373287440839}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.47387505, y: 0.5999999, z: 0.315418}
+--- !u!64 &3801351875004728967
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5726912373287440839}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 3826736407912111095, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &5742345698291390942
 GameObject:
   m_ObjectHideFlags: 0
@@ -41842,6 +43471,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &5819018894050235874
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7531441907436900803}
+  - component: {fileID: 2966015008768356269}
+  - component: {fileID: 6101412888477895597}
+  m_Layer: 0
+  m_Name: COL_Bridge_Ramp_Rail_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7531441907436900803
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5819018894050235874}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3, y: -0.9324999, z: 5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5600576233099992694}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2966015008768356269
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5819018894050235874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_Bridge_Ramp
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.099999905, y: 2.0675, z: 5}
+--- !u!64 &6101412888477895597
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5819018894050235874}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -8642735013599713177, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &5831614712967169468
 GameObject:
   m_ObjectHideFlags: 0
@@ -41959,7 +43683,7 @@ Transform:
   m_GameObject: {fileID: 5834518441667866008}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 20.79816, y: 3.65, z: -3.1908367}
+  m_LocalPosition: {x: 18.405207, y: 3.6, z: -2.39711}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -42004,7 +43728,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 1.0431747, y: 0.5999999, z: 0.13194919}
+    m_Extent: {x: 0.41846085, y: 0.5999999, z: 0.40663362}
 --- !u!64 &2207326041542490847
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -42930,7 +44654,7 @@ Transform:
   m_GameObject: {fileID: 5967620801106948192}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -5.5351877, y: 3.6, z: -16.306137}
+  m_LocalPosition: {x: -14.547377, y: 3.6, z: -9.150499}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -42974,8 +44698,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000047683716}
-    m_Extent: {x: 1.1222897, y: 0.5999999, z: 0.4647479}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.6740227, y: 0.5999999, z: 0.99022865}
 --- !u!64 &7314741984586282254
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -43087,7 +44811,7 @@ Transform:
   m_GameObject: {fileID: 5993819575250740103}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -14.317906, y: 3.6, z: -9.566919}
+  m_LocalPosition: {x: -17.147148, y: 3.6, z: 1.1546261}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -43132,7 +44856,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.72274303, y: 0.5999999, z: 1.0127792}
+    m_Extent: {x: 0.17414284, y: 0.5999999, z: 1.1111519}
 --- !u!64 &5640790725556043539
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -43155,6 +44879,101 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 6975689626579096097, guid: 92432e818532448e287aedc69b484ce5, type: 3}
+--- !u!1 &6014517645726372072
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1817317136870769969}
+  - component: {fileID: 6821985976113646260}
+  - component: {fileID: 743994425485328010}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_17
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1817317136870769969
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6014517645726372072}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 19.9942, y: 3.6, z: 3.242539}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6821985976113646260
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6014517645726372072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.4937725, y: 0.5999999, z: 0.20056152}
+--- !u!64 &743994425485328010
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6014517645726372072}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -4654856954616912988, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &6030326761685242295
 GameObject:
   m_ObjectHideFlags: 0
@@ -43487,7 +45306,7 @@ Transform:
   m_GameObject: {fileID: 6094154412622748032}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 11.353935, y: 3.6, z: 12.946681}
+  m_LocalPosition: {x: 13.332052, y: 3.6, z: 10.844327}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -43532,7 +45351,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.9314842, y: 0.5999999, z: 0.83425045}
+    m_Extent: {x: 0.7803707, y: 0.5999999, z: 0.92711735}
 --- !u!64 &1104877880173531605
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -45990,7 +47809,7 @@ Transform:
   m_GameObject: {fileID: 6362327419901831275}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -16.889122, y: 3.6, z: 3.3594553}
+  m_LocalPosition: {x: -11.703347, y: 3.6, z: 12.585288}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -46034,8 +47853,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000011920929}
-    m_Extent: {x: 0.3226757, y: 0.5999999, z: 1.14863}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.878706, y: 0.5999999, z: 0.82703304}
 --- !u!64 &6733520573240916493
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -46268,7 +48087,7 @@ Transform:
   m_GameObject: {fileID: 6423992513296545467}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -15.444149, y: 3.6, z: -7.6162114}
+  m_LocalPosition: {x: -16.866962, y: 3.6, z: 3.295967}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -46312,8 +48131,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: -0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.59886885, y: 0.5999999, z: 1.0767465}
+    m_Center: {x: 0, y: 0, z: 0.00000011920929}
+    m_Extent: {x: 0.31043625, y: 0.5999999, z: 1.1055654}
 --- !u!64 &5558878689514836625
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -46596,6 +48415,100 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6476256314451268433
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3341145567432828079}
+  - component: {fileID: 6506006493764603756}
+  - component: {fileID: 5776353676387560614}
+  m_Layer: 0
+  m_Name: COL_Bridge_Post_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3341145567432828079
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6476256314451268433}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -3.22, y: 0.94499993, z: 0.12000084}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5161445034826357065}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6506006493764603756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6476256314451268433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_Bridge_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.12999988, y: 0.94499993, z: 0.12999916}
+--- !u!65 &5776353676387560614
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6476256314451268433}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.25999975, y: 1.8899999, z: 0.25999832}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &6483665328885536855
 GameObject:
   m_ObjectHideFlags: 0
@@ -47742,7 +49655,7 @@ Transform:
   m_GameObject: {fileID: 6635098847721411287}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 5.5351877, y: 3.6, z: -16.306137}
+  m_LocalPosition: {x: -6.384218, y: 3.6, z: -15.956177}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -47786,8 +49699,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000047683716}
-    m_Extent: {x: 1.1222897, y: 0.5999999, z: 0.4647479}
+    m_Center: {x: 0, y: 0, z: 0.00000047683716}
+    m_Extent: {x: 1.0648718, y: 0.5999999, z: 0.50404596}
 --- !u!64 &575521301115764684
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -49069,6 +50982,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6765775081594117010
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1634553376508368048}
+  - component: {fileID: 5064623120670045045}
+  - component: {fileID: 7082149312166135403}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_12
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1634553376508368048
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6765775081594117010}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 23.740849, y: 3.6, z: 1.3287077}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5064623120670045045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6765775081594117010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: -0.000000029802322}
+    m_Extent: {x: 0.28525352, y: 0.5999999, z: 0.48315313}
+--- !u!64 &7082149312166135403
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6765775081594117010}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -1842460495914552356, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &6771219517581761139
 GameObject:
   m_ObjectHideFlags: 0
@@ -49100,6 +51108,101 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3947909513560617588}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6840707369161622280
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9128358842962444472}
+  - component: {fileID: 5711445355034748265}
+  - component: {fileID: 4167500394454302533}
+  m_Layer: 0
+  m_Name: COL_Railing_11
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9128358842962444472
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6840707369161622280}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 16.355974, y: 3.6, z: -5.2749553}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5711445355034748265
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6840707369161622280}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.43702888, y: 0.5999999, z: 1.090683}
+--- !u!64 &4167500394454302533
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6840707369161622280}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -4241858295981457464, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &6873036748934447206
 GameObject:
   m_ObjectHideFlags: 0
@@ -49280,101 +51383,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &6891308780714478366
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8060741546631681715}
-  - component: {fileID: 7501842521021815968}
-  - component: {fileID: 4701341323291672796}
-  m_Layer: 0
-  m_Name: COL_Railing_44
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8060741546631681715
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6891308780714478366}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -7.6162114, y: 3.6, z: 15.444149}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8839597451242302539}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7501842521021815968
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6891308780714478366}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
-  follows: 
-  anim: 
-  role: 
-  module: 
-  note: 
-  colliderProxy: 1
-  keepout: 0
-  nonMinable: 0
-  optional: 0
-  travelMin: 0
-  travelMax: 0
-  length: 0
-  drop: 0
-  leg: 0
-  segmentIndex: 0
-  slot: -1
-  port: 0
-  legIndex: 0
-  ramp: 0
-  slotAngle: 0
-  platformRadius: 0
-  ringRadius: 0
-  towerFoot: 0
-  telescope: 0
-  tint: 0
-  bounds:
-    m_Center: {x: 0, y: 0, z: -0.00000047683716}
-    m_Extent: {x: 1.0767465, y: 0.5999999, z: 0.5988679}
---- !u!64 &4701341323291672796
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6891308780714478366}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8185832084923665420, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &6893936253565356247
 GameObject:
   m_ObjectHideFlags: 0
@@ -50960,101 +52968,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5161445034826357065}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &7041017213491621715
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 9094902428853048872}
-  - component: {fileID: 3333770785440899825}
-  - component: {fileID: 476859286039223507}
-  m_Layer: 0
-  m_Name: COL_Railing_45
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &9094902428853048872
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7041017213491621715}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -5.5351877, y: 3.6, z: 16.306137}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8839597451242302539}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &3333770785440899825
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7041017213491621715}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
-  follows: 
-  anim: 
-  role: 
-  module: 
-  note: 
-  colliderProxy: 1
-  keepout: 0
-  nonMinable: 0
-  optional: 0
-  travelMin: 0
-  travelMax: 0
-  length: 0
-  drop: 0
-  leg: 0
-  segmentIndex: 0
-  slot: -1
-  port: 0
-  legIndex: 0
-  ramp: 0
-  slotAngle: 0
-  platformRadius: 0
-  ringRadius: 0
-  towerFoot: 0
-  telescope: 0
-  tint: 0
-  bounds:
-    m_Center: {x: 0, y: 0, z: 0.00000047683716}
-    m_Extent: {x: 1.1222897, y: 0.5999999, z: 0.4647479}
---- !u!64 &476859286039223507
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7041017213491621715}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7333247690198367802, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &7041442451649590159
 GameObject:
   m_ObjectHideFlags: 0
@@ -52226,6 +54139,101 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2921889421111388155}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7184788553302079258
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8535090033544364726}
+  - component: {fileID: 8063216580722692611}
+  - component: {fileID: 742073465846172207}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_15
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8535090033544364726
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7184788553302079258}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 21.790829, y: 3.6, z: 3.1340563}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8063216580722692611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7184788553302079258}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.4895687, y: 0.5999999, z: 0.25339866}
+--- !u!64 &742073465846172207
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7184788553302079258}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -8596766247247386692, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &7193920592327565158
 GameObject:
   m_ObjectHideFlags: 0
@@ -52386,7 +54394,7 @@ Transform:
   m_GameObject: {fileID: 7195900930472133084}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -16.306137, y: 3.6, z: 5.5351877}
+  m_LocalPosition: {x: -10.0326, y: 3.6, z: 13.953664}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -52430,8 +54438,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0.00000047683716, y: 0, z: 0}
-    m_Extent: {x: 0.46474695, y: 0.5999999, z: 1.1222897}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.9571209, y: 0.5999999, z: 0.7273836}
 --- !u!64 &1715371983648624031
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -53725,6 +55733,100 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -2946792185800321453, guid: 92432e818532448e287aedc69b484ce5, type: 3}
+--- !u!1 &7463935764050631609
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4611287720812274053}
+  - component: {fileID: 5956535469814979340}
+  - component: {fileID: 2976265908385230966}
+  m_Layer: 0
+  m_Name: COL_Bridge_Post_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4611287720812274053
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7463935764050631609}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.22, y: 0.94499993, z: 0.12000084}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5161445034826357065}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5956535469814979340
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7463935764050631609}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_Bridge_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.12999988, y: 0.94499993, z: 0.12999916}
+--- !u!65 &2976265908385230966
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7463935764050631609}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.25999975, y: 1.8899999, z: 0.25999832}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &7469781129769403888
 GameObject:
   m_ObjectHideFlags: 0
@@ -53816,6 +55918,100 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &7479084706245664953
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2908577773331858646}
+  - component: {fileID: 3071747169297593731}
+  - component: {fileID: 5986474029752219817}
+  m_Layer: 0
+  m_Name: COL_BridgeB_Connector_Rail_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2908577773331858646
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7479084706245664953}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.0000002, y: 0.5675001, z: -2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 992150434553478425}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3071747169297593731
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7479084706245664953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_BridgeB_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.10000014, y: 0.5675001, z: 2}
+--- !u!65 &5986474029752219817
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7479084706245664953}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.20000029, y: 1.1350002, z: 4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &7495399220697437622
 GameObject:
   m_ObjectHideFlags: 0
@@ -53979,7 +56175,7 @@ Transform:
   m_GameObject: {fileID: 7516293029416864453}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 16.889122, y: 3.6, z: -3.3594553}
+  m_LocalPosition: {x: 14.514254, y: 3.6, z: -9.202145}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -54023,8 +56219,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0.00000011920929}
-    m_Extent: {x: 0.3226738, y: 0.5999999, z: 1.14863}
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.6808243, y: 0.5999999, z: 0.9941778}
 --- !u!64 &736426656067605309
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -54170,6 +56366,10 @@ Transform:
   - {fileID: 3887811746407101198}
   - {fileID: 2441153481815643705}
   - {fileID: 8497235604484693947}
+  - {fileID: 2908577773331858646}
+  - {fileID: 769582244172633397}
+  - {fileID: 6980936959384709187}
+  - {fileID: 614334288878458915}
   m_Father: {fileID: 8839597451242302539}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8263031781938602318
@@ -54513,6 +56713,101 @@ MonoBehaviour:
   bounds:
     m_Center: {x: -0.0022702217, y: -0.15999985, z: -0.0044555664}
     m_Extent: {x: 0.79577494, y: 0.53999996, z: 0.4483471}
+--- !u!1 &7693657700172440543
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4656001111796328441}
+  - component: {fileID: 8508319842196291095}
+  - component: {fileID: 7976052203402399096}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_20
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4656001111796328441
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7693657700172440543}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 17.58366, y: 3.6, z: 2.0822783}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8508319842196291095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7693657700172440543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: -0.000000059604645}
+    m_Extent: {x: 0.5157623, y: 0.5999999, z: 0.10239321}
+--- !u!64 &7976052203402399096
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7693657700172440543}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 9182235646134455361, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &7706514855711955557
 GameObject:
   m_ObjectHideFlags: 0
@@ -54854,7 +57149,7 @@ Transform:
   m_GameObject: {fileID: 7735761469950793120}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 9.566919, y: 3.6, z: 14.317906}
+  m_LocalPosition: {x: 11.856918, y: 3.6, z: 12.440117}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -54899,7 +57194,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 1.0127792, y: 0.5999999, z: 0.72274303}
+    m_Extent: {x: 0.875206, y: 0.5999999, z: 0.84080315}
 --- !u!64 &6726690020608040054
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -55271,7 +57566,7 @@ Transform:
   m_GameObject: {fileID: 7783179033511323508}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 23.742113, y: 3.65, z: 0.9677967}
+  m_LocalPosition: {x: 20.90001, y: 3.6, z: -3.3124328}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -55316,7 +57611,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.41076088, y: 0.5999999, z: 1.0219363}
+    m_Extent: {x: 0.48871422, y: 0.5999999, z: 0.12896347}
 --- !u!64 &7392333210808008114
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -55641,6 +57936,101 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &7808327583585620755
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5609984364410802408}
+  - component: {fileID: 9142745638689522611}
+  - component: {fileID: 5281878333667245389}
+  m_Layer: 0
+  m_Name: COL_Teleporter_Rail_16
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5609984364410802408
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808327583585620755}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 20.90001, y: 3.6, z: 3.3124328}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8839597451242302539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &9142745638689522611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808327583585620755}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: 
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.48871422, y: 0.5999999, z: 0.12896347}
+--- !u!64 &5281878333667245389
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808327583585620755}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 5951089111900524445, guid: 92432e818532448e287aedc69b484ce5, type: 3}
 --- !u!1 &7810577383951423752
 GameObject:
   m_ObjectHideFlags: 0
@@ -56275,6 +58665,10 @@ Transform:
   - {fileID: 7286876150824372167}
   - {fileID: 8541731957025309440}
   - {fileID: 4608966462903171623}
+  - {fileID: 3603472668501077561}
+  - {fileID: 8549874513721095300}
+  - {fileID: 3341145567432828079}
+  - {fileID: 4611287720812274053}
   m_Father: {fileID: 8839597451242302539}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7241759776619520521
@@ -56568,7 +58962,7 @@ Transform:
   m_GameObject: {fileID: 7909416895821918864}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 23.742113, y: 3.65, z: -0.9677967}
+  m_LocalPosition: {x: 19.9942, y: 3.6, z: -3.242539}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -56613,7 +59007,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.41076088, y: 0.5999999, z: 1.0219363}
+    m_Extent: {x: 0.4937725, y: 0.5999999, z: 0.20056152}
 --- !u!64 &2756595327339525187
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -57184,7 +59578,7 @@ Transform:
   m_GameObject: {fileID: 7950538271760891762}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -3.12, y: 0.5999999, z: 4}
+  m_LocalPosition: {x: -3, y: 0.5675001, z: 4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -57229,7 +59623,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.099999905, y: 0.5999999, z: 6}
+    m_Extent: {x: 0.099999905, y: 0.5675001, z: 4}
 --- !u!65 &9195291303568634734
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -57249,7 +59643,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.19999981, y: 1.1999998, z: 12}
+  m_Size: {x: 0.19999981, y: 1.1350002, z: 8}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &7952909105755065683
 GameObject:
@@ -58128,7 +60522,7 @@ Transform:
   m_GameObject: {fileID: 8164420093957502365}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 18.936485, y: 3.65, z: 2.6610322}
+  m_LocalPosition: {x: 23.266552, y: 3.6, z: -2.1035757}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -58173,7 +60567,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.92264366, y: 0.5999999, z: 0.6581993}
+    m_Extent: {x: 0.3838768, y: 0.5999999, z: 0.4373889}
 --- !u!64 &2233867119576924206
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -59192,6 +61586,100 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8443716336087440404
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 614334288878458915}
+  - component: {fileID: 6917674075131733187}
+  - component: {fileID: 4392040660021857864}
+  m_Layer: 0
+  m_Name: COL_BridgeB_Post_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &614334288878458915
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8443716336087440404}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -3.22, y: 0.94499993, z: -0.12000084}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 992150434553478425}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6917674075131733187
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8443716336087440404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49f14e3861b3e08408333222cfa4ea83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ModelPart
+  follows: SE_BridgeB_Connector
+  anim: 
+  role: 
+  module: 
+  note: 
+  colliderProxy: 1
+  keepout: 0
+  nonMinable: 0
+  optional: 0
+  travelMin: 0
+  travelMax: 0
+  length: 0
+  drop: 0
+  leg: 0
+  segmentIndex: 0
+  slot: -1
+  port: 0
+  legIndex: 0
+  ramp: 0
+  slotAngle: 0
+  platformRadius: 0
+  ringRadius: 0
+  towerFoot: 0
+  telescope: 0
+  tint: 0
+  bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0.13000011, y: 0.94499993, z: 0.12999916}
+--- !u!65 &4392040660021857864
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8443716336087440404}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.26000023, y: 1.8899999, z: 0.25999832}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &8455146358222447988
 GameObject:
   m_ObjectHideFlags: 0
@@ -61870,7 +64358,7 @@ Transform:
   m_GameObject: {fileID: 8922835355723516040}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 17.591644, y: 3.65, z: 2.092278}
+  m_LocalPosition: {x: 23.987228, y: 3.6, z: -0.45425144}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -61914,8 +64402,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.54982376, y: 0.5999999, z: 0.10848451}
+    m_Center: {x: 0, y: 0, z: 0.000000014901161}
+    m_Extent: {x: 0.16525269, y: 0.5999999, z: 0.4927047}
 --- !u!64 &3044668161032840978
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -62907,7 +65395,7 @@ Transform:
   m_GameObject: {fileID: 9077393158390582827}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 12.946681, y: 3.6, z: -11.353935}
+  m_LocalPosition: {x: 8.233164, y: 3.6, z: -15.085026}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -62951,8 +65439,8 @@ MonoBehaviour:
   telescope: 0
   tint: 0
   bounds:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.83425045, y: 0.5999999, z: 0.9314842}
+    m_Center: {x: 0.00000023841858, y: 0, z: 0}
+    m_Extent: {x: 1.0255296, y: 0.5999999, z: 0.6213484}
 --- !u!64 &8826586298678023251
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -64475,7 +66963,7 @@ Transform:
   m_GameObject: {fileID: 9214413262023125972}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 3.1200001, y: 0.5999999, z: -4}
+  m_LocalPosition: {x: 3.0000005, y: 0.5675001, z: -4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -64520,7 +67008,7 @@ MonoBehaviour:
   tint: 0
   bounds:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.10000062, y: 0.5999999, z: 6}
+    m_Extent: {x: 0.10000038, y: 0.5675001, z: 4}
 --- !u!65 &305237152593096188
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -64540,5 +67028,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.20000124, y: 1.1999998, z: 12}
+  m_Size: {x: 0.20000076, y: 1.1350002, z: 8}
   m_Center: {x: 0, y: 0, z: 0}

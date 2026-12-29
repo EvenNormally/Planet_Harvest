@@ -603,6 +603,17 @@ class Model:
         c.add(geo_box(), trs(pos, rot, size), "graphite")
         return c
 
+    def col_rail(self, name, p, q, high, before=0.0, after=0.0, props=None, thick=0.2):
+        """Railing from p to q (its foot line), `high` metres up; upright ends also when it falls, `before` / `after` longer."""
+        p, q = Vector(p), Vector(q)
+        along = (q - p).normalized()
+        p, q = p - along * before, q + along * after
+        run = q - p
+        across = Vector((run.z, 0, -run.x)).normalized() * thick
+        c = self.col(name, tuple((p + q) / 2 + Vector((0, high / 2, 0))), props)
+        c.add(geo_box(), Matrix.Translation(c.pivot) @ Matrix((across, (0, high, 0), run)).transposed().to_4x4(), "graphite")
+        return c
+
     def col_cyl(self, name, pos, r, h, n=16, props=None):
         c = self.col(name, pos, props)
         c.add(geo_lathe([(0, -.5), (.5, -.5), (.5, .5), (0, .5)], n), trs(pos, (0, 0, 0), (2 * r, h, 2 * r)), "graphite")

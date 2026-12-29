@@ -372,5 +372,54 @@ namespace PlanetHarvest.Tests
             foreach (var kind in new[] { ContainerKind.GoldVault, ContainerKind.HeavyDuty, ContainerKind.StasisRing, ContainerKind.CoreField })
                 Assert.NotNull(library.Container(kind), kind.ToString());
         }
+
+        /// <summary>#562: the railings of the cannon stop a body where they are seen, and every way through them is free.</summary>
+        [Test]
+        public void TheCannonsRailingsStandWhereTheyAreSeen()
+        {
+            var cannon = UnityEngine.Object.Instantiate(Library().Prefab(GameModel.SpaceElevator), new Vector3(0, 5000, 0), Quaternion.identity);
+            try
+            {
+                Physics.SyncTransforms();
+                Vector3 origin = cannon.transform.position;
+                bool IsRail(Collider c) => c.name.StartsWith("COL_") && (c.name.Contains("Rail") || c.name.Contains("_Post_"));
+                // Distance along a ray to the first railing, or infinity.
+                float Rail(Vector3 from, Vector3 direction, float reach)
+                {
+                    float best = float.PositiveInfinity;
+                    foreach (var hit in Physics.RaycastAll(origin + from, direction, reach, ~0, QueryTriggerInteraction.Ignore))
+                        if (IsRail(hit.collider)) best = Mathf.Min(best, hit.distance);
+                    return best;
+                }
+                const float deck = 3.05f, railRadius = 17.22f, inside = 15.5f;
+                // Platform: closed right up to the ramps (0 and 180 degrees) and the teleporter's walkway (90 degrees).
+                for (float a = 0; a < 360; a += 1)
+                {
+                    float ramp = Mathf.Min(Mathf.Abs(Mathf.DeltaAngle(a, 0)), Mathf.Abs(Mathf.DeltaAngle(a, 180)));
+                    if (ramp < 11 || Mathf.Abs(Mathf.DeltaAngle(a, 90)) < 8) continue;
+                    Vector3 outward = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                    float hit = Rail(outward * inside + Vector3.up * (deck + .8f), outward, 2.5f);
+                    Assert.That(inside + hit, Is.InRange(railRadius - .2f, railRadius + .1f), $"railing at {a} degrees");
+                }
+                // Bridges: both sides from the platform to the foot of the slope, the way between them free.
+                foreach (float side in new[] { 1f, -1f })
+                    for (float z = 17.6f; z < 39; z += .4f)
+                    {
+                        float floor = float.NegativeInfinity;
+                        foreach (var hit in Physics.RaycastAll(origin + new Vector3(0, 6, z * side), Vector3.down, 7, ~0, QueryTriggerInteraction.Ignore))
+                            if (hit.collider.name.StartsWith("COL_Bridge")) floor = Mathf.Max(floor, hit.point.y - origin.y);
+                        Assert.Greater(floor, -1, $"floor at z {z * side}");
+                        var middle = new Vector3(0, floor + .7f, z * side);
+                        Assert.AreEqual(2.9f, Rail(middle, Vector3.right, 4), .06f, $"right railing at z {z * side}");
+                        Assert.AreEqual(2.9f, Rail(middle, Vector3.left, 4), .06f, $"left railing at z {z * side}");
+                    }
+                foreach (float side in new[] { 1f, -1f })
+                    foreach (float x in new[] { -2.5f, 0, 2.5f })
+                        Assert.AreEqual(float.PositiveInfinity, Rail(new Vector3(x, deck + .7f, 15 * side), Vector3.forward * side, 14), $"way onto the bridge at x {x}");
+                foreach (float z in new[] { -1.6f, 0, 1.6f })
+                    Assert.AreEqual(float.PositiveInfinity, Rail(new Vector3(15.5f, deck + .7f, z), Vector3.right, 3), $"way to the teleporter at z {z}");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(cannon); }
+        }
     }
 }
