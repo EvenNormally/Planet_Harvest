@@ -98,6 +98,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
   Randvertices, begrenztes Mesh-Budget pro Frame; Großabbau erscheint als „Schnitt“ in einem Bild, #435).
   `ChunkDeltaCodec` komprimiert Abbau-Deltas für Spielstand und Netzwerk.
+- **Starterze (#563):** Die Adern der Starthöhle stehen in `Planets/StarterOre` (rein, nicht im Bake). Wer Erze ändert, erhöht
+  `OreDistribution.Version` (Weltkennung); Pflanzen und Meeresfunde würfeln mit `ScatterKey` und bleiben dadurch stehen.
 - **Bodenbruch (#451–#453):** Abgebaute Zellen zerfallen in Brocken, sobald ihr Loch zu sehen ist (`Mining/GroundBreak*`, Naht
   `VoxelPlanet.Breaking`). Nur Anzeige, instanziert, kein GameObject je Brocken; Buchung und Zeitpunkt des Abbaus bleiben. Neue
   Abbauwege nennen ihren `BreakStyle` (nur hinten ergänzen), Gäste bekommen ihn als `BreakNote`.
@@ -127,6 +129,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   An Bord gibt es Werkzeuge, Stufen und Lizenzen (`Progression/UpgradeLicenses`), nie Fahrzeuge oder Maschinen; jeder Kauf prüft den
   Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen. Die Werkzeugwand
   hat kein Fenster (#524): Blick + E kauft oder rüstet aus; was ein Halter anbietet, sagt allein `Station/ToolOffer` (rein).
+  Die Figur ändert man nur am Kleiderspind im Quartier (`ST_Wardrobe`, #561), nicht im Titel oder Inventar.
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
   Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
@@ -175,6 +178,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
   (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
   reine Regeln in `Logistics/BeamBuild`) oder der Verknüpfen-Modus.
+  Die Strahl-Lizenz ist die Stufe aller Masten und Trichter, einzelne Knoten rüstet niemand aus (#560); der Sammeltrichter hat kein
+  Mengenlimit (#559).
 - **Klang (#533–#540):** Nur Anzeige, nie gespeichert oder gesendet; nach Laden und Beitreten klingt nichts, was schon steht. Alles
   spielt über `Audio/SoundBoard` (`Play`, `PlayAt`, `SoundLoop`, `SoundVoices`), nie über eigene Tonquellen. Was wann klingt, sagen
   reine Regeln (`StepSound`, `ToolTone`, `MachineTone`, `EngineTone`, `AmbienceMix`, `UiCues` …); die Szenenseite (`PlayerSound`,
