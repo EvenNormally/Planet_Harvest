@@ -725,7 +725,7 @@ namespace PlanetHarvest.Audio
         AmbWindHigh = 347,
         /// <summary>Meadow: soft alien insect-like chirrs and grass rustle, friendly, no earth birds</summary>
         AmbMeadow = 348,
-        /// <summary>Deep forest: leaves, wood creaks, far calls of unknown animals</summary>
+        /// <summary>Deep forest: mostly quiet; leaves stirring in a gust, now and then one wood creak or one far call of an unknown animal</summary>
         AmbForest = 349,
         /// <summary>Mushroom forest and spore fields: soft pops, breathy drones, drips</summary>
         AmbMushroom = 350,

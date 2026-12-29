@@ -4215,7 +4215,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: f08bf1211301c4d328a3cca8e1e8ca7c, type: 3}
     Gains:
-    - 0.15083426
+    - 0.110153936
     Pitch: 0
     Gap: 0
     Reach: 0
@@ -4226,7 +4226,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: b2a782166833d4939ad510297fa42223, type: 3}
     Gains:
-    - 0.19769697
+    - 0.092789754
     Pitch: 0
     Gap: 0
     Reach: 0
@@ -4237,7 +4237,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: 768538a345a1a4be88cf62a9ca8a01d8, type: 3}
     Gains:
-    - 0.17498468
+    - 0.14141648
     Pitch: 0
     Gap: 0
     Reach: 0
