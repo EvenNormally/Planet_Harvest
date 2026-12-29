@@ -1518,14 +1518,14 @@ namespace PlanetHarvest.Vehicles
                     if (t >= 1) calling = -1;
                     continue;
                 }
-                float hover = Mathf.Sin(Time.time * 2.2f + i) * .05f;
+                float hover = Bob(i);
                 var rider = s.rider >= 0 ? RiderTransform?.Invoke(s.rider) : null;
                 if (rider)
                 {
                     // The model hovers under the rider's feet (capsule centre 1.1 m above its lower end). The local rider
                     // turns with the view, which moves every frame; the body itself turns in physics steps (#472).
                     Quaternion facing = rider.TryGetComponent<Player.RadialPlayer>(out var local) ? local.ViewRotation : rider.rotation;
-                    body.SetPositionAndRotation(rider.position - facing * Vector3.up * (1.05f - hover), facing);
+                    body.SetPositionAndRotation(rider.position - facing * Vector3.up * (RiderRise - hover), facing);
                     if (local && rigs[i] != null && rigs[i].Springs != null) sprungNow = local;
                 }
                 else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
@@ -1547,6 +1547,28 @@ namespace PlanetHarvest.Vehicles
             if (sprungRider && sprungRider != sprungNow) sprungRider.LiftEyes(0);
             sprungRider = sprungNow;
         }
+
+        /// <summary>Middle of the rider's capsule over the origin of a hover vehicle (m).</summary>
+        private const float RiderRise = 1.05f;
+
+        private static float Bob(int index) => Mathf.Sin(Time.time * 2.2f + index) * .05f;
+
+        /// <summary>
+        /// Hover vehicles: the model's seat ("Sitzpunkt", on the sprung body) in the frame of the rider's capsule, for the figure
+        /// of a crew member. False for heavy vehicles, whose driver places the rider on the seat itself.
+        /// </summary>
+        public bool Saddle(VehicleKind kind, out Vector3 seat)
+        {
+            int i = (int)kind;
+            seat = default;
+            var body = bodies[i];
+            if (!body || Catalog[i].Heavy) return false;
+            if (!saddles[i] && !(saddles[i] = ModelLibrary.Find(body, "Sitzpunkt"))) return false;
+            seat = body.InverseTransformPoint(saddles[i].position) + Vector3.up * (Bob(i) - RiderRise);
+            return true;
+        }
+
+        private readonly Transform[] saddles = new Transform[Catalog.Length];
 
         /// <summary>Share of a hold in use (0 … 1), 0 without a hold.</summary>
         private float HoldShare(int index)

@@ -87,8 +87,8 @@ namespace PlanetHarvest.Tests
 
             var plate = setup.Place(ModuleKind.Floor, aim);
             setup.PoseOf(plate, out Vector3 position, out Quaternion rotation);
-            // The origin is a corner of the plate, so its middle lies 2.8 m off: less than half a degree.
-            Assert.Less(Lean(position, rotation), .5f);
+            // The origin is the middle of the plate (#568).
+            Assert.Less(Lean(position, rotation), .05f);
             if (distance == 45) Assert.Greater(Vector3.Angle(setup.Site(0).Up, position), 7f, "in the frame of site 0 it would lean visibly");
 
             // The 8 m platform has the origin in its middle.
@@ -105,10 +105,10 @@ namespace PlanetHarvest.Tests
             var frame = setup.Site(first.Address.Site);
             Assert.IsTrue(frame.IsFrame);
 
-            var check = setup.Check(ModuleKind.Floor, SurfaceGrid.PointOnPlane(frame, new Vector2(-10, 2)));
+            var check = setup.Check(ModuleKind.Floor, SurfaceGrid.PointOnPlane(frame, new Vector2(-12, 0)));
             Assert.IsTrue(check.Valid, check.Reason);
             Assert.IsFalse(check.FoundsSite);
-            Assert.AreEqual(new ModuleAddress(frame.Id, new Vector2Int(-6, 0), 0, 0), check.Address);
+            Assert.AreEqual(new ModuleAddress(frame.Id, new Vector2Int(-7, -1), 0, 0), check.Address);
             setup.PoseOf(first, out Vector3 a, out Quaternion level);
             Assert.AreEqual(12f, Vector3.Distance(a, check.Position), 1e-2f);
             Assert.AreEqual(level, check.Rotation, "the same up and the same direction");
@@ -119,7 +119,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ADetachedDeckInsideTheCircleOfAnotherConstructionFoundsItsOwnLevelFrame()
         {
-            // A second platform 26 m beside the first lies inside the first one's circle (32 m). In its plane it would lean
+            // A second platform 26 m beside the first lies inside the first one's circle (64 m). In its plane it would lean
             // by more than four degrees; standing apart it is a construction of its own and level where it stands.
             var setup = new Setup();
             var first = setup.Place(ModuleKind.Floor, BuildingFixture.OnSphere(45));
@@ -178,19 +178,81 @@ namespace PlanetHarvest.Tests
             var setup = new Setup();
             var first = setup.Place(ModuleKind.Floor, BuildingFixture.OnSphere(45));
             var frame = setup.Site(first.Address.Site);
-            var query = new ModuleQuery { Kind = ModuleKind.Floor, Aim = SurfaceGrid.PointOnPlane(frame, new Vector2(33, 2)) };
+            var query = new ModuleQuery { Kind = ModuleKind.Floor, Aim = SurfaceGrid.PointOnPlane(frame, new Vector2(65, 2)) };
             // Beyond the circle the ground founds a frame of its own; a part of the construction aimed at names its frame.
             Assert.IsTrue(setup.Check(query).FoundsSite);
             query.HasSite = true;
             query.Site = frame.Id;
             var rim = setup.Check(query);
-            Assert.AreEqual("place.siteEdge", rim.Reason);
+            Assert.AreEqual("construct.frameEdge", rim.Reason);
             Assert.AreEqual(frame.Id, rim.Site);
             // A site without parts is no construction to join (a guest names the frame it expects to found).
             query.Site = 77;
             Assert.IsTrue(setup.Check(query).FoundsSite);
             query.Site = 0;
             Assert.IsTrue(setup.Check(query).FoundsSite);
+        }
+
+        // ------------------------------------------------------------------ close to the planet heart
+
+        /// <summary>Metres from the centre: surface, top of the core material, inside it, on the heart; and the widest square deck.</summary>
+        [TestCase(340f, 84), TestCase(61f, 36), TestCase(30f, 20), TestCase(20.2f, 12)]
+        public void ADeckStandsLevelAndGrowsAtEveryDepth(float distance, int side)
+        {
+            var setup = new Setup();
+            var world = new ModuleWorld { CompletedContracts = 16, HeartRadius = 20 };
+            ModuleCheck Look(in ModuleQuery q) => ModuleRules.Check(q, setup.Modules, setup.Buildings, setup.Sites, setup.Wallet, world);
+            var check = Look(new ModuleQuery { Kind = ModuleKind.Floor, Aim = new Vector3(.3f, -.8f, .5f).normalized * distance });
+            Assert.IsTrue(check.Valid, check.Reason);
+            Assert.IsTrue(check.FoundsSite);
+            Assert.Less(Lean(check.Position, check.Rotation), .05f);
+            Assert.IsTrue(ModuleRules.Place(check, ModuleKind.Floor, setup.Modules, setup.Sites, setup.Wallet, out int id));
+            var frame = setup.Site(setup.Modules.Find(id).Address.Site);
+
+            // The corner plate of the square still fits, the one of the next larger square does not.
+            float corner = side * .5f - 2;
+            ModuleQuery At(float x, int level = 0) => new ModuleQuery
+            {
+                Kind = ModuleKind.Floor, Aim = SurfaceGrid.PointOnPlane(frame, new Vector2(x, x), level), Level = level, HasSite = true, Site = frame.Id
+            };
+            var rim = Look(At(corner));
+            Assert.IsTrue(rim.Valid, rim.Reason);
+            Assert.AreEqual("construct.frameEdge", Look(At(corner + 4)).Reason);
+            Assert.Less(Lean(rim.Position, rim.Rotation), 26.6f, "walkable even against the radial pull");
+        }
+
+        [Test]
+        public void LowLevelsAreNarrowerAndNoneLiesInTheHeart()
+        {
+            var setup = new Setup();
+            var world = new ModuleWorld { CompletedContracts = 16, HeartRadius = 20 };
+            ModuleCheck Look(in ModuleQuery q) => ModuleRules.Check(q, setup.Modules, setup.Buildings, setup.Sites, setup.Wallet, world);
+            setup.Place(ModuleKind.Floor, Vector3.right * 61);
+            var frame = setup.Site(1);
+            ModuleQuery At(float x, int level) => new ModuleQuery
+            {
+                Kind = ModuleKind.Floor, Aim = SurfaceGrid.PointOnPlane(frame, new Vector2(x, 0), level), Level = level, HasSite = true, Site = 1
+            };
+            Assert.IsTrue(Look(At(16, 0)).Valid);
+            Assert.AreEqual("construct.frameEdge", Look(At(16, -40)).Reason, "21 m from the centre the circle is 10.5 m");
+            Assert.IsTrue(Look(At(4, -40)).Valid);
+            Assert.AreEqual("place.inHeart", Look(At(0, -43)).Reason);
+            Assert.AreEqual("place.inHeart", Look(At(0, -62)).Reason, "beyond the centre");
+        }
+
+        [Test]
+        public void ADeckInTheMineBelowAPlatformIsAConstructionOfItsOwn()
+        {
+            var setup = new Setup();
+            var above = setup.Place(ModuleKind.Platform, BuildingFixture.OnSphere(45));
+            Vector3 up = BuildingFixture.OnSphere(45).normalized;
+            Assert.AreEqual(above.Address.Site, ModuleRules.FindSite(setup.Sites, setup.Modules, up * (Radius - 16)), "four storeys below: the same house");
+            var deep = setup.Check(ModuleKind.Floor, up * (Radius - 100));
+            Assert.IsTrue(deep.Valid, deep.Reason);
+            Assert.IsTrue(deep.FoundsSite);
+            Assert.Less(Vector3.Distance(up * (Radius - 100), deep.Position), .01f, "where it was aimed, not under the platform");
+            Assert.AreEqual(above.Address.Site, ModuleRules.FindSite(setup.Sites, setup.Modules, up * (Radius - 100), above.Address.Site),
+                "the construction aimed at wins");
         }
 
         // ------------------------------------------------------------------ sites
@@ -397,8 +459,8 @@ namespace PlanetHarvest.Tests
         {
             var setup = new Setup();
             var first = setup.Place(ModuleKind.Floor, BuildingFixture.OnSphere(45));
-            // A second construction whose frame starts 2 m further on; its own plate stands off to the side.
-            Assert.AreEqual(SiteFounding.Founded, setup.Sites.Found(BuildingFixture.OnSphere(47), Vector3.forward, SiteKind.Frame, out var second));
+            // A second construction whose frame starts 1 m further on; its own plate stands off to the side.
+            Assert.AreEqual(SiteFounding.Founded, setup.Sites.Found(BuildingFixture.OnSphere(46), Vector3.forward, SiteKind.Frame, out var second));
             setup.Modules.Add(ModuleKind.Floor, new ModuleAddress(second.Id, new Vector2Int(6, 0), 0, 0));
             ModuleQuery Over(int level) => new ModuleQuery
             {

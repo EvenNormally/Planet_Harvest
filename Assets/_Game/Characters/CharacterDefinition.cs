@@ -10,7 +10,7 @@ namespace PlanetHarvest.Characters
     [CreateAssetMenu(menuName = "Planet Harvest/Charakter", fileName = "CHR_")]
     public sealed class CharacterDefinition : ScriptableObject
     {
-        [Tooltip("Stabiler Schlüssel (orange, blue, yellow, green); Text über char.<key>.")]
+        [Tooltip("Stabiler Schlüssel (orange, blue, yellow, green, red); Text über char.<key>.")]
         [SerializeField] private string key = "orange";
         [SerializeField] private GameObject prefab;
         [Tooltip("Anzugfarbe für Menüs und Karten.")]

@@ -17,6 +17,7 @@ namespace PlanetHarvest.Editor
     public sealed class CharacterModelImport : AssetPostprocessor
     {
         public const string ModelFolder = "Assets/_Game/Art/Models/Characters";
+        public const string TextureFolder = "Assets/_Game/Art/Textures/Characters";
         public const string ManifestFolder = "Tools/Blender/charaktere/manifest";
         /// <summary>Share of the screen height a level is shown down to (lodBias 1); below the last one the miner disappears.</summary>
         private static readonly float[] Heights = { .22f, .07f, .004f };
@@ -75,6 +76,20 @@ namespace PlanetHarvest.Editor
                 .Select(p => JsonUtility.FromJson<Manifest>(File.ReadAllText(p))).Where(m => m != null && !string.IsNullOrEmpty(m.fbx));
         }
 
+        private void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(TextureFolder + "/", StringComparison.Ordinal)) return;
+            var importer = (TextureImporter)assetImporter;
+            bool relief = assetPath.EndsWith("_Normal.png", StringComparison.Ordinal);
+            importer.textureType = relief ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            importer.sRGBTexture = !relief;
+            importer.alphaSource = TextureImporterAlphaSource.None;
+            importer.mipmapEnabled = true;
+            importer.anisoLevel = 4;
+            importer.maxTextureSize = 2048;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+        }
+
         private void OnPreprocessModel()
         {
             if (!IsCharacterModel(assetPath)) return;
@@ -84,6 +99,7 @@ namespace PlanetHarvest.Editor
             importer.bakeAxisConversion = true;
             importer.addCollider = false;
             importer.importNormals = ModelImporterNormals.Import;
+            importer.importTangents = ModelImporterTangents.CalculateMikk;   // the relief is baked in this space
             importer.importBlendShapes = false;
             importer.importCameras = false;
             importer.importLights = false;

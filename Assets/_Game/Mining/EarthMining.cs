@@ -874,6 +874,8 @@ namespace PlanetHarvest.Mining
             Modules = new GameObject("Bauteile").AddComponent<global::PlanetHarvest.Construction.ModuleRegistry>();
             Modules.transform.SetParent(planet.transform.parent, false);
             Modules.Initialize(this);
+            // On decks and on the cannon's platform "down" is the deck's own, everywhere else the planet centre (#567).
+            player.HomeGravity = new global::PlanetHarvest.Construction.DeckGravity(planet.transform, Modules.Ledger, Sites, Elevator);
             // Grid buildings (plan §3–§4): scene objects, endpoints, robot takers, pump hub, depot, workshop delivery.
             Buildings = new GameObject("Gebäude").AddComponent<BuildingRegistry>();
             Buildings.transform.SetParent(planet.transform.parent, false);

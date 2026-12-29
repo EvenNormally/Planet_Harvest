@@ -12,18 +12,19 @@ namespace PlanetHarvest.Editor
 {
     /// <summary>
     /// Builds everything the playable miners need from the imported models (Art/Models/Characters/CH_Player_*.fbx):
-    /// the materials (MAT_CharacterVisor/Pack/Glass; the suit uses FieldFinish, lamps FieldGlow), one animator controller
+    /// the materials (MAT_CharacterVisor/Pack/Glass, MAT_CharacterSuit_&lt;Name&gt; with the baked textures; lamps use FieldGlow), one animator controller
     /// (clips of the orange miner) with an override per character and an upper-body mask, the prefabs
     /// PF_PlayerCharacter_&lt;Name&gt; and PF_CharacterPreview, the CharacterDefinition assets and the CharacterCatalog,
     /// linked into the ModelLibrary. Safe to run again: existing assets are updated in place (their GUIDs stay).
     /// </summary>
     public static class CharacterAssetBuilder
     {
-        public static readonly string[] Names = { "Orange", "Blue", "Yellow", "Green" };
-        private static readonly string[] Keys = { "orange", "blue", "yellow", "green" };
+        public static readonly string[] Names = { "Orange", "Blue", "Yellow", "Green", "Red" };
+        private static readonly string[] Keys = { "orange", "blue", "yellow", "green", "red" };
         private static readonly Color[] Suits =
         {
-            new Color32(238, 120, 31, 255), new Color32(125, 165, 200, 255), new Color32(242, 174, 28, 255), new Color32(134, 153, 84, 255)
+            new Color32(238, 120, 31, 255), new Color32(125, 165, 200, 255), new Color32(242, 174, 28, 255), new Color32(134, 153, 84, 255),
+            new Color32(194, 36, 42, 255)
         };
 
         private const string MaterialFolder = "Assets/_Game/Art/Materials/Characters";
@@ -38,13 +39,13 @@ namespace PlanetHarvest.Editor
             ("Idle", 0, 0), ("Stroll", 0, 1), ("Walk", 0, 1), ("Run", 0, 1), ("WalkBack", 0, -1), ("StrafeLeft", -1, 0), ("StrafeRight", 1, 0)
         };
         private static readonly string[] OtherClips =
-            { "JumpUp", "Fall", "Land", "Cheer", "Swim", "SwimTread", "Ride", "Hold", "Drill" };
+            { "JumpUp", "Fall", "Land", "Cheer", "Swim", "SwimTread", "Ride", "Hold", "Drill", "Climb", "ClimbHang" };
         /// <summary>Upper-body triggers, in the order of <c>Characters.Gesture</c>.</summary>
         private static readonly string[] Gestures = { "Switch", "Interact", "Deliver", "Wave", "Clap", "Point", "Shrug", "HighFive" };
         /// <summary>Whole-body emote loops and their value of the parameter "Emote" (<c>Characters.Emote</c>).</summary>
         private static readonly (string clip, int emote)[] EmoteLoops = { ("Dance", 1), ("SitGround", 2), ("SitSeat", 3) };
         private static readonly string[] UpperBones =
-            { "Chest", "Neck", "Head", "HelmetSocket", "Shoulder_", "UpperArm_", "LowerArm_", "Hand_", "ToolSocket" };
+            { "Chest", "Neck", "Head", "HelmetSocket", "Shoulder_", "UpperArm_", "LowerArm_", "Hand_", "Fingers_", "Thumb_", "ToolSocket" };
 
         [MenuItem("Planet Harvest/Charaktere/Assets erzeugen")]
         public static void BuildAll()
@@ -65,6 +66,7 @@ namespace PlanetHarvest.Editor
             for (int i = 0; i < Names.Length; i++)
             {
                 RuntimeAnimatorController runtime = i == 0 ? controller : Override(controller, models[i], Names[i]);
+                materials["PH_finish"] = Suit(Names[i]);
                 var prefab = Prefab(Names[i], models[i], runtime, materials);
                 var rect = manifests.TryGetValue("CH_Player_" + Names[i], out var manifest) && manifest.faceRect?.Length == 4
                     ? new Vector4(manifest.faceRect[0], manifest.faceRect[1], manifest.faceRect[2], manifest.faceRect[3])
@@ -106,16 +108,27 @@ namespace PlanetHarvest.Editor
 
         private static Dictionary<string, Material> Materials()
         {
-            var finish = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/FieldFinish.mat");
             var glow = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/FieldGlow.mat");
             return new Dictionary<string, Material>
             {
-                ["PH_finish"] = finish,
                 ["PH_glow_lamp"] = glow,
                 ["PH_visor"] = MaterialAsset("MAT_CharacterVisor", CharacterRig.VisorShader, m => m.enableInstancing = false),
                 ["PH_pack"] = MaterialAsset("MAT_CharacterPack", CharacterRig.PackShader, null),
                 ["PH_glass"] = MaterialAsset("MAT_CharacterGlass", "Planet Harvest/Character Glass", null),
             };
+        }
+
+        /// <summary>The shell of one miner with its baked colour and relief (Tools/Blender/figur_neu/spiel.py).</summary>
+        private static Material Suit(string name)
+        {
+            Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{CharacterModelImport.TextureFolder}/TX_Character_{name}_{kind}.png")
+                ?? throw new FileNotFoundException($"Textur TX_Character_{name}_{kind} fehlt (Tools/Blender/charaktere/build_characters.py).");
+            Texture2D colour = Map("Color"), relief = Map("Normal");
+            return MaterialAsset("MAT_CharacterSuit_" + name, "Planet Harvest/Character Suit", m =>
+            {
+                m.SetTexture("_BaseMap", colour);
+                m.SetTexture("_BumpMap", relief);
+            });
         }
 
         private static Material MaterialAsset(string name, string shaderName, System.Action<Material> setup)
@@ -228,7 +241,15 @@ namespace PlanetHarvest.Editor
             swim.motion = swimTree;
             swim.writeDefaultValues = false;
             var ride = State(baseMachine, "Ride", model);
-            foreach (var (state, mode) in new[] { (swim, 1), (ride, 2) })
+            // climbing: hands and boots stay on the rock at the clip's own speed, the rig sets the pace (Characters/RockHold)
+            var climb = State(baseMachine, "Climb", model);
+            var hang = State(baseMachine, "ClimbHang", model);
+            foreach (var state in new[] { climb, hang })
+            {
+                state.speedParameter = "Pace";
+                state.speedParameterActive = true;
+            }
+            foreach (var (state, mode) in new[] { (swim, 1), (ride, 2), (climb, 3), (hang, 4) })
             {
                 var enter = baseMachine.AddAnyStateTransition(state);
                 enter.AddCondition(AnimatorConditionMode.Equals, mode, "Mode");

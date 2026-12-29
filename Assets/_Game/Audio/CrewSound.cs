@@ -31,7 +31,7 @@ namespace PlanetHarvest.Audio
             public bool Linked, Placed, Air, Swims;
             public Vector3 At;
             public CrewLocation Location;
-            public float Speed, Fall, Heat;
+            public float Speed, Fall, Heat, Grip;
             public StepCadence Cadence;
             public ToolRun Run;
             public MiningTool Tool;
@@ -133,6 +133,18 @@ namespace PlanetHarvest.Audio
                 known.Air = true;
                 known.Fall = Mathf.Max(-climb, Mathf.Lerp(known.Fall, 0, seconds * 2));
                 known.Cadence.Stand();
+                return;
+            }
+            if (!swims && (act & ExpeditionCrew.ActClimbing) != 0)
+            {
+                known.Air = false;
+                known.Fall = 0;
+                known.Cadence.Stand();
+                known.Grip += way.magnitude;
+                if (known.Grip < WallClimb.GripWay) return;
+                known.Grip = 0;
+                // The hold is not in the pose: what lies beside the miner is mostly what it climbs.
+                SoundBoard.PlayAt(StepSound.On(MaterialId.Stone), place, .7f);
                 return;
             }
             if (known.Air)

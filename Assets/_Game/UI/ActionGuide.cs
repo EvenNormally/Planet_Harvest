@@ -68,6 +68,8 @@ namespace PlanetHarvest.UI
 
         /// <summary>What is unlocked or built, so the list never offers a key that does nothing.</summary>
         public bool Scanner, Sonar, Collector, Beams, Robots, GiantRobots, Removable, Skills, Dynamite, Dash, Thrust;
+        /// <summary>A rock face too high to jump on, and the player needs a way up (backpack full, looking up, already climbing).</summary>
+        public bool ClimbOut;
     }
 
     /// <summary>
@@ -144,6 +146,8 @@ namespace PlanetHarvest.UI
                 into.Add(new GuideAction(null, GuideKey.ToolOption, Icon.ActRotate, "guide.option", GuideTier.Hand));
             else if (c.Hand == GuideHand.Scanner && c.ScannerFilter)
                 into.Add(new GuideAction(null, GuideKey.ToolOption, Icon.ActRotate, "guide.filter", GuideTier.Hand));
+            var climb = new GuideAction(Jump, GuideKey.None, Icon.ActJump, "guide.climb", c.ClimbOut ? GuideTier.Hand : GuideTier.More, null, true);
+            if (c.OnPlanet && c.ClimbOut) into.Add(climb);
             if (c.OnPlanet) into.Add(new GuideAction(BuildPlan, GuideKey.None, Icon.ActBuild, "guide.buildPlan", GuideTier.Common));
             into.Add(new GuideAction(null, GuideKey.Inventory, Icon.Backpack, "guide.inventory", GuideTier.Common));
             into.Add(new GuideAction(null, GuideKey.Help, Icon.ActList, "guide.help", GuideTier.Common));
@@ -167,6 +171,7 @@ namespace PlanetHarvest.UI
             into.Add(new GuideAction(null, GuideKey.Emote, Icon.Emote, "guide.emote", GuideTier.More, null, true));
             into.Add(new GuideAction(Sprint, GuideKey.None, Icon.ActWalk, "guide.sprint", GuideTier.More, null, true));
             into.Add(new GuideAction(Jump, GuideKey.None, Icon.ActJump, c.Thrust ? "guide.thrust" : "guide.jump", GuideTier.More, null, c.Thrust));
+            if (c.OnPlanet && !c.ClimbOut) into.Add(climb);
             if (c.Dash) into.Add(new GuideAction(Dash, GuideKey.None, Icon.Speed, "guide.dash", GuideTier.More));
             into.Add(new GuideAction(null, GuideKey.Settings, Icon.ActPower, "guide.settings", GuideTier.More));
             into.Add(new GuideAction(null, GuideKey.Pause, Icon.ActList, "guide.pause", GuideTier.More));

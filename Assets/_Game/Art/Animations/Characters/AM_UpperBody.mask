@@ -41,6 +41,10 @@ AvatarMask:
     m_Weight: 1
   - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_L/UpperArm_L/LowerArm_L/Hand_L
     m_Weight: 1
+  - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_L/UpperArm_L/LowerArm_L/Hand_L/Fingers_L
+    m_Weight: 1
+  - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_L/UpperArm_L/LowerArm_L/Hand_L/Thumb_L
+    m_Weight: 1
   - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_R
     m_Weight: 1
   - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_R/UpperArm_R
@@ -49,9 +53,15 @@ AvatarMask:
     m_Weight: 1
   - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_R/UpperArm_R/LowerArm_R/Hand_R
     m_Weight: 1
+  - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_R/UpperArm_R/LowerArm_R/Hand_R/Fingers_R
+    m_Weight: 1
+  - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_R/UpperArm_R/LowerArm_R/Hand_R/Thumb_R
+    m_Weight: 1
   - m_Path: Rig/Root/Hips/Spine/Chest/Shoulder_R/UpperArm_R/LowerArm_R/Hand_R/ToolSocket
     m_Weight: 1
   - m_Path: Rig/Root/Hips/UpperLeg_L
+    m_Weight: 0
+  - m_Path: Rig/Root/Hips/UpperLeg_L/Knee_L
     m_Weight: 0
   - m_Path: Rig/Root/Hips/UpperLeg_L/LowerLeg_L
     m_Weight: 0
@@ -60,6 +70,8 @@ AvatarMask:
   - m_Path: Rig/Root/Hips/UpperLeg_L/LowerLeg_L/Foot_L/Toe_L
     m_Weight: 0
   - m_Path: Rig/Root/Hips/UpperLeg_R
+    m_Weight: 0
+  - m_Path: Rig/Root/Hips/UpperLeg_R/Knee_R
     m_Weight: 0
   - m_Path: Rig/Root/Hips/UpperLeg_R/LowerLeg_R
     m_Weight: 0

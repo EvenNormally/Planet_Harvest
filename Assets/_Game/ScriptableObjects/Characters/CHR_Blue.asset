@@ -15,4 +15,4 @@ MonoBehaviour:
   key: blue
   prefab: {fileID: 9090950359630009941, guid: 3c9d091c6e76c48fca6fedf26587e0c8, type: 3}
   suit: {r: 0.49019608, g: 0.64705884, b: 0.78431374, a: 1}
-  faceRect: {x: 0.0452, y: 0.075, z: 0.9548, w: 0.935}
+  faceRect: {x: 0, y: 0, z: 1, w: 1}

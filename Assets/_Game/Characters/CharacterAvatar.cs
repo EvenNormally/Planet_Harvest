@@ -79,6 +79,20 @@ namespace PlanetHarvest.Characters
             if (heldTool >= 0) HoldTool(heldTool);
         }
 
+        /// <summary>Hips of the clip "Ride" over the soles (0.5 m, char_anims.ride) less the pelvis under them.</summary>
+        private const float RideHips = .46f;
+
+        /// <summary>
+        /// Riding a hover vehicle: the figure kneels on <paramref name="seat"/> (in the frame of this root) while the root stays
+        /// the player's capsule, which carries the vehicle. Null: feet at the capsule's lower end again.
+        /// </summary>
+        public void SitOn(Vector3? seat)
+        {
+            if (!Rig) return;
+            Vector3 feet = seat is { } at ? at + Vector3.down * RideHips : centred ? Vector3.down * CentreHeight : Vector3.zero;
+            if (Rig.transform.localPosition != feet) Rig.transform.localPosition = feet;
+        }
+
         /// <summary>Shows a tool in the hand (-1 = none); switching between two tools plays the switch gesture.</summary>
         public void HoldTool(int index)
         {

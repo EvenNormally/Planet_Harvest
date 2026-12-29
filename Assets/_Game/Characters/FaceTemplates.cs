@@ -5,7 +5,7 @@ namespace PlanetHarvest.Characters
 {
     /// <summary>
     /// The colours of the face editor and the twelve face templates. The four reference faces (Docs/Art/Referenzen/
-    /// Referenz_Charaktere.png) are the defaults of the four miners. Template names are localization keys "face.t.&lt;key&gt;".
+    /// Referenz_Charaktere.png) and the grin of the red one are the defaults of the miners. Template names are localization keys "face.t.&lt;key&gt;".
     /// </summary>
     public static class FaceTemplates
     {
@@ -204,8 +204,8 @@ namespace PlanetHarvest.Characters
             }),
         };
 
-        /// <summary>Template index of the default face of each miner (0 Orange, 1 Blue, 2 Yellow, 3 Green).</summary>
-        private static readonly int[] Defaults = { 0, 2, 3, 1 };
+        /// <summary>Template index of the default face of each miner (0 Orange, 1 Blue, 2 Yellow, 3 Green, 4 Red).</summary>
+        private static readonly int[] Defaults = { 0, 2, 3, 1, 9 };
 
         public static Template Find(string key)
         {

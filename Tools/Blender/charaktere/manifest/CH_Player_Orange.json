@@ -3,15 +3,15 @@
  "fbx": "Assets/_Game/Art/Models/Characters/CH_Player_Orange.fbx",
  "blend": "blend/CH_Player_Orange.blend",
  "triangles": {
-  "LOD0": 11808,
-  "LOD1": 3978,
-  "LOD2": 1390
+  "LOD0": 19899,
+  "LOD1": 5950,
+  "LOD2": 2988
  },
  "faceRect": [
-  0.0429,
-  0.075,
-  0.9571,
-  0.935
+  0.0,
+  0.0,
+  1.0,
+  1.0
  ],
  "fps": 24,
  "clips": [
@@ -203,6 +203,20 @@
    "loop": false,
    "speed": 0.0,
    "stride": 0.0
+  },
+  {
+   "name": "Climb",
+   "frames": 16,
+   "loop": true,
+   "speed": 2.0,
+   "stride": 1.3333
+  },
+  {
+   "name": "ClimbHang",
+   "frames": 20,
+   "loop": true,
+   "speed": 1.5,
+   "stride": 1.25
   }
  ]
 }

@@ -21,7 +21,9 @@ namespace PlanetHarvest.Characters
         private struct Leg
         {
             public Transform Upper, Lower, Foot, Toe;
-            public Quaternion SavedUpper, SavedLower, SavedFoot;
+            /// <summary>Knee cap, turns half as far as the knee (char_kit.KNEE_SHARE); may be missing.</summary>
+            public Transform Cap;
+            public Quaternion SavedUpper, SavedLower, SavedFoot, SavedCap;
             // ground under the foot: height against the figure's level and normal, both eased
             public float Height;
             public Vector3 Normal;
@@ -59,6 +61,7 @@ namespace PlanetHarvest.Characters
                 leg.Lower = ModelLibrary.Find(figure, "LowerLeg" + side);
                 leg.Foot = ModelLibrary.Find(figure, "Foot" + side);
                 leg.Toe = ModelLibrary.Find(figure, "Toe" + side);
+                leg.Cap = ModelLibrary.Find(figure, "Knee" + side);
                 complete &= leg.Upper && leg.Lower && leg.Foot && leg.Toe;
                 if (!complete) return;
                 leg.Normal = figure.up;
@@ -79,6 +82,7 @@ namespace PlanetHarvest.Characters
                 leg.Upper.localRotation = leg.SavedUpper;
                 leg.Lower.localRotation = leg.SavedLower;
                 leg.Foot.localRotation = leg.SavedFoot;
+                if (leg.Cap) leg.Cap.localRotation = leg.SavedCap;
             }
         }
 
@@ -105,6 +109,7 @@ namespace PlanetHarvest.Characters
                 leg.SavedUpper = leg.Upper.localRotation;
                 leg.SavedLower = leg.Lower.localRotation;
                 leg.SavedFoot = leg.Foot.localRotation;
+                if (leg.Cap) leg.SavedCap = leg.Cap.localRotation;
             }
             savedHips = hips.localPosition;
             applied = true;
@@ -122,6 +127,9 @@ namespace PlanetHarvest.Characters
             leg.Upper.rotation = Quaternion.FromToRotation(knee - hip, newKnee - hip) * leg.Upper.rotation;
             knee = leg.Lower.position;
             leg.Lower.rotation = Quaternion.FromToRotation(leg.Foot.position - knee, newAnkle - knee) * leg.Lower.rotation;
+            // the shin turned by this much under the thigh: the cap takes half of it
+            if (leg.Cap)
+                leg.Cap.localRotation = Quaternion.Slerp(Quaternion.identity, leg.Lower.localRotation * Quaternion.Inverse(leg.SavedLower), .5f) * leg.SavedCap;
             leg.Foot.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(up, leg.Normal), leg.Stance * weight) * sole;
         }
 

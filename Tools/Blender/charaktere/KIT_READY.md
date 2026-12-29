@@ -32,6 +32,8 @@ Abspieltempo in Unity: `animator.speed = echtes Tempo / speed` (Maßstab der Fig
 | `WalkBack` | 3,0 | rückwärts (−Z) |
 | `StrafeLeft` | 3,5 | links (−X) |
 | `StrafeRight` | 3,5 | rechts (+X) |
+| `Climb` | 2,0 | am Fels hinauf (+Y), nicht über den Boden |
+| `ClimbHang` | 1,5 | unter der Decke Kopf voran (−Z) |
 | alle übrigen (`Idle`, `JumpUp`, `Fall`, `Land`, `Cheer`, `Hold`, `Drill`, `Switch`, `Interact`, `Deliver`, `Swim`, `SwimTread`, `Ride`, `Wave`, `Dance`, `SitGround`, `SitSeat`, `Clap`, `Point`, `Shrug`, `HighFive`) | 0 | keine |
 
 Phasenlage: `Stroll`, `Walk`, `Run`, `WalkBack` und die Seitschritte beginnen bei t = 0 mit dem Aufsatz des linken Fußes,
@@ -60,51 +62,33 @@ der rechte setzt bei t = 0,5 auf. In einem Mischbaum mit normierter Zeit laufen 
   0,40 m rechts und 0,31 m vor der Wurzel (Yellow 0,49 / 0,35). Rechte Hände zweier Figuren treffen sich also, wenn beide sich mit
   0,8 m Abstand und 0,8 m seitlichem Versatz (der andere steht rechts) gegenüberstehen.
 
+### Klettern
+
+| Clip | Bilder | Inhalt |
+| --- | --- | --- |
+| `Climb` | 16, Schleife | Wand 0,375 m vor der Wurzel (`CLIMB_WALL`); rechte Hand und linker Fuß halten Bild 0 bis 5, die anderen ab Bild 8 |
+| `ClimbHang` | 20, Schleife | dieselbe Bewegung um 90° gekippt, Felsdecke 2,2 m über den Sohlen (`HANG_CEILING`) |
+
+- Beide Maße stehen auch in `Characters/RockHold.cs`, die Tempi in `Player/WallClimb.cs`; nur gemeinsam ändern.
+- `clipcheck.rock`: höchstens 2 cm im Fels, haltende Hand oder Sohle höchstens 3 cm davon weg und höchstens 2 cm Rutschen.
+- Schnell an einem Clip arbeiten: `--no-export --clipcheck --only Climb,ClimbHang`. Vor dem Export immer die volle Prüfung.
+
 ## Körper
 
-Neu gebaut am 23.12.2026 nach `Docs/Art/Referenzen/Referenz_Charaktere.png` (`char_specs.py` Maße und Teile, `char_kit.py`
-Bauteile und Schattierung). Rig unverändert: 25 Knochen, gleiche Namen, Füße y = 0, Hüfte y = 0,80.
+Seit 29.12.2026 (#574) kommen die Formen aus `../figur_neu` (`wesen.py` Maße, `panzer.py` Platten); `spiel.py` dort macht daraus das
+Spielmodell: verdeckte Flächen weg, 19 900 / 5 950 / 2 990 Dreiecke, eine UV-Karte, gebackene Farbe (2048²) und Relief (1024²) in
+`Assets/_Game/Art/Textures/Characters`. Füße y = 0, Hüfte y = 0,80, Knochennamen wie bisher.
 
-Gelenke von Orange in Metern (Unity-Raum, rechte Seite; x der übrigen Figuren mal `W`, Fuß zusätzlich `BOOT`):
+- **Neue Knochen:** `Knee_*` (unter `UpperLeg_*`), `Fingers_*` und `Thumb_*` (unter `Hand_*`). Clips setzen sie nie selbst: `apply_pose` dreht
+  die Kniescheibe halb so weit wie das Knie und liest den Griff aus `Grip_L|R` (0 offen, 1 Faust).
+- Jede Platte hängt an genau einem Knochen und verformt sich nie. Nur der dunkle Innenanzug (Flächenattribut `inner`) biegt sich;
+  `clipcheck` überspringt ihn.
+- Pixelgesicht: UV0 des Visiers liegt genau auf der Anzeige, `faceRect` ist bei allen (0, 0, 1, 1).
+- `char_specs.py` beschreibt die alten Figuren und dient nur noch `common/rider.py` (Platzprüfung der Fahrzeuge; die neue gelbe Figur ist
+  gleich breit bis auf 1,5 %).
 
-| Kopf von | x | y | z |
-| --- | --- | --- | --- |
-| `UpperArm_R` | 0,232 | 1,310 | −0,008 |
-| `LowerArm_R` | 0,300 | 1,105 | −0,018 |
-| `Hand_R` | 0,358 | 0,912 | 0,012 |
-| `UpperLeg_R` | 0,122 | 0,800 | 0 |
-| `LowerLeg_R` | 0,150 | 0,500 | 0,018 |
-| `Foot_R` | 0,178 | 0,170 | −0,022 |
-| `Toe_R` (Ballen) | 0,192 | 0,050 | 0,125 |
-| `Neck` / `Head` | 0 | 1,420 / 1,500 | −0,010 |
-
-- **Die Beine stehen nach unten leicht auseinander** (Hüfte 0,122, Knöchel 0,178), Arme hängen etwa 17 Grad ab.
-- **Abrollen (umgesetzt):** Stiefelschale, Sohle und Profilkerben benutzen dieselbe Gewichtsfunktion (`build_boot`,
-  `weights`): vor dem Ballen `Toe_*` = 1, dahinter `Foot_*` = 1, Übergang 6 cm um den Kopf von `Toe_*`, darin drei
-  Querschnitte (Ballen −3,5 / 0 / +3,5 cm) in Wand, Ober- und Unterseite. Ballengelenk 5 cm über der Sohle, tiefster
-  Punkt der Sohle y = 0. Zwischen y 0,14 und 0,215 geht der Schaft weich von `Foot_*` in `LowerLeg_*` über;
-  Stulpe und Schienbein hängen ganz an `LowerLeg_*`.
-- **Knie bis 110 Grad, Ellbogen bis 110 Grad** ohne offene Stelle: dunkle Manschette über beide Knochen, darin eine Kugel;
-  die farbigen Schalen sind starr. Knieschoner hängen an `LowerLeg_*`.
-- Platz am Kopf: Ohrkapseln reichen bis x = ±0,32 (Yellow ±0,36, Funkkasten von Blue +0,38), der Helm bis y = 2,00
-  (Yellow 2,01). `HelmetSocket` liegt bei y 1,96 bis 1,98.
-  Arme über Kopfhöhe brauchen deshalb Abspreizung nach außen.
-- **Tiefe des Rumpfs:** Der Brustkorb ist vorn und hinten tief, läuft nach vorn aber schmaler zu (`Torso.egg`, `EGG`; breite
-  Figuren stärker), damit gebeugte Unterarme daran vorbeikommen. Wer `EGG` senkt oder Gürteltaschen und Gurtlaschen nach außen
-  rückt, muss `--clipcheck` neu laufen lassen. Bekannt: Yellow, Clip `Interact`, rechter Unterarm streift den Schultergurt.
-- Schattierung: Facetten flach, schmale Fasen weich (`shade_mesh`, eigene Ecknormalen). Kein Zusammenfallen von LOD0:
-  Jede Stufe wird passend gebaut, `decimate` greift nur bei LOD1 und LOD2.
-- Pixelgesicht: UV0 des Visiers wie bisher (u von der rechten Seite der Figur zur linken, v nach oben); das Anzeigefeld
-  `faceRect` ist größer als früher und steht im Manifest. Die Gesichter in `FACES` sind aus der Referenz abgelesen und
-  dienen nur der Vorschau; im Spiel gilt `Characters/FaceTemplates.cs`.
-
-Prüfen ohne Export:
-
-```
-Blender --background --factory-startup --python build_characters.py -- Orange --no-export --no-anims --compare out
-Blender … -- Orange --no-export --no-anims --bend out/beuge     (Hocke, Arme, Schritt, Zehenknick)
-Blender … -- Orange --no-export --no-anims --parts               (Dreiecke je Knochen und Farbe)
-```
+Schnell an Clips arbeiten: `build_characters.py -- Orange --quick --no-export --clipcheck --only Climb`. Danach in Unity
+**Planet Harvest → Charaktere → Assets erzeugen**.
 
 ## Bewegung
 

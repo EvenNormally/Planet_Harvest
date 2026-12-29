@@ -170,13 +170,13 @@ namespace PlanetHarvest.Tests
         [Test]
         public void EveryFigureHasTheClipsOfTheEmotes()
         {
-            foreach (string colour in new[] { "Orange", "Blue", "Yellow", "Green" })
+            foreach (string colour in new[] { "Orange", "Blue", "Yellow", "Green", "Red" })
             {
                 string path = $"Assets/_Game/Art/Models/Characters/CH_Player_{colour}.fbx";
                 var clips = new System.Collections.Generic.HashSet<string>();
                 foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
                     if (asset is AnimationClip clip && !clip.name.StartsWith("__")) clips.Add(clip.name);
-                foreach (string name in new[] { "Dance", "SitGround", "SitSeat", "Clap", "Point", "Shrug", "HighFive", "Wave", "Cheer" })
+                foreach (string name in new[] { "Dance", "SitGround", "SitSeat", "Clap", "Point", "Shrug", "HighFive", "Wave", "Cheer", "Climb", "ClimbHang" })
                     Assert.IsTrue(clips.Contains(name), $"{colour}: clip {name} (Tools/Blender/charaktere, then Charaktere > Assets erzeugen)");
             }
         }

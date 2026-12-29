@@ -15,4 +15,4 @@ MonoBehaviour:
   key: orange
   prefab: {fileID: 4847252834177452926, guid: 3f4d85dbe39ce45389bff07e833a75bd, type: 3}
   suit: {r: 0.93333334, g: 0.47058824, b: 0.12156863, a: 1}
-  faceRect: {x: 0.0429, y: 0.075, z: 0.9571, w: 0.935}
+  faceRect: {x: 0, y: 0, z: 1, w: 1}
