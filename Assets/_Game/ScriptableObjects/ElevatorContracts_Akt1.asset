@@ -29,34 +29,34 @@ MonoBehaviour:
   - id: landevertrag
     title: Landevertrag
     act: Akt 1
-    bonusCredits: 10
+    bonusCredits: 28
     requirements:
     - material: 3
-      cubicMetres: 20
-    - material: 2
       cubicMetres: 12
+    - material: 2
+      cubicMetres: 8
   - id: werkzeugschmiede
     title: Werkzeugschmiede
     act: Akt 1
-    bonusCredits: 60
+    bonusCredits: 890
     requirements:
     - material: 4
       cubicMetres: 12
     - material: 5
-      cubicMetres: 40
+      cubicMetres: 25
     - material: 2
-      cubicMetres: 420
+      cubicMetres: 160
   - id: absaugtechnik
     title: Absaugtechnik
     act: Akt 2
-    bonusCredits: 120
+    bonusCredits: 1560
     requirements:
     - material: 3
-      cubicMetres: 900
+      cubicMetres: 400
     - material: 2
-      cubicMetres: 500
+      cubicMetres: 220
     - material: 5
-      cubicMetres: 60
+      cubicMetres: 40
   - id: werkstatthalle
     title: Werkstatthalle
     act: Akt 2

@@ -116,13 +116,13 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(iron, freight.Credits, "The shot pays when it arrives");
                 until = Time.time + EarthFreight.ShotSeconds + 1;
                 while (Time.time < until && freight.ShotFlying) yield return null;
-                Assert.AreEqual(20 * Unit, freight.Delivered(MaterialId.Soil));
-                Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Stone));
+                Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(8 * Unit, freight.Delivered(MaterialId.Stone));
                 Assert.AreEqual(1, freight.CompletedContracts);
                 Assert.AreEqual(1, freight.Arrivals);
                 Assert.AreEqual(1, elevator.Blast.Shots);
-                long stage = 20 + 30 + freight.Program.Contracts[0].BonusCredits;
-                Assert.AreEqual(stage, freight.LastArrival.credits, "20 m³ soil à 1, 12 m³ stone à 2.5 and the bonus");
+                long stage = 12 + 20 + freight.Program.Contracts[0].BonusCredits;
+                Assert.AreEqual(stage, freight.LastArrival.credits, "12 m³ soil à 1, 8 m³ stone à 2.5 and the bonus");
                 Assert.AreEqual(iron + stage, freight.Credits);
                 // Full balance: every booked m³ was removed from the planet exactly once (save validates it).
                 mining.Crew.Save(path);
@@ -314,8 +314,8 @@ namespace PlanetHarvest.Tests
             var freight = elevator.Freight;
             var hud = mining.GetComponent<EarthHud>();
             ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
-            Assert.AreEqual(20 * Unit, freight.StageCapacity(MaterialId.Soil), "As large as the requirement");
-            Assert.AreEqual(12 * Unit, freight.StageCapacity(MaterialId.Stone));
+            Assert.AreEqual(12 * Unit, freight.StageCapacity(MaterialId.Soil), "As large as the requirement");
+            Assert.AreEqual(8 * Unit, freight.StageCapacity(MaterialId.Stone));
             Assert.AreEqual(2, hud.GetComponentInChildren<OreList>(true).Count, "Ore list: soil and stone");
             // Discovery: mining quartz long before its contract unlocks it, but the stage gets no container for it.
             EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Quartz, 1);
@@ -462,8 +462,8 @@ namespace PlanetHarvest.Tests
                 ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
                 // The campaign goes on from there, and the balance still holds.
                 CannonDriver.CompleteStage(mining);
-                Assert.AreEqual(20 * Unit, freight.Delivered(MaterialId.Soil));
-                Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Stone));
+                Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(8 * Unit, freight.Delivered(MaterialId.Stone));
                 mining.Crew.Save(path);
                 Assert.AreEqual(Localization.Text("crew.saved"), mining.Crew.Status);
             }

@@ -29,7 +29,7 @@ namespace PlanetHarvest.Tests
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var freight = miner.Elevator.Freight;
             Assert.AreEqual(0, freight.Credits);
-            // The landing stage asks for 12 m³ of stone: a smaller load only fills its container.
+            // The landing stage asks for 8 m³ of stone: a smaller load only fills its container.
             EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 5);
             var unloaded = freight.Unload(miner.Inventory);
             Assert.AreEqual(5 * Unit, unloaded.Stored, "into the stone container of the stage");
@@ -37,15 +37,15 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, freight.Credits, "a container pays nothing before the shot");
             Assert.AreEqual(0, freight.Unload(miner.Inventory).Moved, "pressing again moves nothing");
             Assert.IsFalse(miner.RequestFire(), "a stage without its containers does not fire");
-            // 15 m³ more: 7 complete the container, 8 are sold on the spot.
+            // 15 m³ more: 3 complete the container, 12 are sold on the spot.
             EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 15);
             unloaded = freight.Unload(miner.Inventory);
-            Assert.AreEqual(7 * Unit, unloaded.Stored);
-            Assert.AreEqual(8 * Unit, unloaded.Sold);
+            Assert.AreEqual(3 * Unit, unloaded.Stored);
+            Assert.AreEqual(12 * Unit, unloaded.Sold);
             long credits = freight.Credits;
-            Assert.AreEqual(freight.Program.Material(MaterialId.Stone).CreditsFor(8 * Unit), credits, "paid at once");
+            Assert.AreEqual(freight.Program.Material(MaterialId.Stone).CreditsFor(12 * Unit), credits, "paid at once");
             Assert.AreEqual(unloaded.Credits, credits);
-            Assert.AreEqual(8 * Unit, freight.TotalDelivered);
+            Assert.AreEqual(12 * Unit, freight.TotalDelivered);
             Assert.AreEqual(MaterialId.Stone, freight.Flying, "the loader fetches the full container");
             Assert.IsFalse(miner.RequestFire(), "soil is still missing");
             yield return null;
@@ -91,7 +91,7 @@ namespace PlanetHarvest.Tests
                     Assert.AreEqual(left, freight.Credits, "reload neither pays nor charges again");
                     Assert.AreEqual(delivered, freight.TotalDelivered);
                     Assert.AreEqual(1, freight.CompletedContracts);
-                    Assert.AreEqual(20 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone), "12 m³ in the shot, 8 sold");
+                    Assert.AreEqual(20 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone), "8 m³ in the shot, 12 sold");
                     Assert.AreEqual(1, miner.Equipment.Tools.Level(MiningTool.Pick));
                     Assert.AreEqual(0, miner.Inventory.Amount);
                 }

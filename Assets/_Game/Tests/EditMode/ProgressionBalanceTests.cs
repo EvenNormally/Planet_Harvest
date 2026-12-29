@@ -131,7 +131,7 @@ namespace PlanetHarvest.Tests
         {
             var program = ShippedProgram();
             Assert.AreEqual(0, ProgressionBalance.ContractFloor(program, 0));
-            Assert.AreEqual(60, ProgressionBalance.ContractFloor(program, 1), "landing contract: 50 Cr volume + 10 bonus");
+            Assert.AreEqual(60, ProgressionBalance.ContractFloor(program, 1), "landing contract: 32 Cr volume + 28 bonus");
             // Volume credits (floored per material) and bonus of each stage; water pays 0.25 Cr/m³.
             long[] pay = { 60, 1725, 2990, 4506, 4425, 11377, 19001, 76650, 31200, 139800, 42500, 1875000 };
             Assert.AreEqual(StageGate.Count, pay.Length);
@@ -180,7 +180,7 @@ namespace PlanetHarvest.Tests
             var tools = new MiningTools();
             var freight = new EarthFreight(program);
 
-            // Surplus stone sells at once (12 m³ fill the container, 6 m³ are sold), but nothing is on sale before the shot.
+            // Surplus stone sells at once (8 m³ fill the container, 10 m³ are sold), but nothing is on sale before the shot.
             long load = 18 * Unit;
             Assert.LessOrEqual(load, Packs().CapacityAt(0), "one starting backpack");
             Assert.AreEqual(load, freight.Load(StonePack(load), MaterialId.Stone));
@@ -398,13 +398,13 @@ namespace PlanetHarvest.Tests
             }
             Assert.Greater(soloMeasured.TotalHours, solo.TotalHours, "the measured leviathan is slower than planned");
 
-            // Milestones the player notices (solo): the first new tool after about an hour, continuous digging after about two,
-            // the first machine after five to six and a half, hardness 3 with the resonator.
+            // Milestones the player notices (solo): the first new tool after about half an hour, continuous digging after about
+            // one (#564), the first machine after four to five and a half, hardness 3 with the resonator.
             Assert.That(solo.MilestoneOf(MilestoneKind.FirstPurchase).Minutes, Is.InRange(6.0, 12.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.FirstNewTool).Minutes, Is.InRange(45.0, 75.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.FirstSuction).Minutes, Is.InRange(100.0, 140.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.FirstMachine).Minutes, Is.InRange(300.0, 390.0), tables);
-            Assert.That(solo.MilestoneOf(MilestoneKind.Hardness3).Minutes, Is.InRange(360.0, 480.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstNewTool).Minutes, Is.InRange(25.0, 40.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstSuction).Minutes, Is.InRange(50.0, 75.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.FirstMachine).Minutes, Is.InRange(240.0, 330.0), tables);
+            Assert.That(solo.MilestoneOf(MilestoneKind.Hardness3).Minutes, Is.InRange(310.0, 430.0), tables);
             Assert.AreEqual(StageGate.Resonator, solo.MilestoneOf(MilestoneKind.Hardness3).Contracts, "H3 after stage 7");
             Assert.AreEqual(StageGate.OpenPit, solo.MilestoneOf(MilestoneKind.Hardness4).Contracts, "H4 after stage 8");
             Assert.AreEqual(ProgressionBalance.DrillRobotContracts, solo.MilestoneOf(MilestoneKind.FirstMachine).Contracts);
@@ -418,8 +418,8 @@ namespace PlanetHarvest.Tests
                 + CampaignModel.Table(smallCrew));
         }
 
-        /// <summary>Wanted minutes from the landing to each stage's shot, solo (short first stage, long second).</summary>
-        private static readonly double[] StageTargets = { 8, 55, 110, 180, 240, 330, 420, 540, 660, 840, 1020, 1200 };
+        /// <summary>Wanted minutes from the landing to each stage's shot, solo (three quick stages first, #564).</summary>
+        private static readonly double[] StageTargets = { 8, 30, 60, 130, 190, 280, 370, 490, 610, 790, 970, 1150 };
 
         [Test]
         public void EveryStageLandsNearItsTargetTime()
@@ -431,7 +431,7 @@ namespace PlanetHarvest.Tests
                 Assert.That(estimate.StageMinutes[stage], Is.InRange(StageTargets[stage - 1] * .8, StageTargets[stage - 1] * 1.2),
                     $"stage {stage}\n{CampaignModel.Table(estimate)}");
             double first = estimate.StageMinutes[1], second = estimate.StageMinutes[2] - first;
-            Assert.Greater(second, 4 * first, "the first stage is quick, the second is not");
+            Assert.Greater(second, 3 * first, "the first stage is the quickest by far");
         }
 
         // ------------------------------------------------------------------ helpers

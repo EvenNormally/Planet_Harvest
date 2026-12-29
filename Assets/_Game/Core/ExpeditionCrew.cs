@@ -2478,7 +2478,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>Slack (m) on reach checks of guest intents (pose packets lag a little behind).</summary>
         public const float GuestReachSlack = 1.5f;
-        /// <summary>A guest may upgrade or remove a chain node whose foot lies this close to its eye (m).</summary>
+        /// <summary>A guest may change or remove a chain node whose foot lies this close to its eye (m).</summary>
         public const float NodeReach = EarthMining.BuildReach + 4;
 
         /// <summary>

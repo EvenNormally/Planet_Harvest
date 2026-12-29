@@ -47,7 +47,7 @@ namespace PlanetHarvest.Tests
             // The shipped stages on the shipped world: a quick landing contract, then the tools have to be worked for.
             var solo = CampaignModel.CoastWorld(ShippedProgram()).Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
             Assert.That(solo.FirstUpgradeMinutes, Is.InRange(6.0, 12.0), "first purchase with the landing contract");
-            Assert.That(solo.FirstMachineMinutes, Is.InRange(300.0, 390.0), "first larger machine after five to six and a half hours");
+            Assert.That(solo.FirstMachineMinutes, Is.InRange(240.0, 330.0), "first larger machine after four to five and a half hours");
         }
 
         [Test]
