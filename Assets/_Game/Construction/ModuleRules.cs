@@ -42,6 +42,8 @@ namespace PlanetHarvest.Construction
         public float TopRadius;
         /// <summary>Original surface radius at a planet-local point (cached delegate); null = only <see cref="TopRadius"/> limits.</summary>
         public Func<Vector3, float> SurfaceRadius;
+        /// <summary>Radius of the indestructible planet heart; 0 = none. No part lies in it.</summary>
+        public float HeartRadius;
     }
 
     /// <summary>Outcome of <see cref="ModuleRules.Check"/>; the geometry is filled also when the check fails (ghost).</summary>
@@ -88,13 +90,15 @@ namespace PlanetHarvest.Construction
     /// refunds once.
     /// <para>Reason order: unknown kind (<c>place.invalid</c>), unlock (<c>place.lockedAfter</c>, argument = contracts),
     /// module limit (<c>module.limit</c>), credits (<c>place.credits</c>), site (<c>place.siteEdge</c>, <c>place.limit</c>), level
-    /// range (<c>place.invalid</c>), footprint outside the site (<c>place.siteEdge</c>), expected address
+    /// range (<c>place.invalid</c>), level inside the planet heart (<c>place.inHeart</c>), footprint outside the site
+    /// (<c>construct.frameEdge</c>, in a ground site <c>place.siteEdge</c>), expected address
     /// (<c>place.gridChanged</c>), overlap with modules or buildings, also of other sites (<c>place.blocked</c>), height limit
     /// (<c>place.tooHigh</c>, argument = metres over).</para>
     /// <para>Every construction has a frame of its own (<see cref="SiteKind.Frame"/>): a part joins the construction around the
     /// aimed point (<see cref="FindSite"/>), otherwise it founds a frame there. So the first part stands level at its own
-    /// place, and all that joins it lies in its plane. Modules carry no view direction, so a new frame takes the tangent of the
-    /// nearest ground site carried to the aimed point. Constructions of saves before version 35 stand in a ground site and
+    /// place, and all that joins it lies in its plane; over that plane gravity pulls along its up
+    /// (<see cref="DeckField"/>). Modules carry no view direction, so a new frame takes the tangent of the nearest ground site
+    /// carried to the aimed point. Constructions of saves before version 35 stand in a ground site and
     /// keep growing there.</para>
     /// </summary>
     public static class ModuleRules
@@ -105,6 +109,15 @@ namespace PlanetHarvest.Construction
         /// would lie in the plane of the first and lean by 5° there.
         /// </summary>
         public const float JoinReach = 12;
+        /// <summary>
+        /// The same upwards and downwards. A deck on the floor of a deep mine is no part of the platform high above it: that
+        /// one's levels end at <see cref="ConstructionCatalog.MinLevel"/>, and the plate would hang there.
+        /// </summary>
+        public const float JoinHeight = 32;
+        /// <summary>A frame that lost its last part and still carries a building takes parts again this close to its origin.</summary>
+        public const float EmptyReach = 32;
+        /// <summary>A level may lie this far (metres) inside the ideal heart sphere: the voxel surface stands off it.</summary>
+        public const float HeartTolerance = 1;
 
         // ------------------------------------------------------------------ check
 
@@ -152,7 +165,7 @@ namespace PlanetHarvest.Construction
                 if (reason == null) { reason = siteReason ?? "place.siteEdge"; argument = siteArgument; }
                 return Fail(check, reason, argument);
             }
-            var address = AddressFor(entry, site, q.Aim, q.Turns, q.Level, modules, out check.Phase);
+            var address = AddressFor(entry, site, q.Aim, q.Turns, q.Level, modules, out check.Phase, check.FoundsSite);
             check.Address = address;
             Pose(site, address, entry, out check.Position, out check.Rotation);
             check.HasPose = true;
@@ -165,7 +178,8 @@ namespace PlanetHarvest.Construction
                 placeArgument = siteArgument;
             }
             else if (q.Level < ConstructionCatalog.MinLevel || q.Level > ConstructionCatalog.MaxLevel) placeReason = "place.invalid";
-            else if (!Fits(site, entry, address)) placeReason = "place.siteEdge";
+            else if (world.HeartRadius > 0 && PlaneDistance(site, q.Level) < world.HeartRadius - HeartTolerance) placeReason = "place.inHeart";
+            else if (!Fits(site, entry, address)) placeReason = site.IsFrame ? "construct.frameEdge" : "place.siteEdge";
             else if (q.HasExpected && address != q.Expected) placeReason = "place.gridChanged";
             else if (!check.FoundsSite && (modules.Overlaps(entry.Kind, address, 0) || BlockedByBuilding(entry, address, buildings)))
                 placeReason = "place.blocked";
@@ -214,15 +228,19 @@ namespace PlanetHarvest.Construction
         /// <paramref name="turns"/> face), so the part covers exactly
         /// one plate edge; its front looks along <paramref name="turns"/> (of the two normals the nearer one).</para>
         /// <para>Vertex slot: the nearest module corner.</para>
+        /// <para>A plate that founds its frame (<paramref name="founds"/>) sets the raster so that its middle is the origin: it
+        /// stands exactly level, also close to the planet heart.</para>
         /// </summary>
         public static ModuleAddress AddressFor(ModuleEntry entry, in BuildSite site, Vector3 aim, int turns, int level,
-            ModuleLedger modules, out Vector2Int phase)
+            ModuleLedger modules, out Vector2Int phase, bool founds = false)
         {
             if (entry == null) throw new ArgumentNullException(nameof(entry));
             const int step = ConstructionCatalog.ModuleCells;
             Vector2 plane = SurfaceGrid.PlanePoint(site, aim);
             double u = plane.x / (double)SurfaceGrid.CellSize, v = plane.y / (double)SurfaceGrid.CellSize;
             phase = modules != null ? modules.PhaseAt(site.Id, u, v) : Vector2Int.zero;
+            if (founds && entry.IsDeck)
+                phase = new Vector2Int(ModuleLedger.Residue(-entry.Cells.x / 2), ModuleLedger.Residue(-entry.Cells.y / 2));
             turns &= 3;
             switch (entry.Slot)
             {
@@ -293,31 +311,41 @@ namespace PlanetHarvest.Construction
             return residue + step * RoundToInt((at - extent * .5 - residue) / step);
         }
 
-        /// <summary>True if the module (canonical address) lies fully inside the circle of its site.</summary>
+        /// <summary>Distance (metres) of the plane of a level from the planet centre; negative beyond the centre.</summary>
+        public static double PlaneDistance(in BuildSite site, int level) =>
+            new D3(site.Origin).Length + level * (double)ConstructionCatalog.LevelStep;
+
+        /// <summary>
+        /// True if the module (canonical address) lies fully inside the circle of its site, and inside the narrower one of its
+        /// own level: far below the origin the plane is closer to the centre and leans sooner
+        /// (<see cref="SurfaceGrid.FrameRadiusFactor"/>).
+        /// </summary>
         public static bool Fits(in BuildSite site, ModuleEntry entry, ModuleAddress address)
         {
             if (entry == null || address.Site != site.Id) return false;
+            double radius = Math.Min(site.Radius, SurfaceGrid.FrameRadiusFactor * PlaneDistance(site, address.Level));
+            if (!(radius > 0)) return false;
             switch (entry.Slot)
             {
                 case ModuleSlot.Floor:
-                    return SurfaceGrid.Fits(site, new GridAddress(address.Site, address.Cell, address.Turns), entry.Cells);
+                    var cells = ModuleLedger.FloorCells(entry, address);
+                    return CornersFit(radius, cells.xMin, cells.yMin, cells.xMax, cells.yMax);
                 case ModuleSlot.Edge:
                     int length = Math.Max(1, entry.Cells.x);
                     return address.Edge == 2
-                        ? CornersFit(site, address.Cell.x, address.Cell.y, address.Cell.x + length, address.Cell.y)
-                        : CornersFit(site, address.Cell.x, address.Cell.y, address.Cell.x, address.Cell.y + length);
+                        ? CornersFit(radius, address.Cell.x, address.Cell.y, address.Cell.x + length, address.Cell.y)
+                        : CornersFit(radius, address.Cell.x, address.Cell.y, address.Cell.x, address.Cell.y + length);
                 default:
-                    return CornersFit(site, address.Cell.x, address.Cell.y, address.Cell.x, address.Cell.y);
+                    return CornersFit(radius, address.Cell.x, address.Cell.y, address.Cell.x, address.Cell.y);
             }
         }
 
         /// <summary>Same rule as <see cref="SurfaceGrid.Fits"/> for a (possibly degenerate) rectangle given by grid coordinates.</summary>
-        private static bool CornersFit(in BuildSite site, int x0, int y0, int x1, int y1)
+        private static bool CornersFit(double radius, int x0, int y0, int x1, int y1)
         {
             double cell = SurfaceGrid.CellSize;
             double ax = x0 * cell, bx = x1 * cell, ay = y0 * cell, by = y1 * cell;
             double fx = Math.Max(ax * ax, bx * bx), fy = Math.Max(ay * ay, by * by);
-            double radius = site.Radius;
             return fx + fy <= radius * radius;
         }
 
@@ -352,7 +380,7 @@ namespace PlanetHarvest.Construction
         /// Id of the site a part aimed at a planet-local point joins, -1 when it founds a construction frame of its own:
         /// <para>the site of the part aimed at (<paramref name="preferred"/>, -1 = none) while parts stand there;</para>
         /// <para>else of the constructions whose circle holds the point the one with the nearest part (ties: lower id), if
-        /// that part is within <see cref="JoinReach"/>. This holds for frames and for constructions standing in a ground
+        /// that part is within <see cref="JoinReach"/> and <see cref="JoinHeight"/>. This holds for frames and for constructions standing in a ground
         /// site (older saves) alike.</para>
         /// </summary>
         public static int FindSite(BuildSites sites, ModuleLedger modules, Vector3 aim, int preferred = -1)
@@ -368,10 +396,10 @@ namespace PlanetHarvest.Construction
                 if (modules.CountInSite(site.Id) == 0)
                 {
                     // A frame without parts lives on only while a building stands on it: it takes parts again (lowest id).
-                    if (site.IsFrame && empty < 0) empty = site.Id;
+                    if (site.IsFrame && empty < 0 && SurfaceGrid.PlaneDistance(site, aim) <= EmptyReach) empty = site.Id;
                     continue;
                 }
-                double gap = modules.GapTo(site, aim);
+                double gap = modules.GapTo(site, aim, JoinHeight);
                 if (gap >= nearest || gap > JoinReach) continue;
                 nearest = gap;
                 best = site.Id;

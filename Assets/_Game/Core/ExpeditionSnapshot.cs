@@ -277,8 +277,10 @@ namespace PlanetHarvest.Core
         /// <para>Version 36: furniture (<see cref="Buildings.BuildingKind"/> 20–29) and the doors, the gate and the window of
         /// the construction kit (<see cref="Construction.ModuleKind"/> 9–12) may stand in a save. Nothing moves in older
         /// saves; the number rises so that an older build refuses such a save instead of dropping what it does not know.</para>
+        /// <para>Version 37 changes no field: construction frames reach 64 instead of 32 m and down to the planet heart (#568).
+        /// Everything stays where it stands; the number keeps crews apart whose builds would allow different places.</para>
         /// </summary>
-        public const int CurrentVersion = 36;
+        public const int CurrentVersion = 37;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
         /// <summary>Biomass (cm³) of one harvested plant in versions 4–31 (migration to <see cref="plantBiomass"/>).</summary>
@@ -724,6 +726,8 @@ namespace PlanetHarvest.Core
             if (version == 34) version = 35;
             // 35 → 36: nothing to move. Furniture, doors, gate and window are new kinds an older save cannot hold.
             if (version == 35) version = 36;
+            // 36 → 37: nothing to move. The frames of the constructions only grew.
+            if (version == 36) version = 37;
         }
 
         /// <summary>

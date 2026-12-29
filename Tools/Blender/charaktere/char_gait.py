@@ -276,12 +276,13 @@ class Seat:
                 weights.append([x / sum(row) for x in row])
         self.co, self.w = np.array(co), np.array(weights)
 
-    def lowest(self, pose):
+    def lowest(self, pose, whole=False):
+        """whole: the thighs in front of the hip joints count too (flat on the ground they carry the figure)."""
         out = np.zeros((len(self.co), 3))
         for k, b in enumerate(self.BONES):
             m = np.array(self.sk.world(pose, b) @ self.sk.rest[b].inverted())
             out += self.w[:, k:k + 1] * (self.co @ m.T)[:, :3]
-        return float(out[out[:, 1] <= self.sk.hip_joint(pose, "R").y, 2].min())
+        return float(out[whole | (out[:, 1] <= self.sk.hip_joint(pose, "R").y), 2].min())
 
 
 # ------------------------------------------------------------------ body: skeleton and soles of the figure being baked
@@ -326,7 +327,7 @@ class Body:
         pose["Root@"] = (x, height + 0.12 - self.sk.rest["UpperLeg_R"].translation.z, z)
         for _ in range(12):
             self.plant(pose, feet, knee_out)
-            gap = self.seat.lowest(pose) - height
+            gap = self.seat.lowest(pose, height == 0) - height
             if abs(gap) < 0.0002:
                 break
             x, y, z = pose.get("Root@", (0.0, 0.0, 0.0))

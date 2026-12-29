@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Character screen (title screen "Charakter", inventory tab "Charakter"): choice of the four playable miners on the
+    /// Character screen (title screen "Charakter", inventory tab "Charakter"): choice of the five playable miners on the
     /// left with the player's face presets, a live 3D preview in the middle (render texture of
     /// <see cref="CharacterPreview"/>, drag turns, wheel zooms, helmet close-up) with the face templates below, and the
     /// pixel face editor on the right. Everything edits a draft; "Übernehmen" hands it to <see cref="CharacterProfile"/>
@@ -110,14 +110,14 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < characterButtons.Length; i++)
             {
                 int index = i;
-                var (button, label) = ScreenKit.Pill(card, 32, 124 + i * 54, 244, 48, 17, () => ChooseCharacter(index), ButtonVoice.Tab);
+                var (button, label) = ScreenKit.Pill(card, 32, 122 + i * 44, 244, 41, 16, () => ChooseCharacter(index), ButtonVoice.Tab);
                 label.alignment = TextAlignmentOptions.TopLeft;
-                label.rectTransform.anchoredPosition = new Vector2(46, -4);
+                label.rectTransform.anchoredPosition = new Vector2(46, -2);
                 label.rectTransform.sizeDelta = new Vector2(190, 24);
-                var dot = UiKit.Box(button.GetComponent<RectTransform>(), 12, 12, 24, 24, Suit(index));
+                var dot = UiKit.Box(button.GetComponent<RectTransform>(), 12, 9, 23, 23, Suit(index));
                 dot.name = "Anzugfarbe";
-                UiKit.Round(dot, 12);
-                var note = UiKit.Label(button.GetComponent<RectTransform>(), UiKit.Font, 46, 24, 192, 20, 10.5f, UiKit.Muted, TextRole.Caption, false);
+                UiKit.Round(dot, 11);
+                var note = UiKit.Label(button.GetComponent<RectTransform>(), UiKit.Font, 46, 21, 192, 18, 10.5f, UiKit.Muted, TextRole.Caption, false);
                 note.enableAutoSizing = true;
                 note.fontSizeMin = 8;
                 note.fontSizeMax = 10.5f;
@@ -287,12 +287,13 @@ namespace PlanetHarvest.UI
 
         // The figure is turned and zoomed with the mouse on every device.
         private static readonly string MouseDrag = "[" + InputHints.Short("<Mouse>/leftButton") + "]", MouseZoom = "[" + InputHints.Short("<Mouse>/scroll") + "]";
-        private static readonly string[] NameKeys = { "char.orange", "char.blue", "char.yellow", "char.green" };
-        private static readonly string[] NoteKeys = { "char.orange.desc", "char.blue.desc", "char.yellow.desc", "char.green.desc" };
+        private static readonly string[] NameKeys = { "char.orange", "char.blue", "char.yellow", "char.green", "char.red" };
+        private static readonly string[] NoteKeys = { "char.orange.desc", "char.blue.desc", "char.yellow.desc", "char.green.desc", "char.red.desc" };
 
         private static Color Suit(int index) => index switch
         {
-            0 => new Color32(232, 116, 42, 255), 1 => new Color32(125, 166, 210, 255), 2 => new Color32(242, 174, 28, 255), _ => new Color32(124, 154, 76, 255)
+            0 => new Color32(232, 116, 42, 255), 1 => new Color32(125, 166, 210, 255), 2 => new Color32(242, 174, 28, 255), 3 => new Color32(124, 154, 76, 255),
+            _ => new Color32(194, 36, 42, 255)
         };
 
         private static RawImage Raw(RectTransform parent, string name, float x, float y, float w, float h, Texture texture)

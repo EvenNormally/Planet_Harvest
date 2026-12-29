@@ -141,7 +141,7 @@ namespace PlanetHarvest.Tests
 
         [Test]
         public void ClipsKeepTheStandingFootStillAndTheSoleAboveTheGround(
-            [Values("Orange", "Blue", "Yellow", "Green")] string figure,
+            [Values("Orange", "Blue", "Yellow", "Green", "Red")] string figure,
             [Values("Stroll", "Walk", "Run", "WalkBack", "StrafeLeft", "StrafeRight")] string clipName)
         {
             string path = $"Assets/_Game/Art/Models/Characters/CH_Player_{figure}.fbx";

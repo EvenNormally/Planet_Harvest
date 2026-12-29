@@ -113,6 +113,8 @@ namespace PlanetHarvest.Mining
 
         /// <summary>Distance (metres) of the ghost from the eye when the aim ray hits nothing: building on into the air.</summary>
         public const float AirDistance = 6;
+        /// <summary>How far below that point the ground is looked for to found a construction on (metres).</summary>
+        public const float AirGroundReach = 12;
         /// <summary>
         /// A frame founded by a part lies this far above the terrain at the aimed point (metres): its first plate rests on
         /// the ground with its top just above it instead of in the plane of the terrain.
@@ -770,10 +772,13 @@ namespace PlanetHarvest.Mining
                 TargetNormal = Vector3.zero;
                 aim = planet.InverseTransformPoint(Target);
                 int id = ModuleRules.FindSite(sites, registry.Ledger, aim);
-                Vector3 down = aim.normalized;
-                Vector3 below = down * miner.Planet.Earth.SurfaceRadius(down);
+                Vector3 outward = aim.normalized;
+                // The ground as it is now, not as it was generated: below ground the old surface lies far overhead. Without
+                // ground in reach (shaft, cliff, everything mined away) the height of the feet counts.
+                Vector3 below = outward * (miner.Placement.Ground.Cast(Target, planet.TransformDirection(-outward), AirGroundReach, out float drop, out _)
+                    ? aim.magnitude - drop / Mathf.Max(1e-4f, planet.lossyScale.x) : FeetLocal().magnitude);
                 // No construction to join in the air: the new one is founded on the terrain below the point.
-                if (id < 0) aim = below + down * FoundingLift;
+                if (id < 0) aim = below + outward * FoundingLift;
                 if (id < 0 || id != baseSite)
                 {
                     // No working level from a deck or an aimed surface of this site: the higher of the player's feet and

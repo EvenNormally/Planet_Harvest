@@ -698,10 +698,14 @@ BONE_PARENTS = {
     "HelmetSocket": "Head", "BackpackSocket": "Chest",
     "Shoulder_L": "Chest", "UpperArm_L": "Shoulder_L", "LowerArm_L": "UpperArm_L", "Hand_L": "LowerArm_L",
     "Shoulder_R": "Chest", "UpperArm_R": "Shoulder_R", "LowerArm_R": "UpperArm_R", "Hand_R": "LowerArm_R",
-    "ToolSocket": "Hand_R",
+    "ToolSocket": "Hand_R", "Fingers_L": "Hand_L", "Thumb_L": "Hand_L", "Fingers_R": "Hand_R", "Thumb_R": "Hand_R",
     "UpperLeg_L": "Hips", "LowerLeg_L": "UpperLeg_L", "Foot_L": "LowerLeg_L", "Toe_L": "Foot_L",
     "UpperLeg_R": "Hips", "LowerLeg_R": "UpperLeg_R", "Foot_R": "LowerLeg_R", "Toe_R": "Foot_R",
+    "Knee_L": "UpperLeg_L", "Knee_R": "UpperLeg_R",
 }
+# never posed by a clip: apply_pose() derives them. The knee cap turns half as far as the knee, "Grip_L|R" (0 open .. 1 fist)
+# closes fingers and thumb
+KNEE_SHARE, FIST, THUMB = 0.5, 62.0, 30.0
 BONE_ORDER = list(BONE_PARENTS)
 DEFORM = {b for b in BONE_ORDER if b not in ("Root", "HelmetSocket", "ToolSocket")}
 
@@ -763,8 +767,18 @@ def place_tool_socket(rig, hold_pose):
 
 
 def apply_pose(rig, pose):
-    """pose: bone -> (rx, ry, rz) degrees in the bone's local frame; "Root@" -> Unity offset of the root."""
+    """pose: bone -> (rx, ry, rz) degrees in the bone's local frame; "Root@" -> Unity offset of the root; "Grip_L|R" ->
+    (0 open .. 1 fist, 0, 0)."""
     clear_pose(rig)
+    for side, s in (("L", -1), ("R", 1)):
+        knee, bend = rig.pose.bones.get("Knee_" + side), pose.get("LowerLeg_" + side)
+        if knee and bend:
+            knee.rotation_euler = Euler(tuple(math.radians(a * KNEE_SHARE) for a in bend), 'XYZ')
+        grip = pose.get("Grip_" + side, (0, 0, 0))[0]
+        for bname, full in (("Fingers_" + side, FIST), ("Thumb_" + side, THUMB)):
+            pb = rig.pose.bones.get(bname)
+            if pb:  # towards the palm, which faces the body in the rest pose
+                pb.rotation_euler = Euler((0, 0, math.radians(grip * full) * s * math.copysign(1, pb.bone.matrix_local.col[0].x)), 'XYZ')
     for bname, value in pose.items():
         if bname == "Root@":
             rig.pose.bones["Root"].location = rest_offset(rig, value)

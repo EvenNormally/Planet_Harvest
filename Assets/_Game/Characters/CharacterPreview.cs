@@ -19,7 +19,7 @@ namespace PlanetHarvest.Characters
         private Transform turntable;
         private Light key, fill;
         private Material finish;
-        private float yaw = 20, distance = 3.9f, shownDistance = 3.9f;
+        private float yaw = 20, distance = 4.3f, shownDistance = 4.3f;
         private float focusHeight = 1.0f, shownFocus = 1.0f;
         private bool closeUp;
 
@@ -115,7 +115,7 @@ namespace PlanetHarvest.Characters
         public void SetCloseUp(bool on)
         {
             closeUp = on;
-            distance = on ? 1.8f : 3.9f;
+            distance = on ? 1.8f : 4.3f;
         }
 
         public void ResetView()

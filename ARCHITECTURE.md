@@ -397,6 +397,11 @@ Sensorik) verkauft gestufte Fähigkeiten mit Auftragsschwelle.
   lesend aus dem replizierten Rucksack (`PackUplink.Status`), ohne neues Paketfeld.
 - **Seitenschub / Schubdüsen** (`Player/MovementBoost`, `RadialPlayer.DashLevel/ThrustLevel`): Q bzw. Leertaste in der
   Luft; `RadialPlayer.BoostsLocked` sperrt beides im Baumodus, in Menüs, auf Fahrzeugen und am Grav-Lift. Rein lokal.
+- **Klettern an Fels** (`Player/WallClimb` rein, `RadialPlayer.Climbing`, #570): Laufen gegen eine Felswand und Sprung halten, ohne
+  Fähigkeit, Treibstoff oder Grenze. Nur an Kollidern des `VoxelPlanet`; Schubdüsen mit Treibstoff gehen vor. Rein lokal, das Gelände und
+  die Materialbilanz bleiben unberührt. Der Hinweis (`GuideContext.ClimbOut`) erscheint bei vollem Rucksack oder Blick nach oben vor hoher Wand.
+  Mitspieler sehen die Clips `Climb` und `ClimbHang` (#571): Die Pose trägt nur die Anzeigebits `ActClimbing` und `ActHanging`, den Fels
+  sucht jeder Client im eigenen Gelände (`Characters/RockHold`), dreht die Figur dorthin und rückt sie an Wand oder Decke.
 - **Erzpeilung** (`Progression/OreBearing`, X): Richtung, Entfernung und radiale Tiefe (nie Welt-Y) zum nächsten Erz,
   Stufe 2 bevorzugt Auftragsmaterial (`ContractPreference`), eine wiederverwendete Weltmarkierung für 8 s. Das alte
   Erzsonar nutzt dieselbe Suche. Jede Maschine liest ihr repliziertes Gelände, keine Absicht nötig.
@@ -600,7 +605,7 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
 - **Raster (`Planets/Placement`, rein):** `SurfaceGrid` rechnet Zelle ↔ Pose für ein `BuildSite` (Ursprung, Tangente,
   Radius; Zellmaß 2 m, orthografische Projektion auf die Tangentialebene). `BuildSites` verwaltet die Baufelder (Feld 0
   am Elevatorfuß, Gründen, Überlappungsverbot, Aufräumen) und ihren Spielstand. Daneben stehen die **Rahmen** der Konstruktionen
-  (`SiteKind.Frame`, 32 m, #525): je Konstruktion einer am ersten Teil, damit sie dort waagrecht steht; sie dürfen alles überlappen.
+  (`SiteKind.Frame`, #525; 64 m, höchstens die Hälfte des Abstands zum Planetenzentrum, #568): je Konstruktion einer am ersten Teil, damit sie dort waagrecht steht; sie dürfen alles überlappen.
   Gebäude am Boden nutzen nur Baufelder (`BuildSites.Find` ohne Art), Gebäude auf einem Deck dessen Rahmen (`BuildRules.DeckSite`).
   Was in verschiedenen Feldern steht, wird als Quader im Raum verglichen (`FrameBoxes`, `ModuleLedger.OverlapsAcross`,
   `BuildingLedger.OverlappingAcross`). `GridAddress` (Feld, Zelle,
@@ -894,8 +899,9 @@ Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262
 
 Konkrete Interfaces erst bei Implementierung einführen, etwa ITerrainEditor und IMaterialStorage. Vorhanden:
 `IPlacementGround` (Planets/Placement) für Bodenproben der Platzierung.
-`IGravityProvider` existiert seit dem Raumstation-Hub (`Planets/IGravityProvider.cs`): `PlanetGravity` (radial) und
-`Station/StationGravity` (Deck der umlaufenden Station, liefert Trägergeschwindigkeit und -drehung); `RadialPlayer`
+`IGravityProvider` existiert seit dem Raumstation-Hub (`Planets/IGravityProvider.cs`): `PlanetGravity` (radial),
+`Construction/DeckGravity` (im Spiel die Planetenquelle `RadialPlayer.HomeGravity`: radial, über Decks und der Kanonenplattform
+senkrecht zum Deck, weich überblendet durch das reine `DeckField`, #567) und `Station/StationGravity` (Deck der umlaufenden Station, liefert Trägergeschwindigkeit und -drehung); `RadialPlayer`
 läuft relativ zu diesem Bezugssystem. Runtime-Assemblies dürfen nicht von Editor/Test-Assemblies
 abhängen. Fachliche asmdefs ergänzen, sobald wirklicher Code und Abhängigkeiten existieren.
 
@@ -925,7 +931,7 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v36 (`ExpeditionSnapshot.CurrentVersion`; v36: kein neues Feld, trennt Stände und Crews mit Möbeln, Türen, Tor und Fenster von älteren Builds, #548; v35: `BuildSiteSnapshot.kind` für die Rahmen der Konstruktionen, der Schritt 34 → 35 bewegt nichts, #525; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v37 (`ExpeditionSnapshot.CurrentVersion`; v37: kein neues Feld, trennt Crews mit unterschiedlich großen Rahmen der Konstruktionen, #568; v36: kein neues Feld, trennt Stände und Crews mit Möbeln, Türen, Tor und Fenster von älteren Builds, #548; v35: `BuildSiteSnapshot.kind` für die Rahmen der Konstruktionen, der Schritt 34 → 35 bewegt nichts, #525; v34: kein neues Feld, trennt Stände und Crews mit Sortierer-Modi und Meeresgrund von älteren Builds; beim Laden eines älteren Stands räumt `EarthMining.ClearSeabedUnderOldEquipment` einmal die Meerespflanzen um Masten und Roboter, #517; v33: zwölf Stufen, Meeresvorschuss, Lizenzen, siehe „Kampagne in zwölf Stufen“; auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
 „Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
 (`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
@@ -1021,10 +1027,10 @@ Entscheidung #260.
 
 Entscheidung #261. Rein kosmetisch: Keine Figur spielt sich anders, nichts davon berührt Abbau, Buchhaltung oder Weltstand.
 
-- **Modelle (`Tools/Blender/charaktere`):** `char_specs.py` (Maße je Figur), `char_kit.py` (Formen, Materialplätze, Export),
-  `char_anims.py` (19 Clips, Bewegungsstil je Figur), `build_characters.py` (Bau, Renders, `--compare`, `--clipcheck`). Ein gemeinsames Skelett
-  (25 Knochen, Sockel `ToolSocket`, `HelmetSocket`, `BackpackSocket`), je Figur ein Skinned Mesh mit LOD0–2 und den
-  Materialplätzen `PH_finish` (Vertexfarben, Field Finish), `PH_glow_lamp`, `PH_visor`, `PH_pack`, `PH_glass`. UV0 trägt
+- **Modelle (seit 29.12.2026, #572–#574):** Formen aus `Tools/Blender/figur_neu` (`wesen.py` Maße, `panzer.py` Platten, `spiel.py`
+  Reduktion und Texturen), Clips und Export aus `Tools/Blender/charaktere` (`char_kit.py`, `char_anims.py`, `build_characters.py`,
+  `--clipcheck`). Ein gemeinsames Skelett (dazu `Knee_*`, `Fingers_*`, `Thumb_*`, Sockel `ToolSocket`, `HelmetSocket`, `BackpackSocket`), je Figur ein Skinned Mesh mit LOD0–2 und den
+  Materialplätzen `PH_finish` (`MAT_CharacterSuit_<Name>`, Shader `SH_CharacterSuit` mit gebackener Farbe und Relief), `PH_glow_lamp`, `PH_visor`, `PH_pack`, `PH_glass`. UV0 trägt
   Visierkoordinaten bzw. Rucksackcodes (Brocken: y = 0, x = Index; Anzeige: y = 1, x = Segment).
 - **Import (`Editor/CharacterModelImport`, `Editor/CharacterAssetBuilder`):** Generic-Rig, Clips mit Loop-Angaben aus
   `Tools/Blender/charaktere/manifest/*.json`, LODGroup. Der Builder legt `MAT_CharacterVisor` (`SH_PixelFace`),
@@ -1032,7 +1038,7 @@ Entscheidung #261. Rein kosmetisch: Keine Figur spielt sich anders, nichts davon
   Jubel, über `Mode` Schwimmen und Fahren; Oberkörper mit Maske: Halten, Bohren, Gesten inkl. Winken) mit Override je Figur, die Prefabs `PF_PlayerCharacter_<Name>` und
   `PF_CharacterPreview`, die `CharacterDefinition`-Assets und den `CharacterCatalog` an; die `ModelLibrary` verweist darauf.
 - **Laufzeit (`Characters/`):** `PixelFace` (16 × 10, Format `F1.16.10.<Palette>.<160 Hex-Ziffern>`, höchstens 15 Farben,
-  vollständig geprüft beim Lesen), `FaceTemplates` (zwölf Vorlagen, Standardgesichter der vier Figuren), `CharacterLook`
+  vollständig geprüft beim Lesen), `FaceTemplates` (zwölf Vorlagen, Standardgesichter der fünf Figuren), `CharacterLook`
   (`L1|Figur|Gesicht`), `CharacterProfile` (Aussehen + acht Gesichter, atomar mit `.bak`, defekte Einträge fallen einzeln
   weg), `PackDisplay` (Füllstand und Brockenfarben nach größtem Rest), `CharacterRig` (Gesichtstextur Point/ohne Mips über
   MaterialPropertyBlock, nur bei Änderung neu geschrieben; Werkzeug am `ToolSocket` aus `FieldEquipment.HandModel`;
@@ -1231,7 +1237,7 @@ Entscheidungen #408–#431, Messung `Docs/Reports/QA-026-Modelle-Figuren-Leistun
   ist abgenutzter Satinlack; Alien-Modelle dürfen sie nicht für Schalen verwenden.
 - **Fahrzeuge:** `VehicleBay.BuildHeavy` nutzt den Anker `Sitzpunkt` für Läufer, Leviathan und Riesenbohrer, `Kamerapunkt`, wo das
   Modell ihn hat (der Bohrer hat keinen). Die Modelle dieses Standes sind durch #445 und #446 ersetzt.
-- **Figuren:** Körper aus `char_specs.py`/`char_kit.py` (flache Facetten mit weichen Fasen, 25 Knochen wie bisher), Clips
+- **Figuren:** Körper seit #574 aus `Tools/Blender/figur_neu`, Clips
   aus `char_anims.py`. Beine in Bodenclips entstehen aus Fußzielen (`char_gait.py`: Standphase, Abrollen über den Ballen,
   Zweiknochen-Lösung, als FK gebacken). Das Manifest nennt je Laufclip `speed` (m/s) und `stride`; `clipcheck.py` prüft
   Sohle (höchstens 1 cm im Boden), Rutschen (höchstens 2 cm) und Durchdringung und ist vor jedem Export Pflicht.
@@ -1330,7 +1336,9 @@ Absichten `vehicle_stow` und `vehicle_take`.
   die Absichten der Gäste. `EarthMining.TapOrStow` trennt kurz und lang auf E und zählt nur einen Druck, der dort begann. Ein von Hand
   gefüllter Rucksack bleibt von der Sammelautomatik ausgenommen, bis er einmal unter der Schwelle war (`VehicleBay.LeftAlone`).
 - **Bausatz (#476–#481, #525):** Welcher Konstruktion ein Teil gehört, sagt `ModuleRules.FindSite` (die angezielte, sonst die mit dem
-  nächsten Teil innerhalb `JoinReach` = 12 m, sonst ein neuer Rahmen am Zielpunkt). `ModuleRules.AddressFor` schnappt jedes Teil ins Modulraster (`ConstructionCatalog.ModuleCells` = 2 Zellen =
+  nächsten Teil innerhalb `JoinReach` = 12 m seitlich und `JoinHeight` = 32 m in der Höhe, sonst ein neuer Rahmen am Zielpunkt).
+  Die gründende Platte hat den Ursprung in ihrer Mitte; der Rand gilt je Ebene (`ModuleRules.Fits`), keine Ebene liegt im Planetenherz.
+  „Unten“ ist auf Decks senkrecht zum Deck, siehe Deckschwerkraft (#567). `ModuleRules.AddressFor` schnappt jedes Teil ins Modulraster (`ConstructionCatalog.ModuleCells` = 2 Zellen =
   4 m); die Lage des Rasters liefert `ModuleLedger.PhaseAt` aus dem nächsten stehenden Deck. Kantenteile tragen ihre Seite in `Turns`
   (`ModuleAddress.Canonical`). Treppen und Rampen (`ModuleEntry.Sloped`) werden am Fuß angezielt und stehen auf ihrer Ebene.
   `ModuleJoints.Collect` leitet die Pfosten aus dem Bestand ab, `ModuleRegistry.SyncPosts` zeigt sie. Die Modelle baut

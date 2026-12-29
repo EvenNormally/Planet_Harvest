@@ -136,7 +136,8 @@ namespace PlanetHarvest.Tests
             // Every flag has its own bit and passes the mask.
             int all = gestures;
             foreach (int bit in new[] { ExpeditionCrew.ActHolding, ExpeditionCrew.ActWorking, ExpeditionCrew.ActSwimming, ExpeditionCrew.ActRiding,
-                         ExpeditionCrew.ActAirborne, ExpeditionCrew.ActAiming, ExpeditionCrew.ActToolOut })
+                         ExpeditionCrew.ActAirborne, ExpeditionCrew.ActAiming, ExpeditionCrew.ActToolOut, ExpeditionCrew.ActClimbing,
+                         ExpeditionCrew.ActHanging })
             {
                 Assert.AreEqual(0, all & bit, bit.ToString());
                 all |= bit;

@@ -17,8 +17,9 @@ namespace PlanetHarvest.Characters
     /// </summary>
     public enum Emote { None = 0, Dance = 1, SitGround = 2, SitSeat = 3, Cheer = 4, Play = 5 }
 
-    /// <summary>Whole-body mode (animator parameter "Mode"): on foot, swimming, riding a vehicle.</summary>
-    public enum BodyMode { Ground = 0, Swim = 1, Ride = 2 }
+    /// <summary>Whole-body mode (animator parameter "Mode"): on foot, swimming, riding a vehicle, climbing up a rock face, climbing
+    /// under a rock ceiling (#571).</summary>
+    public enum BodyMode { Ground = 0, Swim = 1, Ride = 2, Climb = 3, Hang = 4 }
 
     /// <summary>
     /// Root of a miner prefab (PF_PlayerCharacter_&lt;Name&gt;, origin between the feet, local up = the player's up): drives
@@ -103,6 +104,8 @@ namespace PlanetHarvest.Characters
         private BodyMode mode;
         private Emote emote;
         private bool driven, contactKnown, contact;
+        private RockHold rock;
+        private float rise;
 
         private FootPlanting feet;
         private Renderer nearest;
@@ -461,7 +464,10 @@ namespace PlanetHarvest.Characters
             forward = Mathf.Lerp(forward, local.z, 1 - Mathf.Exp(-dt * 10));
             side = Mathf.Lerp(side, local.x, 1 - Mathf.Exp(-dt * 10));
             ObserveAir(local.y, Mathf.Sqrt(local.x * local.x + local.z * local.z), dt);
+            rise = Mathf.Lerp(rise, local.y, 1 - Mathf.Exp(-dt * 10));
             PushMotion(dt);
+            // on rock the figure faces the rock, whatever its player looks at
+            Quaternion turned = rock.Step(mode, transform, velocity, dt);
 
             // visual smoothing of the model below the root (the root itself stays on the network pose)
             float decay = Mathf.Clamp01(dt / Mathf.Max(interval, .05f));
@@ -469,9 +475,9 @@ namespace PlanetHarvest.Characters
             if (model && model != transform)
             {
                 // turning is smoothed too (poses snap the root's rotation ten times a second)
-                shownRotation = shownRotationSet ? Quaternion.Slerp(shownRotation, transform.rotation, 1 - Mathf.Exp(-dt * 14)) : transform.rotation;
+                shownRotation = shownRotationSet ? Quaternion.Slerp(shownRotation, turned, 1 - Mathf.Exp(-dt * 14)) : turned;
                 shownRotationSet = true;
-                model.position = transform.position + lagOffset;
+                model.position = transform.position + lagOffset + rock.Shift;
                 model.rotation = shownRotation;
             }
         }
@@ -503,8 +509,10 @@ namespace PlanetHarvest.Characters
             shownForward = Mathf.Lerp(shownForward, forward, ease);
             shownSide = Mathf.Lerp(shownSide, side, ease);
             if (!animator || !animator.isActiveAndEnabled) return;
-            // the swim tree takes the plain speed, its strokes have no footing to match
-            var state = mode == BodyMode.Ground ? GaitBlend.Evaluate(shownForward, shownSide, gait) : new GaitState(shownForward, shownSide, 1);
+            // the swim tree takes the plain speed, its strokes have no footing to match; hands on rock keep to the way
+            float pace = mode == BodyMode.Climb ? RockHold.Pace(rise, WallClimb.Rate)
+                : mode == BodyMode.Hang ? RockHold.Pace(Mathf.Sqrt(shownForward * shownForward + shownSide * shownSide), WallClimb.SideSpeed) : 1;
+            var state = mode == BodyMode.Ground ? GaitBlend.Evaluate(shownForward, shownSide, gait) : new GaitState(shownForward, shownSide, pace);
             animator.SetFloat(ForwardId, state.Forward);
             animator.SetFloat(SideId, state.Side);
             animator.SetFloat(PaceId, state.Pace);

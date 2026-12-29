@@ -337,6 +337,108 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// Far from the origin of its frame a deck leans by almost ten degrees against the radial pull. The player stands upright
+        /// on it and does not slide (#567); off its rim the planet pulls again.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Con08_FarFromItsOriginADeckStillFeelsLevel()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            yield return Stand(game);
+            var first = FirstDeck(game, ModuleKind.Floor, 5, 30);
+            var site = SiteOf(game, first);
+            int level = first.Address.Level;
+            var far = Build(game, new ModuleQuery
+            {
+                Kind = ModuleKind.Platform, Aim = SurfaceGrid.PointOnPlane(site, new Vector2(56, 0), level), Level = level, HasSite = true, Site = site.Id
+            });
+            Assert.AreEqual(site.Id, far.Address.Site);
+            Vector3 deckUp = game.Miner.Planet.transform.TransformDirection(site.Up);
+            Vector3 outward = game.Miner.Planet.transform.TransformDirection(SurfaceGrid.Forward(site, 1));
+            yield return PutOnDeck(game, site, far.Cells.center * SurfaceGrid.CellSize, level, outward);
+
+            var body = game.Player.transform;
+            Vector3 start = body.position;
+            Assert.IsTrue(game.Player.IsGrounded, "stands on the deck");
+            Assert.Greater(Vector3.Angle(Up(game, start), deckUp), 8, "precondition: against the planet the deck leans");
+            Assert.Less(Vector3.Angle(body.up, deckUp), .5f, "upright on the deck");
+            yield return new WaitForSeconds(2);
+            Assert.Less(Vector3.Distance(start, body.position), .05f, "and at rest");
+
+            game.Hold(Key.W);
+            for (float end = Time.time + 6; Time.time < end && FeetPlane(game, site).x < far.Cells.xMax * SurfaceGrid.CellSize + 1;)
+                yield return new WaitForFixedUpdate();
+            game.Release();
+            for (float end = Time.time + 8; Time.time < end && !(game.Player.IsGrounded && FeetHeight(game, site) < level - 5);)
+                yield return new WaitForFixedUpdate();
+            Assert.Less(FeetHeight(game, site), level - 5, "fell off the rim");
+            Assert.Less(Vector3.Angle(body.up, Up(game, body.position)), .5f, "on the ground the planet pulls again");
+        }
+
+        /// <summary>
+        /// On the planet heart, 20 m from the centre: the preview shows the plate where the player is, also looking into the air
+        /// (not on the old surface 300 m overhead), a deck of 12 m stands there, and he stands upright on its rim (#567 to #569).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Con09_ADeckStandsOnThePlanetHeart()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var miner = game.Miner;
+            var planet = miner.Planet.transform;
+            Vector3 n = planet.InverseTransformPoint(game.Player.transform.position).normalized;
+            Vector3 up = planet.TransformDirection(n), forward = Vector3.ProjectOnPlane(planet.forward, up).normalized;
+            float heart = miner.Planet.Earth.PlanetHeartRadius;
+            Vector3 stand = planet.TransformPoint(n * (heart + 2.5f));
+            var look = Quaternion.LookRotation(forward, up);
+            miner.Place(Station.CrewLocation.Planet, stand, look);
+            var pack = new HarvestInventory(20000 * HarvestInventory.CubicMetre);
+            Assert.Greater(DigPit(miner, planet.TransformPoint(n * (heart + 12)), 11, 16, pack), 1000, "a hall over the heart");
+            yield return new WaitForSeconds(1);
+            miner.Place(Station.CrewLocation.Planet, stand, look);
+            yield return new WaitForSeconds(1);
+            Assert.IsTrue(game.Player.IsGrounded, "stands on the heart");
+
+            // The preview: into the air and at the ground, always within reach.
+            Assert.IsTrue(miner.ChooseEntry("floor"), "floor preview");
+            foreach (float pitch in new[] { -20f, 50f })
+            {
+                game.Look(pitch);
+                yield return null;
+                yield return null;
+                miner.Planner.Refresh();
+                Assert.IsTrue(miner.Planner.Preview.Valid, $"pitch {pitch}: {miner.Planner.Status}");
+                Assert.Less(Vector3.Distance(miner.Planner.Preview.Pose.position, game.Player.transform.position), 10, $"pitch {pitch}: where he is");
+            }
+            int count = miner.Modules.Count;
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(count + 1, miner.Modules.Count, miner.Planner.Status);
+            miner.Planner.Cancel();
+            var plate = Newest(miner.Modules);
+            var site = SiteOf(game, plate);
+            int level = plate.Address.Level;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+                if (x != 0 || y != 0)
+                    BuildOn(game, ModuleKind.Floor, site, plate.Address.Cell + new Vector2Int(2 * x, 2 * y), 0, level);
+
+            Vector3 deckUp = planet.TransformDirection(site.Up);
+            yield return PutOnDeck(game, site, new Vector2(5, 0), level, -planet.TransformDirection(SurfaceGrid.Forward(site, 1)));
+            var body = game.Player.transform;
+            Assert.IsTrue(game.Player.IsGrounded, "stands on the deck");
+            Assert.Greater(Vector3.Angle(Up(game, body.position), deckUp), 10, "precondition: against the planet the deck leans");
+            Assert.Less(Vector3.Angle(body.up, deckUp), .5f, "upright on the rim");
+            Vector3 start = body.position;
+            yield return new WaitForSeconds(1);
+            Assert.Less(Vector3.Distance(start, body.position), .05f, "and at rest");
+            yield return GameDriver.Evidence("konstruktion_deck_auf_dem_herz");
+        }
+
+        /// <summary>
         /// The first plate a player sets from the meadow without touching the level keys (aimed at the ground, or looking
         /// level so that the preview hangs in the air) lies on the terrain: its top is not below the ground under it.
         /// Found in the build check of QA-011, where such a plate vanished in the terrain.

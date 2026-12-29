@@ -311,18 +311,21 @@ namespace PlanetHarvest.Construction
         }
 
         /// <summary>
-        /// Distance (metres, in the site plane, heights ignored) from a planet-local point to the nearest module of a site;
-        /// 0 above or below one, infinite on a site without modules. No allocation.
+        /// Distance (metres, in the site plane) from a planet-local point to the nearest module of a site; 0 above or below
+        /// one, infinite on a site without modules. Modules more than <paramref name="heightReach"/> metres above or below the
+        /// point do not count. No allocation.
         /// </summary>
-        public double GapTo(in BuildSite site, Vector3 localPoint)
+        public double GapTo(in BuildSite site, Vector3 localPoint, double heightReach = double.PositiveInfinity)
         {
             if (!bySite.TryGetValue(site.Id, out var index)) return double.PositiveInfinity;
             new SiteFrame(site).Plane(localPoint, out double u, out double v);
+            double height = SurfaceGrid.HeightAbovePlane(site, localPoint);
             const double cell = SurfaceGrid.CellSize;
             double nearest = double.PositiveInfinity;
             for (int i = 0; i < index.Modules.Count; i++)
             {
                 var module = index.Modules[i];
+                if (module.Bottom - height > heightReach || height - module.Top > heightReach) continue;
                 var entry = module.Entry;
                 var at = module.Address.Cell;
                 double x0 = at.x * cell, y0 = at.y * cell, x1 = x0, y1 = y0;
@@ -364,6 +367,33 @@ namespace PlanetHarvest.Construction
             for (int i = 0; i < list.Count; i++)
                 if (list[i].Address.Level == level) return list[i].Id;
             return 0;
+        }
+
+        /// <summary>
+        /// Strongest pull (0 … 1, <see cref="DeckField.Weight"/>) of the plates, stairs and ramps of a site on a point at plane
+        /// coordinates (metres) and a height above the site plane. Looks only at the cells within
+        /// <see cref="DeckField.EdgeFade"/>. No allocation.
+        /// </summary>
+        internal float DeckPull(int site, double u, double v, double height)
+        {
+            if (!bySite.TryGetValue(site, out var index)) return 0;
+            const double cell = SurfaceGrid.CellSize;
+            int x0 = (int)Math.Floor((u - DeckField.EdgeFade) / cell), x1 = (int)Math.Floor((u + DeckField.EdgeFade) / cell);
+            int y0 = (int)Math.Floor((v - DeckField.EdgeFade) / cell), y1 = (int)Math.Floor((v + DeckField.EdgeFade) / cell);
+            float best = 0;
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                if (!index.Slots.TryGetValue(new SlotKey(x, y, CellLayer), out var list)) continue;
+                double dx = Math.Max(Math.Max(x * cell - u, u - (x + 1) * cell), 0), dy = Math.Max(Math.Max(y * cell - v, v - (y + 1) * cell), 0);
+                double aside = Math.Sqrt(dx * dx + dy * dy);
+                for (int i = 0; i < list.Count; i++)
+                {
+                    double above = height - list[i].Address.Level * (double)ConstructionCatalog.LevelStep;
+                    best = Math.Max(best, DeckField.Weight(aside, above, list[i].Entry.Height));
+                }
+            }
+            return best;
         }
 
         // ------------------------------------------------------------------ deck levels (DeckGround)

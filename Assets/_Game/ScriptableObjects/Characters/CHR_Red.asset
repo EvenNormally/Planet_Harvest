@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8554e246117454d1faa4bccf9de338c0, type: 3}
+  m_Name: CHR_Red
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Characters.CharacterDefinition
+  key: red
+  prefab: {fileID: 7400016762094651848, guid: efaa03b44c5fe4306a2954e16644b516, type: 3}
+  suit: {r: 0.7607843, g: 0.14117648, b: 0.16470589, a: 1}
+  faceRect: {x: 0, y: 0, z: 1, w: 1}

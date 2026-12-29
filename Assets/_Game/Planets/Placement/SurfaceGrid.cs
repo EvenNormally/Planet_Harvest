@@ -169,9 +169,17 @@ namespace PlanetHarvest.Planets.Placement
     {
         public const float CellSize = 2f;
         public const float MaxRadius = 64f;
-        /// <summary>Radius of a construction frame: at its rim a deck leans at most 5.4° against its own up.</summary>
-        public const float FrameRadius = 32f;
-        /// <summary>Site radius at most this share of the origin's distance from the planet centre (curvature ≤ 1.8 %).</summary>
+        /// <summary>
+        /// Radius of a construction frame. On its decks gravity pulls along the site up (<c>Construction.DeckField</c>), so a
+        /// deck may be as wide as a base; on the 340 m planet its rim stands 6 m above the ground.
+        /// </summary>
+        public const float FrameRadius = 64f;
+        /// <summary>
+        /// Frame radius at most this share of the distance from the planet centre: the deck up and the radial up part by
+        /// at most 26.6°, and three modules a side still fit on the planet heart (20 m).
+        /// </summary>
+        public const float FrameRadiusFactor = .5f;
+        /// <summary>Radius of a ground site at most this share of the origin's distance from the planet centre (curvature ≤ 1.8 %).</summary>
         public const float RadiusFactor = .19f;
         /// <summary>Step of the sub-grid free devices (masts, robots, delivery sites) snap to.</summary>
         public const float FreeStep = 1f;
@@ -181,13 +189,14 @@ namespace PlanetHarvest.Planets.Placement
         /// <summary>Site radius for an origin at <paramref name="distanceFromCentre"/>: min(64 m, 0.19 × distance).</summary>
         public static float RadiusFor(float distanceFromCentre) => RadiusFor(distanceFromCentre, SiteKind.Ground);
 
-        /// <summary>Radius of a site of a kind: at most 64 m (ground) or 32 m (frame) and 0.19 × distance.</summary>
+        /// <summary>Radius of a site of a kind: at most 64 m and 0.19 (ground) or 0.5 (frame) × distance.</summary>
         public static float RadiusFor(float distanceFromCentre, SiteKind kind) =>
             (float)RadiusAt(Math.Max(0, (double)distanceFromCentre), kind);
 
         /// <summary>The one place the radius of a site comes from.</summary>
         internal static double RadiusAt(double distance, SiteKind kind) =>
-            Math.Min(kind == SiteKind.Frame ? FrameRadius : MaxRadius, (double)RadiusFactor * distance);
+            kind == SiteKind.Frame ? Math.Min(FrameRadius, (double)FrameRadiusFactor * distance)
+                : Math.Min(MaxRadius, (double)RadiusFactor * distance);
 
         /// <summary>
         /// Site with the tangent = <paramref name="direction"/> projected onto the tangent plane of the origin and

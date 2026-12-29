@@ -45,8 +45,8 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - **Netzprüfung (#441):** In den Kits Gebäude, Fahrzeuge und Werkzeuge sperren offene Befunde Export und `--install`; Ausnahmen nur als
   `AUDIT_ALLOW` mit Grund im Modul. Fertige FBX: `… --python Tools/Blender/common/mesh_audit.py -- --fbx DATEI --report DIR`
   (`Tools/Blender/common/README.md`).
-- Spielbare Figuren: `Tools/Blender/charaktere` (`build_characters.py -- Orange Blue Yellow Green` exportiert nach
-  `Art/Models/Characters`; `--compare DIR` rendert neben `Docs/Art/Referenzen/Referenz_Charaktere.png`, `--clipcheck`
+- Spielbare Figuren: `Tools/Blender/charaktere` (`build_characters.py -- Orange Blue Yellow Green Red` exportiert nach
+  `Art/Models/Characters` und `Art/Textures/Characters`; Formen aus `Tools/Blender/figur_neu`; `--quick` baut gröber für Arbeit an Clips, `--clipcheck`
   prüft alle Clips auf Durchdringung, Sohle im Boden und rutschende Standfüße und ist vor jedem Export Pflicht; Beine in
   Bodenclips kommen aus Fußzielen in `char_gait.py`, nie aus Handwinkeln). Danach in Unity **Planet Harvest → Charaktere → Assets erzeugen**
   (`Editor/CharacterAssetBuilder`: Materialien, Animator, Prefabs, `CharacterCatalog`).
@@ -114,7 +114,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
   Abschnitte des Zustands reisen nur bei Änderung (`Core/CrewSections`, `CrewPacket.same`); Posen je Takt.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v36), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v37), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Autospeichern
   schreibt im Hintergrund (`Core/SaveQueue`), F5, Menü und Beenden synchron. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
@@ -138,7 +138,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Bausatz (#476–#481):** Bauteile schnappen ins 4-m-Modulraster, dessen Lage das nächste stehende Deck vorgibt (`ModuleRules.AddressFor`,
   `ModuleLedger.PhaseAt`). Kantenteile decken genau eine Modulkante und werden gewendet, nicht gedreht. Pfosten sind reine Ableitung
   (`Construction/ModuleJoints`), nie gespeichert oder gesendet. Jede Konstruktion hat einen eigenen Rahmen (`SiteKind.Frame`, #525), damit
-  sie an ihrem Platz waagrecht steht; welcher Rahmen gilt, sagt nur `ModuleRules.FindSite`. Gebäude am Boden nutzen nur Baufelder.
+  sie an ihrem Platz waagrecht steht; welcher Rahmen gilt, sagt nur `ModuleRules.FindSite`. Auf Decks und der Kanonenplattform zieht die
+  Schwerkraft der Spielfigur senkrecht zum Deck (`Construction/DeckField` rein, `DeckGravity`, #567): „oben“ der Figur immer aus `RadialPlayer.Gravity`. Gebäude am Boden nutzen nur Baufelder.
 - **Spaß und Einrichtung (#543–#550):** Emotes, Stupser, Sitzen, Trampolin und Türen sind nur Anzeige: Sie reisen in den Anzeigebits der
   Pose (`Fun/EmoteCode`) oder folgen aus der Nähe (`Construction/DoorRule`), nie gespeichert. Möbel sind Rastergebäude ohne Fenster,
   Lampe, Pult und Ports; was ein Möbel kann, sagt allein `Fun/Furnishings`, Plätze und bewegte Teile kommen als Anker aus dem Modell

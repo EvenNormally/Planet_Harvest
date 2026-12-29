@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PlanetHarvest.Characters
 {
     /// <summary>
-    /// The four playable miners in <see cref="CharacterLook.Character"/> order (0 Orange, 1 Blue, 2 Yellow, 3 Green).
+    /// The five playable miners in <see cref="CharacterLook.Character"/> order (0 Orange, 1 Blue, 2 Yellow, 3 Green, 4 Red).
     /// Referenced from the ModelLibrary so every scene that has models has the characters too.
     /// </summary>
     [CreateAssetMenu(menuName = "Planet Harvest/Charakterkatalog", fileName = "CharacterCatalog")]

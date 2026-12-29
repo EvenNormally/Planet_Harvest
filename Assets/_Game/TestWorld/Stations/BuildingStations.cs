@@ -223,8 +223,9 @@ namespace PlanetHarvest.TestWorld.Stations
             if (!Miner.Sites.TryGet(id, out site)) site = Miner.Modules.Check(new ModuleQuery { Kind = ModuleKind.Floor, Aim = centre }).SiteGrid;
             if (site.Id < 0 || !site.IsFrame) return false;
             origin = SurfaceGrid.CellOf(site, centre);
-            // The corner of the house lies on the module raster of the site.
-            origin = new Vector2Int(origin.x & ~1, origin.y & ~1);
+            // The corner of the house lies on the module raster of the site (its first plate has the frame's origin in its middle).
+            Vector2Int phase = Miner.Modules.Ledger.PhaseAt(site.Id, origin.x + .5, origin.y + .5);
+            origin -= new Vector2Int(ModuleLedger.Residue(origin.x - phase.x), ModuleLedger.Residue(origin.y - phase.y));
             float highest = float.MinValue;
             for (int i = 0; i < 9; i++)
             {
@@ -241,7 +242,7 @@ namespace PlanetHarvest.TestWorld.Stations
             tooHigh = null;
             if (!Site(out var site, out var o)) { Notes.Add("kein Baugitter"); return; }
             const int roof = ConstructionCatalog.Storey;
-            // The first plate founds the frame of the house: it is aimed at the frame's origin, the corner of that plate.
+            // The first plate founds the frame of the house: it is aimed at the frame's origin, the middle of that plate.
             var first = Query(site, ModuleKind.Floor, o, 0, 0, 0);
             first.Aim = Kit.Local(At(0, 0));
             if (Miner.Modules.PlaceFor(first, Miner.RiderId, out var founding) == 0 || !Site(out site, out o))

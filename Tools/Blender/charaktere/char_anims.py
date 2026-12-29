@@ -11,14 +11,15 @@ joints. Every ground gait starts with the touchdown of the left foot, so the cli
 Clip contract (Assets/_Game/Editor/CharacterAssetBuilder.cs): base layer Idle, Stroll, Walk, Run, WalkBack, StrafeLeft,
 StrafeRight, JumpUp, Fall, Land, Cheer, Swim, SwimTread, Ride; upper-body layer (chest, neck, head, arms) Hold, Drill,
 Switch, Interact, Deliver, Wave. Emotes and seats: whole body Dance, SitGround, SitSeat (loops); upper body Clap, Point,
-Shrug, HighFive (once, from and back to the relaxed stance of Wave; pelvis and legs stay in it). Speeds, strides and the
+Shrug, HighFive (once, from and back to the relaxed stance of Wave; pelvis and legs stay in it). On rock: whole body
+Climb, ClimbHang (loops). Speeds, strides and the
 frames of a hit: KIT_READY.md.
 
 Hands that meet or rest on something are placed like the feet: Skeleton.solve_arm() bends the arm to a target.
 """
 import math
 
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import char_gait as G
 
@@ -61,6 +62,13 @@ class Pose(dict):
         return self
 
 
+def grips(p, right, left=None):
+    """How far the hands close: 0 open .. 1 fist (char_kit.apply_pose)."""
+    p["Grip_R"] = (right, 0, 0)
+    p["Grip_L"] = (right if left is None else left, 0, 0)
+    return p
+
+
 def lerp(a, b, t):
     return a + (b - a) * t
 
@@ -87,6 +95,7 @@ def base(P):
         p.add("UpperArm_" + side, 4, 0, side_out(s, out + 2))
         p.add("LowerArm_" + side, 10)
         p.add("Hand_" + side, 0, s * 8, 0)
+        p["Grip_" + side] = (0.30, 0, 0)
     p.add("Spine", 1)
     return p
 
@@ -116,7 +125,7 @@ def hold_upper(P, p=None):
     p.add("LowerArm_L", 70, -10, 0)
     p.add("Hand_L", -6, -20, 0)
     p.add("Chest", 3)
-    return p
+    return grips(p, 0.95, 0.65)
 
 
 def HOLD_POSE(P):
@@ -387,7 +396,7 @@ def drill(P, B, t):
     shake = math.sin(ph * 3)
     p.add("Hips", 4).add("Spine", 5 + 1.0 * shake).add("Chest", 4 + 1.5 * math.sin(ph * 3 + 1))
     p.add("UpperArm_R", 4 + 2.5 * shake, 0, side_out(1, 6)).add("LowerArm_R", -4 + 3 * math.sin(ph * 3 + 0.5))
-    p.add("UpperArm_L", 4 + 2 * shake, 0, side_out(-1, 9)).add("LowerArm_L", -2 + 2 * math.sin(ph * 3 + 1.2))
+    p.add("UpperArm_L", 4 + 2 * shake, 0, side_out(-1, 9 + 160 * max(0.0, P["W"] - 1.17))).add("LowerArm_L", -2 + 2 * math.sin(ph * 3 + 1.2))
     p.add("Head", -6 + 1.5 * shake)
     p.add("BackpackSocket", 1.5 * math.sin(ph * 3 - 0.8))
     p.root(-0.03 + 0.002 * shake, 0.015)
@@ -598,10 +607,10 @@ def sit_ground(P, B):
     figure up beside the pelvis."""
     g = glove(P)
     trunk = Pose(base(P)).add("Hips", -6).add("Spine", 2).add("Chest", 3).add("Head", -3)
-    feet = {side: dict(x=s * 0.05, y=0.53, yaw=-s * 16.0, pitch=24.0) for side, s in (("L", -1), ("R", 1))}
+    feet = {side: dict(x=s * 0.05, y=0.47, yaw=-s * 16.0, pitch=24.0) for side, s in (("L", -1), ("R", 1))}
 
     def hands(side, s, p):
-        wrist = (s * (0.30 * P["W"] + 0.12), -0.04, 0.235 * g)
+        wrist = (s * (0.30 * P["W"] + 0.12), -0.04, 0.1605 * g)
         return wrist, (s * 0.4, -1.0, 0.0), (0, 0.3, -1), (s * 0.25, 0.1, -1)
 
     return seated(P, B, SEATS["SitGround"], feet, trunk, hands, 9.0)
@@ -694,6 +703,81 @@ def high_five(P, B, t):
     return stand(B, mix(rest, mix(hand(0.17, 0.55, 0.0), hand(0.36, 0.48, -0.35), slap), k))
 
 
+# ------------------------------------------------------------------ climbing
+#: rock face in front of the figure's root and rock ceiling above it (metres); the game holds the root that far away
+CLIMB_WALL, HANG_CEILING = 0.375, 2.2
+#: speeds of Player/WallClimb.cs (Rate, SideSpeed), frames per cycle and share of it a hand or foot holds the rock
+CLIMB = dict(speed=2.0, frames=16, hold=5 / 16)
+HANG = dict(speed=1.5, frames=20, hold=6 / 20)
+
+
+def grip(t, hold, top, speed, seconds):
+    """One hand or foot on the rock: (height, distance let go of 0 .. 1). It holds from t = 0 to `hold`, where it goes down
+    with exactly the speed of the climb, then lets go and reaches up again."""
+    t %= 1.0
+    way = speed * seconds * hold
+    if t <= hold:
+        return top - way * t / hold, 0.0
+    u = (t - hold) / (1 - hold)
+    slope = -0.15 * speed * seconds * (1 - hold)
+    return G.hermite(top - way, top, slope, slope, u), math.sin(math.pi * u) ** 0.8
+
+
+def climb_pose(P, B, t, c):
+    """Up a face: right hand with left foot, then left hand with right foot; short leaps between the holds."""
+    g, sk = glove(P), B.sk
+    seconds = c["frames"] / FPS
+    way = c["speed"] * seconds * c["hold"]
+    ph = TAU * (t - c["hold"] / 2)
+    lead = math.cos(ph)  # +1 = right hand and left foot hold
+    p = base(P)
+    p.add("Hips", 6, 5 * lead, 3.5 * lead).add("Spine", 2, 3 * lead, -4 * lead).add("Chest", -1, 3 * lead, -3 * lead)
+    p.add("Head", -22, -5 * lead, 2 * lead).add("BackpackSocket", 3 * math.cos(2 * ph + 0.8))
+    p.root(0.015 * math.cos(2 * ph + 0.6), -0.05, -0.018 * lead)
+    for side, s, hand, foot in (("R", 1, 0.0, 0.5), ("L", -1, 0.5, 0.0)):
+        up = lambda off: grip(t + off, c["hold"], 0.0, c["speed"], seconds)
+        # hands: from beside the helmet down to the chest
+        h, free = up(-hand)
+        p.add("Shoulder_" + side, 0, 0, side_out(s, 6 + 40 * (h + way / 2)))
+        sh = shoulder_at(B, s)
+        wrist = Vector((sh.x + s * ((0.12 + 0.075 * free) * lerp(1, P["W"], 0.5) + 0.3 * max(0.0, P["W"] - 1.17)), CLIMB_WALL - 0.087 * g - 0.09 * free, sh.z + 0.23 + h))
+        sk.solve_arm(p, side, wrist, (s * 1.0, -0.35, -0.55), (0, 1, 0), (s * 0.12, 0.25 * free, 1))
+        # feet: toes on the rock, knees out
+        h, free = up(-foot)
+        pitch = -18 - 22 * free
+        sole = B.sole[side]
+        tip = float(sole.posed(pitch, 12)[0].max())
+        a = sk.ankle[side]
+        ankle = Vector((a.x + s * 0.05, CLIMB_WALL - 0.012 - tip - 0.10 * free, a.z + 0.428 + h))
+        sk.solve_leg(p, side, ankle, -s * 14.0, pitch, 12, 34.0)
+    return p
+
+
+def climb(P, B, t):
+    return climb_pose(P, B, t, CLIMB)
+
+
+def climb_hang(P, B, t):
+    """On its back under a ceiling, head first: the climb turned over, so hands and feet keep to the rock above."""
+    p = climb_pose(P, B, t, HANG)
+    pivot = B.sk.rest["Hips"].translation.z
+    x, y, z = p.get("Root@", (0.0, 0.0, 0.0))
+    # turning by a quarter about the hip joint: forward becomes up, up becomes backward
+    turned = Pose(p)
+    tilt = (Matrix.Rotation(math.radians(90), 3, 'X') @ B.sk.world(p, "Hips").to_3x3())
+    rest = B.sk.rest["Hips"].to_3x3()
+    e = (rest.inverted() @ tilt).to_euler('XYZ')
+    turned["Hips"] = tuple(math.degrees(v) for v in e)
+    # the wall CLIMB_WALL in front of the pivot becomes the ceiling
+    turned["Root@"] = (x, HANG_CEILING - CLIMB_WALL - pivot + z, -y)
+    return turned
+
+
+#: clips on rock: (axis of the armature that points at it, distance, way of the figure). clipcheck.rock() tests them
+ROCK = {"Climb": (Vector((0, 1, 0)), CLIMB_WALL, Vector((0, 0, 1)), CLIMB),
+        "ClimbHang": (Vector((0, 0, 1)), HANG_CEILING, Vector((0, -1, 0)), HANG)}
+
+
 #: clips whose feet stay on (or return to) the ground: the clip check wants no sole below it
 GROUND = ("Idle", "Stroll", "Walk", "Run", "WalkBack", "StrafeLeft", "StrafeRight", "JumpUp", "Land", "Cheer", "Hold",
           "Drill", "Switch", "Interact", "Deliver", "Wave", "Dance", "SitGround", "SitSeat", "Clap", "Point", "Shrug",
@@ -742,4 +826,7 @@ def clips(P, body=None):
         still("Point", 32, False, point, B),
         still("Shrug", 32, False, shrug, B),
         still("HighFive", 40, False, high_five, B),
+        # their speed is the way along the rock, not over the ground
+        ("Climb", CLIMB["frames"], True, lambda t: climb(P, B, t), {"speed": CLIMB["speed"]}),
+        ("ClimbHang", HANG["frames"], True, lambda t: climb_hang(P, B, t), {"speed": HANG["speed"]}),
     ]

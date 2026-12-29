@@ -35,7 +35,7 @@ namespace PlanetHarvest.Audio
         private readonly SoundLoop thrust = new SoundLoop(SoundId.ThrustLoop, .2f), lift = new SoundLoop(SoundId.LiftLoop, .3f),
             uplink = new SoundLoop(SoundId.UplinkLoop, .4f);
         private int seenLoads = -1, jumps, airJumps, dashes, landings;
-        private float quiet, walked, teleported, arriving = -1;
+        private float quiet, walked, climbed, teleported, arriving = -1;
         private bool thrusting, swimming, lifted, mounted;
         private float thrustAge, thrustOff, liftAge, stroke, tread, splashAge = SplashGap;
 
@@ -96,6 +96,7 @@ namespace PlanetHarvest.Audio
             dashes = player.DashCount;
             landings = player.LandingCount;
             walked = player.Walked;
+            if (!player.Climbing) climbed = player.Climbed;
         }
 
         // ------------------------------------------------------------------ feet
@@ -124,6 +125,15 @@ namespace PlanetHarvest.Audio
             if (miner.Riding != null)
             {
                 cadence.Stand();
+                return;
+            }
+            if (player.Climbing)
+            {
+                cadence.Stand();
+                if (player.Climbed - climbed < WallClimb.GripWay) return;
+                climbed = player.Climbed;
+                var hold = player.ClimbHold;
+                if (hold.collider) SoundBoard.Play(Ground(miner, player, hold, player.transform.position, player.transform.up), .7f);
                 return;
             }
             bool stands = player.TryFooting(out var ground);

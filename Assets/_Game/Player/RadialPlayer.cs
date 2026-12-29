@@ -27,15 +27,29 @@ namespace PlanetHarvest.Player
         private DashState dashState;
         private ThrustState thrustState;
         private int menuChangedFrame = -1;
-        private IGravityProvider gravity;
+        private IGravityProvider gravity, homeGravity;
         private Vector3 lastFrameVelocity;
+        /// <summary>
+        /// Gravity on the planet, the default of <see cref="Gravity"/>: radial, until the game sets one that knows the decks
+        /// of the constructions (<see cref="Construction.DeckGravity"/>).
+        /// </summary>
+        public IGravityProvider HomeGravity
+        {
+            get => homeGravity ??= new PlanetGravity(moon);
+            set
+            {
+                bool home = gravity == null || gravity == homeGravity;
+                homeGravity = value;
+                if (home) gravity = null;
+            }
+        }
         /// <summary>Current source of "down": the planet by default, the station deck while aboard.</summary>
         public IGravityProvider Gravity
         {
-            get => gravity ??= new PlanetGravity(moon);
+            get => gravity ??= HomeGravity;
             set
             {
-                gravity = value ?? new PlanetGravity(moon);
+                gravity = value ?? HomeGravity;
                 lastFrameVelocity = gravity.FrameVelocity(body ? body.position : transform.position);
             }
         }
@@ -89,6 +103,15 @@ namespace PlanetHarvest.Player
         /// <summary>Metres walked so far and the walking speed (m/s): on foot on the ground, relative to the deck of a station; no dash.</summary>
         internal float Walked { get; private set; }
         internal float WalkingSpeed { get; private set; }
+        /// <summary>Holding on to a rock face, a ceiling or the edge above it (<see cref="WallClimb"/>).</summary>
+        public bool Climbing { get; private set; }
+        /// <summary>Climbing under a ceiling or an overhang (true only while <see cref="Climbing"/>).</summary>
+        public bool Hanging { get; private set; }
+        /// <summary>Metres climbed so far (sound), and the rock last held.</summary>
+        internal float Climbed { get; private set; }
+        internal RaycastHit ClimbHold => climbHold;
+        private RaycastHit climbHold;
+        private Vector3 climbToward;
         private RaycastHit footing;
         private bool inAir;
         private float falling;
@@ -420,6 +443,8 @@ namespace PlanetHarvest.Player
         private void FixedUpdate()
         {
             WalkingSpeed = 0;
+            bool wasClimbing = Climbing;
+            Climbing = Hanging = false;
             if (seated)
             {
                 // The vehicle carries the body; no forces, no ground probe.
@@ -554,6 +579,7 @@ namespace PlanetHarvest.Player
             falling = fall;
 
             Vector3 tangent = rotation * new Vector3(movement.x, 0, movement.y);
+            if (Climb(up, tangent, frameVelocity, -fall, wasClimbing)) return;
             if (IsGrounded && tangent.sqrMagnitude > 0)
                 tangent = Vector3.ProjectOnPlane(tangent, groundNormal).normalized * movement.magnitude;
             Vector3 target = tangent * settings.MoveSpeed * SpeedFactor * WalkFactor * (Sprinting ? SprintFactor * SprintBonus : 1);
@@ -627,6 +653,74 @@ namespace PlanetHarvest.Player
             }
             // Constant magnitude on every hemisphere; Unity's global gravity is disabled above.
             body.AddForce(source.Acceleration(body.position, settings.Gravity), ForceMode.Acceleration);
+        }
+
+        /// <summary>
+        /// Climbing by hand (#570): holds on while jump is held and there is rock in reach. Taking hold needs a face the
+        /// player walks against. Thrusters with fuel go first, a dash lets go. Replaces walking and gravity for this step.
+        /// </summary>
+        private bool Climb(Vector3 up, Vector3 wish, Vector3 frameVelocity, float rising, bool holding)
+        {
+            if (!jumpHeld || jumpQueued || dashQueued || wasDashing || HoverRide > 0 || !WallClimb.MayGrip(rising) ||
+                (!BoostsLocked && ThrustFuel > 0)) return false;
+            bool ceiling = false;
+            if (holding)
+            {
+                ceiling = Physics.SphereCast(body.position + up * (capsule.height * .5f - capsule.radius), capsule.radius - .03f, up,
+                    out var above, .15f, Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore) &&
+                    Vector3.Dot(above.normal, up) < -WallClimb.CeilingDown && IsRock(above.collider);
+                if (ceiling) climbHold = above;
+                // Past an overhang the next face lies where the old one was; at a hole in a cave roof behind the way taken.
+                else if (!FindFace(up, climbToward, true) && !FindFace(up, -wish, true) && !FindFace(up, wish, true)) return false;
+            }
+            else if (!FindFace(up, wish, false) || !WallClimb.Wants(wish, climbToward)) return false;
+            Climbing = true;
+            Hanging = ceiling;
+            IsGrounded = false;
+            inAir = false;
+            dashState.Step(Time.fixedDeltaTime, false, false, DashLevel, Vector3.zero);
+            thrustState.Step(Time.fixedDeltaTime, false, false, true, ThrustLevel, rising, settings.Gravity);
+            Vector3 moving = body.linearVelocity - frameVelocity;
+            Climbed += moving.magnitude * Time.fixedDeltaTime;
+            body.AddForce(Vector3.ClampMagnitude(WallClimb.Velocity(up, climbToward, wish, ceiling) - moving,
+                WallClimb.Acceleration * Time.fixedDeltaTime), ForceMode.VelocityChange);
+            return true;
+        }
+
+        /// <summary>Climbable rock beside the body in a tangential direction; sets the hold and the way to it.</summary>
+        private bool FindFace(Vector3 up, Vector3 direction, bool holding)
+        {
+            if (direction.sqrMagnitude < .01f) return false;
+            direction = direction.normalized;
+            float radius = capsule.radius - .03f, end = capsule.height * .5f - capsule.radius;
+            // Knees to head first; the feet alone while the body is already over the edge.
+            Vector3 centre = body.position;
+            int mask = Planets.Placement.PhysicsLayers.BodyMask;
+            bool found = Physics.CapsuleCast(centre - up * (end - .5f), centre + up * end, radius, direction, out var hit, WallClimb.Reach,
+                mask, QueryTriggerInteraction.Ignore) && WallClimb.IsFace(hit.normal, up, holding) && IsRock(hit.collider);
+            if (!found) found = Physics.SphereCast(centre - up * end, radius, direction, out hit, WallClimb.Reach,
+                mask, QueryTriggerInteraction.Ignore) && WallClimb.IsFace(hit.normal, up, holding) && IsRock(hit.collider);
+            if (!found) return false;
+            Vector3 toward = -Vector3.ProjectOnPlane(hit.normal, up);
+            climbToward = toward.sqrMagnitude > .01f ? toward.normalized : direction;
+            climbHold = hit;
+            return true;
+        }
+
+        private static bool IsRock(Collider collider) => collider.GetComponentInParent<Voxel.VoxelPlanet>();
+
+        /// <summary>A rock face in front of the player that is too high to jump on (key list; a few calls a second).</summary>
+        public bool FacesHighRock
+        {
+            get
+            {
+                if (!body || seated || flying || IsSwimming || HoverRide > 0) return false;
+                Vector3 up = Gravity.Up(body.position), ahead = body.rotation * Vector3.forward;
+                return RockAt(.4f) && RockAt(1.4f);
+
+                bool RockAt(float height) => Physics.Raycast(body.position + up * height, ahead, out var hit, 1.6f,
+                    Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore) && WallClimb.IsFace(hit.normal, up, false) && IsRock(hit.collider);
+            }
         }
 
         /// <summary>

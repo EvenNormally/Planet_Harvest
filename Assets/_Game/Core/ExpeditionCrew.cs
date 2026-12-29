@@ -2842,7 +2842,9 @@ namespace PlanetHarvest.Core
         /// a table); bits 16-17: the upper bits of the gesture code, so the wheel's gestures fit (<see cref="Fun.EmoteCode"/>, #543).
         /// </summary>
         public const int ActEmoteShift = Fun.EmoteCode.StateShift, ActGestureHighShift = Fun.EmoteCode.GestureHighShift,
-            ActMask = 0xFFF | Fun.EmoteCode.Bits;
+            ActMask = 0xFFF | Fun.EmoteCode.Bits | ActClimbing | ActHanging;
+        /// <summary>Bit 18: climbing on rock (instead of the airborne bit); bit 19: under a ceiling (#571).</summary>
+        public const int ActClimbing = 1 << 18, ActHanging = 1 << 19;
 
         /// <summary>Guest: the host says that the own tool's swarm or thrown charge is still out (display only).</summary>
         internal bool OwnToolOut { get; private set; }
@@ -2883,10 +2885,12 @@ namespace PlanetHarvest.Core
             {
                 act |= Fun.EmoteCode.StateBits(LocalEmote);
                 // A switched-off controller (cutscene) keeps its last value, so it counts as standing.
-                if (mover && mover.isActiveAndEnabled && !mover.Seated && !mover.IsGrounded) act |= ActAirborne;
+                if (mover && mover.isActiveAndEnabled && !mover.Seated && !mover.IsGrounded)
+                    act |= !mover.Climbing ? ActAirborne : mover.Hanging ? ActClimbing | ActHanging : ActClimbing;
             }
             var equipment = miner.Equipment;
-            if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0)
+            // Both hands are on the rock, unless the tool is cutting.
+            if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0 && ((act & ActClimbing) == 0 || equipment.Working))
                 act |= ActHolding | (equipment.Working ? ActWorking : 0) | (equipment.Preparing ? ActAiming : 0) |
                     (equipment.ToolOut ? ActToolOut : 0);
             return act;
@@ -2969,7 +2973,9 @@ namespace PlanetHarvest.Core
                 : (act & ActWorking) != 0 ? Characters.UpperAction.Drill : Characters.UpperAction.Hold);
             rig.SetEmote(emote);
             rig.SetMode((act & ActRiding) != 0 ? Characters.BodyMode.Ride
-                : (act & ActSwimming) != 0 ? Characters.BodyMode.Swim : Characters.BodyMode.Ground);
+                : (act & ActSwimming) != 0 ? Characters.BodyMode.Swim
+                : (act & ActClimbing) == 0 ? Characters.BodyMode.Ground
+                : (act & ActHanging) != 0 ? Characters.BodyMode.Hang : Characters.BodyMode.Climb);
             rig.SetPack(member.Pack);
             // one-shot gesture: plays when the counter moves (the first value seen only syncs, so a join replays nothing)
             int counter = act >> ActCounterShift & 7, code = Fun.EmoteCode.Gesture(act);
@@ -3000,6 +3006,9 @@ namespace PlanetHarvest.Core
                      miner.Vehicles.Driver(ridden) is { } machine && machine && machine.CabPose(out var place, out var facing))
                 member.Avatar.SetPositionAndRotation(place, facing);
             else member.Avatar.SetPositionAndRotation(position, rotation);
+            if (member.Figure)
+                member.Figure.SitOn((member.Act & ActRiding) != 0 && miner.Vehicles && miner.Vehicles.RiddenBy(member.Seat) is { } hover &&
+                                    miner.Vehicles.Saddle(hover, out var saddle) ? saddle : (Vector3?)null);
         }
 
         private void LateUpdate()

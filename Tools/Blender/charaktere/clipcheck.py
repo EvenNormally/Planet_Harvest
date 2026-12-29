@@ -23,6 +23,14 @@ PAIRS = [((a,), CORE) for a in ARM] + [
 ]
 
 
+def part_of(bone):
+    """Fingers and thumb count as the hand, the knee cap as the shin."""
+    for own, part in (("Fingers_", "Hand_"), ("Thumb_", "Hand_"), ("Knee_", "LowerLeg_")):
+        if bone and bone.startswith(own):
+            return part + bone[-1]
+    return bone
+
+
 def regions(obj):
     deps = bpy.context.evaluated_depsgraph_get()
     ev = obj.evaluated_get(deps)
@@ -31,11 +39,14 @@ def regions(obj):
     owner = []
     for v in obj.data.vertices:
         best = max(v.groups, key=lambda g: g.weight, default=None)
-        owner.append(names.get(best.group) if best else None)
+        owner.append(part_of(names.get(best.group)) if best else None)
     verts = [obj.matrix_world @ v.co for v in mesh.vertices]
     tris = {}
     mesh.calc_loop_triangles()
+    inner = mesh.attributes.get("inner")
     for t in mesh.loop_triangles:
+        if inner and inner.data[t.polygon_index].value:
+            continue
         tris.setdefault(owner[t.vertices[0]], []).append(tuple(t.vertices))
     ev.to_mesh_clear()
     return verts, tris
@@ -183,13 +194,53 @@ def seat(rig, body, clips, apply_pose, seats, samples=16):
             verts, tris = regions(body)
             hip = rig.pose.bones["UpperLeg_R"].matrix.translation.y
             low = {b: min(verts[i].z for t in ts for i in t) for b, ts in tris.items() if b}
-            under = [verts[i].z for b in ("Hips", "UpperLeg_L", "UpperLeg_R") for t in tris[b] for i in t if verts[i].y <= hip]
+            under = [verts[i].z for b in ("Hips", "UpperLeg_L", "UpperLeg_R") for t in tris[b] for i in t
+                     if seats[name] == 0 or verts[i].y <= hip]
             rest.append(min(under) - seats[name])
             above.append(min(z for b, z in low.items() if b not in LEGS and b != "Hips") - seats[name])
             sole.append(max(min(low["Foot_" + s], low["Toe_" + s]) for s in ("L", "R")))
             lowest.append(min(low.values()))
-        row = {"clip": name, "rest": max(rest, key=abs), "above": min(above), "sole": max(sole), "lowest": min(lowest)}
+            part = min(low, key=low.get)
+        row = {"clip": name, "rest": max(rest, key=abs), "above": min(above), "sole": max(sole), "lowest": min(lowest), "part": part}
         row["ok"] = (abs(row["rest"]) <= MAX_GAP and row["above"] >= -MAX_GAP and row["sole"] <= MAX_GAP
                      and row["lowest"] >= -MAX_GAP)
+        report.append(row)
+    return report
+
+
+# ------------------------------------------------------------------ rock
+MAX_ROCK = 0.02  # any part inside the rock (metres)
+MAX_REACH = 0.03  # a holding hand or boot against the surface (metres)
+
+
+def rock(rig, body, clips, apply_pose, faces, fps=24, sub=4):
+    """faces: char_anims.ROCK. Climbing clips: how deep anything sinks into the rock, how far a holding hand or boot stays
+    off it, and how far it slides while the figure moves on. Returns [{clip, deep, part, off, slip, ok}]."""
+    report = []
+    for name, frames, loop, fn, meta in clips:
+        if name not in faces:
+            continue
+        axis, distance, way, c = faces[name]
+        pose = keyed(fn, frames, loop)
+        row = {"clip": name, "deep": 0.0, "part": "", "off": 0.0, "slip": 0.0}
+        held = c["hold"] * frames
+        first = {}
+        for k in range(frames * sub):
+            f = k / sub
+            apply_pose(rig, pose(f))
+            bpy.context.view_layer.update()
+            verts, tris = regions(body)
+            near = {b: max(verts[i].dot(axis) for t in ts for i in t) - distance for b, ts in tris.items() if b and ts}
+            part = max(near, key=near.get)
+            if near[part] > row["deep"]:
+                row["deep"], row["part"] = near[part], f"{part} at {f:.2f}"
+            for bones, start in ((("Hand_R",), 0), (("Foot_L", "Toe_L"), 0), (("Hand_L",), frames / 2), (("Foot_R", "Toe_R"), frames / 2)):
+                if not start <= f <= start + held:
+                    continue
+                row["off"] = max(row["off"], -max(near[b] for b in bones if b in near))
+                at = rig.pose.bones[bones[-1]].matrix.translation + way * (c["speed"] * f / fps)
+                slid = at - first.setdefault(bones, at.copy())
+                row["slip"] = max(row["slip"], slid.length)
+        row["ok"] = row["deep"] <= MAX_ROCK and row["off"] <= MAX_REACH and row["slip"] <= MAX_SLIP
         report.append(row)
     return report

@@ -2,7 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
+using PlanetHarvest.Vehicles;
 using PlanetHarvest.Characters;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
@@ -241,6 +243,22 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(rig.Animator.GetCurrentAnimatorStateInfo(0).IsName("Schwimmen") ||
                           rig.Animator.GetNextAnimatorStateInfo(0).IsName("Schwimmen"), "the base layer is in the swim state");
             yield return Pose(ExpeditionCrew.ActRiding, r => Mode(r) == (int)BodyMode.Ride, "a riding guest kneels on its vehicle");
+
+            // On a hover vehicle the figure is on the model's seat, not at the lower end of the player's capsule (#575).
+            var bay = mining.Vehicles;
+            const VehicleKind bike = VehicleKind.HoverBike;
+            typeof(VehicleBay).GetMethod("SetOwned", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(bay, new object[] { bike, true });
+            yield return null;
+            Assert.IsTrue(bay.TryMount(bike, 1, bay.Body(bike).position), "the guest takes the bike");
+            float OffSeat(CharacterRig r) => Vector3.Distance(Art.ModelLibrary.Find(r.transform, "Hips").position,
+                Art.ModelLibrary.Find(bay.Body(bike), "Sitzpunkt").position);
+            float settled = Time.time + 1;
+            yield return Pose(ExpeditionCrew.ActRiding, r => Time.time > settled && OffSeat(r) < .2f, "the guest sits on the seat of the bike");
+            Assert.IsTrue(bay.Dismount(1, spot, facing));
+            yield return Pose(0, r => Mathf.Abs(r.transform.localPosition.y + CharacterAvatar.CentreHeight) < .001f, "and stands on the ground afterwards");
+
+            yield return Pose(ExpeditionCrew.ActClimbing, r => Mode(r) == (int)BodyMode.Climb, "a climbing guest climbs on the host");
+            yield return Pose(ExpeditionCrew.ActClimbing | ExpeditionCrew.ActHanging, r => Mode(r) == (int)BodyMode.Hang, "and hangs under a ceiling");
             yield return Pose(0, r => Mode(r) == (int)BodyMode.Ground, "back on foot");
 
             // a gesture plays once when the counter moves: Deliver (code 2), counter 1

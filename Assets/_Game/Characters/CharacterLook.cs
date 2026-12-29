@@ -3,14 +3,14 @@ using System;
 namespace PlanetHarvest.Characters
 {
     /// <summary>
-    /// What a miner looks like: which of the four characters and its pixel face. Purely cosmetic: no character changes
+    /// What a miner looks like: which of the five characters and its pixel face. Purely cosmetic: no character changes
     /// speed, capacity, tools or upgrades. Travels as one short text (<see cref="Encode"/>) in the profile and in the crew
     /// packet "look"; <see cref="TryDecode"/> rejects anything malformed (wrong format, unknown character, bad face).
     /// </summary>
     public sealed class CharacterLook : IEquatable<CharacterLook>
     {
-        /// <summary>Playable characters (0 Orange, 1 Blue, 2 Yellow, 3 Green; order of the CharacterCatalog).</summary>
-        public const int CharacterCount = 4;
+        /// <summary>Playable characters (0 Orange, 1 Blue, 2 Yellow, 3 Green, 4 Red; order of the CharacterCatalog).</summary>
+        public const int CharacterCount = 5;
         public const string Format = "L1";
         public const int MaxEncodedLength = PixelFace.MaxEncodedLength + 16;
 

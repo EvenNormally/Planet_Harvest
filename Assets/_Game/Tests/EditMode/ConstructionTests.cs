@@ -154,7 +154,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(check.SiteGrid.IsFrame);
             Assert.AreEqual(aim, check.SiteGrid.Origin);
             Assert.AreEqual(10, check.Price);
-            Assert.AreEqual(new ModuleAddress(1, new Vector2Int(0, 0), 0, 20), check.Address);
+            Assert.AreEqual(new ModuleAddress(1, new Vector2Int(-1, -1), 0, 20), check.Address, "its middle is the origin");
             Assert.IsTrue(check.HasPose);
             Assert.AreEqual(20f, SurfaceGrid.HeightAbovePlane(check.SiteGrid, check.Position), 1e-3f, "the plate top lies at its level");
             Assert.Less(Vector3.Angle(check.Rotation * Vector3.up, check.SiteGrid.Up), .01f, "flat in its frame");
@@ -162,10 +162,10 @@ namespace PlanetHarvest.Tests
 
             int id = ModuleRules.Place(check, ModuleKind.Floor, setup.Modules, setup.Sites, setup.Wallet, out int placed) ? placed : 0;
             Assert.AreEqual(1, id);
-            Assert.AreEqual(id, setup.Modules.FloorAt(1, new Vector2Int(1, 1), 20));
-            Assert.AreEqual(0, setup.Modules.FloorAt(1, new Vector2Int(1, 1), 19));
-            Assert.IsTrue(setup.Modules.FloorCovers(1, new RectInt(0, 0, 2, 2), 20));
-            Assert.IsFalse(setup.Modules.FloorCovers(1, new RectInt(0, 0, 3, 2), 20));
+            Assert.AreEqual(id, setup.Modules.FloorAt(1, new Vector2Int(0, 0), 20));
+            Assert.AreEqual(0, setup.Modules.FloorAt(1, new Vector2Int(0, 0), 19));
+            Assert.IsTrue(setup.Modules.FloorCovers(1, new RectInt(-1, -1, 2, 2), 20));
+            Assert.IsFalse(setup.Modules.FloorCovers(1, new RectInt(-1, -1, 3, 2), 20));
         }
 
         [Test]
@@ -643,7 +643,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, setup.Buildings.Find(below).Address.Site);
             Assert.IsFalse(BuildingFixture.Site(setup.Sites, 2).IsFrame);
             // A second one stands on the plate, in its frame.
-            Vector2 front = SurfaceGrid.FrontPlane(new GridAddress(1, new Vector2Int(0, 0), 0), BuildingCatalog.Get(BuildingKind.Buffer).Cells);
+            Vector2 front = SurfaceGrid.FrontPlane(new GridAddress(1, new Vector2Int(-1, -1), 0), BuildingCatalog.Get(BuildingKind.Buffer).Cells);
             int building = BuildRules.Place(BuildingFixture.Query(BuildingKind.Buffer, SurfaceGrid.PointOnPlane(site1, front, 12), 0),
                 setup.Buildings, setup.Sites, setup.Wallet, world, BuildingFixture.Evaluator(ground), ground, out built);
             Assert.Greater(building, 0, built.Reason);

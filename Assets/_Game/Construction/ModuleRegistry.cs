@@ -357,7 +357,7 @@ namespace PlanetHarvest.Construction
         public ModuleWorld World() => new ModuleWorld
         {
             CompletedContracts = Wallet.CompletedContracts, TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0,
-            SurfaceRadius = surfaceRadius
+            SurfaceRadius = surfaceRadius, HeartRadius = miner.Planet.Earth != null ? miner.Planet.Earth.PlanetHeartRadius : 0
         };
 
         /// <summary>Checks a module without changing anything (ghost, guest preview, host decision). No allocation.</summary>

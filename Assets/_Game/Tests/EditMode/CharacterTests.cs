@@ -132,6 +132,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(FaceTemplates.Default(1).Equals(FaceTemplates.Find("wink").Create()), "blue");
             Assert.IsTrue(FaceTemplates.Default(2).Equals(FaceTemplates.Find("angry").Create()), "yellow");
             Assert.IsTrue(FaceTemplates.Default(3).Equals(FaceTemplates.Find("happy").Create()), "green");
+            Assert.IsTrue(FaceTemplates.Default(4).Equals(FaceTemplates.Find("laughing").Create()), "red");
         }
 
         // ------------------------------------------------------------------ look
@@ -142,7 +143,8 @@ namespace PlanetHarvest.Tests
             var look = new CharacterLook(2, FaceTemplates.Find("tired").Create());
             Assert.IsTrue(CharacterLook.TryDecode(look.Encode(), out var back));
             Assert.IsTrue(back.Equals(look));
-            Assert.IsFalse(CharacterLook.TryDecode("L1|4|" + look.Face.Encode(), out _), "character 4 does not exist");
+            Assert.IsTrue(CharacterLook.TryDecode("L1|4|" + look.Face.Encode(), out _), "red came fifth");
+            Assert.IsFalse(CharacterLook.TryDecode("L1|5|" + look.Face.Encode(), out _), "character 5 does not exist");
             Assert.IsFalse(CharacterLook.TryDecode("L1|-1|" + look.Face.Encode(), out _));
             Assert.IsFalse(CharacterLook.TryDecode("L2|0|" + look.Face.Encode(), out _), "unknown format");
             Assert.IsFalse(CharacterLook.TryDecode("L1|0|" + look.Face.Encode() + "|x", out _));

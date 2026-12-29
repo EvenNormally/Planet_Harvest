@@ -989,7 +989,8 @@ namespace PlanetHarvest.UI
                 Skills = true,
                 Dynamite = equipment.Consumables.Has(ConsumableKind.Dynamite),
                 Dash = runner && runner.DashLevel > 0,
-                Thrust = runner && runner.ThrustLevel > 0
+                Thrust = runner && runner.ThrustLevel > 0,
+                ClimbOut = runner && (runner.Climbing || ((pack.Free < unit || runner.Pitch < -20) && runner.FacesHighRock))
             };
             if (mining.AimedSite >= 0 && mining.Digs != null)
             {
@@ -1107,6 +1108,8 @@ namespace PlanetHarvest.UI
             if (context.Spot != GuideSpot.None) return null;
             if (context.Hand == GuideHand.Consumable && context.OnPlanet)
                 return Localization.Format("guide.dynamiteInfo", mining.Equipment.Current.Count, mining.Equipment.Consumables.BlastRadius.ToString("0.#"));
+            if (context.PackFull && context.ClimbOut && context.OnPlanet)
+                return Localization.Format("hint.climbOut", InputHints.Key(ActionGuide.Jump));
             if (context.PackFull) return Localization.Text("hint.packFullUnload");
             if (pack.Amount >= unit && context.OnPlanet &&
                 Vector3.Distance(mining.transform.position, mining.Elevator.transform.position) < mining.Elevator.PlatformRadius + 4)
