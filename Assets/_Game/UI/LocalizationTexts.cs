@@ -695,15 +695,7 @@ namespace PlanetHarvest.UI
             ["pause.crewTitle"] = ("CREW (KOOP)", "CREW (CO-OP)"),
             // Prices
             ["bank.price"] = ("{0} Credits", "{0} credits"),
-            // Onboarding
-            ["tip.mine"] = ("Klicke mit LMB auf den Boden: 1 Klick = 1 m³. Halten wirkt erst mit dem Saugrüssel.",
-                "Click LMB on the ground: 1 click = 1 m³. Holding needs the suction trunk."),
-            ["tip.load"] = ("Über die Brücke zum Annahme-Trichter, dort E halten: Was die Stufe braucht, füllt ihre Kapseln, alles andere wird sofort verkauft.", "Cross the bridge to the intake hopper and hold E: what the stage needs fills its capsules, everything else is sold at once."),
-            ["tip.launch"] = ("Der Laderarm bringt volle Kapseln ins Rohr. Sind alle drin: am Feuerpult auf dem Deck E halten und feuern.", "The loader arm carries full capsules into the barrel. Once all are in: hold E at the firing console on the deck and fire."),
-            ["tip.contract"] = ("Fülle die Kapseln mit Erde und Stein: Der Landevertrag geht mit einem Schuss in den Orbit.", "Fill the capsules with soil and stone: the landing contract goes into orbit with one shot."),
-            ["tip.teleport"] = ("Genug Credits! Teleportiere zur Station (E auf dem Teleporter) und kaufe im Ausbauraum die erste Werkzeugstufe.", "Enough credits! Teleport to the station (E on the teleporter) and buy your first tool stage in the upgrade room."),
-            ["tip.save"] = ("Sammle Credits für die erste Werkzeugstufe im Ausbauraum der Station.", "Collect credits for your first tool stage in the station's upgrade room."),
-            ["tip.beam"] = ("[B] Quelle anklicken (Roboterkiste, Lager, Sammeltrichter), Masten setzen, dann einen Port an der Kanone anklicken.", "[B] Click a source (robot box, store, collector hopper), place masts, then click a port at the cannon."),
+            // The tutorial's texts (tip.*) stand in LocalizationTutorial.cs.
             // Compass (N, NE, E, SE, S, SW, W, NW)
             ["compass.0"] = ("N", "N"), ["compass.1"] = ("NO", "NE"), ["compass.2"] = ("O", "E"), ["compass.3"] = ("SO", "SE"),
             ["compass.4"] = ("S", "S"), ["compass.5"] = ("SW", "SW"), ["compass.6"] = ("W", "W"), ["compass.7"] = ("NW", "NW"),

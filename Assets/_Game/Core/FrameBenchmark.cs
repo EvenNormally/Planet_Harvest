@@ -363,13 +363,13 @@ namespace PlanetHarvest.Core
             floraCalls += flora.DrawCalls;
         }
 
-        /// <summary>Sink for the first seconds, then swim a wide circle with the maw open.</summary>
+        /// <summary>Eat its way down for the first seconds (#579), then swim a wide circle with the maw open.</summary>
         private void DriveLeviathan(float elapsed)
         {
             var driver = mining.Vehicles.Driver(Vehicles.VehicleKind.Leviathan);
             if (!driver) return;
             bool sinking = elapsed < SinkSeconds;
-            driver.Autopilot(sinking ? new Vector3(0, 0, -1) : new Vector3(.15f, 1, 0), !sinking);
+            driver.Autopilot(sinking ? new Vector3(0, 0, -1) : new Vector3(.15f, 1, 0), true);
         }
 
         /// <summary>A singularity of radius 16 m, thrown forward and slightly down; the view turns between throws.</summary>

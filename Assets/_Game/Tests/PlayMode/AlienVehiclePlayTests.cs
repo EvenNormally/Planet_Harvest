@@ -226,11 +226,14 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             float Radius() => Vector3.Distance(body.position, planet.transform.position);
             float start = Radius();
-            // Sink into the rock (C): it swims, nothing holds it up or blocks it.
-            game.Hold(Key.C);
-            yield return new WaitForSeconds(2.5f);
+            // Eats its way down (C with the maw open).
+            game.Hold(Key.C, Key.F);
+            yield return new WaitForSeconds(3);
             game.Release();
-            Assert.Greater(start - Radius(), 8, "it sinks through solid rock");
+            miner.Excavations.CompleteAll();
+            yield return null;
+            Assert.Greater(start - Radius(), 8, "it eats its way into solid rock");
+            long swallowedBefore = driver.SwallowedTotal;
             Assert.Greater(driver.SwimDepth, 5);
             int removedBefore = planet.Data.RemovedCount;
             long arrivedBefore = freight.AtDock + freight.InFlight + freight.TotalDelivered, creditsBefore = freight.Credits;
@@ -245,7 +248,7 @@ namespace PlanetHarvest.Tests
             game.Release();
             miner.Excavations.CompleteAll();
             yield return null;
-            long swallowed = driver.SwallowedTotal;
+            long swallowed = driver.SwallowedTotal - swallowedBefore;
             int cut = planet.Data.RemovedCount - removedBefore;
             Debug.Log($"[QA] leviathan: {cut} m³ in 5 s, {swallowed / GameDriver.Unit} m³ to orbit, depth {driver.SwimDepth:0} m, worst frame {worst * 1000:0} ms");
             Assert.Greater(cut, 5000, "the maw eats a tube about 32 m wide");
@@ -257,10 +260,9 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
-        /// #551: the picture must not flicker while the leviathan swims through the ground and eats. Its rider's eye
-        /// hangs 70 m behind it; it used to jump between the tunnel, the rock and the surface from frame to frame, and
-        /// under a lake the underwater look came and went with it. Now the eye changes sides of the ground rarely, and
-        /// the look with it.
+        /// #551, #579: the picture must not flicker while the leviathan eats its way through the ground. Its rider's eye
+        /// used to jump between the tunnel, the rock and the surface from frame to frame, and under a lake the underwater
+        /// look came and went with it. Now the eye stays in the tunnel with the body, never in the rock.
         /// </summary>
         [UnityTest]
         public IEnumerator Avh08_TheLeviathansViewDoesNotFlickerUnderALake()
@@ -294,31 +296,122 @@ namespace PlanetHarvest.Tests
             typeof(VehicleBay).GetMethod("SetPose", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
                 .Invoke(miner.Vehicles, new object[] { VehicleKind.Leviathan, planet.transform.TransformPoint(start),
                     Quaternion.LookRotation(planet.transform.TransformDirection(-side), planet.transform.TransformDirection(start.normalized)) });
+            // It lies in solid rock there: it has to eat itself free first.
+            game.Hold(Key.W, Key.F);
             yield return new WaitForSeconds(6);
             var eyes = Camera.main.transform;
             var view = Camera.main.GetComponent<Art.UnderwaterView>();
             bool InRock() => planet.Data.IsSolid(Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(eyes.position) / planet.CellSize));
-            int sides = 0, looks = 0, frames = 0;
-            bool rock = InRock(), wet = view.Blend > .5f, fog = RenderSettings.fog;
+            int inRock = 0, looks = 0, frames = 0;
+            bool wet = view.Blend > .5f, fog = RenderSettings.fog;
             Assert.IsTrue(fog, "the fog is on");
-            // Swim under the lake, then eat on the way.
-            for (int leg = 0; leg < 2; leg++)
+            for (float end = Time.time + 12; Time.time < end; frames++)
             {
-                if (leg == 0) game.Hold(Key.W);
-                else game.Hold(Key.W, Key.F);
-                for (float end = Time.time + 6; Time.time < end; frames++)
-                {
-                    yield return new WaitForEndOfFrame();
-                    if (InRock() != rock) { rock = !rock; sides++; }
-                    if (view.Blend > .5f != wet) { wet = !wet; looks++; }
-                    Assert.IsTrue(RenderSettings.fog, "the fog is never switched (#553)");
-                }
+                yield return new WaitForEndOfFrame();
+                if (InRock()) inRock++;
+                if (view.Blend > .5f != wet) { wet = !wet; looks++; }
+                Assert.IsTrue(RenderSettings.fog, "the fog is never switched (#553)");
             }
             game.Release();
             miner.Excavations.CompleteAll();
-            Debug.Log($"[QA] leviathan view: {frames} frames, eye changed sides of the ground {sides} times, underwater look changed {looks} times");
-            Assert.LessOrEqual(sides, 2, "the eye does not flicker between rock and open");
+            Debug.Log($"[QA] leviathan view: {frames} frames, eye in the rock in {inRock} of them, underwater look changed {looks} times");
+            Assert.AreEqual(0, inRock, "the eye never lies in the rock");
             Assert.LessOrEqual(looks, 2, "the underwater look does not come and go");
+        }
+
+        /// <summary>
+        /// #579: without eating the leviathan cannot enter the ground, whatever the keys say, and glides over hills instead.
+        /// It eats its way in, stays free to leave, and its rider's eye is never in the rock on the whole way.
+        /// </summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator Avh09_TheLeviathanEntersTheGroundOnlyByEatingAndTheEyeStaysOutOfTheRock()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.Leviathan));
+            yield return null;
+            var body = miner.Vehicles.Body(VehicleKind.Leviathan);
+            miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
+            yield return new WaitForSeconds(1);
+            var planet = miner.Planet;
+            var eyes = Camera.main.transform;
+            Vector3 size = VehicleBay.Spec(VehicleKind.Leviathan).Size;
+            bool Rock(Vector3 world) => planet.Data.IsSolid(Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(world) / planet.CellSize));
+            float Radius() => Vector3.Distance(body.position, planet.transform.position);
+            // The middle of the body, well inside its skin: nose, tail, both flanks, belly.
+            bool Buried()
+            {
+                for (int z = -2; z <= 2; z++)
+                {
+                    Vector3 spine = body.position + body.up * (size.y * .5f) + body.forward * (z * size.z * .2f);
+                    if (Rock(spine) || Rock(spine - body.up * 5) || Rock(spine + body.right * 8) || Rock(spine - body.right * 8)) return true;
+                }
+                return false;
+            }
+            int buried = 0, blind = 0, frames = 0, jumps = 0;
+            float nearest = float.MaxValue, jump = 0;
+            IEnumerator Watch(float seconds, bool whole, params Key[] keys)
+            {
+                game.Hold(keys);
+                Vector3 last = eyes.position - body.position;
+                for (float end = Time.time + seconds; Time.time < end; frames++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (whole && Buried()) buried++;
+                    if (Rock(eyes.position)) blind++;
+                    Vector3 now = eyes.position - body.position;
+                    float step = Vector3.Distance(now, last);
+                    if (step > 4)
+                    {
+                        jumps++;
+                        Debug.Log($"[QA] leviathan eye: {step:0.0} m in one frame, {last.magnitude:0.0} to {now.magnitude:0.0} m from the body, height {Radius():0.0}, boom keys {string.Join("+", keys)}, dt {Time.deltaTime * 1000:0} ms");
+                    }
+                    jump = Mathf.Max(jump, step);
+                    last = now;
+                    nearest = Mathf.Min(nearest, Vector3.Distance(eyes.position, body.position));
+                }
+                game.Release();
+            }
+            float start = Radius();
+            int removed = planet.Data.RemovedCount;
+            yield return Watch(4, true, Key.C);
+            Debug.Log($"[QA] leviathan ground: sank {start - Radius():0.0} m on C, buried {buried}, eye in rock {blind}, {frames} frames");
+            Assert.Less(start - Radius(), 3, "C alone does not press it into the ground");
+            Vector3 before = body.position;
+            yield return Watch(8, true, Key.W, Key.C);
+            Debug.Log($"[QA] leviathan ground: glided {Vector3.Distance(before, body.position):0.0} m, height {Radius() - start:0.0} m, buried {buried}, largest jump of the eye {jump:0.0} m");
+            Assert.Greater(Vector3.Distance(before, body.position), 25, "it glides on over the ground");
+            yield return Watch(3, true, Key.D, Key.C);
+            Assert.AreEqual(0, buried, "never inside the ground");
+            Assert.AreEqual(removed, planet.Data.RemovedCount, "nothing was eaten");
+            Assert.AreEqual(0, blind, "gliding: the eye never lies in the rock");
+            yield return GameDriver.Evidence("leviathan-1-am-boden", 0);
+            // Down and on with the maw open.
+            float high = Radius();
+            yield return Watch(1.5f, false, Key.F, Key.W, Key.C);
+            yield return GameDriver.Evidence("leviathan-2-taucht-ein", 0);
+            yield return Watch(2.5f, false, Key.F, Key.W, Key.C);
+            yield return GameDriver.Evidence("leviathan-3-im-krater", 0);
+            yield return Watch(5, false, Key.F, Key.W);
+            yield return GameDriver.Evidence("leviathan-4-im-tunnel", 0);
+            Debug.Log($"[QA] leviathan ground: ate {high - Radius():0.0} m down, eye in rock {blind}, nearest eye {nearest:0.0} m, largest jump of the eye {jump:0.0} m, {frames} frames");
+            Assert.Greater(high - Radius(), 10, "eating it gets in");
+            // The maw shut: the rock ahead stops it, and it comes out again the way it came.
+            miner.Excavations.CompleteAll();
+            yield return Watch(3, false, Key.W);
+            before = body.position;
+            yield return Watch(3, false, Key.W);
+            Assert.Less(Vector3.Distance(before, body.position), 1.5f, "the end of its tunnel holds it");
+            yield return Watch(3, false, Key.W, Key.F);
+            Assert.Greater(Vector3.Distance(before, body.position), 5, "and the maw opens the way again");
+            miner.Excavations.CompleteAll();
+            Assert.AreEqual(0, blind, "the eye never lies in the rock");
+            Assert.LessOrEqual(jumps, 2, "the eye glides with the body instead of jumping");
+            Assert.Less(jump, 15, "and never across the whole boom");
         }
 
         /// <summary>
@@ -340,11 +433,14 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
             var driver = miner.Vehicles.Driver(VehicleKind.Leviathan);
             var planet = miner.Planet;
-            game.Hold(Key.C);
-            yield return new WaitForSeconds(2.5f);
+            game.Hold(Key.C, Key.F);
+            yield return new WaitForSeconds(3);
             game.Release();
+            miner.Excavations.CompleteAll();
+            planet.FlushAllNow();
             yield return null;
             int removedBefore = planet.Data.RemovedCount;
+            long swallowedBefore = driver.SwallowedTotal;
             // The mesh every waiting chunk shows (null: none yet), as of the frame before.
             var waiting = new System.Collections.Generic.Dictionary<Vector3Int, Mesh>();
             var shown = new System.Collections.Generic.Dictionary<Vector3Int, Mesh>();
@@ -389,7 +485,7 @@ namespace PlanetHarvest.Tests
             game.Release();
             miner.Excavations.CompleteAll();
             yield return null;
-            Assert.AreEqual((planet.Data.RemovedCount - removedBefore) * GameDriver.Unit, driver.SwallowedTotal, "every cell still goes to orbit once");
+            Assert.AreEqual((planet.Data.RemovedCount - removedBefore) * GameDriver.Unit, driver.SwallowedTotal - swallowedBefore, "every cell still goes to orbit once");
         }
 
         /// <summary>
@@ -455,9 +551,16 @@ namespace PlanetHarvest.Tests
                 yield return Join();
                 Assert.IsTrue(crew.Paired, crew.Status);
                 long firstJoin = received, firstWorld = joined;
-                game.Hold(Key.C);
-                yield return new WaitForSeconds(2.5f);
+                // Eats its way down first (#579), the guest listens on.
+                game.Hold(Key.C, Key.F);
+                for (float end = Time.time + 3; Time.time < end;)
+                {
+                    guest.Tick(Time.unscaledTime);
+                    yield return null;
+                }
                 game.Release();
+                miner.Excavations.CompleteAll();
+                for (int i = 0; i < 30; i++) { guest.Tick(Time.unscaledTime); yield return null; }
                 int removedBefore = planet.Data.RemovedCount;
                 long streamStart = received;
                 game.Hold(Key.F, Key.W);

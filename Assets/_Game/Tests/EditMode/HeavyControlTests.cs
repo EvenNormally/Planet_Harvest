@@ -168,53 +168,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(8, speed, 1e-4f, "opening the maw slows it to the dig speed");
         }
 
-        /// <summary>#551: the view of the leviathan's rider changes its place rarely and for a reason.</summary>
-        [Test]
-        public void TheSwimmersViewKeepsItsSide()
-        {
-            const float dt = 1 / 60f;
-            float waited = 0;
-            bool inRock = false;
-            // A bite takes cells away over several frames: room at the camera's centre comes and goes every tenth of a second.
-            int changes = 0;
-            for (int i = 0; i < 600; i++)
-            {
-                bool before = inRock;
-                inRock = HeavyControl.SwimSide(inRock, i / 6 % 2 == 0, dt, ref waited);
-                if (inRock != before) changes++;
-            }
-            Assert.AreEqual(0, changes, "an answer that does not last does not move the view");
-            Assert.IsFalse(HeavyControl.SwimSide(inRock, true, dt, ref waited), "not at once");
-            for (float t = 0; t < HeavyControl.SwimViewSettle + dt; t += dt) inRock = HeavyControl.SwimSide(inRock, true, dt, ref waited);
-            Assert.IsTrue(inRock, "it follows what lasts");
-            for (int i = 0; i < 6; i++) inRock = HeavyControl.SwimSide(inRock, false, dt, ref waited);
-            Assert.IsTrue(inRock, "a short gap");
-            inRock = HeavyControl.SwimSide(inRock, true, dt, ref waited);
-            for (float t = 0; t < HeavyControl.SwimViewSettle + dt; t += dt) inRock = HeavyControl.SwimSide(inRock, false, dt, ref waited);
-            Assert.IsFalse(inRock, "and back when that lasts");
-
-            // The eye at the end of the boom: hills over it do not take it into the rock and out again.
-            Assert.IsFalse(HeavyControl.EyeInRock(false, 0), "in the open");
-            Assert.IsFalse(HeavyControl.EyeInRock(false, HeavyControl.SwimEyeIn - 1), "under a hill it is lifted over the ground");
-            Assert.IsTrue(HeavyControl.EyeInRock(false, HeavyControl.SwimEyeIn + 1), "deep down it stays in the rock");
-            Assert.IsTrue(HeavyControl.EyeInRock(true, HeavyControl.SwimEyeIn - 1), "and does not come out for a hollow above it");
-            Assert.IsFalse(HeavyControl.EyeInRock(true, HeavyControl.SwimEyeOut - 1), "only near the surface");
-
-            // Its lift: up at once when the ground rises over it, down gently, never below what keeps it out of the ground.
-            float speed = 0;
-            float lift = HeavyControl.EyeLift(0, 6, 6 + HeavyControl.SwimEyeClear, dt, ref speed);
-            Assert.GreaterOrEqual(lift, 6, "out of the ground in the same frame");
-            Assert.Less(lift, 6 + HeavyControl.SwimEyeClear, "the rest of the way it glides");
-            for (int i = 0; i < 240; i++) lift = HeavyControl.EyeLift(lift, 6, 6 + HeavyControl.SwimEyeClear, dt, ref speed);
-            Assert.AreEqual(6 + HeavyControl.SwimEyeClear, lift, .05f);
-            float high = lift;
-            lift = HeavyControl.EyeLift(lift, 0, 0, dt, ref speed);
-            Assert.Greater(lift, high - 1, "down gently");
-            for (int i = 0; i < 240; i++) lift = HeavyControl.EyeLift(lift, 0, 0, dt, ref speed);
-            Assert.AreEqual(0, lift, .05f);
-            Assert.AreEqual(3, HeavyControl.EyeLift(3, 0, 0, 0, ref speed), "no time, no move");
-        }
-
         /// <summary>One cut where the slew stands, as a job of the driver takes it.</summary>
         private static void Cut(BucketWheelSweep sweep) => sweep.NextCut(new Vector3(0, 100, 0), Vector3.forward, 100, 16, 5, 1);
 

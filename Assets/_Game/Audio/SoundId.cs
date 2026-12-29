@@ -723,7 +723,7 @@ namespace PlanetHarvest.Audio
         AmbWindOpen = 346,
         /// <summary>Highland and rock field: thinner wind whistling over rock</summary>
         AmbWindHigh = 347,
-        /// <summary>Meadow: soft alien insect-like chirrs and grass rustle, friendly, no earth birds</summary>
+        /// <summary>Meadow: mostly quiet; grass stirring in a gust, now and then one soft alien insect-like chirr, friendly, no earth birds</summary>
         AmbMeadow = 348,
         /// <summary>Deep forest: mostly quiet; leaves stirring in a gust, now and then one wood creak or one far call of an unknown animal</summary>
         AmbForest = 349,

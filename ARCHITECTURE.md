@@ -62,8 +62,22 @@ Härte: `Planets/Strata` (`StrataMap`, Schicht je Zelle, unabhängig vom Abbau) 
 `Mining/MiningAccess.CellGate` prüft in fester Reihenfolge Planetenkern, Schutz (Fundament eines Teleporters am Boden; unter der Kanone ist seit #531 nichts geschützt) und Härte
 gegen die Freigabe des Werkzeugs bzw. Fahrzeugs (keine Allokation je Prüfung). Systempfade (Plattformsenkung,
 Replikation) laufen ohne Gate. Der Entwicklerschalter „Härte ignorieren“ (`DeveloperMode.IgnoreHardness`) hebt nur die
-Härte der lokalen Handwerkzeuge auf und markiert den Spielstand (`Tainted`). Die Einstiegsführung (`Onboarding`)
-zeigt als ersten Kauf die günstigste Werkzeugstufe (`CheapestToolStage`, Handbohrer Stufe 1).
+Härte der lokalen Handwerkzeuge auf und markiert den Spielstand (`Tainted`). Das Tutorial nennt als ersten Kauf die
+günstigste Werkzeugstufe (`Onboarding.CheapestToolStage`, Handbohrer Stufe 1).
+
+## Tutorial (Progression/Tutorial, #580–#584)
+
+Kein eigener Modus: `Tutorial` (rein) ist eine feste Liste von 24 Schritten in fünf Kapiteln. `UI/TutorialGuide` liest je
+HUD-Takt das Spiel in einen `TutorialState` und fragt `Tutorial.Next` nach dem ersten offenen Schritt. Erledigt ist ein
+Schritt durch seinen Zustand (`Fact`: Rucksack, Stufe, Schuss, Käufe, Ketten, Bauteile), durch eine Marke (`TutorialSeen`
+für alles ohne Spur: Fenster geöffnet, Station besucht, verkauft …) oder weil der Zustand ihn einschließt (`Implied`).
+Die Marken und der Schalter „Hinweise im HUD“ liegen je Spielstandplatz in `tutorial.json` neben den Spielständen
+(`Progression/TutorialMemory`), nie im Spielstand oder Netz; Gäste merken nur für die Sitzung. Was die Karte „Nächster
+Schritt“ zeigt, ordnet `Tutorial.Card` (Finale, erstes Gebäude, Schritt, Erzhinweis). Texte stehen als `tip.*` in
+`UI/LocalizationTutorial`, Tasten und Preise setzt `UI/TutorialText` ein (`.pad`-Variante ohne Taste am Gerät). Das Ziel
+eines Schritts (`Tutorial.Goal`) zeigt `UI/TutorialMarker` als Schild in der Welt und im Kompass; die Seite „Anleitung“
+(`UI/TutorialScreen`, `FieldMenu.Tutorial`) listet alle Schritte aus demselben `TutorialGuide`. Neue Schritte: Enum,
+`Fact` oder Marke, Text in beiden Sprachen (höchstens drei Argumente), bei einer roh gelesenen Taste die `.pad`-Variante.
 
 ## Platzierung (Planets/Placement)
 
@@ -172,7 +186,7 @@ mit `OreDistribution.ScatterKey` (fest `/erz2`), damit neue Erze sie nie verschi
 Bake, sondern aus `Planets/StarterOre` (rein: Site `cave.first` und ihre Gänge; Eisen rechts, Kupfer links, Quarz in der Kammer, #563).
 In der Startregion (volle Wirkung bis 110 m um den Startpunkt, Ende bei 150 m) würfelt der Generator zusätzliche Eisenlager und Eisennester
 dicht unter der Oberfläche (`StarterOre.IronBonus`, #576); alle übrigen Vorkommen bleiben. Erzsuche: `PlanetDecoration` setzt leuchtende
-Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Einstiegsführung), Biom-, Schicht- und Brocken-Meldungen
+Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Karte „Nächster Schritt“, nach dem Tutorial), Biom-, Schicht- und Brocken-Meldungen
 (`EarthHud.WatchProspecting`, zweimal je Sekunde, allokationsfrei bis auf die Meldung selbst).
 `EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels
 haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
@@ -535,10 +549,11 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Third-Person-Kamera; Fahrzeug ist Streaming-Fokus. Im Riesenbohrer kniet die Figur in der Kabine und dreht sich mit der
   Maschine (`HeavyVehicleDriver.CabPose`, #447), die Kamera bleibt über dem Dach.
   Liegt der Drehpunkt der Kamera im Fels, rückt er zum Rumpf (`FreePivot`, fragt die Voxel); der Abstand verkürzt sich
-  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan schwimmt durch Fels und hat eigene Regeln (#551): Der Drehpunkt
-  bleibt über dem Dach; hat er Platz, zieht Fels (Voxel, Kollider) und jede Ruine die Kamera heran, sonst behält der Ausleger
-  seine Länge und `LiftEye` hebt das Auge nahe der Oberfläche auf 5 m über den Boden oder lässt es tief unten im Fels. Die
-  Zustände wechseln erst nach 0,3 s (`HeavyControl.SwimSide`, `EyeInRock`, `EyeLift`, rein). Pflanzen näher als 7 m an diesem
+  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan hat eigene Regeln (#579):
+  Sein Rumpf stößt an (`Vehicles/SwimHull`, rein: Fühler vom Rückgrat zur Haut, der Fahrer fragt die Voxel). Mit geschlossenem Schlund
+  zählt der ganze Rumpf, er gleitet am Boden entlang; frisst er, zählt nur der Kopf, und der Rumpf folgt durch die Bisse. Seine Kamera
+  (`PlaceSwimView`) liegt immer im Freien auf der Seite des Rumpfs: Der Drehpunkt steht über dem Rücken und weicht bei Enge nach unten
+  und zum Kopf aus, Fels (Voxel, Kollider) und Ruinen ziehen den Ausleger heran, `Foreseen` verkürzt ihn schon vorher. Pflanzen näher als 7 m an diesem
   Auge zeichnet `Flora.shader` nicht (`_PH_FloraEye`, #554). Der Leviathan nimmt vor jedem Biss die Pflanzen in der Kugel weg
   (`SwallowPlants`) und beißt erst wieder, wenn der letzte Biss zu sehen ist (`BiteShown`, höchstens 0,5 s, #435, #436).
   Koop: Gast sendet `vehicle_drive` (Achsen + Bits: 1 graben, 2/4 seitwärts), der Host simuliert; Pose, Laderaum, Modus

@@ -982,7 +982,8 @@ namespace PlanetHarvest.Mining
             SetMenu(menu);
         }
 
-        private static bool IsSubMenu(FieldMenu menu) => menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader;
+        private static bool IsSubMenu(FieldMenu menu) =>
+            menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader || menu == FieldMenu.Tutorial;
 
         /// <summary>Stands before the wardrobe in the quarters of the station, the only place to change the look (#561).</summary>
         public bool AtWardrobe => Location == Station.CrewLocation.Station && Hub && Hub.Layout.AtWardrobe(Hub.ToLocal(transform.position));

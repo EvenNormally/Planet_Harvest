@@ -344,48 +344,6 @@ namespace PlanetHarvest.Vehicles
         }
 
         /// <summary>
-        /// Leviathan, view of its rider (#551): seconds a change must last before the view follows it; metres of rock
-        /// over the far end of the camera boom from which the eye stays in the rock, and below which it comes out
-        /// again; metres the eye keeps above the ground it is lifted over; seconds its lift takes to settle.
-        /// </summary>
-        public const float SwimViewSettle = .3f, SwimEyeIn = 12, SwimEyeOut = 4, SwimEyeClear = 5, SwimLiftTime = .3f;
-
-        /// <summary>
-        /// A side of the swimmer's view that follows what is found only when it has lasted: <paramref name="found"/>
-        /// must differ from <paramref name="side"/> for <see cref="SwimViewSettle"/> seconds in a row, counted in
-        /// <paramref name="waited"/>. Used for "the camera's centre has room" and "the eye is in the rock": cells that
-        /// are bitten away or ground that skims past change the answer from frame to frame, the view does not follow.
-        /// </summary>
-        public static bool SwimSide(bool side, bool found, float seconds, ref float waited)
-        {
-            if (found == side) { waited = 0; return side; }
-            waited += Mathf.Max(0, seconds);
-            if (waited < SwimViewSettle) return side;
-            waited = 0;
-            return found;
-        }
-
-        /// <summary>
-        /// Whether an eye with <paramref name="depth"/> metres of rock above it belongs into the rock: deeper than
-        /// <see cref="SwimEyeIn"/> it goes in, and it comes out only above <see cref="SwimEyeOut"/>. Between the two it
-        /// stays where it is, so hilly ground over a swimming body does not change the view with every hill.
-        /// </summary>
-        public static bool EyeInRock(bool inRock, float depth) => depth > (inRock ? SwimEyeOut : SwimEyeIn);
-
-        /// <summary>
-        /// Metres the swimmer's eye is lifted over the far end of its boom. It glides towards <paramref name="wanted"/>,
-        /// but is never below <paramref name="least"/>, the lift that just keeps it out of the ground: up at once,
-        /// down gently.
-        /// </summary>
-        public static float EyeLift(float lift, float least, float wanted, float seconds, ref float speed)
-        {
-            wanted = Mathf.Max(wanted, least);
-            if (lift < least) { lift = least; speed = Mathf.Max(speed, 0); }
-            if (seconds <= 0) return lift;
-            return Mathf.Max(least, Mathf.SmoothDamp(lift, wanted, ref speed, SwimLiftTime, Mathf.Infinity, seconds));
-        }
-
-        /// <summary>
         /// Drive intent flags (<c>vehicle_drive</c> choice, bit field; a value of 1 still means "dig"): dig held, strafe
         /// left, strafe right.
         /// </summary>

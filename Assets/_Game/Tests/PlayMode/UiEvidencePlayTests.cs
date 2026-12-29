@@ -18,7 +18,8 @@ namespace PlanetHarvest.Tests
         {
             (FieldMenu.Inventory, "inventar"), (FieldMenu.Build, "bauplan"), (FieldMenu.Shipping, "versand"),
             (FieldMenu.Skills, "skilltree"), (FieldMenu.Logistics, "logistik"), (FieldMenu.Workshop, "bank"),
-            (FieldMenu.Teleport, "teleporter"), (FieldMenu.Pause, "pause"), (FieldMenu.Settings, "einstellungen")
+            (FieldMenu.Teleport, "teleporter"), (FieldMenu.Pause, "pause"), (FieldMenu.Settings, "einstellungen"),
+            (FieldMenu.Tutorial, "anleitung")
         };
 
         [TearDown]

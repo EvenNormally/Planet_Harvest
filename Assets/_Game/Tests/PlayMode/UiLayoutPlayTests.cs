@@ -38,7 +38,9 @@ namespace PlanetHarvest.Tests
             // Build plan: logistics cards with the detail view (mast with the beam line), construction kit, hotbar overlay.
             BuildPlan, BuildPlanConstruction, BuildPlanHotbar,
             // Logistics overview (#301).
-            Logistics
+            Logistics,
+            // Guide page of the pause menu: the running chapter, the longest one and the one with the longest texts.
+            Tutorial, TutorialLanding, TutorialBeams
         }
 
         private static bool IsBuildPlan(Screen screen) => screen >= Screen.BuildPlan && screen <= Screen.BuildPlanHotbar;
@@ -133,6 +135,12 @@ namespace PlanetHarvest.Tests
                                     Assert.IsTrue(builds.OpenHotbarOverlay(), "hotbar overlay");
                                 }
                             }
+                            if (screen == Screen.TutorialLanding || screen == Screen.TutorialBeams)
+                            {
+                                // The page opens at the running chapter in its own LateUpdate; then choose another one.
+                                yield return null;
+                                hud.TutorialPage.Choose(screen == Screen.TutorialLanding ? Progression.TutorialChapter.Landing : Progression.TutorialChapter.Beams);
+                            }
                             // A long status message in the toast area must fit between the HUD columns.
                             if (screen == Screen.Hud) mining.Notify(Localization.Format("msg.vehicleParked", "HoverHauler") + " · " +
                                 Localization.Text("msg.dismountFirst"));
@@ -195,6 +203,7 @@ namespace PlanetHarvest.Tests
             Screen.Ending => FieldMenu.Ending,
             Screen.BuildPlan or Screen.BuildPlanConstruction or Screen.BuildPlanHotbar => FieldMenu.Build,
             Screen.Logistics => FieldMenu.Logistics,
+            Screen.Tutorial or Screen.TutorialLanding or Screen.TutorialBeams => FieldMenu.Tutorial,
             _ => FieldMenu.Closed
         };
 

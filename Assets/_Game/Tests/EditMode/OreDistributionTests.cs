@@ -263,13 +263,13 @@ namespace PlanetHarvest.Tests
         [Test]
         public void TheGuidanceExplainsAMissingOreAfterTheFirstContract()
         {
-            var prospect = new OnboardingState(0, 0, 50, 1, 0, 100, 0, false, false, false, MaterialId.IronOre);
-            Assert.AreEqual(OreGuide.Hint(MaterialId.IronOre), Onboarding.NextStep(prospect));
-            // The first contract and a new building come first; without a missing ore the old steps follow.
-            var first = new OnboardingState(0, 0, 0, 0, 0, 100, 0, false, false, false, MaterialId.IronOre);
-            Assert.AreNotEqual(OreGuide.Hint(MaterialId.IronOre), Onboarding.NextStep(first));
-            var none = new OnboardingState(0, 0, 50, 1, 0, 100, 0, false, false);
-            Assert.AreEqual(Localization.Text("tip.save"), Onboarding.NextStep(none));
+            // The card names the ore once nothing more urgent is open: the first building and the steps of the tutorial
+            // come first (Progression/Tutorial.Card), and without a missing ore the card has nothing to say.
+            Assert.AreEqual(CardTopic.Prospect, Tutorial.Card(false, false, false, true, MaterialId.IronOre));
+            Assert.AreEqual(CardTopic.Step, Tutorial.Card(false, false, true, true, MaterialId.IronOre));
+            Assert.AreEqual(CardTopic.FirstBuilding, Tutorial.Card(false, true, false, true, MaterialId.IronOre));
+            Assert.AreEqual(CardTopic.None, Tutorial.Card(false, false, false, true, MaterialId.None));
+            StringAssert.DoesNotContain("prospect.", OreGuide.Hint(MaterialId.IronOre), "the hint has its wording");
         }
     }
 }

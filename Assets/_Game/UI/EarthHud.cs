@@ -46,6 +46,12 @@ namespace PlanetHarvest.UI
         private RectTransform compass, tipPanel, infoBox, vehicleCard, dashRow;
         private TextMeshProUGUI tip, tipHeading, hint, vehicleText;
         private Punch tipPunch;
+        private Glide tipSteps;
+        private string tipShown, tipHeadingShown;
+        private float tipShareShown = -2;
+        private TutorialGuide tutorial;
+        /// <summary>The tutorial as the HUD sees it: the card, the way mark and the guide page read the same step.</summary>
+        public TutorialGuide TutorialGuide => tutorial;
         private readonly TextMeshProUGUI[] compassMarks = new TextMeshProUGUI[8];
         private EarthMining mining;
         private RadialPlayer runner;
@@ -124,6 +130,8 @@ namespace PlanetHarvest.UI
         public TeleportScreen Teleports { get; private set; }
         public LogisticsScreen Logistics { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
+        public TutorialMarker TutorialMark { get; private set; }
+        public TutorialScreen TutorialPage { get; private set; }
         /// <summary>The key list bottom right, the aim card and the look line bottom left (tests).</summary>
         public ActionList Actions => actions;
         public AimCard Aim => aim;
@@ -321,6 +329,10 @@ namespace PlanetHarvest.UI
             tipHeading.characterSpacing = 2;
             tip = UiKit.Label(tipPanel, font, 14, 22, TipTextWidth, 32, 12, Paper, TextRole.Body);
             tip.alignment = TextAlignmentOptions.TopLeft;
+            // Steps of the running chapter, below the text (created after both labels: layout tests read the second label as the text).
+            tipSteps = UiGauges.Segments(tipPanel, "Schritte", 14, 50, TipTextWidth, 5, 4, UiKit.Selection);
+            tipSteps.gameObject.SetActive(false);
+            tutorial = new TutorialGuide(mining);
             BuildCompass(root);
             chips = StatusChips.Create(root, font);
 
@@ -407,6 +419,11 @@ namespace PlanetHarvest.UI
             Logistics.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
             SurveyMarker.Initialize(mining, Layer(root, "Zielmarken"), compass, CompassHalfWidth);
+            // Way mark of the tutorial: where the open step sends the player.
+            TutorialMark = gameObject.AddComponent<TutorialMarker>();
+            TutorialMark.Initialize(mining, compass, CompassHalfWidth);
+            TutorialPage = gameObject.AddComponent<TutorialScreen>();
+            TutorialPage.Initialize(mining, screen);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Shader = gameObject.AddComponent<ShaderPanel>();
@@ -436,7 +453,7 @@ namespace PlanetHarvest.UI
         {
             if (staticLanguage == Localization.Revision) return;
             staticLanguage = Localization.Revision;
-            tipHeading.text = Localization.Text("hud.nextStep");
+            tipShown = null;
             for (int i = 0; i < compassMarks.Length; i++) compassMarks[i].text = Localization.Text("compass." + i);
         }
 
@@ -510,13 +527,19 @@ namespace PlanetHarvest.UI
 
         private readonly HashSet<string> stepsHeard = new HashSet<string>();
         private string stepHeard;
-        private bool stepInterrupts;
+        private bool stepInterrupts, stepQuiet;
         private int stepWorld = -1, stepLanguage = -1;
 
-        /// <summary>A step of the guidance is ticked off when the next one replaces it; nothing is heard on load or in another language.</summary>
+        /// <summary>
+        /// A step of the guidance is ticked off when the next one replaces it; nothing is heard on load or in another
+        /// language. Steps are told apart by their name, not their wording: a text that counts credits is one step.
+        /// The end of a chapter is said by its message, so the tick stays silent then (one event, one sound).
+        /// </summary>
         private void HearStep(string step)
         {
             bool fresh = stepWorld != mining.WorldLoads || stepLanguage != Localization.Revision;
+            bool quiet = stepQuiet;
+            stepQuiet = false;
             if (!fresh && step == stepHeard) return;
             // The way of the cannon to the heart is a running number, no step.
             bool interrupts = mining.FirstBuildingWaits, countdown = mining.FinaleWaitsForElevator;
@@ -526,11 +549,49 @@ namespace PlanetHarvest.UI
                 stepLanguage = Localization.Revision;
                 stepsHeard.Clear();
             }
-            else if (!countdown && UiCues.StepDone(stepHeard, step, interrupts, stepInterrupts, step != null && stepsHeard.Contains(step)))
+            else if (!countdown && !quiet && UiCues.StepDone(stepHeard, step, interrupts, stepInterrupts, step != null && stepsHeard.Contains(step)))
                 SoundBoard.Play(SoundId.OnboardingStep);
             stepHeard = countdown ? null : step;
             stepInterrupts = interrupts;
             if (stepHeard != null) stepsHeard.Add(stepHeard);
+        }
+
+        /// <summary>
+        /// One look of the tutorial at the game, also while a menu is open (that is when its windows are seen), and the
+        /// message for a finished chapter. Silent while the hints are switched off.
+        /// </summary>
+        private void WatchTutorial()
+        {
+            tutorial.Look(displayedMenu == FieldMenu.Closed && tipPanel.gameObject.activeSelf);
+            if (!tutorial.Tips || (!tutorial.ChapterDone && !tutorial.Finished)) return;
+            stepQuiet = true;
+            if (tutorial.Finished) toaster.Show(Localization.Text("tutorial.done"), true);
+            else toaster.Show(Localization.Format("tutorial.chapterDone", TutorialText.ChapterName(tutorial.DoneChapter)), false);
+        }
+
+        /// <summary>
+        /// What the next-step card says: the way of the cannon in the finale, the first building, the open step of the
+        /// tutorial, then where a missing ore lies (#257). Null when there is nothing to say.
+        /// </summary>
+        private string NextStep(EarthFreight cargo, HarvestInventory pack, out string name, out string heading, out float share)
+        {
+            heading = null;
+            share = -1;
+            name = null;
+            var prospect = Progression.OreGuide.Prospect(cargo, pack);
+            switch (Progression.Tutorial.Card(mining.FinaleWaitsForElevator, mining.FirstBuildingWaits, tutorial.HasStep, tutorial.Tips, prospect))
+            {
+                case CardTopic.Finale: return Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart);
+                case CardTopic.FirstBuilding: return name = Localization.Text("tip.building");
+                case CardTopic.Step:
+                    name = Progression.Tutorial.Key(tutorial.Step);
+                    string text = tutorial.Text;
+                    heading = tutorial.Heading;
+                    share = tutorial.ChapterShare;
+                    return text;
+                case CardTopic.Prospect: return name = Progression.OreGuide.Hint(prospect);
+                default: return null;
+            }
         }
 
         private void LateUpdate()
@@ -542,7 +603,6 @@ namespace PlanetHarvest.UI
             nextRefresh = Time.unscaledTime + .08f;
             var cargo = mining.Elevator.Freight;
             var pack = mining.Inventory;
-            const long unit = HarvestInventory.CubicMetre;
             long carried = pack.Amount + (mining.Crew.Paired ? mining.Crew.PartnerLoad : 0);
             // The planet chip shows the campaign goal (mined share, ENTSCHEIDUNGEN.md #104).
             var planet = mining.MeasureProgress(carried);
@@ -555,22 +615,20 @@ namespace PlanetHarvest.UI
                 else expanded = false;
                 guideSeen = int.MinValue;
             }
+            WatchTutorial();
             if (displayedMenu != FieldMenu.Closed) return;
 
             RefreshChips(planet, cargo);
             int seaBody = mining.Planet && mining.Planet.Earth != null ? mining.Planet.Earth.SeaIndex : -1;
             contractStrip.Refresh(cargo, seaBody >= 0 && mining.Water != null ? mining.Water.Fill(seaBody) : -1);
-            string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, (planet.AtElevator + planet.InFlight) / unit,
-                cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
-                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.TargetedLines > 0, mining.FirstBuildingWaits,
-                Progression.OreGuide.Prospect(cargo, pack),
-                cargo.Contracts.Current != null && cargo.StageProgressTotal >= cargo.Contracts.Current.RequiredVolume));
+            string step = NextStep(cargo, pack, out string stepName, out string stepHeading, out float stepShare);
             if (tipPanel.gameObject.activeSelf != (step != null)) tipPanel.gameObject.SetActive(step != null);
-            HearStep(step);
-            if (step != null && step != tip.text)
+            HearStep(stepName);
+            if (step != null && (step != tipShown || stepHeading != tipHeadingShown || !Mathf.Approximately(stepShare, tipShareShown)))
             {
-                ShowTip(step);
-                tipPunch.Play(.6f);
+                bool punch = step != tipShown;
+                ShowTip(step, stepHeading, stepShare);
+                if (punch) tipPunch.Play(.6f);
             }
             ores.Refresh(cargo, pack, mining.WorldLoads);
             hotbar.Refresh(mining);
@@ -1325,28 +1383,6 @@ namespace PlanetHarvest.UI
         /// <summary>The field action that opens the build plan (Player/OpenBuildPanel, V / d-pad up).</summary>
         public const string BuildPlanAction = "Player/OpenBuildPanel";
 
-        /// <summary>
-        /// First purchase of the guidance: the cheapest tool stage (hand drill stage 1 at the start, Plan 3.3); only when
-        /// no tool stage can be bought the cheapest remaining upgrade axis.
-        /// </summary>
-        private long CheapestUpgrade()
-        {
-            long cheapest = Onboarding.CheapestToolStage(mining.Equipment.Tools, mining.Elevator.Freight);
-            if (cheapest != long.MaxValue) return cheapest;
-            var upgrades = mining.Equipment.Upgrades;
-            for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
-                if (!upgrades.IsMaxed((UpgradeAxis)i)) cheapest = System.Math.Min(cheapest, upgrades.NextPrice((UpgradeAxis)i));
-            return cheapest;
-        }
-
-        /// <summary>Bought tool stages plus upgrade levels (any first purchase ends the upgrade tip).</summary>
-        private int UpgradesBought()
-        {
-            int bought = Onboarding.ToolStagesBought(mining.Equipment.Tools);
-            for (int i = 0; i < UpgradeCatalog.AxisCount; i++) bought += mining.Equipment.Upgrades.Level((UpgradeAxis)i);
-            return bought;
-        }
-
         // ------------------------------------------------------------------ heavy vehicle (cached line)
 
         private string heavyExtra;
@@ -1626,15 +1662,29 @@ namespace PlanetHarvest.UI
 
         /// <summary>
         /// Shows the next-step tip; the card grows downwards with the text (at full font size, both languages), so no
-        /// tip is cut at any resolution.
+        /// tip is cut at any resolution. [Key] tokens become key chips. <paramref name="heading"/>: the chapter of a
+        /// tutorial step instead of "next step"; <paramref name="share"/>: how much of that chapter is done (below 0 = no bar).
         /// </summary>
-        public void ShowTip(string text)
+        public void ShowTip(string text, string heading = null, float share = -1)
         {
+            tipShown = text;
+            tipHeadingShown = heading;
+            tipShareShown = share;
+            text = UiText.Keys(text);
+            tipHeading.text = heading ?? Localization.Text("hud.nextStep");
             tip.text = text;
             tip.fontSize = tip.fontSizeMax;
             float height = Mathf.Max(18, tip.GetPreferredValues(text, TipTextWidth, 0).y + 4);
             tip.rectTransform.sizeDelta = new Vector2(TipTextWidth, height);
-            tipPanel.sizeDelta = new Vector2(TipWidth, 22 + height + 6);
+            bool bar = share >= 0;
+            if (tipSteps.gameObject.activeSelf != bar) tipSteps.gameObject.SetActive(bar);
+            if (bar)
+            {
+                ((RectTransform)tipSteps.transform).anchoredPosition = new Vector2(14, -(22 + height + 3));
+                tipSteps.Shape.Count = Progression.Tutorial.Last(tutorial.Chapter) - Progression.Tutorial.First(tutorial.Chapter) + 1;
+                tipSteps.Set(share);
+            }
+            tipPanel.sizeDelta = new Vector2(TipWidth, 22 + height + (bar ? 16 : 6));
         }
 
         /// <summary>The next-step card (layout tests).</summary>

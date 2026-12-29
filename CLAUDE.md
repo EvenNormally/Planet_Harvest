@@ -92,7 +92,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode testbar:
   `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
   `PlatformLowering`, `LoaderMotion`, `FiringSequence`, `ExcavationSites`, `StructureSiting`, `FloraField`, `FloraSight`, `FloraRange`, `PlantCutting`,
-  `Hotbar`, `Onboarding`, `CampaignModel`, `GaitBlend`, `CrewSections`, `SaveQueue`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
+  `Hotbar`, `Onboarding`, `Tutorial`, `CampaignModel`, `GaitBlend`, `CrewSections`, `SaveQueue`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
   der Szene. Neue Regeln nach diesem Muster bauen.
 - **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
@@ -130,6 +130,11 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen. Die Werkzeugwand
   hat kein Fenster (#524): Blick + E kauft oder rüstet aus; was ein Halter anbietet, sagt allein `Station/ToolOffer` (rein).
   Die Figur ändert man nur am Kleiderspind im Quartier (`ST_Wardrobe`, #561), nicht im Titel oder Inventar.
+- **Tutorial (#580–#584):** Kein eigener Modus. Jeder Schritt folgt aus dem Spielzustand (`Progression/Tutorial`, rein) oder aus
+  einer Marke für Dinge ohne Spur (`TutorialSeen`, nur hinten ergänzen; lokal in `tutorial.json` je Spielstandplatz, nie im Spielstand
+  oder Netz). Texte als `tip.*` in `UI/LocalizationTutorial` mit höchstens drei Argumenten, Tasten nur über `UI/TutorialText`
+  (`.pad`-Variante, wo das Gamepad keine Taste hat). Karte, Wegmarke (`UI/TutorialMarker`) und Seite „Anleitung“ lesen denselben
+  `UI/TutorialGuide`; nichts davon legt eine zweite Platte ins HUD.
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
   Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
