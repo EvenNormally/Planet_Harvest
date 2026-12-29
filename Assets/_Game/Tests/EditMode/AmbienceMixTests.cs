@@ -55,7 +55,8 @@ namespace PlanetHarvest.Tests
             var weights = Weigh(In(biome));
             float wind = weights[(int)AmbienceBed.WindOpen] + weights[(int)AmbienceBed.WindHigh];
             Assert.Greater(weights[(int)bed], .7f);
-            Assert.That(wind, Is.InRange(.35f, .65f));
+            // Under a canopy the wind stays out, on open ground it lies under the life (#577).
+            Assert.That(wind, Is.InRange(.15f, .65f));
             int heard = 0;
             foreach (float weight in weights)
             {
@@ -66,11 +67,25 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void TheJungleIsForestAndMarsh()
+        public void TheJungleIsForestWithSomeMarsh()
         {
             var place = In(SurfaceBiome.TentacleJungle);
-            Assert.Greater(Of(place, AmbienceBed.Forest), .4f);
-            Assert.Greater(Of(place, AmbienceBed.Marsh), .4f);
+            Assert.Greater(Of(place, AmbienceBed.Forest), .5f);
+            Assert.That(Of(place, AmbienceBed.Marsh), Is.InRange(.15f, .35f));
+        }
+
+        /// <summary>#577: the forest is a quiet place, and where biomes meet one of them leads.</summary>
+        [Test]
+        public void TheForestIsNotDrownedInWindAndNeighbours()
+        {
+            var forest = Weigh(In(SurfaceBiome.DeepForest));
+            Assert.Less(forest[(int)AmbienceBed.WindOpen] + forest[(int)AmbienceBed.WindHigh], .3f);
+            var border = AmbiencePlace.Open;
+            border.Height = 1.7f;
+            border.Add(SurfaceBiome.DeepForest, .7f);
+            border.Add(SurfaceBiome.MushroomForest, .3f);
+            Assert.AreEqual(.7f, Of(border, AmbienceBed.Forest), .01f);
+            Assert.Less(Of(border, AmbienceBed.Mushroom), .15f);
         }
 
         [Test]

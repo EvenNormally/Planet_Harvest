@@ -117,53 +117,54 @@ def AmbMeadow(v, rnd):
 
 
 def AmbForest(v, rnd):
-    """Deep forest: the canopy (recorded leaves scattered, over dark moving air), wood that creaks under the load (door
-    creaks slowed down to trunks, and stick-slip knocking on wooden modes), and far away three kinds of animals: soft
-    swoops that open upwards and sink back, a falling question (both with a glassy partial no throat on Earth has), a
-    recorded creature re-pitched and dulled by distance. All far things share one long, dark room."""
-    L = 15
-    gust = gusts(L, rnd, 1 / L, 0.4, 0.5)
-    leaves = calm(carpet(_together(LEAVES, 700), L, rnd, 0.2, 120, 5, level=np.exp(0.55 * gust), scatter=1.0), 0.02, 0.4)
-    leaves = curve(leaves, [(400, -16), (1000, -1), (2000, 0), (4500, -7), (12000, -24)])
-    canopy = wind(L, rnd, [(60, -18), (160, -4), (350, 0), (800, -5), (2000, -13), (5000, -25), (12000, -42)], gust, 0.35, 0.8, 0.2)
+    """Deep forest, calm (#577): mostly quiet. Leaves (recorded, scattered) stir only while a gust passes, over a breath of
+    dark air. Nine far events in 32 seconds take turns in one timetable, so no two ever sound together: wood that creaks
+    under the load (door creaks slowed down to trunks, stick-slip knocking on wooden modes) and three kinds of animals:
+    soft swoops that open upwards and sink back, a falling question (both with a glassy partial no throat on Earth has),
+    a recorded creature re-pitched and dulled by distance. The room is short enough to fall silent before the next one."""
+    L = 32
+    gust = gusts(L, rnd, 2 / L, 0.25, 0.5)
+    leaves = calm(carpet(_together(LEAVES, 700), L, rnd, 0.2, 50, 5, level=np.exp(1.2 * gust), scatter=1.0), 0.02, 0.3)
+    leaves = curve(leaves, [(400, -16), (1000, -1), (2000, 0), (4500, -9), (12000, -28)])
+    canopy = wind(L, rnd, [(60, -18), (160, -4), (350, 0), (800, -6), (2000, -16), (5000, -30), (12000, -48)], gust, 0.45, 0.8, 0.2)
     far = silence(L, True)
     trunk = [(178, 0.03, 0.8), (297, 0.022, 1.0), (468, 0.016, 0.7), (735, 0.011, 0.45), (1130, 0.007, 0.25)]
-    door = ["kenney_rpg/OGG/creak1.ogg", "kenney_rpg/OGG/creak2.ogg", "kenney_rpg/OGG/creak3.ogg"]
-    for k, at in enumerate(spread(L, rnd, 7, 0.8)):
-        if k % 2:
-            wood = lowpass(pitch(trim(source(door[k // 2]), -30), -8 + 2 * (k // 2)), 1500, 4)
-        else:
-            wood = creak(rnd, rnd.uniform(0.5, 1.1), (rnd.uniform(9, 16), rnd.uniform(20, 38)), trunk)
-        wood = fade(even(highpass(wood, 150, 4)), min(0.15, len(wood) / SR / 3), 0.2)
-        place(far, wood, at, rnd.uniform(-8, -5), rnd.uniform(-0.8, 0.8))
-    for k, at in enumerate(spread(L, rnd, 9, 0.75)):
-        kind, side, level = k % 3, rnd.uniform(-0.9, 0.9), rnd.uniform(-6, 0)
-        if kind == 0:
+    turns = ("swoop", "door", "question", "creature", "trunk", "swoop", "question", "trunk", "creature")
+    creatures = iter((("oga_alien_animals/Alien animals/alien 6.wav", -3), ("oga_alien_animals/Alien animals/alien 7.wav", -8)))
+    for kind, at in zip(turns, spread(L, rnd, len(turns), 0.45)):
+        side, level = rnd.uniform(-0.9, 0.9), rnd.uniform(-6, 0)
+        if kind in ("door", "trunk"):
+            if kind == "door":
+                wood = lowpass(pitch(trim(source("kenney_rpg/OGG/creak1.ogg"), -30), -8), 1500, 4)
+            else:
+                wood = creak(rnd, rnd.uniform(0.5, 1.0), (rnd.uniform(9, 16), rnd.uniform(20, 38)), trunk)
+            wood = fade(even(highpass(wood, 150, 4)), min(0.15, len(wood) / SR / 3), 0.2)
+            place(far, wood, at, level - 5, side)
+        elif kind == "swoop":
             base = NOTE["A4"] * 2 ** rnd.uniform(-0.1, 0.1)
             for j, (first, last, length) in enumerate(((0.72, 0.98, 0.55), (1.06, 0.80, 0.8))):
                 u = np.linspace(0, 1, n_of(length))
                 track = base * (first + (last - first) * u ** 0.7) * (1 + 0.012 * np.sin(2 * np.pi * 7 * length * u))
                 call = voice(track, rnd, [(430, 220, 1.0), (1100, 260, 0.25)], 1.3, 0.15, 0.2, 0.22)
                 place(far, even(call * np.sin(np.pi * u) ** 1.2), at + 0.62 * j, level - 1.5 * j, side)
-        elif kind == 1:
+        elif kind == "question":
             u = np.linspace(0, 1, n_of(rnd.uniform(0.8, 1.2)))
             call = voice(NOTE["D5"] * 2 ** (rnd.uniform(-0.1, 0.1) + 0.22 * np.sin(np.pi * u ** 0.6) - 0.42 * u), rnd,
                          [(620, 260, 1.0), (1500, 300, 0.3)], 1.2, 0.18, 0.15, 0.15)
             place(far, even(call * np.sin(np.pi * u ** 0.7) ** 1.3), at, level, side)
         else:
-            name = ("oga_alien_animals/Alien animals/alien 6.wav", "oga_alien_animals/Alien animals/alien 7.wav",
-                    "oga_alien_animals/Alien animals/alien 4.wav")[k // 3]
-            call = fade(trim(pitch(source(name), (-3, -8, 2)[k // 3]), -30), 0.05, 0.12)
-            place(far, even(call), at, level, side)
+            name, tune = next(creatures)
+            place(far, even(fade(trim(pitch(source(name), tune), -30), 0.05, 0.12)), at, level, side)
     far = ring_band(far, 160, 1700, 1)
-    distant = unit(mix((far, -7), (room(far, rnd, 2.6, 0.25, 1.4), 0)))
-    return mix((unit(leaves), -3), (canopy, -5), (distant, -2))
+    distant = unit(mix((far, -4), (room(far, rnd, 1.5, 0.25, 1.4), -3)))
+    return mix((unit(leaves), -10), (canopy, -13), (distant, 0))
 
 
 def AmbMushroom(v, rnd):
     """Mushroom forest: a slow breath through hollow stalks (noise around five low notes, each swelling on its own),
-    spore caps that pop softly (a bubble tone with a puff of dust), drops falling from the caps. A soft, damp room."""
-    L = 14
+    spore caps that pop softly (a bubble tone with a puff of dust), drops falling from the caps. A soft, damp room.
+    Few events on purpose (#577)."""
+    L = 24
     out = []
     breath = [drift(L, rnd, 1 / L, 0.28, 0.5) for _ in range(5)]
     for k, (note, width, level) in enumerate((("D3", 45, -12), ("A3", 60, -6), ("D4", 75, -6), ("E4", 85, -9), ("A4", 100, -11))):
@@ -172,16 +173,16 @@ def AmbMushroom(v, rnd):
         hollow = wide_noise(L, rnd, [(100, -40), (NOTE[note] * 2.1, -8), (NOTE[note] * 3.2, 0), (NOTE[note] * 5, -10), (9000, -50)], 0.8)
         out.append((unit(hollow * np.exp(0.8 * np.roll(breath[k], int(0.2 * SR)))[:, None]), level - 5))
     damp = silence(L, True)
-    for at in spread(L, rnd, 24, 1.0):
+    for at in spread(L, rnd, 11, 0.6):
         side, size = rnd.uniform(-0.9, 0.9), rnd.uniform(-9, 0)
         for j in range(rnd.integers(1, 4)):
             hertz = rnd.uniform(210, 560)
             puff = bandpass(noise(0.16, rnd), rnd.uniform(900, 2200), q=0.9) * decay(0.16, rnd.uniform(0.012, 0.03))
             pop = mix((bubble(hertz, 0.13, 0.8, 1.4), 0), (fade(puff, 0.002, 0.05), -5, 0.004))
             place(damp, lowpass(pop, 3500), at + 0.13 * j * rnd.uniform(0.7, 1.6), size - 2.5 * j, side)
-    for at in spread(L, rnd, 15, 1.0):
+    for at in spread(L, rnd, 9, 0.7):
         place(damp, drip(rnd, rnd.uniform(800, 1900)), at, rnd.uniform(-13, -6), rnd.uniform(-1, 1))
-    out.append((unit(mix((damp, 0), (room(damp, rnd, 1.7, 0.4), -5))), 4))
+    out.append((unit(mix((damp, 0), (room(damp, rnd, 1.3, 0.4), -8))), 7))
     dust = wide_noise(L, rnd, [(500, -40), (1500, -10), (3500, 0), (6000, -5), (12000, -25)], 0.85)
     out.append((dust * np.exp(0.6 * breath[1])[:, None], -15))
     return mix(*out)
@@ -190,34 +191,34 @@ def AmbMushroom(v, rnd):
 def AmbMarsh(v, rnd):
     """Marsh and tentacle jungle: recorded bubbling slowed down and scattered, single big bubbles in clusters, throaty
     pulses of three hidden animals (12–34 knocks a second on wet formants), thick air, and a faint glow: two glassy
-    notes that come and go."""
-    L = 15
+    notes that come and go. Few events on purpose (#577)."""
+    L = 24
     slow = drift(L, rnd, 1 / L, 0.3, 0.6)
     air = wide_noise(L, rnd, [(60, -14), (140, -2), (300, 0), (700, -7), (1600, -17), (5000, -34), (12000, -52)], 0.75)
     air = air * np.exp(0.2 * slow)[:, None]
     brew = pitch(source("rubberduck_water/loop_bubbles_02.ogg"), -7)
-    brew = carpet(highpass(brew, 120), L, rnd, 0.5, 9, 3, level=np.exp(0.4 * drift(L, rnd, 1 / L, 0.4, 0.6)))
-    deep = carpet(take("oga_swamp/bubbling_2.ogg", 4.0, 10.5), L, rnd, 0.6, 7, 2)
+    brew = carpet(highpass(brew, 120), L, rnd, 0.5, 5, 3, level=np.exp(0.4 * drift(L, rnd, 1 / L, 0.4, 0.6)))
+    deep = carpet(take("oga_swamp/bubbling_2.ogg", 4.0, 10.5), L, rnd, 0.6, 4, 2)
     wet = silence(L, True)
-    for at in spread(L, rnd, 16, 1.0):
+    for at in spread(L, rnd, 10, 0.6):
         side, size, base = rnd.uniform(-0.9, 0.9), rnd.uniform(-8, 0), rnd.uniform(190, 480)
         for j in range(rnd.integers(2, 7)):
             place(wet, bubble(base * rnd.uniform(0.8, 1.6), 0.13, 1.0, 1.5), at + rnd.uniform(0, 0.5), size + rnd.uniform(-7, 0),
                   np.clip(side + rnd.uniform(-0.15, 0.15), -1, 1))
-    for at in spread(L, rnd, 34, 1.0):
+    for at in spread(L, rnd, 18, 0.8):
         place(wet, bubble(rnd.uniform(800, 2300), 0.12, 1.0, 1.8), at, rnd.uniform(-16, -7), rnd.uniform(-1, 1))
-    throats = [(16, 24, [(290, 0.016, 1.0), (520, 0.010, 0.6), (1050, 0.006, 0.2)], -0.65, 0.55, 5),
-               (22, 34, [(430, 0.012, 1.0), (760, 0.008, 0.6), (1420, 0.005, 0.25)], 0.55, 0.38, 6),
-               (12, 18, [(215, 0.022, 1.0), (390, 0.013, 0.7), (840, 0.007, 0.2)], 0.1, 0.75, 4)]
+    throats = [(16, 24, [(290, 0.016, 1.0), (520, 0.010, 0.6), (1050, 0.006, 0.2)], -0.65, 0.55, 2),
+               (22, 34, [(430, 0.012, 1.0), (760, 0.008, 0.6), (1420, 0.005, 0.25)], 0.55, 0.38, 3),
+               (12, 18, [(215, 0.022, 1.0), (390, 0.013, 0.7), (840, 0.007, 0.2)], 0.1, 0.75, 2)]
     for low, high, modes, side, length, calls in throats:
         for at in spread(L, rnd, calls, 0.95):
             tune = 2 ** rnd.uniform(-0.12, 0.12)
             croak = creak(rnd, length * rnd.uniform(0.6, 1.3), (low * tune, high * tune), [(hz * tune, t, a) for hz, t, a in modes])
             place(wet, lowpass(croak / np.abs(croak).max(), 2200), at, rnd.uniform(-12, -6), side)
-    wet = unit(mix((wet, 0), (room(wet, rnd, 1.3, 0.25), -2)))
+    wet = unit(mix((wet, 0), (room(wet, rnd, 1.1, 0.25), -6)))
     glow = mix((whistle(L, rnd, NOTE["D6"], 0.004, 2.5, drift(L, rnd, 1 / L, 0.3, 0.5), 0.8), 0),
                (whistle(L, rnd, NOTE["A6"] * 1.004, 0.004, 3, drift(L, rnd, 1 / L, 0.3, 0.5), 0.8), -4))
-    return mix((air, -8), (brew, -4), (deep, -9), (wet, 0), (glow, -24))
+    return mix((air, -12), (brew, -10), (deep, -14), (wet, 0), (glow, -26))
 
 
 def AmbCrystal(v, rnd):

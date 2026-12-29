@@ -167,9 +167,11 @@ Hügel/Bergkämme, Pilzwald, Felsfelder, die Alien-Biome Kristallsteppe, Leuchts
 (`LakeBasin`: Bergsee plus fünf große Seen, Land ringsum eingeebnet); Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
 16-m-Bucket-Raster, damit eine Dichteabfrage nur nahe Höhlen prüft; Erze nach Tiefe in Akt-Reihenfolge, seit #257 je Lagerstätte
 gewichtet nach Biom (über ihrem Mittelpunkt) und Schicht (`Planets/OreDistribution`; Biom wird nur für Kandidatenzellen nach
-Hash- und Formtest abgefragt). Die Erzversion ist Teil der Weltkennung (`/erzN`, aktuell `/erz3`). Pflanzen und Meeresfunde würfeln
+Hash- und Formtest abgefragt). Die Erzversion ist Teil der Weltkennung (`/erzN`, aktuell `/erz4`). Pflanzen und Meeresfunde würfeln
 mit `OreDistribution.ScatterKey` (fest `/erz2`), damit neue Erze sie nie verschieben. Die Starthöhle bekommt ihre Adern nicht aus dem
-Bake, sondern aus `Planets/StarterOre` (rein: Site `cave.first` und ihre Gänge; Eisen rechts, Kupfer links, Quarz in der Kammer, #563). Erzsuche: `PlanetDecoration` setzt leuchtende
+Bake, sondern aus `Planets/StarterOre` (rein: Site `cave.first` und ihre Gänge; Eisen rechts, Kupfer links, Quarz in der Kammer, #563).
+In der Startregion (volle Wirkung bis 110 m um den Startpunkt, Ende bei 150 m) würfelt der Generator zusätzliche Eisenlager und Eisennester
+dicht unter der Oberfläche (`StarterOre.IronBonus`, #576); alle übrigen Vorkommen bleiben. Erzsuche: `PlanetDecoration` setzt leuchtende
 Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Einstiegsführung), Biom-, Schicht- und Brocken-Meldungen
 (`EarthHud.WatchProspecting`, zweimal je Sekunde, allokationsfrei bis auf die Meldung selbst).
 `EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels

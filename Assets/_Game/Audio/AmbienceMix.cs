@@ -49,7 +49,7 @@ namespace PlanetHarvest.Audio
                 case SurfaceBiome.MushroomForest: Mushroom += share; Canopy += .7f * share; break;
                 case SurfaceBiome.CrystalSteppe: Crystal += share; Rock += share; break;
                 case SurfaceBiome.GlowMarsh: Marsh += share; Canopy += .5f * share; break;
-                case SurfaceBiome.TentacleJungle: Forest += .6f * share; Marsh += .6f * share; Canopy += share; break;
+                case SurfaceBiome.TentacleJungle: Forest += .65f * share; Marsh += .4f * share; Canopy += share; break;
                 case SurfaceBiome.SporeFields: Mushroom += .75f * share; Meadow += .35f * share; Canopy += .4f * share; break;
                 case SurfaceBiome.DeepForest: Forest += share; Canopy += share; break;
             }
@@ -74,6 +74,8 @@ namespace PlanetHarvest.Audio
         public const float Floor = .05f;
         /// <summary>Wind under a leading bed; open water without a shore near; life where every plant is felled.</summary>
         private const float WindUnder = .55f, OpenSea = .45f, OpenLake = .35f, Bare = .2f;
+        /// <summary>Share of the wind the canopy keeps out (#577).</summary>
+        private const float Shelter = .6f;
 
         private static readonly SoundId[] Sounds =
         {
@@ -102,12 +104,13 @@ namespace PlanetHarvest.Audio
             Lead(into, AmbienceBed.Mushroom, alive * place.Mushroom, ref lead);
             Lead(into, AmbienceBed.Marsh, alive * place.Marsh, ref lead);
             Lead(into, AmbienceBed.Crystal, alive * place.Crystal, ref lead);
+            Yield(into, lead);
             Lead(into, AmbienceBed.ShoreSea, carried * Mathf.Max(Near(place.Sea, SeaNear, SeaReach), place.OnSea ? OpenSea : 0), ref lead);
             Lead(into, AmbienceBed.ShoreLake, carried * Mathf.Max(Near(place.Lake, LakeNear, LakeReach), place.OnLake ? OpenLake : 0), ref lead);
 
             float space = Smooth(ThinAir, NoAir, place.Height), high = Mathf.Max(Mathf.Clamp01(place.Rock), Smooth(15, 90, place.Height));
             float shelter = Mathf.Clamp01(place.Canopy) * plants * (1 - Smooth(6, 30, place.Height));
-            float wind = sky * (1 - space) * (1 - .65f * Smooth(4, 60, place.Depth)) * Mathf.Lerp(1, WindUnder, lead) * (1 - .25f * shelter);
+            float wind = sky * (1 - space) * (1 - .65f * Smooth(4, 60, place.Depth)) * Mathf.Lerp(1, WindUnder, lead) * (1 - Shelter * shelter);
             into[(int)AmbienceBed.WindOpen] = wind * (1 - high);
             into[(int)AmbienceBed.WindHigh] = wind * high;
             into[(int)AmbienceBed.Space] = space;
@@ -131,6 +134,16 @@ namespace PlanetHarvest.Audio
             weight = Mathf.Clamp01(weight);
             into[(int)bed] = weight;
             if (weight > lead) lead = weight;
+        }
+
+        /// <summary>
+        /// Where several kinds of life meet, the strongest keeps its weight and the others step back by their distance to
+        /// it, so their events do not pile up into noise (#577). Equal ones stay equal: a border is crossed without a jump.
+        /// </summary>
+        private static void Yield(float[] into, float lead)
+        {
+            if (lead <= 0) return;
+            for (int i = (int)AmbienceBed.Meadow; i <= (int)AmbienceBed.Crystal; i++) into[i] *= into[i] / lead;
         }
 
         /// <summary>
