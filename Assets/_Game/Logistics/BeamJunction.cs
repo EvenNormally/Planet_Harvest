@@ -235,6 +235,20 @@ namespace PlanetHarvest.Logistics
             return Math.Max(0, there);
         }
 
+        /// <summary>
+        /// The same for a funnel in front of the junction (<see cref="BeamChain.Passage"/>): only what is on the beams is
+        /// under way, what lies in the funnels waits for this room.
+        /// </summary>
+        public long Passage(MaterialId material)
+        {
+            if (!Takes(material)) return 0;
+            long there = room[(int)material];
+            if (there == long.MaxValue) return there;
+            there -= Loop.AmountOf(material);
+            for (int i = 0; i < arrivals.Count; i++) there -= arrivals[i].Lane.AmountOf(material);
+            return Math.Max(0, there);
+        }
+
         /// <summary>Volume of one material the loop still takes (half of it at most).</summary>
         public long LoopRoom(MaterialId material) =>
             Math.Max(0, Math.Min(Loop.FreeFor(material), Loop.Capacity / 2 - Loop.AmountOf(material)));

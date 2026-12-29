@@ -18,7 +18,7 @@ namespace PlanetHarvest.UI
     public sealed class RoutePart : DevicePart
     {
         public const string PartName = "Strecke";
-        public const string UpgradeButton = "Strecke:Aufrüsten", ReverseButton = "Strecke:Umdrehen", RemoveFromButton = "Strecke:AbHier",
+        public const string ReverseButton = "Strecke:Umdrehen", RemoveFromButton = "Strecke:AbHier",
             RemoveButton = "Strecke:Ganz", NameField = "Strecke:Name", RenameButton = "Strecke:Benennen";
         public const string CutStartButton = "Strecke:StartLösen", LinkStartButton = "Strecke:StartVerbinden", CutTargetButton = "Strecke:ZielLösen",
             LinkTargetButton = "Strecke:ZielVerbinden", SourcePrefix = "Strecke:QuelleLösen:", CloseSourcesButton = "Strecke:QuellenZu";
@@ -45,9 +45,9 @@ namespace PlanetHarvest.UI
             public Button Cut;
         }
 
-        private readonly Button[] buttons = new Button[4];
-        private readonly TextMeshProUGUI[] labels = new TextMeshProUGUI[4], notes = new TextMeshProUGUI[4];
-        private readonly Image[] symbols = new Image[4];
+        private readonly Button[] buttons = new Button[3];
+        private readonly TextMeshProUGUI[] labels = new TextMeshProUGUI[3], notes = new TextMeshProUGUI[3];
+        private readonly Image[] symbols = new Image[3];
         private readonly Image[] points = new Image[MaxPoints], materials = new Image[MaxMaterials];
         private readonly SourceRow[] sources = new SourceRow[BeamLinks.MaxFeeders];
         private End start, goal;
@@ -157,8 +157,8 @@ namespace PlanetHarvest.UI
 
         private void BuildFunctions(float w)
         {
-            string[] names = { UpgradeButton, ReverseButton, RemoveFromButton, RemoveButton };
-            Icon[] icons = { Icon.ActUpgrade, Icon.ActRotate, Icon.StateCross, Icon.StateCross };
+            string[] names = { ReverseButton, RemoveFromButton, RemoveButton };
+            Icon[] icons = { Icon.ActRotate, Icon.StateCross, Icon.StateCross };
             float width = (w - Gap) * .5f;
             for (int i = 0; i < buttons.Length; i++)
             {
@@ -306,15 +306,6 @@ namespace PlanetHarvest.UI
 
         private void FillFunctions(BeamLine line, BeamNetwork beams)
         {
-            int tier = beams.NextRouteTier(line);
-            bool highest = tier > BeamTiers.Highest;
-            int price = highest ? 0 : beams.RouteUpgradePrice(line, tier);
-            string problem = highest ? Localization.Text("device.highest")
-                : tier > beams.License ? Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(tier))
-                : mining.Elevator.Freight.Credits < price ? Localization.Format("place.credits", price) : null;
-            Row(RouteAction.Upgrade, highest ? Localization.Text("route.upgradeMax") : Localization.Format("route.upgradeTo", BeamTiers.Numeral(tier), price),
-                problem, problem == null);
-
             string turn = beams.ReverseProblem(line, out int cost, out object argument);
             Row(RouteAction.Reverse, cost > 0 && turn == null ? Localization.Format("route.reversePrice", cost) : Localization.Text("route.reverse"),
                 turn != null ? Localization.Format(turn, argument) : null, turn == null);

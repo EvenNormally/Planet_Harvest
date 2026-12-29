@@ -83,7 +83,7 @@ namespace PlanetHarvest.Planets.Flora
                 traits = FloraTraits.Defaults();
                 for (int i = 0; i < traits.Length; i++) traits[i].Available = false;
             }
-            Map = new FloraMap(owner.Earth, owner.WorldKey, traits, reserved);
+            Map = new FloraMap(owner.Earth, OreDistribution.ScatterKey(owner.WorldKey), traits, reserved);
             generatedOnce = new bool[Map.SectorCount];
             State.Removed += OnRemoved;
             State.Restored += OnRestored;

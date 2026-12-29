@@ -33,9 +33,9 @@ namespace PlanetHarvest.Tests
             var beams = miner.Beams;
             while (beams.License < BeamTiers.MkIV)
                 Assert.IsTrue(beams.TryBuyLicense(miner.Elevator.Freight, out var reason), reason);
-            Assert.AreEqual(BeamTiers.MkIII, beams.BuildTier, "Buying Mk IV keeps the standing tier for hopper and mast");
-            beams.BuildTier = BeamTiers.MkIV;
-            Assert.AreEqual(BeamTiers.MkIV, beams.BuildTier);
+            Assert.AreEqual(BeamTiers.MkIII, beams.BuildTier, "Funnel and mast stay on the ground (#565)");
+            beams.ChooseHover(true);
+            Assert.AreEqual(BeamTiers.MkIV, beams.BuildTier, "The hover node card builds Mk IV");
             yield return null;
             ready(miner);
         }
@@ -107,6 +107,55 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// The Mk IV licence raises no funnel and no mast (#565): what stood on the ground stays Mk III, and only the hover node
+        /// card builds Mk IV; the mast card and the route go back to Mk III.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheMkFourLicenceRaisesNothingAndOnlyItsCardHovers()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var developer = miner.GetComponent<Core.DeveloperMode>();
+            Assert.IsTrue(developer.UnlockBuildings(), "Developer unlock");
+            Assert.IsTrue(developer.SetCredits(500000));
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            string reason;
+            while (beams.License < BeamTiers.MkII) Assert.IsTrue(beams.TryBuyLicense(freight, out reason), reason);
+            Assert.IsTrue(beams.TryBuild(Ground(miner, new Vector3(26, 0, -8)), freight, out reason), reason);
+            var line = beams.Active;
+            Assert.AreEqual(BeamTiers.MkII, line.Tier(0));
+            Assert.IsTrue(beams.TryBuyLicense(freight, out reason), reason);
+            Assert.AreEqual(1, beams.LastRaised, "Mk III raises what stands");
+            Assert.AreEqual(BeamTiers.MkIII, line.Tier(0));
+
+            Assert.IsTrue(beams.TryBuyLicense(freight, out reason), reason);
+            Assert.AreEqual(BeamTiers.MkIV, beams.License);
+            Assert.AreEqual(0, beams.LastRaised, "Mk IV raises nothing");
+            Assert.AreEqual(BeamTiers.MkIII, line.Tier(0));
+            Assert.AreEqual(0, beams.HoveringNodes);
+
+            var planner = miner.Planner;
+            void Choose(string id)
+            {
+                Assert.IsTrue(Buildings.BuildingCatalog.TryGet(id, out var entry));
+                Assert.IsTrue(miner.ChooseBuilding(entry), miner.BuildMessage);
+            }
+            Choose("hovernode");
+            Assert.AreEqual(BeamTiers.MkIV, beams.BuildTier);
+            Assert.IsTrue(planner.HoverPreview);
+            Choose("route");
+            Assert.AreEqual(BeamTiers.MkIII, planner.RouteTier, "a route stands on the ground");
+            Choose("hovernode");
+            Choose("mast");
+            Assert.AreEqual(BeamTiers.MkIII, beams.BuildTier, "the mast card steps back to the ground");
+            Assert.IsFalse(planner.HoverPreview);
+            planner.Cancel();
+        }
+
+        /// <summary>
         /// A hover node is built 8 m above the ground, refused 14 m up, shows the hover model, keeps its place when the
         /// ground below it is mined away, and comes back from a save with its anchor and tier.
         /// </summary>
@@ -128,7 +177,10 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(tooHigh.Valid);
             Assert.AreEqual("place.hoverTooHigh", tooHigh.Reason);
             Vector3 anchor = ground + up * 8;
+            long credits = freight.Credits;
             Assert.IsTrue(beams.TryBuild(anchor, freight, out reason), reason);
+            Assert.AreEqual(credits - BeamTiers.HoverMastPrice, freight.Credits, "the hover node has its own price (#566)");
+            Assert.AreEqual(BeamTiers.HoverMastPrice, beams.RefundOf(line, 1), "and gives it back");
             Assert.AreEqual(2, line.NodeCount);
             Assert.AreEqual(BeamTiers.MkIV, line.Tier(1));
             Assert.Less(Vector3.Distance(anchor, Node(miner, line, 1)), .02f, "Anchored where it was aimed");
@@ -165,6 +217,7 @@ namespace PlanetHarvest.Tests
                 miner.Crew.Save(path);
                 Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
                 Assert.IsTrue(beams.TryRemoveLast(freight), "Change the state before loading");
+                Assert.AreEqual(credits, freight.Credits, "taken down at full price");
                 Assert.AreEqual(1, line.NodeCount);
                 miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);

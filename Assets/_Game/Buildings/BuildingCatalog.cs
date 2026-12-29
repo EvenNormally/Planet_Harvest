@@ -254,9 +254,9 @@ namespace PlanetHarvest.Buildings
                 Device("route", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
                     new[] { 40 }, new[] { Gate.Landing }),
                 Device("hopper", BuildingCategory.Logistics, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
-                    new[] { 30, 120, 480, 1920 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea }),
+                    new[] { 30, 30, 30 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb }),
                 Device("mast", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
-                    new[] { 40, 160, 640, 2560 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea }),
+                    new[] { 40, 40, 40 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb }),
                 // Mk IV hover node (#197): a mast that floats in place; licence Mk IV with the dry sea.
                 Device("hovernode", BuildingCategory.Logistics, new Vector2(1.2f, 1.2f), PlaceableKind.TractorMast, GroundLoss.Floats,
                     new[] { 2560 }, new[] { Gate.DrySea }),
@@ -299,7 +299,7 @@ namespace PlanetHarvest.Buildings
                     22, 1.6f, 6, new[] { 200, 1500 }, new[] { Gate.Suction, Gate.FirstEbb }, new[] { 500, 2500 }),
                 // Water line (#239): the funnel of a water chain. Kept for names, icons and pins, no longer a card (Offered).
                 Device("waterbeam", BuildingCategory.Resources, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
-                    new[] { 30, 120, 480, 1920 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea }),
+                    new[] { 30, 30, 30 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb }),
                 // The area sweeper places with its own 3 × 3 m body (PlaceableKind.Sweeper).
                 new BuildingEntry("sweeper", BuildingKind.None, BuildingCategory.Robots, BuildingPlacement.Device,
                     Vector2Int.zero, new Vector2(3, 3), Vector2Int.zero, null, PlaceableKind.Sweeper, GroundLoss.Floats, true,

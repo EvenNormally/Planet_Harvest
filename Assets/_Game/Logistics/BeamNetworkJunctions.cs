@@ -67,14 +67,14 @@ namespace PlanetHarvest.Logistics
             return logic != null ? FindJunction(logic.Id) : null;
         }
 
-        /// <summary>What turning a mast of a tier into a junction costs on top of the mast.</summary>
+        /// <summary>What turning a mast into a junction costs on top of the mast.</summary>
         public int JunctionPriceOf(int tier) => MastPriceOf(tier);
 
         /// <summary>Credits invested in a node, handed back when it is removed.</summary>
         public int RefundOf(BeamLine line, int node) => line.Branch && line.MastCount == 0 ? 0
-            : line.IsFunnel(node) ? HopperPriceOf(line.Tier(0)) : NodeFactor(line, node) * MastPriceOf(line.Tier(node));
+            : line.IsFunnel(node) ? HopperPriceOf(line.Tier(node)) : NodeFactor(line, node) * MastPriceOf(line.Tier(node));
 
-        /// <summary>A junction mast counts as two masts of its tier.</summary>
+        /// <summary>A junction mast counts as two masts.</summary>
         private static int NodeFactor(BeamLine line, int node) => line.JunctionAt(node) != null ? 2 : 1;
 
         // ------------------------------------------------------------------ branch and merge

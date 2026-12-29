@@ -419,7 +419,7 @@ def record(r):
 
 
 NAMES = {                                                       # names the game looks up, whatever st_contract.json says
-    "anchors": ["ST_Pad", "ST_Turntable", "ST_BeamFrom", "ST_BeamTo", "ST_Holo", "ST_Status", "ST_Arcade_01", "ST_Arcade_02", "ST_Crew_01", "ST_Crew_02",
+    "anchors": ["ST_Pad", "ST_Turntable", "ST_BeamFrom", "ST_BeamTo", "ST_Holo", "ST_Status", "ST_Arcade_01", "ST_Arcade_02", "ST_Wardrobe", "ST_Crew_01", "ST_Crew_02",
                 *[f"ST_Tool_{i:02d}" for i in range(1, 15)], *[f"ST_Window_{i:02d}" for i in range(1, 8)],
                 *["ST_Desk_" + n for n in ("Tools", "Pack", "Vehicles", "Machines", "Beam")],
                 *["ST_Sign_" + n for n in ("Arrival", "Tools", "Upgrades", "Cupola", "Quarters")]],

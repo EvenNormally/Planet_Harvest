@@ -83,8 +83,6 @@ namespace PlanetHarvest.Mining
         /// <summary>Aimed node of a standing chain: it goes on there, a branch starts there, or the open chain ends there (junction mast, #292).</summary>
         private Logistics.BeamLine jointLine;
         private int jointNode, jointPrice;
-        // Build tier the player picked with U (-1 = follow the network's default) and the licence it was picked under.
-        private int chosenTier = -1, chosenLicense = -1;
         private bool gridShown;
         // A choice made this frame (panel click, pad A) never confirms in the same frame.
         private int armedFrame = -1;
@@ -481,7 +479,6 @@ namespace PlanetHarvest.Mining
         {
             if (Active == BuildChoice.None) return;
             if (!ghost) ghost = PlacementGhost.Create(null);
-            KeepTier();
             Evaluate();
             Show();
         }
@@ -492,7 +489,7 @@ namespace PlanetHarvest.Mining
             if (Active == BuildChoice.None) return false;
             if (!ghost) ghost = PlacementGhost.Create(null);
             var mouse = Mouse.current;
-            if (Active == BuildChoice.Route) return TickRoute(cancelPressed, mouse?.scroll.ReadValue().y ?? 0);
+            if (Active == BuildChoice.Route) return TickRoute(cancelPressed);
             // The cancel key first ends the open chain (or lets go of the source), Esc leaves the tool at once.
             if (!cancelPressed && Input.Cancel && HasChain)
             {
@@ -524,9 +521,6 @@ namespace PlanetHarvest.Mining
                 Snap = !Snap;
                 SoundBoard.Play(SoundId.BuildSnap, 1, Snap ? 1 : SnapOffPitch);
             }
-            // U (pad: d-pad right, the build tool's option button) cycles the beam build tier within the licence.
-            if (Active == BuildChoice.Beam && moving == BuildMove.None && Input.Tier) CycleTier();
-            KeepTier();
             Evaluate();
             Show();
             // A choice made in this frame (panel click or pad A) does not build at once.
@@ -613,45 +607,6 @@ namespace PlanetHarvest.Mining
             }
         }
 
-        /// <summary>
-        /// Next beam build tier within the licence (Mk I → … → licensed tier → Mk I). Without a licence beyond Mk I it
-        /// names the licence that is missing. Price, reach circle and port range of the preview follow the tier. The
-        /// cycle stays with the standing tiers (Mk I–III): the hover node Mk IV has its own card (#197).
-        /// </summary>
-        public void CycleTier()
-        {
-            var beams = miner ? miner.Beams : null;
-            if (beams == null) return;
-            if (beams.License <= BeamTiers.MkI)
-            {
-                miner.Notify(Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(BeamTiers.MkII)));
-                return;
-            }
-            int top = Mathf.Min(beams.License, BeamTiers.MkIII);
-            int next = beams.BuildTier >= top ? BeamTiers.MkI : beams.BuildTier + 1;
-            chosenTier = next;
-            chosenLicense = beams.License;
-            beams.BuildTier = next;
-            SoundBoard.Play(SoundId.BuildLevel);
-            miner.Notify(Localization.Format("build.tierChosen", BeamTiers.Numeral(next), beams.RangeOf(next), beams.PriceOf(Part, source)));
-        }
-
-        /// <summary>
-        /// Keeps the tier the player picked. A guest's network replica resets its build tier with every host update, and
-        /// a newly bought licence selects the new best tier (the pick is dropped then).
-        /// </summary>
-        private void KeepTier()
-        {
-            var beams = miner ? miner.Beams : null;
-            if (beams == null || chosenTier < 0) return;
-            if (beams.License != chosenLicense)
-            {
-                chosenTier = -1;
-                return;
-            }
-            if (beams.BuildTier != Mathf.Min(chosenTier, beams.License)) beams.BuildTier = chosenTier;
-        }
-
         /// <summary>Nearest hit of the view ray, skipping the object being moved (no allocation).</summary>
         private bool Cast(Transform view, float reach, out RaycastHit best)
         {
@@ -679,7 +634,7 @@ namespace PlanetHarvest.Mining
 
         private bool OnModule(in RaycastHit hit) => miner.Modules && miner.Modules.ModuleOf(hit.collider) > 0;
 
-        /// <summary>True while the beam preview builds or moves a hover node (Mk IV): the height controls apply.</summary>
+        /// <summary>True while the beam preview lifts a new hover node or moves a standing Mk IV node: the height controls apply.</summary>
         public bool HoverPreview => Active == BuildChoice.Beam && miner && miner.Beams &&
             (moving == BuildMove.Node ? movingLine != null && BeamTiers.Hovers(movingLine.Tier(movingNode))
                 : moving == BuildMove.None && BeamTiers.Hovers(miner.Beams.BuildTier));
@@ -712,24 +667,12 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// The hover node card (#197) picks Mk IV as the build tier; the hopper and mast cards leave Mk IV for the best
-        /// standing tier below it, so a normal mast never hovers by accident.
+        /// The hover node card (#197) builds Mk IV, lifted by <see cref="HoverHeight"/>; funnel, mast and route stay on the
+        /// ground, at most Mk III (#565).
         /// </summary>
         public void ChooseHover(bool hover)
         {
-            var beams = miner ? miner.Beams : null;
-            if (beams == null) return;
-            if (hover)
-            {
-                chosenTier = BeamTiers.MkIV;
-                chosenLicense = beams.License;
-                beams.BuildTier = BeamTiers.MkIV;
-                return;
-            }
-            if (!BeamTiers.Hovers(beams.BuildTier)) return;
-            chosenTier = Mathf.Min(BeamTiers.MkIII, beams.License);
-            chosenLicense = beams.License;
-            beams.BuildTier = chosenTier;
+            if (miner && miner.Beams) miner.Beams.ChooseHover(hover);
         }
 
         // ------------------------------------------------------------------ construction parts (plan §6)

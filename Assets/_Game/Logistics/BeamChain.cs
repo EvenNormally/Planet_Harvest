@@ -80,6 +80,12 @@ namespace PlanetHarvest.Logistics
         /// </summary>
         public bool Direct { get; set; }
         public HarvestInventory Hopper { get; }
+        /// <summary>
+        /// Set for a funnel in front of an endpoint: how much more of a material may leave the hopper for the beam now
+        /// (long.MaxValue = no limit). A funnel holds whatever was thrown in (#559), so what the target has no room for waits
+        /// here instead of standing in the beam in front of the others. Null = no limit.
+        /// </summary>
+        public Func<MaterialId, long> Passage { get; set; }
         /// <summary>Holds the volume of all packets currently in the beam.</summary>
         public HarvestInventory Lane { get; }
         public int SlotsPerSegment { get; }
@@ -122,6 +128,25 @@ namespace PlanetHarvest.Logistics
         public long StepVolumeOf(int node) => BeamTiers.StepVolume(tiers[node], Water);
         /// <summary>Hopper capacity at a tier (cm³); Mk I is the size this chain was built with.</summary>
         public long HopperCapacityFor(int tier) => BeamTiers.HopperVolume(tier, baseHopper);
+        /// <summary>More than the whole planet holds (cm³): the sanity limit of a hopper content in saves and packets.</summary>
+        public const long MostContent = 1_000_000_000 * Lump;
+
+        /// <summary>
+        /// Takes everything a source holds of a material into the hopper, past the size of its tier (#559). The size only
+        /// limits what linked sources hand in; it applies again once the content has drained. Returns the moved volume.
+        /// </summary>
+        public long TakeIn(HarvestInventory source, MaterialId material)
+        {
+            long amount = source != null ? Math.Min(source.AmountOf(material), MostContent - Hopper.Amount) : 0;
+            if (amount <= 0) return 0;
+            Hopper.Fit(Math.Max(HopperCapacityFor(tiers[0]), Hopper.Amount + amount), 0);
+            long moved = source.TransferTo(Hopper, material, amount);
+            FitHopper();
+            return moved;
+        }
+
+        /// <summary>The hopper has the size of its tier, or that of its content while it holds more.</summary>
+        private void FitHopper() => Hopper.Fit(HopperCapacityFor(tiers[0]), 0);
         /// <summary>Volume of all packets in the beam (cm³).</summary>
         public long Volume => Lane.Amount;
 
@@ -324,7 +349,7 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Sets a node's tier (upgrade). Packets stay in their slots; the slots take in more from then on. The hopper
-        /// grows with its tier; a lower tier is refused when the hopper content would no longer fit.
+        /// grows with its tier, also while it holds more than that; a lower tier is refused when the content does not fit it.
         /// </summary>
         public bool TrySetTier(int node, int tier)
         {
@@ -333,8 +358,8 @@ namespace PlanetHarvest.Logistics
             if (node == 0)
             {
                 long capacity = HopperCapacityFor(tier);
-                if (capacity < Hopper.Amount) return false;
-                if (capacity != Hopper.Capacity) Hopper.Resize(capacity);
+                if (tier < tiers[0] && capacity < Hopper.Amount) return false;
+                Hopper.Fit(capacity, 0);
             }
             tiers[node] = tier;
             Revision++;
@@ -439,7 +464,8 @@ namespace PlanetHarvest.Logistics
                 if (volumes[0] == 0)
                 {
                     var material = NextToLoad(cap);
-                    long loaded = material == MaterialId.None ? 0 : Hopper.TransferTo(Lane, material, Math.Min(Hopper.AmountOf(material), cap));
+                    long loaded = material == MaterialId.None ? 0
+                        : Hopper.TransferTo(Lane, material, Math.Min(Math.Min(Hopper.AmountOf(material), cap), PassageOf(material)));
                     if (loaded > 0)
                     {
                         lastLoaded = (int)material;
@@ -449,9 +475,12 @@ namespace PlanetHarvest.Logistics
                         moved[0] = true;
                         if (loaded == cap) MarkLimited(0);
                     }
+                    // Nothing of the content may go on and nothing is under way: the target is what the chain waits for.
+                    else if (Passage != null && Hopper.Amount > 0 && Lane.Amount == 0) Blocked = true;
                 }
-                else if (volumes[0] < cap) volumes[0] += Hopper.TransferTo(Lane, slots[0], cap - volumes[0]);
+                else if (volumes[0] < cap) volumes[0] += Hopper.TransferTo(Lane, slots[0], Math.Min(cap - volumes[0], PassageOf(slots[0])));
             }
+            FitHopper();
             RecordFlow(delivered);
             Revision++;
         }
@@ -505,12 +534,15 @@ namespace PlanetHarvest.Logistics
                 int m = 1 + (lastLoaded + i) % kinds;
                 long available = Hopper.AmountOf((MaterialId)m);
                 if (available <= 0) { waited[m] = 0; continue; }
+                if (Passage != null && Passage((MaterialId)m) <= 0) continue;
                 if (++waited[m] > PatientLoads && (patient == 0 || waited[m] > waited[patient])) patient = m;
                 if (full == 0 && available >= cap) full = m;
                 if (any == 0) any = m;
             }
             return (MaterialId)(patient != 0 ? patient : full != 0 ? full : any);
         }
+
+        private long PassageOf(MaterialId material) => Passage != null ? Math.Max(0, Passage(material)) : long.MaxValue;
 
         private void MarkLimited(int node) => limited[node] = steps;
 
@@ -699,7 +731,7 @@ namespace PlanetHarvest.Logistics
 
         public void Restore(BeamChainSnapshot state)
         {
-            Validate(state, baseHopper, SlotsPerSegment, StepSeconds);
+            Validate(state, SlotsPerSegment, StepSeconds);
             bool hasVolumes = HasValues(state.volumes), hasTiers = HasValues(state.tiers);
             slots.Clear();
             volumes.Clear();
@@ -721,6 +753,9 @@ namespace PlanetHarvest.Logistics
                 moved.Add(false);
                 if (volume > 0) Lane.TryAdd(slot, volume);
             }
+            long content = 0;
+            foreach (long amount in state.hopper) content += amount;
+            Hopper.Fit(Math.Max(Hopper.Capacity, content), 0);
             for (int m = 1; m < state.hopper.Length; m++)
                 if (state.hopper[m] > 0) Hopper.TryAdd((MaterialId)m, state.hopper[m]);
             timer = state.timer;
@@ -730,10 +765,10 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Checks a snapshot against the Mk I hopper capacity (<paramref name="hopperCapacity"/>, cm³); the hopper may hold
-        /// as much as its tier allows. Volumes and tiers are optional (older saves).
+        /// Checks a snapshot. The hopper may hold more than the size of its tier: a funnel takes whatever is thrown in
+        /// (#559). Volumes and tiers are optional (older saves).
         /// </summary>
-        public static void Validate(BeamChainSnapshot state, long hopperCapacity, int slotsPerSegment, float stepSeconds)
+        public static void Validate(BeamChainSnapshot state, int slotsPerSegment, float stepSeconds)
         {
             if (state?.slots == null || state.hopper == null || state.hopper.Length != HarvestInventory.MaterialSlots ||
                 state.segments < 0 || state.slots.Length != state.segments * slotsPerSegment ||
@@ -746,11 +781,10 @@ namespace PlanetHarvest.Logistics
                 foreach (int tier in state.tiers)
                     if (!BeamTiers.IsValid(tier)) throw new System.IO.InvalidDataException("Ungültige Strahlstufe.");
             }
-            long capacity = BeamTiers.HopperVolume(hasTiers ? state.tiers[0] : BeamTiers.MkI, hopperCapacity);
             long total = 0;
             foreach (long amount in state.hopper)
             {
-                if (amount < 0 || amount > capacity - total) throw new System.IO.InvalidDataException("Ungültiger Trichterinhalt.");
+                if (amount < 0 || amount > MostContent - total) throw new System.IO.InvalidDataException("Ungültiger Trichterinhalt.");
                 total += amount;
             }
             bool hasVolumes = HasValues(state.volumes);

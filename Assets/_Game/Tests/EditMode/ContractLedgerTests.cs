@@ -256,9 +256,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual("landevertrag", landing.Id);
             Assert.AreEqual(2, landing.Requirements.Count);
             Assert.AreEqual(MaterialId.Soil, landing.Requirements[0].Material);
-            Assert.AreEqual(20, landing.Requirements[0].CubicMetres);
+            Assert.AreEqual(12, landing.Requirements[0].CubicMetres);
             Assert.AreEqual(MaterialId.Stone, landing.Requirements[1].Material);
-            Assert.AreEqual(12, landing.Requirements[1].CubicMetres);
+            Assert.AreEqual(8, landing.Requirements[1].CubicMetres);
             Assert.GreaterOrEqual(program.Contracts.Count, 2);
             foreach (var material in program.Materials)
             {

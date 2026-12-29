@@ -120,17 +120,15 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator SubMenusReturnToTheInventory()
+        public IEnumerator TheCharacterScreenClosesIntoTheGame()
         {
             yield return LoadPlanet();
             var mining = UnityEngine.Object.FindFirstObjectByType<EarthMining>();
-            mining.OpenMenu(FieldMenu.Inventory);
+            Assert.IsFalse(mining.AtWardrobe, "no wardrobe on the planet");
             mining.OpenMenu(FieldMenu.Character);
             Assert.AreEqual(FieldMenu.Character, mining.Menu);
             mining.CloseMenu();
-            Assert.AreEqual(FieldMenu.Inventory, mining.Menu, "the inventory tab comes back");
-            mining.CloseMenu();
-            Assert.AreEqual(FieldMenu.Closed, mining.Menu);
+            Assert.AreEqual(FieldMenu.Closed, mining.Menu, "the look is no page of the inventory any more (#561)");
         }
 
         [UnityTest]

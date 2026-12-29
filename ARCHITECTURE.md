@@ -167,7 +167,9 @@ Hügel/Bergkämme, Pilzwald, Felsfelder, die Alien-Biome Kristallsteppe, Leuchts
 (`LakeBasin`: Bergsee plus fünf große Seen, Land ringsum eingeebnet); Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
 16-m-Bucket-Raster, damit eine Dichteabfrage nur nahe Höhlen prüft; Erze nach Tiefe in Akt-Reihenfolge, seit #257 je Lagerstätte
 gewichtet nach Biom (über ihrem Mittelpunkt) und Schicht (`Planets/OreDistribution`; Biom wird nur für Kandidatenzellen nach
-Hash- und Formtest abgefragt). Die Erzversion ist Teil der Weltkennung (`/erzN`). Erzsuche: `PlanetDecoration` setzt leuchtende
+Hash- und Formtest abgefragt). Die Erzversion ist Teil der Weltkennung (`/erzN`, aktuell `/erz3`). Pflanzen und Meeresfunde würfeln
+mit `OreDistribution.ScatterKey` (fest `/erz2`), damit neue Erze sie nie verschieben. Die Starthöhle bekommt ihre Adern nicht aus dem
+Bake, sondern aus `Planets/StarterOre` (rein: Site `cave.first` und ihre Gänge; Eisen rechts, Kupfer links, Quarz in der Kammer, #563). Erzsuche: `PlanetDecoration` setzt leuchtende
 Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Einstiegsführung), Biom-, Schicht- und Brocken-Meldungen
 (`EarthHud.WatchProspecting`, zweimal je Sekunde, allokationsfrei bis auf die Meldung selbst).
 `EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels
@@ -406,7 +408,8 @@ Sensorik) verkauft gestufte Fähigkeiten mit Auftragsschwelle.
 1–6, Platz 7 ist ab Spielbeginn der Bauplan, Verbrauchsgüter und Restscanner nehmen freie Plätze ab 8, leere Plätze
 bleiben leere Kacheln. `Player/HotbarPins` (rein) hält die persönlichen Verknüpfungen auf Bauplan-Einträge
 (Gebäude, Geräte, Konstruktionsteile); sie haben Vorrang vor Verbrauchsgütern, nie vor Werkzeugen oder Platz 7, und
-stehen je Spieler im Spielstand (`MinerSnapshot.hotbarPins`). `FieldEquipment` hält Auswahl und Handmodelle,
+stehen je Spieler im Spielstand (`MinerSnapshot.hotbarPins`). Mausrad und LB/RB gehen durch alle gekauften Werkzeuge, auch durch die
+ohne Kachel (`Hotbar.Step`, #561). `FieldEquipment` hält Auswahl und Handmodelle,
 `EarthMining.UseHotbar` führt aus (ausrüsten, scannen, Bauplan öffnen, Vorschau einer Verknüpfung über `BuildPlanner`).
 
 **Werkzeugbewegung in der Hand (ENTSCHEIDUNGEN.md #127–#130).** Die Handmodelle kommen aus
@@ -459,8 +462,8 @@ Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät
 Regeln eines Geräts liest ein Fenster nie direkt aus dem Verzeichnis, sondern über `EarthMining.ShownConfig` (#519): Beim Gast
 ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`AskedRules`), sonst der bekannte Stand. Zeichnen und
 Ändern nutzen denselben Wert.
-**Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit eigener Kamera nur bei offenem
-Rucksack-Reiter), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
+**Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (nur der Rucksack, mit `InventoryPreview` und eigener Kamera; der
+zweite Reiter öffnet die Weltkarte, #561), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
 Ding-Symbole aus dem gebackenen Umriss ihres Modells und dazu Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.
@@ -638,14 +641,17 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Topologieänderung `Rewired()` aufrufen. Abgehende Ketten rechnen vor ankommenden (`OrderLines`). Knoten 0 eines Abzweigs ist kein
   Trichter: nie befüllen, nie als Quelle verknüpfen. `TotalMasts` zählt geteilte Masten einmal.
 - **Strecken (#294):** `RoutePlanner` (rein: Punkte → Mastplätze auf dem Großkreis, seitliche Ausweichplätze, höchstens 90 % der Reichweite) und
-  `BeamNetworkRoutes` (partial `BeamNetwork`: `PlanRoute`, `TryBuildRoute` alles oder nichts, `TryUpgradeRoute`, `TryReverseRoute`, `TryRemoveFrom`, `TryNameRoute`).
+  `BeamNetworkRoutes` (partial `BeamNetwork`: `PlanRoute`, `TryBuildRoute` alles oder nichts, `TryReverseRoute`, `TryRemoveFrom`, `TryNameRoute`).
   Vorschau, Host und Gast benutzen denselben `RouteOrder`; der Gast schickt ihn als `route_build`, der Host plant neu. `BuildPlannerRoutes` (partial `BuildPlanner`)
   übersetzt Fadenkreuz (`EarthMining.AimRoute`) und Tasten in den Auftrag, `UI/RoutePart` ist der Reiter im Gerätefenster. Namen stehen in `BeamLineSnapshot.name` (v27).
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
-  `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
+  `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
-  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Jede Kette hat eine feste Kennung (`BeamLine.Id`,
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Die Lizenz ist bis Mk III die Stufe des ganzen Netzes (#560, `BeamTiers.StandingTier`):
+  `TryBuyLicense` hebt jeden Knoten samt Knotenmasten an, neue entstehen gleich in ihr; Mk IV hebt nichts an (#565); einen Einzelausbau gibt es nicht, der Preis je Bauart ist bis Mk III fest (`BeamTiers.NodePrice`).
+  Sammeltrichter haben kein Mengenlimit (#559): `FillHopper` nimmt alles, was das Ziel grundsätzlich annimmt, der Trichter wächst mit;
+  `BeamTiers.HopperVolume` gilt nur noch für Mastpuffer und verknüpfte Quellen. Jede Kette hat eine feste Kennung (`BeamLine.Id`,
   `FindLine`, nie wiederverwendet, seit v27); Spielstand und Gast-Absichten nennen sie statt des Listenindex. `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
   Strahlnetz, Gebäude) und höchstens 4 Simulationsschritte je Frame; mehr Zeit verfällt. Trichter und Masten sinken bei Bodenverlust selbst.
   Darstellung (#247, #295): `BeamNetworkViews` (partial `BeamNetwork`). Strahlen (`BeamStrandRenderer`) und Fracht (`BeamCargoRenderer`)
@@ -934,15 +940,16 @@ mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt
 ## Schwebeknoten Mk IV (Stand 05.12.2026, Spielstand v20)
 
 - **Stufe:** `BeamTiers.MkIV = 3` (angehängt, Save- und Netzformat), 40 m³ je Takt, Reichweite und Port-Reichweite 20 m,
-  Trichter 384 m³, Mast 2 560 / Trichter 1 920 Cr, Lizenz 40 000 Cr ab Auftrag 12 (#197). `BeamTiers.Hovers(tier)`
+  Lizenz 40 000 Cr (#197); der Schwebeknoten kostet 2 560 Cr, ein schwebender Trichter 1 920 (#566). `BeamTiers.Hovers(tier)`
   kennzeichnet schwebende Stufen.
 - **Schweben:** `BeamNetwork.FixedTick` überspringt schwebende Knoten (kein Absinken, kein Fundament). Gespeichert wird wie
   bei jedem Knoten der Ankerpunkt (`nodes`), die Drehung und die Stufe (`chain.tiers`); kein neues Feld.
 - **Bauen:** `Plan`, `PlanMove` und `PlanInsert` prüfen Mk-IV-Knoten mit `HoverPlacement` (kein Fels am Anker und am
   Strahlkern, Sichtlinie, `BeamTiers.HoverProblem`: höchstens 12 m über `BuildGround`) und werten sie im Luftmodus mit
   derselben Kettenregel (`ChainRule`/`NodeRule`, Bauhöhe, Mastlimit). Der Host leitet den Luftmodus aus der Stufe ab;
-  der Gast sendet die Stufe wie bisher in `contact.x`. Die Lizenz setzt die Baustufe höchstens auf Mk III; Mk IV wählt
-  die Karte `hovernode` (`BuildPlanner.ChooseHover`). Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
+  der Gast sendet die Stufe wie bisher in `contact.x`. Mk IV ist eine eigene Mastart (#565): Die Lizenz hebt keinen stehenden
+  Knoten an, nur die Karte `hovernode` baut sie (`BeamNetwork.ChooseHover`); Trichter, Mast und Strecke bleiben bei Mk III. Vom Gast
+  zählt nur, ob er Mk IV verlangt; sonst baut der Host in der Lizenzstufe. Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
   Shift + Mausrad 1 m).
 - **Modelle:** `GameModel.HoverNode`/`HoverHopper` (`Tools/Blender/logistics/models_hover_node.py`, LOD0–2 über
   `Schale_LOD0..2`, Teile `Ring`, `Strahlkern`, `Feld`). Ein Stufenwechsel auf oder von Mk IV baut die Knotenmodelle neu,
@@ -1039,8 +1046,8 @@ Entscheidung #261. Rein kosmetisch: Keine Figur spielt sich anders, nichts davon
   sie, wenn sich der Zähler ändert, der erste gesehene Wert gleicht nur ab), `MinerSnapshot.act` nur im Netz;
   Werkzeug und Rucksackfüllung kommen aus dem bestehenden Zustand. Der Lobbyraum hängt das Aussehen alle 2 s an Pose bzw.
   Liste.
-- **UI (`UI/CharacterScreen`, `FieldMenu.Character`):** aus dem Titel und dem Inventar-Reiter erreichbar;
-  `EarthMining.OpenMenu` merkt sich die Rückkehr (Titel, Inventar). Bearbeitet wird ein Entwurf; erst „Übernehmen“ schreibt
+- **UI (`UI/CharacterScreen`, `FieldMenu.Character`):** nur am Kleiderspind im Quartier der Raumstation erreichbar
+  (Anker `ST_Wardrobe`, `StationLayout.AtWardrobe`, `EarthMining.AtWardrobe`, #561), im Titel und Inventar nicht mehr. Bearbeitet wird ein Entwurf; erst „Übernehmen“ schreibt
   das Profil und löst `CharacterProfile.LookChanged` aus (Crew, Inventarvorschau).
 - **Eigene Figur:** Der lokale Spieler bleibt in der Ego-Sicht ohne eigenen Körper (Werkzeug wie bisher über
   `FieldEquipment`); andere sehen die ganze Figur. Titel-Schau, Lobby, Crew-Avatare und Inventarvorschau nutzen die Figuren;

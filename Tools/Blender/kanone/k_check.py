@@ -6,7 +6,7 @@ them (and k_contract, k_audit) on the fresh scene before it hands the FBX files 
 Reports closed shells with inverted normals, z-fighting (parallel faces of the same direction closer than 1.5 mm that
 both could be seen), the interface values the game relies on, the container templates (parts, size, contents inside the
 walls at every fill level), the shaft with its climbing gear (measures, joint of the segments, teeth in mesh over the whole
-way, brakes free when open), the reach of the arm to every cradle, and that the carriage with its arm touches nothing on
+way, brakes free when open), the railings against their colliders, the reach of the arm to every cradle, and that the carriage with its arm touches nothing on
 the full circle, on the way up the rail and while it holds a container on any cradle.
 """
 import json
@@ -400,10 +400,83 @@ def contents():
     return bad
 
 
+# ------------------------------------------------------------------ railings: what is seen and what stops the player
+RAIL_TOLERANCE = 0.05
+
+
+def railings():
+    """The rail proxies follow the visible hand rails within 5 cm, both ways, and the passages between them are free."""
+    D, bad = Lo.DECK, []
+
+    def surface(objects):
+        verts, faces = [], []
+        for o in objects:
+            base = len(verts)
+            verts += [K.U(o.matrix_world @ v.co) for v in o.data.vertices]
+            faces += [[base + i for i in reversed(f.vertices)] for f in o.data.polygons]          # K.U mirrors: keep the normals outwards
+        return verts, BVHTree.FromPolygons(verts, faces)
+
+    def outside(tree, p):
+        """Distance of a point to closed bodies, 0 inside."""
+        q, n, _, d = tree.find_nearest(p)
+        return 0.0 if (p - q).dot(n) < 0 else d
+
+    def foot(p):
+        """Height of the walking line under a point: the deck, falling along the ramps."""
+        return D - Lo.RAMP_DROP * min(1.0, max(0.0, (abs(p.z) - Lo.BRIDGE_STARTS["ramp"]) / Lo.BRIDGE_LEN["ramp"]))
+    proxies = [o for o in ROOT.children if o.get("ph_collider") and ("Rail_" in o.name or o.name.startswith("COL_Railing_")) and "Ring_Rail" not in o.name]
+    seen = [bpy.data.objects[n] for n in ["SE_Platform_Railing", "SE_Teleporter_Balcony"] +
+            ["SE_Bridge%s_%s" % (t, k) for t in ("", "B") for k in ("Connector", "Straight", "Ramp")]]
+    _, solid = surface(proxies)
+    each = [surface([o])[1] for o in proxies]          # one by one: neighbours overlap, and the end of one lies inside the next
+    worst = 0.0
+    for o in seen:
+        verts, _ = surface([o])
+        rail = [v for v in verts if 1.0 < v.y - foot(v) < 1.3]
+        if not rail:
+            bad.append("%s: no hand rail found" % o.name)
+        for v in rail:
+            p = Vector((v.x, min(v.y, foot(v) + 1.1), v.z))
+            d = outside(solid, p) and min(outside(t, p) for t in each)
+            worst = max(worst, d)
+            if d > RAIL_TOLERANCE:
+                bad.append("%s: hand rail at (%.2f, %.2f, %.2f) is %.2f m from the nearest collider" % (o.name, *v, d))
+    verts, drawn = surface(seen)
+    back = 0.0
+    for o in proxies:
+        corners = sorted((K.U(o.matrix_world @ v.co) for v in o.data.vertices), key=lambda v: v.y - foot(v))
+        top = corners[-4:]
+        first = top[0]
+        near = sorted(top[1:], key=lambda v: (v - first).length)          # across the rail lies the nearest corner
+        a, b = (first + near[0]) / 2, (near[1] + near[2]) / 2
+        for k in range(9):
+            p = a.lerp(b, 0.02 + 0.12 * k) - Vector((0, 0.055, 0))
+            d = outside(drawn, p)
+            back = max(back, d)
+            if d > RAIL_TOLERANCE:
+                bad.append("%s: nothing to see within %.2f m of (%.2f, %.2f, %.2f)" % (o.name, d, *p))
+    for turn in (1, -1):
+        for i in range(-9, 10):
+            for k in range(78):
+                p = Vector((turn * 0.3 * i, 0, turn * (16.2 + 0.3 * k)))
+                p.y = foot(p) + 0.6
+                if solid.find_nearest(p)[3] < 0.15:
+                    bad.append("ramp blocked at (%.2f, %.2f, %.2f)" % tuple(p))
+    for i in range(-8, 9):
+        for k in range(9):
+            p = Lo.tp_point(Lo.TP_R - 16.2 - 0.3 * k, 0.2 * i, D + 0.6)
+            if solid.find_nearest(p)[3] < 0.15:
+                bad.append("way to the teleporter blocked at (%.2f, %.2f, %.2f)" % tuple(p))
+    print("[check] railings: %d proxies, visible rail at most %.3f m outside them, proxies at most %.3f m off the rail" % (len(proxies), worst, back))
+    for text in bad[:12]:
+        print("[check] RAILING", text)
+    return len(bad)
+
+
 def main():
     """Runs every check and returns the number of findings."""
     total = 0
-    for text, test in (("inverted shells", inverted), ("z-fighting pairs", z_fighting), ("interface errors", interface), ("contents errors", contents), ("shaft errors", shaft),
+    for text, test in (("inverted shells", inverted), ("z-fighting pairs", z_fighting), ("interface errors", interface), ("contents errors", contents), ("shaft errors", shaft), ("railing errors", railings),
                        ("contacts of carriage and arm", clearance)):
         n = test()
         print("[check] %s %d" % (text, n), flush=True)

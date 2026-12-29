@@ -791,7 +791,7 @@ namespace PlanetHarvest.Editor
         {
             at = along = side = default;
             body = -1;
-            foreach (var place in Planets.SeabedFinds.Choose(M.Planet.Earth, M.Planet.WorldKey))
+            foreach (var place in Planets.SeabedFinds.Choose(M.Planet.Earth, Planets.OreDistribution.ScatterKey(M.Planet.WorldKey)))
             {
                 if (place.Model != "Sea_LeviathanRibs") continue;
                 at = place.Position;

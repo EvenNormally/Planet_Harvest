@@ -33,7 +33,7 @@ namespace PlanetHarvest.Planets
             this.models = models;
             this.finish = finish;
             transform.SetPositionAndRotation(moon.transform.position, moon.transform.rotation);
-            places = SeabedFinds.Choose(moon.Earth, moon.WorldKey);
+            places = SeabedFinds.Choose(moon.Earth, OreDistribution.ScatterKey(moon.WorldKey));
             instances = new Transform[places.Length];
             footprints = new CoastSettlements.Footprint[places.Length];
             string missing = null;

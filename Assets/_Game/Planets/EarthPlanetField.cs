@@ -234,6 +234,7 @@ namespace PlanetHarvest.Planets
             foreach (var box in world.Boxes) boxes.Add((box, Quaternion.Inverse(box.Rotation)));
             foreach (var box in world.Boxes) if (box.Kind == BoxKind.Solid) hasSolidBoxes = true;
             veins.AddRange(world.Veins);
+            StarterOre.AddTo(world, veins);
             bucketMin = Mathf.FloorToInt(-Extent / BucketSize) - 1;
             bucketSpan = Mathf.CeilToInt(2 * Extent / BucketSize) + 3;
             buckets = new List<int>[bucketSpan * bucketSpan * bucketSpan];

@@ -49,6 +49,17 @@ def local_xz(phi, r):
     return -r * math.cos(a), r * math.sin(a)
 
 
+def rail_path():
+    """Foot line of the balcony railing at y = 0: end of the deck railing, 37 points round the balcony, the other end."""
+    inward, side = Lo.tp_axes()
+    LM = K.basis(C(0), side, (0, 1, 0), -inward)
+    phi_r = math.degrees(math.atan2(Lo.TP_NECK_HALF - 0.02, -math.sqrt(RAIL_RC ** 2 - (Lo.TP_NECK_HALF - 0.02) ** 2)))
+    arc = [LM @ polar(RAIL_RC, -phi_r + 2 * phi_r * k / 36, 0) for k in range(37)]
+    sg = 1 if side.z > 0 else -1           # deck railing end on the -side first, then the +side
+    half = Lo.tp_half_angle(Lo.RAIL_R) * sg
+    return [polar(Lo.RAIL_R, Lo.TP_ANGLE + half)] + arc + [polar(Lo.RAIL_R, Lo.TP_ANGLE - half)]
+
+
 def balcony_outline(r=Lo.TP_BALCONY_R, neck=Lo.TP_NECK_HALF, start=16.95, steps=40):
     """Outline in world (x, z) of the balcony: circle around the pad plus the neck to the platform rim."""
     c = C(0)
@@ -127,12 +138,7 @@ def build_balcony(m):
             b.cyl(tuple(end), 0.09, 0.62, "steel", n=10, rot=(0, a, 90), d=1)
         b.box(tuple(polar(16.3, a, 1.05)), (0.18, 0.95, 0.95), "graphite", rot=(0, a, 0), bev=0.03, d=1)
     # railing around the outer edge of the balcony and along the neck, joined to the deck railing ends
-    phi_r = math.degrees(math.atan2(Lo.TP_NECK_HALF - 0.02, -math.sqrt(RAIL_RC ** 2 - (Lo.TP_NECK_HALF - 0.02) ** 2)))
-    arc = [LM @ polar(RAIL_RC, -phi_r + 2 * phi_r * k / 36, 0) for k in range(37)]
-    sg = 1 if side.z > 0 else -1           # deck railing end on the -side first, then the +side
-    deck_end = [polar(Lo.RAIL_R, Lo.TP_ANGLE + Lo.tp_half_angle(Lo.RAIL_R) * sg),
-                polar(Lo.RAIL_R, Lo.TP_ANGLE - Lo.tp_half_angle(Lo.RAIL_R) * sg)]
-    path = [deck_end[0]] + arc + [deck_end[1]]
+    path = rail_path()
     for y, sec, col, dd in ((1.1, circle(0.055, 10), "red", 0), (0.62, circle(0.026, 6), "steel", 1),
                             (0.32, circle(0.022, 6), "steel", 2)):
         b.sweep([p + Vector((0, W + y, 0)) for p in path], sec, col, up=(0, 1, 0), d=dd, wear=0.35 if col == "red" else 0)
@@ -376,24 +382,12 @@ def build_colliders(m):
     m.col_cyl("COL_Teleporter_Deck", (c.x, D - 0.3, c.z), Lo.TP_BALCONY_R, 0.6, 20)
     mid = polar((16.9 + 18.3) / 2, Lo.TP_ANGLE, D - 0.3)
     m.col_box("COL_Teleporter_Neck", tuple(mid), (2 * Lo.TP_NECK_HALF, 0.6, 18.3 - 16.9), rot=(0, Lo.TP_ANGLE, 0))
-    inward, side = Lo.tp_axes()
-    phi_r = math.degrees(math.atan2(Lo.TP_NECK_HALF, -math.sqrt(RAIL_RC ** 2 - Lo.TP_NECK_HALF ** 2)))
-    LM = K.basis(C(0), side, (0, 1, 0), -inward)
-    segs = 8
-    for k in range(segs):
-        a0 = -phi_r + 2 * phi_r * k / segs
-        a1 = -phi_r + 2 * phi_r * (k + 1) / segs
-        p0, p1 = LM @ polar(RAIL_RC, a0, 0), LM @ polar(RAIL_RC, a1, 0)
-        q = (p0 + p1) / 2
-        d = p1 - p0
-        yaw = math.degrees(math.atan2(d.x, d.z))
-        m.col_box("COL_Teleporter_Rail_%02d" % (k + 1), (q.x, W + 0.6, q.z), (0.2, 1.2, d.length + 0.05), rot=(0, yaw, 0))
-    for k, sg in enumerate((-1, 1)):
-        p0 = polar(Lo.RAIL_R, Lo.TP_ANGLE - Lo.tp_half_angle(Lo.RAIL_R) * sg * (1 if side.z > 0 else -1))
-        p1 = LM @ polar(RAIL_RC, phi_r * sg, 0)
-        q, d = (p0 + p1) / 2, p1 - p0
-        m.col_box("COL_Teleporter_Rail_%02d" % (segs + k + 1), (q.x, W + 0.6, q.z), (0.2, 1.2, d.length + 0.1),
-                  rot=(0, math.degrees(math.atan2(d.x, d.z)), 0))
+    # every second point of the visible railing: chords of 16 deg, 3 cm sag; the first and the last join the deck railing
+    path = rail_path()
+    path = [path[0]] + path[1:-1:2] + [path[-1]]
+    for k in range(len(path) - 1):
+        p, q = (v + Vector((0, D, 0)) for v in path[k:k + 2])
+        m.col_rail("COL_Teleporter_Rail_%02d" % (k + 1), p, q, 1.2, 0.025, 0.025)
     for a, tag in ((ARCH_L, "L"), (ARCH_R, "R")):
         q = P(a["i"], a["side"] * a["foot_s"], 1.3)
         m.col_box("COL_Teleporter_Arch_" + tag, tuple(q), (1.3, 2.6, 1.3), rot=(0, Lo.TP_ANGLE, 0))

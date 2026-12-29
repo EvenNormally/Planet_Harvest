@@ -715,14 +715,15 @@ namespace PlanetHarvest.Progression.Balancing
                 plan.DirectCubicMetresPerMinute = direct;
             }
 
-            // Act 1: hand drill on foot. Stage 2 takes the stages the landing contract opened.
+            // Act 1: hand drill on foot. Stage 2 takes the stages the landing contract opened; its ores and the copper of
+            // stage 3 show in the walls of the cave beside the base (StarterOre, #563), so the search is a short walk.
             var step = Step(StageGate.Landing, .1, 0, 0, .5, 1.5);
             Hands(step, "Handbohrer St. 0", ProgressionBalance.HandDrillRate, 24, 0, "zu Fuß", walk, 25);
-            step = Step(StageGate.ToolForge, 1, 0, 4.5, 5, 1.5);
+            step = Step(StageGate.ToolForge, 1, 0, 2, 5, 1.5);
             Hands(step, "Handbohrer St. 1", ProgressionBalance.HandDrillStage1Rate, 32, 0, "zu Fuß", walk, 25);
 
             // Act 2: the first chain stands beside the pit.
-            step = Step(StageGate.Suction, .6, 0, 7, 12, 1.5);
+            step = Step(StageGate.Suction, .6, 0, 4, 12, 1.5);
             Hands(step, "Handbohrer St. 3", ProgressionBalance.HandDrillStage3Rate, 60, 0, "zu Fuß, Kette", walk, 12);
             step = Step(StageGate.Workshop, 8, 0, 11, 16, 1.5);
             Hands(step, "Saugrüssel St. 0", ProgressionBalance.SuctionTrunkRate, 120, 0, "zu Fuß, Kette", walk, 12);

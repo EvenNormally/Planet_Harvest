@@ -172,19 +172,17 @@ namespace PlanetHarvest.Editor
             Add(.2f, () => Localization.Language = GameLanguage.English);
             Capture(WorldFolder, "hud_spaet_en", 1.2f);
 
-            // Inventory tabs, DE/EN, 1080p and 21:9, each with the reference side by side.
+            // Inventory, DE/EN, 1080p and 21:9, each with the reference side by side.
             Add(.2f, () => SetMidGame());
             foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(2560, 1080) })
             foreach (var lang in new[] { GameLanguage.German, GameLanguage.English })
-            foreach (InventoryTab tab in Enum.GetValues(typeof(InventoryTab)))
             {
-                string name = $"inventar_{TabName(tab)}_{(lang == GameLanguage.German ? "de" : "en")}_{(size.x == 1920 ? "1080p" : "21x9")}";
+                string name = $"inventar_rucksack_{(lang == GameLanguage.German ? "de" : "en")}_{(size.x == 1920 ? "1080p" : "21x9")}";
                 Add(.2f, () =>
                 {
                     UiScreenshotRunner.SetGameViewSize(size.x, size.y);
                     Localization.Language = lang;
                     mining.OpenMenu(FieldMenu.Inventory);
-                    hud.Inventory.ShowTab(tab);
                 });
                 Capture(UiFolder, name, 1.3f, true);
             }
@@ -234,11 +232,6 @@ namespace PlanetHarvest.Editor
             for (int second = 0; second < 120 && freight.CheckFire() != Progression.FireCheck.Ready; second++) freight.Advance(1);
             if (!freight.Fire()) Report += "kein Schuss: " + freight.CheckFire() + "\n";
         }
-
-        private static string TabName(InventoryTab tab) => tab switch
-        {
-            InventoryTab.Tools => "werkzeuge", InventoryTab.Upgrades => "upgrades", InventoryTab.Blueprints => "bauplaene", _ => "rucksack"
-        };
 
         private static void SetEarly()
         {

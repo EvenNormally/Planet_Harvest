@@ -1,4 +1,4 @@
-"""Orbital station, quarters: two arcade machines, status wall, galley, small garden, sleeping cabins, table."""
+"""Orbital station, quarters: two arcade machines, status wall, galley, small garden, wardrobe, sleeping cabins, table."""
 import math
 
 from mathutils import Vector
@@ -366,6 +366,66 @@ def table(p):
         q.tube((x, 0.772, w + z), (x, 0.80, w + z), 0.022, c, 10, chamfer=0)
 
 
+def wardrobe(p):
+    """Built-in wardrobe with a mirror: here the crew changes its looks (ST_Wardrobe). As wide and deep as the rack it replaces."""
+    f = wall_pen(p, L.QUARTERS, 1, L.WARDROBE_W)
+    hw, high, deep = L.WARDROBE_WIDE / 2 - 0.012, 2.34, L.RACK - 0.03
+    f.span((-hw + 0.03, hw - 0.03), (-0.03, 0.10), (-0.02, deep - 0.06), "st_dark", 0.0, lv=0)
+    if f.lod:
+        f.span((-hw, hw), (0.10, high), (-0.02, deep), "st_white", 0.012, lv=1)
+        return
+    mid = 0.02                                                                                # left the open niche, right the mirror
+    f.span((-hw, hw), (0.10, 0.44), (-0.02, deep), "st_white", 0.012)                         # drawers
+    f.span((-hw, hw), (2.08, high), (-0.02, deep), "st_white", 0.012)                         # flaps
+    f.span((-hw + 0.02, mid), (0.43, 2.09), (-0.02, 0.022), "st_cloth_dark", 0.0)             # back of the niche
+    f.span((-hw, -hw + 0.045), (0.43, 2.09), (-0.012, deep - 0.004), "st_white", 0.0)
+    f.span((mid - 0.02, hw), (0.43, 2.09), (-0.008, deep - 0.004), "st_white", 0.0)            # body behind the mirror
+    for a, b, c in ((-hw + 0.02, -0.005, "st_mint"), (0.005, hw - 0.02, "st_orange")):
+        f.span((a, b), (0.13, 0.41), (deep - 0.01, deep + 0.022), "st_shell", 0.008)
+        f.span((a, b), (2.11, high - 0.03), (deep - 0.01, deep + 0.022), "st_shell", 0.008)
+        m = (a + b) / 2
+        f.handle((m - 0.13, 0.33, deep + 0.022), (m + 0.13, 0.33, deep + 0.022), (0, 0, 0.040), 0.011, "st_metal")
+        latch(f, m, 2.20, deep + 0.022, 90)
+        label(f, a + 0.12, 0.20, deep + 0.022, c)
+        corners(f, (a, b), (0.13, 0.41), deep + 0.022, 0.009, inset=0.028)
+        corners(f, (a, b), (2.11, high - 0.03), deep + 0.022, 0.009, inset=0.028)
+    # niche: overall on its hanger, beside it shelves with folded clothes and a helmet
+    f.span((-0.262, -0.240), (0.43, 2.09), (0.0, deep - 0.03), "st_shade", 0.0)
+    f.tube((-hw + 0.04, 1.985, 0.125), (-0.255, 1.985, 0.125), 0.011, "st_metal", 10, chamfer=0)
+    x = -0.518
+    f.rail([(x, 1.99, 0.125), (x, 1.925, 0.125)], 0.006, "st_metal", 0, 6)
+    f.rail([(x - 0.155, 1.845, 0.125), (x, 1.925, 0.125), (x + 0.155, 1.845, 0.125)], 0.009, "st_dark", 0.02, 6)
+    pillow(f, (x - 0.150, x + 0.150), (1.20, 1.865), (0.055, 0.195), "st_orange", 0.040)
+    for s in (-1, 1):
+        pillow(f, sorted((x + s * 0.157, x + s * 0.226)), (1.27, 1.835), (0.075, 0.175), "st_orange", 0.022)
+        pillow(f, sorted((x + s * 0.157, x + s * 0.226)), (1.195, 1.262), (0.080, 0.170), "st_dark", 0.018)
+        pillow(f, sorted((x + s * 0.008, x + s * 0.143)), (0.58, 1.190), (0.065, 0.185), "st_orange", 0.030)
+        f.box((x + s * 0.0755, 0.72, 0.186), (0.110, 0.030, 0.012), "st_white", bevel=0)
+    f.box((x, 1.235, 0.190), (0.268, 0.040, 0.018), "st_dark", bevel=0)                       # belt, zip, badge
+    f.box((x, 1.235, 0.200), (0.050, 0.046, 0.012), "st_metal", bevel=0)
+    f.box((x, 1.520, 0.194), (0.012, 0.500, 0.012), "st_seam", bevel=0)
+    f.box((x + 0.072, 1.640, 0.195), (0.060, 0.044, 0.012), "st_mint", bevel=0)
+    f.box((-0.51, 0.480, 0.12), (0.30, 0.072, 0.16), "st_dark", bevel=0.02)                   # boots
+    for k, y in enumerate((0.86, 1.24, 1.62)):
+        f.span((-0.243, 0.003), (y, y + 0.020), (0.018, deep - 0.03), "st_shade", 0.0)
+    for y, colors in ((0.444, ("st_cloth", "st_mint", "st_white")), (0.884, ("st_orange", "st_cloth", "st_mint")), (1.264, ("st_white", "st_cloth_dark"))):
+        for k, c in enumerate(colors):
+            f.box((-0.120, y + 0.030 + 0.058 * k, 0.125), (0.196 - 0.012 * (k % 2), 0.052, 0.150), c, bevel=0.014)
+    smooth(f, (-0.120, 1.644, 0.128), Y, [(0, 0), (0.070, 0), (0.092, 0.030), (0.099, 0.090), (0.088, 0.150), (0.056, 0.190), (0, 0.202)], "st_white", 24)
+    f.box((-0.120, 1.744, 0.212), (0.120, 0.074, 0.030), "st_screen", bevel=0.010)
+    f.box((-0.40, 2.070, 0.12), (0.62, 0.024, 0.05), "glow_panel", bevel=0)
+    # mirror: polished plate in a frame with a light on both sides
+    u, v, z = (0.085, hw - 0.060), (0.52, 2.02), deep - 0.004
+    f.span((0.040, hw - 0.015), (0.47, 2.06), (z - 0.01, z + 0.014), "st_shell", 0.006)
+    f.span((u[0] + 0.040, u[1] - 0.040), v, (z, z + 0.022), "st_metal", 0.004)
+    for a in (u[0] + 0.010, u[1] - 0.010):
+        f.box((a, 1.27, z + 0.016), (0.028, 1.44, 0.014), "glow_panel", bevel=0)
+    m = (u[0] + u[1]) / 2
+    for a, wide in ((-0.050, 0.034), (0.020, 0.012)):                                         # gleam across the plate
+        f.box((m + a, 1.62, z + 0.0225), (wide, 0.52, 0.004), "st_white", (0, 0, -32), bevel=0)
+    label(f, m, 0.495, z + 0.014, "st_orange", 0.14, 0.036)
+
+
 def build(r):
     room = L.QUARTERS
     p = r.part("ST_In_Quarters")
@@ -377,7 +437,7 @@ def build(r):
     table(p)
     rack(wall_pen(p, room, 1, 5.04), 1.64, 2.34, "bags", "quarters1")
     rack(wall_pen(p, room, 1, 11.62), 1.42, 2.34, "plants", "quarters2")
-    rack(wall_pen(p, room, 1, 13.22), 1.66, 2.34, "locker", "quarters3")
+    wardrobe(p)
     rack(wall_pen(p, room, -1, 4.72), 1.02, 2.34, "vent", "quarters4")
     rack(wall_pen(p, room, -1, 9.22), 1.18, 2.34, "drawers", "quarters5")
     rack(wall_pen(p, room, -1, 13.70), 0.74, 2.34, "power", "quarters6")
@@ -391,5 +451,6 @@ def build(r):
         e.text("DOCK", 0.11, "st_dark", 0.004, 0.004, (0, 2.62, 0.0))
     for i, w in enumerate(L.ARCADES):
         r.anchor(f"ST_Arcade_{i + 1:02d}", L.place(room, L.ARCADE_U, 0, w), p, L.turn(room, 1, 0, 0))
+    r.anchor("ST_Wardrobe", L.place(room, room.half - L.RACK, 0, L.WARDROBE_W), p, L.turn(room, -1, 0, 0))
     r.anchor("ST_Status", L.place(room, room.half - 0.11, L.STATUS_Y, L.STATUS_W), p, L.turn(room, -1, 0, 0))
     r.anchor("ST_Crew_02", L.place(room, -0.95, 0, 10.1), p, L.turn(room, 1, 0, 0.6))

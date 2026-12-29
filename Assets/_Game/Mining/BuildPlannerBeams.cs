@@ -73,6 +73,7 @@ namespace PlanetHarvest.Mining
         public bool SelectBeam(BeamPart part)
         {
             if (!Select(BuildChoice.Beam)) return false;
+            ChooseHover(false);
             if (Part == part) return true;
             EndChain();
             Part = part;
@@ -442,14 +443,10 @@ namespace PlanetHarvest.Mining
         private string BeamHint()
         {
             string snap = Localization.Text(Snap ? "settings.on" : "settings.off");
-            string hint = MastTool
+            return MastTool
                 ? Localization.Format(HasChain ? "build.hintMast" : "build.hintMastFree", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"),
                     InputHints.Chip("Build/Snap"), snap)
                 : Localization.Format("build.hint", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"), InputHints.Chip("Build/Snap"), snap);
-            // The tier key only matters once a higher tier is licensed.
-            if (miner.Beams.License > 0)
-                hint += "   " + Localization.Format("build.hintTier", BeamTiers.Numeral(miner.Beams.BuildTier), InputHints.Chip("Build/Tier"));
-            return hint;
         }
 
         /// <summary>There is something the cancel key ends before it leaves the tool.</summary>

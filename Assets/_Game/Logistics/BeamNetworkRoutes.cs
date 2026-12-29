@@ -458,42 +458,6 @@ namespace PlanetHarvest.Logistics
             line.FallSpeeds.Add(0);
         }
 
-        // ------------------------------------------------------------------ whole chain: tier
-        /// <summary>Price to raise every node of a chain to a tier (nodes already there cost nothing); 0 = nothing to do.</summary>
-        public int RouteUpgradePrice(BeamLine line, int tier)
-        {
-            int price = 0;
-            if (line != null && tier <= BeamTiers.Highest)
-                for (int node = 0; node < line.NodeCount; node++) price += Math.Max(0, UpgradePrice(line, node, tier));
-            return price;
-        }
-
-        /// <summary>The tier the whole chain would be raised to next: one above its weakest node, at most the standing licence.</summary>
-        public int NextRouteTier(BeamLine line)
-        {
-            int lowest = BeamTiers.Highest;
-            for (int node = 0; node < line.NodeCount; node++) lowest = Math.Min(lowest, line.Tier(node));
-            return lowest + 1;
-        }
-
-        /// <summary>Raises every node below <paramref name="tier"/> to it for one price, or none. The reason is localized.</summary>
-        public bool TryUpgradeRoute(BeamLine line, int tier, EarthFreight wallet, out string reason)
-        {
-            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
-            if (line == null || !lines.Contains(line)) { reason = UI.Localization.Text("place.gridChanged"); return false; }
-            int price = tier < 0 ? 0 : RouteUpgradePrice(line, tier);
-            if (price == 0) { reason = UI.Localization.Text("bank.maxed"); return false; }
-            if (tier > License) { reason = UI.Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(tier)); return false; }
-            if (!wallet.Spend(price)) { reason = UI.Localization.Format("place.credits", price); return false; }
-            // A higher tier always takes: hoppers and loops only grow.
-            for (int node = 0; node < line.NodeCount; node++) if (line.Tier(node) < tier) SetNodeTier(line, node, tier);
-            line.LinksDirty = true;
-            line.LayoutRevision++;
-            LayoutRevision++;
-            reason = null;
-            return true;
-        }
-
         // ------------------------------------------------------------------ whole chain: direction
         /// <summary>Endpoint of the device beside the first node the turned chain could deliver to, 0 = none (open end).</summary>
         private int ReturnTarget(BeamLine line, out bool lost)
@@ -577,7 +541,8 @@ namespace PlanetHarvest.Logistics
             {
                 if (line.JunctionAt(node) != null) continue;
                 bool hopperNow = line.IsFunnel(node), hopperThen = funnel && node == last;
-                price += (hopperThen ? HopperPriceOf(line.Tier(node)) : MastPriceOf(line.Tier(node))) - (hopperNow ? HopperPriceOf(line.Tier(node)) : MastPriceOf(line.Tier(node)));
+                int tier = line.Tier(node);
+                price += BeamTiers.NodePrice(Settings, hopperThen, tier) - BeamTiers.NodePrice(Settings, hopperNow, tier);
             }
             return null;
         }

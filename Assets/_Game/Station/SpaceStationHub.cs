@@ -47,6 +47,7 @@ namespace PlanetHarvest.Station
         private TextMeshPro board;
         private readonly TextMeshPro[] deskSigns = new TextMeshPro[StationDesks.Count], roomSigns = new TextMeshPro[StationLayout.SignNames.Length];
         private readonly TextMeshPro[] arcadeSigns = new TextMeshPro[StationLayout.ArcadePlaces];
+        private TextMeshPro wardrobeSign;
         private int signLanguage = -1, signKeys = -1;
         /// <summary>Numbers on the desk signs: stages or licences the crew has, and all there are.</summary>
         private readonly int[] deskHave = new int[StationDesks.Count], deskAll = new int[StationDesks.Count];
@@ -251,6 +252,7 @@ namespace PlanetHarvest.Station
             SpawnCrew(models);
             arcadeSigns[0] = Arcade("Minispiel:Schrottball", layout.Arcades[0], new Color(.98f, .6f, .16f), standIn);
             arcadeSigns[1] = Arcade("Minispiel:Frachtsortierer", layout.Arcades[1], new Color(.38f, .84f, .68f), standIn);
+            wardrobeSign = Wardrobe(layout.Wardrobe);
             RefreshSigns();
             RefreshTools();
         }
@@ -344,6 +346,7 @@ namespace PlanetHarvest.Station
                 if (roomSigns[i]) roomSigns[i].text = Localization.Text(StationLayout.SignNames[i].key);
             if (arcadeSigns[0]) WorldLabel.Write(arcadeSigns[0], Localization.Format("station.scrapballSign", key));
             if (arcadeSigns[1]) WorldLabel.Write(arcadeSigns[1], Localization.Format("station.sorterSign", key));
+            if (wardrobeSign) WorldLabel.Write(wardrobeSign, Localization.Format("station.wardrobeSign", key));
         }
 
         /// <summary>Second line of the desk signs, by <see cref="StationDesk"/>.</summary>
@@ -462,6 +465,17 @@ namespace PlanetHarvest.Station
             // Above the cabinet, flat to the room; narrower than the 1.6 m between the two machines.
             var sign = WorldLabel.CreateFixed(root, "Schild", new Vector3(0, 2.02f, .1f), Quaternion.identity, 1.15f, .75f);
             WorldLabel.Accent(sign, colour);
+            return sign;
+        }
+
+        /// <summary>Sign over the mirror of the wardrobe; the wardrobe itself is part of the model (ST_In_Quarters at ST_Wardrobe).</summary>
+        private TextMeshPro Wardrobe(Pose place)
+        {
+            var root = new GameObject("Kleiderspind").transform;
+            root.SetParent(transform, false);
+            root.SetLocalPositionAndRotation(place.position, place.rotation);
+            var sign = WorldLabel.CreateFixed(root, "Schild", new Vector3(0, 2.2f, .1f), Quaternion.identity, 1.15f, .75f);
+            WorldLabel.Accent(sign, new Color(.98f, .6f, .16f));
             return sign;
         }
 

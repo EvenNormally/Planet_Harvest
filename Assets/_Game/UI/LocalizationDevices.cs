@@ -122,7 +122,8 @@ namespace PlanetHarvest.UI
             ["sheet.storeFull"] = ("Lager voll", "Store full"),
             ["sheet.storeEmpty"] = ("Nichts zu entnehmen", "Nothing to take"),
             ["sheet.nothingToStore"] = ("Nichts Passendes im Rucksack", "Nothing suitable in the backpack"),
-            ["sheet.nothingFits"] = ("Nichts Passendes im Rucksack oder Trichter voll", "Nothing suitable in the backpack, or the hopper is full"),
+            ["sheet.nothingFits"] = ("Nichts im Rucksack, was das Ziel dieser Kette annimmt", "Nothing in the backpack that this chain's target takes"),
+            ["sheet.filledRest"] = ("{0} m³ eingefüllt · den Rest nimmt das Ziel nicht an", "{0} m³ filled in · the target does not take the rest"),
             ["sheet.filled"] = ("{0} m³ eingefüllt", "{0} m³ filled in"),
 
             // Connections

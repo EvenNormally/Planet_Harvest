@@ -117,7 +117,7 @@ namespace PlanetHarvest.TestWorld
             link.Send(CrewPeers.HostPeer, JsonUtility.ToJson(packet));
         }
 
-        /// <summary>An intent on a chain node ("beam_upgrade" …) by a guest that stands at that node.</summary>
+        /// <summary>An intent on a chain node ("beam_remove" …) by a guest that stands at that node.</summary>
         public void SendBeamNode(string kind, int chain, int node, int nodesSeen, int tier, Vector3 foot, Vector3 up) =>
             Send(kind, foot, up, Vector3.Cross(up, Mathf.Abs(up.x) < .9f ? Vector3.right : Vector3.forward), packet =>
             {

@@ -14,7 +14,16 @@ namespace PlanetHarvest.Planets
     public static class OreDistribution
     {
         /// <summary>Part of the world key: saves of another ore layout are refused instead of failing the balance.</summary>
-        public const int Version = 2;
+        public const int Version = 3;
+
+        /// <summary>Ore layout plants and seabed finds were scattered with; stays, so that new ore never moves them (#563).</summary>
+        private const string ScatterSuffix = "/erz2";
+
+        /// <summary>
+        /// Seed key of everything that is scattered by the world key but has nothing to do with ore: the key with the
+        /// ore layout of its time, whatever <see cref="Version"/> says.
+        /// </summary>
+        public static string ScatterKey(string worldKey) => BaseOf(worldKey) + ScatterSuffix;
 
         /// <summary>Appended to the world key (<c>VoxelPlanet.WorldKey</c>).</summary>
         public static readonly string KeySuffix = "/erz" + Version;

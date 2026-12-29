@@ -219,20 +219,20 @@ namespace PlanetHarvest.Buildings
             if (!BuildingCatalog.TryGet(id, out var entry))
                 return ConstructionCatalog.TryGet(id, out ModuleEntry module) ? ModuleFacts(module, into) : 0;
             int n = 0;
-            int tier = BeamTiers.Clamp(c.BeamTier);
+            // Funnel, mast and route end at Mk III; Mk IV is the hover node with its own card (#565).
+            int standing = BeamTiers.StandingTier(c.BeamTier);
             switch (id)
             {
                 case "hopper":
                 case "waterbeam":
-                    Put(into, ref n, FactKind.Rate, BeamRate(c, tier, id == "waterbeam"), 0, UnitRate, LabelRate);
-                    Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
-                    Put(into, ref n, FactKind.Capacity, BeamHopper(c, tier), 0, UnitCubicMetre, LabelHopper);
+                    Put(into, ref n, FactKind.Rate, BeamRate(c, standing, id == "waterbeam"), 0, UnitRate, LabelRate);
+                    Put(into, ref n, FactKind.Range, BeamRange(c, standing), 0, UnitMetre, LabelRange);
                     break;
                 case "route":
                 case "mast":
-                    Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
-                    Put(into, ref n, FactKind.Rate, BeamRate(c, tier), 0, UnitRate, LabelRate);
-                    Put(into, ref n, FactKind.Range, BeamPortRange(c, tier), 0, UnitMetre, LabelPortRange);
+                    Put(into, ref n, FactKind.Range, BeamRange(c, standing), 0, UnitMetre, LabelRange);
+                    Put(into, ref n, FactKind.Rate, BeamRate(c, standing), 0, UnitRate, LabelRate);
+                    Put(into, ref n, FactKind.Range, BeamPortRange(c, standing), 0, UnitMetre, LabelPortRange);
                     break;
                 case "hovernode":
                     // Always Mk IV (#197): its reach, pace and the 12 m it may float above the ground.
@@ -370,14 +370,12 @@ namespace PlanetHarvest.Buildings
             int next = level + 1;
             if (entryId == BeamLine || entryId == "hopper" || entryId == "waterbeam" || entryId == "mast")
             {
-                if (next > BeamTiers.Highest) return 0;
+                if (next > (entryId == BeamLine ? BeamTiers.Highest : BeamTiers.MkIII)) return 0;
                 Change(into, ref n, FactKind.Rate, BeamRate(context, level, entryId == "waterbeam"),
                     BeamRate(context, next, entryId == "waterbeam"), UnitRate, LabelRate);
                 Change(into, ref n, FactKind.Range, BeamRange(context, level), BeamRange(context, next), UnitMetre, LabelRange);
                 Change(into, ref n, FactKind.Range, BeamPortRange(context, level), BeamPortRange(context, next), UnitMetre,
                     LabelPortRange);
-                Change(into, ref n, FactKind.Capacity, BeamHopper(context, level), BeamHopper(context, next), UnitCubicMetre,
-                    LabelHopper);
                 return n;
             }
             if (!BuildingCatalog.TryGet(entryId, out var entry) || !entry.Upgradeable || next >= entry.Tiers) return 0;
@@ -464,7 +462,6 @@ namespace PlanetHarvest.Buildings
 
         private static float BeamPortRange(in CardContext c, int tier) => c.Beam != null ? BeamTiers.PortRange(c.Beam, tier) : 0;
 
-        private static float BeamHopper(in CardContext c, int tier) => c.Beam != null ? BeamTiers.HopperCubicMetres(c.Beam, tier) : 0;
 
         /// <summary>Rate of the shore pump with the highest hub level (-1 = no hub): what a pump hub means in numbers.</summary>
         private static float PumpRate(in CardContext c, int hubLevel) =>

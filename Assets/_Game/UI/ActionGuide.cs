@@ -9,7 +9,9 @@ namespace PlanetHarvest.UI
         /// <summary>A mount of the tool wall: the key buys or equips what hangs there, without a window.</summary>
         Mount,
         /// <summary>Furniture to sit on, a side of a game table, a crew member to nudge or to meet with a raised hand (#543–#547).</summary>
-        Seat, Table, Mate, HighFive
+        Seat, Table, Mate, HighFive,
+        /// <summary>The wardrobe in the quarters of the station: the only place to change the look of the figure (#561).</summary>
+        Wardrobe
     }
 
     /// <summary>What the player does for fun right now; each has its own short key list (<see cref="ActionGuide.Fun"/>).</summary>
@@ -229,6 +231,7 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Bin: action = new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.binLoad", GuideTier.Spot, c.SpotName); break;
                 case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.ActJump, "guide.fire", GuideTier.Spot, null, true); break;
                 case GuideSpot.Arcade: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.arcade", GuideTier.Spot); break;
+                case GuideSpot.Wardrobe: action = new GuideAction(Interact, GuideKey.None, Icon.Figure, "guide.wardrobe", GuideTier.Spot); break;
                 case GuideSpot.Seat: action = new GuideAction(Interact, GuideKey.None, Icon.Seat, "guide.sit", GuideTier.Spot); break;
                 case GuideSpot.Table: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.playTable", GuideTier.Spot); break;
                 case GuideSpot.Mate: action = new GuideAction(Interact, GuideKey.None, Icon.Emote, "guide.nudge", GuideTier.Spot, c.SpotName); break;

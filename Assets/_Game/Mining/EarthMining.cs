@@ -967,21 +967,23 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// Closes the open menu. Settings and the character screen go back to where they were opened from (title screen,
-        /// inventory), otherwise into the game.
+        /// Closes the open menu. Settings opened from the title screen go back there, everything else into the game.
         /// </summary>
         public void CloseMenu() => SetMenu(IsSubMenu(Menu) ? menuReturn : FieldMenu.Closed);
 
-        /// <summary>Opens a menu from UI buttons (pause, title, settings, character).</summary>
+        /// <summary>Opens a menu from UI buttons (pause, title, settings) or at its place (character screen).</summary>
         public void OpenMenu(FieldMenu menu)
         {
             // the return target first: SetMenu decides from it whether time stands still
             if (IsSubMenu(menu) && !IsSubMenu(Menu))
-                menuReturn = Menu == FieldMenu.Title || (Menu == FieldMenu.Inventory && menu == FieldMenu.Character) ? Menu : FieldMenu.Closed;
+                menuReturn = Menu == FieldMenu.Title ? Menu : FieldMenu.Closed;
             SetMenu(menu);
         }
 
         private static bool IsSubMenu(FieldMenu menu) => menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader;
+
+        /// <summary>Stands before the wardrobe in the quarters of the station, the only place to change the look (#561).</summary>
+        public bool AtWardrobe => Location == Station.CrewLocation.Station && Hub && Hub.Layout.AtWardrobe(Hub.ToLocal(transform.position));
 
         /// <summary>Where settings or the character screen return to (Closed: into the game).</summary>
         private FieldMenu menuReturn;
@@ -1008,7 +1010,7 @@ namespace PlanetHarvest.Mining
             Equipment.gameObject.SetActive(menu == FieldMenu.Closed || menu == FieldMenu.Shader);
         }
 
-        /// <summary>Equips a tool: owned tools anywhere (hotbar, inventory), new tools only at the tool wall of the station.</summary>
+        /// <summary>Equips a tool: owned tools anywhere (hotbar), new tools only at the tool wall of the station.</summary>
         public bool EquipTool(MiningTool tool)
         {
             bool owned = Equipment.Tools.Owns(tool);
@@ -2382,23 +2384,7 @@ namespace PlanetHarvest.Mining
             return RemoveBeamNode(line, line.MastCount, pack, owner);
         }
 
-        // ------------------------------------------------------------------ beam tiers (Plan 6.1), host and local entry points
-        // The licence of a tier is bought aboard the station (ChooseLicense, EarthMiningStation).
-
-        /// <summary>Raises a node to <paramref name="tier"/> (-1 = next tier; host and solo).</summary>
-        public bool UpgradeBeamNode(BeamLine line, int node, int tier, int owner)
-        {
-            if (!Beams.TryUpgradeNode(line, node, Elevator.Freight, out string reason, tier)) { SayTo(owner, reason); return false; }
-            NoticeTo(owner, "beam.upgraded", BeamTiers.Numeral(line.Tier(node)));
-            return true;
-        }
-
-        /// <summary>Local player: raises a node (a guest asks the host).</summary>
-        public bool UpgradeBeamNode(BeamLine line, int node, int tier = -1)
-        {
-            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_upgrade", line, node, tier); return true; }
-            return UpgradeBeamNode(line, node, tier, RiderId);
-        }
+        // ------------------------------------------------------------------ beam nodes, host and local entry points
 
         /// <summary>Starts a branch at a mast (host and solo): the next mast extends it.</summary>
         public bool BranchBeam(BeamLine line, int node, int owner)
@@ -3338,6 +3324,7 @@ namespace PlanetHarvest.Mining
                     SetMenu(FieldMenu.Minigame);
                     return;
                 }
+                if (AtWardrobe) { OpenMenu(FieldMenu.Character); return; }
             }
             var riding = Riding;
             player.SpeedFactor = riding != null ? Vehicles.SpeedFactor(riding.Value) : 1;
@@ -3436,8 +3423,14 @@ namespace PlanetHarvest.Mining
             }
             // Number keys use their tile, the wheel and LB/RB only move the selection (empty slots are skipped); LMB uses
             // a selected build plan or pin tile.
-            int chosen = Equipment.ReadSelection(out bool cycled);
-            if (chosen >= 0)
+            int chosen = Equipment.ReadSelection(out bool cycled, out var hidden);
+            if (hidden.HasValue)
+            {
+                // The wheel reached an owned tool beyond the six tiles: it goes into the hand and gets a tile (#561).
+                Planner.Cancel();
+                EquipTool(hidden.Value);
+            }
+            else if (chosen >= 0)
             {
                 if (cycled) SelectHotbar(chosen);
                 else UseHotbar(chosen);
@@ -3745,7 +3738,6 @@ namespace PlanetHarvest.Mining
             SetMenu(FieldMenu.Closed);
             if (choice != BuildChoice.Beam) return Planner.Select(choice);
             if (!Planner.SelectBeam(BuildChoices.PartOf(entry))) return false;
-            // The hover node card builds Mk IV; funnel and mast step back below it (#197).
             Planner.ChooseHover(entry.Id == "hovernode");
             // A chain takes its medium from its first source or target, never from the card.
             Beams.BuildWater = false;
@@ -3789,7 +3781,9 @@ namespace PlanetHarvest.Mining
             if (line != null)
             {
                 if (move) Planner.BeginMoveNode(line, node);
-                else UpgradeBeamNode(line, node);
+                else if (line.Tier(node) >= BeamTiers.MkIII) Notify(UI.Localization.Text("bank.maxed"));
+                // The tier comes with the licence, for every mast at once (#560).
+                else Notify(UI.Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(line.Tier(node) + 1)));
                 return true;
             }
             if (move) Planner.BeginMoveRobot(fleet, robot);

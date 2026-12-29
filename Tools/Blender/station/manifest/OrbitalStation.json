@@ -1438,6 +1438,26 @@
    ],
    "yaw": 180.0
   },
+  "ST_Wardrobe": {
+   "point": [
+    13.22,
+    0,
+    -1.92
+   ],
+   "parent": "ST_In_Quarters",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
   "ST_Status": {
    "point": [
     7.4,
@@ -1495,7 +1515,7 @@
   23.159
  ],
  "triangles": [
-  598617,
+  599233,
   62642,
   8714
  ],
@@ -3716,5 +3736,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "9657ba406ad5887ece91efc47553e9d992d8c91814f7dc5193b1d14c923fb876"
+ "sha256": "5ae8d11a1bd97673e42767b96ccf7b9283a9837aee05b776ec8480ff8098fe25"
 }

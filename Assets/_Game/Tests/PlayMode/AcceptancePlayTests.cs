@@ -896,10 +896,16 @@ namespace PlanetHarvest.Tests
             Assert.Greater(status.BreakDistance, status.BreakRange, "out of range");
             Assert.AreEqual(beams.Settings.PortRange, status.BreakRange, .01f, "Mk I port range");
 
-            // Upgrading the last mast to Mk II (port range 13 m) reconnects.
+            // The Mk II licence raises every node for free (port range 13 m, #560): the chain reconnects by itself.
+            long credits = freight.Credits;
+            int nodes = beams.Lines.Sum(l => l.NodeCount);
             Assert.IsTrue(beams.TryBuyLicense(freight, out reason), reason);
-            Assert.GreaterOrEqual(beams.License, BeamTiers.MkII);
-            Assert.IsTrue(beams.TryUpgradeNode(line, line.MastCount, freight, out reason, BeamTiers.MkII), reason);
+            Assert.AreEqual(BeamTiers.MkII, beams.License);
+            Assert.AreEqual(credits - BeamTiers.LicensePrice(BeamTiers.MkII), freight.Credits, "only the licence is paid");
+            Assert.AreEqual(nodes, beams.LastRaised);
+            foreach (var any in beams.Lines)
+                for (int node = 0; node < any.NodeCount; node++) Assert.AreEqual(BeamTiers.MkII, any.Tier(node));
+            Assert.AreEqual(beams.Settings.MastPrice, beams.RefundOf(line, line.MastCount), "taking a raised mast down pays what it cost");
             yield return null;
             yield return null;
             Assert.IsTrue(beams.IsConnected(line), "the upgraded last mast reaches the port again");

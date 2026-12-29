@@ -134,6 +134,63 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Core.LoadErrorText.Keys is string[] keys && System.Array.IndexOf(keys, "save.oreLayout") >= 0);
         }
 
+        /// <summary>#563: what stages 1-3 ask for shows in the walls of the first cave, iron where the first drill cuts.</summary>
+        [Test]
+        public void TheFirstCaveHoldsTheOreOfTheFirstStages()
+        {
+            var field = ShippedWorld.Field;
+            var strata = new StrataMap(field);
+            var path = StarterOre.Gallery(ShippedWorld.World);
+            Assert.AreEqual(9, path.Count, "gallery of the first cave");
+            Vector3 min = path[0], max = path[0];
+            foreach (var p in path) { min = Vector3.Min(min, p); max = Vector3.Max(max, p); }
+            Vector3Int low = Vector3Int.FloorToInt(min) - Vector3Int.one * 8, high = Vector3Int.CeilToInt(max) + Vector3Int.one * 8;
+            var steps = new[] { Vector3Int.right, Vector3Int.left, Vector3Int.up, Vector3Int.down, Vector3Int.forward, Vector3Int.back };
+            int ironFront = 0, copperFront = 0, iron = 0, copper = 0, quartz = 0, ironShown = 0, copperShown = 0, softShown = 0;
+            for (int x = low.x; x <= high.x; x++)
+            for (int y = low.y; y <= high.y; y++)
+            for (int z = low.z; z <= high.z; z++)
+            {
+                var cell = new Vector3Int(x, y, z);
+                Vector3 centre = cell + Vector3.one * .5f;
+                var ore = field.MaterialAt(centre);
+                if (ore != MaterialId.IronOre && ore != MaterialId.CopperOre && ore != MaterialId.Quartz) continue;
+                bool soft = StrataMap.Hardness(strata.At(cell)) <= 1, shown = false;
+                foreach (var step in steps) shown |= field.MaterialAt(centre + step) == MaterialId.None;
+                if (ore == MaterialId.Quartz) quartz++;
+                else if (ore == MaterialId.IronOre)
+                {
+                    iron++;
+                    if (soft) ironFront++;
+                    if (shown) ironShown++;
+                    if (shown && soft) softShown++;
+                }
+                else
+                {
+                    copper++;
+                    if (soft) copperFront++;
+                    if (shown) copperShown++;
+                }
+            }
+            string found = $"iron {ironFront}/{iron} ({ironShown} shown, {softShown} of them soft), copper {copperFront}/{copper} ({copperShown} shown), quartz {quartz}";
+            TestContext.WriteLine(found);
+            Assert.GreaterOrEqual(ironFront, 40, found);
+            Assert.GreaterOrEqual(copperFront, 30, found);
+            Assert.GreaterOrEqual(iron, 120, found);
+            Assert.GreaterOrEqual(copper, 100, found);
+            Assert.GreaterOrEqual(quartz, 30, found);
+            Assert.GreaterOrEqual(softShown, 12, "the iron of stage 2 lies open for the starting drill: " + found);
+            Assert.GreaterOrEqual(copperShown, 25, "the copper of stage 2 lies open: " + found);
+        }
+
+        /// <summary>New ore never moves plants and seabed finds: they keep the seed key of the layout they were scattered with.</summary>
+        [Test]
+        public void PlantsAndFindsKeepTheirSeedKey()
+        {
+            Assert.AreEqual("earth/base/kueste-g1-abc/erz2", OreDistribution.ScatterKey("earth/base/kueste-g1-abc" + OreDistribution.KeySuffix));
+            Assert.AreEqual("earth/base/kueste-g1-abc/erz2", OreDistribution.ScatterKey("earth/base/kueste-g1-abc/erz2"));
+        }
+
         [Test]
         public void TheHintsNameTheRightPlacesInBothLanguages()
         {

@@ -50,12 +50,14 @@ def build_colliders(m):
     """Collider set of the elevator (same names) around the new breech, plus carriage, ring rail, cradles, console, buyer."""
     D = Lo.DECK
     m.col_cyl("COL_Platform_Deck", (0, D - 1.2, 0), Lo.PR, 2.4, 32)
-    for i in range(48):
-        a = i * 7.5 + 3.75
-        if Lo.in_ramp(a, 0.3) or Lo.in_balcony_neck(a, 0.3):
-            continue
-        m.col_box("COL_Railing_%02d" % i, tuple(polar(Lo.RAIL_R, a, D + 0.6)),
-                  (2 * Lo.RAIL_R * math.sin(math.radians(3.75)) + 0.05, 1.2, 0.2), rot=(0, a, 0))
+    # railing: the arcs of Dk.build_railing in chords of at most 7.5 deg (3.7 cm sag), out to the faces of the end posts
+    number = 0
+    for a0, a1 in Dk.arcs_without(Lo.rail_gap, Lo.RAIL_R):
+        count = math.ceil((a1 - a0) / 7.5)
+        for k in range(count):
+            p, q = (polar(Lo.RAIL_R, a0 + (a1 - a0) * j / count, D) for j in (k, k + 1))
+            m.col_rail("COL_Railing_%02d" % number, p, q, 1.2, 0.1 if k == 0 else 0.025, 0.1 if k == count - 1 else 0.025)
+            number += 1
     # breech: front casting with the charge desk (0 deg) and the round body
     h, mid = Lo.BASE_TOP - D, (D + Lo.BASE_TOP) / 2
     m.col_box("COL_Tower_Base_0", (0, mid, 5.45), (5.9, h, 2.6))
@@ -91,9 +93,15 @@ def build_colliders(m):
                   props={"ph_follows": prefix + "_Straight"})
         m.col_box("COL_Bridge%s_Ramp" % tag, at((0, D - 1.5 - 0.3, PR + 11.8 + 5.0)), (6.4, 0.6, math.hypot(10, 3)),
                   rot=(ang, o, 0), props={"ph_follows": prefix + "_Ramp"})
+        # railings of the three modules as k_deck._deck draws them, each on its own module; the one of the ramp falls with it
         for s in (-1, 1):
-            m.col_box("COL_Bridge%s_Rail_%s" % (tag, "L" if s < 0 else "R"), at((3.12 * s, D + 0.6, PR + 7.8)), (0.2, 1.2, 12.0),
-                      rot=(0, o, 0), props={"ph_follows": prefix + "_Straight"})
+            hand = "L" if s < 0 else "R"
+            for kind, name, drop in (("connector", "Connector_Rail", 0.0), ("straight", "Rail", 0.0), ("ramp", "Ramp_Rail", Lo.RAMP_DROP)):
+                z0, z1 = Lo.BRIDGE_STARTS[kind], Lo.BRIDGE_STARTS[kind] + Lo.BRIDGE_LEN[kind]
+                m.col_rail("COL_Bridge%s_%s_%s" % (tag, name, hand), at((3.0 * s, D, z0)), at((3.0 * s, D - drop, z1)), 1.135,
+                           props={"ph_follows": prefix + "_" + kind.capitalize()})
+            m.col_box("COL_Bridge%s_Post_%s" % (tag, hand), at((3.22 * s, D + 0.945, PR - 0.08)), (0.26, 1.89, 0.26), rot=(0, o, 0),
+                      props={"ph_follows": prefix + "_Connector"})
     slots, intake = Lo.all_slots()
     m.col_box("COL_ResourceHopper", tuple(polar(Lo.RING_C, intake, D + 1.8)), (3.0, 3.6, 3.0), rot=(0, intake, 0))
     for i, a in enumerate(slots):

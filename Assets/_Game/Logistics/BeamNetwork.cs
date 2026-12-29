@@ -225,6 +225,8 @@ namespace PlanetHarvest.Logistics
         internal readonly List<float> Yaws = new List<float>(), Foundations = new List<float>(), FallSpeeds = new List<float>();
         internal readonly PortSink Sink;
         internal IBeamEndpoint Endpoint;
+        /// <summary>What may leave the funnel now (<see cref="BeamChain.Passage"/>), made once per chain.</summary>
+        internal Func<MaterialId, long> Outflow;
         /// <summary>Junction mast the chain starts at (its node 0), null when it starts at its own hopper.</summary>
         internal BeamJunction From;
         internal int BuiltLayout = -1;
@@ -495,13 +497,25 @@ namespace PlanetHarvest.Logistics
         public bool Connected => StatusLine != null && IsConnected(StatusLine);
 
         // ------------------------------------------------------------------ tiers and licence
-        /// <summary>Highest licensed tier (0 = Mk I … 2 = Mk III). Saved; bought with <see cref="TryBuyLicense"/>.</summary>
+        /// <summary>
+        /// Licensed tier (0 = Mk I … 3 = Mk IV). Every funnel and mast has it up to Mk III (<see cref="BeamTiers.StandingTier"/>);
+        /// Mk IV opens the hover node (#565). Saved; bought with <see cref="TryBuyLicense"/>.
+        /// </summary>
         public int License { get; private set; }
-        /// <summary>Tier new hoppers and masts are built with (at most the licence; default the highest licensed tier).</summary>
+        /// <summary>
+        /// Tier new nodes are built with: the licensed standing one (#560), or Mk IV while the hover node card is chosen
+        /// (<see cref="ChooseHover"/>). Only the test world and tests set a lower one.
+        /// </summary>
         public int BuildTier
         {
             get => Math.Min(buildTier, License);
             set => buildTier = Mathf.Clamp(value, 0, License);
+        }
+        /// <summary>New nodes are hover nodes (Mk IV, when licensed) or stand on the ground again (#565).</summary>
+        public void ChooseHover(bool hover)
+        {
+            if (hover) BuildTier = BeamTiers.MkIV;
+            else if (BeamTiers.Hovers(BuildTier)) BuildTier = BeamTiers.StandingTier(License);
         }
         /// <summary>Port reach of the best licensed tier (display). Every check uses the tier of the sending mast.</summary>
         public float PortRange => PortRangeOf(License);
@@ -514,8 +528,9 @@ namespace PlanetHarvest.Logistics
         public float LumpsPerMinute => BeamTiers.CubicMetresPerMinute(License, Settings.StepSeconds);
         public float RangeOf(int tier) => BeamTiers.Range(Settings, tier);
         public float PortRangeOf(int tier) => BeamTiers.PortRange(Settings, tier);
-        public int MastPriceOf(int tier) => BeamTiers.MastPrice(Settings, tier);
-        public int HopperPriceOf(int tier) => BeamTiers.HopperPrice(Settings, tier);
+        /// <summary>One price for Mk I–III (#560), a price of its own for the hover node (<see cref="BeamTiers.NodePrice"/>).</summary>
+        public int MastPriceOf(int tier) => BeamTiers.NodePrice(Settings, false, tier);
+        public int HopperPriceOf(int tier) => BeamTiers.NodePrice(Settings, true, tier);
         /// <summary>Reach of the next mast from the active chain's last node (that node's tier), else of the build tier.</summary>
         public float NextRange => Active != null ? RangeOf(Active.Tier(Active.Nodes.Count - 1)) : RangeOf(BuildTier);
         /// <summary>Price of the next licence tier, 0 when Mk III is licensed.</summary>
@@ -552,7 +567,8 @@ namespace PlanetHarvest.Logistics
         public int NextPrice => PriceOf(BeamPart.Auto);
 
         /// <summary>
-        /// Buys the next licence tier (Mk II after 4, Mk III after 9 contracts; once each). The reason is localized.
+        /// Buys the next licence tier (once each). Mk II and III raise every funnel and mast for free (#560); how many is in
+        /// <see cref="LastRaised"/>. Mk IV raises none: it opens the hover node (#565). The reason is localized.
         /// </summary>
         public bool TryBuyLicense(EarthFreight wallet, out string reason)
         {
@@ -564,51 +580,32 @@ namespace PlanetHarvest.Logistics
                 return false;
             }
             License = owned;
-            // Hopper and mast build the best standing tier; Mk IV hovers and is built with its own card (#197).
-            buildTier = Math.Min(License, BeamTiers.MkIII);
+            int standing = BeamTiers.StandingTier(License);
+            buildTier = standing;
+            LastRaised = 0;
+            // A junction mast belongs to several chains: raised with the first one, it has the tier for the others.
+            for (int l = 0; l < lines.Count; l++)
+                for (int node = 0; node < lines[l].Nodes.Count; node++)
+                    if (lines[l].Tier(node) < standing && RaiseNode(lines[l], node, standing)) LastRaised++;
             LayoutRevision++;
             reason = null;
             return true;
         }
 
-        /// <summary>Price to raise a standing node to <paramref name="tier"/> (-1 = next tier), or -1 when impossible.</summary>
-        public int UpgradePrice(BeamLine line, int node, int tier = -1)
-        {
-            if (line == null || node < 0 || node >= line.Nodes.Count) return -1;
-            int current = line.Tier(node);
-            int target = tier < 0 ? current + 1 : tier;
-            if (target <= current || target > BeamTiers.Highest) return -1;
-            return NodeFactor(line, node) * BeamTiers.UpgradePrice(Settings, line.IsFunnel(node), current, target);
-        }
+        /// <summary>Nodes the last licence raised.</summary>
+        public int LastRaised { get; private set; }
 
         /// <summary>
-        /// Raises a standing hopper or mast to <paramref name="tier"/> (-1 = next tier, at most the licence). Price = the
-        /// difference of the two tier prices. Packets stay in their slots; the segment takes more from then on.
+        /// Raises a standing node to a tier within the licence, free of charge. The licence does it for all of them; one by
+        /// one only the test world does. Packets stay in their slots; the segment takes more from then on.
         /// </summary>
-        public bool TryUpgradeNode(BeamLine line, int node, EarthFreight wallet, out string reason, int tier = -1)
+        public bool RaiseNode(BeamLine line, int node, int tier)
         {
-            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
-            if (line == null || !lines.Contains(line) || node < 0 || node >= line.Nodes.Count)
-            {
-                reason = UI.Localization.Text("place.blocked");
-                return false;
-            }
-            int current = line.Tier(node);
-            int target = tier < 0 ? current + 1 : tier;
-            if (target <= current || target > BeamTiers.Highest) { reason = UI.Localization.Text("bank.maxed"); return false; }
-            if (target > License) { reason = UI.Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(target)); return false; }
-            int price = UpgradePrice(line, node, target);
-            if (!wallet.Spend(price)) { reason = UI.Localization.Format("place.credits", price); return false; }
-            if (!SetNodeTier(line, node, target))
-            {
-                wallet.Refund(price);
-                reason = UI.Localization.Text("place.blocked");
-                return false;
-            }
+            if (Replica || line == null || node < 0 || node >= line.Nodes.Count || tier <= line.Tier(node) || tier > License) return false;
+            if (!SetNodeTier(line, node, tier)) return false;
             line.LinksDirty = true;
             line.LayoutRevision++;
             LayoutRevision++;
-            reason = null;
             return true;
         }
 
@@ -1433,6 +1430,22 @@ namespace PlanetHarvest.Logistics
             return Math.Max(0, room);
         }
 
+        /// <summary>
+        /// How much more of a material may go from a funnel onto the beam now: what the endpoint has room for beyond what is
+        /// already under way there. The contents of the funnels do not count, they are what is asked for.
+        /// </summary>
+        private long PassageOf(BeamLine line, MaterialId material)
+        {
+            var endpoint = line.Endpoint;
+            if (line.Port > 0 || endpoint == null) return long.MaxValue;
+            if (line.Into != null) return line.Into.Passage(material);
+            long room = endpoint.Room(material);
+            if (room == long.MaxValue) return room;
+            for (int l = 0; l < lines.Count && room > 0; l++)
+                if (lines[l].EndpointId == line.EndpointId) room -= lines[l].Chain.Lane.AmountOf(material);
+            return Math.Max(0, room);
+        }
+
         /// <summary>Whether the chain's hopper takes a material (what its port or endpoint takes; nothing without a target).</summary>
         public bool Takes(BeamLine line, MaterialId material)
         {
@@ -1973,18 +1986,18 @@ namespace PlanetHarvest.Logistics
             return marker != null ? marker.Line : null;
         }
 
-        /// <summary>Moves what the chain's target takes (and has room for) from a source into its hopper.</summary>
+        /// <summary>
+        /// Throws everything the chain's target takes from a source into its funnel (#559): no limit, and also while the
+        /// target is full – then it waits in the funnel (<see cref="PassageOf"/>).
+        /// </summary>
         private long FillHopper(HarvestInventory source, BeamLine line)
         {
-            if (line.Port > 0) return source.TransferTo(line.Chain.Hopper, PortMaterial(line.Port));
-            if (line.EndpointId <= 0 || line.Endpoint == null) return 0;
+            if (line.Port <= 0 && (line.Endpoint == null || !line.Endpoint.Open(line.Id))) return 0;
             long moved = 0;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
             {
                 var material = (MaterialId)m;
-                if (source.AmountOf(material) == 0) continue;
-                long room = TargetRoom(line, material);
-                if (room > 0) moved += source.TransferTo(line.Chain.Hopper, material, room);
+                if (source.AmountOf(material) > 0 && Takes(line, material)) moved += line.Chain.TakeIn(source, material);
             }
             return moved;
         }
@@ -2234,8 +2247,7 @@ namespace PlanetHarvest.Logistics
             if (foundations != null)
                 foreach (float depth in foundations)
                     if (!(depth >= 0 && depth < 20)) throw new System.IO.InvalidDataException("Ungültiges Mastfundament.");
-            // The hopper capacity is checked per tier (Mk I from the settings, Mk II/III from BeamTiers).
-            BeamChain.Validate(chain, settings.HopperCubicMetres * BeamChain.Lump, settings.SlotsPerSegment, settings.StepSeconds);
+            BeamChain.Validate(chain, settings.SlotsPerSegment, settings.StepSeconds);
             if (chain.segments != Math.Max(0, nodes.Length - 1) || (nodes.Length == 0 && Array.Exists(chain.hopper, amount => amount != 0)))
                 throw new System.IO.InvalidDataException("Mastkette und Strahl passen nicht.");
         }
@@ -2287,7 +2299,7 @@ namespace PlanetHarvest.Logistics
             if (license != License)
             {
                 License = license;
-                buildTier = Math.Min(License, BeamTiers.MkIII);
+                buildTier = BeamTiers.StandingTier(License);
             }
             var incoming = state.lines;
             if (incoming == null)
@@ -2656,6 +2668,7 @@ namespace PlanetHarvest.Logistics
                 if (!Replica)
                 {
                     long before = line.Chain.Delivered;
+                    line.Chain.Passage = line.Port <= 0 && line.IsFunnel(0) ? line.Outflow ??= m => PassageOf(line, m) : null;
                     line.Chain.Advance(dt, connected ? SinkOf(line) : null);
                     if (line.Chain.Delivered != before && line.Port > 0 && line.Port < portFlow.Length) portFlow[line.Port] = 1.5f;
                 }

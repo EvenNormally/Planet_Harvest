@@ -7,8 +7,6 @@ namespace PlanetHarvest.Mining
     /// <summary>What is done to a whole route from the window of one of its nodes.</summary>
     public enum RouteAction
     {
-        /// <summary>Raises every node to the next tier of the weakest one.</summary>
-        Upgrade,
         /// <summary>The route runs the other way.</summary>
         Reverse,
         /// <summary>Takes the route down from this node to its end.</summary>
@@ -137,11 +135,6 @@ namespace PlanetHarvest.Mining
             string reason;
             switch (action)
             {
-                case RouteAction.Upgrade:
-                    int tier = Beams.NextRouteTier(line);
-                    if (!Beams.TryUpgradeRoute(line, tier, Elevator.Freight, out reason)) { SayTo(owner, reason); return false; }
-                    NoticeTo(owner, "route.upgraded", BeamTiers.Numeral(tier));
-                    return true;
                 case RouteAction.Reverse:
                     if (!Beams.TryReverseRoute(line, Elevator.Freight, out reason)) { SayTo(owner, reason); return false; }
                     NoticeTo(owner, "route.reversed");

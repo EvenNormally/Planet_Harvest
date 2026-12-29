@@ -312,8 +312,8 @@ namespace PlanetHarvest.TestWorld.Stations
             if (First == null || tier > BeamTiers.MkIII) return;
             // The junction masts of a former bypass stay: the way may consist of several chains.
             foreach (var line in Kit.Beams.Lines)
-                if (Mine(line) && StationKit.SlowestTier(line) < tier && !Kit.Beams.TryUpgradeRoute(line, tier, Kit.Freight, out string reason))
-                    Notes.Add("Aufrüsten: " + reason);
+                if (Mine(line))
+                    for (int node = 0; node < line.NodeCount; node++) Kit.Beams.RaiseNode(line, node, tier);
             settled = SettleSeconds;
         }
 

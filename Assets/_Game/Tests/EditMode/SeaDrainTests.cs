@@ -132,9 +132,9 @@ namespace PlanetHarvest.Tests
             var state = chain.Capture();
             state.slots[0] = MaterialId.Water;
             state.volumes[0] = 200 * Unit;
-            Assert.DoesNotThrow(() => BeamChain.Validate(state, 6 * Unit, 4, .5f));
+            Assert.DoesNotThrow(() => BeamChain.Validate(state, 4, .5f));
             state.slots[0] = MaterialId.Stone;
-            Assert.Throws<System.IO.InvalidDataException>(() => BeamChain.Validate(state, 6 * Unit, 4, .5f));
+            Assert.Throws<System.IO.InvalidDataException>(() => BeamChain.Validate(state, 4, .5f));
         }
     }
 }

@@ -1337,7 +1337,7 @@ namespace PlanetHarvest.Core
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
-            // Hopper and mast: the guest's chosen beam tier (contact.x); the host builds with it and keeps its own.
+            // Hopper and mast get the crew's licensed tier from the host (#560); contact.x = Mk IV asks for a hover node (#565).
             // contact.y: bit 0 = a chain started now is a water line (#239), from bit 1 on the part; contact.z = aimed endpoint.
             if (kind == "build" || kind == "build_air")
             {
@@ -1357,7 +1357,7 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select", "beam_branch", "beam_merge"
+        /// Guest: an intent on one node of a chain ("beam_remove", "beam_select", "beam_branch", "beam_merge"
         /// with the open chain's id as tier, "beam_rule" with the order of the junction as tier). choice = chain id,
         /// contact = (node, node count seen, tier); the host refuses stale requests (the chain changed meanwhile).
         /// </summary>
@@ -1404,7 +1404,9 @@ namespace PlanetHarvest.Core
             RouteOrder order;
             try { order = JsonUtility.FromJson<RouteOrder>(p.text); }
             catch (ArgumentException) { return; }
-            if (order != null) miner.BuildRoute(order, m.Seat);
+            if (order == null) return;
+            order.tier = BeamTiers.StandingTier(miner.Beams.License);
+            miner.BuildRoute(order, m.Seat);
         }
 
         /// <summary>
@@ -2325,7 +2327,7 @@ namespace PlanetHarvest.Core
                 HandleRouteIntent(m, p);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" || p.kind == "beam_route" ||
+            if (p.kind == "beam_remove" || p.kind == "beam_select" || p.kind == "beam_route" ||
                 p.kind == "beam_move" || p.kind == "beam_insert" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule" ||
                 p.kind == "beam_end")
             {
@@ -2476,7 +2478,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>Slack (m) on reach checks of guest intents (pose packets lag a little behind).</summary>
         public const float GuestReachSlack = 1.5f;
-        /// <summary>A guest may upgrade or remove a chain node whose foot lies this close to its eye (m).</summary>
+        /// <summary>A guest may change or remove a chain node whose foot lies this close to its eye (m).</summary>
         public const float NodeReach = EarthMining.BuildReach + 4;
 
         /// <summary>
@@ -2496,12 +2498,11 @@ namespace PlanetHarvest.Core
                 miner.SelectBeamLine(line, m.Seat);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_route" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
+            if (p.kind == "beam_remove" || p.kind == "beam_route" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 float distance = Vector3.Distance(miner.Planet.transform.TransformPoint(line.NodeLocal(node)), p.eye);
                 if (distance > NodeReach) { Notice(m, "place.reach"); return; }
-                if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, m.Seat);
-                else if (p.kind == "beam_route") miner.ChangeRoute(line, node, (RouteAction)p.contact.z, m.Pack, m.Seat);
+                if (p.kind == "beam_route") miner.ChangeRoute(line, node, (RouteAction)p.contact.z, m.Pack, m.Seat);
                 else if (p.kind == "beam_branch") miner.BranchBeam(line, node, m.Seat);
                 else if (p.kind == "beam_rule") miner.SetJunction(line, node, p.contact.z, m.Pack, m.Seat);
                 else if (p.kind == "beam_merge")
@@ -2523,12 +2524,18 @@ namespace PlanetHarvest.Core
                 miner.MoveBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat);
                 return;
             }
-            // The inserted mast gets the guest's build tier; the host's own choice is restored afterwards.
             int own = miner.Beams.BuildTier;
-            miner.Beams.BuildTier = p.contact.z;
+            TakeBuildTier(p.contact.z);
             try { miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat); }
             finally { miner.Beams.BuildTier = own; }
         }
+
+        /// <summary>
+        /// Host: the kind of node a guest builds: a hover node when it asks for Mk IV (the network clamps to the licence), else the
+        /// crew's licensed standing tier (#560, #565). The caller restores the host's own build tier.
+        /// </summary>
+        private void TakeBuildTier(int asked) =>
+            miner.Beams.BuildTier = BeamTiers.Hovers(asked) ? BeamTiers.MkIV : BeamTiers.StandingTier(miner.Beams.License);
 
         /// <summary>
         /// The guest stands near the chain or the partner it names (the link mode's reach plus the way walked while the
@@ -2756,11 +2763,10 @@ namespace PlanetHarvest.Core
             var planet = miner.Planet.transform;
             Vector3 world = planet.TransformPoint(p.target);
             Vector3 normal = planet.TransformDirection(p.normal);
-            // Hopper and mast are built with the guest's tier (contact.x, clamped to the licence); the host's own build
-            // tier is restored afterwards, whatever happens.
+            // The host's own build tier and medium are restored afterwards, whatever happens.
             int ownTier = miner.Beams.BuildTier;
             bool ownWater = miner.Beams.BuildWater;
-            miner.Beams.BuildTier = p.contact.x;
+            TakeBuildTier(p.contact.x);
             miner.Beams.BuildWater = (p.contact.y & 1) != 0;
             try
             {
@@ -2772,8 +2778,8 @@ namespace PlanetHarvest.Core
             }
             finally
             {
-                miner.Beams.BuildTier = ownTier;
                 miner.Beams.BuildWater = ownWater;
+                miner.Beams.BuildTier = ownTier;
             }
         }
 

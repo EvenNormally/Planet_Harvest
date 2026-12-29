@@ -250,6 +250,10 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Cheat(developer, "StandAtPad"));
             Assert.IsTrue(Cheat(developer, "StandAtArcades"));
             Assert.Greater(hub.ArcadeAt(Local()), 0, "an arcade machine is in reach");
+            Assert.IsFalse(miner.AtWardrobe);
+            Assert.IsTrue(Cheat(developer, "StandAtWardrobe"));
+            Assert.IsTrue(miner.AtWardrobe, "the wardrobe is in reach");
+            Assert.AreEqual(0, hub.ArcadeAt(Local()), "and no arcade machine takes the key");
             Assert.IsTrue(Cheat(developer, "StandAtStatus"));
 
             Assert.IsTrue(Cheat(developer, "StandAtFitting", StationDesk.Machines));

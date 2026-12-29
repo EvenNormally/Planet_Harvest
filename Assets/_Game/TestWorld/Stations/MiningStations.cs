@@ -427,7 +427,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Feed(Kit.Buildings.Find(store)?.Content, MaterialId.CoreMaterial, 40);
             var line = Kit.Chain("Kette über dem Hohlraum", At(6, 7), Kit.PortOf("37"), 0, null, BeamTiers.MkIII, false, At(6, 0), At(6, -7));
             if (line == null || line.MastCount < 2) return;
-            if (!Kit.Beams.TryUpgradeNode(line, 2, Kit.Freight, out string reason, BeamTiers.MkIV)) Notes.Add("Schwebeknoten: " + reason);
+            if (!Kit.Beams.RaiseNode(line, 2, BeamTiers.MkIV)) Notes.Add("Schwebeknoten nicht aufgerüstet");
             mastHeight = line.NodeLocal(1).magnitude;
             hoverHeight = line.NodeLocal(2).magnitude;
         }
