@@ -73,7 +73,7 @@ namespace PlanetHarvest.Tests
             var places = plan.Nodes.Select(n => n.Foot).ToArray();
             int price = plan.Price;
             Assert.AreEqual(plan.Nodes.Count, plan.Masts, "a route is masts only, no hopper at its start");
-            Assert.AreEqual(plan.Masts * beams.MastPrice, price);
+            Assert.AreEqual(plan.Masts * beams.MastPriceOf(plan.Tier), price);
             credits = freight.Credits;
             Assert.IsTrue(beams.TryBuildRoute(order, freight, out var line, out reason), reason);
             Assert.AreEqual(credits - price, freight.Credits, "one price");

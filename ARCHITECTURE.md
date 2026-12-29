@@ -649,7 +649,7 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
   `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Die Lizenz ist bis Mk III die Stufe des ganzen Netzes (#560, `BeamTiers.StandingTier`):
-  `TryBuyLicense` hebt jeden Knoten samt Knotenmasten an, neue entstehen gleich in ihr; Mk IV hebt nichts an (#565); einen Einzelausbau gibt es nicht, der Preis je Bauart ist fest.
+  `TryBuyLicense` hebt jeden Knoten samt Knotenmasten an, neue entstehen gleich in ihr; Mk IV hebt nichts an (#565); einen Einzelausbau gibt es nicht, der Preis je Bauart ist bis Mk III fest (`BeamTiers.NodePrice`).
   Sammeltrichter haben kein Mengenlimit (#559): `FillHopper` nimmt alles, was das Ziel grundsätzlich annimmt, der Trichter wächst mit;
   `BeamTiers.HopperVolume` gilt nur noch für Mastpuffer und verknüpfte Quellen. Jede Kette hat eine feste Kennung (`BeamLine.Id`,
   `FindLine`, nie wiederverwendet, seit v27); Spielstand und Gast-Absichten nennen sie statt des Listenindex. `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
@@ -940,7 +940,7 @@ mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt
 ## Schwebeknoten Mk IV (Stand 05.12.2026, Spielstand v20)
 
 - **Stufe:** `BeamTiers.MkIV = 3` (angehängt, Save- und Netzformat), 40 m³ je Takt, Reichweite und Port-Reichweite 20 m,
-  Lizenz 40 000 Cr (#197); Mast 40 / Trichter 30 Cr wie in jeder Stufe (#560). `BeamTiers.Hovers(tier)`
+  Lizenz 40 000 Cr (#197); der Schwebeknoten kostet 2 560 Cr, ein schwebender Trichter 1 920 (#566). `BeamTiers.Hovers(tier)`
   kennzeichnet schwebende Stufen.
 - **Schweben:** `BeamNetwork.FixedTick` überspringt schwebende Knoten (kein Absinken, kein Fundament). Gespeichert wird wie
   bei jedem Knoten der Ankerpunkt (`nodes`), die Drehung und die Stufe (`chain.tiers`); kein neues Feld.

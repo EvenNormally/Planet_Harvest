@@ -557,6 +557,23 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void OnlyTheHoverNodeHasAPriceOfItsOwn()
+        {
+            var settings = ScriptableObject.CreateInstance<BeamSettings>();
+            try
+            {
+                for (int tier = BeamTiers.MkI; tier <= BeamTiers.MkIII; tier++)
+                {
+                    Assert.AreEqual(settings.MastPrice, BeamTiers.NodePrice(settings, false, tier), "the licence raises for free (#560)");
+                    Assert.AreEqual(settings.HopperPrice, BeamTiers.NodePrice(settings, true, tier));
+                }
+                Assert.AreEqual(2560, BeamTiers.NodePrice(settings, false, BeamTiers.MkIV));
+                Assert.AreEqual(1920, BeamTiers.NodePrice(settings, true, BeamTiers.MkIV));
+            }
+            finally { Object.DestroyImmediate(settings); }
+        }
+
+        [Test]
         public void NetworkLicenceSetsTheBuildTier()
         {
             var host = new GameObject("Strahlnetz-Test");

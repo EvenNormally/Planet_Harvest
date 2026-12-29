@@ -259,7 +259,7 @@ namespace PlanetHarvest.Buildings
                     new[] { 40, 40, 40 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb }),
                 // Mk IV hover node (#197): a mast that floats in place; licence Mk IV with the dry sea.
                 Device("hovernode", BuildingCategory.Logistics, new Vector2(1.2f, 1.2f), PlaceableKind.TractorMast, GroundLoss.Floats,
-                    new[] { 40 }, new[] { Gate.DrySea }),
+                    new[] { 2560 }, new[] { Gate.DrySea }),
                 // The hall is walked and driven into: its thin floor lies above the highest ground point instead of
                 // sinking into it like the solid buildings (grass and bumps would come through the floor otherwise).
                 Grid("workshop", BuildingKind.Workshop, BuildingCategory.Vehicles, new Vector2Int(7, 6), new Vector2Int(3, 6),

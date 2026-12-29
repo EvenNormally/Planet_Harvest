@@ -486,7 +486,7 @@ namespace PlanetHarvest.Logistics
             BeamBuild.Resolve(part, HasHopper, source.Valid) == BeamPart.Funnel ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast;
         /// <summary>What a click costs at <see cref="BuildTier"/>.</summary>
         public int PriceOf(BeamPart part, BeamLinkRef source = default) =>
-            KindOf(part, source) == PlaceableKind.BeamHopper ? HopperPrice : MastPrice;
+            KindOf(part, source) == PlaceableKind.BeamHopper ? HopperPriceOf(BuildTier) : MastPriceOf(BuildTier);
         /// <summary>The click starts a new chain instead of extending the open one.</summary>
         public bool StartsChain(BeamPart part, BeamLinkRef source = default) => BeamBuild.StartsChain(part, HasHopper, source.Valid);
         /// <summary>The chain <see cref="TryBuild"/> built last (its target tells whether the aimed one was bound), or null.</summary>
@@ -528,9 +528,9 @@ namespace PlanetHarvest.Logistics
         public float LumpsPerMinute => BeamTiers.CubicMetresPerMinute(License, Settings.StepSeconds);
         public float RangeOf(int tier) => BeamTiers.Range(Settings, tier);
         public float PortRangeOf(int tier) => BeamTiers.PortRange(Settings, tier);
-        /// <summary>One price per kind, whatever the tier (#560): the licence raises standing nodes for free, so a price per tier would make taking them down a profit.</summary>
-        public int MastPrice => Settings.MastPrice;
-        public int HopperPrice => Settings.HopperPrice;
+        /// <summary>One price for Mk I–III (#560), a price of its own for the hover node (<see cref="BeamTiers.NodePrice"/>).</summary>
+        public int MastPriceOf(int tier) => BeamTiers.NodePrice(Settings, false, tier);
+        public int HopperPriceOf(int tier) => BeamTiers.NodePrice(Settings, true, tier);
         /// <summary>Reach of the next mast from the active chain's last node (that node's tier), else of the build tier.</summary>
         public float NextRange => Active != null ? RangeOf(Active.Tier(Active.Nodes.Count - 1)) : RangeOf(BuildTier);
         /// <summary>Price of the next licence tier, 0 when Mk III is licensed.</summary>
@@ -1746,7 +1746,7 @@ namespace PlanetHarvest.Logistics
             {
                 int tier = line.Tier(line.MastCount);
                 if (!line.Chain.TryRemoveSegment()) return false;
-                wallet.Refund(MastPrice);
+                wallet.Refund(MastPriceOf(tier));
             }
             else if (line.Chain.Hopper.Amount == 0) wallet.Refund(RefundOf(line, 0));
             else return false;
@@ -1804,7 +1804,7 @@ namespace PlanetHarvest.Logistics
             {
                 int first = line.Tier(0);
                 if (!line.Chain.TryRemoveFirst(spill)) { reason = UI.Localization.Text("beam.spillFull"); return false; }
-                wallet.Refund(MastPrice);
+                wallet.Refund(MastPriceOf(first));
                 line.Nodes.RemoveAt(0);
                 line.Yaws.RemoveAt(0);
                 line.Foundations.RemoveAt(0);
@@ -1834,12 +1834,12 @@ namespace PlanetHarvest.Logistics
             if (EndsWith(line, node))
             {
                 if (!TryDropConnection(line, spill, out reason)) return false;
-                wallet.Refund(MastPrice);
+                wallet.Refund(MastPriceOf(tier));
                 return true;
             }
             bool last = node == line.MastCount;
             if (!line.Chain.TryRemoveNode(node, spill)) { reason = UI.Localization.Text("beam.spillFull"); return false; }
-            wallet.Refund(MastPrice);
+            wallet.Refund(MastPriceOf(tier));
             line.Nodes.RemoveAt(node);
             line.Yaws.RemoveAt(node);
             line.Foundations.RemoveAt(node);
@@ -1935,7 +1935,7 @@ namespace PlanetHarvest.Logistics
             var plan = PlanInsert(line, node, worldTarget, yaw, normal, viewer, reach);
             if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
             int tier = BuildTier;
-            int price = MastPrice;
+            int price = MastPriceOf(tier);
             if (!wallet.Spend(price)) { reason = UI.Localization.Format("place.credits", price); return false; }
             line.Chain.InsertNode(node, tier);
             line.Nodes.Insert(node, planet.transform.InverseTransformPoint(plan.Pose.position));

@@ -1507,10 +1507,10 @@ namespace PlanetHarvest.Buildings
             if (entry.IsGrid) return entry.Price(0);
             switch (entry.Id)
             {
-                case "hopper": return miner.Beams ? miner.Beams.HopperPrice : entry.Price(0);
-                case "route": return miner.Beams ? miner.Beams.MastPrice : entry.Price(0);
-                case "mast": return miner.Beams ? miner.Beams.MastPrice : entry.Price(0);
-                case "hovernode": return miner.Beams ? miner.Beams.MastPrice : entry.Price(0);
+                case "hopper": return miner.Beams ? miner.Beams.HopperPriceOf(Logistics.BeamTiers.MkI) : entry.Price(0);
+                case "route": return miner.Beams ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkI) : entry.Price(0);
+                case "mast": return miner.Beams ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkI) : entry.Price(0);
+                case "hovernode": return miner.Beams ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV) : entry.Price(0);
                 case "robot": return miner.Precision ? miner.Precision.Spec.Price : entry.Price(0);
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Spec.Price : entry.Price(0);
                 case "giant": return miner.Fleet ? miner.Fleet.Spec.Price : entry.Price(0);

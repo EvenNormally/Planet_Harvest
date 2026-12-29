@@ -177,7 +177,7 @@ namespace PlanetHarvest.Logistics
             if (first.Reason == null && NodeStandsAt(first.Foot)) first.Reason = "place.blocked";
             first.Fixed = true;
             plan.Nodes.Add(first);
-            plan.Price += MastPrice;
+            plan.Price += MastPriceOf(plan.Tier);
             if (first.Reason == null) return true;
             plan.BadNode = 0;
             return plan.Fail(first.Reason, first.Argument);
@@ -230,7 +230,7 @@ namespace PlanetHarvest.Logistics
             end.FromStart = plan.NewLine && (order.HasSource || order.HasEnd);
             bool stands = RoutePlanner.Plan(start, way, first - LinkSlack, RangeOf(plan.Tier) - LinkSlack, Settings.MinimumSpacing, mastSite, planned, end);
             plan.Nodes.AddRange(planned);
-            plan.Price += planned.Count * MastPrice;
+            plan.Price += planned.Count * MastPriceOf(plan.Tier);
             Vector3 at = start;
             foreach (var node in planned) { plan.Length += Vector3.Distance(at, node.Foot); at = node.Foot; }
             if (end.Kind != RouteEndKind.Open)
@@ -288,7 +288,7 @@ namespace PlanetHarvest.Logistics
             var carried = Carrier(plan);
             if (junction == null)
             {
-                plan.Price += JunctionPrice;
+                plan.Price += JunctionPriceOf(into.Tier(node));
                 plan.Junctions++;
                 // Back into the same chain only further down: a bypass, not a circle.
                 if (into == plan.Line) { if (plan.Extends || node <= order.startNode) return "link.circle"; }
@@ -428,7 +428,7 @@ namespace PlanetHarvest.Logistics
                     node -= order.startNode;
                 }
             }
-            if (plan.Masts > 0) wallet.Spend(plan.Masts * MastPrice);
+            if (plan.Masts > 0) wallet.Spend(plan.Masts * MastPriceOf(plan.Tier));
             for (; next < plan.Nodes.Count; next++)
             {
                 line.Chain.AddSegment(plan.Tier);
@@ -541,7 +541,8 @@ namespace PlanetHarvest.Logistics
             {
                 if (line.JunctionAt(node) != null) continue;
                 bool hopperNow = line.IsFunnel(node), hopperThen = funnel && node == last;
-                price += (hopperThen ? HopperPrice : MastPrice) - (hopperNow ? HopperPrice : MastPrice);
+                int tier = line.Tier(node);
+                price += BeamTiers.NodePrice(Settings, hopperThen, tier) - BeamTiers.NodePrice(Settings, hopperNow, tier);
             }
             return null;
         }

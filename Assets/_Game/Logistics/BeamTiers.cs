@@ -112,6 +112,16 @@ namespace PlanetHarvest.Logistics
             return tier == MkI ? settings.PortRange : Math.Max(settings.PortRange, PortRanges[tier]);
         }
 
+        /// <summary>Price of a hover node (Mk IV) as mast and as funnel: a kind of its own, never raised for free (#565, #566).</summary>
+        public const int HoverMastPrice = 2560, HoverHopperPrice = 1920;
+
+        /// <summary>
+        /// Price of a node = credits invested in it (refund on removal). Mk I–III cost the same (#560): the licence raises
+        /// standing nodes for free, so a price per tier would make taking them down a profit.
+        /// </summary>
+        public static int NodePrice(BeamSettings settings, bool hopper, int tier) =>
+            Hovers(tier) ? hopper ? HoverHopperPrice : HoverMastPrice : hopper ? settings.HopperPrice : settings.MastPrice;
+
         /// <summary>One-time licence price of a tier (Mk I: none).</summary>
         public static int LicensePrice(int tier) => LicensePrices[Clamp(tier)];
 

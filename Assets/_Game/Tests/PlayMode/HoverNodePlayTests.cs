@@ -177,7 +177,10 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(tooHigh.Valid);
             Assert.AreEqual("place.hoverTooHigh", tooHigh.Reason);
             Vector3 anchor = ground + up * 8;
+            long credits = freight.Credits;
             Assert.IsTrue(beams.TryBuild(anchor, freight, out reason), reason);
+            Assert.AreEqual(credits - BeamTiers.HoverMastPrice, freight.Credits, "the hover node has its own price (#566)");
+            Assert.AreEqual(BeamTiers.HoverMastPrice, beams.RefundOf(line, 1), "and gives it back");
             Assert.AreEqual(2, line.NodeCount);
             Assert.AreEqual(BeamTiers.MkIV, line.Tier(1));
             Assert.Less(Vector3.Distance(anchor, Node(miner, line, 1)), .02f, "Anchored where it was aimed");
@@ -214,6 +217,7 @@ namespace PlanetHarvest.Tests
                 miner.Crew.Save(path);
                 Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
                 Assert.IsTrue(beams.TryRemoveLast(freight), "Change the state before loading");
+                Assert.AreEqual(credits, freight.Credits, "taken down at full price");
                 Assert.AreEqual(1, line.NodeCount);
                 miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);

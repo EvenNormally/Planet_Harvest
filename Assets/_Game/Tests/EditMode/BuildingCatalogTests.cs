@@ -158,7 +158,7 @@ namespace PlanetHarvest.Tests
             }
             Levels("hopper", new[] { 30, 30, 30 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb });
             Levels("mast", new[] { 40, 40, 40 }, new[] { Gate.Landing, Gate.FirstEbb, Gate.GreatEbb });
-            Levels("hovernode", new[] { 40 }, new[] { Gate.DrySea });
+            Levels("hovernode", new[] { 2560 }, new[] { Gate.DrySea });
             Levels("workshop", new[] { 120 }, new[] { Gate.Workshop });
             Levels("robot", new[] { 300 }, new[] { Gate.RobotWorks });
             Levels("survey", new[] { 350, 2500 }, new[] { Gate.RobotWorks, Gate.GreatEbb });
