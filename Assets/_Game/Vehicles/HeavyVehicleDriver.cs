@@ -1277,8 +1277,9 @@ namespace PlanetHarvest.Vehicles
         /// <summary>
         /// The leviathan swims: no ground following and no gravity. The body turns towards the camera, W/S give thrust
         /// with momentum, A/D glide sideways, Space/C rise and sink radially between <see cref="SwimFloor"/> and
-        /// <see cref="SwimCeiling"/> above the surface; the layer pattern holds its depth instead. It moves through rock
-        /// whether it digs or not (it cannot get stuck); while digging the maw bites a sphere at its nose, again when the
+        /// <see cref="SwimCeiling"/> above the surface; the layer pattern holds its depth instead. Ground stops it and it
+        /// glides along it (<see cref="SwimHull"/>, #579): the way into the rock is eaten. While digging only the head
+        /// touches, the body follows through the bites; the maw bites a sphere at its nose, again when the
         /// last bite is to be seen: how much it eats follows from the width of the maw and its speed, not from the bites.
         /// </summary>
         private void Swim(int rider)
@@ -1289,7 +1290,7 @@ namespace PlanetHarvest.Vehicles
             {
                 transform.SetPositionAndRotation(p, rotation);
                 Digging = false;
-                swimSpeed = sideNow = riseNow = turnNow = 0;
+                swimSpeed = sideNow = riseNow = turnNow = cameWith = 0;
                 return;
             }
             if (!(dt > 0)) return;
@@ -1300,14 +1301,23 @@ namespace PlanetHarvest.Vehicles
             Vector3 heading = Heading(p, rotation);
             // Turning, gliding aside and rising run up and out like the swimming itself (#528).
             turnNow = HeavyControl.Ramp(turnNow, Mathf.Abs(move.x) > .01f ? move.x * HeavyControl.SwimmerTurnRate : 0, HeavyControl.SwimmerTurnRate, HeavyControl.TurnRamp, dt);
-            if (Mathf.Abs(turnNow) > 1e-3f) heading = Quaternion.AngleAxis(turnNow * dt, up) * heading;
             Digging = dig && miner.Excavations != null && miner.Elevator != null;
             float top = Digging ? stage.DigSpeed : stage.DriveSpeed;
             swimSpeed = HeavyControl.Swim(swimSpeed, move.y, top, dt);
             Vector3 right = Vector3.Cross(up, heading).normalized;
             sideNow = HeavyControl.Ramp(sideNow, strafe * top * HeavyControl.GlideShare, top * HeavyControl.GlideShare, HeavyControl.DriveRamp, dt);
             riseNow = HeavyControl.Ramp(riseNow, layer ? 0 : lift * SwimRise, SwimRise, HeavyControl.DriveRamp, dt);
-            Vector3 next = p + heading * (swimSpeed * dt) + right * (sideNow * dt) + up * (riseNow * dt);
+            Vector3 along = heading * (swimSpeed * dt) + right * (sideNow * dt), climbStep = up * (riseNow * dt);
+            FeelGround(p, rotation, along.magnitude + climbStep.magnitude + (Mathf.Abs(turnNow) + SwimPitch * 4) * Mathf.Deg2Rad * dt * spec.Size.z * .5f + .1f);
+            float turn = hull.Turn(turnNow * dt, Vector3.up, out var aside);
+            if (Mathf.Abs(turn) > 1e-5f) heading = Quaternion.AngleAxis(turn, up) * heading;
+            var toBody = Quaternion.Inverse(rotation);
+            Vector3 push = hull.Ease(dt) + Vector3.ClampMagnitude(aside, SwimHull.EaseSpeed * dt);
+            // Lying on the ground, C does nothing: pressed into it, the body would lose its way on every rise.
+            Vector3 wish = along + rotation * hull.Slide(toBody * climbStep);
+            Vector3 allowed = rotation * hull.Slide(toBody * wish + push, layer);
+            Meet(wish, allowed, top, dt);
+            Vector3 next = p + allowed;
             Vector3 n = planet.transform.InverseTransformDirection(next - centre).normalized;
             float ceiling = Vector3.Distance(centre, planet.transform.TransformPoint(n * (planet.Earth.SurfaceRadius(n) + SwimCeiling)));
             float radius = DistanceFromCentre(next);
@@ -1324,12 +1334,55 @@ namespace PlanetHarvest.Vehicles
             Vector3 nextHeading = Vector3.ProjectOnPlane(heading, nextUp);
             if (nextHeading.sqrMagnitude < 1e-6f) nextHeading = heading;
             nextHeading.Normalize();
-            slopeTilt = Mathf.Lerp(slopeTilt, layer ? 0 : lift * SwimPitch, 1 - Mathf.Exp(-4 * dt));
+            // The nose follows the way the body really takes: it lifts over a hill and does not dip into ground that holds it.
+            float climbing = layer ? 0 : Mathf.Clamp((DistanceFromCentre(next) - DistanceFromCentre(p)) / (SwimRise * dt), -1, 1);
+            float tilt = (climbing * SwimPitch - slopeTilt) * (1 - Mathf.Exp(-4 * dt));
+            slopeTilt -= hull.Turn(-tilt, Vector3.right, out _);
             rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-slopeTilt, 0, 0);
             bay.SetPose(kind, next, rotation);
             transform.SetPositionAndRotation(next, rotation);
             if (Digging && Time.time >= nextDig && (job == null || !job.Running) && BiteShown) Bite(next, rotation, stage, rider);
         }
+
+        private SwimHull hull;
+
+        /// <summary>Asks the voxels how much room every feeler of the hull has, <paramref name="beyond"/> metres past the skin.</summary>
+        private void FeelGround(Vector3 p, Quaternion rotation, float beyond)
+        {
+            hull ??= new SwimHull(spec.Size);
+            for (int i = 0; i < hull.Count; i++)
+            {
+                var feeler = hull[i];
+                if (Digging && !feeler.Head) { hull.Feel(i, float.MaxValue, true); continue; }
+                bool hit = VoxelRay(p + rotation * feeler.From, rotation * feeler.Way, feeler.Length + beyond, out float free);
+                hull.Feel(i, hit ? free : float.MaxValue, Digging);
+            }
+        }
+
+        /// <summary>The ground took part of the way: the momentum is lost where hardly any of it is left, and a hard meeting is heard.</summary>
+        private void Meet(Vector3 wish, Vector3 allowed, float top, float dt)
+        {
+            float pace = wish.magnitude / dt;
+            if (pace > .1f && allowed.magnitude < wish.magnitude * SwimHeld)
+            {
+                float held = Mathf.Exp(-dt / HeavyControl.BlockedEase);
+                swimSpeed *= held;
+                sideNow *= held;
+                riseNow *= held;
+                // Eating, the wall ahead is the work and no bump.
+                if (!Digging && cameWith > BumpPace && Time.time > touchedAt + BumpApart)
+                {
+                    Bumps++;
+                    BumpForce = Mathf.Clamp01(cameWith / Mathf.Max(.1f, top));
+                }
+                touchedAt = Time.time;
+                cameWith = 0;
+            }
+            else cameWith = Mathf.Max(pace, cameWith * Mathf.Exp(-BumpFade * dt));
+        }
+
+        /// <summary>Share of the wanted way below which the leviathan counts as held by the ground.</summary>
+        private const float SwimHeld = .3f;
 
         /// <summary>Cells of the last bite, and until when the next one waits for it to be seen at most (other machines may
         /// keep the ground there busy).</summary>
@@ -1608,28 +1661,13 @@ namespace PlanetHarvest.Vehicles
             if (!cameraAnchor) pivotLocal += eyesHome + Vector3.up * 1.5f;
             Vector3 wanted = player.transform.TransformPoint(pivotLocal);
             Vector3 back = player.transform.rotation * (eyes.localRotation * Vector3.back);
-            // The swimmer moves through rock: its view has rules of its own (#551).
-            bool swimmer = profile.Steering == Steering.Swimmer;
-            if (swimmer) SwimSide(wanted);
-            Vector3 pivot = swimmer ? wanted : FreePivot(wanted);
+            // The swimmer eats its way through rock: its view has rules of its own (#579).
+            if (profile.Steering == Steering.Swimmer) { PlaceSwimView(wanted, back, distance); return; }
+            Vector3 pivot = FreePivot(wanted);
             pivotLocal = player.transform.InverseTransformPoint(pivot);
             float wall = float.MaxValue;
-            if (!swimmer)
-            {
-                if (Physics.SphereCast(pivot, .4f, back, out var hit, distance, GroundLayer.GroundMask & ~(1 << 2), QueryTriggerInteraction.Ignore))
-                    wall = hit.distance;
-            }
-            // A centre in the rock has no wall behind it: the boom keeps its length and the eye is placed afterwards.
-            // The same while the centre only touches rock for a moment, or the boom would collapse and come back.
-            else if (!viewInRock && !Cramped(pivot))
-            {
-                // The swimmer's bite is rock in the picture for a moment longer than in the voxels, and a cast that starts
-                // inside a collider hits nothing: the voxels stop the boom as well. The ruins of the coast stop it too.
-                if (Physics.SphereCast(pivot, .4f, back, out var hit, distance, SwimWalls, QueryTriggerInteraction.Ignore))
-                    wall = hit.distance;
-                if (VoxelRay(pivot, back, distance, out float rock)) wall = Mathf.Min(wall, rock);
-            }
-            else if (!viewInRock) distance = Mathf.Max(1, cameraDistance);
+            if (Physics.SphereCast(pivot, .4f, back, out var hit, distance, GroundLayer.GroundMask & ~(1 << 2), QueryTriggerInteraction.Ignore))
+                wall = hit.distance;
             if (wall < float.MaxValue) distance = Mathf.Max(1, wall - CameraBack);
             // Never through a wall, but no jump either: ground that passes behind the camera moves the hit from frame to
             // frame, so the camera is damped towards a point well short of it and only held to the wall itself (the cast
@@ -1643,7 +1681,6 @@ namespace PlanetHarvest.Vehicles
                 cameraDistance = Mathf.Min(eased, cameraDistance + CameraEase * Time.deltaTime);
             }
             eyes.localPosition = pivotLocal + eyes.localRotation * Vector3.back * cameraDistance;
-            if (swimmer) LiftEye();
         }
 
         /// <summary>Speed (m/s) at which the rider's camera moves out again after terrain pulled it in.</summary>
@@ -1659,7 +1696,7 @@ namespace PlanetHarvest.Vehicles
         /// <summary>
         /// The point the camera turns round: <paramref name="wanted"/>, or the nearest free point on the way from there to
         /// the middle of the body, which moves in its own tunnel. Asks the voxels, not the colliders: a cast that starts in
-        /// rock hits nothing. All rock (swimming without digging): the wanted point.
+        /// rock hits nothing. All rock: the wanted point.
         /// </summary>
         private Vector3 FreePivot(Vector3 wanted)
         {
@@ -1687,118 +1724,147 @@ namespace PlanetHarvest.Vehicles
             return Vector3.Lerp(wanted, body, pivotShift);
         }
 
-        /// <summary>
-        /// Leviathan: the camera's centre has no room (it lies in the rock with the body), the eye at the end of the boom
-        /// stays in the rock, how long either has been found otherwise (s), and the eye's lift over the end of the boom (m).
-        /// </summary>
-        private bool viewInRock, eyeInRock;
-        private float viewSideTime, eyeSideTime, eyeLift, eyeLiftSpeed;
-        /// <summary>Step of the search above the swimmer's eye (m): half a cell.</summary>
-        private const float ViewStep = .5f;
         private static readonly int FloraEyeId = Shader.PropertyToID("_PH_FloraEye");
         /// <summary>Plants nearer to the swimmer's eye than this are not drawn (m): its camera passes through forests.</summary>
         private const float FloraEyeRadius = 7;
-        /// <summary>How far above the eye a roof of the ruins is looked for (m).</summary>
-        private const float RoofReach = 30;
 
-        /// <summary>Terrain and the ruins of the coast: what stops the swimmer's boom and what its eye is lifted over.</summary>
+        /// <summary>Terrain and the ruins of the coast: what stops the swimmer's boom.</summary>
         private static int SwimWalls => (GroundLayer.GroundMask | 1 << PhysicsLayers.Structure) & ~(1 << 2);
 
         /// <summary>
-        /// Whether the swimmer's camera centre lies in the rock (#551); the centre itself is always the point over the
-        /// roof. With room there (in the open, in the water, in the tunnel its maw cuts, which is higher than the roof)
-        /// the camera hangs behind it as for every heavy machine and walls pull it in. Without room the boom keeps its
-        /// length and <see cref="LiftEye"/> places the eye. Which of the two holds changes only when it has lasted
-        /// (<see cref="HeavyControl.SwimSide"/>): a bite takes cells away over several frames and ground skims past the
-        /// roof, and the answer of a single frame would throw the camera from one place to the other and back. The
-        /// centre is never moved towards the body (<see cref="FreePivot"/>): that jump of up to 15 m was a flash.
+        /// Where the centre of the swimmer's camera has moved from the point over the back: metres ahead towards the head and
+        /// metres down towards the spine; the rest of a jump that is still being evened out (world, m).
         /// </summary>
-        private void SwimSide(Vector3 wanted)
+        private float viewAhead, viewDown;
+        private Vector3 viewRest;
+        /// <summary>Speed at which the centre returns to its place over the back (m/s), the room it needs there (m), and seconds a jump takes.</summary>
+        private const float ViewReturn = 10, ViewReturnRoom = 2, ViewSettle = .25f;
+        /// <summary>Room the swimmer's eye keeps to the ground (m), and the grid of the search for a free centre.</summary>
+        private const float EyeRoom = .5f;
+        private const int ViewAheadSteps = 8, ViewDownSteps = 7;
+
+        /// <summary>
+        /// The view of the leviathan's rider (#579): centre and eye always lie in the open, on the side of the ground where the
+        /// body is. The centre stands over the back; where there is no room (a low tunnel, the first bites of a dive) it moves
+        /// down towards the spine and ahead to the head, round which the maw has cleared the rock. From there walls, voxels
+        /// and ruins pull the boom in and let it out again.
+        /// </summary>
+        private void PlaceSwimView(Vector3 wanted, Vector3 back, float boom)
         {
-            bool rock = Cramped(wanted);
-            // Boarding takes the side at once.
-            if (cameraDistance < 0) { viewInRock = rock; viewSideTime = 0; eyeInRock = false; eyeSideTime = 0; eyeLift = 0; eyeLiftSpeed = 0; }
-            else viewInRock = HeavyControl.SwimSide(viewInRock, rock, Time.deltaTime, ref viewSideTime);
-            pivotShift = 0;
+            Vector3 pivot = SwimCentre(wanted);
+            float wall = float.MaxValue;
+            if (Physics.SphereCast(pivot, .4f, back, out var hit, boom, SwimWalls, QueryTriggerInteraction.Ignore)) wall = hit.distance;
+            // A bite is rock in the picture for a moment longer than in the voxels, and a cast that starts inside a collider
+            // hits nothing: the voxels stop the boom as well.
+            if (VoxelRay(pivot, back, boom, out float rock)) wall = Mathf.Min(wall, rock);
+            float target = Foreseen(pivot, back, wall < float.MaxValue ? Mathf.Max(0, wall - CameraBack) : boom);
+            float limit = wall < float.MaxValue ? Mathf.Max(0, wall - EyeRoom) : boom;
+            if (cameraDistance < 0) cameraDistance = target;
+            else
+            {
+                float eased = Mathf.SmoothDamp(cameraDistance, target, ref cameraSpeed, target < cameraDistance ? CameraPull : CameraRelease);
+                if (eased > limit) { eased = limit; cameraSpeed = Mathf.Min(cameraSpeed, 0); }
+                cameraDistance = Mathf.Max(0, Mathf.Min(eased, cameraDistance + CameraEase * Time.deltaTime));
+            }
+            // Ground beside the boom: the eye keeps clear of it as well.
+            while (cameraDistance > 0 && Cramped(pivot + back * cameraDistance, EyeRoom)) cameraDistance = Mathf.Max(0, cameraDistance - EyeRoom);
+            Vector3 eye = pivot + back * cameraDistance;
+            eyes.position = eye;
+            Shader.SetGlobalVector(FloraEyeId, new Vector4(eye.x, eye.y, eye.z, FloraEyeRadius));
+        }
+
+        /// <summary>How far below the centre the ground already shortens the boom (m), and the lines looked along in between.</summary>
+        private const float ForeseeDepth = 16;
+        private const int ForeseeLines = 8;
+
+        /// <summary>
+        /// The boom gets shorter before the ground closes behind a diving body: lines below the boom find the edge it is about
+        /// to sink behind, the nearer they lie the more they count. Without this the eye went from 70 m to the wall of the
+        /// crater in one frame.
+        /// </summary>
+        private float Foreseen(Vector3 pivot, Vector3 back, float length)
+        {
+            Vector3 up = Up(pivot);
+            float shortest = length;
+            for (int i = 1; i < ForeseeLines; i++)
+            {
+                float share = i / (float)ForeseeLines;
+                Vector3 from = pivot - up * (share * ForeseeDepth);
+                // Sunk into the ground below the centre: as if the wall stood right there.
+                if (VoxelRay(from, back, length, out float free))
+                    shortest = Mathf.Min(shortest, Mathf.Lerp(Mathf.Max(0, free - CameraBack), length, share));
+            }
+            return shortest;
         }
 
         /// <summary>
-        /// Places the swimmer's eye when its camera centre lies in the rock (#551). The end of the boom may lie anywhere:
-        /// above the ground, just below it, deep in the rock. Near the surface the eye is lifted straight up to
-        /// <see cref="HeavyControl.SwimEyeClear"/> over the ground and rides over it; deep down it stays in the rock,
-        /// where the dark back faces of the ground are all there is to see. It changes between the two rarely
-        /// (<see cref="HeavyControl.EyeInRock"/>) and glides (<see cref="HeavyControl.EyeLift"/>), so the ground passes
-        /// the eye once instead of flickering round it. Also tells the plants where the eye is.
+        /// A free centre for the swimmer's camera. It keeps the place it has as long as there is room, returns to its place over
+        /// the back only where there is plenty, and takes the nearest free place when the rock closes in.
         /// </summary>
-        private void LiftEye()
+        private Vector3 SwimCentre(Vector3 wanted)
         {
-            Vector3 raw = eyes.position;
-            Vector3 up = Up(raw);
-            float least = 0, wanted = 0;
-            if (viewInRock)
+            Vector3 ahead = transform.forward, down = -transform.up, spine = transform.position + transform.up * (spec.Size.y * .5f);
+            float most = Mathf.Max(1, spec.Size.z * .5f - 4 - Vector3.Dot(wanted - spine, ahead));
+            float deepest = Mathf.Max(1, Vector3.Dot(spine - wanted, down));
+            Vector3 At(float a, float d) => wanted + ahead * a + down * d;
+            if (cameraDistance < 0) { viewAhead = viewDown = 0; viewRest = default; }
+            Vector3 before = At(viewAhead, viewDown);
+            float step = ViewReturn * Time.deltaTime, nearer = Mathf.Max(0, viewAhead - step), higher = Mathf.Max(0, viewDown - step);
+            if (nearer < viewAhead && !Cramped(At(nearer, viewDown), ViewReturnRoom)) viewAhead = nearer;
+            if (higher < viewDown && !Cramped(At(viewAhead, higher), ViewReturnRoom)) viewDown = higher;
+            if (Cramped(At(viewAhead, viewDown)))
             {
-                float reach = HeavyControl.SwimEyeIn + ViewStep;
-                float depth = OpenAbove(raw, up, reach, out float clear);
-                bool rock = HeavyControl.EyeInRock(eyeInRock, depth);
-                // Into the rock at once (there is no ground to ride over), out of it only when that has lasted.
-                eyeInRock = rock ? rock : HeavyControl.SwimSide(eyeInRock, false, Time.deltaTime, ref eyeSideTime);
-                if (rock) eyeSideTime = 0;
-                if (!eyeInRock && depth > 0) { least = depth + ViewStep; wanted = clear; }
-                else if (!eyeInRock) wanted = Mathf.Max(0, HeavyControl.SwimEyeClear - GroundBelow(raw, up, HeavyControl.SwimEyeClear));
-            }
-            else { eyeInRock = false; eyeSideTime = 0; }
-            // Ruins are ground as well: the eye rides over their roofs instead of through their rooms.
-            if (viewInRock && !eyeInRock)
-            {
-                float top = wanted + RoofReach;
-                if (Physics.Raycast(raw + up * top, -up, out var roof, RoofReach + HeavyControl.SwimEyeClear, 1 << PhysicsLayers.Structure, QueryTriggerInteraction.Ignore))
+                float bestAhead = -1, bestDown = 0, best = float.MaxValue;
+                for (int i = 0; i <= ViewAheadSteps; i++)
+                    for (int k = 0; k <= ViewDownSteps; k++)
+                    {
+                        float a = most * i / ViewAheadSteps, d = deepest * k / ViewDownSteps;
+                        float cost = Mathf.Abs(a - viewAhead) + Mathf.Abs(d - viewDown) + .25f * (a + d);
+                        if (cost >= best || Cramped(At(a, d))) continue;
+                        best = cost;
+                        bestAhead = a;
+                        bestDown = d;
+                    }
+                // No room along the whole body (a save from the time it swam through rock): from above until it has eaten itself free.
+                if (bestAhead < 0) { viewRest = default; return OpenOver(wanted); }
+                // Finer than the grid: the centre follows the ceiling instead of jumping from step to step.
+                float shutAhead = viewAhead, shutDown = viewDown;
+                for (int i = 0; i < 4; i++)
                 {
-                    float over = top - roof.distance;
-                    least = Mathf.Max(least, over + ViewStep);
-                    wanted = Mathf.Max(wanted, over + HeavyControl.SwimEyeClear);
+                    float a = (shutAhead + bestAhead) * .5f, d = (shutDown + bestDown) * .5f;
+                    if (Cramped(At(a, d))) { shutAhead = a; shutDown = d; }
+                    else { bestAhead = a; bestDown = d; }
                 }
+                viewAhead = bestAhead;
+                viewDown = bestDown;
+                viewRest += before - At(viewAhead, viewDown);
             }
-            eyeLift = HeavyControl.EyeLift(eyeLift, least, wanted, Time.deltaTime, ref eyeLiftSpeed);
-            if (eyeLift > 1e-3f) eyes.position = raw + up * eyeLift;
-            Shader.SetGlobalVector(FloraEyeId, new Vector4(eyes.position.x, eyes.position.y, eyes.position.z, FloraEyeRadius));
+            // A jump is evened out as far as the way there is open.
+            viewRest *= Mathf.Exp(-Time.deltaTime / ViewSettle * 3);
+            Vector3 centre = At(viewAhead, viewDown);
+            float rest = viewRest.magnitude;
+            if (rest < .01f) { viewRest = default; return centre; }
+            Vector3 way = viewRest / rest;
+            if (VoxelRay(centre, way, rest + PivotClearance, out float free)) rest = Mathf.Max(0, free - PivotClearance);
+            while (rest > 0 && Cramped(centre + way * rest)) rest = Mathf.Max(0, rest - EyeRoom);
+            viewRest = way * rest;
+            return centre + viewRest;
         }
 
-        /// <summary>Metres from an open point straight down to the ground, <paramref name="most"/> if there is none that near.</summary>
-        private float GroundBelow(Vector3 from, Vector3 up, float most)
+        /// <summary>The first point straight above with room for the camera.</summary>
+        private Vector3 OpenOver(Vector3 from)
         {
-            for (float t = ViewStep; t < most; t += ViewStep)
-                if (Solid(from - up * t)) return t - ViewStep;
-            return most;
-        }
-
-        /// <summary>
-        /// Metres of rock straight above a point (0: the point is open; more than <paramref name="reach"/>: nothing open
-        /// that near), and in <paramref name="clear"/> the lift that puts an eye <see cref="HeavyControl.SwimEyeClear"/>
-        /// over the ground found there. A pocket too low for that is passed over.
-        /// </summary>
-        private float OpenAbove(Vector3 from, Vector3 up, float reach, out float clear)
-        {
-            clear = 0;
-            float depth = -1, open = -1;
-            for (float t = 0; t <= reach + HeavyControl.SwimEyeClear; t += ViewStep)
-            {
-                if (Solid(from + up * t)) { open = -1; if (t > reach) break; continue; }
-                if (open < 0) open = t;
-                if (depth < 0) depth = open;
-                if (t - open < HeavyControl.SwimEyeClear && t < reach + HeavyControl.SwimEyeClear) continue;
-                clear = open + HeavyControl.SwimEyeClear;
-                return depth;
-            }
-            if (depth < 0) return reach + 1;
-            // Open, but a low pocket or the end of the search: just out of the rock.
-            clear = (open >= 0 ? open : depth) + ViewStep;
-            return depth;
+            Vector3 up = Up(from), n = planet.transform.InverseTransformDirection(up);
+            float top = Mathf.Max(0, planet.Earth.SurfaceRadius(n) + SwimCeiling - DistanceFromCentre(from));
+            for (float t = 0; t < top; t++)
+                if (!Cramped(from + up * t, ViewReturnRoom)) return from + up * t;
+            return from + up * top;
         }
 
         /// <summary>Rock at the point or right beside it.</summary>
-        private bool Cramped(Vector3 at)
+        private bool Cramped(Vector3 at, float room = PivotClearance)
         {
-            Vector3 up = transform.up * PivotClearance, right = transform.right * PivotClearance, ahead = transform.forward * PivotClearance;
+            Vector3 up = transform.up * room, right = transform.right * room, ahead = transform.forward * room;
             return Solid(at) || Solid(at + up) || Solid(at - up) || Solid(at + right) || Solid(at - right) || Solid(at + ahead) || Solid(at - ahead);
         }
 

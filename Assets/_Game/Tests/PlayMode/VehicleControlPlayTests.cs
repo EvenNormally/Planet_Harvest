@@ -202,18 +202,18 @@ namespace PlanetHarvest.Tests
             var body = miner.Vehicles.Body(kind);
             var planet = miner.Planet;
             float Radius() => Vector3.Distance(body.position, planet.transform.position);
-            yield return game.HoldFor(2, Key.C);
+            yield return game.HoldFor(2, Key.C, Key.F);
             yield return game.Press(Key.T);
             Assert.AreEqual(DigPattern.Layer, miner.Vehicles.Pattern(kind), "T: layer eater");
             float held = Radius();
             Vector3 start = body.position;
-            yield return game.HoldFor(3, Key.W, Key.C);
+            yield return game.HoldFor(3, Key.W, Key.C, Key.F);
             Assert.AreEqual(held, Radius(), .3f, "C does not sink the layer eater");
             Assert.Greater(Vector3.Distance(start, body.position), 5, "it swims on (momentum builds up)");
             yield return game.Press(Key.T);
             Assert.AreEqual(DigPattern.Maw, miner.Vehicles.Pattern(kind));
             float free = Radius();
-            yield return game.HoldFor(1.5f, Key.C);
+            yield return game.HoldFor(2, Key.C, Key.F);
             Assert.Less(Radius(), free - 3, "the free maw sinks again on C");
         }
     }

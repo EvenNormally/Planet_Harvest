@@ -535,10 +535,11 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Third-Person-Kamera; Fahrzeug ist Streaming-Fokus. Im Riesenbohrer kniet die Figur in der Kabine und dreht sich mit der
   Maschine (`HeavyVehicleDriver.CabPose`, #447), die Kamera bleibt über dem Dach.
   Liegt der Drehpunkt der Kamera im Fels, rückt er zum Rumpf (`FreePivot`, fragt die Voxel); der Abstand verkürzt sich
-  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan schwimmt durch Fels und hat eigene Regeln (#551): Der Drehpunkt
-  bleibt über dem Dach; hat er Platz, zieht Fels (Voxel, Kollider) und jede Ruine die Kamera heran, sonst behält der Ausleger
-  seine Länge und `LiftEye` hebt das Auge nahe der Oberfläche auf 5 m über den Boden oder lässt es tief unten im Fels. Die
-  Zustände wechseln erst nach 0,3 s (`HeavyControl.SwimSide`, `EyeInRock`, `EyeLift`, rein). Pflanzen näher als 7 m an diesem
+  sofort und wächst mit 20 m/s (`CameraEase`). Der Leviathan hat eigene Regeln (#579):
+  Sein Rumpf stößt an (`Vehicles/SwimHull`, rein: Fühler vom Rückgrat zur Haut, der Fahrer fragt die Voxel). Mit geschlossenem Schlund
+  zählt der ganze Rumpf, er gleitet am Boden entlang; frisst er, zählt nur der Kopf, und der Rumpf folgt durch die Bisse. Seine Kamera
+  (`PlaceSwimView`) liegt immer im Freien auf der Seite des Rumpfs: Der Drehpunkt steht über dem Rücken und weicht bei Enge nach unten
+  und zum Kopf aus, Fels (Voxel, Kollider) und Ruinen ziehen den Ausleger heran, `Foreseen` verkürzt ihn schon vorher. Pflanzen näher als 7 m an diesem
   Auge zeichnet `Flora.shader` nicht (`_PH_FloraEye`, #554). Der Leviathan nimmt vor jedem Biss die Pflanzen in der Kugel weg
   (`SwallowPlants`) und beißt erst wieder, wenn der letzte Biss zu sehen ist (`BiteShown`, höchstens 0,5 s, #435, #436).
   Koop: Gast sendet `vehicle_drive` (Achsen + Bits: 1 graben, 2/4 seitwärts), der Host simuliert; Pose, Laderaum, Modus

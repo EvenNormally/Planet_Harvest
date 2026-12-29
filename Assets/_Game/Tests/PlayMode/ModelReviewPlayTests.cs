@@ -558,8 +558,8 @@ namespace PlanetHarvest.Tests
                 yield return Clear(32, Dig(side));
                 yield return DigShot(game, kind, () => Dig(side), null, 0, Key.F, Key.W);
 
-                // On its parking level the mouth hangs 9 m over the ground: down until it really sits on it.
-                game.Hold(Key.C);
+                // On its parking level the mouth hangs 9 m over the ground: down until it really sits on it (it eats its way, #579).
+                game.Hold(Key.C, Key.F);
                 for (float end = Time.time + 6; Time.time < end && driver.SwimDepth < 4;) yield return null;
                 game.Release();
                 if (driver.SwimDepth < 3.5f) Debug.LogWarning($"[Bilder] {kind}: only {driver.SwimDepth:0.0} m deep");
@@ -1209,8 +1209,9 @@ namespace PlanetHarvest.Tests
         private IEnumerator Bite(GameDriver game, string label, string file)
         {
             var miner = game.Miner;
-            // A fresh place: swim on without biting, then let the ground settle.
-            yield return game.HoldFor(5, Key.W);
+            // A fresh place: out of the last crater, on without biting and down again, then let the ground settle.
+            yield return game.HoldFor(5, Key.W, Key.Space);
+            yield return game.HoldFor(5, Key.C);
             yield return new WaitForSeconds(2);
             int count = 0, live = 0, removed = miner.Planet.Data.RemovedCount;
             float marks = 0;

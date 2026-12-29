@@ -652,11 +652,11 @@ namespace PlanetHarvest.TestWorld.Stations
             World.SendHome(Kind);
             int seat = Board(Kind);
             if (seat < 0) yield break;
-            // Down first, so that the mouth lies in the rock.
-            for (float end = Time.time + 3; Time.time < end;) { Bay.RemoteDrive(seat, new Vector3(0, 0, -1), 0); yield return null; }
             long before = Bay.Driver(Kind).SwallowedTotal;
             mined = 0;
             digging = true;
+            // Down first, so that the mouth lies in the rock: it eats its way (#579).
+            for (float end = Time.time + 3; Time.time < end;) { Bay.RemoteDrive(seat, new Vector3(0, 0, -1), HeavyControl.DigFlag); yield return null; }
             for (float end = Time.time + 1.5f; Time.time < end;) { Bay.RemoteDrive(seat, new Vector3(0, 1, 0), HeavyControl.DigFlag); yield return null; }
             for (var rest = Finish(Kind); Step(rest);) yield return null;
             digging = false;
@@ -669,7 +669,8 @@ namespace PlanetHarvest.TestWorld.Stations
             World.SendHome(Kind);
             int seat = Board(Kind);
             if (seat < 0) yield break;
-            for (float end = Time.time + 1.5f; Time.time < end;) { Bay.RemoteDrive(seat, new Vector3(0, 0, -1), 0); yield return null; }
+            for (float end = Time.time + 1.5f; Time.time < end;) { Bay.RemoteDrive(seat, new Vector3(0, 0, -1), HeavyControl.DigFlag); yield return null; }
+            for (var rest = Finish(Kind); Step(rest);) yield return null;
             var driver = Bay.Driver(Kind);
             if (driver.Pattern != DigPattern.Layer) driver.RequestPattern(seat);
             held = Kit.VehicleAt(Kind).magnitude;
