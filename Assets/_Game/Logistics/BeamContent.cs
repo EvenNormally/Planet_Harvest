@@ -145,13 +145,15 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        internal static void ReadAmounts(byte[] data, ref int at, HarvestInventory content)
+        /// <summary>Reads a content; with <paramref name="grow"/> it may be more than the capacity (funnels, #559).</summary>
+        internal static void ReadAmounts(byte[] data, ref int at, HarvestInventory content, bool grow = false)
         {
             content.Empty();
             for (int kinds = ReadByte(data, ref at); kinds > 0; kinds--)
             {
                 var material = (MaterialId)ReadByte(data, ref at);
                 long amount = ReadNumber(data, ref at);
+                if (grow && amount > content.Free && amount <= BeamChain.MostContent - content.Amount) content.Fit(content.Amount + amount, 0);
                 if (!HarvestInventory.IsResource(material) || amount <= 0 || amount > content.Free) throw Broken();
                 content.TryAdd(material, amount);
             }
@@ -211,7 +213,8 @@ namespace PlanetHarvest.Logistics
             Revision++;
             if ((flags & SameFlag) != 0) return;
             Hopper.Empty();
-            if ((flags & HopperFlag) != 0) BeamContentWriter.ReadAmounts(data, ref at, Hopper);
+            FitHopper();
+            if ((flags & HopperFlag) != 0) BeamContentWriter.ReadAmounts(data, ref at, Hopper, true);
             Lane.Empty();
             for (int i = 0; i < slots.Count; i++)
             {

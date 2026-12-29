@@ -292,7 +292,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(new Vector3(0, 500, 14), line.nodes[2]);
             Assert.AreEqual(30f, line.yaws[2]);
             Assert.AreEqual(2, line.port);
-            Assert.DoesNotThrow(() => BeamChain.Validate(line.chain, 6 * Unit, 4, .5f));
+            Assert.DoesNotThrow(() => BeamChain.Validate(line.chain, 4, .5f));
             var restored = new BeamChain(6, 4, .5f);
             restored.Restore(line.chain);
             Assert.AreEqual(3, restored.NodeCount);

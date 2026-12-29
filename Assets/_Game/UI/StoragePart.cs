@@ -692,11 +692,13 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>Shows a content; <paramref name="only"/> is the material an empty store waits for (None = any).</summary>
-        public void Fill(HarvestInventory content, MaterialId only = MaterialId.None)
+        /// <param name="boundless">The store takes any amount (funnel): no "of … m³" behind the number.</param>
+        public void Fill(HarvestInventory content, MaterialId only = MaterialId.None, bool boundless = false)
         {
             const long unit = HarvestInventory.CubicMetre;
-            if (total.Changed(Tenths(content.Amount), content.Capacity))
-                Amount.Set(Volume(content.Amount), Localization.Format("window.ofVolume", content.Capacity / unit), Localization.Text("device.content"));
+            if (total.Changed(Tenths(content.Amount), boundless ? 0 : content.Capacity))
+                Amount.Set(Volume(content.Amount), boundless ? "m³" : Localization.Format("window.ofVolume", content.Capacity / unit),
+                    Localization.Text("device.content"));
             int used = 0;
             var last = MaterialId.None;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)

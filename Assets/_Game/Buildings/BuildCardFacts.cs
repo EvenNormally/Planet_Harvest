@@ -226,7 +226,6 @@ namespace PlanetHarvest.Buildings
                 case "waterbeam":
                     Put(into, ref n, FactKind.Rate, BeamRate(c, tier, id == "waterbeam"), 0, UnitRate, LabelRate);
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
-                    Put(into, ref n, FactKind.Capacity, BeamHopper(c, tier), 0, UnitCubicMetre, LabelHopper);
                     break;
                 case "route":
                 case "mast":
@@ -376,8 +375,6 @@ namespace PlanetHarvest.Buildings
                 Change(into, ref n, FactKind.Range, BeamRange(context, level), BeamRange(context, next), UnitMetre, LabelRange);
                 Change(into, ref n, FactKind.Range, BeamPortRange(context, level), BeamPortRange(context, next), UnitMetre,
                     LabelPortRange);
-                Change(into, ref n, FactKind.Capacity, BeamHopper(context, level), BeamHopper(context, next), UnitCubicMetre,
-                    LabelHopper);
                 return n;
             }
             if (!BuildingCatalog.TryGet(entryId, out var entry) || !entry.Upgradeable || next >= entry.Tiers) return 0;
@@ -464,7 +461,6 @@ namespace PlanetHarvest.Buildings
 
         private static float BeamPortRange(in CardContext c, int tier) => c.Beam != null ? BeamTiers.PortRange(c.Beam, tier) : 0;
 
-        private static float BeamHopper(in CardContext c, int tier) => c.Beam != null ? BeamTiers.HopperCubicMetres(c.Beam, tier) : 0;
 
         /// <summary>Rate of the shore pump with the highest hub level (-1 = no hub): what a pump hub means in numbers.</summary>
         private static float PumpRate(in CardContext c, int hubLevel) =>

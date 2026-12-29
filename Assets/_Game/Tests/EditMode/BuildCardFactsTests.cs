@@ -123,7 +123,7 @@ namespace PlanetHarvest.Tests
             count = BuildCardFacts.Fill("hopper", context, facts);
             Assert.AreEqual(BeamTiers.CubicMetresPerMinute(0, beam.StepSeconds), Find(facts, count, BuildCardFacts.LabelRate).Value);
             Assert.AreEqual(BeamTiers.Range(beam, 0), Find(facts, count, BuildCardFacts.LabelRange).Value);
-            Assert.AreEqual(BeamTiers.HopperCubicMetres(beam, 0), Find(facts, count, BuildCardFacts.LabelHopper).Value);
+            for (int i = 0; i < count; i++) Assert.AreNotEqual(BuildCardFacts.LabelHopper, facts[i].LabelKey, "a funnel takes any amount (#559)");
             count = BuildCardFacts.Fill("mast", Context(2), facts);
             Assert.AreEqual(BeamTiers.Range(beam, 2), Find(facts, count, BuildCardFacts.LabelRange).Value, "the owned licence counts");
             Assert.AreEqual(BeamTiers.PortRange(beam, 2), Find(facts, count, BuildCardFacts.LabelPortRange).Value);
@@ -167,7 +167,7 @@ namespace PlanetHarvest.Tests
         {
             var facts = new CardFact[BuildCardFacts.MaxFacts];
             int count = BuildCardFacts.Fill("hopper", default, facts);
-            Assert.AreEqual(3, count, "the card keeps its layout");
+            Assert.AreEqual(2, count, "the card keeps its layout");
             for (int i = 0; i < count; i++)
             {
                 Assert.AreEqual(0, facts[i].Value);
@@ -220,12 +220,11 @@ namespace PlanetHarvest.Tests
             }
 
             int count = BuildCardFacts.Upgrade("beam", 0, context, facts);
-            Assert.AreEqual(4, count, "rate, range, port range, hopper");
+            Assert.AreEqual(3, count, "rate, range, port range");
             Assert.AreEqual(BeamTiers.CubicMetresPerMinute(0, beam.StepSeconds), facts[0].Now);
             Assert.AreEqual(BeamTiers.CubicMetresPerMinute(1, beam.StepSeconds), facts[0].Next);
             Assert.AreEqual(BeamTiers.Range(beam, 1), facts[1].Next);
             Assert.AreEqual(BeamTiers.PortRange(beam, 1), facts[2].Next);
-            Assert.AreEqual(BeamTiers.HopperCubicMetres(beam, 1), facts[3].Next);
 
             count = BuildCardFacts.Upgrade("depot", 0, context, facts);
             Assert.AreEqual(2, count);

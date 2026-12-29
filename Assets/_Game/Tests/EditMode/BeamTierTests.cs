@@ -389,12 +389,56 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(4 * Unit, BeamChain.Holding(old, MaterialId.Stone));
                 Assert.AreEqual(Unit, BeamChain.Holding(old, MaterialId.Soil));
             }
-            state.hopper[(int)MaterialId.Stone] = 7 * Unit;
-            Assert.Throws<InvalidDataException>(() => new BeamChain(6, 4, .5f).Restore(state), "Mk I hopper holds 6 m³");
             state.tiers = new[] { BeamTiers.MkII, BeamTiers.MkI, BeamTiers.MkI };
             var upgraded = new BeamChain(6, 4, .5f);
             upgraded.Restore(state);
-            Assert.AreEqual(24 * Unit, upgraded.Hopper.Capacity, "The hopper size is checked per tier");
+            Assert.AreEqual(24 * Unit, upgraded.Hopper.Capacity, "The hopper size follows the tier");
+        }
+
+        [Test]
+        public void AFunnelTakesAnyAmountKeepsItThroughASaveAndDeliversAllOfIt()
+        {
+            const long much = 500 * Unit;
+            var chain = Chain(BeamTiers.MkI, BeamTiers.MkI);
+            var pack = new HarvestInventory(much);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, much));
+            Assert.AreEqual(much, chain.TakeIn(pack, MaterialId.Stone), "a Mk I funnel takes 500 m³ at once (#559)");
+            Assert.AreEqual(0, pack.Amount);
+            Assert.AreEqual(0, chain.Hopper.Free, "linked sources hand nothing in while it holds more than its size");
+
+            Assert.IsTrue(chain.TrySetTier(0, BeamTiers.MkII), "an overfull funnel can be upgraded");
+            Assert.AreEqual(much, chain.Hopper.Amount);
+
+            var copy = new BeamChain(6, 4, .5f);
+            copy.Restore(JsonUtility.FromJson<BeamChainSnapshot>(JsonUtility.ToJson(chain.Capture())));
+            Assert.AreEqual(much, copy.Hopper.AmountOf(MaterialId.Stone));
+            var sink = new Sink();
+            long delivered = 0;
+            for (int i = 0; i < 1200 && delivered < much; i++)
+            {
+                copy.Advance(.5f, sink);
+                delivered = copy.Delivered;
+                Assert.AreEqual(much, delivered + copy.Hopper.Amount + copy.Lane.Amount, "nothing is lost or doubled");
+            }
+            Assert.AreEqual(much, delivered);
+            Assert.AreEqual(24 * Unit, copy.Hopper.Capacity, "empty again, it has the size of its tier");
+        }
+
+        [Test]
+        public void WhatTheTargetHasNoRoomForWaitsInTheFunnelAndLetsTheOthersPass()
+        {
+            var chain = Chain(BeamTiers.MkI, BeamTiers.MkI);
+            var pack = new HarvestInventory(40 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, 20 * Unit) && pack.TryAdd(MaterialId.Soil, 20 * Unit));
+            chain.TakeIn(pack, MaterialId.Stone);
+            chain.TakeIn(pack, MaterialId.Soil);
+            chain.Passage = m => m == MaterialId.Soil ? long.MaxValue : 0;
+            var sink = new Sink();
+            for (int i = 0; i < 100; i++) chain.Advance(.5f, sink);
+            Assert.AreEqual(20 * Unit, chain.Delivered, "the soil passed");
+            Assert.AreEqual(20 * Unit, chain.Hopper.AmountOf(MaterialId.Stone), "the stone waits in the funnel");
+            Assert.AreEqual(0, chain.Lane.Amount, "and not in the beam");
+            Assert.IsTrue(chain.Blocked, "the chain names its target as what it waits for");
         }
 
         [Test]
@@ -412,16 +456,17 @@ namespace PlanetHarvest.Tests
             {
                 var state = Valid();
                 breakIt(state);
-                Assert.Throws<InvalidDataException>(() => BeamChain.Validate(state, 6 * Unit, 4, .5f), why);
+                Assert.Throws<InvalidDataException>(() => BeamChain.Validate(state, 4, .5f), why);
             }
-            BeamChain.Validate(Valid(), 6 * Unit, 4, .5f);
+            BeamChain.Validate(Valid(), 4, .5f);
             Rejects(s => s.volumes = new long[3], "volume count");
             Rejects(s => s.volumes[3] = Unit, "volume in an empty slot");
             Rejects(s => s.volumes[0] = 0, "occupied slot without volume");
             Rejects(s => s.volumes[0] = BeamTiers.MaxStepVolume + 1, "packet above 16 m³");
             Rejects(s => s.tiers = new[] { 0, 0, 0 }, "tier count");
             Rejects(s => s.tiers[1] = BeamTiers.Count, "unknown tier");
-            Rejects(s => s.tiers[0] = BeamTiers.MkI, "hopper content above the Mk I size");
+            Rejects(s => s.hopper[(int)MaterialId.Soil] = -1, "negative hopper content");
+            Rejects(s => s.hopper[(int)MaterialId.Soil] = long.MaxValue, "hopper content that overflows");
         }
 
         [Test]

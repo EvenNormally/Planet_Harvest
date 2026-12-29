@@ -321,7 +321,9 @@ namespace PlanetHarvest.Mining
             }
             long moved = Beams.LoadHopper(Inventory, line);
             HeardAnswer(moved > 0, SoundId.HopperFill);
-            Notify(moved > 0 ? Localization.Format("sheet.filled", (moved / (double)HarvestInventory.CubicMetre).ToString("0.#"))
+            // Whatever the target takes is in the funnel now; anything left is material this chain does not carry.
+            Notify(moved > 0 ? Localization.Format(Inventory.Amount > 0 ? "sheet.filledRest" : "sheet.filled",
+                    (moved / (double)HarvestInventory.CubicMetre).ToString("0.#"))
                 : Localization.Text("sheet.nothingFits"));
             return moved > 0;
         }

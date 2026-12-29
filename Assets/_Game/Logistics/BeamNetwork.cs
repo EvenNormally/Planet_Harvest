@@ -225,6 +225,8 @@ namespace PlanetHarvest.Logistics
         internal readonly List<float> Yaws = new List<float>(), Foundations = new List<float>(), FallSpeeds = new List<float>();
         internal readonly PortSink Sink;
         internal IBeamEndpoint Endpoint;
+        /// <summary>What may leave the funnel now (<see cref="BeamChain.Passage"/>), made once per chain.</summary>
+        internal Func<MaterialId, long> Outflow;
         /// <summary>Junction mast the chain starts at (its node 0), null when it starts at its own hopper.</summary>
         internal BeamJunction From;
         internal int BuiltLayout = -1;
@@ -1433,6 +1435,22 @@ namespace PlanetHarvest.Logistics
             return Math.Max(0, room);
         }
 
+        /// <summary>
+        /// How much more of a material may go from a funnel onto the beam now: what the endpoint has room for beyond what is
+        /// already under way there. The contents of the funnels do not count, they are what is asked for.
+        /// </summary>
+        private long PassageOf(BeamLine line, MaterialId material)
+        {
+            var endpoint = line.Endpoint;
+            if (line.Port > 0 || endpoint == null) return long.MaxValue;
+            if (line.Into != null) return line.Into.Passage(material);
+            long room = endpoint.Room(material);
+            if (room == long.MaxValue) return room;
+            for (int l = 0; l < lines.Count && room > 0; l++)
+                if (lines[l].EndpointId == line.EndpointId) room -= lines[l].Chain.Lane.AmountOf(material);
+            return Math.Max(0, room);
+        }
+
         /// <summary>Whether the chain's hopper takes a material (what its port or endpoint takes; nothing without a target).</summary>
         public bool Takes(BeamLine line, MaterialId material)
         {
@@ -1973,18 +1991,18 @@ namespace PlanetHarvest.Logistics
             return marker != null ? marker.Line : null;
         }
 
-        /// <summary>Moves what the chain's target takes (and has room for) from a source into its hopper.</summary>
+        /// <summary>
+        /// Throws everything the chain's target takes from a source into its funnel (#559): no limit, and also while the
+        /// target is full – then it waits in the funnel (<see cref="PassageOf"/>).
+        /// </summary>
         private long FillHopper(HarvestInventory source, BeamLine line)
         {
-            if (line.Port > 0) return source.TransferTo(line.Chain.Hopper, PortMaterial(line.Port));
-            if (line.EndpointId <= 0 || line.Endpoint == null) return 0;
+            if (line.Port <= 0 && (line.Endpoint == null || !line.Endpoint.Open(line.Id))) return 0;
             long moved = 0;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
             {
                 var material = (MaterialId)m;
-                if (source.AmountOf(material) == 0) continue;
-                long room = TargetRoom(line, material);
-                if (room > 0) moved += source.TransferTo(line.Chain.Hopper, material, room);
+                if (source.AmountOf(material) > 0 && Takes(line, material)) moved += line.Chain.TakeIn(source, material);
             }
             return moved;
         }
@@ -2234,8 +2252,7 @@ namespace PlanetHarvest.Logistics
             if (foundations != null)
                 foreach (float depth in foundations)
                     if (!(depth >= 0 && depth < 20)) throw new System.IO.InvalidDataException("Ungültiges Mastfundament.");
-            // The hopper capacity is checked per tier (Mk I from the settings, Mk II/III from BeamTiers).
-            BeamChain.Validate(chain, settings.HopperCubicMetres * BeamChain.Lump, settings.SlotsPerSegment, settings.StepSeconds);
+            BeamChain.Validate(chain, settings.SlotsPerSegment, settings.StepSeconds);
             if (chain.segments != Math.Max(0, nodes.Length - 1) || (nodes.Length == 0 && Array.Exists(chain.hopper, amount => amount != 0)))
                 throw new System.IO.InvalidDataException("Mastkette und Strahl passen nicht.");
         }
@@ -2656,6 +2673,7 @@ namespace PlanetHarvest.Logistics
                 if (!Replica)
                 {
                     long before = line.Chain.Delivered;
+                    line.Chain.Passage = line.Port <= 0 && line.IsFunnel(0) ? line.Outflow ??= m => PassageOf(line, m) : null;
                     line.Chain.Advance(dt, connected ? SinkOf(line) : null);
                     if (line.Chain.Delivered != before && line.Port > 0 && line.Port < portFlow.Length) portFlow[line.Port] = 1.5f;
                 }

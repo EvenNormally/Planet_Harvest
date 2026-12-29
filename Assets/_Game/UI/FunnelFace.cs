@@ -59,8 +59,8 @@ namespace PlanetHarvest.UI
             before = content.Amount;
 
             Layers = UiFaces.Layers(vessel, content);
-            stock.Fill(content);
-            stock.Amount.Colour = content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
+            // No size and no "full": a funnel takes whatever is thrown in (#559).
+            stock.Fill(content, boundless: true);
             StoragePart.Dim(pack, mining.Inventory.Amount <= 0);
             Run(inflow, Time.unscaledTime < fillsUntil, UiKit.Orange);
 
