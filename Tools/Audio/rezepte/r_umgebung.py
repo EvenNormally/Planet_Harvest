@@ -87,33 +87,28 @@ def AmbGust(v, rnd):
 
 
 def AmbMeadow(v, rnd):
-    """Meadow: grass moving in waves (recorded steps in grass, scattered), a far choir of tiny purring creatures that
-    never stops and never stands out, and six nearer ones that answer each other: soft tones with a glassy partial,
-    beaten 14–30 times a second, low (700–1900 Hz) and slow against any cricket."""
-    L = 15
-    gust = gusts(L, rnd, 1 / L, 0.4, 0.5)
-    grass = calm(carpet(_together(GRASS + LEAVES, 1200), L, rnd, 0.16, 170, 5, level=np.exp(0.7 * gust), scatter=1.0))
-    blades = wind(L, rnd, [(600, -30), (1500, -8), (3000, 0), (6000, -4), (12000, -20)], gust, 0.5, 0.85, 0.35)
-    grass = curve(mix((unit(grass), 0), (blades, -3)), [(600, -14), (1500, 0), (2600, 0), (5000, -8), (12000, -26)])
-    air = wide_noise(L, rnd, [(80, -20), (200, -4), (500, 0), (1200, -6), (3000, -16), (9000, -34)], 0.8)
-    far = silence(L, True)
-    for at in spread(L, rnd, 110, 1.0):
-        hertz = rnd.choice([NOTE[k] for k in ("D6", "E6", "Fs6", "A6", "B6", "D7")]) * 2 ** rnd.uniform(-0.05, 0.05)
-        place(far, chirr(rnd, hertz, rnd.uniform(0.3, 0.9), rnd.uniform(16, 34), rnd.uniform(-0.1, 0.1), 0.15), at,
-              rnd.uniform(-7, 0), rnd.uniform(-0.9, 0.9))
-    purrs = unit(room(far, rnd, 1.6, 0.35))
-    near = silence(L, True)
-    singers = [("A5", 21, 0.55, -0.6, 6), ("D6", 27, 0.40, 0.5, 6), ("Fs5", 15, 0.80, 0.15, 4), ("E6", 30, 0.30, -0.25, 7),
-               ("B5", 18, 0.65, 0.8, 5), ("A6", 25, 0.35, -0.85, 5)]
-    for note, rate, length, side, calls in singers:
-        size = rnd.uniform(-3, 0)
-        for at in spread(L, rnd, calls, 0.95):
-            for k in range(rnd.integers(1, 4)):
-                hertz = NOTE[note] * 2 ** rnd.uniform(-0.04, 0.04) * (1 + 0.03 * k)
-                place(near, chirr(rnd, hertz, length * rnd.uniform(0.6, 1.25), rate, rnd.uniform(0.05, 0.16) * rnd.choice([-1, 1]), 0.22),
-                      at + k * length * 1.15, size + rnd.uniform(-5, 0) - 2 * k, side)
-    near = ring_band(near, 300, 4200)
-    return mix((unit(grass), -5.5), (air, -10), (purrs, -9), (unit(mix((near, 0), (room(near, rnd, 0.9, 0.4), -5))), -2))
+    """Meadow, calm (#578): the start region, heard for hours. Grass (recorded steps in grass, scattered) stirs only while
+    a gust passes, over a breath of dark air. Eight calls in 32 seconds take turns in one timetable, so no two ever sound
+    together: small purring creatures, soft tones with a glassy partial, beaten 14–30 times a second, low (700–1500 Hz)
+    and slow against any cricket. No choir behind them."""
+    L = 32
+    gust = gusts(L, rnd, 2 / L, 0.25, 0.5)
+    grass = calm(carpet(_together(GRASS + LEAVES, 1200), L, rnd, 0.2, 60, 5, level=np.exp(1.1 * gust), scatter=1.0), 0.02, 0.3)
+    grass = curve(grass, [(600, -14), (1500, 0), (2600, -1), (5000, -11), (12000, -30)])
+    air = wind(L, rnd, [(80, -18), (200, -4), (450, 0), (1000, -7), (2500, -18), (6000, -32), (12000, -48)], gust, 0.45, 0.8, 0.2)
+    calls = silence(L, True)
+    singers = [("A5", 21, 0.55, -0.6), ("Fs5", 15, 0.80, 0.4), ("D6", 27, 0.40, 0.7), ("B5", 18, 0.65, -0.2)]
+    turns = (0, 2, 1, 3, 0, 1, 2, 3)
+    for turn, at in zip(turns, spread(L, rnd, len(turns), 0.4)):
+        note, rate, length, side = singers[turn]
+        level = rnd.uniform(-6, 0)
+        for k in range(rnd.integers(1, 3)):
+            hertz = NOTE[note] * 2 ** rnd.uniform(-0.04, 0.04) * (1 + 0.03 * k)
+            place(calls, even(chirr(rnd, hertz, length * rnd.uniform(0.7, 1.1), rate, rnd.uniform(0.05, 0.12) * rnd.choice([-1, 1]), 0.18)),
+                  at + k * length * 1.2, level - 3 * k, side)
+    calls = ring_band(calls, 300, 3000)
+    distant = unit(mix((calls, -2), (room(calls, rnd, 1.0, 0.3), -4)))
+    return mix((unit(grass), -10), (air, -13), (distant, 0))
 
 
 def AmbForest(v, rnd):

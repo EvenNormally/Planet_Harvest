@@ -88,6 +88,15 @@ namespace PlanetHarvest.Tests
             Assert.Less(Of(border, AmbienceBed.Mushroom), .15f);
         }
 
+        /// <summary>#578: on the meadow of the start region the wind stays well under the meadow.</summary>
+        [Test]
+        public void TheStartMeadowHasLittleWind()
+        {
+            var meadow = Weigh(In(SurfaceBiome.Meadow));
+            Assert.AreEqual(1, meadow[(int)AmbienceBed.Meadow], .001f);
+            Assert.That(meadow[(int)AmbienceBed.WindOpen], Is.InRange(.2f, .45f));
+        }
+
         [Test]
         public void HighGroundAndHeightHaveTheHighWind()
         {
@@ -181,8 +190,8 @@ namespace PlanetHarvest.Tests
         [Test]
         public void GustsComeMoreOftenHighUp()
         {
-            Assert.AreEqual(14, AmbienceMix.GustWait(0, 0), .001f);
-            Assert.AreEqual(30, AmbienceMix.GustWait(0, 1), .001f);
+            Assert.AreEqual(24, AmbienceMix.GustWait(0, 0), .001f);
+            Assert.AreEqual(50, AmbienceMix.GustWait(0, 1), .001f);
             Assert.AreEqual(8, AmbienceMix.GustWait(1, 0), .001f);
             Assert.AreEqual(16, AmbienceMix.GustWait(1, 1), .001f);
         }

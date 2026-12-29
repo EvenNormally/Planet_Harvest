@@ -4204,7 +4204,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: 25a5c00a9b3b34ccf826b952386ddb8d, type: 3}
     Gains:
-    - 0.11130124
+    - 0.0704693
     Pitch: 0
     Gap: 0
     Reach: 0

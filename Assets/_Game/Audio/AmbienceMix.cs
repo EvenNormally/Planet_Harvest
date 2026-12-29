@@ -73,7 +73,7 @@ namespace PlanetHarvest.Audio
         /// <summary>A weight below this is silence: its loop gives the source back.</summary>
         public const float Floor = .05f;
         /// <summary>Wind under a leading bed; open water without a shore near; life where every plant is felled.</summary>
-        private const float WindUnder = .55f, OpenSea = .45f, OpenLake = .35f, Bare = .2f;
+        private const float WindUnder = .4f, OpenSea = .45f, OpenLake = .35f, Bare = .2f;
         /// <summary>Share of the wind the canopy keeps out (#577).</summary>
         private const float Shelter = .6f;
 
@@ -147,13 +147,13 @@ namespace PlanetHarvest.Audio
         }
 
         /// <summary>
-        /// Seconds until the next gust: 14 to 30 on open ground, 8 to 16 where the high wind blows
+        /// Seconds until the next gust: 24 to 50 on open ground (#578), 8 to 16 where the high wind blows
         /// (<paramref name="high"/> 0…1). <paramref name="chance"/> is a random number 0…1.
         /// </summary>
         public static float GustWait(float high, float chance)
         {
             high = Mathf.Clamp01(high);
-            return Mathf.Lerp(Mathf.Lerp(14, 8, high), Mathf.Lerp(30, 16, high), chance);
+            return Mathf.Lerp(Mathf.Lerp(24, 8, high), Mathf.Lerp(50, 16, high), chance);
         }
 
         /// <summary>1 up to <paramref name="full"/> metres, then falling to 0 at <paramref name="reach"/>.</summary>
