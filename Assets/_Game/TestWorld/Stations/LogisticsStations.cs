@@ -144,7 +144,7 @@ namespace PlanetHarvest.TestWorld.Stations
             var line = Kit.Chain("Stufenkette", At(HopperX, HopperZ), 0, buffer.Id, null, slowNode ? BeamTiers.MkI : tier, false, a, b);
             if (line != null && slowNode)
                 for (int node = 0; node < line.NodeCount; node++)
-                    if (node != 1 && !Kit.Beams.TryUpgradeNode(line, node, Kit.Freight, out string reason, tier)) Notes.Add("Aufwertung: " + reason);
+                    if (node != 1 && line.Tier(node) < tier && !Kit.Beams.RaiseNode(line, node, tier)) Notes.Add("Aufwertung: Mast " + node);
             settled = SettleSeconds;
         }
 

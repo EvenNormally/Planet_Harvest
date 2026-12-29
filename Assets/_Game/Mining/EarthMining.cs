@@ -2382,23 +2382,7 @@ namespace PlanetHarvest.Mining
             return RemoveBeamNode(line, line.MastCount, pack, owner);
         }
 
-        // ------------------------------------------------------------------ beam tiers (Plan 6.1), host and local entry points
-        // The licence of a tier is bought aboard the station (ChooseLicense, EarthMiningStation).
-
-        /// <summary>Raises a node to <paramref name="tier"/> (-1 = next tier; host and solo).</summary>
-        public bool UpgradeBeamNode(BeamLine line, int node, int tier, int owner)
-        {
-            if (!Beams.TryUpgradeNode(line, node, Elevator.Freight, out string reason, tier)) { SayTo(owner, reason); return false; }
-            NoticeTo(owner, "beam.upgraded", BeamTiers.Numeral(line.Tier(node)));
-            return true;
-        }
-
-        /// <summary>Local player: raises a node (a guest asks the host).</summary>
-        public bool UpgradeBeamNode(BeamLine line, int node, int tier = -1)
-        {
-            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_upgrade", line, node, tier); return true; }
-            return UpgradeBeamNode(line, node, tier, RiderId);
-        }
+        // ------------------------------------------------------------------ beam nodes, host and local entry points
 
         /// <summary>Starts a branch at a mast (host and solo): the next mast extends it.</summary>
         public bool BranchBeam(BeamLine line, int node, int owner)
@@ -3745,7 +3729,6 @@ namespace PlanetHarvest.Mining
             SetMenu(FieldMenu.Closed);
             if (choice != BuildChoice.Beam) return Planner.Select(choice);
             if (!Planner.SelectBeam(BuildChoices.PartOf(entry))) return false;
-            // The hover node card builds Mk IV; funnel and mast step back below it (#197).
             Planner.ChooseHover(entry.Id == "hovernode");
             // A chain takes its medium from its first source or target, never from the card.
             Beams.BuildWater = false;
@@ -3789,7 +3772,9 @@ namespace PlanetHarvest.Mining
             if (line != null)
             {
                 if (move) Planner.BeginMoveNode(line, node);
-                else UpgradeBeamNode(line, node);
+                else if (line.Tier(node) >= BeamTiers.Highest) Notify(UI.Localization.Text("bank.maxed"));
+                // The tier comes with the licence, for every mast at once (#560).
+                else Notify(UI.Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(line.Tier(node) + 1)));
                 return true;
             }
             if (move) Planner.BeginMoveRobot(fleet, robot);

@@ -96,7 +96,7 @@ namespace PlanetHarvest.Mining
             if (line == UpgradeLicenses.BeamLine)
             {
                 if (!Beams.TryBuyLicense(Elevator.Freight, out string reason)) { SayTo(owner, reason); return false; }
-                NoticeTo(owner, "beam.licenseBought", BeamTiers.Numeral(Beams.License));
+                NoticeTo(owner, "beam.licenseBought", BeamTiers.Numeral(Beams.License) + "|" + Beams.LastRaised);
             }
             else
             {

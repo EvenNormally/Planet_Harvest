@@ -102,14 +102,14 @@ namespace PlanetHarvest.Tests
             miner.Planner.Toggle(BuildChoice.Beam);
             miner.Planner.Refresh();
             Assert.IsTrue(miner.Planner.HasTarget && miner.Planner.Preview.Valid, miner.Planner.Status);
-            Assert.AreEqual(Localization.Format("build.branchHere", beams.JunctionPriceOf(trunk.Tier(2))), miner.Planner.Status);
+            Assert.AreEqual(Localization.Format("build.branchHere", beams.JunctionPrice), miner.Planner.Status);
             miner.Planner.Cancel();
             view.SetPositionAndRotation(before.position, before.rotation);
             beams.BuildTier = trunk.Tier(1);
 
             // Branch at mast 2 of the running chain, one mast beside it, joining again at the old mast 3.
             Assert.IsTrue(beams.TryBranch(trunk, 2, freight, out reason), reason);
-            Assert.AreEqual(credits - beams.JunctionPriceOf(trunk.Tier(2)), freight.Credits);
+            Assert.AreEqual(credits - beams.JunctionPrice, freight.Credits);
             Assert.AreEqual(standing + 1, beams.Junctions.Count);
             var first = beams.JunctionOf(trunk, trunk.MastCount);
             Assert.AreEqual(total, beams.TotalMasts, "the mast became a junction, none was added");

@@ -73,7 +73,7 @@ namespace PlanetHarvest.Tests
             var places = plan.Nodes.Select(n => n.Foot).ToArray();
             int price = plan.Price;
             Assert.AreEqual(plan.Nodes.Count, plan.Masts, "a route is masts only, no hopper at its start");
-            Assert.AreEqual(plan.Masts * beams.MastPriceOf(tier - 1), price);
+            Assert.AreEqual(plan.Masts * beams.MastPrice, price);
             credits = freight.Credits;
             Assert.IsTrue(beams.TryBuildRoute(order, freight, out var line, out reason), reason);
             Assert.AreEqual(credits - price, freight.Credits, "one price");
@@ -141,14 +141,14 @@ namespace PlanetHarvest.Tests
             Assert.Greater(second.Chain.Delivered, carried, "the bypass carries");
             Assert.Greater(tail.Chain.Delivered, delivered, "it reaches the port");
 
-            // Scenario 11: one price for the whole route.
-            int upgrade = beams.RouteUpgradePrice(trunk, tier);
-            Assert.AreEqual(Enumerable.Range(0, trunk.NodeCount).Sum(n => Mathf.Max(0, beams.UpgradePrice(trunk, n, tier))), upgrade);
+            // Raised like the licence does it: free, junction masts with everything that meets there, no higher refund (#560).
             credits = freight.Credits;
-            Assert.IsTrue(beams.TryUpgradeRoute(trunk, tier, freight, out reason), reason);
-            Assert.AreEqual(credits - upgrade, freight.Credits);
+            int invested = Enumerable.Range(0, trunk.NodeCount).Sum(n => beams.RefundOf(trunk, n));
+            for (int n = 0; n < trunk.NodeCount; n++) if (trunk.Tier(n) < tier) Assert.IsTrue(beams.RaiseNode(trunk, n, tier));
+            Assert.AreEqual(credits, freight.Credits);
             for (int n = 0; n < trunk.NodeCount; n++) Assert.AreEqual(tier, trunk.Tier(n));
-            Assert.IsFalse(beams.TryUpgradeRoute(trunk, tier, freight, out reason), "nothing left to raise");
+            Assert.AreEqual(invested, Enumerable.Range(0, trunk.NodeCount).Sum(n => beams.RefundOf(trunk, n)));
+            Assert.IsFalse(beams.RaiseNode(trunk, 0, tier), "nothing left to raise");
 
             // The state survives a round trip with its name.
             string saved = JsonUtility.ToJson(beams.Capture());
@@ -301,8 +301,6 @@ namespace PlanetHarvest.Tests
             GameDriver.Require(RoutePart.NameField).GetComponent<TMPro.TMP_InputField>().text = "Nordleitung";
             GameDriver.Click(RoutePart.RenameButton);
             Assert.AreEqual("Nordleitung", line.Name);
-            GameDriver.Click(RoutePart.UpgradeButton);
-            for (int n = 0; n < line.NodeCount; n++) Assert.AreEqual(tier, line.Tier(n));
             yield return GameDriver.Evidence("strecke_fenster");
             int nodes = line.NodeCount;
             GameDriver.Click(RoutePart.RemoveFromButton);

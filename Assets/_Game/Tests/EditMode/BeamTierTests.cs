@@ -62,13 +62,11 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(settings.Range, BeamTiers.Range(settings, BeamTiers.MkI));
                 Assert.AreEqual(settings.PortRange, BeamTiers.PortRange(settings, BeamTiers.MkI));
                 Assert.AreEqual(settings.HopperCubicMetres, BeamTiers.HopperCubicMetres(settings, BeamTiers.MkI));
-                Assert.AreEqual(settings.MastPrice, BeamTiers.MastPrice(settings, BeamTiers.MkI));
-                Assert.AreEqual(settings.HopperPrice, BeamTiers.HopperPrice(settings, BeamTiers.MkI));
                 Assert.AreEqual(Buildings.BuildingCatalog.MastLimit, settings.MaximumMasts);
-                // Mk IV (hover node, #197): 40 m³ per step, reach 20 m, hopper and prices × 4, licence with the dry sea (stage 11).
+                // Mk IV (hover node, #197): 40 m³ per step, reach 20 m, hopper × 4, licence with the dry sea (stage 11).
                 Assert.AreEqual(4, BeamTiers.Count);
                 float[] ranges = { 8, 12, 16, 20 }, portRanges = { 10, 13, 16, 20 };
-                int[] hoppers = { 6, 24, 96, 384 }, masts = { 40, 160, 640, 2560 }, hopperPrices = { 30, 120, 480, 1920 };
+                int[] hoppers = { 6, 24, 96, 384 };
                 int[] amounts = { 1, 4, 16, 40 }, licences = { 0, 600, 6000, 40000 }, contracts = { 0, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea };
                 float[] perMinute = { 120, 480, 1920, 4800 };
                 for (int tier = 0; tier < BeamTiers.Count; tier++)
@@ -77,19 +75,11 @@ namespace PlanetHarvest.Tests
                     Assert.AreEqual(portRanges[tier], BeamTiers.PortRange(settings, tier), $"port range Mk {tier + 1}");
                     Assert.AreEqual(hoppers[tier], BeamTiers.HopperCubicMetres(settings, tier));
                     Assert.AreEqual(hoppers[tier] * Unit, BeamTiers.HopperVolume(tier, settings.HopperCubicMetres * Unit));
-                    Assert.AreEqual(masts[tier], BeamTiers.MastPrice(settings, tier));
-                    Assert.AreEqual(hopperPrices[tier], BeamTiers.HopperPrice(settings, tier));
                     Assert.AreEqual(amounts[tier] * Unit, BeamTiers.StepVolume(tier));
                     Assert.AreEqual(licences[tier], BeamTiers.LicensePrice(tier));
                     Assert.AreEqual(contracts[tier], BeamTiers.LicenseContracts(tier));
                     Assert.AreEqual(perMinute[tier], BeamTiers.CubicMetresPerMinute(tier, settings.StepSeconds), 1e-3);
                 }
-                Assert.AreEqual(120, BeamTiers.UpgradePrice(settings, false, BeamTiers.MkI, BeamTiers.MkII));
-                Assert.AreEqual(480, BeamTiers.UpgradePrice(settings, false, BeamTiers.MkII, BeamTiers.MkIII));
-                Assert.AreEqual(90, BeamTiers.UpgradePrice(settings, true, BeamTiers.MkI, BeamTiers.MkII));
-                Assert.AreEqual(360, BeamTiers.UpgradePrice(settings, true, BeamTiers.MkII, BeamTiers.MkIII));
-                Assert.AreEqual(1920, BeamTiers.UpgradePrice(settings, false, BeamTiers.MkIII, BeamTiers.MkIV));
-                Assert.AreEqual(1440, BeamTiers.UpgradePrice(settings, true, BeamTiers.MkIII, BeamTiers.MkIV));
                 Assert.AreEqual(40 * Unit, BeamTiers.MaxStepVolume, "Lanes are sized for the biggest packet");
                 Assert.AreEqual(BeamChain.Lump, BeamTiers.StepVolume(BeamTiers.MkI), "Mk I moves the former 1 m³ lumps");
             }

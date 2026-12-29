@@ -67,14 +67,14 @@ namespace PlanetHarvest.Logistics
             return logic != null ? FindJunction(logic.Id) : null;
         }
 
-        /// <summary>What turning a mast of a tier into a junction costs on top of the mast.</summary>
-        public int JunctionPriceOf(int tier) => MastPriceOf(tier);
+        /// <summary>What turning a mast into a junction costs on top of the mast.</summary>
+        public int JunctionPrice => MastPrice;
 
         /// <summary>Credits invested in a node, handed back when it is removed.</summary>
         public int RefundOf(BeamLine line, int node) => line.Branch && line.MastCount == 0 ? 0
-            : line.IsFunnel(node) ? HopperPriceOf(line.Tier(0)) : NodeFactor(line, node) * MastPriceOf(line.Tier(node));
+            : line.IsFunnel(node) ? HopperPrice : NodeFactor(line, node) * MastPrice;
 
-        /// <summary>A junction mast counts as two masts of its tier.</summary>
+        /// <summary>A junction mast counts as two masts.</summary>
         private static int NodeFactor(BeamLine line, int node) => line.JunctionAt(node) != null ? 2 : 1;
 
         // ------------------------------------------------------------------ branch and merge
@@ -111,7 +111,7 @@ namespace PlanetHarvest.Logistics
             var junction = JunctionOf(line, node);
             if (junction == null)
             {
-                price = JunctionPriceOf(line.Tier(node));
+                price = JunctionPrice;
                 return null;
             }
             int leaving = 0;
@@ -167,7 +167,7 @@ namespace PlanetHarvest.Logistics
             var junction = JunctionOf(into, node);
             if (junction == null)
             {
-                price = JunctionPriceOf(into.Tier(node));
+                price = JunctionPrice;
                 // The junction would deliver to wherever the chain runs; its own beginning may not lie there.
                 if (open == into || BeamLinks.TargetMakesCircle(this, index, into.Port > 0 ? 0 : into.EndpointId)) return "link.circle";
                 if (CarriesRefused(open, into)) return "build.portMaterial";
@@ -409,7 +409,7 @@ namespace PlanetHarvest.Logistics
             Array.Clear(spillLoad, 0, spillLoad.Length);
             AddLoad(junction, spillLoad);
             if (!Fits(spillLoad, spill)) { reason = UI.Localization.Text("beam.spillFull"); return false; }
-            int refund = 2 * MastPriceOf(junction.Logic.Tier);
+            int refund = 2 * MastPrice;
             var building = Active;
             MoveAll(junction.Logic.Loop, spill);
             BeamLine arriving = junction.Arriving.Count > 0 ? junction.Arriving[0] : null, onward = null;

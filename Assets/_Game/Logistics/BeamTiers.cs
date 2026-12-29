@@ -8,7 +8,7 @@ namespace PlanetHarvest.Logistics
     /// Tractor-beam tiers Mk I-IV (index 0-3) as a pure table (plan section 6.1; Mk IV, the hover node, ENTSCHEIDUNGEN.md
     /// #197). The tier numbers are save and network data: append, never renumber. Every node of a chain (hopper, mast)
     /// has its own tier; it applies to what the node sends: the next segment, or for the last mast the hand-over to the
-    /// target. Mk I is never read from the tables below: its range, port range, hopper size and prices come from
+    /// target. Mk I is never read from the tables below: its range, port range and hopper size come from
     /// <see cref="BeamSettings"/> (TractorBeam.asset), its step amount is <see cref="BeamChain.Lump"/>. Mk II and III are
     /// fixed here and never fall below Mk I. Mk IV nodes hover (<see cref="Hovers"/>): they never sink and are built up to
     /// <see cref="HoverMaxHeight"/> above the ground.
@@ -22,15 +22,13 @@ namespace PlanetHarvest.Logistics
         public const int Highest = Count - 1;
 
         // Index 0 (Mk I) is a placeholder; Mk I values come from BeamSettings / BeamChain.Lump.
-        // Mk IV (#197): 40 m³ per step = 4 800 m³/min, reach 20 m, hopper and prices × 4 of Mk III, licence after the Dry Sea stage.
+        // Mk IV (#197): 40 m³ per step = 4 800 m³/min, reach 20 m, hopper × 4 of Mk III, licence after the Dry Sea stage.
         private static readonly int[] StepFactors = { 1, 4, 16, 40 };
         /// <summary>A water line carries this many times the volume of a solid line of the same tier (#244).</summary>
         public const int WaterFactor = 5;
         private static readonly float[] NodeRanges = { 0, 12, 16, 20 };
         private static readonly float[] PortRanges = { 0, 13, 16, 20 };
         private static readonly int[] HopperSizes = { 0, 24, 96, 384 };
-        private static readonly int[] MastPrices = { 0, 160, 640, 2560 };
-        private static readonly int[] HopperPrices = { 0, 120, 480, 1920 };
         private static readonly int[] LicensePrices = { 0, 600, 6000, 40000 };
         private static readonly int[] LicenseContractCounts = { 0, Gate.FirstEbb, Gate.GreatEbb, Gate.DrySea };
         private static readonly string[] Numerals = { "I", "II", "III", "IV" };
@@ -107,26 +105,6 @@ namespace PlanetHarvest.Logistics
             tier = Clamp(tier);
             return tier == MkI ? settings.PortRange : Math.Max(settings.PortRange, PortRanges[tier]);
         }
-
-        public static int MastPrice(BeamSettings settings, int tier)
-        {
-            tier = Clamp(tier);
-            return tier == MkI ? settings.MastPrice : MastPrices[tier];
-        }
-
-        public static int HopperPrice(BeamSettings settings, int tier)
-        {
-            tier = Clamp(tier);
-            return tier == MkI ? settings.HopperPrice : HopperPrices[tier];
-        }
-
-        /// <summary>Price of a node (hopper or mast) at a tier = credits invested in it (refund on removal).</summary>
-        public static int NodePrice(BeamSettings settings, bool hopper, int tier) =>
-            hopper ? HopperPrice(settings, tier) : MastPrice(settings, tier);
-
-        /// <summary>Upgrade price of a standing node: the difference of the two tier prices.</summary>
-        public static int UpgradePrice(BeamSettings settings, bool hopper, int from, int to) =>
-            Math.Max(0, NodePrice(settings, hopper, to) - NodePrice(settings, hopper, from));
 
         /// <summary>One-time licence price of a tier (Mk I: none).</summary>
         public static int LicensePrice(int tier) => LicensePrices[Clamp(tier)];

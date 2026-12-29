@@ -814,7 +814,7 @@ namespace PlanetHarvest.UI
                         view.Name.text = Localization.Text("build.hopper");
                         view.Line1.text = Localization.Text("inv.bpHopper");
                         // Price of the selected build tier; the tier is named once a higher one is licensed.
-                        view.Line2.text = TierPrice(beams, beams.HopperPriceOf(beams.BuildTier));
+                        view.Line2.text = TierPrice(beams, beams.HopperPrice);
                         unlocked = beams.Unlocked;
                         buildable = unlocked;
                         view.Status.text = unlocked ? Localization.Text("inv.bpReady")
@@ -827,7 +827,7 @@ namespace PlanetHarvest.UI
                         view.Name.text = Localization.Text("hotbar.mast");
                         // Reach and price of the selected build tier (Mk I: the TractorBeam asset values).
                         view.Line1.text = Localization.Format("inv.bpMast", beams.RangeOf(beams.BuildTier));
-                        view.Line2.text = TierPrice(beams, beams.MastPriceOf(beams.BuildTier));
+                        view.Line2.text = TierPrice(beams, beams.MastPrice);
                         unlocked = beams.Unlocked;
                         buildable = unlocked;
                         view.Status.text = !unlocked ? Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts)

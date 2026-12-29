@@ -216,7 +216,6 @@ namespace PlanetHarvest.UI
             ["route.flow"] = ("Durchsatz", "Throughput"),
             ["route.flowOf"] = ("{0} / {1} m³/min", "{0} / {1} m³/min"),
             ["route.backlog"] = ("Rückstau", "Backlog"),
-            ["route.upgradeTo"] = ("Auf Mk {0} · {1} Cr", "To Mk {0} · {1} Cr"),
             // --- device parts: panels (links, teleports, help, route)
             ["ship.amount"] = ("{0}/{1} m³", "{0}/{1} m³"),
             ["platform.depth"] = ("{0:0.0} m tief", "{0:0.0} m deep"),

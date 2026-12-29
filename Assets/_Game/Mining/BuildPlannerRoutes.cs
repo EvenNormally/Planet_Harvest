@@ -33,7 +33,7 @@ namespace PlanetHarvest.Mining
         private bool routeStarted, routeDirty, routeTakesPoint;
         private string routeRefused, routeStartName;
         private float routePlanAt, routeCancelSince = -1;
-        private int routeTier = -1, routeSignature;
+        private int routeSignature;
 
         /// <summary>What the preview would build now (valid while <see cref="BuildChoice.Route"/> is active).</summary>
         public RoutePlan Route => routePlan;
@@ -42,16 +42,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Points set so far (the first mast of a route from the ground counts).</summary>
         public int RoutePoints => routePoints.Count;
 
-        /// <summary>Tier of the planned route: the one picked with the tier key, else the beam build tier below the hover node.</summary>
-        public int RouteTier
-        {
-            get
-            {
-                var beams = miner ? miner.Beams : null;
-                if (beams == null) return 0;
-                return Mathf.Clamp(routeTier >= 0 ? routeTier : Mathf.Min(beams.BuildTier, BeamTiers.MkIII), 0, beams.License);
-            }
-        }
+        /// <summary>Tier of the planned route: the licensed one (#560).</summary>
+        public int RouteTier => miner && miner.Beams ? miner.Beams.BuildTier : 0;
 
         private bool RouteHovers => Active == BuildChoice.Route && BeamTiers.Hovers(RouteTier);
 
@@ -79,7 +71,6 @@ namespace PlanetHarvest.Mining
             float height = HoverHeight;
             if (RouteHovers) ReadHoverInput(scroll);
             if (!Mathf.Approximately(height, HoverHeight)) routeDirty = true;
-            if (Input.Tier) CycleRouteTier();
             Evaluate();
             Show();
             if (Time.frameCount <= armedFrame) return true;
@@ -99,22 +90,6 @@ namespace PlanetHarvest.Mining
             if (routePoints.Count == 0 && routeStart.startLine == 0 && !routeStart.HasSource) ClearStart();
             routeDirty = true;
             return true;
-        }
-
-        /// <summary>Next tier within the licence, hover nodes (Mk IV) included: a route picks its masts by the tier alone.</summary>
-        public void CycleRouteTier()
-        {
-            var beams = miner ? miner.Beams : null;
-            if (beams == null) return;
-            if (beams.License <= BeamTiers.MkI)
-            {
-                miner.Notify(Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(BeamTiers.MkII)));
-                return;
-            }
-            routeTier = RouteTier >= beams.License ? BeamTiers.MkI : RouteTier + 1;
-            SoundBoard.Play(SoundId.BuildLevel);
-            routeDirty = true;
-            miner.Notify(Localization.Format("build.tierChosen", BeamTiers.Numeral(routeTier), beams.RangeOf(routeTier), beams.MastPriceOf(routeTier)));
         }
 
         /// <summary>Confirm: sets the start or the next point; at a target the whole route is built.</summary>
@@ -315,11 +290,9 @@ namespace PlanetHarvest.Mining
 
         private string RouteHint()
         {
-            string tier = BeamTiers.Numeral(RouteTier);
             return routeStarted
-                ? Localization.Format("route.hint", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"), InputHints.Chip("Build/Finish"),
-                    InputHints.Chip("Build/Tier"), tier)
-                : Localization.Format("route.hintStart", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"), InputHints.Chip("Build/Tier"), tier);
+                ? Localization.Format("route.hint", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"), InputHints.Chip("Build/Finish"))
+                : Localization.Format("route.hintStart", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"));
         }
 
         // ------------------------------------------------------------------ display

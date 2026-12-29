@@ -37,7 +37,7 @@ namespace PlanetHarvest.Tests
             var director = TestWorldDriver.Director;
             var planet = game.Miner.Planet.transform;
             var first = beams.Lines[0];
-            var line = beams.Lines.Last(l => l.MastCount > 0 && l.Tier(1) < BeamTiers.MkIII);
+            var line = beams.Lines.Last(l => l.MastCount > 0);
             Assert.AreNotSame(first, line, "precondition");
             CollectionAssert.AllItemsAreUnique(beams.Lines.Select(l => l.Id).ToArray());
 
@@ -48,28 +48,25 @@ namespace PlanetHarvest.Tests
                 guest.Join(Port);
                 yield return Until(guest, () => guest.Ready, "the guest has the world");
 
-                void Upgrade(int id, int nodes)
-                {
-                    Vector3 foot = planet.TransformPoint(line.NodeLocal(1)), up = (foot - planet.position).normalized;
-                    guest.SendBeamNode("beam_upgrade", id, 1, nodes, -1, foot, up);
-                }
+                Vector3 foot = planet.TransformPoint(line.NodeLocal(1)), up = (foot - planet.position).normalized;
+                void Shorten(int id, int nodes) => guest.SendBeamNode("beam_route", id, 1, nodes, (int)RouteAction.RemoveFrom, foot, up);
 
                 // The host removes the first chain: every index moves, the ids stay.
-                int gone = first.Id, id = line.Id, tier = line.Tier(1);
+                int gone = first.Id, id = line.Id;
                 var bin = new HarvestInventory(long.MaxValue / 8);
                 for (int node = first.MastCount; node >= 0; node--)
                     Assert.IsTrue(beams.TryRemoveNode(first, node, game.Miner.Elevator.Freight, bin, out string reason), reason);
                 director.Ledger.Discard(bin);
                 Assert.IsNull(beams.FindLine(gone));
-                var others = beams.Lines.Where(l => l != line && l.MastCount > 0).Select(l => l.Tier(1)).ToArray();
-                Upgrade(id, line.NodeCount);
-                yield return Until(guest, () => line.Tier(1) == tier + 1, "the named chain is upgraded");
-                CollectionAssert.AreEqual(others, beams.Lines.Where(l => l != line && l.MastCount > 0).Select(l => l.Tier(1)).ToArray(), "no other chain");
+                var others = beams.Lines.Where(l => l != line).Select(l => l.NodeCount).ToArray();
+                Shorten(id, line.NodeCount);
+                yield return Until(guest, () => line.NodeCount == 1, "the named chain is taken down from its first mast on");
+                CollectionAssert.AreEqual(others, beams.Lines.Where(l => l != line).Select(l => l.NodeCount).ToArray(), "no other chain");
 
                 // A chain that is gone or changed meanwhile is refused.
-                Upgrade(gone, first.NodeCount);
+                Shorten(gone, 2);
                 yield return Until(guest, () => guest.Notice == "place.gridChanged", "the removed chain is refused");
-                Assert.AreEqual(tier + 1, line.Tier(1));
+                Assert.AreEqual(1, line.NodeCount);
             }
             game.Miner.Crew.StopSession();
 
@@ -291,7 +288,7 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             var planet = miner.Planet.transform;
             var old = NetworkPlayTests.LongestChain(beams);
-            int port = old.Port, tier = old.Tier(1) - 1;
+            int port = old.Port, tier = beams.BuildTier;
             Vector3 from = old.NodeLocal(0), foot = planet.TransformPoint(from), up = (foot - planet.position).normalized;
             var bin = new HarvestInventory(long.MaxValue / 8);
             Assert.IsTrue(beams.TryRemoveFrom(old, 0, freight, bin, out string reason), reason);
@@ -304,9 +301,12 @@ namespace PlanetHarvest.Tests
                 yield return Until(guest, () => guest.Ready, "the guest has the world");
                 void Send(string kind, int id, string text) => guest.SendText(kind, id, text, foot, up);
                 int lines = beams.Lines.Count;
-                var order = new RouteOrder { points = new[] { from }, port = port, tier = tier };
+                var order = new RouteOrder { points = new[] { from }, port = port, tier = 0 };
                 var plan = new RoutePlan();
+                order.tier = tier;
                 Assert.IsTrue(beams.PlanRoute(order, plan), plan.Reason);
+                // The host builds with the crew's licence, whatever tier an order names (#560).
+                order.tier = 0;
                 Send("route_build", 0, "{ broken");
                 Send("route_build", 0, JsonUtility.ToJson(order));
                 yield return Until(guest, () => beams.Lines.Count == lines + 1, "the guest's route stands");
@@ -321,9 +321,7 @@ namespace PlanetHarvest.Tests
 
                 int nodes = line.NodeCount;
                 Vector3 mast = planet.TransformPoint(line.NodeLocal(1));
-                guest.SendBeamNode("beam_route", line.Id, 1, nodes, (int)RouteAction.Upgrade, mast, up);
-                yield return Until(guest, () => line.Tier(1) == tier + 1, "the guest raises the whole route");
-                for (int n = 0; n < nodes; n++) Assert.AreEqual(tier + 1, line.Tier(n));
+                for (int n = 0; n < nodes; n++) Assert.AreEqual(tier, line.Tier(n));
                 guest.SendBeamNode("beam_route", line.Id, 1, nodes - 1, (int)RouteAction.Remove, mast, up);
                 yield return Until(guest, () => guest.Notice == "place.gridChanged", "an action on an older state is refused");
                 Assert.AreEqual(nodes, line.NodeCount);

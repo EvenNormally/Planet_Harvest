@@ -232,8 +232,7 @@ namespace PlanetHarvest.UI
             ["beam.removeMastsFirst"] = ("Erst die Masten dieser Kette abbauen", "Remove this chain's masts first"),
             ["beam.spillFull"] = ("Kein Platz für den Inhalt", "No room for the contents"),
             ["beam.hopperMixed"] = ("Filter: gemischt", "Filter: mixed"),
-            ["beam.licenseBought"] = ("Strahl-Lizenz Mk {0} erworben", "Beam licence Mk {0} bought"),
-            ["beam.upgraded"] = ("Auf Mk {0} aufgerüstet", "Upgraded to Mk {0}"),
+            ["beam.licenseBought"] = ("Strahl-Lizenz Mk {0} · {1} Masten und Trichter aufgerüstet", "Beam licence Mk {0} · {1} masts and hoppers upgraded"),
             ["beam.selected"] = ("Kette wird verlängert", "Extending this chain"),
             ["beam.selectRefused"] = ("Diese Kette kann nicht verlängert werden", "This chain cannot be extended"),
             ["build.partRemoved"] = ("Teil abgebaut · Preis erstattet", "Part removed · price refunded"),
@@ -438,8 +437,6 @@ namespace PlanetHarvest.UI
             ["chain.limitNoTarget"] = ("kein Ziel", "no target"),
             ["chain.backlog"] = ("Rückstau {0} m³", "backlog {0} m³"),
             // Build tiers in the build mode (plan 6.1)
-            ["build.hintTier"] = ("{1} Stufe Mk {0}", "{1} Tier Mk {0}"),
-            ["build.tierChosen"] = ("Baustufe Mk {0} · Reichweite {1:0.#} m · {2} Credits", "Build tier Mk {0} · range {1:0.#} m · {2} credits"),
             ["inv.bpTier"] = ("Mk {0} · {1} Credits", "Mk {0} · {1} credits"),
             // Hotbar tile captions (short: the tile is 84 px wide)
             ["hotbar.robot"] = ("Präzision", "Precision"),

@@ -33,9 +33,7 @@ namespace PlanetHarvest.Tests
             var beams = miner.Beams;
             while (beams.License < BeamTiers.MkIV)
                 Assert.IsTrue(beams.TryBuyLicense(miner.Elevator.Freight, out var reason), reason);
-            Assert.AreEqual(BeamTiers.MkIII, beams.BuildTier, "Buying Mk IV keeps the standing tier for hopper and mast");
-            beams.BuildTier = BeamTiers.MkIV;
-            Assert.AreEqual(BeamTiers.MkIV, beams.BuildTier);
+            Assert.AreEqual(BeamTiers.MkIV, beams.BuildTier, "New nodes have the licensed tier (#560)");
             yield return null;
             ready(miner);
         }

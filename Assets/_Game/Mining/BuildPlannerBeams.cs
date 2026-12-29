@@ -442,14 +442,10 @@ namespace PlanetHarvest.Mining
         private string BeamHint()
         {
             string snap = Localization.Text(Snap ? "settings.on" : "settings.off");
-            string hint = MastTool
+            return MastTool
                 ? Localization.Format(HasChain ? "build.hintMast" : "build.hintMastFree", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"),
                     InputHints.Chip("Build/Snap"), snap)
                 : Localization.Format("build.hint", InputHints.Chip("Build/Confirm"), InputHints.Chip("Build/Cancel"), InputHints.Chip("Build/Snap"), snap);
-            // The tier key only matters once a higher tier is licensed.
-            if (miner.Beams.License > 0)
-                hint += "   " + Localization.Format("build.hintTier", BeamTiers.Numeral(miner.Beams.BuildTier), InputHints.Chip("Build/Tier"));
-            return hint;
         }
 
         /// <summary>There is something the cancel key ends before it leaves the tool.</summary>
@@ -500,7 +496,8 @@ namespace PlanetHarvest.Mining
             var shown = ShownResult();
             Vector3 foot = shown.Pose.position;
             bool hopper = moving == BuildMove.Node ? movingLine.IsFunnel(movingNode) : jointLine != null ? jointLine.IsFunnel(jointNode) : Part == BeamPart.Funnel;
-            bool hovers = jointLine != null ? BeamTiers.Hovers(jointLine.Tier(jointNode)) : HoverPreview;
+            bool hovers = jointLine != null ? BeamTiers.Hovers(jointLine.Tier(jointNode))
+                : HoverPreview || moving == BuildMove.None && BeamTiers.Hovers(beams.BuildTier);
             ghost.Show(hopper ? (hovers ? Art.GameModel.HoverHopper : Art.GameModel.BeamHopper)
                 : hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, miner.Elevator.Models);
             ghost.Pose(shown, miner.Placement.Catalog.Footprint(hopper ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast), airTarget || hovers);

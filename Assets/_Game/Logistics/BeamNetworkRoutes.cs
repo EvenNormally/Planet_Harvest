@@ -177,7 +177,7 @@ namespace PlanetHarvest.Logistics
             if (first.Reason == null && NodeStandsAt(first.Foot)) first.Reason = "place.blocked";
             first.Fixed = true;
             plan.Nodes.Add(first);
-            plan.Price += MastPriceOf(plan.Tier);
+            plan.Price += MastPrice;
             if (first.Reason == null) return true;
             plan.BadNode = 0;
             return plan.Fail(first.Reason, first.Argument);
@@ -230,7 +230,7 @@ namespace PlanetHarvest.Logistics
             end.FromStart = plan.NewLine && (order.HasSource || order.HasEnd);
             bool stands = RoutePlanner.Plan(start, way, first - LinkSlack, RangeOf(plan.Tier) - LinkSlack, Settings.MinimumSpacing, mastSite, planned, end);
             plan.Nodes.AddRange(planned);
-            plan.Price += planned.Count * MastPriceOf(plan.Tier);
+            plan.Price += planned.Count * MastPrice;
             Vector3 at = start;
             foreach (var node in planned) { plan.Length += Vector3.Distance(at, node.Foot); at = node.Foot; }
             if (end.Kind != RouteEndKind.Open)
@@ -288,7 +288,7 @@ namespace PlanetHarvest.Logistics
             var carried = Carrier(plan);
             if (junction == null)
             {
-                plan.Price += JunctionPriceOf(into.Tier(node));
+                plan.Price += JunctionPrice;
                 plan.Junctions++;
                 // Back into the same chain only further down: a bypass, not a circle.
                 if (into == plan.Line) { if (plan.Extends || node <= order.startNode) return "link.circle"; }
@@ -428,7 +428,7 @@ namespace PlanetHarvest.Logistics
                     node -= order.startNode;
                 }
             }
-            if (plan.Masts > 0) wallet.Spend(plan.Masts * MastPriceOf(plan.Tier));
+            if (plan.Masts > 0) wallet.Spend(plan.Masts * MastPrice);
             for (; next < plan.Nodes.Count; next++)
             {
                 line.Chain.AddSegment(plan.Tier);
@@ -456,42 +456,6 @@ namespace PlanetHarvest.Logistics
             line.Yaws.Add(0);
             line.Foundations.Add(node.Foundation);
             line.FallSpeeds.Add(0);
-        }
-
-        // ------------------------------------------------------------------ whole chain: tier
-        /// <summary>Price to raise every node of a chain to a tier (nodes already there cost nothing); 0 = nothing to do.</summary>
-        public int RouteUpgradePrice(BeamLine line, int tier)
-        {
-            int price = 0;
-            if (line != null && tier <= BeamTiers.Highest)
-                for (int node = 0; node < line.NodeCount; node++) price += Math.Max(0, UpgradePrice(line, node, tier));
-            return price;
-        }
-
-        /// <summary>The tier the whole chain would be raised to next: one above its weakest node, at most the standing licence.</summary>
-        public int NextRouteTier(BeamLine line)
-        {
-            int lowest = BeamTiers.Highest;
-            for (int node = 0; node < line.NodeCount; node++) lowest = Math.Min(lowest, line.Tier(node));
-            return lowest + 1;
-        }
-
-        /// <summary>Raises every node below <paramref name="tier"/> to it for one price, or none. The reason is localized.</summary>
-        public bool TryUpgradeRoute(BeamLine line, int tier, EarthFreight wallet, out string reason)
-        {
-            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
-            if (line == null || !lines.Contains(line)) { reason = UI.Localization.Text("place.gridChanged"); return false; }
-            int price = tier < 0 ? 0 : RouteUpgradePrice(line, tier);
-            if (price == 0) { reason = UI.Localization.Text("bank.maxed"); return false; }
-            if (tier > License) { reason = UI.Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(tier)); return false; }
-            if (!wallet.Spend(price)) { reason = UI.Localization.Format("place.credits", price); return false; }
-            // A higher tier always takes: hoppers and loops only grow.
-            for (int node = 0; node < line.NodeCount; node++) if (line.Tier(node) < tier) SetNodeTier(line, node, tier);
-            line.LinksDirty = true;
-            line.LayoutRevision++;
-            LayoutRevision++;
-            reason = null;
-            return true;
         }
 
         // ------------------------------------------------------------------ whole chain: direction
@@ -577,7 +541,7 @@ namespace PlanetHarvest.Logistics
             {
                 if (line.JunctionAt(node) != null) continue;
                 bool hopperNow = line.IsFunnel(node), hopperThen = funnel && node == last;
-                price += (hopperThen ? HopperPriceOf(line.Tier(node)) : MastPriceOf(line.Tier(node))) - (hopperNow ? HopperPriceOf(line.Tier(node)) : MastPriceOf(line.Tier(node)));
+                price += (hopperThen ? HopperPrice : MastPrice) - (hopperNow ? HopperPrice : MastPrice);
             }
             return null;
         }

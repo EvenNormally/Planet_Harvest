@@ -383,7 +383,6 @@ namespace PlanetHarvest.UI
             FillUpgrade(DeviceText.EntryId(mining, shown), Building);
             if (!upgradePossible) { Insist(Tile.Upgrade); return; }
             if (shown.Kind == DeviceKind.Building) mining.Buildings.TryUpgrade(shown.Id);
-            else if (shown.Kind == DeviceKind.Node) mining.UpgradeBeamNode(shown.Line, shown.Node);
             Redraw();
         }
 
@@ -570,15 +569,16 @@ namespace PlanetHarvest.UI
             }
             else
             {
-                price = mining.Beams.UpgradePrice(shown.Line, shown.Node, at + 1);
-                if (at + 1 > mining.Beams.License) { problem = "beam.licenseNeeded"; argument = BeamTiers.Numeral(at + 1); }
-                else if (freight.Credits < price) { problem = "place.credits"; argument = price; }
+                // Masts and funnels get their tier with the licence, all at once and for free (#560).
+                price = 0;
+                problem = "beam.licenseNeeded";
+                argument = BeamTiers.Numeral(at + 1);
             }
             upgradePossible = problem == null;
             string step = shown.Kind == DeviceKind.Node ? Localization.Format("panel.beamLevel", BeamTiers.Numeral(at), BeamTiers.Numeral(at + 1))
                 : Localization.Format("panel.upgradeLevel", at + 1, at + 2);
             int count = BuildCardFacts.Upgrade(id, at, Context, steps);
-            upgradeText = Localization.Format("garage.upgrade", price) + "  ·  " + step;
+            upgradeText = building != null ? Localization.Format("garage.upgrade", price) + "  ·  " + step : step;
             if (count > 0) upgradeText += "\n" + FactText.Upgrades(steps, count, "  ·  ");
             if (problem != null) upgradeText += "\n" + Warning(Localization.Format(problem, argument));
         }
