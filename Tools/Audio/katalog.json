@@ -417,6 +417,11 @@
   {"id": "FoosballBounce", "nr": 379, "g": "einrichtung", "a": "1", "n": 4, "s": [0.04, 0.2], "ziel": -32, "luecke": 0.03, "text": "Table football: ball bounces off the rail or a figure, small wooden tock"},
   {"id": "FoosballRoll", "nr": 380, "g": "einrichtung", "a": "L", "n": 1, "s": [2.5, 4.0], "k": "maschine", "ziel": -34, "r": 12.0, "text": "Table football: small hard ball rolling over the board (level follows its speed)"},
   {"id": "TableGoal", "nr": 381, "g": "einrichtung", "a": "1", "n": 2, "s": [0.9, 1.6], "ziel": -25, "pitch": 0.0, "text": "Goal at a games table: ball or puck tumbles down the chute, then a short happy flourish of three notes"},
-  {"id": "TableWin", "nr": 382, "g": "einrichtung", "a": "1", "n": 1, "s": [1.5, 2.2], "ziel": -24, "pitch": 0.0, "text": "Game won at a games table: small cheerful fanfare, toy-like, not pompous"}
+  {"id": "TableWin", "nr": 382, "g": "einrichtung", "a": "1", "n": 1, "s": [1.5, 2.2], "ziel": -24, "pitch": 0.0, "text": "Game won at a games table: small cheerful fanfare, toy-like, not pompous"},
+  {"id": "UnlockCard", "nr": 383, "g": "ui", "a": "1", "n": 1, "s": [0.25, 0.5], "text": "Unlock card appears after a stage: bright soft tick with a short bell, pitch is raised per card by code"},
+  {"id": "LockOpen", "nr": 384, "g": "ui", "a": "1", "n": 1, "s": [0.3, 0.6], "text": "Padlock of a new menu entry springs open: small metal latch click and a tiny sparkle"},
+  {"id": "StationShutter", "nr": 385, "g": "station", "a": "1", "n": 1, "s": [2.6, 3.4], "text": "Cupola shutters of the station fold open: servo motor run with a soft mechanical stop at the end"},
+  {"id": "PlanetReveal", "nr": 386, "g": "ui", "a": "1", "n": 1, "s": [8.0, 12.0], "k": "signal", "stereo": true, "vorlauf": true, "text": "First view of the planet from the cupola: slow swelling pad with a high clear tone as the sun rises over the rim, awe not triumph"},
+  {"id": "Achievement", "nr": 387, "g": "ui", "a": "1", "n": 1, "s": [0.9, 1.6], "k": "signal", "text": "Achievement earned: two warm rising notes with a stamped ending"}
  ]
 }

@@ -77,6 +77,31 @@ def StationFanLoop(v, rnd):
     return mix((bed, 0), (whirr, -21), (hum, -30))
 
 
+def StationShutter(v, rnd):
+    """The petals of the cupola fold open: the latch ring turns free, three geared motors (one deep and carrying, two small ones
+    a moment behind it) run up, hold and slow down again, the hinges purr along, and the petals come to rest one after another
+    in their rubber stops, the last and lowest one with the frame of the cupola under it."""
+    seconds = 3.05
+    t = times(seconds)
+    x = np.zeros(len(t))
+    for k, (low, high, start, end) in enumerate([(46, 92, 0.05, 2.55), (68, 137, 0.13, 2.62), (91, 184, 0.22, 2.70)]):
+        x += normalize(servo(seconds, rnd, low, high, start, end, teeth=11 + 2 * k, rough=0.45), 0) * db([-3, -7, -11][k])
+    u = np.clip((t - 0.08) / 2.55, 0, 1)
+    speed = np.clip(np.minimum(u / 0.22, (1 - u) / 0.30), 0, 1)
+    speed = speed * speed * (3 - 2 * speed)
+    hinge = sweep(noise(seconds, rnd, "pink"), "band", 260 + 520 * speed, q=1.1) * speed * (1 + 0.25 * np.sin(2 * np.pi * 9 * t))
+    ring_ = modal(0.12, [(310, 0.014, 1), (560, 0.012, 0.7), (1130, 0.007, 0.4), (1920, 0.004, 0.2)], strike=noise(0.003, rnd))
+
+    def rest(tone):
+        return normalize(modal(0.28, [(tone, 0.040, 1.0), (tone * 1.96, 0.030, 0.9), (tone * 3.3, 0.018, 0.6), (tone * 6.1, 0.008, 0.2)],
+                               strike=noise(0.009, rnd, "pink")), 0)
+
+    x = mix((shelf(lowpass(normalize(x, 0), 4200), 420, 6), -11), (normalize(hinge, 0), -16), (normalize(ring_, 0), -9),
+            (rest(196), -11, 2.50), (rest(174), -9, 2.58), (drive(rest(110), 1.5), -3, 2.67),
+            (normalize(lowpass(ring_, 1500), 0), -15, 2.70))
+    return _cabin(x, rnd, 0.18, 0.6, most=3.2)
+
+
 def BayArms(v, rnd):
     """Two robot arms reach in: shoulders (deep), elbows, then the quick wrists, each geared motor with its own travel, an air
     brake letting go first and a small clack where every joint stops; the last one locks."""
