@@ -8,7 +8,7 @@ import math
 from mathutils import Matrix, Vector
 
 import station_layout as L
-from sta_innen import DH, DW, WALL, _keys, cross_wall, door_frame, rack, screen, sign_plate
+from sta_innen import DH, DW, WALL, _keys, cross_wall, door_frame, plinth, rack, screen, sign_plate
 from station_kit import Pen, X, Y, Z, bone_frame, dice, end_pen, room_pen
 
 ACCENT = {"Cupola": "st_mint", "Tools": "st_orange", "Upgrades": "st_mint", "Quarters": "st_orange"}
@@ -113,9 +113,6 @@ def duct(g, i):
     for k in range(m):
         x = a + d * (k + 0.5)
         g.span((x - 0.026, x + 0.026), (-DUCT + 0.012, DUCT - 0.012), (-0.024 if k % 2 else -0.022, 0.0), "st_shade" if k % 2 else "st_dark", 0.0)
-        if k % 2:
-            for s in (-1, 1):
-                g.screw((x, s * 0.070, 0.0), Z, 0.008, "st_seam")
 
 
 # ------------------------------------------------------------------ lens, iris, rings
@@ -179,24 +176,28 @@ def lens(r, p, q):
             if k % 18 == 9:
                 continue
             g.span((1.512, 1.560 if major else 1.532), (-0.004, 0.004) if not major else (-0.009, 0.009), (-0.004, 0.0072), "st_orange" if major else "st_seam", 0.0)
-        for k in range(24):
-            a = math.radians(15 * k + 7.5)
-            f.screw((1.582 * math.cos(a), 1.582 * math.sin(a), 0.004), Z, 0.010, "st_seam")
+        for k in range(12):
+            a = math.radians(30 * k + 7.5)
+            f.screw((1.580 * math.cos(a), 1.580 * math.sin(a), 0.004), Z, 0.017, "st_dark")
     # trench: lining, stators, outer rim
     f.hoop((0, 0, 0), Z, T0 - 0.02, T1 + 0.02, SLAB - 0.016, -0.088, "st_black", 72, lv=0)
     if lod0:
         for k in range(48):
             f.sector([(T0 + 0.022, -0.092), (T1 - 0.022, -0.092), (T1 - 0.022, -0.072), (T0 + 0.022, -0.072)], 7.5 * k + 0.8, 7.5 * k + (3.0 if k % 2 else 4.8), "glow_mint" if k % 2 else "st_foil_dark", 1)
-    band(f, T1, HOLE - 0.006, SLAB - 0.01, 0.004, "st_shade", 84, lv=1)
+    band(f, T1, HOLE - 0.006, SLAB - 0.01, 0.004, "st_frame", 84, lv=1)            # dark steel collar, warning stripes towards the four doors
     if lod0:
+        for k in range(4):
+            f.sector([(T1 + 0.012, -0.004), (HOLE - 0.018, -0.004), (HOLE - 0.018, 0.0085), (T1 + 0.012, 0.0085)], 90 * k - 18, 90 * k + 18, "st_hazard", 8)
         for k in range(48):
+            if min(k % 12, 12 - k % 12) <= 2:
+                continue
             if k % 6 == 3:                                                      # the corners, where the ducts begin
                 g = spun(f, 7.5 * k)
                 g.span((T1 + 0.012, HOLE - 0.016), (-0.10, 0.10), (-0.004, 0.0085), "st_dark", 0.0)
                 g.span((T1 + 0.024, T1 + 0.040), (-0.07, 0.07), (0.002, 0.0125), "glow_mint", 0.0)
             else:
                 g = spun(f, 7.5 * k)
-                g.span((T1 + 0.014, HOLE - 0.020), (-0.010, 0.010), (-0.004, 0.0075), "st_mint" if k % 2 else "st_seam", 0.0)
+                g.span((T1 + 0.014, HOLE - 0.020), (-0.010, 0.010), (-0.004, 0.0075), "st_orange" if k % 2 else "st_seam", 0.0)
 
 
 BLADES, TWIST = 9, 52.0
@@ -229,12 +230,8 @@ def iris(r):
     for k in range(BLADES):
         # the blades lean like a fan of sheets
         swirl(f, 360 / BLADES * k, lambda rad: math.radians(12.5) + 0.004 / rad, ((-1, -0.026), (-1, -0.015), (-0.42, -0.002), (1, -0.009), (1, -0.026)), "st_floor_dark" if k % 2 else "st_dark")
-        for d, c in ((-6.0, "st_seam"), (0.0, "st_orange"), (6.0, "st_seam")):  # joint of the blade in the outer rim
-            a = math.radians(360 / BLADES * k + TWIST + d)
-            if c == "st_orange":
-                f.tube((1.111 * math.cos(a), 1.111 * math.sin(a), -0.004), (1.111 * math.cos(a), 1.111 * math.sin(a), 0.0055), 0.013, c, 8, chamfer=0, lv=0)
-            else:
-                f.screw((1.111 * math.cos(a), 1.111 * math.sin(a), 0.002), Z, 0.007, c)
+        a = math.radians(360 / BLADES * k + TWIST)                              # joint of the blade in the outer rim
+        f.tube((1.111 * math.cos(a), 1.111 * math.sin(a), -0.004), (1.111 * math.cos(a), 1.111 * math.sin(a), 0.0055), 0.015, "st_orange", 8, chamfer=0, lv=0)
 
 
 def rings(r):
@@ -281,7 +278,7 @@ def pylon(q, i):
         f.sub(Matrix.Rotation(math.radians(90 * k + 45), 4, 'Z')).span((0.058, 0.082), (-0.017, 0.017), (0.41, 2.47), "st_white", 0.005)
     for k in range(n):
         z = 0.60 + (2.28 - 0.60) * k / (n - 1)
-        f.turned([(0.034, z - 0.022), (0.088, z - 0.022), (0.094, z - 0.012), (0.094, z + 0.012), (0.088, z + 0.022), (0.034, z + 0.022)], "st_shade" if k % 3 else "st_dark", 12, True)
+        f.turned([(0.034, z - 0.022), (0.088, z - 0.022), (0.094, z - 0.012), (0.094, z + 0.012), (0.088, z + 0.022), (0.034, z + 0.022)], "st_frame", 12, True)
         if k % 3 == 0:
             f.hoop((0, 0, z), Z, 0.088, 0.0985, -0.006, 0.006, "st_orange", 16)
     for z, c in ((0.385, "st_orange"), (2.495, "st_orange")):
@@ -291,11 +288,8 @@ def pylon(q, i):
     f.box((0.119, 0, 0.19), (0.016, 0.075, 0.06), "st_dark", bevel=0)
     for k in range(3):
         f.box((0.127, -0.022 + 0.022 * k, 0.19), (0.008, 0.012, 0.036), ("glow_mint", "glow_mint", "glow_orange")[k], bevel=0)
-    for k in range(6):
-        t = math.radians(60 * k + 30)
-        f.screw((0.130 * math.cos(t), 0.130 * math.sin(t), 0.060), Z, 0.007, "st_seam")
     for z in (0.92, 1.76):                                                      # brackets to the corner post
-        f.span((-0.34, -0.07), (-0.022, 0.022), (z - 0.018, z + 0.018), "st_shade", 0.0)
+        f.span((-0.34, -0.07), (-0.022, 0.022), (z - 0.018, z + 0.018), "st_frame", 0.0)
         f.box((-0.075, 0, z), (0.050, 0.10, 0.07), "st_dark", bevel=0)
     for s in (-1, 1):
         f.rail([(-0.10, s * 0.03, 0.28), (-0.17, s * 0.06, 0.28), (-0.17, s * 0.06, 2.66), (-0.10, s * 0.03, 2.66)], 0.012, "st_black" if s > 0 else "st_orange", 0.05, 6)
@@ -320,21 +314,21 @@ def projector(r, p, q):
         c.sector([(1.055, 0.07), (1.215, 0.07), (1.215, 0.086), (1.209, 0.092), (1.061, 0.092), (1.055, 0.086)], 30 * k + 1.4, 30 * k + 28.6, "glow_panel", 6)
         g = spun(c, 30 * k)
         g.span((1.030, 1.240), (-0.013, 0.013), (0.07, 0.100), "st_seam", 0.0)
-        g.screw((1.277, 0.06, 0.0605), Z, 0.010, "st_seam")
+        g.screw((1.274, 0.06, 0.0610), Z, 0.017, "st_dark")
     # heat fins under a guard ring
     for k in range(40):
         g = spun(c, 9 * k + 4.5).sub(bone_frame((0, 0, 0), X, Z, (0, -1, 0)))
         g.plate([(0.470, 0.045), (0.930, 0.045), (0.930, 0.110), (0.700, 0.215), (0.470, 0.240)], -0.004, 0.004, "st_metal", 0.0, lv=0)
-    c.hoop((0, 0, 0), Z, 0.905, 0.945, 0.052, 0.125, "st_shade", 72, 0.006)
+    c.hoop((0, 0, 0), Z, 0.905, 0.945, 0.052, 0.125, "st_frame", 72, 0.006)
     c.hoop((0, 0, 0.19), Z, 0.690, 0.715, 0.0, 0.034, "st_seam", 64)
     # collar and lens
     c.hoop((0, 0, 0.335), Z, 0.540, 0.562, -0.016, 0.016, "st_orange", 48)
     for k in range(24):
         a = math.radians(15 * k)
         c.sector([(0.540, 0.300), (0.558, 0.300), (0.558, 0.312), (0.540, 0.312)], 15 * k + 2, 15 * k + 9, "st_dark", 1)
-    for k in range(12):
-        a = math.radians(30 * k + 15)
-        c.screw((0.490 * math.cos(a), 0.490 * math.sin(a), drop + 0.012), Z, 0.009, "st_seam")
+    for k in range(6):
+        a = math.radians(60 * k + 15)
+        c.screw((0.490 * math.cos(a), 0.490 * math.sin(a), drop + 0.012), Z, 0.017, "st_dark")
     band(c, 0.395, 0.450, drop - 0.03, drop + 0.004, "st_metal", 48, lv=0)
     band(c, 0.300, 0.318, drop - 0.03, drop - 0.006, "st_seam", 40, 0.002, lv=0)
     for k in range(7):                                                          # one emitter in the middle, six round it
@@ -354,9 +348,7 @@ def projector(r, p, q):
         for y, rad, col in ((-0.075, 0.020, "st_black"), (0.0, 0.028, "st_cloth"), (0.075, 0.020, "st_orange")):
             g.tube((1.36, y, 0.064), (PYLON_R - 0.10, y * 0.9, 0.064), rad, col, 8, chamfer=0, lv=0)
         for x in (1.50, 2.12, 2.45, 2.80):
-            g.box((x, 0, 0.050), (0.045, 0.225, 0.100), "st_shade", bevel=0)
-            for s in (-1, 1):
-                g.screw((x, s * 0.040, 0.100), Z, 0.007, "st_seam")
+            g.box((x, 0, 0.050), (0.055, 0.225, 0.100), "st_frame", bevel=0)
     r.anchor("ST_PadTop", (0, L.PADTOP_Y, 0), p)
 
 
@@ -364,7 +356,7 @@ def projector(r, p, q):
 def control_post(r, p, f):
     """Desk of the teleporter in the place of a wall rack (frame on the wall, z into the room)."""
     half = 0.44
-    f.span((-half + 0.05, half - 0.05), (-0.03, 0.10), (-0.02, 0.30), "st_dark", 0.0, lv=0)
+    plinth(f, -half + 0.03, half - 0.03, 0.265)
     f.plate_side([(-0.02, 0.10), (0.30, 0.10), (0.34, 0.17), (0.34, 0.72), (0.45, 0.90), (0.46, 0.975), (0.18, 1.08), (-0.02, 1.08)], -half, half, "st_white", 0.012, lv=1)
     f.plate_side([(-0.02, 1.07), (0.15, 1.07), (0.10, 1.92), (0.16, 1.98), (0.16, 2.50), (0.12, 2.54), (-0.02, 2.54)], -half + 0.005, half - 0.005, "st_shell", 0.012, lv=1)
     y0 = L.PADLAMP_Y
@@ -394,11 +386,8 @@ def control_post(r, p, f):
             f.box((s * (half - 0.045), 0.44, 0.338), (0.034, 0.44, 0.016), "st_mint", bevel=0)
             f.handle((s * 0.395, 1.20, 0.142), (s * 0.395, 1.78, 0.108), (0, 0, 0.050), 0.011, "st_orange")
         # housing of the status light
-        f.tube((0, y0, 0.15), (0, y0, 0.176), 0.178, "st_dark", 24, chamfer=0.006)
+        f.tube((0, y0, 0.15), (0, y0, 0.176), 0.178, "st_frame", 24, chamfer=0.006)
         f.hoop((0, y0, 0.0), Z, 0.150, 0.176, 0.17, 0.192, "st_shade", 32)
-        for k in range(6):
-            t = math.radians(60 * k + 30)
-            f.screw((0.163 * math.cos(t), y0 + 0.163 * math.sin(t), 0.192), Z, 0.007, "st_seam")
         for s in (-1, 1):
             f.louvre((s * 0.31 - 0.085, s * 0.31 + 0.085), (y0 - 0.13, y0 + 0.13), (0.155, 0.180), 6, "st_seam", "st_shade", "st_black")
     lamp = r.part("ST_PadLamp", spot)
@@ -416,6 +405,9 @@ def passage(q, a, b):
     for w0, w1 in ((a + 0.005, s0 - 0.004), (s1 + 0.004, 3.46), (3.47, b - 0.005)) if q.lod == 0 else ((a + 0.005, s0 - 0.004), (s1 + 0.004, b - 0.005)):
         q.span((-DW, DW), (-0.055, 0.0), (w0, w1), "st_floor", 0.006, lv=1)
     q.span((-DW, DW), (-0.050, 0.003), (s0, s1), "st_dark", 0.0, lv=1)          # threshold
+    if q.lod == 0:                                                              # warning stripes at both ends
+        for w0 in (a + 0.030, b - 0.130):
+            q.span((-DW + 0.02, DW - 0.02), (-0.02, 0.005), (w0, w0 + 0.10), "st_hazard", 0.0)
     for s in (-1, 1):
         q.span((s * DW, s * (DW + 0.09)), (-0.12, DH + 0.05), (a, s0), "st_white", 0.0, lv=1)
         q.span((s * DW, s * (DW + 0.09)), (-0.12, DH + 0.05), (s1, b), "st_white", 0.0, lv=1)
@@ -429,7 +421,7 @@ def passage(q, a, b):
         if q.lod == 0:
             for i in range(3):                                                  # ribs of the bellows, let into the wall
                 w = 3.10 + 0.40 * i
-                q.span((s * (DW - 0.004), s * (DW + 0.02)), (0.02, DH - 0.02), (w - 0.035, w + 0.035), "st_shade", 0.0)
+                q.span((s * (DW - 0.004), s * (DW + 0.02)), (0.02, DH - 0.02), (w - 0.035, w + 0.035), "st_frame", 0.0)
             for w in (s0 - 0.022, s1 + 0.022):                                  # lips of the slot
                 q.span((s * (DW - 0.004), s * (DW + 0.02)), (0.02, DH - 0.02), (w - 0.010, w + 0.010), "st_dark", 0.0)
     q.span((-DW, DW), (DH, DH + 0.09), (a, b), "st_white", 0.0, lv=1)
@@ -464,8 +456,8 @@ def doors(r, room):
             f.box((x(u0 + 0.16), 1.19, 0.032), (0.050, 0.26, 0.010), "st_dark", bevel=0)
             for i in range(4):
                 f.box((x(u0 + 0.30 + 0.12 * i), 0.30, 0.031), (0.030, 0.16, 0.010), "st_seam", bevel=0)
-            for v in (0.24, 0.78, 1.60, 2.28):
-                f.screw((x(u1 - 0.10), v, 0.031), Z, 0.008, "st_seam")
+            for v in (0.24, 2.28):
+                f.screw((x(u1 - 0.10), v, 0.031), Z, 0.017, "st_dark")
 
 
 # ------------------------------------------------------------------ the room
@@ -512,7 +504,10 @@ def build(r):
                     g.panel(tuple(sorted((s * 2.04, s * 2.392))), (y0, y1), (-0.01, 0.022), "st_shell", bevel=0.0)
     for sx in (-1, 1):                                                          # corner posts behind the pylons
         for sz in (-1, 1):
-            q.span((sx * 2.445, sx * 2.51), (-0.03, h + 0.012), (sz * 2.445, sz * 2.51), "st_shade", 0.0, lv=1)
+            q.span((sx * 2.410, sx * 2.51), (-0.03, h + 0.012), (sz * 2.410, sz * 2.51), "st_frame", 0.0, lv=1)
+    for s in (-1, 1):                                                           # steel beams between them over the doors
+        q.span((s * 2.402, s * 2.51), (h - 0.094, h + 0.016), (-2.515, 2.515), "st_frame", 0.006, lv=1)
+        q.span((-2.495, 2.495), (h - 0.088, h + 0.036), (s * 2.406, s * 2.5075), "st_frame", 0.006, lv=1)
     r.anchor("ST_Pad", (0, 0, 0), p, (0, 0, -1))
     r.anchor("ST_Crew_01", (1.85, 0, 1.85), p, (-1, 0, -1))
     for name, (room, w, node) in L.SIGNS.items():

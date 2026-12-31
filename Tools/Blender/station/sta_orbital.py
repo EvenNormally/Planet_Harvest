@@ -1,5 +1,6 @@
 """OrbitalStation: big human space station, white hull, walkable rooms. Puts the parts together, colliders and pictures."""
 import station_layout as L
+import station_motion as M
 import sta_ankunft
 import sta_ausbau
 import sta_huelle
@@ -15,8 +16,7 @@ AO_REACH = 0.8
 BUDGET = (600000, 140000, 20000)
 COLLIDERS = 160
 
-ARMS_AT_WORK = {"ST_ArmA_Base": -36.0, "ST_ArmA_Shoulder": 68.0, "ST_ArmA_Elbow": -73.0, "ST_ArmA_Wrist": 5.0,
-                "ST_ArmB_Base": -36.0, "ST_ArmB_Shoulder": -68.0, "ST_ArmB_Elbow": 73.0, "ST_ArmB_Wrist": -5.0}     # degrees about the axes of the manifest
+ARMS_AT_WORK = M.both(*M.READY)                          # "ready": both tips stand beside the piece; degrees about the axes of the manifest
 PAD_RINGS = tuple(f"ST_PadRing_{i:02d}" for i in range(1, 4))
 
 
@@ -25,12 +25,53 @@ def lift(*heights):
     return {n: (0, h, 0) for n, h in zip(PAD_RINGS, heights)}
 
 
+def gears(table):
+    """Turntable and the pinion that drives it."""
+    return {"ST_Turntable_Top": table, "ST_Turntable_Pinion": -table * L.GEAR_TEETH / L.PINION_TEETH}
+
+
+def jaws(way):
+    """Slides of the clamping jaws, in the frame of the table."""
+    return {f"ST_Jaw_{i + 1:02d}": tuple(round(c * way, 6) for c in L.turn(L.UPGRADES, *d)) for i, d in enumerate(((-1, 0, 0), (0, 0, 1), (1, 0, 0), (0, 0, -1)))}
+
+
+def lid(name, open_):
+    """The cupola at open_ (0 shut .. 1 open)."""
+    def pose(b):
+        b.pose({n: (b.motion[n]["axis"], a) for n, a in M.shutters(open_, {n: m["amount"] for n, m in b.motion.items()}).items()})
+        b.slide({})
+    pose.__name__ = name
+    return pose
+
+
+def grip(angle):
+    return {f"ST_ArmA_Finger_{i + 1}": angle for i in range(L.FINGERS)}
+
+
+# places the arms go to at the piece: (distance of the tip from the axis of the table, height, pitch)
+OVER_TABLE = ((0.30, 0.95, 50), (0.35, 1.40, 50), (0.60, 0.72, 50), (0.62, 1.70, 50), (0.95, 0.45, 50), (0.95, 1.00, 50), (1.04, 0.62, 40), (1.06, 1.88, 50), (1.05, 0.44, 40))
 AUDIT_ALLOW = ()
+AUDIT_MOVES = tuple((f"ST_Arm{a}_{j}", "turn", (0, 1, 0) if j in ("Base", "Head") else (1, 0, 0), *sorted((0.0, d * (1 if a == "A" or j in ("Base", "Head") else -1))))
+                    for a in "AB" for j, d in (("Base", -100.0), ("Wrist", -12.0), ("Head", -180.0)))        # the other half of joints that go both ways
 AUDIT_GROUPS = (
     {"name": "Fluegel", "poses": tuple(dict(name=f"alle {a}", turns={f"ST_SolarWing_{i:02d}": a for i in range(1, 9)}) for a in (-60, 45, 90, 180))},
     {"name": "Arme", "poses": (
-        dict(name="Arbeit", turns=ARMS_AT_WORK),
-        dict(name="halb", turns={n: a / 2 for n, a in ARMS_AT_WORK.items()}))},
+        dict(name="bereit", turns=ARMS_AT_WORK),
+        *(dict(name=f"Anfahrt {q}", turns=M.both(*M.READY, a=q, b=q)) for q in (0.15, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9)),
+        *(dict(name=f"Anfahrt mit Werkzeug {t}, {q}", turns=M.both(*M.READY, tool=t, a=q, b=q)) for t in (2, 3) for q in (0.25, 0.5, 0.75)),
+        *(dict(name=f"Anfahrt versetzt {a} {b}", turns=M.both(*M.READY, a=a, b=b)) for a, b in ((0.6, 0.35), (0.85, 0.6))),
+        *(dict(name=f"Anfahrt {place} {q}", turns=M.both(*place, a=q, b=q)) for place in (OVER_TABLE[0], OVER_TABLE[4], OVER_TABLE[7]) for q in (0.5, 0.75)),
+        *(dict(name=f"am Teil {place}", turns={**M.both(*place), **grip(26.0 * (i % 3) / 2)}) for i, place in enumerate(OVER_TABLE)))},
+    {"name": "Backe unter dem Werkzeug", "poses": tuple(dict(name=f"{a} Grad, Backen {k}", turns={**M.both(1.05, 0.44, 40), **gears(a)}, slides=jaws(L.JAW_IN * k)) for a in (30, 36, 42) for k in (0.0, 0.3))},
+    {"name": "Revolver", "poses": (
+        *(dict(name=f"bereit, Kopf {a}", turns={**ARMS_AT_WORK, "ST_ArmA_Head": a}) for a in (-150, -120, -60, 60, 120, 180)),
+        *(dict(name=f"am Teil, Werkzeug {t} {place}", turns=M.both(*place, tool=t)) for t in (2, 3) for place in (OVER_TABLE[1], OVER_TABLE[5], OVER_TABLE[7])))},
+    {"name": "Greifer", "poses": tuple(dict(name=f"Finger {a}", turns=grip(a)) for a in (6, 13, 26))},
+    {"name": "Drehteller", "poses": (
+        *(dict(name=f"{a} Grad", turns=gears(a)) for a in (0.75, 1.5, 2.25, 40.0, 131.0)),
+        *(dict(name=f"Backen {k}, {a} Grad, Arme bereit", slides=jaws(L.JAW_IN * k), turns={**ARMS_AT_WORK, **gears(a)}) for k, a in ((0.1, 0.0), (0.5, 45.5), (1.0, 200.0))))},
+    {"name": "Riegel", "poses": tuple(dict(name=f"{a} Grad", turns={f"ST_Clamp_{i:02d}": a for i in range(1, 15)}) for a in (-3, 93))},   # latch and swing (ToolMountRules)
+    {"name": "Klappen", "poses": tuple(lid(f"Kuppel {k} offen", k) for k in (0.0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9))},
     {"name": "Teleporter", "poses": (
         *(dict(name=f"Anteil {k}", slides=lift(1.9 * k, 1.3 * k, 0.7 * k)) for k in (0, 0.02, 0.05, 0.5, 1)),
         *(dict(name=f"Anteil {k} gedreht", slides=lift(1.9 * k, 1.3 * k, 0.7 * k), turns=dict(zip(PAD_RINGS, (25, -52, 77)), ST_PadIris=60)) for k in (0, 0.02, 0.05, 0.5, 1)),
@@ -57,10 +98,18 @@ VIEWS = (
     ("innen_werkzeug_halter", (-0.1, 1.6, 9.0), (-2.2, 1.35, 9.6), 60),
     ("innen_ausbau", (-4.6, 2.3, -2.7), (-10.6, 1.15, 0.5), 68, ((-6.9, 0, 1.6, 0),)),
     ("innen_ausbau_buehne", (-6.5, 1.75, 0.35), (-9.7, 0.35, 0.0), 64),
+    ("innen_ausbau_arbeit", (-6.1, 1.75, 0.2), (-9.6, 1.15, 0.0), 62, (), dict(turns={**M.both(0.60, 1.05, 50), **gears(20)}, slides=jaws(0.3))),
+    ("innen_ausbau_arbeit_seite", (-7.6, 1.5, -2.6), (-9.6, 1.2, 0.3), 66, (), dict(turns=ARMS_AT_WORK)),
+    ("innen_ausbau_revolver", (-8.7, 1.45, -0.9), (-9.3, 1.5, 0.75), 46, (), dict(turns={**ARMS_AT_WORK, **grip(18)})),
+    ("innen_ausbau_ritzel", (-7.35, 0.85, 0.35), (-8.25, 0.12, 1.15), 48),
     ("innen_ausbau_decke", (-6.6, 1.3, -1.4), (-10.0, 2.95, 1.6), 72),
     ("innen_ausbau_pult", (-8.4, 1.65, 1.2), (-7.4, 1.25, 3.6), 70),
     ("innen_ausbau_strahl", (-12.6, 1.8, 2.9), (-14.6, 1.1, -2.6), 64),
     ("innen_kuppel", (-1.3, 1.8, -4.6), (0.25, 1.45, -10.2), 66),
+    ("innen_kuppel_zu", (-0.7, 1.7, -7.2), (0.1, 1.6, -10.4), 70, (), lid("zu", 0.0)),
+    ("aussen_kuppel_offen", (4.6, 3.6, -16.5), (0, 1.8, -10.6), 34),
+    ("aussen_kuppel_halb", (4.6, 3.6, -16.5), (0, 1.8, -10.6), 34, (), lid("halb", 0.45)),
+    ("aussen_kuppel_zu", (4.6, 3.6, -16.5), (0, 1.8, -10.6), 34, (), lid("zu", 0.0)),
     ("innen_quartier", (4.6, 1.8, 0.8), (11, 1.1, -0.35), 68, ((10.1, 0, 0.95, 160),)),
     ("innen_quartier_zurueck", (13.7, 1.8, 0.2), (6.5, 1.2, 0.3), 68),
     ("innen_arcade", (5.35, 1.62, -0.55), (7.0, 0.98, 1.70), 56),
@@ -132,11 +181,14 @@ def colliders(r):
 
 
 def build(r):
-    sta_huelle.hull(r, r.part("ST_Hull"))
+    hull = r.part("ST_Hull")
+    sta_huelle.hull(r, hull)
+    sta_huelle.shutters(r, hull)
     sta_traeger.build(r)
     sta_ankunft.build(r)
     sta_werkzeug.build(r)
     sta_ausbau.build(r)
     sta_kuppel.build(r)
     sta_quartier.build(r)
+    sta_ausbau.door_lamps(r)
     colliders(r)

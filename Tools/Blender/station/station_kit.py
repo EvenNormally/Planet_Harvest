@@ -46,10 +46,12 @@ G.SRC.helpers = re.compile(r"^station_kit\.py$")
 
 # Surface classes of the station (UV set "Surface", x = class + 1): they choose the tiling detail texture in the game's shader.
 # 0-6 and 10 belong to werkzeug_kit. Whether a face lights up does not depend on the class but on the key: glow_* -> PH_glow_light.
-ST_PANEL, ST_FLOOR, ST_FABRIC, ST_SOLAR, ST_FOIL, ST_SCREEN = range(13, 19)
-PREVIEW = {ST_PANEL: K.PAINTED, ST_FLOOR: K.PAINTED, ST_FABRIC: K.PAINTED, ST_SOLAR: K.PAINTED, ST_FOIL: K.METAL, ST_SCREEN: K.PAINTED}    # class the pictures treat them as
+ST_PANEL, ST_FLOOR, ST_FABRIC, ST_SOLAR, ST_FOIL, ST_SCREEN, ST_HAZARD, ST_PLAN, ST_CURVES, ST_DIALS = range(13, 23)
+PREVIEW = {ST_PANEL: K.PAINTED, ST_FLOOR: K.PAINTED, ST_FABRIC: K.PAINTED, ST_SOLAR: K.PAINTED, ST_FOIL: K.METAL, ST_SCREEN: K.PAINTED, ST_HAZARD: K.PAINTED,
+           ST_PLAN: K.PAINTED, ST_CURVES: K.PAINTED, ST_DIALS: K.PAINTED}    # class the pictures treat them as
 
-# The station's own colours. In the game they are the plain vertex colour: no wear, no outline pass, white stays white.
+# The station's own colours. In the game they are the plain vertex colour under the station finish (Resources/FieldFinishStation):
+# white stays white, with ink lines, a quarter of the wear of the ground equipment and the dark steel skeleton (st_frame) in sight.
 K.PALETTE.update({
     "st_white": (hexc("#F5F6F4"), ST_PANEL),
     "st_shell": (hexc("#E4E7E8"), ST_PANEL),
@@ -66,16 +68,26 @@ K.PALETTE.update({
     "st_solar": (hexc("#16245A"), ST_SOLAR),
     "st_solar_dark": (hexc("#101A44"), ST_SOLAR),
     "st_solar_line": (hexc("#93A0BC"), ST_SOLAR),
+    "st_frame": (hexc("#3A3F46"), K.PAINTED),        # steel skeleton: ribs, plinths, door frames, necks, struts
+    "st_band": (hexc("#A8482A"), K.PAINTED),         # rust orange edge bands and module rings
+    "st_petrol": (hexc("#3F7774"), K.PAINTED),       # second colour of the company
+    "st_hazard": (hexc("#D9A62E"), ST_HAZARD),       # warning stripes: the game's texture lays the black bars on it
     "st_orange": (hexc("#F2761B"), K.PAINTED),
-    "st_mint": (hexc("#63CFAE"), K.PAINTED),
+    "st_mint": (hexc("#58AD9B"), K.PAINTED),          # small marks: between the light of the lamps and the petrol of the company
     "st_cloth": (hexc("#DADCD8"), ST_FABRIC),
     "st_cloth_dark": (hexc("#7D848C"), ST_FABRIC),
+    "st_cloth_petrol": (hexc("#3F7774"), ST_FABRIC),
     "st_screen": (hexc("#0F222A"), ST_SCREEN),
     "glow_panel": (hexc("#F4FAFF"), K.CRYSTAL),
     "glow_lamp": (hexc("#FFFFFF"), K.CRYSTAL),
     "glow_mint": (hexc("#7CF0CB"), K.CRYSTAL),
     "glow_orange": (hexc("#FF9A3C"), K.CRYSTAL),
     "glow_screen": (hexc("#58D6D8"), ST_SCREEN),
+    "glow_plan": (hexc("#6FE3D2"), ST_PLAN),         # lit screens with a picture of the game's texture on them
+    "glow_curves": (hexc("#7FE0A8"), ST_CURVES),
+    "glow_dials": (hexc("#F2B25A"), ST_DIALS),
+    "glow_warm": (hexc("#FFD9A0"), K.CRYSTAL),       # lamps of the quarters
+    "st_soot": (hexc("#2B2926"), K.PAINTED),         # nozzles and what they blacken
 })
 
 # Smallest (largest extent, middle extent) that a shape without an explicit level keeps on level 1 and 2.
@@ -422,11 +434,15 @@ NAMES = {                                                       # names the game
     "anchors": ["ST_Pad", "ST_Turntable", "ST_BeamFrom", "ST_BeamTo", "ST_Holo", "ST_Status", "ST_Arcade_01", "ST_Arcade_02", "ST_Wardrobe", "ST_Crew_01", "ST_Crew_02",
                 *[f"ST_Tool_{i:02d}" for i in range(1, 15)], *[f"ST_Window_{i:02d}" for i in range(1, 8)],
                 *["ST_Desk_" + n for n in ("Tools", "Pack", "Vehicles", "Machines", "Beam")],
-                *["ST_Sign_" + n for n in ("Arrival", "Tools", "Upgrades", "Cupola", "Quarters")]],
+                *["ST_Sign_" + n for n in ("Arrival", "Tools", "Upgrades", "Cupola", "Quarters")],
+                *[f"ST_ArmA_Tip_{i}" for i in range(1, 4)], "ST_ArmB_Tip", "ST_Turntable_Contact", *[f"ST_ShutterEdge_{i:02d}" for i in range(1, 8)]],
     "moving": [*[f"ST_SolarWing_{i:02d}" for i in range(1, 9)], "ST_Dish", "ST_Turntable_Top", "ST_BeamEmitter",
                *[f"ST_Arm{a}_{n}" for a in "AB" for n in ("Base", "Shoulder", "Elbow", "Wrist", "Head")],
-               *[f"ST_Clamp_{i:02d}" for i in range(1, 15)]],
-    "parts": [f"ST_Lamp_{i:02d}" for i in range(1, 15)],
+               *[f"ST_Clamp_{i:02d}" for i in range(1, 15)],
+               *[f"ST_ArmA_Finger_{i}" for i in range(1, 4)], *[f"ST_Jaw_{i:02d}" for i in range(1, 5)], "ST_Turntable_Pinion",
+               *[f"ST_Shutter_{i:02d}" for i in range(1, 8)]],
+    "parts": [*[f"ST_Lamp_{i:02d}" for i in range(1, 15)], *["ST_DoorLamp_" + n for n in ("Tools", "Upgrades", "Cupola", "Quarters")],
+              *["ST_DeskScreen_" + n for n in ("Tools", "Pack", "Vehicles", "Machines", "Beam")]],
 }
 BODY, STEP = 0.40, 0.10                                          # capsule radius of the player, grid of the walk
 
@@ -459,7 +475,9 @@ def walk(r):
 
 
 def stands(name, point, forward):
-    """Where the player stands to use an anchor and how far away he may be."""
+    """Where the player stands to use an anchor and how far away he may be; None = nobody walks there (tools of the arms, shutters)."""
+    if name.startswith(("ST_Arm", "ST_Shutter")):
+        return None
     if name.startswith(("ST_Pad", "ST_Crew", "ST_Turntable", "ST_Sign", "ST_Holo", "ST_Beam")):
         return point, {"ST_Pad": 0.1, "ST_Crew": 0.2}.get(name[:7].rstrip("_"), 2.4)
     out = 0.9 if not name.startswith("ST_Window") else -0.9
@@ -492,6 +510,7 @@ def check(r, mod):
             p = next((p for p in r.parts if p.name == f"ST_Arm{a}_{child}"), None)
             if p and (p.parent is None or p.parent.name != f"ST_Arm{a}_{parent}"):
                 bad.append(f"ST_Arm{a}_{child} must hang below ST_Arm{a}_{parent}")
+    bad += ready(r, mod)
     # the clear spaces
     moved = tuple(r.motion)
     e, d = 0.02, L.DOOR_W / 2 - 0.005
@@ -521,7 +540,10 @@ def check(r, mod):
     if off:
         bad.append(f"the walk leaves the floor at {off[:5]}")
     for n, (point, _) in anchors.items():
-        spot, reach = stands(n, point, r.aim[n].col[2])
+        place = stands(n, point, r.aim[n].col[2])
+        if place is None:
+            continue
+        spot, reach = place
         near = min(math.hypot(x - spot[0], z - spot[2]) for x, z in reached)
         if near > reach:
             bad.append(f"anchor {n}: the player gets only {near:.2f} m close, {reach} m wanted")
@@ -546,6 +568,28 @@ def check(r, mod):
     else:
         with open(CONTRACT, encoding="utf-8") as fh:
             bad += ["st_contract.json " + t for t in differences(json.load(fh), json.loads(json.dumps(measures(r))))]
+    return bad
+
+
+def ready(r, mod, near=1.2):
+    """The working pose of the manifest: the tips of both arms over the turntable, outside the free cylinder, tools leaning inwards."""
+    bad, table = [], Vector(next(p for n, p, _ in r.anchors if n == "ST_Turntable"))
+    subject = gebaeude_audit.Building(r, mod)
+    subject.apply(dict(turns=mod.ARMS_AT_WORK))
+    for name in ("ST_ArmA_Tip_1", "ST_ArmB_Tip"):
+        o = r.collection.objects.get(name)
+        if o is None:
+            continue
+        at = o.matrix_world.translation
+        at = Vector((at.x, at.z, at.y))
+        away = math.hypot(at.x - table.x, at.z - table.z)
+        if not 1.0 < away <= near or not 0.2 < at.y - table.y < 2.0:
+            bad.append(f"{name}: at work {away:.2f} m from the axis of the turntable and {at.y - table.y:.2f} m over it")
+        up = o.matrix_world.to_3x3() @ Vector((0, 0, 1))                    # Unity +y of the anchor; the tool points along -y
+        inwards = Vector((table.x - at.x, table.z - at.z)).normalized().dot(Vector((-up.x, -up.y)))
+        if inwards < 0.4 or up.z < 0.3:
+            bad.append(f"{name}: does not point down at the piece at work")
+    subject.pose()
     return bad
 
 
@@ -637,7 +681,8 @@ def lamps(scene):
 
 
 def shots(r, folder, views, size=(1280, 720), tag=""):
-    """views: (name, eye, target, vertical fov[, figures ((x, y, z, yaw), ...)]) in Unity space; removes everything it added."""
+    """views: (name, eye, target, vertical fov[, figures ((x, y, z, yaw), ...)[, pose as in AUDIT_GROUPS]]) in Unity space; removes
+    everything it added."""
     os.makedirs(folder, exist_ok=True)
     scene = r.scene
     before = set(bpy.data.objects)
@@ -668,8 +713,12 @@ def shots(r, folder, views, size=(1280, 720), tag=""):
         cam.rotation_euler = (K.B(target) - K.B(eye)).to_track_quat('-Z', 'Y').to_euler()
         path = os.path.join(folder, f"{r.name}_{tag}{name}.png")
         scene.render.filepath = path
+        if len(view) > 5:
+            gebaeude_audit.Building(r, r.mod).apply(view[5])
         bpy.ops.render.render(write_still=True)
         out.append(path)
+        if len(view) > 5:
+            gebaeude_audit.Building(r, r.mod).pose()
         for o in figures:
             bpy.data.objects.remove(o)
     for o in list(bpy.data.objects):

@@ -6,7 +6,7 @@ from mathutils import Matrix, Vector
 
 import station_layout as L
 from sta_innen import quilt
-from station_kit import Pen, X, Y, Z, axis_frame, dice, room_pen, trs
+from station_kit import Pen, X, Y, Z, axis_frame, bone_frame, dice, room_pen, trs
 
 NECK_R, NECK_Y = 1.78, 1.25             # round tunnel between node and room
 BULK_R = 1.74                           # hole of a bulkhead: ends inside the flange of the tunnel
@@ -106,8 +106,8 @@ def plate_detail(h, R, a0, a1, n, a, b, taken, key, color):
         for i, s in ((0, 1), (n - 1, -1)):
             f, u, m = facet(h, R, a0, a1, n, i, w)
             for e in (-1, 1):
-                if free(taken, a0 + 0.07 * deg if s > 0 else a1 - 0.07 * deg, w + e * (half - 0.07), 0.05 * deg, 0.05):
-                    f.screw((e * (half - 0.07), s * (u - 0.07), 0), Z, 0.018, "st_seam")
+                if e == s and free(taken, a0 + 0.07 * deg if s > 0 else a1 - 0.07 * deg, w + e * (half - 0.07), 0.05 * deg, 0.05):
+                    f.screw((e * (half - 0.07), s * (u - 0.07), 0), Z, 0.027, "st_seam")
         return
     foil = rnd.random() < 0.22
     for i in range(n):
@@ -117,8 +117,6 @@ def plate_detail(h, R, a0, a1, n, a, b, taken, key, color):
         x, y = half - 0.09, u - 0.045
         if kind == "shield":
             f.span((-x, x), (-y, y), (-0.012, 0.016), "st_shell" if color == "st_white" else "st_white", 0.0)
-            for e in (-1, 1):
-                f.screw((e * (x - 0.05), 0, 0.016), Z, 0.014, "st_seam")
         elif kind == "ribs":
             for e in (-0.5, 0.5):
                 f.box((0, e * y, 0.006), (2 * x, 0.030, 0.036), "st_shade" if color != "st_shade" else "st_seam", bevel=0)
@@ -181,11 +179,13 @@ def barrel(h, R, w0, w1, r0, r1, key, rows, around, cone0=0.75, cone1=0.75, skip
     # ring frames where barrel and cones meet, bands between the plate rows on the simpler level
     for w in (w0 + cone0, w1 - cone1):
         h.turned([(R - 0.06, w - 0.085), (R + 0.075, w - 0.085), (R + 0.095, w - 0.06), (R + 0.095, w + 0.06), (R + 0.075, w + 0.085), (R - 0.06, w + 0.085)],
-                 "st_shade", closed=True, lv=1)
-        if h.lod == 0:
-            for k in range(24):
-                q = polar(R + 0.094, k * 15 + 5, w)
-                h.screw(q, (q[0], q[1], 0), 0.024, "st_seam")
+                 "st_band", closed=True, lv=1)
+        if h.lod == 0:                                      # dark flange towards the cone, a few large bolts on the ring
+            s = -1 if w == w0 + cone0 else 1
+            h.turned([(R - 0.12, a) for a in sorted((w + s * 0.075, w + s * 0.125), reverse=True)] + [(R + 0.050, a) for a in sorted((w + s * 0.075, w + s * 0.125))], "st_frame", closed=True)
+            for k in range(18):
+                q = polar(R + 0.094, k * 20 + 5, w)
+                h.screw(q, (q[0], q[1], 0), 0.036, "st_seam")
     if h.lod == 1:
         for i in range(1, rows):
             w = w0 + cone0 + (w1 - cone1 - w0 - cone0) * i / rows
@@ -255,14 +255,14 @@ def neck(h, w0, w1):
             q, d = a + (b - a) * i / n, (b - a) / n
             prof += [(NECK_R - 0.05, q + d * 0.15), (NECK_R + 0.015, q + d * 0.4), (NECK_R + 0.015, q + d * 0.65), (NECK_R - 0.05, q + d * 0.9)]
     prof += [(NECK_R, w1), (NECK_R - 0.10, w1)]
-    c.turned(prof, "st_shade", 32, closed=True, lv=2)
+    c.turned(prof, "st_frame", 32, closed=True, lv=2)
     for w in (w0 + 0.09, w1 - 0.09):
         c.turned([(NECK_R - 0.06, w - 0.07), (NECK_R + 0.10, w - 0.07), (NECK_R + 0.12, w - 0.05), (NECK_R + 0.12, w + 0.05), (NECK_R + 0.10, w + 0.07), (NECK_R - 0.06, w + 0.07)],
                  "st_metal", 32, closed=True, lv=1)
         if h.lod == 0:
-            for k in range(16):
-                q = polar(NECK_R + 0.119, k * 22.5 + 7, w)
-                c.screw(q, (q[0], q[1], 0), 0.022, "st_seam")
+            for k in range(12):
+                q = polar(NECK_R + 0.119, k * 30 + 15, w)
+                c.screw(q, (q[0], q[1], 0), 0.032, "st_dark")
 
 
 def leads(p, room, w0, w1):
@@ -279,7 +279,7 @@ def leads(p, room, w0, w1):
             c.tube(q - Vector((0, 0, 0.024 * d)), q + Vector((0, 0, 0.07 * d)), 0.055, "st_metal", 8, chamfer=0)
 
 
-def quad(f, tint="st_shade"):
+def quad(f, tint="st_frame"):
     """Four thrusters in a cross on a small block (z = away from the surface)."""
     f.box((0, 0, 0.05), (0.40, 0.40, 0.16), tint, bevel=0.02, lv=1)
     f.box((0, 0, 0.20), (0.22, 0.22, 0.20), "st_white", bevel=0, lv=1)
@@ -287,7 +287,7 @@ def quad(f, tint="st_shade"):
         return
     for k in range(4):
         d = Vector((math.cos(math.pi / 2 * k), math.sin(math.pi / 2 * k), 0))
-        f.lathe(d * 0.10 + Vector((0, 0, 0.21)), d, [(0.035, 0), (0.045, 0.03), (0.080, 0.15), (0.068, 0.15), (0, 0.04)], "st_dark", 12)
+        f.lathe(d * 0.10 + Vector((0, 0, 0.21)), d, [(0.035, 0), (0.045, 0.03), (0.080, 0.15), (0.068, 0.15), (0, 0.04)], "st_soot", 12)
         e = Vector((math.cos(math.pi / 2 * k + math.pi / 4), math.sin(math.pi / 2 * k + math.pi / 4), 0))
         f.screw(e * 0.235 + Vector((0, 0, 0.13)), Z, 0.018, "st_seam")
     f.box((0, 0, 0.302), (0.10, 0.03, 0.012), "st_orange", bevel=0)
@@ -325,7 +325,7 @@ def side_hatch(f, r=0.56):
         f.rail([(0, 0, 0.18), q], 0.011, "st_orange", 0, 5)
     for e in (-1, 1):
         f.handle((e * 0.34, -0.16, 0.115), (e * 0.34, 0.16, 0.115), (0, 0, 0.06), 0.014, "st_metal")
-    f.hazard((0, -0.33, 0.112), (0.34, 0.07, 0.03), 5, (0, 0, 0), "st_dark", "st_orange", 0)
+    f.box((0, -0.33, 0.112), (0.34, 0.08, 0.03), "st_hazard", bevel=0)
 
 
 def node(p):
@@ -341,7 +341,7 @@ def node(p):
                 (R - 0.62, s * (e - 0.14)), (2.16, s * (e - 0.14))]
         h.turned(prof, core, closed=True, lv=2)
         plates(h, R, *sorted((s * (side + 0.02), s * (e - 0.60))), 1, 14, f"node{s}", 3.0)
-        h.turned([(R - 0.08, s * (e - 0.60)), (R + 0.08, s * (e - 0.60)), (R + 0.08, s * (e - 0.48)), (R - 0.20, s * (e - 0.48))], "st_shade", closed=True, lv=1)
+        h.turned([(R - 0.08, s * (e - 0.60)), (R + 0.08, s * (e - 0.60)), (R + 0.08, s * (e - 0.48)), (R - 0.20, s * (e - 0.48))], "st_frame", closed=True, lv=1)
     for a0, a1 in ({0: (26.25, 153.75), 1: (30, 150), 2: (30, 150)}[h.lod], {0: (213.75, 326.25), 1: (210, 330), 2: (210, 330)}[h.lod]):
         facets = round((a1 - a0) / (7.5, 12, 20)[h.lod])           # the same facets as the rings they join
         h.sector([(out - 0.12, -side), (out, -side), (out, side), (out - 0.12, side)], a0, a1, core, facets * (1, 2, 2)[h.lod], lv=2)
@@ -435,7 +435,7 @@ def port(p, base, axis, r, long=0.55):
 
 
 def dome(p):
-    """Cupola: six leaning panes round a large flat one, every pane in a frame of its own, shutters folded open outside."""
+    """Cupola: six leaning panes round a large flat one, every pane in a frame of its own (the shutters: see shutters())."""
     room = L.CUPOLA
     f = room_pen(p, room, False).move(0, L.DOME_Y, room.b)
     k = 2 / math.sqrt(3)
@@ -444,48 +444,105 @@ def dome(p):
             q = polar(1.915, a + 10)
             f.screw((q[0], q[1], 0.385), (q[0] * 0.5, q[1] * 0.5, 1.9), 0.020, "st_seam")
     # collar the dome stands on
-    f.turned([(L.DOME_OUT * k - 0.05, 0.17), (1.97, 0.17), (1.97, 0.35), (1.86, 0.42), (L.DOME_OUT * k + 0.02, 0.42)], "st_shade", 48, closed=True, lv=2)
+    f.turned([(L.DOME_OUT * k - 0.05, 0.17), (1.97, 0.17), (1.97, 0.35), (1.86, 0.42), (L.DOME_OUT * k + 0.02, 0.42)], "st_frame", 48, closed=True, lv=2)
     from sta_kuppel import HOLE, LINING, REVEAL, along, inset, panels
-    for frame, outline, glass, ring in panels(room_pen(p, room, False)):
+    for frame, outline, glass, _ in panels(room_pen(p, room, False)):
         thick = 0.11
         if frame.lod == 2:                              # no rooms behind the panes on this level
             frame.plate(outline, 0.0, thick, "st_shell", 0, lv=2)
             frame.plate(glass, thick - 0.01, thick + 0.02, "st_screen", 0, lv=2)
             continue
         frame.pierced(outline, (0, 0), inset(glass, -HOLE), LINING + 0.002, thick, "st_shell", lv=2)        # lining and sleeves: sta_kuppel.dome_inside
-        frame.pierced(inset(glass, -0.062), (0, 0), inset(glass, -REVEAL[0]), thick - 0.03, thick + 0.06, "st_metal", lv=1, bevel=0.008)
+        frame.pierced(inset(glass, -0.062), (0, 0), inset(glass, -REVEAL[0]), thick - 0.03, thick + 0.06, "st_frame", lv=1, bevel=0.008)
         if frame.lod == 0:
-            for u, v in along(inset(glass, -0.038), 0.21):
-                frame.screw((u, v, thick + 0.06), Z, 0.013, "st_seam")
-        if ring:                                        # shutter, hinged at the outer edge, stands open
-            top = min(v for _, v in outline)
-            hinge = (top + 0.014, thick + 0.05)            # in the outer strip of the frame, clear of the sleeve through the shell
-            wide = max(abs(u) for u, _ in glass) * 0.80     # narrower than the pane: the cone of the hull stands close at the corners
-            long = max(v for _, v in glass) - min(v for _, v in glass)
-            s = frame.sub(trs((0, hinge[0], hinge[1]), (112, 0, 0)))
-            s.plate([(-wide * 0.94, 0.03), (wide * 0.94, 0.03), (wide * 0.66, long * 0.78), (wide * 0.34, long * 0.90), (-wide * 0.34, long * 0.90), (-wide * 0.66, long * 0.78)],
-                    -0.03, 0.03, "st_white", 0.012, lv=1)
-            s.box((0, long * 0.44, 0.036), (wide * 1.0, long * 0.50, 0.03), "st_foil", bevel=0.01, lv=0)
-            frame.tube((-wide - 0.02, hinge[0], hinge[1]), (wide + 0.02, hinge[0], hinge[1]), 0.022, "st_metal", 10, lv=0)
-            if frame.lod == 0:
-                quilt(s, (-wide * 0.44, wide * 0.44), (long * 0.24, long * 0.64), (0.045, 0.066), 3, 3, "st_foil", 0.010, 0.018)      # blanket on the shutter, stiffeners, motor of the hinge
-                for e in (-1, 1):
-                    s.box((e * wide * 0.60, long * 0.42, 0.036), (0.030, long * 0.52, 0.030), "st_shade", bevel=0)
-                    s.screw((e * wide * 0.26, long * 0.82, 0.030), Z, 0.014, "st_seam")
-                    frame.tube((e * (wide + 0.02), hinge[0], hinge[1]), (e * (wide + 0.10), hinge[0], hinge[1]), 0.026, "st_dark", 10, chamfer=0)
-                frame.tube((wide + 0.10, hinge[0], hinge[1]), (wide + 0.125, hinge[0], hinge[1]), 0.018, "st_orange", 8, chamfer=0)
-            for e in (-1, 1):
-                frame.box((e * wide * 0.75, hinge[0], hinge[1] + 0.018), (0.08, 0.050, 0.05), "st_shade", bevel=0.0, lv=0)
+            for u, v in along(inset(glass, -0.038), 0.34):
+                frame.screw((u, v, thick + 0.06), Z, 0.018, "st_seam")
     # ribs over the joints of the panels
     o, i = L.DOME_OUT * k, L.DOME_IN * k
     for a in range(0, 360, 60):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        f.rail([(c * (o + 0.03), s * (o + 0.03), 0.10), (c * (i + 0.02), s * (i + 0.02), L.DOME_DEPTH + 0.108)], 0.055, "st_metal", 0.0, 8, lv=1)
+        f.rail([(c * (o + 0.03), s * (o + 0.03), 0.10), (c * (i + 0.02), s * (i + 0.02), L.DOME_DEPTH + 0.108)], 0.055, "st_frame", 0.0, 8, lv=1)
         c2, s2 = math.cos(math.radians(a + 60)), math.sin(math.radians(a + 60))
-        f.rail([(c * i, s * i, L.DOME_DEPTH + 0.075), (c2 * i, s2 * i, L.DOME_DEPTH + 0.075)], 0.045, "st_metal", 0.0, 8, lv=1)
+        f.rail([(c * i, s * i, L.DOME_DEPTH + 0.075), (c2 * i, s2 * i, L.DOME_DEPTH + 0.075)], 0.045, "st_frame", 0.0, 8, lv=1)
         f.tube((c * i, s * i, L.DOME_DEPTH + 0.02), (c * i, s * i, L.DOME_DEPTH + 0.155), 0.078, "st_shade", 10, chamfer=0, lv=0)     # caps on the corners
         if f.lod == 0:
             f.screw((c * i, s * i, L.DOME_DEPTH + 0.155), Z, 0.034, "st_seam")
+
+
+def shutters(r, p):
+    """Shutters of the cupola: six leaves hinged on the collar and a cover for the middle pane that folds on the upper leaf. They rest
+    open; shut they lie as a flat lid over the whole dome. Numbers as the windows. The anchor on the free edge of a leaf looks where
+    the leaf points when it is shut: angle and hinge axis follow from it."""
+    room = L.CUPOLA
+    f = room_pen(p, room, False).move(0, L.DOME_Y, room.b)
+    (ap0, w0), (ap1, w1) = L.SHUTTER_HINGE, L.SHUTTER_SEAM
+    lift, k = math.radians(L.SHUTTER_OPEN), 1 / math.sqrt(3)
+    long = math.hypot(ap0 - ap1, w1 - w0)                       # from the hinge to the seam round the middle cover
+    out = Vector((0, 0, 1))
+    leaves = {}
+
+    def leaf(name, edge, at, parent, shut, turn, reach, hint):
+        """Pen of a leaf: x = hinge, y = along the open leaf, z = the side that looks to space when it is shut."""
+        axis = along.cross(shut).normalized()
+        face = along.cross(axis)
+        m = r.moving(name, tuple(f.at(at)), parent, "Turn", tuple(round(c, 6) + 0.0 for c in f.turn @ axis), turn, "shutter", hint)
+        r.anchor(edge, tuple(f.at(at + along * reach)), m, tuple(f.turn @ shut))
+        return m, Pen(m, f.m @ bone_frame(at, along.cross(face), along, face), False)
+
+    for i in range(6):
+        a = math.radians(30 + 60 * i)
+        radial = Vector((math.cos(a), math.sin(a), 0))
+        hinge = radial * ap0 + out * w0
+        along = radial * math.cos(lift) + out * math.sin(lift)
+        shut = (radial * (ap1 - ap0) + out * (w1 - w0)).normalized()
+        n = i + 2
+        turn = math.degrees(along.angle(shut))
+        m, q = leaf(f"ST_Shutter_{n:02d}", f"ST_ShutterEdge_{n:02d}", hinge, None, shut, turn, long, "shuts the pane of the same number")
+        leaves[n] = (m, along, hinge)
+        cos = (ap0 - ap1) / long
+
+        def half(y, gap=0.012):
+            return (ap0 - y * cos) * k - gap
+        y0, y1 = 0.055, long - 0.010
+        q.plate([(-half(y0), y0), (half(y0), y0), (half(y1), y1), (-half(y1), y1)], -0.020, 0.020, "st_white", 0.006, lv=1)
+        t = f.sub(bone_frame(hinge, radial.cross(out), radial, out))
+        if q.lod:
+            continue
+        q.plate([(-half(0.10) + 0.05, 0.10), (half(0.10) - 0.05, 0.10), (half(0.16) - 0.05, 0.16), (-half(0.16) + 0.05, 0.16)], 0.014, 0.026, "st_hazard", 0.0, lv=0)
+        q.plate([(-half(0.30) + 0.12, 0.30), (half(0.30) - 0.12, 0.30), (half(y1 - 0.08) - 0.10, y1 - 0.08), (-half(y1 - 0.08) + 0.10, y1 - 0.08)], 0.014, 0.034, "st_shell", 0.006, lv=0)
+        for e in (-1, 1):                                       # stiffeners inside, knuckles and straps
+            q.beam_box((e * 0.30, 0.02, -0.030), (e * 0.24, y1 - 0.05, -0.030), 0.040, "st_frame", 0)
+            q.box((e * 0.30, 0.055, 0.0), (0.084, 0.09, 0.060), "st_frame", bevel=0, lv=0)
+            q.tube((e * 0.25, 0, 0), (e * 0.35, 0, 0), 0.034, "st_frame", 10, chamfer=0, lv=0)
+            q.screw((e * half(0.22) - e * 0.06, 0.22, 0.020), Z, 0.016, "st_seam")
+            q.screw((e * half(y1) - e * 0.05, y1 - 0.045, 0.020), Z, 0.016, "st_seam")
+            for x in (0.215, 0.385):                            # brackets on the collar
+                t.span((e * x - 0.022, e * x + 0.022), (-0.030, 0.030), (L.COLLAR_W - w0 - 0.01, 0.030), "st_shade", 0.0, lv=0)
+        t.tube((-0.42, 0, 0), (0.42, 0, 0), 0.016, "st_metal", 8, chamfer=0, lv=0)
+        t.tube((0.42, 0, 0), (0.56, 0, 0), 0.034, "st_dark", 10, chamfer=0, lv=0)                       # motor
+        t.span((0.45, 0.53), (-0.026, 0.026), (L.COLLAR_W - w0 - 0.01, 0.0), "st_shade", 0.0, lv=0)
+        t.tube((0.56, 0, 0), (0.575, 0, 0), 0.022, "st_orange", 8, chamfer=0, lv=0)
+    # cover of the middle pane, folded straight out on the upper leaf
+    m, along, hinge = leaves[3]
+    radial = Vector((0, 1, 0))
+    seat = hinge + along * long
+    shut = (radial * (ap1 - ap0) + out * (w1 - w0)).normalized()
+    fold = (-radial).angle(shut)
+    down = Matrix.Rotation(fold, 3, along.cross(shut).normalized()) @ along                   # where the cover points against the upper leaf when all is shut
+    m, q = leaf("ST_Shutter_01", "ST_ShutterEdge_01", seat, m, down, math.degrees(fold), 2 * ap1 - 0.012, "folds over the middle pane")
+    c, corner = ap1, [(math.cos(math.radians(60 * j)), math.sin(math.radians(60 * j))) for j in range(6)]
+
+    def hexa(apothem):
+        return [(x * apothem * 2 * k, c + y * apothem * 2 * k) for x, y in corner]
+    q.plate(hexa(ap1 - 0.012), -0.020, 0.020, "st_white", 0.006, lv=1)
+    if q.lod == 0:
+        q.pierced(hexa(ap1 - 0.09), (0, c), hexa(ap1 - 0.15), 0.014, 0.026, "st_hazard", 0, lv=0)
+        q.plate(hexa(ap1 - 0.28), 0.014, 0.034, "st_shell", 0.006, lv=0)
+        for e in (-1, 1):
+            q.beam_box((e * 0.24, 0.03, -0.030), (e * 0.24, 2 * c - 0.05, -0.030), 0.040, "st_frame", 0)
+            q.tube((e * 0.17, 0, 0), (e * 0.29, 0, 0), 0.026, "st_frame", 8, chamfer=0, lv=0)
+        q.beam_box((-0.70, c, -0.022), (0.70, c, -0.022), 0.030, "st_frame", 0)
+        q.tube((-0.36, 0, 0), (0.36, 0, 0), 0.013, "st_metal", 8, chamfer=0, lv=0)
 
 
 def airlock(p):
@@ -507,7 +564,7 @@ def airlock(p):
         f.tube((0, 0.55, b + 0.05), (0, 0.55, b + 0.16), 0.035, "st_dark", 8)
         for s in (-1, 1):
             f.handle((s * 1.08, -0.5, b + 0.10), (s * 1.08, 0.5, b + 0.10), (0, 0, 0.09), 0.022, "st_orange")
-            f.hazard((s * 0.62, -0.72, b + 0.045), (0.5, 0.12, 0.05), 5, (0, 0, 0), "st_dark", "st_orange", 0)
+            f.box((s * 0.62, -0.72, b + 0.045), (0.5, 0.12, 0.05), "st_hazard", bevel=0)
         hull_rails(f, 1.986, a + 0.4, a + 2.15, (60, 120, 200, 340))
         for deg, w in ((90, a + 1.27), (270, a + 1.27)):
             foot_rest(surface(f, 1.95, deg, w))
@@ -569,13 +626,13 @@ def supply(p):
     f.turned([(1.15, s), (1.62, s + 0.5), (1.62, s + 2.9), (1.30, s + 3.15), (0, s + 3.15), (0, s)], "st_seam" if f.lod == 0 else "st_white", 40, lv=2)
     plates(f, 1.62, s + 0.52, s + 2.88, 2, 10, "supply")
     f.turned([(1.25, s + 3.10), (1.42, s + 3.16), (1.42, s + 4.0), (1.15, s + 4.15), (0, s + 4.15), (0, s + 3.10)], "st_foil", 36, lv=2)
-    f.lathe((0, 0, s + 4.10), Z, [(0.20, 0), (0.26, 0.10), (0.42, 0.55), (0.38, 0.55), (0.22, 0.12), (0, 0.10)], "st_dark", 20, lv=1)
+    f.lathe((0, 0, s + 4.10), Z, [(0.20, 0), (0.26, 0.10), (0.42, 0.55), (0.38, 0.55), (0.22, 0.12), (0, 0.10)], "st_soot", 20, lv=1)
     if f.lod == 0:
         for k in range(8):
             f.sector([(1.40, s + 3.22), (1.455, s + 3.22), (1.455, s + 3.94), (1.40, s + 3.94)], 45 * k + 3, 45 * k + 42, ("st_foil", "st_foil_dark")[k % 2], 3, 0.01)
         for k in range(4):
             q = polar(1.05, 90 * k + 45, s + 4.10)
-            f.lathe(q, Z, [(0.06, 0), (0.12, 0.22), (0.10, 0.22), (0, 0.05)], "st_dark", 10)
+            f.lathe(q, Z, [(0.06, 0), (0.12, 0.22), (0.10, 0.22), (0, 0.05)], "st_soot", 10)
         for deg in (45, 135, 225, 315):
             quad(surface(f, 1.63, deg, s + 2.45))
         f.hoop((0, 0, s + 3.07), Z, 1.30, 1.44, -0.03, 0.05, "st_metal", 40)

@@ -8,10 +8,27 @@ from mathutils import Matrix, Vector
 
 import station_layout as L
 from sta_ankunft import band, strip as _strip
-from sta_innen import _keys, bundle, rack, room_shell, screen
+from sta_innen import DH, DW, _keys, bundle, rack, room_shell, screen
 from station_kit import Pen, X, Y, Z, bone_frame, dice, end_pen, room_pen, wall_pen
 
 ROOM = L.UPGRADES
+
+
+class Split(Pen):
+    """Pen that draws everything that glows on a part of its own (`light`): the game dims and wakes it."""
+
+    def __init__(self, part, m, inside, light):
+        super().__init__(part, m, inside)
+        self.light = light
+
+    def sub(self, m):
+        return Split(self.p, self.m @ m, self.inside, self.light)
+
+    def put(self, geo, m, color, *rest, **more):
+        if color.startswith("glow_"):
+            Pen(self.light, self.m, self.inside).put(geo, m, color, *rest, **more)
+        else:
+            super().put(geo, m, color, *rest, **more)
 
 
 def spun(q, degrees):
@@ -70,18 +87,64 @@ def feed(f, side):
     g.box((1.655, 0, 0.076), (0.05, 0.14, 0.008), "st_orange", bevel=0)
 
 
-def jaw(g, top):
-    """Clamping jaw in a slot of the table: x = outwards, z up. It ends outside the free cylinder of the shown piece."""
+def jaw(r, t, f, index):
+    """Clamping jaw in a slot of the table: x = outwards, z up. At rest it stands outside the free cylinder of the shown piece, the
+    game slides it L.JAW_IN towards the middle until it touches."""
+    top = L.TABLE_Y
+    g = spun(f, 90 * index)
+    way = tuple(round(c, 6) + 0.0 for c in g.turn @ Vector((-1, 0, 0)))
+    m = r.moving(f"ST_Jaw_{index + 1:02d}", tuple(g.at((1.185, 0, top))), t, "Slide", way, L.JAW_IN, "clamp", "clamps the piece")
+    g = Pen(m, g.m, True)
+    if g.lod:
+        return
     side = g.sub(bone_frame((0, 0, top), X, Z, (0, -1, 0)))
-    g.span((1.035, 1.325), (-0.019, 0.019), (top - 0.020, top + 0.010), "st_metal", 0.0)
-    side.plate([(1.062, -0.006), (1.290, -0.006), (1.290, 0.045), (1.185, 0.070), (1.145, 0.150), (1.062, 0.150)], -0.062, 0.062, "st_white", 0.008)
+    g.span((1.050, 1.270), (-0.018, 0.018), (top - 0.016, top + 0.010), "st_metal", 0.0)                 # foot in the slot
+    side.plate([(1.062, 0.004), (1.290, 0.004), (1.290, 0.045), (1.185, 0.070), (1.145, 0.150), (1.062, 0.150)], -0.062, 0.062, "st_white", 0.008)
     side.plate([(1.150, 0.045), (1.250, 0.030), (1.250, 0.062), (1.188, 0.078), (1.156, 0.140)], -0.0675, 0.0675, "st_orange", 0.0)
     g.span((1.040, 1.068), (-0.055, 0.055), (top + 0.030, top + 0.143), "st_dark", 0.0)
     for k in range(4):
         g.span((1.033, 1.050), (-0.049, 0.049), (top + 0.038 + 0.026 * k, top + 0.054 + 0.026 * k), "st_black", 0.0)
-    g.tube((1.280, 0, top + 0.024), (1.320, 0, top + 0.024), 0.015, "st_metal", 8, chamfer=0)
-    g.tube((1.310, 0, top + 0.024), (1.334, 0, top + 0.024), 0.022, "st_dark", 6, chamfer=0)
+    g.tube((1.280, 0, top + 0.026), (1.320, 0, top + 0.026), 0.015, "st_metal", 8, chamfer=0)
+    g.tube((1.310, 0, top + 0.026), (1.334, 0, top + 0.026), 0.020, "st_dark", 6, chamfer=0)
     g.box((1.103, 0, top + 0.150), (0.040, 0.070, 0.010), "glow_mint", bevel=0)
+
+
+def cog(pen, teeth, root, tip, z0, z1, color, phase=0.0):
+    """Teeth round the local z axis, the first one on the x axis (phase in teeth): each a wedge that starts inside the body."""
+    step = 2 * math.pi / teeth
+    for k in range(teeth):
+        a = (k + phase) * step
+        c, s = math.cos(a), math.sin(a)
+        rows = [(root, 0.0195), (tip, 0.0115)]
+        out = [(rad * c - e * h * s, rad * s + e * h * c) for rad, h, e in ((rows[0][0], rows[0][1], -1), (rows[1][0], rows[1][1], -1), (rows[1][0], rows[1][1], 1), (rows[0][0], rows[0][1], 1))]
+        pen.plate(out, z0, z1, color, 0.0, lv=0)
+
+
+def drive(r, p, f):
+    """Motor beside the turntable; its pinion meshes with the toothed rim. ST_Turntable_Contact = where the teeth meet: the game
+    reads the ratio from it."""
+    small = L.GEAR_R * L.PINION_TEETH / L.GEAR_TEETH
+    g = spun(f, L.PINION_AT)
+    c = L.GEAR_R + small
+    at = tuple(g.at((c, 0, 0.170)))
+    m = r.moving("ST_Turntable_Pinion", at, None, "Turn", Y, -360.0 * L.GEAR_TEETH / L.PINION_TEETH, "table", "drives the toothed rim, turns against the table")
+    q = Pen(m, g.m, True).move(c, 0, 0)
+    q.tube((0, 0, 0.128), (0, 0, 0.206), 0.040, "st_metal", 12, chamfer=0, lv=0)
+    q.tube((0, 0, 0.151), (0, 0, 0.189), small - 0.019, "st_metal", 24, chamfer=0, lv=0)
+    if q.lod == 0:
+        cog(q, L.PINION_TEETH, small - 0.024, small + 0.0125, 0.152, 0.188, "st_metal", 0.5)
+        for k in range(3):
+            h = spun(q, 120 * k)
+            h.tube((0.085, 0, 0.180), (0.085, 0, 0.1925), 0.016, "st_dark", 8, chamfer=0)
+    g = g.move(c, 0, 0)
+    g.tube((0, 0, -0.02), (0, 0, 0.128), 0.105, "st_frame", 20, chamfer=0.006, lv=0)
+    if g.lod == 0:
+        g.hoop((0, 0, 0), Z, 0.100, 0.1095, 0.064, 0.086, "st_orange", 20)
+        g.span((0.095, 0.215), (-0.050, 0.050), (-0.02, 0.105), "st_frame", 0.0)                         # terminal box, guard over the back of the pinion
+        g.span((0.205, 0.224), (-0.034, 0.034), (0.030, 0.080), "st_orange", 0.0)
+        g.sector([(small + 0.030, 0.090), (small + 0.044, 0.090), (small + 0.044, 0.222), (0.060, 0.222), (0.060, 0.211), (small + 0.030, 0.211)], -75, 75, "st_hazard", 10)
+        g.span((0.150, 0.190), (-0.030, 0.030), (0.080, 0.218), "st_frame", 0.0)
+    r.anchor("ST_Turntable_Contact", tuple(spun(f, L.PINION_AT).at((L.GEAR_R, 0, 0.170))), p, (0, 0, 1))
 
 
 def turntable(r, p):
@@ -95,14 +158,15 @@ def turntable(r, p):
         feed(f, side)
     if q.lod == 0:
         q.ring((0, 0, w), Y, R + 0.066, R + 0.096, 0.06, 0.098, "glow_mint", 56, 0.0)
-        for k in range(36):                                                     # segments of the rim, warning arcs on the floor
+        for k in range(36):                                                     # screws of the rim
             a = 10 * k + 5
             if abs(a - 90) < 36:
                 continue
             g = spun(f, a)
-            if min(a % 180, 180 - a % 180) > 8:
-                f.sector([(1.690, -0.012), (1.745, -0.012), (1.745, 0.005), (1.690, 0.005)], a - 3.6, a + 3.6, "st_orange" if k % 2 else "st_white", 3)
-            g.screw((1.612, 0, 0.0585), (0.735, 0, 0.678), 0.011, "st_seam")
+            if abs(a - L.PINION_AT) > 6:
+                g.screw((1.612, 0, 0.0585), (0.735, 0, 0.678), 0.011, "st_seam")
+        for k in range(24):                                                     # warning ring round the stage
+            f.sector([(1.900, -0.008), (2.030, -0.008), (2.030, 0.005), (1.900, 0.005)], 15 * k + 0.4, 15 * k + 14.6, "st_frame" if k % 2 else "st_hazard", 3)
     t = r.moving("ST_Turntable_Top", L.place(ROOM, 0, top, w), None, "Turn", Y, 360.0, "table", "turns the piece that is worked on")
     q = room_pen(t, ROOM)
     rim = [(0, 0.132), (R - 0.03, 0.132), (R, 0.150), (R, top - 0.012), (R - 0.012, top), (R - 0.10, top), (R - 0.115, top - 0.014), (R - 0.14, top - 0.014), (R - 0.155, top)]
@@ -127,9 +191,7 @@ def turntable(r, p):
             for s in (-1, 1):
                 h.screw((1.235, s * 0.20, top), Z, 0.010, "st_seam")
             h.sector([(1.262, top - 0.008), (1.270, top - 0.008), (1.270, top + 0.0032), (1.262, top + 0.0032)], -6, 6, "st_dark", 3)
-            if k % 3 == 0:
-                jaw(g, top)
-            else:
+            if k % 3:
                 g.span((0.640, 1.290), (-0.007, 0.007), (top - 0.026, top - 0.012), "glow_mint", 0.0)
         # hub: scale, connector for energy and data
         f.hoop((0, 0, 0), Z, 0.520, 0.545, top - 0.01, top + 0.0032, "st_metal", 64)
@@ -143,7 +205,11 @@ def turntable(r, p):
         f.hoop((0, 0, 0), Z, 0.140, 0.180, top - 0.01, top + 0.006, "st_metal", 40)
         f.tube((0, 0, top - 0.01), (0, 0, top + 0.004), 0.130, "st_dark", 24, chamfer=0)
         f.tube((0, 0, top - 0.004), (0, 0, top + 0.009), 0.040, "glow_mint", 12, chamfer=0)
+        cog(f, L.GEAR_TEETH, R - 0.006, L.GEAR_R + 0.0125, 0.155, 0.185, "st_metal", L.PINION_AT / 360 * L.GEAR_TEETH)     # toothed rim, one tooth at the pinion
+    for k in range(4):
+        jaw(r, t, q.sub(up), k)
     r.anchor("ST_Turntable", L.place(ROOM, 0, top, w), t, (0, 0, 1))
+    drive(r, p, room_pen(p, ROOM).sub(up))
 
 
 def arm(r, p, name, s):
@@ -151,7 +217,7 @@ def arm(r, p, name, s):
     w = L.ARM_W[name]
     frame = bone_frame((0, 0, w), (s, 0, 0), Y, (0, 0, s))              # x away from the middle of the room, z = joint axis
     S, E, W = Vector((L.ARM_U, L.ARM_SHOULDER_Y, 0)), Vector((*L.ARM_ELBOW, 0)), Vector((*L.ARM_WRIST, 0))
-    N, T = Vector((W.x, L.ARM_NECK_Y, 0)), Vector((W.x, L.ARM_TIP_Y, 0))
+    N = Vector((W.x, L.ARM_NECK_Y, 0))
     f = room_pen(p, ROOM).sub(frame)
     top = ROOM.high
     # mount on the ceiling
@@ -164,9 +230,11 @@ def arm(r, p, name, s):
             a = math.radians(45 + 90 * k)
             f.screw((S.x + math.cos(a) * 0.50, top - 0.055, math.sin(a) * 0.50), (0, -1, 0), 0.026, "st_seam")
 
-    def joint(part, parent, at, axis, amount, signal, hint, both=False):
-        point = f.at(at)
-        m = r.moving(f"ST_Arm{name}_{part}", tuple(point), parent, "Turn", axis, amount, signal, hint, both)
+    def joint(part, parent, at, axis, amount, signal, hint, both=False, back=0.0):
+        """back = how far the joint also goes the other way (degrees)."""
+        m = r.moving(f"ST_Arm{name}_{part}", tuple(f.at(at)), parent, "Turn", axis, amount, signal, hint, both)
+        if back and r.lod == 0:
+            r.motion[m.name]["range"] = sorted((-math.copysign(back, amount), amount))
         return m, room_pen(m, ROOM).sub(frame)
     white, dark, metal = "st_white", "st_dark", "st_metal"
     base, q = joint("Base", None, (S.x, top - 0.06, 0), Y, 100.0, f"arm{name}_base", "slews the arm", True)
@@ -177,6 +245,15 @@ def arm(r, p, name, s):
         q.plate(q.out((S.x, S.y, 0.155), (S.x - 0.19, top - 0.29), (S.x + 0.19, top - 0.29)), *sorted((e * 0.150, e * 0.215)), white, 0.012, lv=1)
         q.tube((S.x, S.y, e * 0.20), (S.x, S.y, e * 0.235), 0.095, "st_orange", 20, chamfer=0.006, lv=0)
         q.tube((S.x, S.y, e * 0.23), (S.x, S.y, e * 0.246), 0.05, dark, 6, chamfer=0, lv=0)
+        q.tube((S.x, S.y, e * 0.143), (S.x, S.y, e * 0.1505), 0.118, "st_black", 20, chamfer=0, lv=0)        # gap of the bearing
+    # motor of the shoulder, its cable comes down from the ceiling mount
+    q.tube((S.x, S.y, 0.235), (S.x, S.y, 0.335), 0.082, "st_frame", 16, chamfer=0.006, lv=0)
+    if q.lod == 0:
+        q.hoop((S.x, S.y, 0.300), Z, 0.078, 0.0865, -0.010, 0.010, "st_orange", 16)
+        q.hose([(S.x + 0.06, top - 0.20, 0.235), (S.x + 0.06, top - 0.20, 0.300), (S.x + 0.05, S.y + 0.115, 0.300), (S.x + 0.03, S.y + 0.055, 0.300)], 0.017, "st_black", 0.05, 6)
+
+    def Z_(z):
+        return Vector((0, 0, z))
 
     def link(q, a, b, r0, half0, half1, r1):
         """Joint drum at a, tapered box towards b, open fork round b."""
@@ -204,32 +281,103 @@ def arm(r, p, name, s):
             for u in (-1, 1):
                 m.box((0, 0, u * (lo + hi) / 2), (0.30, r1 * 0.9, hi - lo), "st_shell", bevel=0)
             m.box((-0.06, 0, hi - 0.004), (0.12, 0.035, 0.022), "st_mint", bevel=0)
+            # hoses: along the link, and through the hollow axle at b into the next link (the far half is drawn by follow())
             q.hose([a + d * (r0 + 0.10) + n * r0 * 0.55, a + d * (r0 + 0.16) + n * (r0 + 0.075), e + n * (r1 + 0.075), e + d * 0.0 + n * r1 * 0.6], 0.016, "st_black", 0.06, 6)
-    shoulder, q = joint("Shoulder", base, S, X, 70.0 * s, f"arm{name}_shoulder", "lowers the upper arm")
+            z = half1 + 0.082
+            back = -d * (r1 + 0.16)
+            q.hose([b + back + Z_(half1 + 0.030), b + back + Z_(z + 0.050), b + Z_(z + 0.050), b + Z_(z - 0.020)], 0.015, "st_orange", 0.05, 6)
+            q.tube(b - Z_(half1 + 0.080), b - Z_(half1 + 0.150), r1 * 0.62, "st_frame", 14, chamfer=0.005, lv=0)          # motor of the joint
+            q.hoop(b - Z_(half1 + 0.128), Z, r1 * 0.60, r1 * 0.66, -0.007, 0.007, metal, 14)
+    shoulder, q = joint("Shoulder", base, S, X, 100.0 * s, f"arm{name}_shoulder", "lowers the upper arm")
     link(q, S, E, 0.135, 0.140, 0.100, 0.115)
     elbow, q = joint("Elbow", shoulder, E, X, -60.0 * s, f"arm{name}_elbow", "opens the arm")
+    if r.lod == 0:                                                      # alone it is free up to 60 degrees; the rest only with the shoulder lowered (AUDIT_GROUPS)
+        r.motion[elbow.name]["range"] = sorted((0.0, -125.0 * s))
     link(q, E, W, 0.105, 0.096, 0.076, 0.090)
-    wrist, q = joint("Wrist", elbow, W, X, 12.0, f"arm{name}_wrist", "keeps the head upright", True)
+    wrist, q = joint("Wrist", elbow, W, X, 80.0 * s, f"arm{name}_wrist", "points the tool at the piece", back=12.0)
     q.tube(W - Vector((0, 0, 0.072)), W + Vector((0, 0, 0.072)), 0.082, dark, 20, lv=1)
     q.tube(W - Vector((0, 0.05, 0)), N + Vector((0, 0.03, 0)), 0.062, white, 18, lv=1)
     q.tube(N + Vector((0, 0.045, 0)), N + Vector((0, 0.003, 0)), 0.088, metal, 20, chamfer=0.004, lv=0)
-    _, q = joint("Head", wrist, N, Y, 180.0, f"arm{name}_head", "turns the tool", True)
+    if q.lod == 0:                                                      # cable from the wrist into the hollow neck
+        q.hose([W + Vector((0.030, 0.040, 0.066)), W + Vector((0.095, 0.040, 0.066)), N + Vector((0.115, 0.070, 0.030)), N + Vector((0.060, 0.050, 0.010))], 0.013, "st_orange", 0.05, 6)
+    head, q = joint("Head", wrist, N, Y, 180.0, f"arm{name}_head", "turns the revolver" if name == "A" else "turns the nozzle", True)
     q.tube(N, N - Vector((0, 0.10, 0)), 0.098, white, 24, chamfer=0.01, lv=1)
     q.ring(N - Vector((0, 0.05, 0)), Y, 0.09, 0.108, -0.012, 0.012, "st_orange", 24, 0.0, lv=0)
-    if name == "A":                                                     # gripper with three fingers
-        q.tube(N - Vector((0, 0.09, 0)), N - Vector((0, 0.15, 0)), 0.060, dark, 16, chamfer=0, lv=0)
+    q.lathe(N, (0, -1, 0), [(0.0, 0.09), (0.088, 0.09), (0.088, 0.118), (0.058, 0.158), (0.0, 0.158)], dark, 18, lv=0)
+    tilt = math.radians(L.TOOL_TILT)
+
+    def tool(k):
+        """Pen on the foot of tool k (0 = looks at the table while the arm rests); z = the direction the tool points in."""
+        a = math.radians(180 + L.TOOL_STEP * k)
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        z, x = out * math.sin(tilt) - Vector(Y) * math.cos(tilt), out * math.cos(tilt) + Vector(Y) * math.sin(tilt)
+        return q.sub(bone_frame(N + out * L.TOOL_FOOT[0] - Vector(Y) * L.TOOL_FOOT[1], x, z.cross(x), z))
+
+    def tip(anchor, g, long):
+        """-y of the anchor = the direction the tool points in, +z = away from the axis of the head."""
+        r.anchor(anchor, tuple(g.at((0, 0, long))), head, tuple(g.turn @ Vector(X)))
+    if name == "A":                                                     # revolver: gripper, screwdriver, scanner
+        for k in range(3):
+            g = tool(k)
+            tip(f"ST_ArmA_Tip_{k + 1}", g, L.TOOL_SCAN if k == 2 else L.TOOL_LONG)
+            g.tube((0, 0, 0), (0, 0, 0.066), 0.044, white, 14, chamfer=0, lv=0)                       # coupling
+            if g.lod == 0:
+                g.hoop((0, 0, 0.056), Z, 0.040, 0.0475, -0.007, 0.007, "st_orange", 14)
+        gripper(r, head, tool(0))
+        driver(tool(1))
+        scanner(tool(2))
+    else:                                                               # welding nozzle on a bent neck, ring of light round it
+        g = tool(0)
+        tip("ST_ArmB_Tip", g, L.TOOL_LONG)
+        g.lathe((0, 0, 0), Z, [(0, -0.01), (0.048, -0.01), (0.048, 0.080), (0.034, 0.110), (0.030, 0.190), (0.014, 0.262), (0.011, L.TOOL_LONG), (0, L.TOOL_LONG)], metal, 16, lv=0)
         if q.lod == 0:
-            for k in range(3):
-                a = math.radians(120 * k + 90)
-                g = q.sub(bone_frame(N, (math.cos(a), 0, math.sin(a)), Y, (-math.sin(a), 0, math.cos(a))))
-                g.plate([(0.035, -0.125), (0.085, -0.125), (0.115, -0.21), (0.050, T.y - N.y), (0.030, T.y - N.y), (0.075, -0.205)], -0.016, 0.016, metal, 0.004)
-                g.box((0.036, T.y - N.y + 0.028, 0), (0.018, 0.05, 0.042), "st_black", bevel=0)
-    else:                                                               # welding nozzle with a ring of light
-        q.lathe(N, (0, -1, 0), [(0.07, 0.09), (0.07, 0.15), (0.045, 0.20), (0.022, 0.27), (0.018, N.y - T.y), (0, N.y - T.y)], metal, 18, lv=0)
-        if q.lod == 0:
-            q.ring(N - Vector((0, 0.155, 0)), Y, 0.066, 0.092, -0.014, 0.014, "glow_orange", 20, 0.0)
-            q.box(N + Vector((0.105, -0.12, 0)), (0.05, 0.13, 0.07), dark, bevel=0)
-            q.tube(N + Vector((0.105, -0.18, 0)), N + Vector((0.105, -0.20, 0)), 0.024, "glow_screen", 10, chamfer=0)
+            g.hoop((0, 0, 0.082), Z, 0.044, 0.068, -0.012, 0.012, "glow_orange", 18)
+            g.hoop((0, 0, 0.140), Z, 0.028, 0.040, -0.016, 0.016, "st_frame", 14)
+            g.box((0.075, 0, 0.030), (0.068, 0.060, 0.085), dark, bevel=0)                              # camera beside it, feed of the wire
+            g.tube((0.090, 0, 0.066), (0.090, 0, 0.086), 0.017, "glow_screen", 10, chamfer=0)
+            q.hose([N + Vector((0.090, -0.075, 0.0)), N + Vector((0.165, -0.080, 0.0)), N + Vector((0.130, -0.235, 0.0)), tuple(q.m.inverted() @ g.at((-0.020, 0, 0.120)))], 0.012, "st_orange", 0.05, 6)
+
+
+def gripper(r, head, g):
+    """Three fingers that swing out about hinges across the tool, 0 = shut."""
+    g.tube((0, 0, 0.060), (0, 0, 0.118), 0.036, "st_dark", 12, chamfer=0, lv=0)
+    for k in range(L.FINGERS):
+        a = math.radians(360 / L.FINGERS * k)
+        u, v = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+        hinge = u * 0.040 + Vector((0, 0, 0.112))
+        # about this axis the finger swings away from the axis of the tool
+        axis = Vector((0, 0, 1)).cross(u)
+        m = r.moving(f"ST_ArmA_Finger_{k + 1}", tuple(g.at(hinge)), head, "Turn", tuple(round(c, 6) + 0.0 for c in g.turn @ axis), 26.0, "armA_grip", "opens the gripper")
+        h = Pen(m, g.m, True).sub(bone_frame((0, 0, 0), u, Vector((0, 0, 1)), u.cross(Vector((0, 0, 1)))))        # x outwards, y along the tool
+        if h.lod:
+            continue
+        h.plate([(0.030, 0.100), (0.052, 0.100), (0.078, 0.190), (0.034, L.TOOL_LONG), (0.012, L.TOOL_LONG), (0.050, 0.188)], -0.011, 0.011, "st_metal", 0.0, lv=0)
+        h.box((0.0150, L.TOOL_LONG - 0.026, 0), (0.011, 0.044, 0.026), "st_black", bevel=0)
+        for e in (-1, 1):
+            Pen(head, h.m, True).box((0.037, 0.110, e * 0.0165), (0.030, 0.028, 0.008), "st_dark", bevel=0)
+
+
+def driver(g):
+    """Screwdriver with a socket."""
+    g.tube((0, 0, 0.060), (0, 0, 0.165), 0.037, "st_petrol", 14, chamfer=0, lv=0)
+    g.tube((0, 0, 0.160), (0, 0, 0.250), 0.015, "st_metal", 10, chamfer=0, lv=0)
+    g.tube((0, 0, 0.240), (0, 0, L.TOOL_LONG), 0.025, "st_frame", 6, chamfer=0, lv=0)
+    if g.lod == 0:
+        g.hoop((0, 0, 0.150), Z, 0.034, 0.0415, -0.008, 0.008, "st_orange", 14)
+        g.box((0.045, 0, 0.110), (0.030, 0.044, 0.070), "st_frame", bevel=0)
+        g.box((0.060, 0, 0.115), (0.008, 0.018, 0.034), "glow_mint", bevel=0)
+
+
+def scanner(g):
+    """Scan head: a flat box with a wide lens; its beam starts at the glass."""
+    g.box((0, 0, 0.115), (0.082, 0.150, 0.110), "st_shell", bevel=0.010, lv=0)
+    if g.lod == 0:
+        g.box((0, 0, 0.170), (0.062, 0.128, 0.018), "st_black", bevel=0)
+        g.tube((0, 0, 0.165), (0, 0, 0.200), 0.026, "st_frame", 14, chamfer=0)
+        g.tube((0, 0, 0.190), (0, 0, L.TOOL_SCAN - 0.004), 0.019, "glow_screen", 12, chamfer=0)
+        for e in (-1, 1):
+            g.box((0, e * 0.046, 0.178), (0.040, 0.016, 0.012), "glow_mint", bevel=0)
+            g.box((0, e * 0.077, 0.115), (0.050, 0.010, 0.070), "st_petrol", bevel=0)
 
 
 def drag_chain(f, x0, top):
@@ -388,14 +536,16 @@ def desk(r, p, name, s, w, index):
     accent = "st_orange" if index % 2 else "st_mint"
     glow = "glow_orange" if index % 2 else "glow_mint"
     half = 0.76
-    f.span((-half + 0.10, half - 0.10), (-0.03, 0.10), (-0.02, 0.50), "st_dark", 0.0, lv=0)
-    f.plate_side([(-0.02, 0.10), (0.52, 0.10), (0.56, 0.20), (0.56, 0.70), (0.74, 0.90), (0.76, 0.975), (0.26, 1.10), (-0.02, 1.10)], -half, half, "st_white", 0.015, lv=1)
+    f.span((-half + 0.03, half - 0.03), (-0.03, 0.19), (-0.02, 0.525), "st_frame", 0.0, lv=1)                # dark plinth with a band
+    f.span((-half + 0.022, half - 0.022), (0.150, 0.172), (0.40, 0.533), "st_band", 0.0, lv=0)
+    lit = r.part("ST_DeskScreen_" + name[8:], L.place(ROOM, s * (ROOM.half - 0.16), 1.56, w))
+    f.plate_side([(-0.02, 0.18), (0.545, 0.18), (0.56, 0.215), (0.56, 0.70), (0.74, 0.90), (0.76, 0.975), (0.26, 1.10), (-0.02, 1.10)], -half, half, "st_white", 0.015, lv=1)
     f.plate_side([(-0.02, 1.09), (0.20, 1.09), (0.12, 1.98), (0.06, 2.04), (-0.02, 2.04)], -half + 0.004, half - 0.004, "st_shell", 0.015, lv=1)
     if f.lod == 0:
         slant = math.degrees(math.atan2(0.125, 0.50))
         g = f.sub(bone_frame((0, 1.0375, 0.51), X, Vector((0, math.sin(math.radians(slant)), -math.cos(math.radians(slant)))), Vector((0, math.cos(math.radians(slant)), math.sin(math.radians(slant))))))
         g.box((0, 0, 0.006), (1.42, 0.44, 0.03), "st_shade", bevel=0)
-        screen(g, 0, 0.055, 0.62, 0.28, 0.024, name + "t")
+        screen(Split(g.p, g.m, True, lit), 0, 0.055, 0.62, 0.28, 0.024, name + "t")
         rnd = dice(name)
         for e in (-1, 1):
             _keys(g, rnd, e * 0.52, 0.07, 0.025, 5, 4)
@@ -407,7 +557,7 @@ def desk(r, p, name, s, w, index):
         # screen, slightly tilted, with a hood
         tilt = math.degrees(math.atan2(0.08, 0.89))
         u = f.sub(bone_frame((0, 1.56, 0.158), X, Vector((0, math.cos(math.radians(tilt)), -math.sin(math.radians(tilt)))), Vector((0, math.sin(math.radians(tilt)), math.cos(math.radians(tilt))))))
-        screen(u, 0, 0.02, 1.34, 0.70, 0.016, name)
+        screen(Split(u.p, u.m, True, lit), 0, 0.02, 1.34, 0.70, 0.016, name)
         u.box((0, 0.42, 0.03), (1.40, 0.05, 0.12), "st_white", bevel=0)
         u.box((0, 0.395, 0.055), (1.20, 0.012, 0.04), "glow_panel", bevel=0)
         for e in (-1, 1):
@@ -574,6 +724,21 @@ def pack_rack(p):
             g.box((e * 0.16, -0.12, 0.364), (0.03, 0.30, 0.010), "st_dark", bevel=0)
         g.box((0, 0.27, 0.36), (0.14, 0.05, 0.012), "glow_mint", bevel=0)
         f.box((s * 0.46, 0.165, 0.27), (0.50, 0.03, 0.34), "st_dark", bevel=0)
+
+
+def door_lamps(r):
+    """Signal lamps beside every doorway, on the dark strip of the frame, on both of its sides: one part per door, the game colours it."""
+    parts = {p.name: p for p in r.parts}
+    y, z = 2.13, 0.035
+    for room in L.ROOMS:
+        lamp = r.part(f"ST_DoorLamp_{room.name}", L.place(room, 0, y, L.DOOR_AT))
+        for wall, w, back in (("ST_In_Arrival", L.NODE_HALF, True), ("ST_In_" + room.name, room.a, False)):
+            for s in (-1, 1):
+                x = s * (DW + 0.13 + 0.026)
+                f = end_pen(parts[wall], room, w, back)
+                if f.lod == 0:
+                    f.box((x, y, z), (0.046, 0.190, 0.024), "st_frame", bevel=0)
+                end_pen(lamp, room, w, back).box((x, y, z + 0.012), (0.028, 0.160, 0.018), "glow_lamp", bevel=0, lv=0)
 
 
 def build(r):

@@ -12,6 +12,62 @@
    ],
    "parent": null
   },
+  "ST_Shutter_02": {
+   "pivot": [
+    -1.325,
+    2.365,
+    -10.625
+   ],
+   "parent": null
+  },
+  "ST_Shutter_03": {
+   "pivot": [
+    -0.0,
+    3.13,
+    -10.625
+   ],
+   "parent": null
+  },
+  "ST_Shutter_04": {
+   "pivot": [
+    1.325,
+    2.365,
+    -10.625
+   ],
+   "parent": null
+  },
+  "ST_Shutter_05": {
+   "pivot": [
+    1.325,
+    0.835,
+    -10.625
+   ],
+   "parent": null
+  },
+  "ST_Shutter_06": {
+   "pivot": [
+    0.0,
+    0.07,
+    -10.625
+   ],
+   "parent": null
+  },
+  "ST_Shutter_07": {
+   "pivot": [
+    -1.325,
+    0.835,
+    -10.625
+   ],
+   "parent": null
+  },
+  "ST_Shutter_01": {
+   "pivot": [
+    -0.0,
+    3.8479,
+    -10.915
+   ],
+   "parent": "ST_Shutter_03"
+  },
   "ST_Truss": {
    "pivot": [
     0,
@@ -516,6 +572,46 @@
    ],
    "parent": null
   },
+  "ST_Jaw_01": {
+   "pivot": [
+    -9.4,
+    0.2,
+    1.185
+   ],
+   "parent": "ST_Turntable_Top"
+  },
+  "ST_Jaw_02": {
+   "pivot": [
+    -8.215,
+    0.2,
+    0.0
+   ],
+   "parent": "ST_Turntable_Top"
+  },
+  "ST_Jaw_03": {
+   "pivot": [
+    -9.4,
+    0.2,
+    -1.185
+   ],
+   "parent": "ST_Turntable_Top"
+  },
+  "ST_Jaw_04": {
+   "pivot": [
+    -10.585,
+    0.2,
+    0.0
+   ],
+   "parent": "ST_Turntable_Top"
+  },
+  "ST_Turntable_Pinion": {
+   "pivot": [
+    -8.2208,
+    0.17,
+    1.1792
+   ],
+   "parent": null
+  },
   "ST_ArmA_Base": {
    "pivot": [
     -7.95,
@@ -555,6 +651,30 @@
     1.98
    ],
    "parent": "ST_ArmA_Wrist"
+  },
+  "ST_ArmA_Finger_1": {
+   "pivot": [
+    -7.95,
+    2.2012,
+    1.8417
+   ],
+   "parent": "ST_ArmA_Head"
+  },
+  "ST_ArmA_Finger_2": {
+   "pivot": [
+    -7.9154,
+    2.1694,
+    1.8926
+   ],
+   "parent": "ST_ArmA_Head"
+  },
+  "ST_ArmA_Finger_3": {
+   "pivot": [
+    -7.9846,
+    2.1694,
+    1.8926
+   ],
+   "parent": "ST_ArmA_Head"
   },
   "ST_ArmB_Base": {
    "pivot": [
@@ -596,6 +716,46 @@
    ],
    "parent": "ST_ArmB_Wrist"
   },
+  "ST_DeskScreen_Tools": {
+   "pivot": [
+    -6.5,
+    1.56,
+    3.44
+   ],
+   "parent": null
+  },
+  "ST_DeskScreen_Pack": {
+   "pivot": [
+    -9.4,
+    1.56,
+    3.44
+   ],
+   "parent": null
+  },
+  "ST_DeskScreen_Vehicles": {
+   "pivot": [
+    -6.5,
+    1.56,
+    -3.44
+   ],
+   "parent": null
+  },
+  "ST_DeskScreen_Machines": {
+   "pivot": [
+    -9.4,
+    1.56,
+    -3.44
+   ],
+   "parent": null
+  },
+  "ST_DeskScreen_Beam": {
+   "pivot": [
+    -12.3,
+    1.56,
+    -3.44
+   ],
+   "parent": null
+  },
   "ST_BeamEmitter": {
    "pivot": [
     -14.35,
@@ -635,9 +795,181 @@
     0.0
    ],
    "parent": null
+  },
+  "ST_DoorLamp_Cupola": {
+   "pivot": [
+    0.0,
+    2.13,
+    -2.75
+   ],
+   "parent": null
+  },
+  "ST_DoorLamp_Tools": {
+   "pivot": [
+    0.0,
+    2.13,
+    2.75
+   ],
+   "parent": null
+  },
+  "ST_DoorLamp_Upgrades": {
+   "pivot": [
+    -2.75,
+    2.13,
+    0.0
+   ],
+   "parent": null
+  },
+  "ST_DoorLamp_Quarters": {
+   "pivot": [
+    2.75,
+    2.13,
+    0.0
+   ],
+   "parent": null
   }
  },
  "anchors": {
+  "ST_ShutterEdge_02": {
+   "point": [
+    -1.9467,
+    2.7239,
+    -10.915
+   ],
+   "parent": "ST_Shutter_02",
+   "forward": [
+    0.7998,
+    -0.4617,
+    -0.3836
+   ],
+   "rotation": [
+    0.1266,
+    0.8221,
+    -0.2012,
+    0.5174
+   ],
+   "yaw": 115.624
+  },
+  "ST_ShutterEdge_03": {
+   "point": [
+    -0.0,
+    3.8479,
+    -10.915
+   ],
+   "parent": "ST_Shutter_03",
+   "forward": [
+    0.0,
+    -0.9235,
+    -0.3836
+   ],
+   "rotation": [
+    0.0,
+    0.8317,
+    -0.5552,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  "ST_ShutterEdge_04": {
+   "point": [
+    1.9467,
+    2.7239,
+    -10.915
+   ],
+   "parent": "ST_Shutter_04",
+   "forward": [
+    -0.7998,
+    -0.4617,
+    -0.3836
+   ],
+   "rotation": [
+    0.1266,
+    -0.8221,
+    0.2012,
+    0.5174
+   ],
+   "yaw": -115.624
+  },
+  "ST_ShutterEdge_05": {
+   "point": [
+    1.9467,
+    0.4761,
+    -10.915
+   ],
+   "parent": "ST_Shutter_05",
+   "forward": [
+    -0.7998,
+    0.4617,
+    -0.3836
+   ],
+   "rotation": [
+    -0.1266,
+    -0.8221,
+    -0.2012,
+    0.5174
+   ],
+   "yaw": -115.624
+  },
+  "ST_ShutterEdge_06": {
+   "point": [
+    0.0,
+    -0.6479,
+    -10.915
+   ],
+   "parent": "ST_Shutter_06",
+   "forward": [
+    0.0,
+    0.9235,
+    -0.3836
+   ],
+   "rotation": [
+    0.0,
+    -0.8317,
+    -0.5552,
+    0.0
+   ],
+   "yaw": -180.0
+  },
+  "ST_ShutterEdge_07": {
+   "point": [
+    -1.9467,
+    0.4761,
+    -10.915
+   ],
+   "parent": "ST_Shutter_07",
+   "forward": [
+    0.7998,
+    0.4617,
+    -0.3836
+   ],
+   "rotation": [
+    -0.1266,
+    0.8221,
+    0.2012,
+    0.5174
+   ],
+   "yaw": 115.624
+  },
+  "ST_ShutterEdge_01": {
+   "point": [
+    -0.0,
+    5.348,
+    -11.5211
+   ],
+   "parent": "ST_Shutter_01",
+   "forward": [
+    0.0,
+    0.7125,
+    -0.7016
+   ],
+   "rotation": [
+    0.0,
+    -0.9224,
+    -0.3863,
+    0.0
+   ],
+   "yaw": -180.0
+  },
   "ST_PadTop": {
    "point": [
     0,
@@ -1098,6 +1430,106 @@
    ],
    "yaw": 0.0
   },
+  "ST_Turntable_Contact": {
+   "point": [
+    -8.328,
+    0.17,
+    1.072
+   ],
+   "parent": "ST_In_Upgrades",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
+  "ST_ArmA_Tip_1": {
+   "point": [
+    -7.95,
+    2.0206,
+    1.776
+   ],
+   "parent": "ST_ArmA_Head",
+   "forward": [
+    0.0,
+    0.5299,
+    -0.848
+   ],
+   "rotation": [
+    0.0,
+    -0.9613,
+    -0.2756,
+    0.0
+   ],
+   "yaw": -180.0
+  },
+  "ST_ArmA_Tip_2": {
+   "point": [
+    -7.7734,
+    2.0206,
+    2.082
+   ],
+   "parent": "ST_ArmA_Head",
+   "forward": [
+    0.7344,
+    0.5299,
+    0.424
+   ],
+   "rotation": [
+    -0.2387,
+    0.4806,
+    0.1378,
+    0.8325
+   ],
+   "yaw": 60.0
+  },
+  "ST_ArmA_Tip_3": {
+   "point": [
+    -8.0876,
+    2.0927,
+    2.0595
+   ],
+   "parent": "ST_ArmA_Head",
+   "forward": [
+    -0.7344,
+    0.5299,
+    0.424
+   ],
+   "rotation": [
+    -0.2387,
+    -0.4806,
+    -0.1378,
+    0.8325
+   ],
+   "yaw": -60.0
+  },
+  "ST_ArmB_Tip": {
+   "point": [
+    -10.85,
+    2.0206,
+    -1.776
+   ],
+   "parent": "ST_ArmB_Head",
+   "forward": [
+    0.0,
+    0.5299,
+    0.848
+   ],
+   "rotation": [
+    -0.2756,
+    0.0,
+    0.0,
+    0.9613
+   ],
+   "yaw": 0.0
+  },
   "ST_Desk_Tools": {
    "point": [
     -6.5,
@@ -1502,12 +1934,12 @@
  "size": [
   96.776,
   54.26,
-  33.997
+  34.712
  ],
  "lo": [
   -48.388,
   -19.93,
-  -10.838
+  -11.553
  ],
  "hi": [
   48.388,
@@ -1515,11 +1947,179 @@
   23.159
  ],
  "triangles": [
-  589013,
-  59474,
+  570339,
+  63202,
   8638
  ],
  "moving": [
+  {
+   "name": "ST_Shutter_02",
+   "parent": null,
+   "pivot": [
+    -1.325,
+    2.365,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    -0.866025,
+    0.0
+   ],
+   "amount": 135.44276052437957,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    135.44276052437957
+   ],
+   "animation": "shuts the pane of the same number"
+  },
+  {
+   "name": "ST_Shutter_03",
+   "parent": null,
+   "pivot": [
+    -0.0,
+    3.13,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 135.44276052437957,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    135.44276052437957
+   ],
+   "animation": "shuts the pane of the same number"
+  },
+  {
+   "name": "ST_Shutter_04",
+   "parent": null,
+   "pivot": [
+    1.325,
+    2.365,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    0.866025,
+    0.0
+   ],
+   "amount": 135.44276052437957,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    135.44276052437957
+   ],
+   "animation": "shuts the pane of the same number"
+  },
+  {
+   "name": "ST_Shutter_05",
+   "parent": null,
+   "pivot": [
+    1.325,
+    0.835,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    0.866025,
+    0.0
+   ],
+   "amount": 135.44276052437957,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    135.44276052437957
+   ],
+   "animation": "shuts the pane of the same number"
+  },
+  {
+   "name": "ST_Shutter_06",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.07,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 135.44276052437957,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    135.44276052437957
+   ],
+   "animation": "shuts the pane of the same number"
+  },
+  {
+   "name": "ST_Shutter_07",
+   "parent": null,
+   "pivot": [
+    -1.325,
+    0.835,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    -0.866025,
+    0.0
+   ],
+   "amount": 135.44276052437957,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    135.44276052437957
+   ],
+   "animation": "shuts the pane of the same number"
+  },
+  {
+   "name": "ST_Shutter_01",
+   "parent": "ST_Shutter_03",
+   "pivot": [
+    -0.0,
+    3.8479,
+    -10.915
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 22.55724614910071,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    22.55724614910071
+   ],
+   "animation": "folds over the middle pane"
+  },
   {
    "name": "ST_SolarWing_01",
    "parent": null,
@@ -2427,6 +3027,126 @@
    "animation": "turns the piece that is worked on"
   },
   {
+   "name": "ST_Jaw_01",
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -9.4,
+    0.2,
+    1.185
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 0.41,
+   "unit": "m",
+   "signal": "clamp",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.41
+   ],
+   "animation": "clamps the piece"
+  },
+  {
+   "name": "ST_Jaw_02",
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -8.215,
+    0.2,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.41,
+   "unit": "m",
+   "signal": "clamp",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.41
+   ],
+   "animation": "clamps the piece"
+  },
+  {
+   "name": "ST_Jaw_03",
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -9.4,
+    0.2,
+    -1.185
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.41,
+   "unit": "m",
+   "signal": "clamp",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.41
+   ],
+   "animation": "clamps the piece"
+  },
+  {
+   "name": "ST_Jaw_04",
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -10.585,
+    0.2,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.41,
+   "unit": "m",
+   "signal": "clamp",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.41
+   ],
+   "animation": "clamps the piece"
+  },
+  {
+   "name": "ST_Turntable_Pinion",
+   "parent": null,
+   "pivot": [
+    -8.2208,
+    0.17,
+    1.1792
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -3600.0,
+   "unit": "deg",
+   "signal": "table",
+   "rest": 0.0,
+   "range": [
+    -3600.0,
+    0.0
+   ],
+   "animation": "drives the toothed rim, turns against the table"
+  },
+  {
    "name": "ST_ArmA_Base",
    "parent": null,
    "pivot": [
@@ -2464,13 +3184,13 @@
     0,
     0
    ],
-   "amount": 70.0,
+   "amount": 100.0,
    "unit": "deg",
    "signal": "armA_shoulder",
    "rest": 0.0,
    "range": [
     0.0,
-    70.0
+    100.0
    ],
    "animation": "lowers the upper arm"
   },
@@ -2493,7 +3213,7 @@
    "signal": "armA_elbow",
    "rest": 0.0,
    "range": [
-    -60.0,
+    -125.0,
     0.0
    ],
    "animation": "opens the arm"
@@ -2512,15 +3232,15 @@
     0,
     0
    ],
-   "amount": 12.0,
+   "amount": 80.0,
    "unit": "deg",
    "signal": "armA_wrist",
    "rest": 0.0,
    "range": [
     -12.0,
-    12.0
+    80.0
    ],
-   "animation": "keeps the head upright"
+   "animation": "points the tool at the piece"
   },
   {
    "name": "ST_ArmA_Head",
@@ -2544,7 +3264,79 @@
     -180.0,
     180.0
    ],
-   "animation": "turns the tool"
+   "animation": "turns the revolver"
+  },
+  {
+   "name": "ST_ArmA_Finger_1",
+   "parent": "ST_ArmA_Head",
+   "pivot": [
+    -7.95,
+    2.2012,
+    1.8417
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 26.0,
+   "unit": "deg",
+   "signal": "armA_grip",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    26.0
+   ],
+   "animation": "opens the gripper"
+  },
+  {
+   "name": "ST_ArmA_Finger_2",
+   "parent": "ST_ArmA_Head",
+   "pivot": [
+    -7.9154,
+    2.1694,
+    1.8926
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    -0.458924,
+    0.734431
+   ],
+   "amount": 26.0,
+   "unit": "deg",
+   "signal": "armA_grip",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    26.0
+   ],
+   "animation": "opens the gripper"
+  },
+  {
+   "name": "ST_ArmA_Finger_3",
+   "parent": "ST_ArmA_Head",
+   "pivot": [
+    -7.9846,
+    2.1694,
+    1.8926
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    0.458924,
+    -0.734431
+   ],
+   "amount": 26.0,
+   "unit": "deg",
+   "signal": "armA_grip",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    26.0
+   ],
+   "animation": "opens the gripper"
   },
   {
    "name": "ST_ArmB_Base",
@@ -2584,12 +3376,12 @@
     0,
     0
    ],
-   "amount": -70.0,
+   "amount": -100.0,
    "unit": "deg",
    "signal": "armB_shoulder",
    "rest": 0.0,
    "range": [
-    -70.0,
+    -100.0,
     0.0
    ],
    "animation": "lowers the upper arm"
@@ -2614,7 +3406,7 @@
    "rest": 0.0,
    "range": [
     0.0,
-    60.0
+    125.0
    ],
    "animation": "opens the arm"
   },
@@ -2632,15 +3424,15 @@
     0,
     0
    ],
-   "amount": 12.0,
+   "amount": -80.0,
    "unit": "deg",
    "signal": "armB_wrist",
    "rest": 0.0,
    "range": [
-    -12.0,
+    -80.0,
     12.0
    ],
-   "animation": "keeps the head upright"
+   "animation": "points the tool at the piece"
   },
   {
    "name": "ST_ArmB_Head",
@@ -2664,7 +3456,7 @@
     -180.0,
     180.0
    ],
-   "animation": "turns the tool"
+   "animation": "turns the nozzle"
   },
   {
    "name": "ST_BeamEmitter",
@@ -3662,14 +4454,14 @@
  "collider_count": 77,
  "poses": {
   "arms_at_work": {
-   "ST_ArmA_Base": -36.0,
-   "ST_ArmA_Shoulder": 68.0,
-   "ST_ArmA_Elbow": -73.0,
-   "ST_ArmA_Wrist": 5.0,
-   "ST_ArmB_Base": -36.0,
-   "ST_ArmB_Shoulder": -68.0,
-   "ST_ArmB_Elbow": 73.0,
-   "ST_ArmB_Wrist": -5.0
+   "ST_ArmA_Base": 35.9421,
+   "ST_ArmA_Shoulder": 55.1772,
+   "ST_ArmA_Elbow": -51.1042,
+   "ST_ArmA_Wrist": 13.927,
+   "ST_ArmB_Base": 35.9421,
+   "ST_ArmB_Shoulder": -55.1772,
+   "ST_ArmB_Elbow": 51.1042,
+   "ST_ArmB_Wrist": -13.927
   }
  },
  "rooms": {
@@ -3736,5 +4528,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "88ed61d47d3edfc90bfedf2f8f9f7db4e7698eeac485aa51b314338b3622b876"
+ "sha256": "8572674091ad79a0bd41b71703d3c61c4851044e7fdc246040378b2546ee6b9d"
 }

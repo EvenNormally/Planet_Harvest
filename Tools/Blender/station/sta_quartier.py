@@ -4,7 +4,7 @@ import math
 from mathutils import Vector
 
 import station_layout as L
-from sta_innen import bundle, corners, hatch, label, latch, pillow, quilt, rack, room_shell, screen, smooth
+from sta_innen import bundle, corners, hatch, label, latch, pillow, plinth, quilt, rack, room_shell, screen, smooth
 from station_kit import X, Y, Z, bone_frame, dice, end_pen, room_pen, wall_pen
 
 
@@ -93,8 +93,6 @@ def cabinet(p, w, game):
             f.plate_side([(z, 0.30), (z + 0.085, 0.30), (z + 0.255, 1.02), (z + 0.17, 1.02)], *sorted((s * (CHEEK_OUT - 0.01), s * (CHEEK_OUT + 0.004))), c, 0.0)
         for k in range(2):
             f.box((s * CHEEK_OUT, 1.54 + 0.05 * k, -0.17), (0.008, 0.018, 0.16), "st_dark", bevel=0)
-        for z, y in ((-0.27, 0.12), (0.15, 0.12), (-0.27, 1.68), (0.14, 1.68), (-0.27, 1.12), (0.02, 1.12)):
-            f.screw((s * CHEEK_OUT, y, z), (s, 0, 0), 0.010, "st_seam")
     # front: panel, coin door, vent
     leg = slope(f, CORE[1], CORE[2])
     leg.span((-0.435, 0.435), (-0.12, 0.315), (-0.01, 0.014), "st_white", 0.008)
@@ -175,9 +173,9 @@ def status_wall(p):
     f = wall_pen(p, L.QUARTERS, 1, L.STATUS_W)
     wide, y = 2.9, L.STATUS_Y
     f.span((-wide / 2, wide / 2), (0.10, 0.62), (-0.02, 0.22), "st_white", 0.015, lv=1)
-    f.span((-wide / 2 + 0.05, wide / 2 - 0.05), (-0.03, 0.10), (-0.02, 0.16), "st_dark", 0.0, lv=0)
-    f.span((-wide / 2, wide / 2), (0.615, 2.35), (-0.02, 0.06), "st_shell", 0.012, lv=1)
-    f.box((0, y, 0.065), (2.62, 1.30, 0.06), "st_shade", bevel=0.02, lv=1)
+    plinth(f, -wide / 2 + 0.02, wide / 2 - 0.02, 0.185)
+    f.span((-wide / 2, wide / 2), (0.615, 2.35), (-0.02, 0.06), "st_petrol", 0.012, lv=1)
+    f.box((0, y, 0.065), (2.62, 1.30, 0.06), "st_frame", bevel=0.02, lv=1)
     f.box((0, y, 0.090), (2.50, 1.18, 0.025), "st_screen", bevel=0, lv=1)
     if f.lod:
         return
@@ -186,14 +184,14 @@ def status_wall(p):
         for k in (-1, 1):
             f.box((s * 1.20, y + k * 0.61, 0.092), (0.14, 0.05, 0.03), "st_orange", bevel=0)
     for k in (-1, 1):                                                                         # bolts and supply of the big screen
-        for i in range(7):
-            f.screw((-0.90 + 0.30 * i, y + k * 0.62, 0.095), Z, 0.010, "st_seam")
+        for i in range(4):
+            f.screw((-0.90 + 0.60 * i, y + k * 0.62, 0.095), Z, 0.017, "st_seam")
         f.rail([(k * 0.55, y - 0.63, 0.075), (k * 0.55, y - 0.695, 0.075), (k * 0.55, y - 0.695, 0.045)], 0.012, "st_dark", 0.02, 5)
         f.box((k * 0.55, y - 0.665, 0.078), (0.05, 0.03, 0.05), "st_seam", bevel=0)
         f.louvre(tuple(sorted((k * 1.325, k * 1.438))), (y - 0.28, y + 0.28), (0.050, 0.090), 9, "st_seam", "st_shade", "st_black")     # loudspeakers
         label(f, k * 1.05, 2.31, 0.06, "st_mint", 0.20, 0.05)
-        f.screw((k * 1.41, 2.31, 0.06), Z, 0.012, "st_seam")
-        f.screw((k * 1.41, 0.66, 0.06), Z, 0.012, "st_seam")
+        f.screw((k * 1.40, 2.30, 0.06), Z, 0.018, "st_seam")
+        f.screw((k * 1.40, 0.67, 0.06), Z, 0.018, "st_seam")
     f.box((0, 2.312, 0.075), (0.16, 0.055, 0.05), "st_shade", bevel=0)                        # camera over the screen
     f.tube((0, 2.312, 0.095), (0, 2.312, 0.118), 0.020, "st_black", 10, chamfer=0)
     f.box((0.055, 2.312, 0.100), (0.014, 0.014, 0.008), "glow_mint", bevel=0)
@@ -213,13 +211,13 @@ def galley(p, w):
     f = wall_pen(p, L.QUARTERS, 1, w)
     rnd = dice("galley")
     f.span((-0.93, 0.93), (0.10, 0.90), (-0.02, 0.44), "st_white", 0.015, lv=1)
-    f.span((-0.90, 0.90), (-0.03, 0.10), (-0.02, 0.38), "st_dark", 0.0, lv=0)
-    f.span((-0.945, 0.945), (0.895, 0.945), (-0.02, 0.48), "st_shade", 0.012, lv=1)
-    f.span((-0.93, 0.93), (0.94, 1.50), (-0.02, 0.04), "st_shell", 0.0, lv=1)
+    plinth(f, -0.91, 0.91, 0.405)
+    f.span((-0.945, 0.945), (0.895, 0.945), (-0.02, 0.48), "st_frame", 0.012, lv=1)
+    f.span((-0.93, 0.93), (0.94, 1.50), (-0.02, 0.04), "st_petrol", 0.0, lv=1)
     f.span((-0.93, 0.93), (1.50, 2.34), (-0.02, 0.30), "st_white", 0.015, lv=1)
     if f.lod:
         return
-    f.box((0, 1.49, 0.20), (1.6, 0.03, 0.06), "glow_panel", bevel=0)
+    f.box((0, 1.49, 0.20), (1.6, 0.03, 0.06), "glow_warm", bevel=0)
     for i in range(3):
         x = -0.62 + 0.62 * i
         f.span((x - 0.295, x + 0.295), (0.14, 0.86), (0.42, 0.458), "st_shell" if i == 1 else "st_white", 0.01)
@@ -269,7 +267,7 @@ def cabins(p):
     for i, w in enumerate((10.75, 12.45)):
         f = wall_pen(p, room, -1, w)
         half, deep = 0.83, 0.62
-        f.span((-half, half), (-0.03, 0.12), (-0.02, deep), "st_shade", 0.012, lv=1)
+        f.span((-half, half), (-0.03, 0.12), (-0.02, deep), "st_frame", 0.012, lv=1)
         f.span((-half, half), (2.20, 2.352), (-0.02, deep), "st_white", 0.015, lv=1)
         for s in (-1, 1):
             f.span((s * (half - 0.09), s * half), (0.11, 2.21), (-0.02, deep - 0.004), "st_white", 0.015, lv=1)
@@ -280,7 +278,7 @@ def cabins(p):
             for y, d in ((0.12, 1), (2.20, -1)):
                 f.plate([(s * (half - 0.095), y - d * 0.006), (s * (half - 0.32), y - d * 0.006), (s * (half - 0.095), y + d * 0.22)], deep - 0.09, deep - 0.012, "st_white", 0.0)
         color, trim = (("st_mint", "st_orange"), ("st_orange", "st_mint"))[i]
-        quilt(f, (-0.70, 0.70), (0.16, 2.16), (0.02, 0.055), 4, 6, "st_cloth", 0.012, 0.022)                      # padded back of the cabin
+        quilt(f, (-0.70, 0.70), (0.16, 2.16), (0.02, 0.055), 4, 6, "st_cloth_petrol", 0.012, 0.022)                      # padded back of the cabin
         f.box((-0.08, 1.05, 0.115), (0.60, 1.64, 0.15), "st_cloth_dark", bevel=0.05, seg=2)                       # mattress, sleeping bag on it, upright
         quilt(f, (-0.37, 0.21), (0.28, 1.46), (0.14, 0.265), 3, 6, color, 0.004, 0.045)
         pillow(f, (-0.355, 0.195), (1.47, 1.575), (0.15, 0.285), "st_cloth", 0.040)                               # turned over edge, pillow
@@ -296,7 +294,7 @@ def cabins(p):
         f.rail([(0.66, 1.92, 0.04), (0.66, 1.92, 0.20), (0.56, 1.86, 0.27)], 0.010, "st_metal", 0.03, 6)          # reading lamp
         g = f.sub(bone_frame((0.54, 1.845, 0.275), X, (0, 0.6, 0.8), (0, -0.8, 0.6)))
         g.box((0, 0, 0.0), (0.10, 0.045, 0.030), trim, bevel=0)
-        g.box((0, 0, 0.015), (0.080, 0.028, 0.010), "glow_panel", bevel=0)
+        g.box((0, 0, 0.015), (0.080, 0.028, 0.010), "glow_warm", bevel=0)
         f.box((0.52, 0.42, 0.10), (0.26, 0.30, 0.12), "st_white", bevel=0)                                        # locker at the foot, slots over it
         label(f, 0.48, 0.52, 0.16, trim)
         latch(f, 0.61, 0.38, 0.16)
@@ -304,7 +302,7 @@ def cabins(p):
             f.box((0.52, 0.62 + 0.03 * k, 0.060), (0.25, 0.007, 0.024), "st_seam", bevel=0)
         for s in (-1, 1):                                                                                         # front frame: screws, handhold, name plate
             for y in (0.30, 1.16, 2.02):
-                f.screw((s * (half - 0.045), y, deep - 0.004), Z, 0.012, "st_seam")
+                f.screw((s * (half - 0.045), y, deep - 0.004), Z, 0.018, "st_seam")
         f.handle((half - 0.045, 0.70, deep - 0.004), (half - 0.045, 1.05, deep - 0.004), (0, 0, 0.05), 0.012, trim)
         corners(f, (-half, half), (2.20, 2.352), deep, 0.012, inset=0.04)
         corners(f, (-half, half), (0.0, 0.12), deep, 0.012, inset=0.03)
@@ -314,7 +312,7 @@ def cabins(p):
         f.box((0.52, 1.47, 0.077), (0.20, 0.22, 0.012), "glow_screen", bevel=0)
         for k, c in enumerate(("st_foil", "st_solar", "st_white")):
             f.box((0.52 + 0.04 * (k - 1), 1.155 - 0.165 * k, 0.060), (0.16, 0.12, 0.012), c, (0, 0, 7 * (k - 1)), bevel=0)
-        f.box((0, 2.195, 0.35), (0.9, 0.02, 0.07), "glow_panel", bevel=0)
+        f.box((0, 2.195, 0.35), (0.9, 0.02, 0.07), "glow_warm", bevel=0)
         for k in range(7):                                                                    # curtain pushed aside
             f.tube((-0.70 + 0.028 * k, 0.13, deep - 0.075 + 0.022 * (k % 2)), (-0.70 + 0.028 * k, 2.19, deep - 0.075 + 0.022 * (k % 2)), 0.021, "st_shade", 6, chamfer=0)
         f.text(f"{i + 1:02d}", 0.09, "st_dark", 0.004, 0.004, (0.0, 2.275, deep))
@@ -325,6 +323,7 @@ def table(p):
     w = L.TABLE2_W
     for a in (0, 90):
         q.box((0, 0.012, w), (0.72, 0.055, 0.10), "st_dark", (0, a + 45, 0), bevel=0, lv=0)
+    q.plate_top([(-0.95, w - 1.10), (-0.55, w - 1.42), (0.55, w - 1.42), (0.95, w - 1.10), (0.95, w + 1.10), (0.55, w + 1.42), (-0.55, w + 1.42), (-0.95, w + 1.10)], -0.010, 0.0145, "st_cloth_petrol", 0.0, lv=1)      # mat
     q.tube((0, 0.02, w), (0, 0.72, w), 0.065, "st_metal", 14, lv=1)
     q.plate_top([(-0.36, w - 0.62), (0.36, w - 0.62), (0.46, w - 0.52), (0.46, w + 0.52), (0.36, w + 0.62), (-0.36, w + 0.62), (-0.46, w + 0.52), (-0.46, w - 0.52)], 0.71, 0.76, "st_white", 0.014, lv=1)
     if q.lod:
@@ -335,7 +334,6 @@ def table(p):
     q.tube((0, 0.34, w), (0, 0.38, w), 0.078, "st_orange", 14, chamfer=0)
     for e in (-1, 1):
         for a in (-1, 1):
-            q.screw((a * 0.42, 0.76, w + e * 0.40), Y, 0.010, "st_seam")
             q.beam_box((a * 0.09, 0.64, w + e * 0.05), (a * 0.34, 0.715, w + e * 0.34), 0.035, "st_metal", 0)
         q.handle((-0.22, 0.735, w + e * 0.62), (0.22, 0.735, w + e * 0.62), (0, 0, e * 0.045), 0.011, "st_metal")
         q.box((0, 0.767, w + e * 0.42), (0.70, 0.008, 0.018), "st_orange", bevel=0)             # belt that holds things down
@@ -351,9 +349,6 @@ def table(p):
         for a in range(3):
             b = math.radians(120 * a + 20)
             q.rail([c + Vector((0, 0.19, 0)), c + Vector((math.cos(b) * 0.13, 0.19, math.sin(b) * 0.13))], 0.007, "st_metal", 0, 5)
-        for a in range(6):
-            b = math.radians(60 * a)
-            q.screw(c + Vector((math.cos(b) * 0.145, 0.025, math.sin(b) * 0.145)), Y, 0.009, "st_seam")
     q.box((-0.12, 0.775, w - 0.18), (0.24, 0.02, 0.17), "st_dark", (0, 14, 0), bevel=0)        # tablet, cup, game board
     q.box((-0.12, 0.787, w - 0.18), (0.20, 0.008, 0.13), "glow_screen", (0, 14, 0), bevel=0)
     q.lathe((0.24, 0.763, w + 0.1), Y, [(0.034, 0), (0.042, 0.11), (0.036, 0.11), (0.030, 0.02), (0, 0.02)], "st_orange", 12)
@@ -370,7 +365,7 @@ def wardrobe(p):
     """Built-in wardrobe with a mirror: here the crew changes its looks (ST_Wardrobe). As wide and deep as the rack it replaces."""
     f = wall_pen(p, L.QUARTERS, 1, L.WARDROBE_W)
     hw, high, deep = L.WARDROBE_WIDE / 2 - 0.012, 2.34, L.RACK - 0.03
-    f.span((-hw + 0.03, hw - 0.03), (-0.03, 0.10), (-0.02, deep - 0.06), "st_dark", 0.0, lv=0)
+    plinth(f, -hw + 0.012, hw - 0.012, deep - 0.025)
     if f.lod:
         f.span((-hw, hw), (0.10, high), (-0.02, deep), "st_white", 0.012, lv=1)
         return
@@ -429,7 +424,7 @@ def wardrobe(p):
 def build(r):
     room = L.QUARTERS
     p = r.part("ST_In_Quarters")
-    room_shell(r, p, room, "quarters")
+    room_shell(r, p, room, "quarters", glow="glow_warm")
     arcades(p)
     status_wall(p)
     galley(p, 9.90)
