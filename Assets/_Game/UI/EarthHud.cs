@@ -56,7 +56,7 @@ namespace PlanetHarvest.UI
         private EarthMining mining;
         private RadialPlayer runner;
         private TMP_FontAsset font;
-        private int seenUnlocks = -1, seenArrivals = -1;
+        private int seenMaterials = -1, seenArrivals = -1;
         public SettingsPanel Settings { get; private set; }
         public ShaderPanel Shader { get; private set; }
         /// <summary>Choice of the miner and the pixel face editor (title screen, inventory tab).</summary>
@@ -132,6 +132,10 @@ namespace PlanetHarvest.UI
         public SurveyMarkerView SurveyMarker { get; private set; }
         public TutorialMarker TutorialMark { get; private set; }
         public TutorialScreen TutorialPage { get; private set; }
+        public LogbookScreen LogbookView { get; private set; }
+        /// <summary>Marks, moments of a stage, achievements and the pinned goal as the HUD sees them.</summary>
+        public ProgressWatch Progress => progress;
+        private ProgressWatch progress;
         /// <summary>The key list bottom right, the aim card and the look line bottom left (tests).</summary>
         public ActionList Actions => actions;
         public AimCard Aim => aim;
@@ -196,6 +200,15 @@ namespace PlanetHarvest.UI
             if (peak > 0 && mining.View) ViewShake.Start(mining.View, mining.View.transform.position, 1, peak, 1.4f);
         }
 
+        /// <summary>Names of the materials of a mask (bit = <see cref="MaterialId"/>), separated by commas.</summary>
+        private static string MaterialNames(int mask)
+        {
+            string names = string.Empty;
+            for (int i = 0; i < HarvestInventory.MaterialSlots; i++)
+                if ((mask & (1 << i)) != 0) names += (names.Length > 0 ? ", " : string.Empty) + ((MaterialId)i).Name();
+            return names;
+        }
+
         /// <summary>Seconds a sound waits so that it follows the finished stage of the same moment.</summary>
         private float AfterStage(float seconds) => Mathf.Clamp(stageHeardAt + seconds - Time.unscaledTime, 0, seconds);
 
@@ -226,20 +239,22 @@ namespace PlanetHarvest.UI
                     // The larger the shot, the longer the strip celebrates.
                     encores = PlanetHarvest.Logistics.ShotProfile.Of(freight).Grade - 1;
                     nextEncore = Time.unscaledTime + EncoreSeconds;
-                    // A finished act lifts the logistics tier: more chains per port (ENTSCHEIDUNGEN.md #124, #364).
-                    if (Progression.LogisticsTiers.Tier(freight.CompletedContracts) > Progression.LogisticsTiers.Tier(seenContracts))
-                        toaster.Show(Localization.Format("hud.logisticsTier", Progression.LogisticsTiers.Tier(freight.CompletedContracts) + 1,
-                            Progression.LogisticsTiers.LinesPerPort(freight.CompletedContracts)), true);
+                    // What the stage opened, more chains per port included, is told by UnlockShow.
                 }
+                bool stageDone = freight.CompletedContracts != seenContracts;
                 seenContracts = freight.CompletedContracts;
-                // New material and arrivals of a shot: toasts on every machine (state is synchronised).
-                if (seenUnlocks >= 0 && freight.Unlocks.Revision > seenUnlocks && freight.Unlocks.Latest != MaterialId.None &&
-                    freight.Unlocks.Count > 2)
+                // Materials picked up for the first time and arrivals of a shot: toasts on every machine (state is
+                // synchronised). What a new stage asks for stands on its cards (UnlockShow), not in a message as well.
+                if (freight.Unlocks.Mask != seenMaterials)
                 {
-                    if (sameWorld) UiSound.Material(AfterStage(UiCues.MaterialAfterStage));
-                    toaster.Show(Localization.Format("hud.newContainer", freight.Unlocks.Latest.Name()), true);
+                    int fresh = freight.Unlocks.Mask & ~seenMaterials;
+                    if (seenMaterials >= 0 && fresh != 0 && sameWorld && !stageDone && freight.Unlocks.Count > 2)
+                    {
+                        UiSound.Material(AfterStage(UiCues.MaterialAfterStage));
+                        toaster.Show(Localization.Format("hud.newContainer", MaterialNames(fresh)), true);
+                    }
+                    seenMaterials = freight.Unlocks.Mask;
                 }
-                seenUnlocks = freight.Unlocks.Revision;
                 if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
                 {
                     var arrival = freight.LastArrival;
@@ -424,6 +439,9 @@ namespace PlanetHarvest.UI
             TutorialMark.Initialize(mining, compass, CompassHalfWidth);
             TutorialPage = gameObject.AddComponent<TutorialScreen>();
             TutorialPage.Initialize(mining, screen);
+            LogbookView = gameObject.AddComponent<LogbookScreen>();
+            LogbookView.Initialize(mining, screen);
+            progress = new ProgressWatch(mining, toaster, chips, contractStrip, Minigame);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Shader = gameObject.AddComponent<ShaderPanel>();
@@ -459,22 +477,22 @@ namespace PlanetHarvest.UI
 
         // ---------------------------------------------------------------- prospecting toasts (#257)
         private float nextProspect;
-        private int seenBiomes, seenSigns;
-        private Planets.Stratum deepestLayer;
-        private bool prospectPrimed;
         private int prospectWorld = -1;
         /// <summary>Distance (m) at which a glowing ore sign explains itself.</summary>
         public const float OreSignReach = 6;
 
         /// <summary>
         /// Twice a second on the planet: a new biome names its rich ores, a deeper layer what it holds, the first ore sign
-        /// of each ore what lies below it. Once per session each; the start biome and layer stay silent.
+        /// of each ore what lies below it. Once per expedition each (<see cref="Progression.LogbookMemory"/>); the start
+        /// biome and layer stay silent.
         /// </summary>
         private void WatchProspecting()
         {
             if (Time.unscaledTime < nextProspect || !mining || mining.Location != Station.CrewLocation.Planet
                 || mining.Menu != FieldMenu.Closed) return;
             nextProspect = Time.unscaledTime + .5f;
+            var page = progress?.Page;
+            if (page == null) return;
             // A loaded world sets the player down somewhere else: that place is read, not discovered.
             bool moved = prospectWorld != mining.WorldLoads;
             prospectWorld = mining.WorldLoads;
@@ -484,22 +502,24 @@ namespace PlanetHarvest.UI
             Vector3 local = planet.transform.InverseTransformPoint(mining.transform.position);
             var biome = field.BiomeAt(local);
             var layer = field.Strata.Classify(field.Depth(local), local.magnitude);
-            if (!prospectPrimed)
+            if (page.biomes == 0)
             {
-                prospectPrimed = true;
-                seenBiomes |= 1 << (int)biome;
-                deepestLayer = layer;
+                page.biomes = 1 << (int)biome;
+                page.layer = Mathf.Min((int)layer, (int)Planets.Stratum.CoreShell);
+                progress.Changed();
                 return;
             }
-            if ((seenBiomes & (1 << (int)biome)) == 0)
+            if ((page.biomes & (1 << (int)biome)) == 0)
             {
-                seenBiomes |= 1 << (int)biome;
+                page.biomes |= 1 << (int)biome;
+                progress.Changed();
                 Found(Progression.OreGuide.BiomeLine(biome), SoundId.Discovery, moved);
                 return;
             }
-            if (layer > deepestLayer && layer <= Planets.Stratum.CoreShell)
+            if ((int)layer > page.layer && layer <= Planets.Stratum.CoreShell)
             {
-                deepestLayer = layer;
+                page.layer = (int)layer;
+                progress.Changed();
                 string line = Progression.OreGuide.LayerLine(layer);
                 if (line != null)
                 {
@@ -509,9 +529,10 @@ namespace PlanetHarvest.UI
             }
             var decoration = mining.Landscape ? mining.Landscape.Decoration : null;
             if (decoration && decoration.NearestOreSign(local, OreSignReach, out var ore, out float depth)
-                && (seenSigns & (1 << (int)ore)) == 0)
+                && (page.signs & (1 << (int)ore)) == 0)
             {
-                seenSigns |= 1 << (int)ore;
+                page.signs |= 1 << (int)ore;
+                progress.Changed();
                 Found(Progression.OreGuide.SignLine(ore, depth), SoundId.ProspectSign, moved);
             }
         }
@@ -579,7 +600,8 @@ namespace PlanetHarvest.UI
             share = -1;
             name = null;
             var prospect = Progression.OreGuide.Prospect(cargo, pack);
-            switch (Progression.Tutorial.Card(mining.FinaleWaitsForElevator, mining.FirstBuildingWaits, tutorial.HasStep, tutorial.Tips, prospect))
+            switch (Progression.Tutorial.Card(mining.FinaleWaitsForElevator, mining.FirstBuildingWaits, tutorial.HasStep, tutorial.Tips, prospect,
+                progress.HasGoal))
             {
                 case CardTopic.Finale: return Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart);
                 case CardTopic.FirstBuilding: return name = Localization.Text("tip.building");
@@ -590,6 +612,11 @@ namespace PlanetHarvest.UI
                     share = tutorial.ChapterShare;
                     return text;
                 case CardTopic.Prospect: return name = Progression.OreGuide.Hint(prospect);
+                // No name: a goal is no step of the guidance, nothing is ticked off when it changes.
+                case CardTopic.Goal:
+                    heading = Localization.Text("goal.heading");
+                    share = progress.GoalShare;
+                    return progress.GoalText;
                 default: return null;
             }
         }
@@ -607,6 +634,7 @@ namespace PlanetHarvest.UI
             // The planet chip shows the campaign goal (mined share, ENTSCHEIDUNGEN.md #104).
             var planet = mining.MeasureProgress(carried);
             ObserveQuota(planet.MinedFraction);
+            progress.Look(planet);
             if (menuChanged)
             {
                 displayedMenu = mining.Menu;
@@ -620,13 +648,16 @@ namespace PlanetHarvest.UI
 
             RefreshChips(planet, cargo);
             int seaBody = mining.Planet && mining.Planet.Earth != null ? mining.Planet.Earth.SeaIndex : -1;
-            contractStrip.Refresh(cargo, seaBody >= 0 && mining.Water != null ? mining.Water.Fill(seaBody) : -1);
+            // After the last contract the strip tells the stages of the dismantling, up to the finale.
+            var plan = cargo.Contracts.AllComplete && !mining.FinaleDone ? DismantlePlan.At(planet.MinedFraction, planet.MinableCells, mining.Marks) : default;
+            contractStrip.Refresh(cargo, seaBody >= 0 && mining.Water != null ? mining.Water.Fill(seaBody) : -1, plan);
             string step = NextStep(cargo, pack, out string stepName, out string stepHeading, out float stepShare);
             if (tipPanel.gameObject.activeSelf != (step != null)) tipPanel.gameObject.SetActive(step != null);
             HearStep(stepName);
             if (step != null && (step != tipShown || stepHeading != tipHeadingShown || !Mathf.Approximately(stepShare, tipShareShown)))
             {
-                bool punch = step != tipShown;
+                // The pinned goal (a heading without a name) counts credits: it lifts the card when it appears, not with every credit.
+                bool punch = step != tipShown && (stepName != null || stepHeading == null || stepHeading != tipHeadingShown);
                 ShowTip(step, stepHeading, stepShare);
                 if (punch) tipPunch.Play(.6f);
             }
@@ -650,11 +681,14 @@ namespace PlanetHarvest.UI
             const long unit = HarvestInventory.CubicMetre;
             bool translated = chipLanguage != Localization.Revision;
             chipLanguage = Localization.Revision;
-            int share = Mathf.RoundToInt((float)(planet.MinedFraction * 10000));
+            // Below 0.01 % the share would stand still at "0.00 %" for hours: cubic metres move with every stroke.
+            bool volume = planet.MinedFraction < .0001;
+            int share = volume ? -2 - planet.RemovedCells : Mathf.RoundToInt((float)(planet.MinedFraction * 10000));
             if (share != planetSeen || translated)
             {
                 planetSeen = share;
-                chips.Set(HudChip.Planet, Localization.Format("hud.chip.planet", planet.MinedFraction * 100), Paper);
+                chips.Set(HudChip.Planet, volume ? Localization.Format("hud.chip.planetVolume", Localization.Number(planet.RemovedCells))
+                    : Localization.Format("hud.chip.planet", planet.MinedFraction * 100), Paper);
             }
             chips.Ring(HudChip.Planet).Set((float)planet.MinedFraction);
             if (cargo.Credits != creditsSeen || translated)

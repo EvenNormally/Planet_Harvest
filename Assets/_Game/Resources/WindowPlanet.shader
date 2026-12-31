@@ -1,19 +1,30 @@
 Shader "Planet Harvest/Window Planet"
 {
     // The planet as the windows of the station show it (Station/WindowPlanet): the snapshot mesh of Art/PlanetGlobe under
-    // a scale, in front of the live planet. Lit by the scene's main light like the hull of the station; the night side keeps
-    // a cool light of its own, because the planet must be recognised from every point of the orbit. No fog, no shadows and
+    // a scale, in front of the live planet. The mesh gives the shape, colour and relief come per pixel from the maps of
+    // Art/PlanetSurfaceMaps (by the direction from the planet's centre), the light from Art/Shaders/WindowPlanetLight.hlsl:
+    // a real day and a dark night, the sun on the sea, shadows of the clouds, the air in between. No fog, no shadow maps and
     // no outlines. The depth passes are needed: the outlines of the terrain (Art/ShaderLookFeature) compare themselves with
     // the camera depth, and without them the live planet's lines would be drawn over this one.
-    //   COLOR       land colour (sRGB, converted here)
-    //   TEXCOORD0   xyz water colour (sRGB), w metres of water above the ground (negative on land)
+    // This material is the master of the look: Station/WindowPlanet hands its values on to the clouds and the air.
     Properties
     {
-        _Night ("Night light", Color) = (.62,.68,.83,1)
-        _Air ("Air", Color) = (.45,.76,1,1)
-        // Relief: how much steeper the ground counts for the light than in the mesh; Grain: mottling of the land;
-        // Rim: brightness of the air at the limb; Glint: sun on the water.
-        _Look ("Relief, Grain, Rim, Glint", Vector) = (.8,.14,.8,1.1)
+        // Relief: how much steeper the ground counts for the light than it is; Night: rest of light on the dark side;
+        // Lights: strength of glowing biomes and of the crew's own base; Glint: sun on the sea.
+        _Look ("Relief, Night, Lights, Glint", Vector) = (1.6,.035,1.6,1)
+        _Grade ("Saturation, Brightness", Vector) = (1,1,0,0)
+        // Cover: strength of the clouds; Streaks: share of the high streaks; Clearing: how far they thin out over the base,
+        // pits and peaks; Shadow: how dark their shadows are.
+        _Cover ("Cover, Streaks, Clearing, Shadow", Vector) = (.92,.35,.8,1)
+        _Air ("Air", Color) = (.485,.71,1,1)
+        // x radius of the planet, y outer edge of the air (planet metres, set by the script), z strength, w height scale as a share of its thickness
+        _Shell ("Planet, Edge, Strength, Scale", Vector) = (340,370.6,.6,.2)
+        // Set by the script: angles of the two layers of clouds, z radius of the clouds, w level of the night map for the clearing
+        [HideInInspector] _Weather ("Weather", Vector) = (0,0,357,3)
+        [NoScaleOffset] _AlbedoMap ("Colour", Cube) = "black" {}
+        [NoScaleOffset] _NormalMap ("Normals", Cube) = "grey" {}
+        [NoScaleOffset] _NightMap ("Night", Cube) = "black" {}
+        [NoScaleOffset] _CloudMap ("Clouds", Cube) = "black" {}
     }
     SubShader
     {
@@ -21,11 +32,8 @@ Shader "Planet Harvest/Window Planet"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _Night;
-            float4 _Air;
-            float4 _Look;
+            float4 _Look, _Grade, _Cover, _Air, _Shell, _Weather;
         CBUFFER_END
         ENDHLSL
 
@@ -37,87 +45,57 @@ Shader "Planet Harvest/Window Planet"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #include "Assets/_Game/Art/Shaders/WindowPlanetLight.hlsl"
+            #include "Assets/_Game/Art/Shaders/WindowPlanetMaps.hlsl"
 
-            struct Input { float4 p : POSITION; float3 n : NORMAL; half4 colour : COLOR; float4 water : TEXCOORD0; };
-            struct Output
-            {
-                float4 pos : SV_POSITION;
-                float3 world : TEXCOORD0;
-                float3 normal : TEXCOORD1;
-                float3 up : TEXCOORD2;
-                half3 land : TEXCOORD3;
-                float4 water : TEXCOORD4;
-                float3 local : TEXCOORD5;
-            };
+            TEXTURECUBE(_AlbedoMap); SAMPLER(sampler_AlbedoMap);
+            TEXTURECUBE(_NormalMap); SAMPLER(sampler_NormalMap);
+
+            struct Input { float4 p : POSITION; };
+            struct Output { float4 pos : SV_POSITION; float3 local : TEXCOORD0; };
 
             Output Vert(Input v)
             {
                 Output o;
-                o.world = TransformObjectToWorld(v.p.xyz);
-                o.pos = TransformWorldToHClip(o.world);
-                o.normal = TransformObjectToWorldNormal(v.n);
-                // The planet's centre is the origin of the mesh.
-                o.up = TransformObjectToWorldDir(v.p.xyz);
-                o.land = SRGBToLinear(v.colour.rgb);
-                o.water = float4(SRGBToLinear(v.water.rgb), v.water.w);
+                o.pos = TransformObjectToHClip(v.p.xyz);
                 o.local = v.p.xyz;
                 return o;
             }
 
-            float Hash(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
-            float Noise(float3 p)
-            {
-                float3 i = floor(p), f = frac(p);
-                f = f * f * (3 - 2 * f);
-                return lerp(lerp(lerp(Hash(i), Hash(i + float3(1,0,0)), f.x), lerp(Hash(i + float3(0,1,0)), Hash(i + float3(1,1,0)), f.x), f.y),
-                            lerp(lerp(Hash(i + float3(0,0,1)), Hash(i + float3(1,0,1)), f.x), lerp(Hash(i + float3(0,1,1)), Hash(i + float3(1,1,1)), f.x), f.y), f.z);
-            }
-
             half4 Frag(Output i) : SV_Target
             {
-                float3 up = normalize(i.up);
-                half wet = smoothstep(-0.12, 0.18, i.water.w);
-                // The slope away from the planet's up counts more than it is: craters and ridges read from far away.
-                float3 ground = normalize(i.normal);
-                ground = normalize(ground + (ground - up) * _Look.x);
-                float3 n = normalize(lerp(ground, up, wet));
-                float3 view = GetWorldSpaceNormalizeViewDir(i.world);
+                // Everything in planet metres, the planet's centre is the origin.
+                float3 up = normalize(i.local), eye = TransformWorldToObject(GetCameraPositionWS());
+                float3 along = i.local - eye;
+                float reach = length(along);
+                along /= reach;
+                float3 sun = TransformWorldToObjectDir(_MainLightPosition.xyz);
 
-                // Mottled land in planet metres (14 and 6 m): hides the straight blends between the vertices.
-                half grain = (half)(Noise(i.local / 14) * 0.6 + Noise(i.local / 6) * 0.4);
-                half3 land = i.land * (1 + (grain * 2 - 1) * (half)_Look.y);
-                half3 colour = lerp(land, i.water.rgb, wet);
-                // A bright line where the water meets the land keeps small lakes readable from afar.
-                half shore = wet * (1 - smoothstep(0.2, 1.4, i.water.w));
-                colour = lerp(colour, half3(0.75, 0.95, 0.92), shore * 0.35h);
+                float4 colour = SAMPLE_TEXTURECUBE(_AlbedoMap, sampler_AlbedoMap, up);
+                float4 relief = SAMPLE_TEXTURECUBE(_NormalMap, sampler_NormalMap, up);
+                float3 lights = SAMPLE_TEXTURECUBE(_NightMap, sampler_NightMap, up).rgb;
+                // Stored as square roots (PsStore).
+                colour.rgb *= colour.rgb;
+                lights *= lights;
+                // Walls (coast cliffs, the sides of a pit) stand along the direction the maps are read in, so their colour
+                // would run down them in streaks: they take the blurred colour of their surroundings as banded rock instead.
+                float3 face = normalize(cross(ddy(i.local), ddx(i.local)));
+                float wall = smoothstep(0.50, 0.80, 1.0 - abs(dot(face, up)));
+                float3 around = SAMPLE_TEXTURECUBE_LOD(_AlbedoMap, sampler_AlbedoMap, up, 5).rgb;
+                around *= around;
+                float tone = dot(around, float3(0.2126, 0.7152, 0.0722));
+                float3 rock = lerp(around, tone * float3(1.10, 0.96, 0.84), 0.75) * (0.78 + 0.16 * step(0.5, frac(length(i.local) / 2.5)));
+                colour.rgb = lerp(colour.rgb, rock, wall);
+                colour.a *= 1.0 - wall;
+                colour.rgb = max(lerp(dot(colour.rgb, float3(0.2126, 0.7152, 0.0722)).xxx, colour.rgb, _Grade.x), 0.0) * _Grade.y;
 
-                // Day: the ramp of the hull (PlanetToon.hlsl) on the ground's own normal, inside a wide soft terminator of the
-                // whole ball, so no slope is lit far beyond it.
-                float3 toSun = _MainLightPosition.xyz;
-                half facing = (half)dot(n, toSun);
-                half height = (half)dot(up, toSun);
-                half dayside = smoothstep(-0.16h, 0.24h, height);
-                half day = smoothstep(-0.06h, 0.34h, facing) * dayside;
-                half3 sunny = colour * (0.80h + 0.30h * saturate(facing)) * _MainLightColor.rgb;
+                // The shadow of the clouds falls towards the night, the lower the sun the farther.
+                float3 above = normalize(up * _Shell.x + sun * ((_Weather.z - _Shell.x) / max(dot(up, sun), 0.12)));
+                float shadow = CloudDensity(above) * _Cover.x * _Cover.w;
 
-                // Night: a cool light from beside the viewer, so relief reads there too. Built on the planet's z axis, which is
-                // never the line of sight: the orbit runs round it. It does not turn with the viewer's head.
-                float3 toEye = normalize(GetCameraPositionWS() - TransformObjectToWorld(float3(0, 0, 0)));
-                float3 axis = TransformObjectToWorldDir(float3(0, 0, 1));
-                float3 fill = normalize(toEye * 0.75 + cross(toEye, axis) * 0.5 + axis * 0.45);
-                half3 dark = colour * _Night.rgb * (0.68h + 0.42h * (half)saturate(dot(n, fill)));
-                half3 lit = lerp(dark, sunny, day);
-
-                // The sun on the water: a tight glint, slightly broken, in a broad sheen.
-                half mirror = (half)saturate(dot(n, normalize(toSun + view)));
-                half glint = pow(mirror, 140) * (0.6h + 0.8h * grain) + pow(mirror, 18) * 0.12h;
-                lit += _MainLightColor.rgb * (glint * wet * dayside * (half)_Look.w);
-
-                // Air: seen edge-on at the limb it veils the ground and shines, on the night side only faintly.
-                half edge = pow(1 - (half)saturate(dot(up, view)), 3);
-                half3 air = _Air.rgb * (lerp(0.30h, 1.0h, smoothstep(-0.35h, 0.35h, height)) * (half)_Look.z);
-                lit = lerp(lit, air, edge * 0.6h) + air * (edge * 0.25h);
-                return half4(lit, 1);
+                float3 lit = WpGround(i.local, up, -along, sun, colour, normalize(relief.xyz * 2.0 - 1.0), relief.a, lights, shadow, _MainLightColor.rgb, _Look);
+                float4 air = WpAir(eye, along, reach, sun, _MainLightColor.rgb, _Shell, _Air.rgb);
+                return half4(lit * (1.0 - air.a) + air.rgb, 1);
             }
             ENDHLSL
         }

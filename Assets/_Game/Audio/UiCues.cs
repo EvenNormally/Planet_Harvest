@@ -85,12 +85,14 @@ namespace PlanetHarvest.Audio
                 case SoundId.StageComplete:
                 case SoundId.MaterialUnlocked:
                 case SoundId.Milestone:
+                case SoundId.Achievement:
                 case SoundId.Discovery:
                 case SoundId.SiteFreed:
                 case SoundId.FindDiscovered:
                 case SoundId.Purchase:
                 case SoundId.SkillBought:
                 case SoundId.VehicleDelivered:
+                case SoundId.UnlockCard:
                     return true;
                 default: return false;
             }
@@ -114,6 +116,7 @@ namespace PlanetHarvest.Audio
                 case SoundId.Demolish:
                 case SoundId.LinkSet:
                 case SoundId.OrbitArrival:
+                case SoundId.ContainerFull:
                 case SoundId.ToolWallTake:
                 case SoundId.BayFlash:
                     return true;
@@ -180,6 +183,7 @@ namespace PlanetHarvest.Audio
                 case SoundId.VehicleDismount:
                 case SoundId.CollectorCall:
                 case SoundId.TitleDelete:
+                case SoundId.LockOpen:
                     return true;
                 default: return false;
             }

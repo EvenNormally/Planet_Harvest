@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using PlanetHarvest.Art;
+using PlanetHarvest.Planets;
 using PlanetHarvest.Station;
 using UnityEngine;
 
@@ -68,6 +70,42 @@ namespace PlanetHarvest.Tests
                 Assert.GreaterOrEqual(distance - peak - WindowPlanetRules.HullReach, WindowPlanetRules.Clearance, "even the end of the truss is clear of its peaks");
                 Assert.Less(distance + peak + WindowPlanetRules.HullReach, SpaceStationHub.FarClip);
             }
+        }
+
+        [Test]
+        public void CloudsAndAirLieRoundThePlanetInOrder()
+        {
+            Assert.Greater(WindowPlanetRules.CloudReach, 1);
+            Assert.Greater(WindowPlanetRules.HaloReach, WindowPlanetRules.CloudReach, "the clouds float in the air");
+            Assert.AreEqual(0, WindowPlanetRules.CloudAngle(0, WindowPlanetRules.WeatherTurn));
+            Assert.AreEqual(Mathf.PI, WindowPlanetRules.CloudAngle(2700, WindowPlanetRules.WeatherTurn), .001f, "half a turn after three quarters of an hour");
+            float back = WindowPlanetRules.CloudAngle(10, WindowPlanetRules.StreakTurn);
+            Assert.That(back, Is.InRange(Mathf.PI, 2 * Mathf.PI), "the other way round, still within one turn");
+        }
+
+        [Test]
+        public void FromOrbitTheColoursAreCalmerButStayThemselves()
+        {
+            for (int i = 0; i < SurfaceBiomes.Count; i++)
+            for (int tone = 0; tone <= 1; tone++)
+            {
+                Color game = GlobeMath.Ground((SurfaceBiome)i, tone), seen = WindowPlanetRules.Satellite(game, false);
+                Color.RGBToHSV(game, out float hue, out float strong, out float bright);
+                Color.RGBToHSV(seen, out float hueSeen, out float strongSeen, out float brightSeen);
+                Assert.Less(strongSeen, strong, $"{(SurfaceBiome)i}: less saturated");
+                Assert.Less(brightSeen, bright, $"{(SurfaceBiome)i}: darker");
+                Assert.AreEqual(0, Mathf.DeltaAngle(hue * 360, hueSeen * 360), 1, $"{(SurfaceBiome)i}: the same hue");
+            }
+            float forest = Share(SurfaceBiome.DeepForest), sand = Share(SurfaceBiome.Shore), sea = Light(WindowPlanetRules.Satellite(GlobeMath.Water(0, 1000), true));
+            Assert.Greater(sand, forest * 1.3f, "sand keeps its light, forest swallows it");
+            Assert.Less(sea, Light(WindowPlanetRules.Satellite(GlobeMath.Ground(SurfaceBiome.Meadow, .5f), false)), "the sea is the darkest large thing");
+        }
+
+        private static float Light(Color c) => c.r * .299f + c.g * .587f + c.b * .114f;
+        private static float Share(SurfaceBiome biome)
+        {
+            Color game = GlobeMath.Ground(biome, .5f);
+            return Light(WindowPlanetRules.Satellite(game, false)) / Light(game);
         }
 
         [Test]

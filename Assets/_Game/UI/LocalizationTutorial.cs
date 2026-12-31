@@ -39,6 +39,8 @@ namespace PlanetHarvest.UI
             // --- chapter 3: upgrades at the station
             ["tip.teleport"] = ("Der Teleporter steht auf dem Balkon hinter dem Annahme-Trichter: [{0}] auf dem Feld, dann die Orbitalstation wählen.",
                 "The teleporter stands on the balcony behind the intake hopper: [{0}] on the pad, then choose the orbital station."),
+            ["tip.cupola"] = ("Geh in die Kuppel der Station. Ihre Klappen sind noch zu: Dahinter liegt der Planet, den du abbaust.",
+                "Walk into the cupola of the station. Its shutters are still closed: behind them lies the planet you are mining."),
             ["tip.toolstage"] = ("Station, Ausbauraum: [{0}] am Pult Werkzeugstufen und die nächste Stufe deines Werkzeugs kaufen ({1} Cr). Sie baut mehr je Klick ab.",
                 "Station, upgrade room: [{0}] at the tool stages desk and buy the next stage of your tool ({1} Cr). It cuts more per click."),
             ["tip.backpack"] = ("Im Ausbauraum der Station: [{0}] am Pult Rucksack und die nächste Größe kaufen ({1} Cr). Mehr je Gang heißt weniger Wege.",
@@ -102,6 +104,7 @@ namespace PlanetHarvest.UI
             ["tutorial.tipsOff"] = ("Hinweise im HUD: aus", "Hints in the HUD: off"),
             ["tutorial.close"] = ("Schließen", "Close"),
             ["tutorial.mark.teleporter"] = ("Teleporter", "Teleporter"),
+            ["tutorial.mark.cupola"] = ("Kuppel", "Cupola"),
             ["frame.tutorial"] = ("Anleitung", "Guide"),
         };
     }

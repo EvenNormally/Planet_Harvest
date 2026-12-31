@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Vehicles;
@@ -17,11 +18,12 @@ namespace PlanetHarvest.UI
     /// </summary>
     public sealed class WorkshopScreen : DevicePart
     {
-        public const string PartName = "Werkstatt";
+        public const string PartName = "Werkstatt", PinPrefix = "VehiclePin:";
         public const float DoubleClickSeconds = .3f;
         private const int Columns = 2;
         private const float Width = 608, Height = 452, CardHeight = 148, CardGap = 8, Edge = 10;
-        private const float LineY = 68, BarY = 100, KeyY = 110, KeyHeight = 32, OrderWidth = 130, RunsWidth = 104, CancelWidth = 96;
+        private const float LineY = 68, BarY = 100, KeyY = 110, KeyHeight = 32, OrderWidth = 130, RunsWidth = 104, CancelWidth = 96,
+            PinWidth = 36, PinGap = 6;
 
         private sealed class Card
         {
@@ -32,11 +34,18 @@ namespace PlanetHarvest.UI
             public CasingGlide Progress;
             public CasingReadout Price;
             public CasingKey Action, Cancel;
+            /// <summary>Star between price and order key: saves for this vehicle; there as long as the price is.</summary>
+            public SavingsGoalPin Pin;
+            /// <summary>The word "new" on the picture; and: the opening was played since the window shows the card.</summary>
+            public CasingBadge New;
+            public bool Opened;
             public float LastClick = -1;
             public int PriceSeen = -1;
         }
 
         private Card[] cards;
+        private ScrollRect list;
+        private readonly List<string> looked = new List<string>();
         private float cardWidth;
 
         protected override string ObjectName => PartName;
@@ -50,7 +59,8 @@ namespace PlanetHarvest.UI
         protected override void Build(float w, float h)
         {
             var glass = CasingKit.Pane(root, "Fahrzeuge", 0, 0, w, h, false).rectTransform;
-            var scroll = CasingControls.Scroll(glass, "Liste", 8, 8, w - 16, h - 16);
+            var scroll = list = CasingControls.Scroll(glass, "Liste", 8, 8, w - 16, h - 16);
+            glass.gameObject.AddComponent<CasingPageLeft>().Left = MarkSeen;
             cardWidth = (w - 16 - CasingControls.ScrollInset - CardGap * (Columns - 1)) / Columns;
             cards = new Card[VehicleBay.Count];
             for (int i = 0; i < cards.Length; i++)
@@ -67,6 +77,7 @@ namespace PlanetHarvest.UI
             var box = CasingKit.Tile(scroll.content, "Fahrzeugkarte:" + kind, x, y, w, CardHeight).rectTransform;
             // The baked view of the model; the flat symbol only where none was baked.
             card.Picture = CasingKit.Picture(box, "Bild", GameIcons.VehiclePicture(kind), Edge, 5, picture, picture, Color.white);
+            card.New = CasingReveal.Badge(box, "Neu", Edge + (picture - CasingReveal.BadgeWidth) / 2, 5 + picture - CasingReveal.BadgeHeight);
             card.Name = CasingKit.Text(box, "Name", textX, 7, text, 22, 15, CasingKit.Cream, TextRole.Value, true);
             card.Effect = CasingKit.Text(box, "Werte", textX, 30, text, 34, 12, CasingKit.Dim, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
 
@@ -79,11 +90,16 @@ namespace PlanetHarvest.UI
             card.Pips = CasingGauges.Pips(box, "Stufen", Edge, BarY, w - Edge * 2, 6, levels);
             card.Pips.Track = CasingKit.Track;
 
-            card.Price = CasingGauges.Readout(box, "Preis", Edge, KeyY + 3, w - Edge * 2 - OrderWidth - 8, 20, TextAlignmentOptions.MidlineLeft, false);
+            card.Price = CasingGauges.Readout(box, "Preis", Edge, KeyY + 3, w - Edge * 2 - OrderWidth - PinWidth - PinGap * 2, 20, TextAlignmentOptions.MidlineLeft, false);
             card.Owned = CasingKit.Text(box, "Besitz", Edge, KeyY, w - Edge * 2 - OrderWidth - 8, KeyHeight - 3, 14, CasingKit.LampOk, TextRole.Value, true);
             card.Action = CasingControls.Key(box, "Vehicle:" + kind, w - Edge - OrderWidth, KeyY, OrderWidth, KeyHeight, () => Act(card), size: 13);
             card.Cancel = CasingControls.Key(box, "VehicleCancel:" + kind, w - Edge - CancelWidth, KeyY, CancelWidth, KeyHeight, () => CancelOrder(card),
                 size: 13);
+            card.Pin = SavingsGoalPin.Star(box, mining, w - Edge - OrderWidth - PinGap - PinWidth, KeyY, PinWidth, KeyHeight);
+            card.Pin.Key.Object.name = PinPrefix + kind;
+            // Only one vehicle is the goal: the star that was lit before goes out.
+            card.Pin.Changed = () => window.Redraw();
+            Follow(card.Pin.Key, scroll, box);
             Follow(card.Action, scroll, box);
             Follow(card.Cancel, scroll, box);
             return card;
@@ -118,6 +134,44 @@ namespace PlanetHarvest.UI
         {
             var freight = mining.Elevator.Freight;
             foreach (var card in cards) Fill(card, freight);
+            ShowNews(freight);
+        }
+
+        /// <summary>Marks the vehicles the last stage opened; each lights up once as it comes into view.</summary>
+        private void ShowNews(EarthFreight freight)
+        {
+            var memory = UnlockMemory.Current;
+            int played = 0;
+            float from = list.content.anchoredPosition.y, view = list.viewport.rect.height;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var card = cards[i];
+                bool fresh = memory.IsNew(UnlockFeed.VehicleKey(card.Kind));
+                card.New.Show(fresh);
+                if (!fresh) card.Opened = false;
+                if (!fresh || card.Opened) continue;
+                float middle = i / Columns * (CardHeight + CardGap) + CardHeight / 2 - from;
+                if (middle < 0 || middle > view) continue;
+                card.Opened = true;
+                // A vehicle that still waits for delivered material keeps its padlock and only lights up.
+                CasingReveal.Play((RectTransform)card.New.transform.parent, VehicleBay.Unlocked(card.Kind, freight) ? card.Action.Symbol : null,
+                    .15f + played * .12f, played == 0);
+                played++;
+            }
+        }
+
+        /// <summary>The window was closed or shows another device: the vehicles that lit up have been seen.</summary>
+        private void MarkSeen()
+        {
+            if (cards == null) return;
+            looked.Clear();
+            foreach (var card in cards)
+            {
+                if (card == null || !card.Opened) continue;
+                card.Opened = false;
+                looked.Add(UnlockFeed.VehicleKey(card.Kind));
+            }
+            if (looked.Count > 0) UnlockMemory.Current.MarkSeen(looked);
         }
 
         /// <summary>
@@ -184,6 +238,9 @@ namespace PlanetHarvest.UI
                 }
                 card.Price.Colour = !unlocked ? CasingKit.Dim : affordable ? CasingKit.Readout : CasingKit.LampFault;
             }
+
+            if (priced) card.Pin.Bind(new StageUnlock(UnlockKind.Vehicle, (int)kind, 0));
+            else card.Pin.Hide();
 
             card.Cancel.Show(ordered);
             float right = cardWidth - Edge;

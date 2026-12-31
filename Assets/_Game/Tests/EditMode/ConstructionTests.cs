@@ -107,7 +107,14 @@ namespace PlanetHarvest.Tests
                 Assert.AreSame(entry, byId);
                 Assert.AreEqual("construct." + entry.Id, entry.NameKey);
                 Assert.AreEqual("construct." + entry.Id + ".purpose", entry.PurposeKey);
-                Assert.AreEqual(1, entry.UnlockContracts);
+                int gate = entry.Kind switch
+                {
+                    ModuleKind.Door or ModuleKind.BarDoor => StageGate.ToolForge,
+                    ModuleKind.Gate => StageGate.Workshop,
+                    ModuleKind.Window => StageGate.Resonator,
+                    _ => StageGate.Landing
+                };
+                Assert.AreEqual(gate, entry.UnlockContracts, entry.Id);
             }
             Assert.IsNull(ConstructionCatalog.Get(ModuleKind.None));
             Assert.IsNull(ConstructionCatalog.Get((ModuleKind)99));

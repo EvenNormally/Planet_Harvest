@@ -11,7 +11,14 @@ namespace PlanetHarvest.Art
         Polar = 2,
         Forest = 3,
         Graphite = 4,
-        RustRed = 5
+        RustRed = 5,
+        // Earned (Progression/Rewards): locked in the settings until the achievement is there.
+        /// <summary>For half of the planet.</summary>
+        Halfway = 6,
+        /// <summary>For every find on the seabed.</summary>
+        SeaFloor = 7,
+        /// <summary>For the finale.</summary>
+        Heart = 8
     }
 
     /// <summary>
@@ -39,13 +46,20 @@ namespace PlanetHarvest.Art
             // Graphite: anthracite, near black, cool light grey, bright orange signals.
             Paint(0x4C5057, 0x1F2125, 0x87919B, 0xE8741E, 0x5E3822),
             // Rust red: oxide red, dark brown, cream, ochre.
-            Paint(0x964835, 0x33292A, 0xC2B08F, 0xD9A53A, 0x5A2A17)
+            Paint(0x964835, 0x33292A, 0xC2B08F, 0xD9A53A, 0x5A2A17),
+            // Halfway: dusk violet, night, sand, amber.
+            Paint(0x6F5B8E, 0x2A2533, 0xC9BFA8, 0xE2902C, 0x5C3A28),
+            // Sea floor: deep teal, abyss, coral, lantern orange.
+            Paint(0x2F6F73, 0x16292E, 0xD9B7A6, 0xF0A23A, 0x5A3620),
+            // Planet heart: old gold, basalt, garnet, glowing red-orange.
+            Paint(0xC79A3E, 0x2B2326, 0x7A2E3E, 0xE04A1E, 0x5B2E1A)
         };
 
         private static readonly string[] Keys =
         {
             "settings.coloursWorks", "settings.coloursDesert", "settings.coloursPolar",
-            "settings.coloursForest", "settings.coloursGraphite", "settings.coloursRustRed"
+            "settings.coloursForest", "settings.coloursGraphite", "settings.coloursRustRed",
+            "settings.coloursHalfway", "settings.coloursSeaFloor", "settings.coloursHeart"
         };
 
         public static int Count => Table.Length;

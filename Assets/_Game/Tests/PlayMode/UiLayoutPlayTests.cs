@@ -525,6 +525,24 @@ namespace PlanetHarvest.Tests
             return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
         }
 
+        /// <summary>The drawn glyphs of a label under <paramref name="under"/> reach under the mark (not its mere box).</summary>
+        private static bool CoversWriting(RectTransform root, RectTransform mark, RectTransform under)
+        {
+            Rect plate = Bounds(root, mark);
+            foreach (var label in under.GetComponentsInChildren<TMP_Text>())
+            {
+                if (!Visible(label.rectTransform) || !Drawn(label)) continue;
+                label.ForceMeshUpdate();
+                Bounds ink = label.textBounds;
+                Vector2 min = root.InverseTransformPoint(label.transform.TransformPoint(ink.min));
+                Vector2 max = root.InverseTransformPoint(label.transform.TransformPoint(ink.max));
+                float w = Mathf.Min(plate.xMax, Mathf.Max(min.x, max.x)) - Mathf.Max(plate.xMin, Mathf.Min(min.x, max.x));
+                float h = Mathf.Min(plate.yMax, Mathf.Max(min.y, max.y)) - Mathf.Max(plate.yMin, Mathf.Min(min.y, max.y));
+                if (w > 1.5f && h > 1.5f) return true;
+            }
+            return false;
+        }
+
         private static bool Visible(RectTransform rect)
         {
             if (!rect.gameObject.activeInHierarchy) return false;
@@ -589,6 +607,16 @@ namespace PlanetHarvest.Tests
                 for (int i = 0; i < blocks.Count; i++)
                 for (int j = i + 1; j < blocks.Count; j++)
                 {
+                    // A "new" mark sits on its card or tab on purpose; what it must never do is cover writing.
+                    bool markI = blocks[i].GetComponent<CasingBadge>(), markJ = blocks[j].GetComponent<CasingBadge>();
+                    if (markI != markJ)
+                    {
+                        var mark = markI ? blocks[i] : blocks[j];
+                        var under = markI ? blocks[j] : blocks[i];
+                        if (CoversWriting(root, mark, under))
+                            failures.Add($"{state}: {Path(mark)} covers writing in {Path(under)}");
+                        continue;
+                    }
                     var a = Bounds(root, blocks[i]);
                     var c = Bounds(root, blocks[j]);
                     float w = Mathf.Min(a.xMax, c.xMax) - Mathf.Max(a.xMin, c.xMin);

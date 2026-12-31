@@ -82,6 +82,21 @@ namespace PlanetHarvest.UI
 
         public void SetTips(bool on) => TutorialMemory.Current.SetTips(on);
 
+        /// <summary>The marks are those of the world that is loaded now (not before the first look at it).</summary>
+        public bool Ready => mining && world >= 0 && world == mining.WorldLoads;
+        /// <summary>This player has seen the planet from the cupola (<see cref="PlanetReveal"/>).</summary>
+        public bool PlanetSeen => (marks & TutorialSeen.Planet) != 0;
+
+        /// <summary>The planet was seen from the cupola: kept per save slot, for a guest once for all expeditions.</summary>
+        public void NotePlanet()
+        {
+            if (!Ready || PlanetSeen) return;
+            marks |= TutorialSeen.Planet;
+            state.Seen = marks;
+            if (guest) TutorialMemory.Current.RememberGuestPlanet();
+            else TutorialMemory.Current.Remember(slot, marks);
+        }
+
         /// <summary>
         /// One look at the game; called by the HUD at its own pace, also while a menu is open (that is when windows are
         /// seen). <paramref name="shown"/>: the card is on the screen, so reading time of the closing step counts.
@@ -193,6 +208,7 @@ namespace PlanetHarvest.UI
             marks = guest ? TutorialSeen.None : TutorialMemory.Current.Seen(slot);
             bool untouched = freight.CompletedContracts == 0 && freight.TotalDelivered == 0 && freight.Credits == 0 && pack.Amount == 0;
             if (untouched) marks = TutorialSeen.None;
+            if (guest && TutorialMemory.Current.GuestPlanet) marks |= TutorialSeen.Planet;
             soldSeen = freight.SoldCredits;
             standingSeen = -1;
             walkedFrom = mining.CrewPosition;

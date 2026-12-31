@@ -23,6 +23,7 @@ namespace PlanetHarvest.Art
             ContourId = Shader.PropertyToID("_PH_Contour"), ContourColorId = Shader.PropertyToID("_PH_ContourColor"),
             ContourMoreId = Shader.PropertyToID("_PH_ContourMore"),
             InkId = Shader.PropertyToID("_PH_Ink"), InkMoreId = Shader.PropertyToID("_PH_InkMore"), InkColorId = Shader.PropertyToID("_PH_InkColor"),
+            StationLookId = Shader.PropertyToID("_PH_StationLook"), StationMoreId = Shader.PropertyToID("_PH_StationMore"),
             WearId = Shader.PropertyToID("_PH_Wear"), WearMoreId = Shader.PropertyToID("_PH_WearMore"),
             WearSteelId = Shader.PropertyToID("_PH_WearSteel"), WearRustId = Shader.PropertyToID("_PH_WearRust"),
             PaletteLutId = Shader.PropertyToID("_PH_PaletteLut"), BuildingLutId = Shader.PropertyToID("_PH_BuildingLut"),
@@ -171,6 +172,9 @@ namespace PlanetHarvest.Art
             float tile = Mathf.Max(s.terrainScale, .5f);
             Shader.SetGlobalVector(TerrainId, new Vector4(s.terrainTexture, s.terrainRelief, 1 / tile, tile));
             Shader.SetGlobalTexture(TerrainDetailId, TerrainTextures.Detail);
+            // The rooms of the station and its ink lines follow through Station/RoomLight, which knows the station.
+            Shader.SetGlobalVector(StationLookId, new Vector4(s.stationWear, s.stationSoot, s.stationHull, s.stationHaze));
+            Shader.SetGlobalVector(StationMoreId, new Vector4(s.stationDots, 0, 0, 0));
             Planets.PlanetAtmosphere.ApplyLook(s);
             PostEffects.ApplyLook(s);
             Revision++;

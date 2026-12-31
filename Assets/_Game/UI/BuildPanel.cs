@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
+using PlanetHarvest.Progression;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -19,7 +21,7 @@ namespace PlanetHarvest.UI
     /// the selected card in detail, below it the keys "Hotbar zuweisen" and the yellow "Platzieren".
     /// <para>Cards: every <see cref="BuildingCatalog"/> entry and every <see cref="ConstructionCatalog"/> part; the
     /// licences of beams and building stages are sold aboard the station (<see cref="Progression.UpgradeLicenses"/>). A card shows the baked model picture (<see cref="GameIcons.Build"/>),
-    /// built / limit or the one reason it is locked, the name, two key numbers of <see cref="BuildCardFacts"/> with a
+    /// built / limit or the one reason it cannot be built, the name, two key numbers of <see cref="BuildCardFacts"/> with a
     /// comparison bar, price and unlock. The detail view adds purpose, cost, unlock, footprint, every number, the limit
     /// and the upgrade as "now → next · price · [Ausbauen]" (<see cref="BuildCardFacts.Upgrade"/>).</para>
     /// <para>Flow: a click selects, "Platzieren", Enter, a double click (<see cref="DoubleClickSeconds"/>) or pad A
@@ -31,7 +33,12 @@ namespace PlanetHarvest.UI
     /// nothing. V/R3, RMB, Esc/Start, B, I and Select close the panel (<see cref="EarthMining"/>); while the hotbar
     /// overlay is open, <see cref="Modal"/> is true and Esc/B/RMB only close the overlay.</para>
     /// <para>States that look different: active category and selected card (lighter tile with the cyan light strip; the
-    /// card drives the detail view), keyboard/pad focus (cyan ring), locked (ochre padlock, lamp and reason).</para>
+    /// card drives the detail view), keyboard/pad focus (cyan ring), stage missing (ochre padlock, dimmed
+    /// picture and reason), stage there but something else missing, credits for example (ochre lamp and reason, no padlock).</para>
+    /// <para>What a stage has just opened (<see cref="UnlockMemory"/>): the category counts it, its card springs open when it
+    /// is first seen and says "new" until the category or the panel is left.</para>
+    /// <para>"Anheften" beside the picture of the chosen card (the snap key of the build controls, <see cref="SavingsGoalPin"/>) pins the building as
+    /// the savings goal. Its stages are pinned aboard the station, where their licences are sold.</para>
     /// <para>No per-frame allocation: texts are rebuilt only when a shown value changed (signature of credits,
     /// contracts, buildings, devices, pins, language and input device) or the selection changed.</para>
     /// <para>Names follow Docs/QA/Testvertrag.md: veil "Baupanel", balance "Guthaben", button "Abbauen", categories
@@ -59,7 +66,7 @@ namespace PlanetHarvest.UI
             BarW = 66, PriceY = 200, RowY = 236, RowStep = 20;
         private const int Columns = 3, CardFacts = 2, Rows = 6, FactRowStart = 3, BarSegments = 8;
         private const string CancelAction = "Build/Cancel", RemoveAction = "Build/Remove", MoveAction = "Build/Move",
-            UpgradeAction = "Build/Upgrade";
+            UpgradeAction = "Build/Upgrade", GoalAction = "Build/Snap";
 
         private static readonly string[] CategoryIds = { "logistics", "vehicles", "robots", "resources", "base", "construction", "furnishing" };
         private static readonly string[] CategoryKeys =
@@ -70,7 +77,7 @@ namespace PlanetHarvest.UI
         private static readonly string[] SlotKeys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
         private static readonly Key[] DigitKeys =
             { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
-        /// <summary>Tint of the picture of a locked entry: there, but not lit.</summary>
+        /// <summary>Tint of the picture of an entry whose stage is missing: there, but not lit.</summary>
         private static readonly Color32 LockedTint = new Color32(118, 128, 146, 255);
         /// <summary>Symbols of the category tabs, in the order of <see cref="CategoryIds"/>.</summary>
         private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Robot, Icon.ActMine, Icon.Building, Icon.ActBuild, Icon.Seat };
@@ -95,6 +102,11 @@ namespace PlanetHarvest.UI
             public Button Button;
             public Image Frame, Picture, Lock, Ring, Light, Coin;
             public TextMeshProUGUI Name, Cost, Unlock, Status;
+            /// <summary>Key of its unlock (<see cref="UnlockFeed.BuildKey"/>) and the word "new" on the picture.</summary>
+            public string Key;
+            public CasingBadge New;
+            /// <summary>Not looked at yet; and: its opening was played since the panel shows it.</summary>
+            public bool Fresh, Opened;
             public readonly FactView[] Facts = new FactView[CardFacts];
             public float LastClick = -10;
 
@@ -131,7 +143,14 @@ namespace PlanetHarvest.UI
         }
         private int category, lastCategory = -1;
         private CasingSwitch pills;
+        private readonly CasingBadge[] counters = new CasingBadge[Categories];
+        private readonly List<string> looked = new List<string>();
+        private float pillWord;
+        /// <summary>A card of the open category waits for its opening.</summary>
+        private bool openings;
         private CasingKey demolishKey, linkKey, placeKey, pinKey, upgradeKey, unpinKey, backKey;
+        /// <summary>Pins the chosen building as the savings goal; not to be confused with <see cref="pinKey"/> (the hotbar).</summary>
+        private SavingsGoalPin goalPin;
         private TextMeshProUGUI wallet, footer;
         private Image detailPicture, detailLock, detailLamp;
         private TextMeshProUGUI detailName, detailCount, detailPurpose, detailHint;
@@ -258,8 +277,9 @@ namespace PlanetHarvest.UI
                     Color.white);
                 var word = pills.Labels[i];
                 word.rectTransform.anchoredPosition = new Vector2(40, 0);
-                word.rectTransform.sizeDelta = new Vector2(part - 52, word.rectTransform.sizeDelta.y);
+                word.rectTransform.sizeDelta = new Vector2(pillWord = part - 52, word.rectTransform.sizeDelta.y);
                 word.alignment = TextAlignmentOptions.MidlineLeft;
+                counters[i] = CasingReveal.Counter((RectTransform)pills.Buttons[i].transform, "Neu", part - 28, (SwitchH - 8 - CasingReveal.CounterSize) / 2);
             }
         }
 
@@ -295,7 +315,8 @@ namespace PlanetHarvest.UI
         {
             var c = new Card
             {
-                Id = id, Index = index, Category = Mathf.Clamp(cardCategory, 0, Categories - 1), Entry = entry, Module = module
+                Id = id, Index = index, Category = Mathf.Clamp(cardCategory, 0, Categories - 1), Entry = entry, Module = module,
+                Key = UnlockFeed.BuildKey(id)
             };
             c.Button = CatalogTile.Make(content, EntryPrefix + id, 0, 0, CardW, CardH, () => OnCardClick(c), ButtonVoice.None, out c.Light);
             c.Frame = (Image)c.Button.targetGraphic;
@@ -308,6 +329,7 @@ namespace PlanetHarvest.UI
             c.Picture.preserveAspect = true;
             c.Lock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), 67, 5, 24, 24, Color.white);
             c.Lock.enabled = false;
+            c.New = CasingReveal.Badge(ground, "Neu", 5, 84 - CasingReveal.BadgeHeight - 5);
             c.Status = CasingKit.Text(c.Rect, "Status", 112, 9, CardW - 124, 48, 12, CasingKit.LampOk, TextRole.Body, false,
                 TextAlignmentOptions.TopRight);
             c.Name = CasingKit.Text(c.Rect, "Name", 12, 98, CardW - 24, 22, 16, CasingKit.Cream, TextRole.Heading, true);
@@ -334,6 +356,8 @@ namespace PlanetHarvest.UI
             return view;
         }
 
+        /// <summary>Key "Anheften" in the picture field of the detail view; the picture makes room for it.</summary>
+        private const float GoalW = 154, GoalH = 32, PictureX = 8, PictureW = DetailW - Edge * 2 - PictureX * 2;
         private const float Edge = 14, RowValueX = 154, RowValueW = DetailW - Edge - RowValueX, RowBarX = 262;
 
         private void BuildDetail()
@@ -343,10 +367,12 @@ namespace PlanetHarvest.UI
             detail = Group(sheet, DetailName, DetailX, BodyY, DetailW, BodyH);
             var pane = CasingKit.Pane(detail, "Detailglas", 0, 0, DetailW, PaneH, false).rectTransform;
             var ground = CasingKit.Sunk(pane, "Bildfeld", Edge, 10, inner, 100).rectTransform;
-            detailPicture = CasingKit.Picture(ground, "Bild", null, 8, 4, inner - 16, 92, Color.white);
+            detailPicture = CasingKit.Picture(ground, "Bild", null, PictureX, 4, PictureW, 92, Color.white);
             detailPicture.preserveAspect = true;
             detailLock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), inner - 40, 8, 30, 30, Color.white);
             detailLock.enabled = false;
+            goalPin = SavingsGoalPin.Button(ground, mining, inner - GoalW - 8, 100 - GoalH - 8, GoalW, GoalH, 13);
+            NoFocus(goalPin.Key.Button);
             detailName = CasingKit.Text(pane, "Name", Edge, 114, 212, 24, 18, CasingKit.Cream, TextRole.Heading, true);
             detailCount = CasingKit.Text(pane, "Anzahl", Edge + 216, 114, inner - 216, 24, 14, CasingKit.LampOk, TextRole.Value, true,
                 TextAlignmentOptions.MidlineRight);
@@ -458,6 +484,7 @@ namespace PlanetHarvest.UI
         {
             if (cards == null) return;
             if (overlayOpen) CloseHotbarOverlay();
+            if (Wrap(index) != category) LeaveCategory();
             category = Wrap(index);
             if (open) lastCategory = category;
             pills.Set(category);
@@ -711,7 +738,68 @@ namespace PlanetHarvest.UI
             if (mining.Menu != FieldMenu.Build) return;
             int signature = Signature();
             if (dirty || signature != shownSignature) Refresh();
+            if (openings) PlayOpenings();
             TrackFocus();
+        }
+
+        /// <summary>Marks the new cards, the counts on the categories, and whether an opening of this category is still due.</summary>
+        private void ShowNews()
+        {
+            var memory = UnlockMemory.Current;
+            openings = false;
+            for (int k = 0; k < Categories; k++)
+            {
+                int news = 0;
+                for (int i = 0; i < cards.Length; i++)
+                {
+                    var c = cards[i];
+                    if (c.Category != k) continue;
+                    c.Fresh = memory.IsNew(c.Key);
+                    if (!c.Fresh) c.Opened = false;
+                    c.New.Show(c.Fresh);
+                    if (!c.Fresh) continue;
+                    news++;
+                    openings |= k == category && !c.Opened;
+                }
+                counters[k].Count(news);
+                var word = pills.Labels[k].rectTransform;
+                word.sizeDelta = new Vector2(pillWord - (news > 0 ? CasingReveal.CounterSize : 0), word.sizeDelta.y);
+            }
+        }
+
+        /// <summary>Springs the new cards open as they come into view, one after the other; those further down wait for the scroll.</summary>
+        private void PlayOpenings()
+        {
+            int played = 0;
+            openings = false;
+            float from = content.anchoredPosition.y;
+            for (int i = 0; i < visibleCount; i++)
+            {
+                var c = visible[i];
+                if (!c.Fresh || c.Opened) continue;
+                float middle = CardH / 2 - c.Rect.anchoredPosition.y - from;
+                if (middle < 0 || middle > ViewportH)
+                {
+                    openings = true;
+                    continue;
+                }
+                c.Opened = true;
+                CasingReveal.Play(c.Rect, c.Lock, .15f + played * .12f, played == 0);
+                played++;
+            }
+        }
+
+        /// <summary>The category or the panel is left: the cards that were seen are no longer new.</summary>
+        private void LeaveCategory()
+        {
+            looked.Clear();
+            for (int i = 0; i < cards.Length; i++)
+                if (cards[i].Opened)
+                {
+                    looked.Add(cards[i].Key);
+                    cards[i].Opened = false;
+                }
+            if (looked.Count > 0) UnlockMemory.Current.MarkSeen(looked);
         }
 
         private void Opened()
@@ -736,12 +824,14 @@ namespace PlanetHarvest.UI
                 overlayClosedFrame = Time.frameCount;
             }
             lastFocused = null;
+            LeaveCategory();
             for (int i = 0; i < cards.Length; i++) cards[i].Ring.enabled = false;
         }
 
         /// <summary>
         /// Tab / LB / RB switch the category; Enter and pad A place the focused card; the demolish, move and upgrade
-        /// keys of the build controls (N, M / pad X, T / pad Y) demolish, open the hotbar overlay and upgrade. Inside the
+        /// keys of the build controls (N, M / pad X, T / pad Y) demolish, open the hotbar overlay and upgrade, the snap key
+        /// (G / L3), which has nothing to snap here, pins the savings goal. Inside the
         /// overlay: digits 1–0 assign, Esc / B / RMB / the move key go back.
         /// </summary>
         private void HandleInput()
@@ -795,6 +885,7 @@ namespace PlanetHarvest.UI
             if (input.Remove) Demolish();
             else if (input.Move) OpenHotbarOverlay();
             else if (input.Upgrade) UpgradeSelected();
+            else if (input.Snap) goalPin.Press();
         }
 
         /// <summary>Keeps a focus target, draws the focus ring and lets the selection follow keyboard and pad focus.</summary>
@@ -857,6 +948,7 @@ namespace PlanetHarvest.UI
                 if (mining.Equipment) hash = hash * 31 + mining.Equipment.EntriesRevision;
                 hash = hash * 31 + Localization.Revision;
                 hash = hash * 31 + InputHints.Revision;
+                hash = hash * 31 + UnlockMemory.Revision;
                 return hash;
             }
         }
@@ -885,6 +977,7 @@ namespace PlanetHarvest.UI
                 : Localization.Format("panel.footer", InputHints.Chip(RemoveAction), InputHints.Chip(MoveAction), InputHints.Chip(UpgradeAction),
                     InputHints.Chip(CancelAction)));
             for (int i = 0; i < cards.Length; i++) FillCard(cards[i], freight.CompletedContracts);
+            ShowNews();
             if (selected != null) FillDetail(selected, freight.CompletedContracts);
             if (overlayOpen) FillOverlay();
         }
@@ -971,7 +1064,10 @@ namespace PlanetHarvest.UI
         {
             int unlock = UnlockOf(c);
             unlocked = unlock <= completed;
-            return unlock <= 0 ? Localization.Text("panel.free") : Localization.Format("panel.fromContract", unlock);
+            if (unlock <= 0) return Localization.Text("panel.free");
+            // The stage that runs right now brings it: nothing to look up, just finish it.
+            if (unlock == completed + 1) return Localization.Text("unlock.withStage");
+            return Localization.Format("panel.fromContract", unlock);
         }
 
         private int FactsOf(Card c) => BuildCardFacts.Fill(c.Id, context, facts);
@@ -980,7 +1076,8 @@ namespace PlanetHarvest.UI
         {
             c.Name.text = Localization.Text(c.NameKey);
             string problem = Problem(c, out object argument, out bool info);
-            bool locked = problem != null && !info;
+            // The padlock means one thing: the stage is missing. Everything else only colours the reason.
+            bool locked = UnlockOf(c) > completed;
             if (problem != null)
             {
                 c.Status.text = Localization.Format(problem, argument);
@@ -1074,12 +1171,32 @@ namespace PlanetHarvest.UI
             placeKey.Button.interactable = c.Placeable;
             pinKey.Button.interactable = c.Placeable;
             string problem = Problem(c, out object argument, out bool info);
-            bool locked = problem != null && !info;
+            bool locked = UnlockOf(c) > completed;
             detailHint.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
             detailHint.color = problem == null ? CasingKit.LampOk : info ? CasingKit.Dim : CasingKit.LampWarn;
             CasingKit.SetLamp(detailLamp, problem == null ? CasingKit.LampOk : info ? CasingKit.Track : CasingKit.LampWarn, false);
             detailLock.enabled = locked;
             detailPicture.color = locked ? (Color)LockedTint : Color.white;
+            FillGoal(c, locked);
+        }
+
+        /// <summary>
+        /// The key that pins a building as the savings goal. Parts of the kit are bought by the dozen and are no goal; where
+        /// no further one may stand there is nothing to save for, unless it is the goal already and has to come off.
+        /// </summary>
+        private void FillGoal(Card c, bool locked)
+        {
+            if (c.Entry == null || !c.Placeable) goalPin.Hide();
+            else
+            {
+                var goal = SavingsGoalPin.Building(c.Id);
+                int limit = mining.Buildings ? mining.Buildings.LimitOf(c.Entry) : 0;
+                bool full = !locked && limit > 0 && mining.Buildings.CountOf(c.Entry) >= limit;
+                if (full && !SavingsGoalPin.IsPinned(goal)) goalPin.Hide();
+                else goalPin.Bind(goal);
+            }
+            goalPin.Key.SetKeyCap(InputHints.Key(GoalAction, InputHints.Scheme));
+            detailPicture.rectTransform.sizeDelta = new Vector2(goalPin.Shown ? PictureW - GoalW - 8 : PictureW, 92);
         }
 
         private void PlaceValue(int row, float x, float w)

@@ -84,7 +84,7 @@ namespace PlanetHarvest.UI
         private Glide ring;
         private TextMeshProUGUI level, title, note, unlocks, sea;
         private Punch punch;
-        private int seenRevision = int.MinValue, seenLanguage = -1, seenSea = int.MinValue;
+        private int seenRevision = int.MinValue, seenLanguage = -1, seenSea = int.MinValue, seenPlan = int.MinValue;
 
         public static ContractStrip Create(RectTransform root, TMP_FontAsset font)
         {
@@ -120,30 +120,41 @@ namespace PlanetHarvest.UI
         public void Celebrate() => punch.Play();
 
         /// <param name="seaFill">Share of the sea that is left (0 … 1), below 0 on a world without a sea.</param>
-        public void Refresh(EarthFreight cargo, double seaFill = -1)
+        /// <param name="plan">Running stage of the dismantling; shown once every contract is done, until the finale.</param>
+        public void Refresh(EarthFreight cargo, double seaFill = -1, DismantlePlan plan = default)
         {
             // Whole per cent: the reading changes a hundred times while the sea empties, not every frame.
             int seaShown = seaFill < 0 ? -1 : Mathf.CeilToInt((float)(seaFill * 100 - 1e-4));
-            if (cargo.Revision == seenRevision && Localization.Revision == seenLanguage && seaShown == seenSea) return;
+            int planShown = plan.Signature;
+            if (cargo.Revision == seenRevision && Localization.Revision == seenLanguage && seaShown == seenSea && planShown == seenPlan) return;
+            seenPlan = planShown;
             seenRevision = cargo.Revision;
             seenLanguage = Localization.Revision;
             seenSea = seaShown;
             const long unit = HarvestInventory.CubicMetre;
             var contracts = cargo.Contracts;
             var contract = contracts.Current;
-            level.text = contract == null ? Localization.Text("hud.contractsDone")
+            bool dismantling = contract == null && plan.Runs;
+            level.text = dismantling ? Localization.Format("dismantle.level", plan.Stage, DismantlePlan.StageCount)
+                : contract == null ? Localization.Text("hud.contractsDone")
                 : Localization.Format("hud.contract", contracts.Completed + 1, contracts.Count, contract.Act.ToUpperInvariant());
-            title.text = contract == null ? Localization.Text("hud.freeMining") : contract.Title;
+            title.text = dismantling ? plan.IsLast ? Localization.Text("dismantle.titleLast") : Localization.Format("dismantle.title", plan.TargetPercent)
+                : contract == null ? Localization.Text("hud.freeMining") : contract.Title;
             bool seaStage = seaShown >= 0 && SeaPlan.IsSeaStage(contract);
             sea.gameObject.SetActive(seaStage);
             if (seaStage) sea.text = Localization.Format("hud.sea", seaShown);
             // The sea level stands beside the title, not on it.
             title.rectTransform.sizeDelta = new Vector2(Width - 68 - (seaStage ? 90 : 0), 20);
-            ring.Set(contract == null ? 1 : (float)cargo.StageProgressTotal / contract.RequiredVolume);
+            ring.Set(dismantling ? plan.Share : contract == null ? 1 : (float)cargo.StageProgressTotal / contract.RequiredVolume);
             note.gameObject.SetActive(contract == null);
-            if (contract == null) note.text = Localization.Text("hud.freeMiningHint");
+            if (dismantling) note.text = Localization.Format("dismantle.rest", (plan.Tenths / 10f).ToString("0.0", System.Globalization.CultureInfo.CurrentCulture));
+            else if (contract == null) note.text = Localization.Text("hud.freeMiningHint");
             string opens = contract == null ? string.Empty : StageUnlocks.Headline(contracts.Completed + 1);
-            unlocks.gameObject.SetActive(opens.Length > 0);
+            unlocks.gameObject.SetActive(opens.Length > 0 || dismantling);
+            // While the planet is taken apart the line names what comes next instead of what a stage opens.
+            if (dismantling)
+                unlocks.text = plan.NextPercent > 0 ? Localization.Format("dismantle.next", plan.NextPercent, Localization.Number(plan.NextCredits))
+                    : Localization.Text("dismantle.finale");
             if (opens.Length > 0)
             {
                 // Long names ("Präzisionsroboter, Vermessungsstation, P…"): name fewer and count the rest instead of cutting one.

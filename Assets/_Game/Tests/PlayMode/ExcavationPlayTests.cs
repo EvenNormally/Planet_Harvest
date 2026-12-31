@@ -115,14 +115,15 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(reveal.IsAwake);
 
             DigFree(miner, site);
-            long credits = miner.Elevator.Freight.Credits;
+            long credits = miner.Elevator.Freight.Credits, marks = miner.MarkCreditsPaid;
             int reward = miner.DigRewards.ForSite(digs.Volume(site));
             Assert.Greater(reward, 0);
             yield return null;
             yield return null;
             Assert.IsTrue(digs.IsDone(site));
             Assert.AreEqual(1, miner.SitesPaid);
-            Assert.AreEqual(credits + reward, miner.Elevator.Freight.Credits);
+            // The earth of the ruin also passes marks of the planet (EarthMiningMarks); they pay beside the dig.
+            Assert.AreEqual(credits + reward + miner.MarkCreditsPaid - marks, miner.Elevator.Freight.Credits);
             Assert.IsTrue(reveal.Playing, "the animation runs");
             yield return new WaitForSeconds(RevealTimeline.Seconds + .5f);
             Assert.IsFalse(reveal.Playing);

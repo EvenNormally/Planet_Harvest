@@ -14,7 +14,8 @@ namespace PlanetHarvest.Art
         Colours = 4,
         Ink = 5,
         Material = 6,
-        Terrain = 7
+        Terrain = 7,
+        Station = 8
     }
 
     public enum LookKind
@@ -26,8 +27,8 @@ namespace PlanetHarvest.Art
 
     /// <summary>
     /// Every value of the stylised look in one plain object (no Unity objects, JSON-serialisable): terrain contours,
-    /// dot raster, shadows, light, colour grade, ink lines on the industrial equipment, its worn metal and the surface
-    /// structure of the ground. The field
+    /// dot raster, shadows, light, colour grade, ink lines on the industrial equipment, its worn metal, the surface
+    /// structure of the ground and the paint and rooms of the station. The field
     /// initialisers are "Variante B", the factory look (ENTSCHEIDUNGEN #272–#280). The
     /// project default lives in <see cref="ShaderLookConfig"/>, the values a player tries out in a runtime copy
     /// (<see cref="ShaderLook"/>), the applied ones and own presets in <see cref="ShaderLookStore"/>.
@@ -118,6 +119,24 @@ namespace PlanetHarvest.Art
         public float terrainRelief = .4f;
         /// <summary>Size of one tile of the fine pattern in metres (a second, coarser one is about six times as large).</summary>
         public float terrainScale = 4;
+
+        // Orbital station: its white paint and the light of its rooms.
+        /// <summary>Ink lines on the station; drawn with the values of the equipment lines (and off with them).</summary>
+        public bool stationInk = true;
+        /// <summary>Chipped edges, grime in corners, scuffs on the deck (0 = as from the works).</summary>
+        public float stationWear = .25f;
+        /// <summary>Soot on the deck round the stage of the upgrade room.</summary>
+        public float stationSoot = .3f;
+        /// <summary>Share of the dot raster on the station, inside and outside (1 = as on the ground).</summary>
+        public float stationDots = .5f;
+        /// <summary>Soft light in the rooms, from everywhere.</summary>
+        public float stationFill = .45f;
+        /// <summary>Light of the lamps in the rooms, with a direction.</summary>
+        public float stationLamp = 1;
+        /// <summary>Brightness of white paint outside in the sun (below the threshold of the bloom).</summary>
+        public float stationHull = .6f;
+        /// <summary>Largest share of the haze on the hull, so the station keeps its drawing seen from the ground.</summary>
+        public float stationHaze = .45f;
 
         /// <summary>Largest dot diameter as a part of the dot pitch: above it neighbouring dots would merge.</summary>
         public const float MaxDotFill = .92f;
@@ -333,7 +352,16 @@ namespace PlanetHarvest.Art
 
             new LookParam("terrainTexture", LookGroup.Terrain, 0, 1, .01f, 2, "", s => s.terrainTexture, (s, v) => s.terrainTexture = v),
             new LookParam("terrainRelief", LookGroup.Terrain, 0, 1, .01f, 2, "", s => s.terrainRelief, (s, v) => s.terrainRelief = v),
-            new LookParam("terrainScale", LookGroup.Terrain, 1, 12, .1f, 1, "look.unit.m", s => s.terrainScale, (s, v) => s.terrainScale = v)
+            new LookParam("terrainScale", LookGroup.Terrain, 1, 12, .1f, 1, "look.unit.m", s => s.terrainScale, (s, v) => s.terrainScale = v),
+
+            new LookParam("stationInk", LookGroup.Station, s => s.stationInk, (s, v) => s.stationInk = v),
+            new LookParam("stationWear", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationWear, (s, v) => s.stationWear = v),
+            new LookParam("stationSoot", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationSoot, (s, v) => s.stationSoot = v),
+            new LookParam("stationDots", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationDots, (s, v) => s.stationDots = v),
+            new LookParam("stationFill", LookGroup.Station, 0, 1.5f, .01f, 2, "", s => s.stationFill, (s, v) => s.stationFill = v),
+            new LookParam("stationLamp", LookGroup.Station, 0, 2, .01f, 2, "", s => s.stationLamp, (s, v) => s.stationLamp = v),
+            new LookParam("stationHull", LookGroup.Station, .3f, 1, .01f, 2, "", s => s.stationHull, (s, v) => s.stationHull = v),
+            new LookParam("stationHaze", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationHaze, (s, v) => s.stationHaze = v)
         };
 
         public static LookParam Find(string id)
@@ -343,7 +371,7 @@ namespace PlanetHarvest.Art
             return null;
         }
 
-        public const int GroupCount = 8;
+        public const int GroupCount = 9;
 
         /// <summary>Most values of one group (the panel's page height).</summary>
         public const int MaxGroupSize = 12;

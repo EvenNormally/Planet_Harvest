@@ -192,6 +192,9 @@ half PlanetDots(PlanetDotAnchor anchor, float3 positionWS, half darkness)
     return saturate(spot) * saturate(depth * 6) * _PH_Dots.w;
 }
 
+// Rooms of the station with lamps of their own (a surface of the hull outside defines PH_NO_ROOM and stays in the sun).
+#include "Assets/_Game/Art/Shaders/RoomLight.hlsl"
+
 half3 PlanetToonLightAnchored(PlanetMaterial m, float3 positionWS, half3 normalWS, float4 positionCS, PlanetDotAnchor anchor);
 
 // Static surfaces: the dot raster is fixed in the world.
@@ -209,11 +212,20 @@ half3 PlanetToonLightAnchored(PlanetMaterial m, float3 positionWS, half3 normalW
     half fill = look ? _PH_LookLight.x : 1.0h;
     half shine = look ? _PH_LookLight.y : 1.0h;
 
-    float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
-    Light sun = GetMainLight(shadowCoord);
     half2 ssao = PlanetOcclusion(positionCS);
     // Contact shadows: the SSAO term, stronger or weaker by the look.
     ssao = pow(max(ssao, 1e-3h), contact);
+#if !defined(PH_NO_ROOM)
+    // Aboard the station: the lamps of the room instead of the sun. Off (0) everywhere else.
+    UNITY_BRANCH
+    if (_PH_RoomOn > 0.5)
+    {
+        half3 inRoom;
+        if (PlanetRoomLight(m, positionWS, normalWS, ssao, anchor, shine, inRoom) > 0.5h) return inRoom;
+    }
+#endif
+    float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
+    Light sun = GetMainLight(shadowCoord);
     half ndl = dot(normalWS, sun.direction);
     // Soft terminator: readable form without hard cel lines.
     half lit = smoothstep(-0.04h, -0.04h + terminator, ndl);

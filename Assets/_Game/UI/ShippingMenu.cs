@@ -56,7 +56,12 @@ namespace PlanetHarvest.UI
         /// <summary>Program indices of the closed containers in the same order.</summary>
         private readonly int[] closed = new int[Ring];
         private TextMeshProUGUI platformHeading, barrelHeading, listHeading, lockHeading, doneHint, platformDepth, platformStatus, loader, stageNumber,
-            stageTitle, status;
+            stageTitle, status, opensHeading;
+        /// <summary>What finishing the stage opens: its first cards as pictures, main prize first.</summary>
+        private const int Prizes = 5;
+        private readonly Image[] prizes = new Image[Prizes];
+        private readonly List<UnlockCard> opens = new List<UnlockCard>();
+        private RectTransform opensTile;
         private CountUp wallet;
         private CasingDial dial;
         private CasingGlide platformScale;
@@ -180,7 +185,11 @@ namespace PlanetHarvest.UI
             const float inner = SideWidth - 24, half = (inner - CasingKit.Gap) * .5f;
             stageNumber = CasingKit.Text(p, "Stufe", 12, 12, inner, 18, 13, CasingKit.Dim, TextRole.Caption, true, TextAlignmentOptions.Center);
             stageTitle = CasingKit.Text(p, "Stufentitel", 12, 30, inner, 28, 20, CasingKit.Cream, TextRole.Heading, true, TextAlignmentOptions.Center);
-            dial = CasingGauges.Dial(p, "Fortschritt", 12, 62, inner, 172);
+            dial = CasingGauges.Dial(p, "Fortschritt", 12, 60, inner, 130);
+            opensTile = CasingKit.Tile(p, "Stufe öffnet", 12, 194, inner, 42).rectTransform;
+            opensHeading = CasingKit.Text(opensTile, "Überschrift", 10, 3, 92, 36, 12, CasingKit.Dim, TextRole.Hint);
+            for (int i = 0; i < Prizes; i++)
+                prizes[i] = CasingKit.Picture(opensTile, "Preis " + (i + 1), null, 108 + i * 33, 6, 30, 30, Color.white);
             var why = CasingKit.Tile(p, "Feuerfreigabe", 12, 242, inner, 50).rectTransform;
             statusLamp = CasingKit.Lamp(why, "Kanonenlampe", 12, 17);
             status = CasingKit.Text(why, "Kanonenzustand", 38, 4, inner - 48, 42, 14, CasingKit.Cream, TextRole.Body, true);
@@ -232,6 +241,7 @@ namespace PlanetHarvest.UI
             platformHeading.text = Localization.Text("platform.heading");
             barrelHeading.text = Localization.Text("ship.barrel");
             listHeading.text = Localization.Text("ship.ring");
+            opensHeading.text = Localization.Text("unlock.stageOpens");
             lockHeading.text = Localization.Text("ship.locked");
             doneHint.text = Localization.Text("ship.doneHint");
             freightPay.SetCaption(Localization.Text("ship.payName"));
@@ -321,6 +331,21 @@ namespace PlanetHarvest.UI
             }
         }
 
+        /// <summary>The cards that finishing this stage will show (<see cref="UnlockFeed"/>), as many as fit.</summary>
+        private void ShowPrizes(EarthFreight freight, bool running)
+        {
+            opens.Clear();
+            var upgrades = mining.Equipment ? mining.Equipment.Upgrades : null;
+            if (running) UnlockFeed.Build(freight.CompletedContracts + 1, opens, upgrades?.Catalog, freight.Program);
+            opensTile.gameObject.SetActive(opens.Count > 0);
+            for (int i = 0; i < Prizes; i++)
+            {
+                bool used = i < opens.Count;
+                prizes[i].gameObject.SetActive(used);
+                if (used) prizes[i].sprite = UnlockArt.Of(opens[i], CasingKit.Readout);
+            }
+        }
+
         /// <summary>The open containers of the stage: one card per requirement, in the order of the ring; the dial sums them up.</summary>
         private void RefreshStage(EarthFreight freight)
         {
@@ -342,6 +367,7 @@ namespace PlanetHarvest.UI
                     ? Localization.Format("ship.place", freight.CompletedContracts + 1, freight.Contracts.Count)
                     : Localization.Text("ship.placeDone");
                 doneSign.gameObject.SetActive(count == 0);
+                ShowPrizes(freight, current != null);
                 listHeading.gameObject.SetActive(count > 0);
                 for (int i = 0; i < Cards; i++)
                 {

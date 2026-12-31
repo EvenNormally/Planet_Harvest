@@ -172,8 +172,8 @@ namespace PlanetHarvest.Tests
             Levels("balltank", new[] { 200, 1500 }, new[] { Gate.Suction, Gate.FirstEbb });
             Levels("sweeper", new[] { 600 }, new[] { Gate.RobotWorks });
             Levels("sorter", new[] { 600 }, new[] { Gate.RobotWorks });
-            Levels("giant", new[] { 3000 }, new[] { Gate.RobotWorks });
-            Levels("hangar", new[] { 6000, 40000, 150000 }, new[] { Gate.GreatEbb, Gate.DrySea, Gate.CoreBore });
+            Levels("giant", new[] { 3000 }, new[] { Gate.Resonator });
+            Levels("hangar", new[] { 6000, 40000, 150000 }, new[] { Gate.AlloySmelter, Gate.DrySea, Gate.CoreBore });
             Assert.IsTrue(BuildingCatalog.TryGet("sweeper", out var sweeper));
             Assert.IsTrue(sweeper.NeedsDepot);
             var buffer = BuildingCatalog.Get(BuildingKind.Buffer);

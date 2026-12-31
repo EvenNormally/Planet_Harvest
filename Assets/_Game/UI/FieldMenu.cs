@@ -8,9 +8,10 @@ namespace PlanetHarvest.Mining
     // Character: choice of the playable miner and the pixel face editor (UI/CharacterScreen, #261).
     // Logistics: the logistics overview (UI/LogisticsScreen, #301).
     // Tutorial: the guide page of the pause menu (UI/TutorialScreen), a sheet like the settings.
+    // Logbook: what the crew has found and done (UI/LogbookScreen), a sheet like the guide page.
     public enum FieldMenu
     {
         Closed = 0, Inventory, Workshop, Settings, Ending, Pause, Title, Shipping, Skills, Minigame, Cutscene, Build,
-        Teleport = 14, Building = 17, Character = 18, Shader = 19, Logistics = 20, Tutorial = 21
+        Teleport = 14, Building = 17, Character = 18, Shader = 19, Logistics = 20, Tutorial = 21, Logbook = 22
     }
 }

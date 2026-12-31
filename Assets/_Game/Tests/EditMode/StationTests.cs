@@ -155,6 +155,49 @@ namespace PlanetHarvest.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        /// <summary>Tools, jaws, pinion, shutters, door lamps and desk screens; and the joints of the model turn as the rules reckon.</summary>
+        [Test]
+        public void TheStationModelMovesAsTheRulesReckon()
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Art/Models/Station/OrbitalStation.fbx");
+            var model = Object.Instantiate(asset);
+            try
+            {
+                var layout = StationLayout.Read(model.transform);
+                foreach (var tip in layout.ArmA.Tips) Assert.IsNotNull(tip, "three tools on the revolver");
+                Assert.IsNotNull(layout.ArmB.Tips[0], "nozzle");
+                foreach (var finger in layout.ArmA.Fingers) Assert.IsNotNull(finger, "finger");
+                foreach (var jaw in layout.Jaws) Assert.IsNotNull(jaw, "jaw");
+                Assert.AreEqual(10, layout.PinionRatio, .05f, "120 teeth on the rim, 12 on the pinion");
+                for (int i = 0; i < StationLayout.WindowCount; i++)
+                {
+                    Assert.IsNotNull(layout.Shutters[i], "shutter " + (i + 1));
+                    Assert.IsNotNull(layout.ShutterEdges[i], "edge of shutter " + (i + 1));
+                }
+                foreach (var door in layout.Doors) Assert.IsNotEmpty(door.Lamp, door.Room + ": lamp");
+                for (int i = 1; i < layout.DeskScreens.Length; i++) Assert.IsNotEmpty(layout.DeskScreens[i], "screens of desk " + i);
+
+                foreach (var arm in new[] { layout.ArmA, layout.ArmB })
+                {
+                    var ik = StationArmIk.Of(arm, model.transform, layout.Turntable.position);
+                    for (int tool = 0; tool < ik.Tools; tool++)
+                    {
+                        var pose = ik.Solve(new StationArmPlace(.9f, layout.Turntable.position.y + 1, 50), tool);
+                        Assert.IsTrue(pose.Reached, $"{arm.Base.name}, tool {tool + 1}");
+                        arm.Base.localRotation = Quaternion.AngleAxis(pose.Base, Vector3.up);
+                        arm.Shoulder.localRotation = Quaternion.AngleAxis(pose.Shoulder, Vector3.right);
+                        arm.Elbow.localRotation = Quaternion.AngleAxis(pose.Elbow, Vector3.right);
+                        arm.Wrist.localRotation = Quaternion.AngleAxis(pose.Wrist, Vector3.right);
+                        arm.Head.localRotation = Quaternion.AngleAxis(pose.Head, Vector3.up);
+                        Vector3 tip = model.transform.InverseTransformPoint(arm.Tips[tool].position);
+                        Assert.Less(Vector3.Distance(ik.Tip(pose, tool), tip), .01f, $"{arm.Base.name}, tool {tool + 1}: the model stands where the rules reckon");
+                        Assert.AreEqual(.9f, ik.FromAxis(tip), .01f);
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
         [Test]
         public void TheOrbitLiesFarAboveEveryTreeAndTheCameraSeesTheWholePlanetFromThere()
         {
@@ -170,45 +213,43 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void TheUpgradeRoomRestsBeforeAndAfterEveryFittingAndStaysWithinTheModel()
+        public void TheUpgradeRoomRestsBeforeAndAfterEveryFitting()
         {
             foreach (StationDesk desk in System.Enum.GetValues(typeof(StationDesk)))
                 for (int level = 0; level <= 5; level++)
                 {
                     float seconds = UpgradeBayRules.Duration(desk, level);
-                    Assert.That(seconds, Is.InRange(2f, 9f), $"{desk} {level}");
+                    Assert.That(seconds, Is.InRange(5f, 8.75f), $"{desk} {level}");
                     Assert.GreaterOrEqual(seconds, UpgradeBayRules.Duration(desk, Mathf.Max(0, level - 1)), "a larger stage never plays shorter");
                 }
-            for (int step = 0; step <= 100; step++)
+            for (int step = 0; step <= 500; step++)
             {
-                float t = step / 100f;
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    UpgradeBayRules.Arm(side, t, out float turn, out float shoulder, out float elbow, out float wrist, out float head);
-                    // Joint ranges of the model; the elbow may go to the checked working pose (73°), nothing beyond it.
-                    Assert.That(turn, Is.InRange(-100f, 100f));
-                    Assert.That(shoulder, side > 0 ? Is.InRange(0f, 70f) : Is.InRange(-70f, 0f));
-                    Assert.That(elbow, side > 0 ? Is.InRange(-73.01f, 0f) : Is.InRange(0f, 73.01f));
-                    Assert.That(wrist, Is.InRange(-12f, 12f));
-                    Assert.That(head, Is.InRange(-180f, 180f));
-                    // Always on the straight way between rest and the working pose.
-                    float reach = UpgradeBayRules.Reach(t);
-                    Assert.AreEqual(UpgradeBayRules.WorkTurn * reach, turn, 1e-3f);
-                    Assert.AreEqual(UpgradeBayRules.WorkShoulder * reach * side, shoulder, 1e-3f);
-                    Assert.AreEqual(-UpgradeBayRules.WorkElbow * reach * side, elbow, 1e-3f);
-                    if (step == 0 || step == 100)
-                    {
-                        Assert.AreEqual(0, turn, 1e-3f);
-                        Assert.AreEqual(0, shoulder, 1e-3f);
-                        Assert.AreEqual(0, elbow, 1e-3f);
-                    }
-                }
+                float t = step / 500f;
+                for (int side = -1; side <= 1; side += 2) Assert.That(UpgradeBayRules.Reach(side, t), Is.InRange(0f, 1f));
+                Assert.LessOrEqual(t < .5f ? UpgradeBayRules.Reach(-1, t) : UpgradeBayRules.Reach(1, t), t < .5f ? UpgradeBayRules.Reach(1, t) : UpgradeBayRules.Reach(-1, t), "arm B follows arm A");
                 Assert.That(UpgradeBayRules.Emitter(t), Is.InRange(-18f, 18f));
+                for (int level = 0; level <= 5; level++)
+                {
+                    Assert.That(UpgradeBayRules.Fingers(t, level), Is.InRange(0f, 26f), "the fingers stay in the range of the model");
+                    Assert.That(UpgradeBayRules.Part(t, level), Is.InRange(0f, 1f));
+                }
+                Assert.That(UpgradeBayRules.Touch(t), Is.InRange(0f, 1f));
+                Assert.That(UpgradeBayRules.Push(t), Is.InRange(0f, UpgradeBayPlan.DriverGap - .004f), "no tool is pushed into the piece");
+                Assert.That(Mathf.Abs(UpgradeBayRules.Settle(t * 2)), Is.LessThanOrEqualTo(1.5f));
             }
-            Assert.AreEqual(0, UpgradeBayRules.Emitter(0), 1e-3f);
-            Assert.AreEqual(0, UpgradeBayRules.Emitter(1), 1e-3f);
-            Assert.IsFalse(UpgradeBayRules.BeamOn(0));
-            Assert.IsFalse(UpgradeBayRules.BeamOn(1));
+            foreach (float end in new[] { 0f, 1f })
+            {
+                Assert.AreEqual(0, UpgradeBayRules.Reach(1, end));
+                Assert.AreEqual(0, UpgradeBayRules.Reach(-1, end));
+                Assert.AreEqual(0, UpgradeBayRules.Fingers(end, 3), 1e-4f);
+                Assert.AreEqual(0, UpgradeBayRules.Part(end, 3));
+                Assert.AreEqual(0, UpgradeBayRules.Emitter(end), 1e-3f);
+                Assert.IsFalse(UpgradeBayRules.BeamOn(end));
+            }
+            Assert.AreEqual(0, UpgradeBayRules.Settle(0));
+            Assert.AreEqual(0, UpgradeBayRules.Settle(1.2f));
+            Assert.AreEqual(0, UpgradeBayRules.Jaws(0));
+            Assert.AreEqual(1, UpgradeBayRules.Jaws(UpgradeBayRules.ReachEnd), "the piece is held before an arm touches it");
             Assert.Greater(UpgradeBayRules.BeamWidth(4), UpgradeBayRules.BeamWidth(1), "the beam test grows with the licence");
         }
 
@@ -221,19 +262,27 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(expected, UpgradeBayRules.Bursts(level));
                 int seen = 0, last = -1, lit = 0;
                 bool paused = true;
-                float solid = 0;
+                float solid = 0, table = 0;
                 Assert.AreEqual(0, UpgradeBayRules.Lit(0, level));
-                Assert.AreEqual(0, UpgradeBayRules.Solid(0));
+                Assert.AreEqual(0, UpgradeBayRules.Solid(0, level));
                 Assert.AreEqual(0, UpgradeBayRules.Appear(0));
                 Assert.AreEqual(0, UpgradeBayRules.Flash(0));
-                for (int step = 0; step <= 2000; step++)
+                for (int step = 0; step <= 4000; step++)
                 {
-                    float t = step / 2000f;
+                    float t = step / 4000f, turned = UpgradeBayRules.Table(t, level);
                     int burst = UpgradeBayRules.Burst(t, level);
+                    Assert.GreaterOrEqual(turned, table - 1e-3f, "the table never turns back");
+                    if (UpgradeBayRules.Welding(t))
+                    {
+                        UpgradeBayRules.Step(t, level, out float share);
+                        if (burst < 0) Assert.AreEqual(table, turned, .05f, "the table stands while a part is set");
+                        else Assert.AreEqual(0, UpgradeBayRules.Touch(share), 1e-4f, "arm A is away while the table turns");
+                    }
+                    table = turned;
                     if (burst >= 0)
                     {
-                        Assert.IsTrue(UpgradeBayRules.Welding(t), "bursts lie inside the welding window");
-                        Assert.AreEqual(1, UpgradeBayRules.Reach(t), 1e-4f, "the arms weld only in the checked pose");
+                        Assert.IsTrue(UpgradeBayRules.Welding(t), "bursts lie inside the window of the steps");
+                        Assert.AreEqual(1, UpgradeBayRules.Reach(-1, t), "arm B welds only when it stands at the piece");
                         if (paused) { seen++; Assert.AreEqual(last + 1, burst, "one after the other, a pause between"); }
                         else Assert.AreEqual(last, burst);
                         last = burst;
@@ -242,8 +291,8 @@ namespace PlanetHarvest.Tests
                     int now = UpgradeBayRules.Lit(t, level);
                     Assert.GreaterOrEqual(now, lit, "a lamp that is lit stays lit");
                     lit = now;
-                    float real = UpgradeBayRules.Solid(t);
-                    Assert.GreaterOrEqual(real, solid);
+                    float real = UpgradeBayRules.Solid(t, level);
+                    Assert.GreaterOrEqual(real, solid - 1e-5f);
                     solid = real;
                     Assert.That(UpgradeBayRules.Scan(t), Is.EqualTo(-1).Or.InRange(0f, 1f));
                 }
@@ -257,6 +306,76 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(0, Mathf.DeltaAngle(0, UpgradeBayRules.Table(1, level)), 1e-2f, "the table ends on a whole turn");
             }
             Assert.AreEqual(1, UpgradeBayRules.Appear(1));
+        }
+
+        [Test]
+        public void ABarLetsGoOfItsLatchSwingsOverAndRestsExactlyAtItsEnd()
+        {
+            foreach (var (from, to) in new[] { (ToolMountRules.Shut, ToolMountRules.Open), (ToolMountRules.Open, ToolMountRules.Shut), (40f, ToolMountRules.Open) })
+            {
+                float last = from;
+                for (int step = 0; step <= 300; step++)
+                {
+                    float seconds = step / 200f, angle = ToolMountRules.Bar(from, to, seconds);
+                    Assert.That(angle, Is.InRange(ToolMountRules.Shut - ToolMountRules.Slack, ToolMountRules.Open + ToolMountRules.Slack), "checked in the kit");
+                    Assert.Less(Mathf.Abs(angle - last), 2, "no jump");
+                    last = angle;
+                }
+                Assert.AreEqual(from, ToolMountRules.Bar(from, to, 0));
+                Assert.AreEqual(to, ToolMountRules.Bar(from, to, ToolMountRules.BarSeconds));
+            }
+            Assert.Less(ToolMountRules.Bar(ToolMountRules.Shut, ToolMountRules.Open, ToolMountRules.Latch * .5f), -2, "it gives against its way first");
+            Assert.AreEqual(0, ToolMountRules.Bought(0));
+            Assert.AreEqual(1, ToolMountRules.Bought(ToolMountRules.BoughtRise + ToolMountRules.BoughtHold * .5f));
+            Assert.AreEqual(0, ToolMountRules.Bought(ToolMountRules.BoughtSeconds));
+        }
+
+        [Test]
+        public void TheBarOfANewThingWaitsForTheCrewMemberAndItsLampBreathes()
+        {
+            Assert.IsTrue(ToolMountRules.Held(MountState.Offered, true, false), "new and not seen yet");
+            Assert.IsFalse(ToolMountRules.Held(MountState.Offered, true, true), "seen: it swings open and stays open");
+            Assert.IsFalse(ToolMountRules.Held(MountState.Offered, false, false), "without a mark the wall is as ever");
+            Assert.IsFalse(ToolMountRules.Held(MountState.Owned, true, false), "a purchase never waits");
+
+            var layout = StationLayout.Fallback();
+            for (int i = 0; i < StationLayout.ToolPlaces; i++)
+            {
+                var mount = layout.Tools[i];
+                Vector3 eye = layout.StandAt(StationDesk.Tools, i) + Vector3.up * .8f, gaze = (mount.position - eye).normalized;
+                Assert.IsTrue(ToolMountRules.InSight(eye, gaze, mount), $"mount {i + 1} from its place");
+                Assert.IsFalse(ToolMountRules.InSight(eye, -gaze, mount), "behind the back");
+                Assert.IsFalse(ToolMountRules.InSight(layout.Pad.position + Vector3.up * 1.9f, Vector3.forward, mount), "not from the teleporter");
+                Vector3 behind = mount.position - mount.rotation * Vector3.forward;
+                Assert.IsFalse(ToolMountRules.InSight(behind, mount.rotation * Vector3.forward, mount), "not through the wall");
+            }
+
+            Assert.AreEqual(ToolMountRules.BreathLow, ToolMountRules.Breath(0, false), 1e-4f);
+            Assert.AreEqual(ToolMountRules.BreathHigh, ToolMountRules.Breath(ToolMountRules.BreathSeconds * .5f, false), 1e-4f);
+            Assert.AreEqual(ToolMountRules.Breath(.3f, true), ToolMountRules.Breath(1.1f, true), "reduce motion: steady");
+        }
+
+        [Test]
+        public void TheShuttersOpenOneAfterAnotherAndDesksDoorsAndCargoRestWhenNothingHappens()
+        {
+            for (int i = 0; i < StationLayout.WindowCount; i++)
+            {
+                Assert.AreEqual(0, StationShutterRules.Share(i, 0));
+                Assert.AreEqual(1, StationShutterRules.Share(i, 1), 1e-4f, "all are open at the end");
+                Assert.AreEqual(1, StationShutterRules.Share(i, float.NaN));
+                for (int step = 1; step <= 100; step++)
+                    Assert.GreaterOrEqual(StationShutterRules.Share(i, step / 100f), StationShutterRules.Share(i, (step - 1) / 100f));
+            }
+            Assert.Greater(StationShutterRules.Share(2, .3f), StationShutterRules.Share(5, .3f), "the top opens before the bottom");
+            Assert.AreEqual(DoorSign.Moving, StationLifeRules.Sign(1, 0));
+            Assert.AreEqual(DoorSign.Open, StationLifeRules.Sign(0, 0));
+            Assert.AreEqual(DoorSign.Shut, StationLifeRules.Sign(1, 1));
+            Assert.AreEqual(StationLifeRules.DeskRest, StationLifeRules.DeskGlow(0), 1e-4f);
+            Assert.AreEqual(1, StationLifeRules.DeskGlow(1), 1e-4f);
+            Assert.AreEqual(0, StationLifeRules.CargoSize(0));
+            Assert.AreEqual(0, StationLifeRules.CargoSize(StationLifeRules.CargoSeconds), 1e-4f);
+            Assert.IsFalse(StationLifeRules.CargoBlink(float.PositiveInfinity));
+            Assert.IsFalse(StationLifeRules.CargoBlink(-1));
         }
 
         [Test]
@@ -363,6 +482,11 @@ namespace PlanetHarvest.Tests
             foreach (var level in layout.Levels) Assert.IsTrue(level == null);
             Assert.IsEmpty(layout.Fans);
             Assert.IsEmpty(layout.Doors);
+            foreach (var jaw in layout.Jaws) Assert.IsTrue(jaw == null);
+            foreach (var shutter in layout.Shutters) Assert.IsTrue(shutter == null);
+            foreach (var screen in layout.DeskScreens) Assert.IsEmpty(screen);
+            foreach (var tip in layout.ArmA.Tips) Assert.IsTrue(tip == null);
+            Assert.AreEqual(0, layout.PinionRatio);
             var needed = new System.Collections.Generic.HashSet<string>(StationLayout.AnchorNames());
             needed.UnionWith(StationLayout.PartNames());
             foreach (string name in StationLayout.OptionalPartNames()) Assert.IsFalse(needed.Contains(name), name + " must not be asked for by the import");

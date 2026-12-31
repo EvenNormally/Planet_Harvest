@@ -134,7 +134,7 @@ namespace PlanetHarvest.Tests
                          "CrawlerExcavator", "TowDrone", "Workbench" })
                 Assert.IsTrue(IndustrialPalette.IsIndustrial(model), model);
             foreach (var model in new[] { "AlienCrew", "AlienTool_ResonanceFork", "Container_OreHopper", "Container_GoldVault", "Rock", "TreePalm",
-                         "Harbor_TowerA", "Lock_Gate", "SpaceElevator_v3", null, "" })
+                         "Harbor_TowerA", "Lock_Gate", "SpaceElevator_v3", "OrbitalStation", null, "" })
                 Assert.IsFalse(IndustrialPalette.IsIndustrial(model), model ?? "null");
             var library = Library();
             Assert.NotNull(library.Buildings);

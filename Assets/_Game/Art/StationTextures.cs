@@ -4,19 +4,21 @@ using UnityEngine;
 namespace PlanetHarvest.Art
 {
     /// <summary>
-    /// The surfaces of the orbital station (shader <c>Planet Harvest/Field Finish</c>, keywords _PH_ROOM and _PH_STATION):
+    /// The surfaces of the orbital station (shader <c>Planet Harvest/Field Finish Station</c>):
     /// one repeating texture array, computed once at runtime like <see cref="WearTextures"/> (no image files). The shader
     /// projects it in object space in metres, so it needs no UVs and travels with moving parts. Tile sizes and strengths of
     /// the layers stand in <c>Art/Shaders/FieldFinish.hlsl</c> (StationLook). Channels:
     /// R = brightness around 0.5 (0.5 = unchanged), G = lines and print (joints, screws, stencils, bus bars, creases),
     /// B = light of a screen, A = height for the relief.
+    /// Drawn for ink lines and dots: few, wide joints and large bolts instead of fine detail that would flicker.
     /// </summary>
     public static class StationTextures
     {
         public const int Size = 512;
 
         // Order is a contract with StationLayer in FieldFinish.hlsl.
-        public const int WallPanel = 0, HullPlate = 1, Floor = 2, Fabric = 3, Solar = 4, Foil = 5, Screen = 6, LayerCount = 7;
+        public const int WallPanel = 0, HullPlate = 1, Floor = 2, Fabric = 3, Solar = 4, Foil = 5, Screen = 6, Hazard = 7,
+            ScreenPlan = 8, ScreenCurves = 9, ScreenDials = 10, LayerCount = 11;
 
         private static readonly int ArrayId = Shader.PropertyToID("_StationTex");
         private static readonly int DetailId = Shader.PropertyToID("_PH_StationDetail");
@@ -45,8 +47,8 @@ namespace PlanetHarvest.Art
         }
 
         /// <summary>
-        /// Gives a material of the plain field finish the array. It shows only with one of the station keywords. Also
-        /// pushes the switch: a global is empty after a start or a domain reload.
+        /// Gives a material of the station finish the array. Also pushes the switch: a global is empty after a start or a
+        /// domain reload.
         /// </summary>
         public static void Apply(Material material)
         {
@@ -80,7 +82,9 @@ namespace PlanetHarvest.Art
                     Vector4 t = layer switch
                     {
                         WallPanel => WallPanelAt(u, v), HullPlate => HullPlateAt(u, v), Floor => FloorAt(u, v),
-                        Fabric => FabricAt(u, v), Solar => SolarAt(u, v), Foil => FoilAt(u, v), _ => ScreenAt(u, v)
+                        Fabric => FabricAt(u, v), Solar => SolarAt(u, v), Foil => FoilAt(u, v), Hazard => HazardAt(u, v),
+                        ScreenPlan => ScreenPlanAt(u, v), ScreenCurves => ScreenCurvesAt(u, v), ScreenDials => ScreenDialsAt(u, v),
+                        _ => ScreenAt(u, v)
                     };
                     pixels[j * size + i] = new Color32(Byte(t.x), Byte(t.y), Byte(t.z), Byte(t.w));
                 }
@@ -93,74 +97,75 @@ namespace PlanetHarvest.Art
         // ------------------------------------------------------------------------------------------- layers
 
         /// <summary>
-        /// Wall lining, 1.5 m: one tall panel and two square ones beside it, rounded corners, a screw in each corner, a
-        /// faint brushed grain and small stencil marks.
+        /// Wall lining, 1.5 m: one tall panel and two square ones beside it, wide dark joints, one large bolt in each corner,
+        /// scuffs at hand height and a small stencil mark.
         /// </summary>
         private static Vector4 WallPanelAt(float u, float v)
         {
             int panel = u < .5f ? 0 : v < .5f ? 1 : 2;
             float x = u < .5f ? u : u - .5f, y = panel == 2 ? v - .5f : v;
             float h = panel == 0 ? 1 : .5f;
-            float inside = Inside(x, y, .5f, h, .016f);      // to the edge of the panel, joint in the middle of the edge
-            float joint = 1 - Smooth(.0022f, .0055f, inside);
-            float height = .25f + .75f * Smooth(.002f, .011f, inside);
+            float inside = Inside(x, y, .5f, h, .026f);      // to the edge of the panel, joint in the middle of the edge
+            float joint = 1 - Smooth(.0055f, .0100f, inside);
+            float height = .2f + .8f * Smooth(.005f, .018f, inside);
 
-            // Screws, 5 cm from both edges: a dark ring and a slot.
-            float sx = Mathf.Min(x, .5f - x) - .034f, sy = Mathf.Min(y, h - y) - .034f;
-            float r = Mathf.Sqrt(sx * sx + sy * sy);
-            float ring = Band(r, .0065f, .0022f);
-            float slot = r < .0055f ? Band(sx + sy, 0, .0018f) : 0;
-            height -= .45f * ring + .3f * slot;
+            // Bolts, 7.5 cm from both edges and 2.7 cm wide: a raised head in a dark ring, a slot across it.
+            float r = Length(Mathf.Min(x, .5f - x) - .050f, Mathf.Min(y, h - y) - .050f);
+            float head = 1 - Smooth(.0085f, .0100f, r);
+            float ring = Band(r, .0112f, .0026f);
+            float slot = head * Band(Mathf.Min(x, .5f - x) - Mathf.Min(y, h - y), 0, .0022f);
+            height += .25f * head - .5f * ring - .3f * slot;
 
-            // A stencilled part number low on the tall panel, a small arrow label on one of the square ones.
+            // A stencilled part number low on the tall panel, a label with an arrow on one of the square ones.
             float print = 0;
-            if (panel == 0) print = Mathf.Max(Lettering(x - .07f, y - .10f, .15f, .018f, 12, 71), Lettering(x - .07f, y - .075f, .09f, .011f, 9, 83));
-            else if (panel == 2) print = Mathf.Max(Lettering(x - .30f, y - .40f, .12f, .013f, 10, 97), Box(x - .27f, y - .4065f, .010f, .0065f));
+            if (panel == 0) print = Lettering(x - .09f, y - .10f, .18f, .026f, 9, 71);
+            else if (panel == 2) print = Mathf.Max(Lettering(x - .27f, y - .385f, .13f, .020f, 7, 97), Box(x - .235f, y - .395f, .013f, .010f));
 
-            float grain = Noise(u, v, 6, 160, 11) * .6f + Noise(u, v, 11, 256, 13) * .4f;
             float cloud = Noise(u, v, 3, 3, 17) * .6f + Noise(u, v, 7, 7, 19) * .4f;
-            float tone = .6f + (grain - .5f) * .55f + (cloud - .5f) * .6f + (panel - 1) * .10f;
-            return new Vector4(tone, Mathf.Max(joint, Mathf.Max(ring * .55f, Mathf.Max(slot * .6f, print * .42f))), 0, height);
+            float brushed = Noise(u, v, 5, 90, 11);
+            float scuff = Scuffs(u, v, 14, 151) * Smooth(.50f, .72f, Noise(u, v, 4, 4, 23));
+            float tone = .6f + (brushed - .5f) * .28f + (cloud - .5f) * .6f + (panel - 1) * .16f;
+            return new Vector4(tone, Mathf.Max(joint, Mathf.Max(ring * .85f, Mathf.Max(slot * .7f, Mathf.Max(print * .55f, scuff * .16f)))), 0, height);
         }
 
-        /// <summary>Hull, 2 m: four staggered rows of plates 1 m × 0.5 m, rivets along the seams, faint streaks.</summary>
+        /// <summary>Hull, 2 m: four staggered rows of plates 1 m × 0.5 m, wide seams, rows of large rivets, streaks.</summary>
         private static Vector4 HullPlateAt(float u, float v)
         {
             int row = Mathf.Min((int)(v * 4), 3);
             float shifted = Repeat(u + (row % 2) * .25f);
             int column = Mathf.Min((int)(shifted * 2), 1);
             float x = shifted - column * .5f, y = v - row * .25f;
-            float inside = Inside(x, y, .5f, .25f, .006f);
-            float seam = 1 - Smooth(.0016f, .0042f, inside);
-            float height = .2f + .45f * Smooth(.0015f, .006f, inside);
+            float inside = Inside(x, y, .5f, .25f, .010f);
+            float seam = 1 - Smooth(.0038f, .0072f, inside);
+            float height = .15f + .5f * Smooth(.003f, .010f, inside);
 
-            // Rivets every 6.25 cm, 3 cm inside the seams.
-            const float pitch = 1 / 32f;
+            // Rivets every 12.5 cm, 4.5 cm inside the seams, 2 cm wide.
+            const float pitch = 1 / 16f;
             float ex = Mathf.Min(x, .5f - x), ey = Mathf.Min(y, .25f - y);
             float along = Mathf.Abs(Repeat(x / pitch) - .5f) * pitch, up = Mathf.Abs(Repeat(y / pitch) - .5f) * pitch;
             float rivet = 1;
-            if (ex > .012f) rivet = Mathf.Min(rivet, Length(along, ey - .0156f));
-            if (ey > .012f) rivet = Mathf.Min(rivet, Length(ex - .0156f, up));
-            float head = 1 - Smooth(.0022f, .0052f, rivet);
-            float rim = Band(rivet, .0056f, .0018f);
-            height += .35f * head;
+            if (ex > .020f) rivet = Mathf.Min(rivet, Length(along, ey - .0225f));
+            if (ey > .020f) rivet = Mathf.Min(rivet, Length(ex - .0225f, up));
+            float head = 1 - Smooth(.0035f, .0060f, rivet);
+            float rim = Band(rivet, .0068f, .0020f);
+            height += .4f * head;
 
             // Every plate a shade of its own; streaks run up and down the plate and fade out along it.
             float plate = Hash(column, row, 2, 4, 23) - .5f;
-            float streak = Noise(u, v, 90, 3, 29) * .6f + Noise(u, v, 200, 5, 31) * .4f;
+            float streak = Noise(u, v, 60, 3, 29) * .6f + Noise(u, v, 130, 5, 31) * .4f;
             float cloud = Noise(u, v, 4, 4, 37) * .6f + Noise(u, v, 9, 9, 41) * .4f;
-            float tone = .5f + plate * .55f + (streak - .5f) * .5f * cloud * 1.6f + (cloud - .5f) * .45f;
-            float print = row == 1 && column == 0 ? Lettering(x - .33f, y - .06f, .11f, .016f, 9, 59) : 0;
-            return new Vector4(tone, Mathf.Max(seam, Mathf.Max(rim * .4f, print * .4f)), 0, height);
+            float tone = .5f + plate * .75f + (streak - .5f) * .5f * cloud * 1.6f + (cloud - .5f) * .45f;
+            float print = row == 1 && column == 0 ? Lettering(x - .28f, y - .07f, .15f, .026f, 8, 59) : 0;
+            return new Vector4(tone, Mathf.Max(seam, Mathf.Max(rim * .7f, print * .5f)), 0, height);
         }
 
-        /// <summary>Deck, 1 m: one plate with a raised tread of crossed bars, a flat rim and four bolts.</summary>
+        /// <summary>Deck, 1 m: one plate with a raised tread of crossed bars, a flat rim, four large bolts and scuffs.</summary>
         private static Vector4 FloorAt(float u, float v)
         {
             float inside = Inside(u, v, 1, 1, .012f);
-            float joint = 1 - Smooth(.003f, .007f, inside);
-            const int cells = 20;
-            float field = Smooth(.048f, .052f, inside);      // whole cells only: the outer ring stays flat
+            float joint = 1 - Smooth(.0065f, .0115f, inside);
+            const int cells = 16;
+            float field = Smooth(.060f, .0635f, inside);     // whole cells only: the outer ring stays flat
             float x = u * cells, y = v * cells;
             int cx = (int)x, cy = (int)y;
             float px = x - cx - .5f, py = y - cy - .5f;
@@ -170,12 +175,13 @@ namespace PlanetHarvest.Art
             float bar = Length(Mathf.Max(Mathf.Abs(a) - .33f, 0), b);
             float raised = (1 - Smooth(.09f, .17f, bar)) * field;
             float shadow = Band(bar, .20f, .07f) * field;
-            float bx = Mathf.Min(u, 1 - u) - .021f, by = Mathf.Min(v, 1 - v) - .021f;
-            float bolt = Band(Length(bx, by), .0075f, .0028f);
+            float bx = Mathf.Min(u, 1 - u) - .034f, by = Mathf.Min(v, 1 - v) - .034f;
+            float bolt = Band(Length(bx, by), .0135f, .0034f);
+            float scuff = Scuffs(u, v, 9, 157) * Smooth(.45f, .7f, Noise(u, v, 3, 3, 163));
             float cloud = Noise(u, v, 5, 5, 43) * .6f + Noise(u, v, 60, 60, 47) * .4f;
             float tone = .46f + raised * .28f + (cloud - .5f) * .5f;
             float height = .2f + .25f * Smooth(.003f, .012f, inside) + .5f * raised - .2f * bolt;
-            return new Vector4(tone, Mathf.Max(joint, Mathf.Max(shadow * .4f, bolt * .6f)), 0, height);
+            return new Vector4(tone, Mathf.Max(joint, Mathf.Max(shadow * .45f, Mathf.Max(bolt * .8f, scuff * .30f))), 0, height);
         }
 
         /// <summary>Upholstery, 0.5 m: a plain weave, quilted in diamonds with a stitched seam.</summary>
@@ -261,6 +267,91 @@ namespace PlanetHarvest.Art
             return new Vector4(.5f, light, light, .5f);
         }
 
+        /// <summary>Hazard stripes, 0.6 m: four black bars at 45 degrees, their paint rubbed thin in places.</summary>
+        private static Vector4 HazardAt(float u, float v)
+        {
+            float across = Mathf.Abs(Repeat((u + v) * 4) - .5f) * 2;       // 0 in the middle of a yellow bar, 1 of a black one
+            float bar = Smooth(.47f, .53f, across);
+            float rubbed = Smooth(.64f, .86f, Noise(u, v, 11, 11, 137) * .6f + Noise(u, v, 34, 34, 139) * .4f);
+            float cloud = Noise(u, v, 5, 5, 149) - .5f;
+            return new Vector4(.5f + cloud * .6f, bar * (1 - .55f * rubbed), 0, .5f + .1f * bar);
+        }
+
+        /// <summary>Screen, 0.5 m: a plan of the station with its rooms, a grid, a marked place and lines of text beside it.</summary>
+        private static Vector4 ScreenPlanAt(float u, float v)
+        {
+            float grid = Mathf.Max(Band(Repeat(u * 10), .5f, .03f), Band(Repeat(v * 10), .5f, .03f)) * .16f;
+            float x = u - .5f, y = v - .52f;
+            // Rooms round the arrival node, joined by tunnels: outlines only.
+            float light = Outline(x, y, .062f, .062f);
+            light = Mathf.Max(light, Outline(x, y - .225f, .054f, .125f));
+            light = Mathf.Max(light, Outline(x, y + .175f, .054f, .075f));
+            light = Mathf.Max(light, Outline(x + .235f, y, .135f, .082f));
+            light = Mathf.Max(light, Outline(x - .225f, y, .125f, .054f));
+            light = Mathf.Max(light, Mathf.Max(Box(x, Mathf.Abs(y) - .081f, .012f, .019f), Box(Mathf.Abs(x) - .081f, y, .019f, .012f)) * .7f);
+            float place = Length(x + .235f, y);
+            light = Mathf.Max(light, Mathf.Max(1 - Smooth(.014f, .020f, place), Band(place, .040f, .004f)));
+            light = Mathf.Max(light, Mathf.Max(Lettering(u - .06f, v - .90f, .34f, .036f, 13, 167), Lettering(u - .06f, v - .06f, .22f, .026f, 11, 173)));
+            light = Mathf.Max(light, Mathf.Max(Lettering(u - .70f, v - .06f, .24f, .026f, 11, 179), Lettering(u - .70f, v - .11f, .16f, .026f, 8, 181)));
+            light = Mathf.Max(light, grid);
+            return new Vector4(.5f, light, light, .5f);
+        }
+
+        /// <summary>Screen, 0.5 m: three curves over a scale, their readings beside them, a row of bars at the foot.</summary>
+        private static Vector4 ScreenCurvesAt(float u, float v)
+        {
+            float light = 0;
+            const float turn = Mathf.PI * 2;
+            for (int i = 0; i < 3; i++)
+            {
+                float foot = .36f + i * .20f, y = v - foot;
+                if (y < -.02f || y > .17f) continue;
+                // Whole waves only, so the curve meets itself where the tile repeats.
+                float wave = .075f + .030f * Mathf.Sin(turn * (u * (2 + i) + i * .3f)) + .020f * Mathf.Sin(turn * (u * (5 + 2 * i) + .2f)) + (Noise(u, 0, 40, 1, 191 + i) - .5f) * .030f;
+                light = Mathf.Max(light, Band(y, 0, .0022f) * .45f);
+                if (u < .72f)
+                {
+                    light = Mathf.Max(light, Band(y, wave, .0048f));
+                    if (y > 0 && y < wave) light = Mathf.Max(light, .16f);
+                }
+                else light = Mathf.Max(light, Mathf.Max(Lettering(u - .76f, y - .075f, .18f, .045f, 4, 197 + i), Lettering(u - .76f, y - .035f, .12f, .022f, 6, 211 + i) * .7f));
+            }
+            // Bars.
+            if (v > .06f && v < .28f)
+            {
+                float x = u * 24;
+                int bar = (int)x;
+                float top = .06f + .20f * (.25f + .75f * Hash(bar, 0, 24, 1, 223));
+                if (Repeat(x) > .22f && v < top) light = Mathf.Max(light, .75f);
+            }
+            return new Vector4(.5f, light, light, .5f);
+        }
+
+        /// <summary>Screen, 0.5 m: four dials with a scale, a lit arc and a needle, a reading under each.</summary>
+        private static Vector4 ScreenDialsAt(float u, float v)
+        {
+            int column = u < .5f ? 0 : 1, row = v < .5f ? 0 : 1, dial = row * 2 + column;
+            float x = (u - column * .5f - .25f), y = (v - row * .5f - .28f);
+            float r = Length(x, y);
+            // 0 at the lower left, 1 at the lower right, clockwise over the top.
+            float at = Repeat(.75f - Mathf.Atan2(y, x) / (Mathf.PI * 2));
+            at = (at - .125f) / .75f;
+            float level = .25f + .6f * Hash(dial, 0, 4, 1, 227);
+            float light = 0;
+            if (at >= 0 && at <= 1)
+            {
+                light = Band(r, .150f, .010f) * (at < level ? 1 : .25f);
+                float tick = Mathf.Abs(Repeat(at * 10 + .5f) - .5f);
+                if (r > .115f && r < .132f && tick < .06f) light = Mathf.Max(light, .8f);
+            }
+            float angle = (.75f - (level * .75f + .125f)) * Mathf.PI * 2, nx = Mathf.Cos(angle), ny = Mathf.Sin(angle);
+            float forward = x * nx + y * ny, aside = Mathf.Abs(x * ny - y * nx);
+            if (forward > 0 && forward < .105f) light = Mathf.Max(light, 1 - Smooth(.003f, .007f, aside));
+            light = Mathf.Max(light, 1 - Smooth(.012f, .017f, r));
+            light = Mathf.Max(light, Lettering(x + .07f, y + .205f, .14f, .038f, 4, 229 + dial));
+            return new Vector4(.5f, light, light, .5f);
+        }
+
         // ------------------------------------------------------------------------------------------- shapes
 
         private static float Repeat(float x) => x - Mathf.Floor(x);
@@ -286,6 +377,22 @@ namespace PlanetHarvest.Art
         /// <summary>A filled box around the origin.</summary>
         private static float Box(float x, float y, float halfWidth, float halfHeight) =>
             1 - Smooth(-.001f, .001f, Mathf.Max(Mathf.Abs(x) - halfWidth, Mathf.Abs(y) - halfHeight));
+
+        /// <summary>The outline of a box around the origin.</summary>
+        private static float Outline(float x, float y, float halfWidth, float halfHeight) =>
+            Band(Mathf.Max(Mathf.Abs(x) - halfWidth, Mathf.Abs(y) - halfHeight), 0, .0050f);
+
+        /// <summary>Short scuffs in all directions, one in some of the cells of a raster; they stay inside their cell.</summary>
+        private static float Scuffs(float u, float v, int cells, int seed)
+        {
+            float x = u * cells, y = v * cells;
+            int cx = (int)x, cy = (int)y;
+            if (Hash(cx, cy, cells, cells, seed) < .70f) return 0;
+            float angle = Hash(cx, cy, cells, cells, seed + 1) * Mathf.PI, c = Mathf.Cos(angle), s = Mathf.Sin(angle);
+            float px = x - cx - .5f, py = y - cy - .5f;
+            float along = Mathf.Abs(px * c + py * s), aside = Mathf.Abs(py * c - px * s + along * along * .3f);
+            return (1 - Smooth(.18f, .42f, along)) * (1 - Smooth(.015f, .05f, aside));
+        }
 
         /// <summary>A line of stencil marks (no real letters): cells of a 3 × 5 raster, filled at random, with gaps.</summary>
         private static float Lettering(float x, float y, float width, float height, int letters, int seed)

@@ -17,7 +17,7 @@ namespace PlanetHarvest.UI
     public sealed class Toaster : MonoBehaviour
     {
         public const float Seconds = 2.6f, CelebrationSeconds = 3.5f;
-        private readonly Queue<(string text, bool celebrate)> queue = new Queue<(string, bool)>();
+        private readonly ToastQueue queue = new ToastQueue();
         private RectTransform panel;
         private Image background, edge;
         private TextMeshProUGUI label;
@@ -39,9 +39,7 @@ namespace PlanetHarvest.UI
         /// <summary>True if <paramref name="text"/> is on screen or waiting in the queue.</summary>
         public bool Holds(string text)
         {
-            if (Current == text) return true;
-            foreach (var (queued, _) in queue) if (queued == text) return true;
-            return false;
+            return Current == text || queue.Holds(text);
         }
 
         public static Toaster Create(RectTransform root, TMP_FontAsset font)
@@ -87,16 +85,8 @@ namespace PlanetHarvest.UI
         {
             if (string.IsNullOrEmpty(text)) return;
             if (text == current && panel.gameObject.activeSelf && !celebrate) { until = Time.unscaledTime + Seconds; return; }
-            // Celebrations jump the queue so a contract never waits behind build chatter.
-            if (celebrate && queue.Count > 0)
-            {
-                var rest = queue.ToArray();
-                queue.Clear();
-                queue.Enqueue((text, true));
-                foreach (var item in rest) queue.Enqueue(item);
-            }
-            else queue.Enqueue((text, celebrate));
-            while (queue.Count > 4) queue.Dequeue();
+            // Celebrations go before build chatter, in the order they came, and never fall out of the queue.
+            queue.Add(text, celebrate);
             var heard = celebrate ? ToastTone.Celebrate : ToneOf(text);
             tone = toneFrame < 0 ? heard : UiCues.Stronger(tone, heard);
             if (toneFrame < 0) toneFrame = Time.frameCount;
@@ -130,8 +120,7 @@ namespace PlanetHarvest.UI
                 panel.gameObject.SetActive(false);
                 current = null;
             }
-            if (queue.Count == 0) return;
-            var (text, celebrate) = queue.Dequeue();
+            if (!queue.TryNext(out string text, out bool celebrate)) return;
             current = text;
             label.text = UiText.Keys(text);
             label.color = celebrate ? UiKit.OnBright : UiKit.Paper;
@@ -156,7 +145,8 @@ namespace PlanetHarvest.UI
         private static readonly string[] DoneKeys =
         {
             "build.built", "unload.done", "unload.sold", "unload.both", "hud.arrival", "msg.saved", "skill.bought", "tool.stageBought", "survey.found",
-            "teleporter.arrived", "teleport.arrivedField", "place.ok", "station.bought", "station.boughtBundle", "tutorial.chapterDone"
+            "teleporter.arrived", "teleport.arrivedField", "place.ok", "station.bought", "station.boughtBundle", "tutorial.chapterDone",
+            "beat.full", "beat.allFull"
         };
         /// <summary>Refusals outside the placement rules ("place.*") and the "...Failed" messages.</summary>
         private static readonly string[] RefusedKeys =

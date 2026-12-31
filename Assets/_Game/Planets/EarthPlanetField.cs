@@ -281,6 +281,9 @@ namespace PlanetHarvest.Planets
         }
         private readonly int[] waterToLake;
 
+        /// <summary>Lake (index into <see cref="Lakes"/>) of a water body of the baked world (index into <see cref="BakedWorld.Water"/>).</summary>
+        public int LakeOfWater(int water) => waterToLake[water];
+
         private void AddToBuckets(int tag, Vector3 a, Vector3 b, float reach)
         {
             Vector3 low = Vector3.Min(a, b) - Vector3.one * (reach + 2);

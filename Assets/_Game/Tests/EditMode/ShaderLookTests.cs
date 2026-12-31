@@ -13,7 +13,7 @@ namespace PlanetHarvest.Tests
     /// <summary>
     /// The stylised look (Docs/Art/ShaderLook/Prompt.md, ENTSCHEIDUNGEN #272–#278): value ranges, the local store with
     /// presets, apply / cancel / reset, and the picture rules: only the terrain shader can be marked for contours and only
-    /// the worn equipment shader for ink lines.
+    /// the worn equipment shader and the paint of the station for ink lines.
     /// </summary>
     public class ShaderLookTests
     {
@@ -244,7 +244,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void OnlyTheTerrainShaderCanBeMarkedForContoursAndOnlyTheWornFinishForInk()
+        public void OnlyTheTerrainShaderCanBeMarkedForContoursAndOnlyEquipmentAndStationForInk()
         {
             var terrain = new ShaderTagId("PHTerrainMask");
             var ink = new ShaderTagId("PHInkMask");
@@ -264,14 +264,25 @@ namespace PlanetHarvest.Tests
                     if (mode == ink)
                     {
                         inked++;
-                        Assert.AreEqual(IndustrialPalette.WornShaderName, shader.name, "figures, plants, containers, terrain and water never get an ink line");
+                        Assert.That(shader.name, Is.EqualTo(IndustrialPalette.WornShaderName).Or.EqualTo(IndustrialPalette.StationShaderName),
+                            "figures, plants, containers, terrain and water never get an ink line");
                     }
                 }
             }
             Assert.AreEqual(1, marked, "the terrain shader has the mask pass");
-            Assert.AreEqual(1, inked, "the worn equipment shader has the ink mask pass");
+            Assert.AreEqual(2, inked, "the worn equipment shader and the station's have the ink mask pass");
             Assert.IsNotNull(Resources.Load<Shader>("TerrainContour"));
             Assert.IsNotNull(Resources.Load<Shader>("FieldFinishWorn"));
+            var station = Resources.Load<Shader>(Station.SpaceStationHub.ShaderName);
+            Assert.IsNotNull(station, "Resources/FieldFinishStation.shader");
+            Assert.AreEqual(IndustrialPalette.StationShaderName, station.name);
+            Assert.IsTrue(station.isSupported, "the station shader compiles");
+            var plain = Resources.Load<Shader>("FieldFinish");
+            foreach (string keyword in new[] { Station.SpaceStationHub.RoomKeyword, Station.SpaceStationHub.HullKeyword })
+            {
+                Assert.IsTrue(station.keywordSpace.FindKeyword(keyword).isValid, keyword);
+                Assert.IsFalse(plain.keywordSpace.FindKeyword(keyword).isValid, keyword + ": the plain finish no longer pays for the station");
+            }
             Assert.AreEqual(2, Resources.Load<Shader>("TerrainContour").passCount, "contour and ink");
         }
 
@@ -352,6 +363,33 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, Shader.GetGlobalVector("_PH_Terrain").y);
             ShaderLook.ResetGroup(LookGroup.Terrain);
             Assert.AreEqual(factory.terrainTexture, Shader.GetGlobalVector("_PH_Terrain").x, 1e-4f, "the group resets on its own");
+            ShaderLook.Cancel();
+        }
+
+        /// <summary>The station: its paint reaches the shader, zero switches wear and dots off, the ground keeps its values.</summary>
+        [Test]
+        public void TheStationHasValuesOfItsOwnThatReachItsShader()
+        {
+            var factory = ShaderLookSettings.VariantB();
+            Assert.IsTrue(factory.stationInk, "the station is drawn like the equipment");
+            Assert.Less(factory.stationWear, factory.wear * .5f, "but far less worn: its white stays white");
+            Assert.Less(factory.stationHull, .75f, "white paint in the sun stays below the bloom");
+            ShaderLook.Push();
+            var paint = Shader.GetGlobalVector("_PH_StationLook");
+            Assert.AreEqual(factory.stationWear, paint.x, 1e-4f, "wear");
+            Assert.AreEqual(factory.stationSoot, paint.y, 1e-4f, "soot");
+            Assert.AreEqual(factory.stationHull, paint.z, 1e-4f, "white of the hull");
+            Assert.AreEqual(factory.stationHaze, paint.w, 1e-4f, "haze");
+            Assert.AreEqual(factory.stationDots, Shader.GetGlobalVector("_PH_StationMore").x, 1e-4f, "dots");
+            float worn = Shader.GetGlobalVector("_PH_Wear").y;
+            ShaderLook.Current.stationWear = 0;
+            ShaderLook.Current.stationDots = 0;
+            ShaderLook.Push();
+            Assert.AreEqual(0, Shader.GetGlobalVector("_PH_StationLook").x);
+            Assert.AreEqual(0, Shader.GetGlobalVector("_PH_StationMore").x);
+            Assert.AreEqual(worn, Shader.GetGlobalVector("_PH_Wear").y, 1e-4f, "the equipment on the ground keeps its wear");
+            ShaderLook.ResetGroup(LookGroup.Station);
+            Assert.AreEqual(factory.stationWear, Shader.GetGlobalVector("_PH_StationLook").x, 1e-4f, "the group resets on its own");
             ShaderLook.Cancel();
         }
 

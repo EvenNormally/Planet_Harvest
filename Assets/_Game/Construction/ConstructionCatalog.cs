@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PlanetHarvest.Progression;
 using UnityEngine;
 
 namespace PlanetHarvest.Construction
@@ -219,20 +220,20 @@ namespace PlanetHarvest.Construction
         {
             entries = new[]
             {
-                new ModuleEntry("floor", ModuleKind.Floor, ModuleSlot.Floor, new Vector2Int(2, 2), 0, 0, 10, 1),
-                new ModuleEntry("platform", ModuleKind.Platform, ModuleSlot.Floor, new Vector2Int(4, 4), 0, 0, 35, 1),
+                new ModuleEntry("floor", ModuleKind.Floor, ModuleSlot.Floor, new Vector2Int(2, 2), 0, 0, 10, StageGate.Landing),
+                new ModuleEntry("platform", ModuleKind.Platform, ModuleSlot.Floor, new Vector2Int(4, 4), 0, 0, 35, StageGate.Landing),
                 // Stairs and ramps rise one storey (4 m), but their hand rails (Blender: up to 4.96 m) and curbs (4.25 m)
                 // stand above the upper landing: the rule volume is rise + 1 m, so nothing is built into them.
-                new ModuleEntry("stairs", ModuleKind.Stairs, ModuleSlot.Floor, new Vector2Int(1, 3), 5, 4, 25, 1),
-                new ModuleEntry("ramp", ModuleKind.Ramp, ModuleSlot.Floor, new Vector2Int(2, 4), 5, 4, 40, 1),
-                new ModuleEntry("wall", ModuleKind.Wall, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 8, 1),
-                new ModuleEntry("doorframe", ModuleKind.DoorFrame, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 10, 1),
-                new ModuleEntry("door", ModuleKind.Door, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 16, 1),
-                new ModuleEntry("bardoor", ModuleKind.BarDoor, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 14, 1),
-                new ModuleEntry("gate", ModuleKind.Gate, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 30, 1),
-                new ModuleEntry("window", ModuleKind.Window, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 10, 1),
-                new ModuleEntry("railing", ModuleKind.Railing, ModuleSlot.Edge, new Vector2Int(2, 0), 1.1f, 0, 4, 1),
-                new ModuleEntry("corner", ModuleKind.Corner, ModuleSlot.Vertex, Vector2Int.zero, 1.1f, 0, 3, 1)
+                new ModuleEntry("stairs", ModuleKind.Stairs, ModuleSlot.Floor, new Vector2Int(1, 3), 5, 4, 25, StageGate.Landing),
+                new ModuleEntry("ramp", ModuleKind.Ramp, ModuleSlot.Floor, new Vector2Int(2, 4), 5, 4, 40, StageGate.Landing),
+                new ModuleEntry("wall", ModuleKind.Wall, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 8, StageGate.Landing),
+                new ModuleEntry("doorframe", ModuleKind.DoorFrame, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 10, StageGate.Landing),
+                new ModuleEntry("door", ModuleKind.Door, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 16, StageGate.ToolForge),
+                new ModuleEntry("bardoor", ModuleKind.BarDoor, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 14, StageGate.ToolForge),
+                new ModuleEntry("gate", ModuleKind.Gate, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 30, StageGate.Workshop),
+                new ModuleEntry("window", ModuleKind.Window, ModuleSlot.Edge, new Vector2Int(2, 0), 4, 0, 10, StageGate.Resonator),
+                new ModuleEntry("railing", ModuleKind.Railing, ModuleSlot.Edge, new Vector2Int(2, 0), 1.1f, 0, 4, StageGate.Landing),
+                new ModuleEntry("corner", ModuleKind.Corner, ModuleSlot.Vertex, Vector2Int.zero, 1.1f, 0, 3, StageGate.Landing)
             };
             int highest = 0;
             foreach (var entry in entries) highest = Math.Max(highest, (int)entry.Kind);

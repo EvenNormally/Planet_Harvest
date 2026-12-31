@@ -36,6 +36,8 @@ namespace PlanetHarvest.UI
         private readonly RectTransform[] chuteKeys = new RectTransform[3];
         private RectTransform field;
         private MinigameRound round;
+        /// <summary>Own best scores beaten since the game was started (Progression/Achievements). They never pay.</summary>
+        public int BestScores { get; private set; }
         private bool open;
         private int seed = 7, signature;
 
@@ -136,6 +138,7 @@ namespace PlanetHarvest.UI
                 if (keys?.wKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) Press(MinigameKey.Up);
                 if (keys?.spaceKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true) Press(MinigameKey.Fire);
                 round.Advance(Time.unscaledDeltaTime);
+                if (round.Over && Progression.AchievementMemory.Current.Score(Scrapball, round.Score)) BestScores++;
             }
             Show();
         }

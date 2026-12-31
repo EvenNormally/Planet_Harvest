@@ -70,6 +70,8 @@ namespace PlanetHarvest.Station
         public StationHologram Hologram { get; private set; }
         /// <summary>The planet as the windows show it; enabled while the camera is aboard.</summary>
         public WindowPlanet Window { get; private set; }
+        /// <summary>The first look at the planet from the cupola.</summary>
+        public PlanetReveal Reveal { get; private set; }
         public ToolRoom Tools { get; private set; }
         public UpgradeBay Bay { get; private set; }
         /// <summary>The places of the station; before the model is there (or without one) the stand-in.</summary>
@@ -77,6 +79,8 @@ namespace PlanetHarvest.Station
         /// <summary>Orbit position 0..1. The host advances it; a guest follows the host's value.</summary>
         public float Phase { get; private set; } = .08f;
         public bool Replica { get; set; }
+        /// <summary>Lamps of the cupola while the planet is unveiled (Station/PlanetReveal): 0 = as always, 1 = nearly dark.</summary>
+        public float RevealDim { get; set; }
         /// <summary>Raised when the shot of a stage reaches the orbit dock (station shows and plays it).</summary>
         public event System.Action<MaterialId> CargoArrived;
 
@@ -106,7 +110,9 @@ namespace PlanetHarvest.Station
         {
             equipment = own;
             // The equipment hangs on the player's camera.
-            if (Window) Window.Bind(own ? own.GetComponentInParent<EarthMining>() : null);
+            var owner = own ? own.GetComponentInParent<EarthMining>() : null;
+            if (Window) Window.Bind(owner);
+            if (Reveal) Reveal.Bind(owner);
             nextBoard = 0;
         }
 
@@ -182,6 +188,18 @@ namespace PlanetHarvest.Station
         /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>
         public int ArcadeAt(Vector3 stationLocal) => Layout.ArcadeAt(stationLocal);
 
+        private StationShutters shutters;
+
+        /// <summary>True when the cupola can be shut: with the shutters of the model, or with plain plates before its panes.</summary>
+        public bool HasShutters => shutters != null;
+
+        /// <summary>
+        /// Moves the shutters of the cupola: 0 = shut, 1 = open (the rest of the model). They open one after another as
+        /// <paramref name="open"/> grows (<see cref="StationShutterRules"/>). Only a picture and silent: whoever opens them plays
+        /// the motor. Cheap to call every frame.
+        /// </summary>
+        public void SetShutters(float open) => shutters?.Set(open);
+
         /// <summary>
         /// Shows the purchase at <paramref name="desk"/>; <paramref name="level"/> = the stage that was bought (0 = a new
         /// thing), <paramref name="subject"/> = which thing (<see cref="UpgradeBay.Subjects"/>: tool, vehicle, upgrade line,
@@ -220,19 +238,23 @@ namespace PlanetHarvest.Station
             padRoot.SetParent(transform, false);
             padRoot.SetLocalPositionAndRotation(layout.Pad.position, Quaternion.identity);
             Pad = padRoot.gameObject.AddComponent<TeleportPad>();
-            Pad.Assemble(CrewLocation.Station, layout, models, RoomFinish);
+            Pad.Assemble(CrewLocation.Station, layout, models, finish);
+            shutters = StationShutters.Create(layout, transform, finish);
             doorShut = new float[layout.Doors.Length];
             doorWanted = new float[layout.Doors.Length];
-            for (int i = 0; i < doorWanted.Length; i++) doorWanted[i] = -1;
+            doorWait = new float[layout.Doors.Length];
+            doorSign = new int[layout.Doors.Length];
+            for (int i = 0; i < doorWanted.Length; i++) doorWanted[i] = doorSign[i] = -1;
+            CargoArrived += _ => cargoAt = Time.time;
 
             var rooms = new GameObject("Werkzeugraum").transform;
             rooms.SetParent(transform, false);
             Tools = rooms.gameObject.AddComponent<ToolRoom>();
-            Tools.Build(transform, layout, models, RoomFinish);
+            Tools.Build(transform, layout, models, finish);
             var bay = new GameObject("Ausbauraum").transform;
             bay.SetParent(transform, false);
             Bay = bay.gameObject.AddComponent<UpgradeBay>();
-            Bay.Build(transform, layout, RoomFinish, models);
+            Bay.Build(transform, layout, finish, models);
             for (int i = 1; i < StationDesks.Count; i++)
             {
                 var desk = (StationDesk)i;
@@ -248,13 +270,15 @@ namespace PlanetHarvest.Station
 
             var globe = new GameObject("Planet-Hologramm").transform;
             globe.SetParent(transform, false);
-            globe.localPosition = layout.Holo.position + Vector3.up * (StationHologram.GlobeRadius + .2f);
+            globe.localPosition = layout.Holo.position + Vector3.up * (StationHologram.GlobeRadius + StationHologram.Hover);
             Hologram = globe.gameObject.AddComponent<StationHologram>();
             Hologram.Initialize(planet.Data);
             var window = new GameObject("Fensterplanet").transform;
             window.SetParent(transform, false);
             Window = window.gameObject.AddComponent<WindowPlanet>();
             Window.Initialize(planet);
+            Reveal = window.gameObject.AddComponent<PlanetReveal>();
+            Reveal.Initialize(this);
             // Screen of the status wall (2.5 × 1.18 m) and the dark plates over the doors (1.7 × .22 m) of the model.
             board = Wall("Statusanzeige", layout.Status, .8f, new Vector2(2.3f, 1.02f));
             for (int i = 0; i < roomSigns.Length; i++) roomSigns[i] = Wall("Raumschild " + i, layout.Signs[i], 1.5f, new Vector2(1.58f, .19f));
@@ -267,10 +291,11 @@ namespace PlanetHarvest.Station
         }
 
         /// <summary>
-        /// The rooms have their own lamps: every part of the inside (rooms, arms, mounts; all detail stages) takes the room
-        /// light of the finish instead of the sun, so the white walls stay white on the shadow side of the orbit. The hull
-        /// outside keeps the sun. Both show the surface textures of <see cref="StationTextures"/>. Lamps and screens inside
-        /// get a glow of the station's own, so its screens can run; the shared finish and glow stay untouched.
+        /// The station has a finish of its own (<c>Resources/FieldFinishStation.shader</c>): the surface textures of
+        /// <see cref="StationTextures"/>, light wear and ink lines. The inside (rooms, arms, mounts; all detail stages) is lit
+        /// by the lamps of the rooms, which go by place (<see cref="RoomLight"/>): what else stands in a room keeps its own
+        /// finish and is lit the same. The hull keeps the sun. Lamps and screens inside get a glow of the station's own, so
+        /// its screens can run, without ink lines; the shared finish and glow stay untouched.
         /// </summary>
         private void LightRooms(Transform model)
         {
@@ -279,6 +304,8 @@ namespace PlanetHarvest.Station
             var glow = ModelLibrary.Glow;
             // Keeps the first word of its name: ModelLibrary.IsGlow knows glow materials by it.
             stationGlow = Surface(glow, "FieldGlow (Station)", RoomKeyword);
+            stationGlow.SetShaderPassEnabled("PHInkMask", false);
+            roomLight = new RoomLight(layout, roomFinish, hullFinish);
             var slots = new System.Collections.Generic.List<Material>(4);
             foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -296,19 +323,19 @@ namespace PlanetHarvest.Station
             }
         }
 
-        /// <summary>Keyword of <c>Resources/FieldFinish.shader</c> for a room with its own lamps.</summary>
+        /// <summary>Name of the shader of the station in Resources.</summary>
+        public const string ShaderName = "FieldFinishStation";
+        /// <summary>Keyword of <c>Resources/FieldFinishStation.shader</c> for the inside of the station.</summary>
         public const string RoomKeyword = "_PH_ROOM";
         /// <summary>Keyword of the same shader for the outside of the station: surface textures in the light of the sun.</summary>
         public const string HullKeyword = "_PH_STATION";
         private Material roomFinish, hullFinish, stationGlow;
+        private RoomLight roomLight;
 
-        /// <summary>The finish of things that stand in the rooms; the plain finish while there is no station model.</summary>
-        public Material RoomFinish => roomFinish ? roomFinish : finish;
-
-        /// <summary>A copy of a finish for the station: its keyword and the texture array on top (destroyed with the station).</summary>
+        /// <summary>A copy of a finish for the station: its shader, keyword and the texture array on top (destroyed with the station).</summary>
         private static Material Surface(Material source, string name, string keyword)
         {
-            var copy = new Material(source) { name = name, enableInstancing = source.enableInstancing };
+            var copy = new Material(source) { name = name, enableInstancing = source.enableInstancing, shader = Resources.Load<Shader>(ShaderName) };
             copy.EnableKeyword(keyword);
             StationTextures.Apply(copy);
             return copy;
@@ -582,14 +609,20 @@ namespace PlanetHarvest.Station
         /// </summary>
         private void LateUpdate()
         {
+            bool watched = Watched;
+            roomLight?.Follow(transform, watched, RevealDim);
             if (!Window) return;
-            bool seen = Watched && !Window.Withheld;
+            bool seen = watched && !Window.Withheld;
             if (Window.enabled != seen) Window.enabled = seen;
+            // Day and night on the planet below; a cutscene and the ground keep their own sun.
+            if (seen) Planets.PlanetAtmosphere.SetSpaceSun(transform.rotation * WindowSunRules.Local(Reveal.SunAngle));
+            else if (sunSet) Planets.PlanetAtmosphere.ClearSpaceSun();
+            sunSet = seen;
         }
 
         /// <summary>
         /// The slow life of the station: the dish searches, the solar wings follow the sun, the ceiling fans turn, the doors
-        /// open for whoever comes near.
+        /// open and the desks wake for whoever comes near, a shipment that arrived rises beside the hologram.
         /// </summary>
         private void Idle()
         {
@@ -604,6 +637,8 @@ namespace PlanetHarvest.Station
                 if (layout.Fans[i])
                     layout.Fans[i].localRotation = Quaternion.AngleAxis(Mathf.Repeat(time * (150 + 35 * i), 360) * ((i & 1) == 0 ? 1 : -1), Vector3.up);
             SlideDoors();
+            WakeDesks();
+            ShowCargo(time - cargoAt);
         }
 
         /// <summary>Seconds the wings take to come round, and their highest speed (degrees per second).</summary>
@@ -611,6 +646,7 @@ namespace PlanetHarvest.Station
         /// <summary>Metres (in the floor plane) from a doorway within which its door stands open, and seconds it takes to slide.</summary>
         private const float DoorReach = 3.5f, DoorSeconds = .45f;
         private float wingTurn, wingSpeed;
+        private bool sunSet;
         private float[] doorShut = System.Array.Empty<float>();
         /// <summary>Where every door slides to (0 open, 1 shut), -1 before the first look: standing doors make no sound.</summary>
         private float[] doorWanted = System.Array.Empty<float>();
@@ -636,13 +672,100 @@ namespace PlanetHarvest.Station
                 float target = x * x + z * z < DoorReach * DoorReach ? 0 : 1;
                 if (doorWanted[i] != target)
                 {
-                    if (doorWanted[i] >= 0) Audio.CarriedSound.Play(target > 0 ? Audio.SoundId.StationDoorClose : Audio.SoundId.StationDoorOpen, ToWorld(door.Centre));
+                    if (doorWanted[i] >= 0)
+                    {
+                        Audio.CarriedSound.Play(target > 0 ? Audio.SoundId.StationDoorClose : Audio.SoundId.StationDoorOpen, ToWorld(door.Centre));
+                        doorWait[i] = StationLifeRules.DoorUnlock;
+                    }
                     doorWanted[i] = target;
                 }
+                // The lamp changes first, then the lock lets go, then the leaves slide.
+                int sign = (int)StationLifeRules.Sign(doorShut[i], target);
+                if (doorSign[i] != sign)
+                {
+                    doorSign[i] = sign;
+                    Tint(door.Lamp, sign == (int)DoorSign.Moving ? (Color)UiKit.Orange : sign == (int)DoorSign.Open ? (Color)UiKit.Mint : (Color)UiKit.Paper * .35f);
+                }
                 if (doorShut[i] == target) continue;
+                if (doorWait[i] > 0) { doorWait[i] -= Time.deltaTime; continue; }
                 doorShut[i] = Mathf.MoveTowards(doorShut[i], target, step);
                 door.Move(Mathf.SmoothStep(0, 1, doorShut[i]));
             }
+        }
+
+        private float[] doorWait = System.Array.Empty<float>();
+        private int[] doorSign = System.Array.Empty<int>();
+        private readonly float[] deskGlow = new float[StationDesks.Count];
+        private int deskAwake = -1;
+        private bool desksLit;
+        private float cargoAt = float.NegativeInfinity;
+        private Transform cargoLight;
+        private bool boardAccent;
+        private MaterialPropertyBlock tint;
+        private static readonly int TintId = Shader.PropertyToID("_Tint");
+
+        private void Tint(Renderer[] lamps, Color colour)
+        {
+            tint ??= new MaterialPropertyBlock();
+            foreach (var lamp in lamps)
+            {
+                if (!lamp) continue;
+                lamp.GetPropertyBlock(tint);
+                tint.SetColor(TintId, colour);
+                lamp.SetPropertyBlock(tint);
+            }
+        }
+
+        /// <summary>The screens of the desk the viewer steps up to come on, at the distances of its sound (<see cref="Audio.StationTone.Desk"/>).</summary>
+        private void WakeDesks()
+        {
+            var view = Camera.main;
+            if (!view) return;
+            Vector3 eye = ToLocal(view.transform.position);
+            int nearest = -1;
+            float least = float.PositiveInfinity, awake = float.PositiveInfinity;
+            for (int i = 1; i < layout.Desks.Length; i++)
+            {
+                float x = eye.x - layout.Desks[i].position.x, z = eye.z - layout.Desks[i].position.z, metres = Mathf.Sqrt(x * x + z * z);
+                if (i == deskAwake) awake = metres;
+                if (metres >= least) continue;
+                least = metres;
+                nearest = i;
+            }
+            deskAwake = Audio.StationTone.Desk(deskAwake, awake, nearest, least);
+            for (int i = 1; i < deskGlow.Length; i++)
+            {
+                float target = i == deskAwake ? 1 : 0;
+                if (desksLit && deskGlow[i] == target) continue;
+                deskGlow[i] = Mathf.MoveTowards(deskGlow[i], target, Time.deltaTime / StationLifeRules.DeskWake);
+                Color glow = Color.white * StationLifeRules.DeskGlow(deskGlow[i]);
+                glow.a = 1;
+                Tint(layout.DeskScreens[i], glow);
+            }
+            desksLit = true;
+        }
+
+        /// <summary>A shipment that reached the dock: a light rises round the hologram and the status board blinks.</summary>
+        private void ShowCargo(float seconds)
+        {
+            bool blink = StationLifeRules.CargoBlink(seconds);
+            if (blink != boardAccent && board)
+            {
+                boardAccent = blink;
+                board.color = blink ? UiKit.Mint : UiKit.Paper;
+            }
+            bool there = seconds >= 0 && seconds < StationLifeRules.CargoSeconds;
+            if (!cargoLight)
+            {
+                if (!there) return;
+                cargoLight = FieldProps.Part(transform, "Frachtlicht", PrimitiveType.Sphere, layout.Holo.position, Vector3.zero, UiKit.Orange, ModelLibrary.Glow).transform;
+            }
+            if (cargoLight.gameObject.activeSelf != there) cargoLight.gameObject.SetActive(there);
+            if (!there) return;
+            float rise = StationLifeRules.CargoRise(seconds), angle = rise * Mathf.PI * 3;
+            const float round = StationHologram.GlobeRadius * 1.3f, high = StationHologram.GlobeRadius * 2 + StationHologram.Hover;
+            cargoLight.localPosition = layout.Holo.position + new Vector3(Mathf.Cos(angle) * round, rise * high, Mathf.Sin(angle) * round);
+            cargoLight.localScale = Vector3.one * (.05f * StationLifeRules.CargoSize(seconds));
         }
 
         /// <summary>Metres from the camera within which hologram, board, signs and the outside are kept alive.</summary>
@@ -713,6 +836,7 @@ namespace PlanetHarvest.Station
         private void OnDestroy()
         {
             if (finish) Destroy(finish);
+            roomLight?.Off();
             if (roomFinish) Destroy(roomFinish);
             if (hullFinish) Destroy(hullFinish);
             if (stationGlow) Destroy(stationGlow);

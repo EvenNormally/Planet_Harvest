@@ -11,6 +11,7 @@ Shader "Planet Harvest/Earth Sky"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Assets/_Game/Art/Shaders/SpaceSky.hlsl"
             float3 _LocalUp, _SunDirection;
             // What a shot does to the sky (Art/ShotSky, all zero without one):
             //   _PH_ShotSky      xyz where it went (direction from the viewer), w hole torn into the clouds (radians)
@@ -110,13 +111,18 @@ Shader "Planet Harvest/Earth Sky"
                 cloudColor = lerp(cloudColor, float3(1,.96,.92), pow(sun, 6) * .4);
                 // Palette above is authored in sRGB; the project renders in linear space.
                 float3 light = SRGBToLinear(saturate(lerp(sky, cloudColor, cover))) + max(0, sky - 1);
-                if (space > 0)
+                // Aboard the station: the sky of Art/Shaders/SpaceSky.hlsl. Its stars must know how much a pixel covers.
+                float aboard = saturate(_PH_SkySpace), pixel = 1.5 * max(length(ddx(d)), length(ddy(d)));
+                if (aboard > 0) light = lerp(light, SpaceSky(d, _SunDirection, pixel), aboard);
+                // The flight of a shot and the finale keep their own open space.
+                float shot = saturate(_PH_ShotSkyMore.w);
+                if (shot > 0)
                 {
                     float3 cell = floor(d * 190);
                     float spark = step(.9965, hash(cell)) * (.35 + .65 * hash(cell + 7));
                     float3 dark = float3(.006, .006, .022) + float3(.02, .008, .045) * noise(d * 3) + spark * float3(.8, .85, 1);
                     dark += float3(1.6, 1.4, 1.1) * smoothstep(.9986, .9991, sun) + float3(.3, .24, .14) * pow(sun, 200);
-                    light = lerp(light, dark, space);
+                    light = lerp(light, dark, shot);
                 }
                 float edge = (away - _PH_ShotSkyMore.x) / .05;
                 light += _PH_ShotSkyTint.rgb * (_PH_ShotSkyMore.y * (exp(-edge * edge) + .22 * exp(-abs(edge) * .45) * step(away, _PH_ShotSkyMore.x)) +

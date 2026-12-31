@@ -910,6 +910,7 @@ namespace PlanetHarvest.Mining
             Finale = gameObject.AddComponent<UI.FinaleCutscene>();
             Finale.Initialize(this);
             gameObject.AddComponent<UI.ShotShow>().Initialize(this);
+            gameObject.AddComponent<UI.UnlockShow>().Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
             Fun = gameObject.AddComponent<global::PlanetHarvest.Fun.FunDriver>();
             Fun.Initialize(this);
@@ -983,7 +984,7 @@ namespace PlanetHarvest.Mining
         }
 
         private static bool IsSubMenu(FieldMenu menu) =>
-            menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader || menu == FieldMenu.Tutorial;
+            menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader || menu == FieldMenu.Tutorial || menu == FieldMenu.Logbook;
 
         /// <summary>Stands before the wardrobe in the quarters of the station, the only place to change the look (#561).</summary>
         public bool AtWardrobe => Location == Station.CrewLocation.Station && Hub && Hub.Layout.AtWardrobe(Hub.ToLocal(transform.position));
@@ -3146,6 +3147,7 @@ namespace PlanetHarvest.Mining
             CheckWorkshopGrant();
             StepSites();
             StepFinds();
+            StepMarks();
             RideLift();
             FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.

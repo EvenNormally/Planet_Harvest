@@ -176,6 +176,8 @@ namespace PlanetHarvest.Tests
         [TestCase(FieldMenu.Settings, FieldMenu.Pause, SoundId.UiClose)]
         [TestCase(FieldMenu.Pause, FieldMenu.Tutorial, SoundId.UiOpen)]
         [TestCase(FieldMenu.Tutorial, FieldMenu.Pause, SoundId.UiClose)]
+        [TestCase(FieldMenu.Pause, FieldMenu.Logbook, SoundId.UiOpen)]
+        [TestCase(FieldMenu.Logbook, FieldMenu.Pause, SoundId.UiClose)]
         [TestCase(FieldMenu.Title, FieldMenu.Character, SoundId.UiOpen)]
         [TestCase(FieldMenu.Character, FieldMenu.Title, SoundId.UiClose)]
         [TestCase(FieldMenu.Title, FieldMenu.Closed, SoundId.None)]

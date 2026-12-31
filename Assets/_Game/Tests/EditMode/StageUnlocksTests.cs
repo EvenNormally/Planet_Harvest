@@ -40,6 +40,76 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void EveryStageOpensItsMainPrizeAndNamesItFirst()
+        {
+            Assert.AreEqual(StageGate.Count, StagePrize.Count);
+            for (int stage = 1; stage <= StageGate.Count; stage++)
+            {
+                int at = stage;
+                Assert.AreEqual(1, Of(stage).FindAll(u => StagePrize.Is(at, u)).Count, $"stage {stage}: the prize comes from the catalogues");
+                Assert.IsNotEmpty(StageUnlocks.PrizeName(stage), $"stage {stage}");
+                StringAssert.StartsWith(StageUnlocks.PrizeName(stage), StageUnlocks.Headline(stage), $"stage {stage}");
+            }
+            Assert.IsEmpty(StageUnlocks.PrizeName(StageGate.Count + 1));
+            Assert.IsEmpty(StageUnlocks.Headline(StageGate.Count + 1));
+        }
+
+        [Test]
+        public void EveryStageAddsACardToTheBuildPlan()
+        {
+            for (int stage = 1; stage <= StageGate.Count; stage++)
+                Assert.IsTrue(Of(stage).Exists(u => u.IsBuildCard), $"stage {stage}");
+        }
+
+        [Test]
+        public void FurnitureIsNeverTheMostOfAStage()
+        {
+            for (int stage = 1; stage <= StageGate.Count; stage++)
+            {
+                var things = Of(stage).FindAll(u => u.IsNewThing);
+                Assert.LessOrEqual(things.FindAll(u => u.IsFurniture).Count * 2, things.Count, $"stage {stage}");
+            }
+        }
+
+        [Test]
+        public void RulesThatGrowWithTheStagesAreNamedToo()
+        {
+            bool Has(int stage, UnlockKind kind, int level) => Of(stage).Exists(u => u.Kind == kind && u.Level == level);
+            Assert.IsTrue(Of(Logistics.BeamNetwork.JunctionContracts).Exists(u => u.Kind == UnlockKind.Junction));
+            for (int stage = 1; stage <= StageGate.Count; stage++)
+            {
+                int lines = LogisticsTiers.LinesPerPort(stage);
+                Assert.AreEqual(lines > LogisticsTiers.LinesPerPort(stage - 1), Has(stage, UnlockKind.PortLines, lines), $"stage {stage}: chains per port");
+            }
+            for (int hardness = 1; hardness <= 5; hardness++)
+            {
+                int stage = ProgressionBalance.MinimumContracts(hardness);
+                if (stage > 0) Assert.IsTrue(Has(stage, UnlockKind.Hardness, hardness), $"hardness {hardness}");
+            }
+            for (int s = 0; s < SeaPlan.StageIds.Length; s++)
+                Assert.IsTrue(Has(System.Array.IndexOf(StageGate.Ids, SeaPlan.StageIds[s]), UnlockKind.Sea, s + 1), SeaPlan.StageIds[s]);
+        }
+
+        [Test]
+        public void PacksAndMaterialsAreNamedWithTheirCatalogues()
+        {
+            var program = Program();
+            var packs = AssetDatabase.LoadAssetAtPath<ToolUpgradeSet>("Assets/_Game/ScriptableObjects/ToolUpgrades.asset").CreateCatalog();
+            var list = new List<StageUnlock>();
+            for (int stage = 1; stage <= StageGate.Count; stage++) StageUnlocks.Collect(stage, list, packs, program);
+            int gated = 0, waiting = 0;
+            for (int level = 1; level <= packs.MaxLevel(UpgradeAxis.Capacity); level++)
+                if (packs.Step(UpgradeAxis.Capacity, level).RequiredContracts > 0) gated++;
+            foreach (var spec in program.Materials)
+            {
+                int stage = MaterialUnlocks.Stage(program, spec.Id);
+                if (stage >= 1 && stage <= StageGate.Count) waiting++;
+            }
+            Assert.AreEqual(gated, list.FindAll(u => u.Kind == UnlockKind.Backpack).Count);
+            Assert.AreEqual(waiting, list.FindAll(u => u.Kind == UnlockKind.Material).Count);
+        }
+
+        [Test]
         public void NoThresholdLiesBehindTheLastStage()
         {
             Assert.LessOrEqual(StageUnlocks.HighestGate(), StageGate.Count);

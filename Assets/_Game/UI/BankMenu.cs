@@ -53,6 +53,11 @@ namespace PlanetHarvest.UI
             /// <summary>Below 0 = nothing to pay.</summary>
             public long Price = -1;
             public System.Action Buy;
+            /// <summary>What the key "Anheften" pins as the savings goal; null = nothing (all bought, or no goal of its own).</summary>
+            public StageUnlock? Goal;
+            /// <summary>What it is called in <see cref="UnlockMemory"/> (its further stages count), and whether one of them is new.</summary>
+            public string News;
+            public bool Fresh;
         }
 
         private sealed class Row
@@ -61,6 +66,7 @@ namespace PlanetHarvest.UI
             public Image Picture, Lamp;
             public TextMeshProUGUI Name, Level, Status;
             public CasingShape Pips;
+            public CasingBadge New;
         }
 
         private static readonly string[] TabKeys =
@@ -70,6 +76,11 @@ namespace PlanetHarvest.UI
         private CountUp wallet;
         private readonly CasingKey[] tabs = new CasingKey[StationDesks.Count];
         private readonly Image[] tabLights = new Image[StationDesks.Count];
+        private readonly CasingBadge[] counters = new CasingBadge[StationDesks.Count];
+        /// <summary>Offers of the open desk whose opening was played; leaving the desk takes their marks off.</summary>
+        private readonly HashSet<string> opened = new HashSet<string>();
+        private readonly List<string> looked = new List<string>();
+        private bool openings;
         private ScrollRect list;
         private TextMeshProUGUI footer;
         private readonly List<Offer> offers = new List<Offer>();
@@ -84,6 +95,7 @@ namespace PlanetHarvest.UI
         private CasingShape pips;
         private CasingReadout price;
         private CasingKey buy;
+        private SavingsGoalPin pin;
         private StationDesk tab, listed = (StationDesk)(-1);
         /// <summary>Bit per desk that has a key now.</summary>
         private int desks;
@@ -106,6 +118,7 @@ namespace PlanetHarvest.UI
                 tabs[i] = CasingControls.Key(window.Main, key, 0, 0, DeskWidth, CasingKit.Row, () => Show(desk), KeyLook.Plain, ButtonVoice.Tab, 15);
                 tabLights[i] = CasingKit.Box(tabs[i].Rect, 10, CasingKit.Row - 8.5f, DeskWidth - 20, 3, CasingKit.Readout);
                 tabLights[i].name = "Leuchte";
+                counters[i] = CasingReveal.Counter(tabs[i].Rect, "Neu", DeskWidth - 26, 5);
             }
             float height = window.BodySize.y - Top;
             var glass = CasingKit.Pane(window.Main, "Angebote", 0, Top, ListWidth, height, false).rectTransform;
@@ -125,6 +138,8 @@ namespace PlanetHarvest.UI
             pips = CasingGauges.Pips(glass, "Stufen", 136, 88, 220, 12, 1);
             pips.Track = CasingKit.Track;
             pips.color = CasingKit.Primary;
+            // Ends with the picture. A row of the list always stands beside it: right from there leads to it.
+            pin = SavingsGoalPin.Button(glass, mining, DetailWidth - 16 - SavingsGoalPin.Width, 82, SavingsGoalPin.Width, 36);
             nowField = Field(glass, "Jetzt", 16, out nowCaption, out nowText);
             nextField = Field(glass, "Danach", 16 + Half + CasingKit.Gap, out nextCaption, out nextText);
             note = CasingKit.Text(glass, "Hinweis", 18, 274, Inner - 4, 40, 14, CasingKit.Dim, TextRole.Body);
@@ -165,6 +180,7 @@ namespace PlanetHarvest.UI
             row.Pips.color = CasingKit.Primary;
             row.Level = CasingKit.Text(box, "Stufe", 176, 33, width - 186, 24, 13, CasingKit.Dim, TextRole.Caption);
             row.Status = CasingKit.Text(box, "Zustand", 70, 33, width - 80, 24, 13, CasingKit.Dim, TextRole.Caption);
+            row.New = CasingReveal.Badge(box, "Neu", 14, RowHeight - CasingReveal.BadgeHeight - 4);
             return row;
         }
 
@@ -206,6 +222,7 @@ namespace PlanetHarvest.UI
 
         private void Show(StationDesk next)
         {
+            if (next != tab) LeaveDesk();
             tab = next;
             lastSignature = int.MinValue;
             Refresh(true);
@@ -221,6 +238,7 @@ namespace PlanetHarvest.UI
             // Keys measure their words only while they are shown.
             foreach (var key in tabs) key.Refit();
             buy.Refit();
+            pin.Key.Refit();
         }
 
         /// <summary>
@@ -273,6 +291,8 @@ namespace PlanetHarvest.UI
                 tabs[i].Label.color = on ? CasingKit.Cream : CasingKit.Dim;
                 tabLights[i].rectTransform.sizeDelta = new Vector2(width - 20, 3);
                 tabLights[i].gameObject.SetActive(on);
+                counters[i].Count(NewAt((StationDesk)i));
+                ((RectTransform)counters[i].transform).anchoredPosition = new Vector2(width - 17, -14);
             }
         }
 
@@ -282,13 +302,83 @@ namespace PlanetHarvest.UI
             if (shouldOpen != open)
             {
                 open = shouldOpen;
-                if (!open) window.Reset();
+                if (!open)
+                {
+                    window.Reset();
+                    LeaveDesk();
+                }
                 window.Root.gameObject.SetActive(open);
                 if (open) Open();
             }
             if (!open || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .12f;
             Refresh(false);
+            if (openings) PlayOpenings();
+        }
+
+        // ------------------------------------------------------------------ what is new
+
+        /// <summary>
+        /// New offers of a desk. A stage of something the crew does not own is no offer yet: its mark waits until it is.
+        /// </summary>
+        private int NewAt(StationDesk desk)
+        {
+            var memory = UnlockMemory.Current;
+            int count = 0;
+            switch (desk)
+            {
+                case StationDesk.ToolStages:
+                    for (int i = 0; i < MiningTools.Count; i++)
+                        if (mining.Equipment.Tools.Owns((MiningTool)i) && memory.HasNewStage(UnlockFeed.ToolKey((MiningTool)i))) count++;
+                    break;
+                case StationDesk.Pack:
+                    if (memory.HasNewStage(UnlockFeed.PackKey)) count++;
+                    break;
+                case StationDesk.Vehicles:
+                    for (int i = 0; i < VehicleBay.Count; i++)
+                        if (mining.Vehicles.Owned((VehicleKind)i) && memory.HasNewStage(UnlockFeed.VehicleKey((VehicleKind)i))) count++;
+                    break;
+                case StationDesk.Machines:
+                    var lines = BuildingCatalog.UpgradeLines;
+                    for (int i = 0; i < lines.Count; i++)
+                        if (lines[i] != UpgradeLicenses.BeamLine && memory.HasNewStage(UnlockFeed.BuildKey(lines[i]))) count++;
+                    break;
+                case StationDesk.Beam:
+                    if (memory.HasNewStage(UnlockFeed.BeamKey)) count++;
+                    break;
+            }
+            return count;
+        }
+
+        /// <summary>The new offers light up as they come into view, one after the other.</summary>
+        private void PlayOpenings()
+        {
+            openings = false;
+            int played = 0;
+            float from = list.content.anchoredPosition.y, view = list.viewport.rect.height;
+            for (int i = 0; i < offers.Count && i < rows.Count; i++)
+            {
+                if (!offers[i].Fresh || opened.Contains(offers[i].Id)) continue;
+                float middle = i * RowStep + RowHeight / 2 - from;
+                if (middle < 0 || middle > view)
+                {
+                    openings = true;
+                    continue;
+                }
+                opened.Add(offers[i].Id);
+                CasingReveal.Play(rows[i].Plate.Rect, rows[i].Lamp, .15f + played * .12f, played == 0);
+                played++;
+            }
+        }
+
+        /// <summary>Another desk or the end of the visit: what lit up here has been seen.</summary>
+        private void LeaveDesk()
+        {
+            if (opened.Count == 0) return;
+            looked.Clear();
+            for (int i = 0; i < offers.Count; i++) if (opened.Contains(offers[i].Id)) looked.Add(offers[i].News);
+            opened.Clear();
+            UnlockMemory.Current.MarkStagesSeen(looked);
         }
 
         private void Refresh(bool select)
@@ -301,13 +391,15 @@ namespace PlanetHarvest.UI
                 mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^
                 LevelSignature(mining.Equipment.Tools) * 7 ^ mining.Equipment.Tools.Revision * 389 ^
                 mining.Equipment.Tools.ScannerLevel * 50021 ^ desks * 92821 ^ InputHints.Revision * 15485863 ^
-                (mining.Licenses.Revision * 31 + mining.Licenses.Level(UpgradeLicenses.BeamLine)) * 6151;
+                (mining.Licenses.Revision * 31 + mining.Licenses.Level(UpgradeLicenses.BeamLine)) * 6151 ^ UnlockMemory.Revision * 24593;
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
             window.SetTitle(Localization.Text("bank.upgradeRoom"));
             LayTabs();
             Fill(freight);
+            openings = false;
+            foreach (var offer in offers) openings |= offer.Fresh && !opened.Contains(offer.Id);
             // From here on the choice stays where it is: buying one offer must not move the key to another.
             if (offers.Count > 0) chosen[(int)tab] = offers[Chosen()].Id;
             while (rows.Count < offers.Count) rows.Add(BuildRow(rows.Count));
@@ -334,6 +426,7 @@ namespace PlanetHarvest.UI
                 row.Picture.sprite = offer.Locked ? IconKit.Get(Icon.Lock, CasingKit.Dim) : offer.Picture;
                 row.Name.text = offer.Name;
                 row.Name.color = offer.Locked ? CasingKit.Dim : CasingKit.Cream;
+                row.New.Show(offer.Fresh);
                 CasingKit.SetLamp(row.Lamp, offer.Enabled ? CasingKit.LampOk : CasingKit.Track, false);
                 row.Pips.gameObject.SetActive(stages);
                 row.Level.gameObject.SetActive(stages);
@@ -381,6 +474,8 @@ namespace PlanetHarvest.UI
             buy.SetText(offer.Action);
             buy.SetKeyCap(offer.Key);
             buy.Button.interactable = offer.Enabled;
+            if (offer.Goal.HasValue) pin.Bind(offer.Goal.Value);
+            else pin.Hide();
         }
 
         // ------------------------------------------------------------------ offers
@@ -398,9 +493,10 @@ namespace PlanetHarvest.UI
             }
         }
 
-        private Offer Add(string id, Sprite image, string name, bool open)
+        private Offer Add(string id, Sprite image, string name, bool open, string news = null)
         {
-            var offer = new Offer { Id = id, Picture = image, Name = name, Locked = !open };
+            var offer = new Offer { Id = id, Picture = image, Name = name, Locked = !open, News = news };
+            offer.Fresh = open && UnlockMemory.Current.HasNewStage(news);
             offers.Add(offer);
             return offer;
         }
@@ -451,12 +547,16 @@ namespace PlanetHarvest.UI
         private void FillToolStage(EarthFreight freight, MiningTools tools, MiningTool tool)
         {
             int level = tools.Level(tool);
-            var offer = Add("tool." + tool, GameIcons.Tool(tool), MiningTools.Spec(tool).Name, true);
+            var offer = Add("tool." + tool, GameIcons.Tool(tool), MiningTools.Spec(tool).Name, true, UnlockFeed.ToolKey(tool));
             offer.InHand = tool == tools.Active;
             offer.Level = level;
             offer.Max = MiningTools.MaxStage;
             offer.Now = BankToolCards.Summary(tool, level);
-            if (level < HandToolCatalog.MaxStage) offer.Next = BankToolCards.Next(tool, level);
+            if (level < HandToolCatalog.MaxStage)
+            {
+                offer.Next = BankToolCards.Next(tool, level);
+                offer.Goal = new StageUnlock(UnlockKind.ToolStage, (int)tool, level + 1);
+            }
             string action = BankToolCards.Action(tools, tool, freight);
             if (!tools.CanUpgrade(tool)) Done(offer, action);
             else if (!tools.NextUnlocked(tool, freight)) Wait(offer, action);
@@ -473,14 +573,16 @@ namespace PlanetHarvest.UI
             var upgrades = mining.Equipment.Upgrades;
             const UpgradeAxis axis = UpgradeAxis.Capacity;
             int level = upgrades.Level(axis);
-            var offer = Add("pack", IconKit.Get(Icon.Backpack), upgrades.Catalog.Name(axis), true);
+            var offer = Add("pack", IconKit.Get(Icon.Backpack), upgrades.Catalog.Name(axis), true, UnlockFeed.PackKey);
             offer.Level = level;
             offer.Max = upgrades.Catalog.MaxLevel(axis);
             offer.Now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
             if (upgrades.IsMaxed(axis)) Done(offer, Localization.Text("bank.maxed"));
             else
             {
-                offer.Next = $"<b>{Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)}</b>";
+                float room = upgrades.Catalog.Step(axis, level + 1).Value;
+                offer.Next = $"<b>{Describe(axis, room)}</b>";
+                offer.Goal = new StageUnlock(UnlockKind.Backpack, (int)room, level + 1);
                 if (!upgrades.NextUnlocked(axis, freight)) Wait(offer, Localization.Format("bank.lockedAfter", upgrades.NextRequiredContracts(axis)));
                 else
                 {
@@ -521,7 +623,7 @@ namespace PlanetHarvest.UI
                 var kind = (VehicleKind)i;
                 var spec = VehicleBay.Spec(kind);
                 bool owned = mining.Vehicles.Owned(kind);
-                var offer = Add("vehicle." + kind, GameIcons.VehiclePicture(kind), spec.Name, owned);
+                var offer = Add("vehicle." + kind, GameIcons.VehiclePicture(kind), spec.Name, owned, UnlockFeed.VehicleKey(kind));
                 if (!owned)
                 {
                     offer.Status = mining.Vehicles.OrderOpen(kind) ? Localization.Text("bank.ordered")
@@ -533,6 +635,8 @@ namespace PlanetHarvest.UI
                     offer.Note = $"{UiKit.WarnTag}{Localization.Text("vehicle.buyAtWorkshop")}{UiKit.EndTag}";
                     Wait(offer, offer.Status);
                     offer.Action = Localization.Text("bank.notOwned");
+                    // An open order is paid already.
+                    if (!mining.Vehicles.OrderOpen(kind)) offer.Goal = new StageUnlock(UnlockKind.Vehicle, i, 0);
                     continue;
                 }
                 if (!spec.Upgradable)
@@ -552,6 +656,7 @@ namespace PlanetHarvest.UI
                 else
                 {
                     offer.Next = $"<b>{StageText(kind, level + 1)}</b>";
+                    offer.Goal = new StageUnlock(UnlockKind.VehicleStage, i, level + 1);
                     offer.Note = Localization.Format("bank.onlyYours", spec.Name);
                     if (block == UpgradeBlock.Contracts) Wait(offer, Localization.Format("vehicle.upgradeLocked", level + 1, spec.UpgradeContracts(level)));
                     else
@@ -588,7 +693,7 @@ namespace PlanetHarvest.UI
                 string line = lines[i];
                 if (line == UpgradeLicenses.BeamLine || !BuildingCatalog.TryGet(line, out var entry)) continue;
                 int level = mining.Licenses.Level(line), highest = UpgradeLicenses.Highest(line), next = level + 1;
-                var offer = Add("line." + line, GameIcons.Build(line), Localization.Text(entry.NameKey), true);
+                var offer = Add("line." + line, GameIcons.Build(line), Localization.Text(entry.NameKey), true, UnlockFeed.BuildKey(line));
                 // Stage 1 is the device itself.
                 offer.Level = level + 1;
                 offer.Max = highest + 1;
@@ -602,8 +707,18 @@ namespace PlanetHarvest.UI
                 offer.Now = FactText.Upgrades(facts, BuildCardFacts.Upgrade(line, level, context, facts), "\n");
                 offer.Note = Localization.Format("license.perDevice", Localization.Number(entry.Price(next)));
                 SellLicense(offer, line, next, Localization.Format("license.buy", next + 1), freight);
+                offer.Goal = SavingsGoalPin.Building(line, next);
                 offer.Buy = () => mining.ChooseLicense(line);
             }
+        }
+
+        private static readonly string[] beamMarks = MarksOfBeams();
+
+        private static string[] MarksOfBeams()
+        {
+            var marks = new string[BeamTiers.Count];
+            for (int i = 0; i < marks.Length; i++) marks[i] = UnlockFeed.Key(new StageUnlock(UnlockKind.BeamLicence, 0, i));
+            return marks;
         }
 
         /// <summary>One offer per beam tier beyond Mk I; they are bought in order.</summary>
@@ -616,8 +731,12 @@ namespace PlanetHarvest.UI
             {
                 int contracts = UpgradeLicenses.LicenseContracts(line, tier);
                 bool open = tier <= owned || freight.CompletedContracts >= contracts;
-                var offer = Add("beam." + tier, GameIcons.Build(line), Localization.Format("unlock.beam", BeamTiers.Numeral(tier)), open);
+                var offer = Add("beam." + tier, GameIcons.Build(line), Localization.Format("unlock.beam", BeamTiers.Numeral(tier)), open, UnlockFeed.BeamKey);
+                // One mark per licence, not one for all of them.
+                offer.Fresh = open && UnlockMemory.Current.IsNew(beamMarks[tier]);
                 offer.Now = FactText.Upgrades(facts, BuildCardFacts.Upgrade(line, tier - 1, context, facts), "\n");
+                // A later licence counts the ones before it.
+                if (tier > owned) offer.Goal = new StageUnlock(UnlockKind.BeamLicence, 0, tier);
                 if (tier <= owned) Done(offer, Localization.Text("bank.owned"));
                 else if (tier == owned + 1)
                 {

@@ -44,7 +44,7 @@ namespace PlanetHarvest.Buildings
 
         private static readonly HangarTier[] tiers =
         {
-            new HangarTier(2, 200, 14, 90, 30, 3, 6000, Gate.GreatEbb),
+            new HangarTier(2, 200, 14, 90, 30, 3, 6000, Gate.AlloySmelter),
             new HangarTier(4, 400, 20, 240, 80, 4, 40000, Gate.DrySea),
             new HangarTier(6, float.PositiveInfinity, 28, 600, 200, 5, 150000, Gate.CoreBore)
         };

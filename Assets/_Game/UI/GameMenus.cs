@@ -78,8 +78,9 @@ namespace PlanetHarvest.UI
             settings = MenuKey(main, "Pause:Einstellungen", 0, y, half, Icon.ActList, "settings.title", () => mining.OpenMenu(FieldMenu.Settings));
             MenuKey(main, "Pause:Anleitung", half + CasingKit.Gap, y, half, Icon.StateQuestion, "frame.tutorial", () => mining.OpenMenu(FieldMenu.Tutorial));
             y += Step;
-            crew = MenuKey(main, "Pause:Mehrspieler", 0, y, Inner, Icon.ActLink, "pause.multiplayer", OpenCrew, KeyLook.Plain, ButtonVoice.Tab);
-            MenuParts.Chevron(crew, Inner);
+            crew = MenuKey(main, "Pause:Mehrspieler", 0, y, half, Icon.ActLink, "pause.multiplayer", OpenCrew, KeyLook.Plain, ButtonVoice.Tab);
+            MenuParts.Chevron(crew, half);
+            MenuKey(main, "Pause:Logbuch", half + CasingKit.Gap, y, half, Icon.Star, "log.title", () => mining.OpenMenu(FieldMenu.Logbook));
             y += Step;
             MenuKey(main, "Pause:Titel", 0, y, wide, Icon.ActOpen, "pause.title2", LeaveToTitle);
             MenuKey(main, "Pause:Beenden", wide + CasingKit.Gap, y, narrow, Icon.ActPower, "pause.quit", Application.Quit);

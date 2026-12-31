@@ -15,7 +15,10 @@ namespace PlanetHarvest.Station
     {
         /// <summary>Cells per hologram block: 3 on small planets, coarser on large ones (about 35³ blocks at most).</summary>
         public int Block { get; private set; } = 3;
-        public const float GlobeRadius = .62f;
+        /// <summary>Small enough to leave the view of the real planet in the panes behind it, and how far it floats over the pedestal.</summary>
+        public const float GlobeRadius = .32f, Hover = .05f;
+        private MeshRenderer shown;
+        private float size = 1;
         private VoxelData data;
         private Mesh mesh;
         private Material material;
@@ -33,12 +36,22 @@ namespace PlanetHarvest.Station
             gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             material = new Material(Resources.Load<Shader>("FieldFinish")) { name = "Hologramm" };
             material.SetFloat("_Glow", .45f);
-            var renderer = gameObject.AddComponent<MeshRenderer>();
+            var renderer = shown = gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             Block = Mathf.Max(3, Mathf.CeilToInt(data.Radius / 18f));
             transform.localScale = Vector3.one * (GlobeRadius / Mathf.Max(1, data.Radius));
             Rebuild();
+        }
+
+        /// <summary>Lets the globe grow out of nothing (0) to its size (1), while the planet itself is unveiled (<see cref="PlanetReveal"/>).</summary>
+        public void SetSize(float share)
+        {
+            share = Mathf.Clamp01(share);
+            if (share == size || !shown) return;
+            size = share;
+            shown.enabled = share > 0;
+            transform.localScale = Vector3.one * (Mathf.Max(share, .001f) * GlobeRadius / Mathf.Max(1, data.Radius));
         }
 
         private void Update()
