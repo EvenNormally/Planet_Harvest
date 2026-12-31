@@ -9,20 +9,30 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Screen of the two station minigames (FieldMenu.Minigame): score, a ring that runs down with the time, the current
-    /// prompt, a small playfield (arm and hoop, or the three chutes with their keys) and the result. A/D/W and Space
-    /// (pad: d-pad and A) play, E restarts after the round, Esc leaves. Local to each player; the expedition keeps
-    /// running. Names follow Docs/QA/Testvertrag.md. Texts are only written when they would read differently.
+    /// Screen of the two station minigames (FieldMenu.Minigame): on the glass the score, the current prompt, a pointer
+    /// instrument that runs down with the time, a small playfield (arm and hoop, or the three chutes with their keys) and
+    /// the result. A/D/W and Space (pad: d-pad and A) play, E or the yellow key restarts after the round, Esc leaves.
+    /// Local to each player; the expedition keeps running. Names follow Docs/QA/Testvertrag.md. Texts are only written
+    /// when they would read differently.
     /// </summary>
     public sealed class MinigameView : MonoBehaviour
     {
-        private const float Width = 640, Height = 372, Field = 600, Reach = Field / 2 - 60;
+        private const float Width = 760, Height = 440;
+        /// <summary>Inside the window: the glass, on it the playfield, below it the row with the keys.</summary>
+        private const float BodyW = Width - CasingKit.Pad * 2, KeyY = Height - CasingFrame.PlainHead - CasingKit.Gap - CasingKit.Pad - CasingKit.KeyHeight,
+            PaneH = KeyY - CasingKit.Gap, Field = BodyW - 24, FieldY = 118, FieldH = 128, Reach = Field / 2 - 60;
+        /// <summary>Middle line of the playfield, and the chutes on it.</summary>
+        private const float Lane = 52, ChuteW = 190, ChutePitch = ChuteW + 22, ChuteX = (Field - ChutePitch * 2 - ChuteW) / 2;
         private EarthMining mining;
-        private RectTransform veil, card, chuteGroup;
-        private TextMeshProUGUI title, score, time, order, result, footer;
+        private CasingWindow window;
+        private RectTransform chuteGroup;
+        private TextMeshProUGUI order, result, footer;
+        private CasingReadout score;
+        private CasingDial clock;
+        private CasingKey again;
         private Image aimMark, goalMark, track;
-        private Glide clock, steps;
-        private readonly Image[] chutes = new Image[3];
+        private CasingGlide steps;
+        private readonly Image[] chutes = new Image[3], chuteRings = new Image[3];
         private readonly RectTransform[] chuteKeys = new RectTransform[3];
         private RectTransform field;
         private MinigameRound round;
@@ -38,27 +48,28 @@ namespace PlanetHarvest.UI
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, "Minispiel.Panel", out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            UiKit.Round(background, 24);
-            title = Text("Titel", 20, 10, Width - 40, 28, 20, UiKit.Paper);
-            score = Text("Punkte", 20, 44, 260, 26, 18, UiKit.Selection);
-            time = Text("Zeit", Width - 320, 44, 264, 26, 16, UiKit.Paper);
-            time.alignment = TextAlignmentOptions.MidlineRight;
-            clock = UiGauges.Ring(card, "Zeitring", Width - 48, 43, 28, UiKit.Orange, 5);
-            order = Text("Auftrag", 20, 78, Width - 40, 88, 17, UiKit.Paper);
-            order.alignment = TextAlignmentOptions.Center;
-            field = ScreenKit.Panel(card, "Spielfeld", 20, 172, Field, 108).rectTransform;
-            steps = UiGauges.Segments(field, "Vorrat", 20, 88, Field - 40, 9, ScrapballGame.Balls, UiKit.Orange);
-            track = UiKit.Box(field, 20, 43, Field - 40, 2, UiKit.NavyLight);
+            window = CasingFrame.Window(screen, "Minispiel.Panel", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
+            var pane = CasingKit.Pane(window.Main, "Glas", 0, 0, BodyW, PaneH, false).rectTransform;
+            score = CasingGauges.Readout(pane, "Punktestand", 18, 20, 130, 40);
+            clock = CasingGauges.Dial(pane, "Zeitzeiger", BodyW - 18 - 130, 6, 130, 108, 9, 240, 22);
+            // The names of the two values are test contract (Docs/QA/Testvertrag.md).
+            score.Value.name = "Punkte";
+            clock.Readout.Value.name = "Zeit";
+            order = CasingKit.Text(pane, "Auftrag", 156, 10, BodyW - 2 * 156, 100, 17, CasingKit.Cream, TextRole.Body, true, TextAlignmentOptions.Center);
+            field = CasingKit.Tile(pane, "Spielfeld", 12, FieldY, Field, FieldH).rectTransform;
+            steps = CasingGauges.Bar(field, "Vorrat", 20, FieldH - 20, Field - 40, 9, ScrapballGame.Balls, CasingKit.Primary);
+            track = CasingKit.Box(field, 20, Lane - 1, Field - 40, 2, CasingKit.Track);
             track.name = "Bahn";
-            goalMark = Mark("Tor", UiKit.Mint, 90, 48);
-            aimMark = Mark("Zielarm", UiKit.Orange, 12, 64);
+            goalMark = Mark("Tor", CasingArt.Ring, 1.2f, CasingKit.LampOk, 90, 60);
+            aimMark = Mark("Zielarm", UiKit.Chip, 5, CasingKit.Needle, 12, 72);
             BuildChutes();
-            result = Text("Ergebnis", 20, 288, Width - 40, 34, 18, UiKit.Selection);
-            result.alignment = TextAlignmentOptions.Center;
-            footer = ScreenKit.KeyHint(card, 20, Height - 40, Width - 40, TextAlignmentOptions.Midline);
+            result = CasingKit.Text(pane, "Ergebnis", 20, FieldY + FieldH + 8, BodyW - 40, 34, 18, CasingKit.Readout, TextRole.Value, true, TextAlignmentOptions.Center);
+            footer = CasingKit.Text(window.Main, "Tasten", 6, KeyY, BodyW - 6 - 236, CasingKit.KeyHeight, 13, CasingKit.Cream, TextRole.Hint);
+            again = CasingControls.Key(window.Main, "Neue Runde", BodyW - 220, KeyY, 220, CasingKit.KeyHeight, Restart, KeyLook.Primary);
+            // The round is played with the d-pad and A: they must not walk over the keys of the window.
+            var still = new Navigation { mode = Navigation.Mode.None };
+            again.Button.navigation = still;
+            window.Close.Button.navigation = still;
         }
 
         private void BuildChutes()
@@ -67,29 +78,30 @@ namespace PlanetHarvest.UI
             chuteGroup.SetParent(field, false);
             chuteGroup.anchorMin = chuteGroup.anchorMax = chuteGroup.pivot = Vector2.up;
             chuteGroup.anchoredPosition = Vector2.zero;
-            chuteGroup.sizeDelta = new Vector2(Field, 84);
+            chuteGroup.sizeDelta = new Vector2(Field, FieldH - 24);
             for (int i = 0; i < chutes.Length; i++)
             {
-                chutes[i] = UiKit.Box(chuteGroup, 60 + i * 170, 12, 140, 64, UiKit.DeepTile);
+                chutes[i] = CasingKit.Box(chuteGroup, ChuteX + i * ChutePitch, 14, ChuteW, 76, Color.white);
                 chutes[i].name = "Fach";
-                UiKit.Round(chutes[i], 18);
-                UiKit.Picture(chutes[i].rectTransform, "Symbol", IconKit.Get(Icon.ActUnload), 40, 20, 24, 24);
-                chuteKeys[i] = UiGauges.KeyCap(chutes[i].rectTransform, "Taste", 74, 20, 24);
+                CasingKit.Slice(chutes[i], CasingArt.Key);
+                var area = chutes[i].rectTransform;
+                CasingKit.Picture(area, "Symbol", IconKit.Get(Icon.ActUnload), ChuteW * .5f - 40, 20, 32, 32, Color.white);
+                chuteKeys[i] = UiGauges.KeyCap(area, "Taste", ChuteW * .5f + 8, 22, 28);
+                chuteRings[i] = Mark(area, "Gestempelt", CasingArt.Ring, 1.2f, CasingKit.Readout, ChuteW, 76, 0);
+                chuteRings[i].enabled = false;
             }
         }
 
-        private TextMeshProUGUI Text(string name, float x, float y, float w, float h, int size, Color color)
-        {
-            var label = UiKit.Label(card, UiKit.Font, x, y, w, h, size, color, TextRole.Value, true);
-            label.name = name;
-            return label;
-        }
+        private Image Mark(string name, Sprite sprite, float corners, Color32 color, float width, float height) =>
+            Mark(field, name, sprite, corners, color, width, height, Lane - height * .5f);
 
-        private Image Mark(string name, Color color, float width, float height)
+        private static Image Mark(RectTransform parent, string name, Sprite sprite, float corners, Color32 color, float width, float height, float y)
         {
-            var image = UiKit.Box(field, 0, 44 - height * .5f, width, height, color);
+            var image = CasingKit.Box(parent, 0, y, width, height, color);
             image.name = name;
-            UiKit.Round(image, 8);
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = corners;
             return image;
         }
 
@@ -100,8 +112,8 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
-                if (open) { veil.SetAsLastSibling(); Restart(); }
+                window.Root.gameObject.SetActive(open);
+                if (open) { window.Root.SetAsLastSibling(); Restart(); }
                 else round = null;
                 // The key that opened the screen is not part of the round.
                 return;
@@ -137,15 +149,14 @@ namespace PlanetHarvest.UI
         private void Restart()
         {
             round = Scrapball ? (MinigameRound)new ScrapballGame(seed++) : new CargoSorterGame(seed++);
-            title.text = Localization.Text(Scrapball ? "mini.scrap.title" : "mini.sort.title");
+            window.SetTitle(Localization.Text(Scrapball ? "mini.scrap.title" : "mini.sort.title"));
             footer.text = Localization.Text(Scrapball ? "mini.scrap.keys" : "mini.sort.keys");
-            field.gameObject.SetActive(true);
             goalMark.gameObject.SetActive(Scrapball);
             aimMark.gameObject.SetActive(Scrapball);
             track.gameObject.SetActive(Scrapball);
             chuteGroup.gameObject.SetActive(!Scrapball);
             steps.Shape.Count = Scrapball ? ScrapballGame.Balls : CargoSorterGame.Forms;
-            clock.Snap(1);
+            clock.Glide.Snap(1);
             steps.Snap(1);
             signature = 0;
             Show();
@@ -168,7 +179,7 @@ namespace PlanetHarvest.UI
             var ball = round as ScrapballGame;
             var sorter = round as CargoSorterGame;
             int seconds = Mathf.CeilToInt(round.TimeLeft);
-            clock.Set(round.TimeLeft / (ball != null ? ScrapballGame.Seconds : CargoSorterGame.Seconds));
+            clock.Glide.Set(round.TimeLeft / (ball != null ? ScrapballGame.Seconds : CargoSorterGame.Seconds));
             if (ball != null)
             {
                 goalMark.rectTransform.anchoredPosition = new Vector2(Field / 2 + ball.Goal * Reach - 45, goalMark.rectTransform.anchoredPosition.y);
@@ -179,14 +190,17 @@ namespace PlanetHarvest.UI
                     : System.HashCode.Combine(sorter.FormNumber, sorter.Pending, sorter.Rejections, (int)sorter.Chute)) | 1;
             if (now == signature) return;
             signature = now;
-            score.text = Localization.Format("mini.score", round.Score);
-            time.text = Localization.Format("mini.time", seconds);
-            clock.Shape.color = seconds <= 10 ? UiKit.Pink : UiKit.Orange;
-            string again = InputHints.Scheme == InputScheme.Gamepad ? "[Y]" : "[E]";
-            result.text = round.Over ? UiText.Keys(Localization.Format("mini.again", round.Score, again)) : string.Empty;
+            score.Set(Localization.Number(round.Score), null, Localization.Text("mini.scoreName"));
+            clock.Readout.Set(Localization.Number(seconds), "s", Localization.Text("mini.timeName"));
+            clock.Fill = seconds <= 10 ? CasingKit.LampFault : CasingKit.Readout;
+            bool pad = InputHints.Scheme == InputScheme.Gamepad;
+            result.text = round.Over ? UiText.Keys(Localization.Format("mini.again", round.Score, pad ? "[Y]" : "[E]")) : string.Empty;
+            again.SetText(Localization.Text("mini.newRound"));
+            again.SetKeyCap(pad ? "Y" : "E");
+            again.Button.interactable = round.Over;
             if (ball != null)
             {
-                goalMark.color = ball.Lined && !round.Over ? UiKit.Mint : UiKit.Steel;
+                goalMark.color = ball.Lined && !round.Over ? CasingKit.LampOk : CasingKit.Dim;
                 steps.Set(ball.BallsLeft / (float)ScrapballGame.Balls);
                 order.text = round.Over ? Localization.Text("mini.over")
                     : ball.Lined ? Localization.Format("mini.scrap.now", KeyName(MinigameKey.Fire))
@@ -199,7 +213,9 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < chutes.Length; i++)
             {
                 // The stamped chute lights up; while a form is being processed all of them stay dark.
-                chutes[i].color = !round.Over && !sorter.Pending && ChuteOrder[i] == sorter.Chute ? UiKit.TileActive : UiKit.DeepTile;
+                bool stamped = !round.Over && !sorter.Pending && ChuteOrder[i] == sorter.Chute;
+                chutes[i].color = stamped ? Color.white : CasingKit.KeyDown;
+                chuteRings[i].enabled = stamped;
                 UiGauges.SetKeyCap(chuteKeys[i], CapName(ChuteOrder[i]));
             }
             order.text = round.Over ? Localization.Format("mini.sort.over", sorter.Rejections)

@@ -1,12 +1,10 @@
 using System.Text;
-using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
@@ -47,29 +45,83 @@ namespace PlanetHarvest.UI
         }
     }
 
+    /// <summary>Pieces the faces of sorter, merger, junction mast and cargo dock share: pipes on the glass, lamps, captions.</summary>
+    internal static class FlowFace
+    {
+        /// <summary>
+        /// Pipe on a glass through points in layout pixels from its top left; <paramref name="dashed"/>: what flows in it.
+        /// </summary>
+        internal static CasingFlow Route(RectTransform glass, string name, Color32 colour, bool dashed, float thickness, params Vector2[] points)
+        {
+            Vector2 size = glass.sizeDelta;
+            var route = CasingGauges.Path(glass, name, 0, 0, size.x, size.y, colour, dashed, thickness);
+            for (int i = 0; i < points.Length; i++) route.Shape.SetPoint(i, points[i].x / size.x, points[i].y / size.y);
+            return route;
+        }
+
+        /// <summary>The dashes are seen only while something flows; a pipe that is linked is lighter than one that ends nowhere.</summary>
+        internal static void Run(CasingFlow pipe, CasingFlow flow, bool linked, bool moving)
+        {
+            pipe.Shape.color = linked ? CasingKit.GlassLine : CasingKit.Track;
+            flow.Rate = moving ? 1.5f : 0;
+            StoragePart.Show((RectTransform)flow.transform, moving);
+        }
+
+        /// <summary>Lamp of a lane: dark = off, ochre = nothing can move here, green = runs, cyan = ready.</summary>
+        internal static void Signal(Image lamp, bool on, bool warning, bool moving) =>
+            CasingKit.SetLamp(lamp, !on ? CasingKit.Track : warning ? CasingKit.LampWarn : moving ? CasingKit.LampOk : CasingKit.Readout, false);
+
+        /// <summary>Station of a flow that carries a letter or number instead of a picture.</summary>
+        internal static void Station(RectTransform glass, string name, float x, float y, float size, string sign, Color colour)
+        {
+            var socket = (RectTransform)CasingGauges.Node(glass, name, x, y, size, null).transform.parent;
+            var label = CasingKit.Text(socket, "Zeichen", 0, 0, size, size, Mathf.Round(size * .46f), colour, TextRole.Value, true, TextAlignmentOptions.Center);
+            label.text = sign;
+        }
+
+        internal static void Write(TextMeshProUGUI label, string text)
+        {
+            if (label.text != text) label.text = text;
+        }
+
+        /// <summary>
+        /// Writes the caption of a setting row and fits the row to it. Call it while the row is shown, first and after a
+        /// change of language: a text that was never shown measures itself wrong.
+        /// </summary>
+        internal static void Name(CasingDropdown row, string caption) => row.SetCaption(caption);
+    }
+
     /// <summary>
-    /// Face of a sorter (part of the building window, ENTSCHEIDUNGEN.md #238). On top the two modes of the device as large
-    /// tiles, "sort" and "split", beside them "contract first"; below what waits inside, a bin per material (each has its own
-    /// buffer in a sorter, a full bin turns its frame ochre). Then the page of the mode, one lane per outlet A/B/C with its
-    /// lamp, flow dashes and target, its limit per minute and what happens while it is blocked:
-    /// sort: the program materials as symbol tiles (a click names one, those that leave elsewhere are dimmed) and the tile
-    /// "rest", which one outlet can have; split: the ratio as a bar with two handles (<see cref="RatioBar"/>) and the percent
-    /// of each outlet as a number. An outlet that is blocked or has no chain gets an ochre frame. Modes of single outlets from
-    /// older saves are only named; the next click on the outlet replaces them. Every change goes through
+    /// Face of a sorter (part of the building window, ENTSCHEIDUNGEN.md #238, #594 ff.). On its glass the hopper with what
+    /// waits inside, a bin per material (each has its own buffer in a sorter, a full bin turns its frame ochre), and pipes
+    /// down to the outlets A/B/C, each with its lamp, its target, what it measures and what leaves there: the materials
+    /// when it sorts, the percent when it splits. Below the mode of the device and the priority, then a column of settings
+    /// under every outlet: its materials or "rest" (a list; the materials themselves are ticked on the page of the window
+    /// and sent once), its limit per minute, whether the others wait while it is blocked. When the device splits, the
+    /// ratio stands there as a bar with two handles (<see cref="RatioBar"/>). Modes of single outlets from older saves are
+    /// only named; the next choice replaces them. Every change goes through
     /// <see cref="EarthMining.ConfigureSorter(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class SorterScreen : DevicePart
     {
         public const string PartName = "Sortierregeln";
-        public const string SortButton = "Sortierer:Sortieren", SplitButton = "Sortierer:Splitten", HalvesButton = "Sortierer:5050",
-            ThirdsButton = "Sortierer:Drittel", RatioName = "Sortierer:Verhältnis";
-        public const string RestPrefix = "SorterRest:", MaterialPrefix = "SorterMaterial:";
-        public const int MaterialButtons = HarvestInventory.MaterialSlots - 1;
+        /// <summary>The two positions of the mode switch.</summary>
+        public const string SortButton = "Sortierer:Sortieren", SplitButton = "Sortierer:Splitten";
+        public const string HalvesButton = "Sortierer:5050", ThirdsButton = "Sortierer:Drittel", RatioName = "Sortierer:Verhältnis";
+        /// <summary>Row of an outlet that opens its choice: the rest, named materials, nothing.</summary>
+        public const string MaterialPrefix = "SorterMaterial:";
+        public const int RestOption = 0, MaterialsOption = 1, OffOption = 2;
+        public const string PriorityRow = "Sortierer:Auftrag", RatePrefix = "SorterRate:", WaitPrefix = "SorterWait:";
         /// <summary>Field with the bins of the content.</summary>
         public const string BinsName = "Sortierbestand";
-        private const float ModeWidth = 132, ModeHeight = 34, BinsY = 38, BinsHeight = 37, PageY = 79, RatioHeight = 112, RatioInset = 20;
-        private const float LaneGap = 4, MaterialX = 11, MaterialGap = 3, SymbolSize = 18, Tile = 24;
-        private const float BinWidth = 9, BinIcon = 18, WidestBin = 48;
+
+        private const int Options = 3, Slots = HarvestInventory.MaterialSlots - 1;
+        private const float Width = 576, GlassHeight = 182, ModeY = 190, ModeWidth = 296, ChoiceY = 240, RateY = 290, RateHeight = 40, WaitY = 336, WaitHeight = 28;
+        private const float Column = (Width - (SorterRules.Outlets - 1) * CasingKit.Gap) / SorterRules.Outlets;
+        // On the glass: hopper, pipes, stations and the three lines under each.
+        private const float HopperY = 8, HopperWidth = 384, HopperHeight = 46, BusY = 65, StationY = 76, StationSize = 40;
+        private const float NameY = 119, StateY = 137, ServedY = 157, ServedIcon = 18, ServedInset = 12;
+        private const float BinWidth = 25, BinIcon = 18, BinColumn = 5, BinsWidth = 300;
 
         /// <summary>What waits inside of one material: its symbol and a column that is full at the buffer of a material.</summary>
         private sealed class Bin
@@ -80,255 +132,170 @@ namespace PlanetHarvest.UI
             public MaterialId Material;
         }
 
-        /// <summary>An outlet on one of the two pages; what belongs to the other page stays null.</summary>
-        private sealed class OutletRow
+        private sealed class Outlet
         {
-            public TextMeshProUGUI Title, State, Measured, WaitLabel;
-            public Image Lamp, Warning;
-            public FlowDashes Flow;
-            public Button Wait;
-            public StoragePart.Stepper Rate;
-            // Split
-            public TextMeshProUGUI Percent;
-            // Sort
-            public Button Rest;
-            public TextMeshProUGUI RestLabel, Explain, Peek;
-            public Button[] Materials;
-            public TextMeshProUGUI[] MaterialLabels;
-            public Image[] MaterialSymbols;
-            public MaterialId[] MaterialIds;
-            /// <summary>Tiles laid out so far, and the one under the pointer or focus (-1 = none).</summary>
-            public int Placed, Looked = -1;
+            // On the glass
+            public TextMeshProUGUI Name, State, Percent;
+            public Image Lamp;
+            public CasingFlow Pipe, Flow;
+            public readonly Image[] Served = new Image[Slots];
+            // On the paint
+            public CasingDropdown Choice;
+            public CasingStepper Rate;
+            public RectTransform WaitBox;
+            public TextMeshProUGUI WaitLabel;
+            public CasingToggle Wait;
+            // What is written now
+            public string NameSeen, ChoiceText = string.Empty;
+            public Written StateSeen, ServedSeen, ChoiceSeen, RateSeen, PercentSeen;
         }
 
-        private readonly OutletRow[] sortRows = new OutletRow[SorterRules.Outlets], splitRows = new OutletRow[SorterRules.Outlets];
-        private readonly Bin[] bins = new Bin[MaterialButtons];
-        private int binsPlaced = -1, shownSorter;
+        private readonly Outlet[] outlets = new Outlet[SorterRules.Outlets];
+        private readonly Bin[] bins = new Bin[Slots];
+        /// <summary>Materials of the program a sorter hands out, and the ones the open page offers.</summary>
+        private readonly MaterialId[] listed = new MaterialId[Slots], offered = new MaterialId[Slots];
+        private int listedCount, binsPlaced = -1, shownSorter;
         private RectTransform sortPage, splitPage;
-        private Button sort, split, contract;
-        private TextMeshProUGUI sortLabel, splitLabel, contractLabel, ratioHint, halvesLabel, thirdsLabel;
+        private CasingSwitch mode;
+        private CasingDropdown priority;
+        private CasingKey halves, thirds;
+        private CasingFlow trunkPipe, trunkFlow;
         private RatioBar ratio;
-        private float width, filledAt;
+        private Written priorityNamed, choicesNamed;
 
         protected override string ObjectName => PartName;
-        public override GameObject First => (splitPage.gameObject.activeSelf ? split : sort).gameObject;
+        public override Vector2 Size => new Vector2(Width, WaitY + WaitHeight);
+        public override bool Glazed => false;
+        public override GameObject First => mode.Buttons[splitPage.gameObject.activeSelf ? 1 : 0].gameObject;
+
+        private static float Left(int outlet) => outlet * (Column + CasingKit.Gap);
+        private static float Centre(int outlet) => Left(outlet) + Column * .5f;
+
+        // ------------------------------------------------------------------ building the part
 
         protected override void Build(float w, float h)
         {
-            width = w;
-            (sort, sortLabel) = Pill(root, SortButton, 0, 0, ModeWidth, ModeHeight, 14, () => Apply(SorterRules.WithDevice(Config, false)), ButtonVoice.Tab);
-            StoragePart.Face(sort, sortLabel, IconKit.Get(Icon.ActList), 16);
-            (split, splitLabel) = Pill(root, SplitButton, ModeWidth + 4, 0, ModeWidth, ModeHeight, 14, () => Apply(SorterRules.WithDevice(Config, true)), ButtonVoice.Tab);
-            StoragePart.Face(split, splitLabel, IconKit.Get(Icon.ActFlow), 16);
-            // An extra of both modes: smaller, and set apart from the choice.
-            const float extra = 2 * ModeWidth + 16;
-            (contract, contractLabel) = Pill(root, "Sortierer:Auftrag", extra, (ModeHeight - 26) * .5f, w - extra, 26, 12,
-                ToggleContract, ButtonVoice.None);
-            StoragePart.Face(contract, contractLabel, IconKit.Get(Icon.ActUpgrade), 14);
-            BuildBins(w);
+            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, GlassHeight).rectTransform;
+            sortPage = Page("Seite:Sortieren");
+            splitPage = Page("Seite:Splitten");
+            BuildGlass(glass);
 
-            sortPage = Page("Seite:Sortieren", w, h - PageY);
-            float step = (h - PageY + LaneGap) / SorterRules.Outlets;
-            for (int o = 0; o < SorterRules.Outlets; o++) sortRows[o] = MakeSortRow(o, o * step, w, step - LaneGap);
+            mode = CasingControls.Switch(root, "Sortierer:Art", 0, ModeY, ModeWidth, CasingKit.Row, 2, at => Apply(SorterRules.WithDevice(Config, at == 1)));
+            mode.Buttons[0].name = SortButton;
+            mode.Buttons[1].name = SplitButton;
+            priority = CasingControls.Dropdown(root, PriorityRow, ModeWidth + CasingKit.Gap, ModeY, w - ModeWidth - CasingKit.Gap, CasingKit.Row,
+                Localization.Text("sorter.precedence"));
+            priority.Bind(() => 2, i => Localization.Text(i == 0 ? "sorter.equal" : "sorter.contractFirst"),
+                () => target.Id > 0 && SorterRules.ContractFirst(Config) ? 1 : 0, i => PickPriority(i == 1));
 
-            splitPage = Page("Seite:Splitten", w, h - PageY);
-            BuildRatio(w);
-            float top = RatioHeight + LaneGap;
-            step = (h - PageY - top + LaneGap) / SorterRules.Outlets;
-            for (int o = 0; o < SorterRules.Outlets; o++) splitRows[o] = MakeSplitRow(o, top + o * step, w, step - LaneGap);
+            for (int o = 0; o < outlets.Length; o++) BuildSettings(outlets[o], o);
+            BuildRatio();
             splitPage.gameObject.SetActive(false);
         }
 
-        private RectTransform Page(string name, float w, float h)
+        /// <summary>Holder of what only one mode shows, on the glass and on the paint.</summary>
+        private RectTransform Page(string name)
         {
             var page = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             page.SetParent(root, false);
             page.anchorMin = page.anchorMax = page.pivot = Vector2.up;
-            page.anchoredPosition = new Vector2(0, -PageY);
-            page.sizeDelta = new Vector2(w, h);
+            page.anchoredPosition = Vector2.zero;
+            // No size of its own: a page only switches its parts on and off, it must not lie over the rows beside it.
+            page.sizeDelta = Vector2.zero;
             return page;
         }
 
-        /// <summary>The ratio: a sentence, the slider, and two common ratios as tiles.</summary>
-        private void BuildRatio(float w)
+        private void BuildGlass(RectTransform glass)
         {
-            const float gap = 4;
-            var field = ScreenKit.Panel(splitPage, "Verhältnis", 0, 0, w, RatioHeight, 14).rectTransform;
-            ratioHint = Text(field, "Erklärung", 12, 4, w - 24, 20, 12, UiKit.Muted, TextRole.Caption);
-            ratio = RatioBar.Make(field, RatioName, RatioInset, 28, w - 2 * RatioInset, 42);
-            ratio.Moved += ShowRatio;
-            ratio.Changed += () => Apply(SorterRules.WithSplit(Config, ratio.Share(0), ratio.Share(1), ratio.Share(2)));
-            float tile = (w - 24 - gap) * .5f;
-            Button preset;
-            (preset, halvesLabel) = Pill(field, HalvesButton, 12, 78, tile, 26, 12, () => Preset(1, 1, 0));
-            StoragePart.Tight(halvesLabel, 6, tile - 12, 26);
-            // Exact thirds; the slider itself only knows steps of 5 %.
-            (preset, thirdsLabel) = Pill(field, ThirdsButton, 12 + tile + gap, 78, tile, 26, 12, () => Preset(1, 1, 1));
-            StoragePart.Tight(thirdsLabel, 6, tile - 12, 26);
+            const float middle = Width * .5f, spout = HopperY + HopperHeight - 2, into = StationY + 6;
+            Vector2 top = new Vector2(middle, spout), fork = new Vector2(middle, BusY);
+            trunkPipe = FlowFace.Route(glass, "Rohr", CasingKit.Track, false, 10, top, fork);
+            for (int o = 0; o < outlets.Length; o++)
+                outlets[o] = new Outlet { Pipe = FlowFace.Route(glass, "Rohr", CasingKit.Track, false, 10, fork, new Vector2(Centre(o), BusY), new Vector2(Centre(o), into)) };
+            // All dashes lie over all pipes.
+            trunkFlow = FlowFace.Route(glass, "Fluss", CasingKit.Readout, true, 4, top, fork);
+            for (int o = 0; o < outlets.Length; o++)
+                outlets[o].Flow = FlowFace.Route(glass, "Fluss", CasingKit.Readout, true, 4, fork, new Vector2(Centre(o), BusY), new Vector2(Centre(o), into));
+
+            var hopper = UiFaces.Container(glass, "Eingang", middle - HopperWidth * .5f, HopperY, HopperWidth, HopperHeight, false, .1f);
+            // The bins inside say what is full, not the hopper around them.
+            hopper.Full = 1;
+            BuildBins(glass);
+
+            for (int o = 0; o < outlets.Length; o++)
+            {
+                var row = outlets[o];
+                float x = Left(o), centre = Centre(o);
+                FlowFace.Station(glass, "Ausgang", centre - StationSize * .5f, StationY, StationSize, ((char)('A' + o)).ToString(), BuildingModels.OutletColor(o));
+                row.Lamp = CasingKit.Lamp(glass, "Lampe", centre + StationSize * .5f + 8, StationY + 13, 14);
+                row.Name = CasingKit.Text(glass, "Ziel", x + 6, NameY, Column - 12, 18, 14, CasingKit.Cream, TextRole.Caption, true, TextAlignmentOptions.Center);
+                row.State = CasingKit.Text(glass, "Zustand", x + 6, StateY, Column - 12, 17, 12, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
+                row.Percent = CasingKit.Text(splitPage, "Prozent", x + 6, StateY + 17, Column - 12, 26, 20, CasingKit.Readout, TextRole.Value, true,
+                    TextAlignmentOptions.Center);
+                for (int i = 0; i < Slots; i++)
+                {
+                    row.Served[i] = CasingKit.Picture(sortPage, "Material", null, x, ServedY, ServedIcon, ServedIcon, Color.white);
+                    row.Served[i].gameObject.SetActive(false);
+                }
+            }
         }
 
-        private void BuildBins(float w)
+        private void BuildBins(RectTransform glass)
         {
-            var field = ScreenKit.Panel(root, BinsName, 0, BinsY, w, BinsHeight, 12).rectTransform;
-            for (int i = 0; i < MaterialButtons; i++)
+            var field = CasingKit.Box(glass, (Width - BinsWidth) * .5f, HopperY, BinsWidth, HopperHeight, Color.clear).rectTransform;
+            field.name = BinsName;
+            for (int i = 0; i < bins.Length; i++)
             {
-                var bin = bins[i] = new Bin { Box = UiKit.Box(field, 0, 0, WidestBin, BinsHeight, Color.clear).rectTransform };
+                var bin = bins[i] = new Bin { Box = CasingKit.Box(field, 0, 0, BinWidth, HopperHeight, Color.clear).rectTransform };
                 bin.Box.name = "Fach";
-                bin.Symbol = UiKit.Picture(bin.Box, "Material", null, 0, (BinsHeight - BinIcon) * .5f, BinIcon, BinIcon);
-                bin.Full = UiKit.Box(bin.Box, BinIcon + 1, 3, BinWidth + 2, BinsHeight - 6, UiKit.Selection);
+                bin.Symbol = CasingKit.Picture(bin.Box, "Material", null, 0, 11, BinIcon, BinIcon, Color.white);
+                bin.Full = CasingKit.Box(bin.Box, BinIcon, 4, BinColumn + 2, 34, CasingKit.LampWarn);
                 bin.Full.name = "Fach voll";
-                bin.Column = UiGauges.Column(bin.Box, "Füllung", BinIcon + 2, 4, BinWidth, BinsHeight - 8, UiKit.Orange);
+                bin.Column = UiGauges.Column(bin.Box, "Füllung", BinIcon + 1, 5, BinColumn, 32, CasingKit.Readout);
                 bin.Box.gameObject.SetActive(false);
             }
         }
 
-        /// <summary>The bins stand in program order like the material tiles below; an empty one is dimmed.</summary>
-        private void FillBins(FreightProgram program, HarvestInventory content)
+        /// <summary>The settings under an outlet.</summary>
+        private void BuildSettings(Outlet row, int outlet)
         {
-            int used = 0;
-            var materials = program.Materials;
-            for (int i = 0; i < materials.Count && used < MaterialButtons; i++)
-            {
-                var material = materials[i].Id;
-                if (!HarvestInventory.IsResource(material) || material == MaterialId.Water) continue;
-                var bin = bins[used++];
-                if (bin.Material != material)
-                {
-                    bin.Material = material;
-                    bin.Symbol.sprite = GameIcons.Material(material);
-                    bin.Column.Shape.color = IconKit.MaterialColor(material);
-                }
-                float fill = content != null ? (float)(content.AmountOf(material) / (double)HarvestInventory.CubicMetre / SorterRules.BufferCubicMetres) : 0;
-                bin.Column.Set(fill);
-                StoragePart.Dim(bin.Symbol, fill <= 0);
-                StoragePart.Show(bin.Full.rectTransform, fill >= .99f);
-            }
-            if (binsPlaced == used) return;
-            binsPlaced = used;
-            float step = Mathf.Min(WidestBin, (width - 2 * MaterialX) / Mathf.Max(1, used));
-            for (int i = 0; i < MaterialButtons; i++)
-            {
-                StoragePart.Show(bins[i].Box, i < used);
-                bins[i].Box.anchoredPosition = new Vector2(MaterialX + i * step, 0);
-            }
+            float x = Left(outlet);
+            row.Choice = CasingControls.Dropdown(sortPage, MaterialPrefix + outlet, x, ChoiceY, Column, CasingKit.Row, ((char)('A' + outlet)).ToString());
+            row.Choice.Bind(() => Options, OptionText, () => Chosen(outlet), option => Choose(outlet, option), OptionIcon);
+            row.Rate = CasingControls.Stepper(root, RatePrefix + outlet, x, RateY, Column, RateHeight, () => Rate(outlet, -1), () => Rate(outlet, 1));
+
+            row.WaitBox = CasingKit.Box(root, x, WaitY, Column, WaitHeight, Color.clear).rectTransform;
+            row.WaitBox.name = "Blockade";
+            row.WaitLabel = CasingKit.Text(row.WaitBox, "Text", 4, 0, Column - 58, WaitHeight, 14, CasingKit.Cream, TextRole.Value, true);
+            row.Wait = CasingControls.Toggle(row.WaitBox, WaitPrefix + outlet, Column - 48, 2, () => ToggleWait(outlet));
         }
 
-        /// <summary>What a lane shows on both pages: where the outlet leads, what it measures, its limit and what a blockade does.</summary>
-        private OutletRow MakeRow(RectTransform page, string prefix, int outlet, float y, float w, float h, float bottomY, out RectTransform box)
+        /// <summary>The ratio takes the place of the materials: the slider and two common ratios.</summary>
+        private void BuildRatio()
         {
-            var row = new OutletRow();
-            box = ScreenKit.Panel(page, "Ausgang", 0, y, w, h, 14).rectTransform;
-            UiKit.Box(box, 0, 8, 4, h - 16, BuildingModels.OutletColor(outlet)).name = "Farbe";
-            row.Warning = UiKit.Box(box, 0, 0, w, h, UiKit.Selection);
-            row.Warning.name = "Warnrahmen";
-            UiKit.Outline(row.Warning, 14);
-
-            row.Lamp = UiGauges.Lamp(box, "Lampe", 12, 8);
-            row.Title = Text(box, "Name", 30, 3, 74, 22, 13, UiKit.Paper, TextRole.Caption, true);
-            row.Flow = UiGauges.Flow(box, "Fluss", 108, 11, 34, 6, UiKit.Cyan, 3);
-            row.State = Text(box, "Zustand", 150, 3, w - 150 - 114, 22, 12, UiKit.Paper, TextRole.Caption);
-
-            row.Measured = Text(box, "Gemessen", 12, bottomY, 104, Tile, 12, UiKit.Paper, TextRole.Caption);
-            row.Rate = StoragePart.MakeStepper(box, prefix + "Rate:" + outlet, 120, bottomY, 136, Tile, 22, direction => Rate(outlet, direction));
-            (row.Wait, row.WaitLabel) = Pill(box, prefix + "Wait:" + outlet, w - 156, bottomY, 148, Tile, 12,
-                () => ToggleWait(outlet), ButtonVoice.None);
-            StoragePart.Tight(row.WaitLabel, 4, 140, Tile);
-            return row;
-        }
-
-        private OutletRow MakeSplitRow(int outlet, float y, float w, float h)
-        {
-            var row = MakeRow(splitPage, "Split", outlet, y, w, h, h - Tile - 6, out var box);
-            row.Percent = Text(box, "Prozent", w - 108, 2, 96, 28, 20, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
-            return row;
-        }
-
-        private OutletRow MakeSortRow(int outlet, float y, float w, float h)
-        {
-            const float sentenceY = 54;
-            var row = MakeRow(sortPage, "Sorter", outlet, y, w, h, h - Tile - 4, out var box);
-            (row.Rest, row.RestLabel) = Pill(box, RestPrefix + outlet, w - 108, 3, 100, Tile, 12, () => Apply(SorterRules.WithRest(Config, outlet)));
-            StoragePart.Tight(row.RestLabel, 4, 92, Tile);
-
-            row.Materials = new Button[MaterialButtons];
-            row.MaterialLabels = new TextMeshProUGUI[MaterialButtons];
-            row.MaterialSymbols = new Image[MaterialButtons];
-            row.MaterialIds = new MaterialId[MaterialButtons];
-            for (int i = 0; i < MaterialButtons; i++)
-            {
-                int index = i;
-                (row.Materials[i], row.MaterialLabels[i]) = Pill(box, MaterialPrefix + outlet + ":" + i, MaterialX, 29, 30, 25, 11,
-                    () => Apply(SorterRules.WithMaterial(Config, outlet, row.MaterialIds[index])));
-                row.MaterialSymbols[i] = UiKit.Picture((RectTransform)row.Materials[i].transform, "Symbol", null, 4, 1.5f, SymbolSize, SymbolSize);
-                // The tiles carry no names: the one looked at (pointer, keyboard, gamepad) is named at the end of the line below.
-                var look = row.Materials[i].gameObject.AddComponent<EventTrigger>();
-                On(look, EventTriggerType.PointerEnter, () => Look(row, index));
-                On(look, EventTriggerType.Select, () => Look(row, index));
-                On(look, EventTriggerType.PointerExit, () => Leave(row, index));
-                On(look, EventTriggerType.Deselect, () => Leave(row, index));
-                row.Materials[i].gameObject.SetActive(false);
-            }
-            row.Explain = Text(box, "Erklärung", 12, sentenceY, 250, 22, 12, UiKit.Muted, TextRole.Caption);
-            row.Peek = Text(box, "Materialname", 270, sentenceY, w - 278, 22, 12, UiKit.Cyan, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
-            return row;
-        }
-
-        private static void On(EventTrigger trigger, EventTriggerType type, UnityEngine.Events.UnityAction action)
-        {
-            var entry = new EventTrigger.Entry { eventID = type };
-            entry.callback.AddListener(_ => action());
-            trigger.triggers.Add(entry);
-        }
-
-        private static void Look(OutletRow row, int index)
-        {
-            row.Looked = index;
-            row.Peek.text = row.MaterialIds[index].Name();
-        }
-
-        private static void Leave(OutletRow row, int index)
-        {
-            if (row.Looked != index) return;
-            row.Looked = -1;
-            row.Peek.text = string.Empty;
-        }
-
-        /// <summary>The tiles share the lane's width evenly, however many materials the program has.</summary>
-        private void PlaceMaterials(OutletRow row, int used)
-        {
-            if (row.Placed == used || used == 0) return;
-            row.Placed = used;
-            float size = Mathf.Min(40, (width - MaterialX - 8 - (used - 1) * MaterialGap) / used);
-            for (int i = 0; i < used; i++)
-            {
-                var tile = (RectTransform)row.Materials[i].transform;
-                tile.anchoredPosition = new Vector2(MaterialX + i * (size + MaterialGap), tile.anchoredPosition.y);
-                tile.sizeDelta = new Vector2(size, tile.sizeDelta.y);
-                row.MaterialSymbols[i].rectTransform.anchoredPosition = new Vector2((size - SymbolSize) * .5f, -1.5f);
-            }
+            const float key = 84, slider = Width - 2 * (key + CasingKit.Gap), inset = 20;
+            var field = CasingKit.Sunk(splitPage, "Verhältnis", 0, ChoiceY, slider, CasingKit.Row).rectTransform;
+            ratio = RatioBar.Make(field, RatioName, inset, 2, slider - 2 * inset, CasingKit.Row - 4);
+            ratio.Moved += ShowRatio;
+            ratio.Changed += () => Apply(SorterRules.WithSplit(Config, ratio.Share(0), ratio.Share(1), ratio.Share(2)));
+            halves = CasingControls.Key(splitPage, HalvesButton, slider + CasingKit.Gap, ChoiceY, key, CasingKit.Row, () => Preset(1, 1, 0), size: 14);
+            // Exact thirds; the slider itself only knows steps of 5 %.
+            thirds = CasingControls.Key(splitPage, ThirdsButton, slider + key + 2 * CasingKit.Gap, ChoiceY, key, CasingKit.Row, () => Preset(1, 1, 1), size: 14);
         }
 
         // ------------------------------------------------------------------ changes
-
 
         private int[] Config => SorterRules.OrDefault(mining.ShownConfig(target.Id));
 
         private void Rate(int outlet, int direction) =>
             Apply(SorterRules.WithRate(Config, outlet, StorageRules.StepOf(StorageRules.RateSteps, SorterRules.Rate(Config, outlet), direction)));
 
-        private void ToggleContract()
+        private void PickPriority(bool contract)
         {
-            bool on = !SorterRules.ContractFirst(Config);
-            UiSound.Toggle(on);
-            Apply(SorterRules.WithContractFirst(Config, on));
+            if (SorterRules.ContractFirst(Config) != contract) Apply(SorterRules.WithContractFirst(Config, contract));
         }
 
-        private void ToggleWait(int outlet)
-        {
-            bool on = !SorterRules.Waits(Config, outlet);
-            UiSound.Toggle(on);
-            Apply(SorterRules.WithWaits(Config, outlet, on));
-        }
+        private void ToggleWait(int outlet) => Apply(SorterRules.WithWaits(Config, outlet, !SorterRules.Waits(Config, outlet)));
 
         private void Preset(int a, int b, int c)
         {
@@ -337,7 +304,82 @@ namespace PlanetHarvest.UI
             Apply(SorterRules.WithSplit(Config, a, b, c));
         }
 
-        /// <summary>Null: the click changes nothing (a mode that is on already, a material that leaves there anyway).</summary>
+        private static string OptionText(int option) => Localization.Text(option == RestOption ? "sorter.mode.3"
+            : option == MaterialsOption ? "storage.page.materials" : "sorter.mode.0");
+
+        private static Sprite OptionIcon(int option) => IconKit.Get(option == RestOption ? Icon.ActFlow : option == MaterialsOption ? Icon.ActList : Icon.ActPower);
+
+        /// <summary>Which entry of its list an outlet has now; -1 = a mode of an older save.</summary>
+        private int Chosen(int outlet)
+        {
+            // The rows ask once while the window is built.
+            if (target.Id <= 0) return -1;
+            var config = Config;
+            switch (SorterRules.Mode(config, outlet))
+            {
+                case SorterMode.Rest: return RestOption;
+                case SorterMode.Off: return OffOption;
+                case SorterMode.Filter: return SorterRules.Mask(config, outlet) == 0 ? OffOption : MaterialsOption;
+                default: return -1;
+            }
+        }
+
+        private void Choose(int outlet, int option)
+        {
+            var config = Config;
+            if (option == MaterialsOption) OpenMaterials(outlet);
+            else if (option == OffOption) Apply(WithMaterials(config, outlet, 0, SorterRules.ValidMask));
+            else if (SorterRules.Mode(config, outlet) != SorterMode.Rest) Apply(SorterRules.WithRest(config, outlet));
+        }
+
+        /// <summary>The page with a box for every material; it is sent once, when the player applies it.</summary>
+        private void OpenMaterials(int outlet)
+        {
+            var config = Config;
+            var now = SorterRules.Mode(config, outlet);
+            // The rest outlet still knows what it named before.
+            int mask = now == SorterMode.Filter || now == SorterMode.Rest ? SorterRules.Mask(config, outlet) : 0;
+            System.Array.Copy(listed, offered, listedCount);
+            window.Pick.Open(Localization.Format("sorter.pick", (char)('A' + outlet)), listedCount, i => offered[i].Name(), i => GameIcons.Material(offered[i]),
+                i => (mask & SorterRules.Bit(offered[i])) != 0, (states, count) => TakeMaterials(outlet, states, count));
+        }
+
+        private void TakeMaterials(int outlet, bool[] states, int count)
+        {
+            int wanted = 0, all = 0;
+            for (int i = 0; i < count; i++)
+            {
+                int bit = SorterRules.Bit(offered[i]);
+                all |= bit;
+                if (states[i]) wanted |= bit;
+            }
+            Apply(WithMaterials(Config, outlet, wanted, all));
+        }
+
+        /// <summary>
+        /// Rules after an outlet was given exactly the materials <paramref name="wanted"/> out of <paramref name="among"/>
+        /// (masks): the same as naming and releasing them one by one (<see cref="SorterRules.WithMaterial"/>); an outlet
+        /// for the rest gives that up first. Null = nothing changes.
+        /// </summary>
+        public static int[] WithMaterials(int[] config, int outlet, int wanted, int among)
+        {
+            var next = config = SorterRules.OrDefault(config);
+            var before = SorterRules.Mode(config, outlet);
+            if (before == SorterMode.Rest) next = SorterRules.WithRest(next, outlet);
+            // A mode of an older save ends when the outlet names something, even if it lets it go again.
+            else if (before != SorterMode.Off && before != SorterMode.Filter && (wanted & among) == 0)
+                next = SorterRules.WithMaterial(SorterRules.WithMaterial(next, outlet, MaterialId.Stone), outlet, MaterialId.Stone);
+            for (int m = 1; m < HarvestInventory.MaterialSlots && next != null; m++)
+            {
+                int bit = SorterRules.Bit((MaterialId)m);
+                if ((among & bit) == 0) continue;
+                bool named = SorterRules.Mode(next, outlet) == SorterMode.Filter && (SorterRules.Mask(next, outlet) & bit) != 0;
+                if (named != ((wanted & bit) != 0)) next = SorterRules.WithMaterial(next, outlet, (MaterialId)m);
+            }
+            return ReferenceEquals(next, config) ? null : next;
+        }
+
+        /// <summary>Null: the click changes nothing (a mode that is on already).</summary>
         private void Apply(int[] config)
         {
             if (config == null) return;
@@ -355,47 +397,142 @@ namespace PlanetHarvest.UI
             var config = Config;
             var program = mining.Elevator.Freight.Program;
             bool splits = SorterRules.Splits(config);
-            sortLabel.text = Localization.Text("sorter.device.sort");
-            splitLabel.text = Localization.Text("sorter.device.split");
-            ScreenKit.SetActive(sort, sortLabel, !splits);
-            ScreenKit.SetActive(split, splitLabel, splits);
-            contractLabel.text = Localization.Text("sorter.contractFirst");
-            ScreenKit.SetActive(contract, contractLabel, SorterRules.ContractFirst(config));
-            // A window that closed under the pointer gets no "left the tile": forget the name when it opens again.
-            if (Time.unscaledTime - filledAt > 1)
-                for (int o = 0; o < SorterRules.Outlets; o++) Leave(sortRows[o], sortRows[o].Looked);
-            filledAt = Time.unscaledTime;
+            mode.SetText(0, Localization.Text("sorter.device.sort"));
+            mode.SetText(1, Localization.Text("sorter.device.split"));
+            mode.Set(splits ? 1 : 0);
+            if (priorityNamed.Changed(0)) FlowFace.Name(priority, Localization.Text("sorter.precedence"));
+            priority.Refresh();
             if (shownSorter != building.Id)
             {
                 shownSorter = building.Id;
                 ratio.Forget();
             }
-            FillBins(program, building.Content);
+            List(program);
+            FillBins(building.Content);
             StoragePart.Show(sortPage, !splits);
             StoragePart.Show(splitPage, splits);
-            if (splits) FillSplit(config, building);
-            else for (int o = 0; o < SorterRules.Outlets; o++) FillSort(sortRows[o], o, config, program, building);
+            if (splits) FillSplit(config);
+            else FillSort(config, program);
+            bool flows = false;
+            for (int o = 0; o < outlets.Length; o++) flows |= FillOutlet(outlets[o], o, config, building, splits);
+            FlowFace.Run(trunkPipe, trunkFlow, true, flows);
         }
 
-        private void FillSplit(int[] config, Building building)
+        /// <summary>The materials a sorter can name, in program order.</summary>
+        private void List(FreightProgram program)
         {
-            ratioHint.text = Localization.Text("sorter.ratio");
-            halvesLabel.text = Localization.Text("sorter.preset5050");
-            thirdsLabel.text = Localization.Text("sorter.presetThirds");
+            listedCount = 0;
+            var materials = program.Materials;
+            for (int i = 0; i < materials.Count && listedCount < Slots; i++)
+            {
+                var material = materials[i].Id;
+                if (HarvestInventory.IsResource(material) && material != MaterialId.Water) listed[listedCount++] = material;
+            }
+        }
+
+        /// <summary>The bins stand in program order; an empty one is dimmed.</summary>
+        private void FillBins(HarvestInventory content)
+        {
+            for (int i = 0; i < listedCount; i++)
+            {
+                var material = listed[i];
+                var bin = bins[i];
+                if (bin.Material != material)
+                {
+                    bin.Material = material;
+                    bin.Symbol.sprite = GameIcons.Material(material);
+                    bin.Column.Shape.color = IconKit.MaterialColor(material);
+                }
+                float fill = content != null ? (float)(content.AmountOf(material) / (double)HarvestInventory.CubicMetre / SorterRules.BufferCubicMetres) : 0;
+                bin.Column.Set(fill);
+                StoragePart.Dim(bin.Symbol, fill <= 0);
+                StoragePart.Show(bin.Full.rectTransform, fill >= .99f);
+            }
+            if (binsPlaced == listedCount) return;
+            binsPlaced = listedCount;
+            float step = Mathf.Min(34, BinsWidth / Mathf.Max(1, listedCount)), start = (BinsWidth - listedCount * step + step - BinWidth) * .5f;
+            for (int i = 0; i < bins.Length; i++)
+            {
+                StoragePart.Show(bins[i].Box, i < listedCount);
+                bins[i].Box.anchoredPosition = new Vector2(start + i * step, 0);
+            }
+        }
+
+        private void FillSplit(int[] config)
+        {
+            halves.SetText(Localization.Text("sorter.halves"));
+            thirds.SetText(Localization.Text("sorter.thirds"));
             ratio.Set(SorterRules.Percent(config, 0), SorterRules.Percent(config, 1));
             ShowRatio();
-            for (int o = 0; o < SorterRules.Outlets; o++) FillRow(splitRows[o], o, config, building, SorterRules.Part(config, o) > 0);
         }
 
         /// <summary>The numbers follow the handles while they move.</summary>
         private void ShowRatio()
         {
-            for (int o = 0; o < SorterRules.Outlets; o++)
+            for (int o = 0; o < outlets.Length; o++)
             {
                 int share = ratio.Share(o);
-                splitRows[o].Percent.text = Localization.Format("unit.percent", share);
-                splitRows[o].Percent.color = share > 0 ? UiKit.Paper : UiKit.Muted;
+                var row = outlets[o];
+                if (!row.PercentSeen.Changed(share)) continue;
+                row.Percent.text = Localization.Format("unit.percent", share);
+                row.Percent.color = share > 0 ? CasingKit.Readout : CasingKit.Dim;
             }
+        }
+
+        private void FillSort(int[] config, FreightProgram program)
+        {
+            bool name = choicesNamed.Changed(0);
+            for (int o = 0; o < outlets.Length; o++)
+            {
+                var row = outlets[o];
+                if (name) FlowFace.Name(row.Choice, row.Choice.Caption.text);
+                if (row.ChoiceSeen.Changed((long)SorterRules.Mode(config, o) << 32 | (uint)SorterRules.Mask(config, o), SorterRules.Weight(config, o)))
+                    row.ChoiceText = ChoiceText(config, o, program);
+                row.Choice.Write(row.ChoiceText);
+                FillServed(row, o, config);
+            }
+        }
+
+        /// <summary>What an outlet hands out, short enough for its row: the rest, one name or how many materials.</summary>
+        private string ChoiceText(int[] config, int outlet, FreightProgram program)
+        {
+            if (SorterRules.Mode(config, outlet) != SorterMode.Filter) return SorterText.Outlet(config, outlet, program);
+            int mask = SorterRules.Mask(config, outlet), named = 0;
+            var last = MaterialId.None;
+            for (int i = 0; i < listedCount; i++)
+            {
+                if ((mask & SorterRules.Bit(listed[i])) == 0) continue;
+                named++;
+                last = listed[i];
+            }
+            return named == 0 ? Localization.Text("sorter.mode.0") : named == 1 ? last.Name() : Localization.Format("sorter.materials", named);
+        }
+
+        /// <summary>The materials that leave through an outlet, as small pictures under its station.</summary>
+        private void FillServed(Outlet row, int outlet, int[] config)
+        {
+            int served = 0, count = 0;
+            for (int i = 0; i < listedCount; i++)
+                if (SorterRules.Serves(config, outlet, listed[i]))
+                {
+                    served |= SorterRules.Bit(listed[i]);
+                    count++;
+                }
+            if (!row.ServedSeen.Changed(served, listedCount)) return;
+            // Kept clear of the chamfered corners of the glass, also when one outlet takes every material.
+            float step = Mathf.Min(22, (Column - ServedInset * 2) / Mathf.Max(1, count));
+            float x = Mathf.Clamp(Centre(outlet) - count * step * .5f + (step - ServedIcon) * .5f, ServedInset, Width - ServedInset - count * step);
+            int used = 0;
+            for (int i = 0; i < listedCount; i++)
+            {
+                if ((served & SorterRules.Bit(listed[i])) == 0) continue;
+                var picture = row.Served[used];
+                picture.sprite = GameIcons.Material(listed[i]);
+                picture.rectTransform.anchoredPosition = new Vector2(x + used * step, -ServedY);
+                StoragePart.Show(picture.rectTransform, true);
+                used++;
+            }
+            for (int i = used; i < Slots; i++) StoragePart.Show(row.Served[i].rectTransform, false);
         }
 
         /// <summary>Material waits for this outlet, but the target of its chain has not asked for any lately (only the host knows).</summary>
@@ -411,63 +548,39 @@ namespace PlanetHarvest.UI
             return false;
         }
 
-        /// <summary>The parts both pages have; <paramref name="on"/> = the outlet hands anything out.</summary>
-        private void FillRow(OutletRow row, int outlet, int[] config, Building building, bool on)
+        /// <summary>What both modes show of an outlet; returns whether material leaves through it now.</summary>
+        private bool FillOutlet(Outlet row, int outlet, int[] config, Building building, bool splits)
         {
+            var does = SorterRules.Mode(config, outlet);
+            // The outlet hands anything out.
+            bool on = splits ? SorterRules.Part(config, outlet) > 0 : does != SorterMode.Off && !(does == SorterMode.Filter && SorterRules.Mask(config, outlet) == 0);
             int chains = mining.Beams ? mining.Beams.LinkCount(new BeamLinkRef(BeamDevice.Building, building.Id, outlet)) : 0;
             var chain = chains > 0 ? StoragePart.ChainFrom(mining, building.Id, outlet) : null;
             float rate = building.Outflow.Rate(outlet + 1, Time.time);
             bool linked = chains > 0, blocked = on && linked && Blocked(building, config, outlet, rate);
             bool warning = on && (!linked || blocked), moving = on && linked && StoragePart.Moving(mining, chain, rate);
-            row.Title.text = Localization.Format("sorter.outlet", (char)('A' + outlet));
-            StoragePart.WriteName(row.State, !linked ? Localization.Text("sorter.noChain")
-                : chains == 1 && chain != null ? LinkHud.TargetName(mining, chain) : Localization.Format("sorter.chains", chains));
-            row.State.color = warning ? UiKit.Selection : linked ? UiKit.Paper : UiKit.Muted;
-            StoragePart.Signal(row.Lamp, on, warning, moving);
-            StoragePart.Dashes(row.Flow, on, moving);
-            StoragePart.Show(row.Warning.rectTransform, warning);
 
-            row.Measured.text = !linked ? string.Empty : blocked ? Localization.Text("rules.blocked") : StoragePart.Measured(mining, rate);
-            row.Measured.color = blocked ? UiKit.Selection : UiKit.Paper;
-            row.Rate.Value.text = StoragePart.RateText(SorterRules.Rate(config, outlet));
-            bool waits = SorterRules.Waits(config, outlet);
-            // Nobody waits for an outlet that is off or only takes what is left.
-            StoragePart.Show((RectTransform)row.Wait.transform, on && SorterRules.Mode(config, outlet) != SorterMode.Overflow);
-            row.WaitLabel.text = Localization.Text(waits ? "rules.blocked.wait" : "rules.blocked.skip");
-            ScreenKit.SetActive(row.Wait, row.WaitLabel, waits);
-        }
-
-        private void FillSort(OutletRow row, int outlet, int[] config, FreightProgram program, Building building)
-        {
-            var mode = SorterRules.Mode(config, outlet);
-            int mask = SorterRules.Mask(config, outlet);
-            bool rest = mode == SorterMode.Rest, nothing = mode == SorterMode.Off || (mode == SorterMode.Filter && mask == 0);
-            FillRow(row, outlet, config, building, !nothing);
-            row.RestLabel.text = Localization.Text("sorter.mode." + (int)SorterMode.Rest);
-            ScreenKit.SetActive(row.Rest, row.RestLabel, rest);
-            row.Explain.text = nothing ? Localization.Text("sorter.noFilter")
-                : rest || mode == SorterMode.Filter ? Localization.Text("rules.sorter." + (int)mode)
-                : Localization.Format("sorter.legacy", SorterText.Outlet(config, outlet, program));
-            row.Explain.color = UiKit.Muted;
-
-            int used = 0;
-            var materials = program.Materials;
-            for (int i = 0; i < materials.Count && used < MaterialButtons; i++)
+            string name = !linked ? Localization.Text("sorter.noChain")
+                : chains == 1 && chain != null ? LinkHud.TargetName(mining, chain) : Localization.Format("sorter.chains", chains);
+            if (row.NameSeen != name)
             {
-                var material = materials[i].Id;
-                if (!HarvestInventory.IsResource(material) || material == MaterialId.Water) continue;
-                row.MaterialIds[used] = material;
-                StoragePart.Show((RectTransform)row.Materials[used].transform, true);
-                var symbol = row.MaterialSymbols[used];
-                var picture = GameIcons.Material(material);
-                if (symbol.sprite != picture) symbol.sprite = picture;
-                StoragePart.Dim(symbol, !SorterRules.Serves(config, outlet, material));
-                ScreenKit.SetActive(row.Materials[used], row.MaterialLabels[used], mode == SorterMode.Filter && (mask & SorterRules.Bit(material)) != 0);
-                used++;
+                row.NameSeen = name;
+                StoragePart.WriteName(row.Name, name);
             }
-            for (int i = used; i < MaterialButtons; i++) StoragePart.Show((RectTransform)row.Materials[i].transform, false);
-            PlaceMaterials(row, used);
-            if (row.Looked >= 0) Look(row, row.Looked);
+            row.Name.color = warning ? CasingKit.LampWarn : linked ? CasingKit.Cream : CasingKit.Dim;
+            if (row.StateSeen.Changed(!linked ? 0 : blocked ? 1 : mining.Crew.IsGuest ? 2 : 3, Mathf.RoundToInt(rate)))
+                row.State.text = !linked ? string.Empty : blocked ? Localization.Text("rules.blocked") : StoragePart.Measured(mining, rate);
+            row.State.color = blocked ? CasingKit.LampWarn : CasingKit.Dim;
+            FlowFace.Signal(row.Lamp, on, warning, moving);
+            FlowFace.Run(row.Pipe, row.Flow, linked, moving);
+
+            int limit = SorterRules.Rate(config, outlet);
+            if (row.RateSeen.Changed(limit)) row.Rate.Write(StoragePart.RateText(limit));
+            // Nobody waits for an outlet that is off or only takes what is left.
+            StoragePart.Show(row.WaitBox, on && does != SorterMode.Overflow);
+            FlowFace.Write(row.WaitLabel, Localization.Text("rules.blocked.wait"));
+            row.Wait.Set(SorterRules.Waits(config, outlet));
+            return moving;
         }
     }
 }

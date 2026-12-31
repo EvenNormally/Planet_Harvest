@@ -13,9 +13,10 @@ namespace PlanetHarvest.Station
     /// <summary>
     /// The orbital station (ENTSCHEIDUNGEN.md #497): a white station of pressurised rooms on a long truss, circling the
     /// planet 900 m above the ground in ten minutes. That is far beyond the reach of any tree (<c>FloraRange</c>, at most
-    /// 300 m), so the windows of the cupola show the whole planet and never a single plant. Arrival node with the
-    /// teleporter, tool room (<see cref="ToolRoom"/>), upgrade room (<see cref="UpgradeBay"/>), cupola with the hologram of
-    /// the live planet, quarters with the status wall and the two arcade machines. Every place comes from the model
+    /// 300 m), so the windows of the cupola show the whole planet and never a single plant (what they show is the
+    /// stand-in of <see cref="WindowPlanet"/>, whole and nearer than the live planet). Arrival node with the teleporter, tool
+    /// room (<see cref="ToolRoom"/>), upgrade room (<see cref="UpgradeBay"/>), cupola with the hologram of the live planet,
+    /// quarters with the status wall and the two arcade machines. Every place comes from the model
     /// (<see cref="StationLayout"/>). The station's own up axis is the orbit normal; its -Z side always faces the planet.
     /// </summary>
     [DefaultExecutionOrder(-50)]
@@ -67,6 +68,8 @@ namespace PlanetHarvest.Station
         public StationGravity Gravity { get; private set; }
         public TeleportPad Pad { get; private set; }
         public StationHologram Hologram { get; private set; }
+        /// <summary>The planet as the windows show it; enabled while the camera is aboard.</summary>
+        public WindowPlanet Window { get; private set; }
         public ToolRoom Tools { get; private set; }
         public UpgradeBay Bay { get; private set; }
         /// <summary>The places of the station; before the model is there (or without one) the stand-in.</summary>
@@ -102,6 +105,8 @@ namespace PlanetHarvest.Station
         public void BindCrew(FieldEquipment own)
         {
             equipment = own;
+            // The equipment hangs on the player's camera.
+            if (Window) Window.Bind(own ? own.GetComponentInParent<EarthMining>() : null);
             nextBoard = 0;
         }
 
@@ -246,6 +251,10 @@ namespace PlanetHarvest.Station
             globe.localPosition = layout.Holo.position + Vector3.up * (StationHologram.GlobeRadius + .2f);
             Hologram = globe.gameObject.AddComponent<StationHologram>();
             Hologram.Initialize(planet.Data);
+            var window = new GameObject("Fensterplanet").transform;
+            window.SetParent(transform, false);
+            Window = window.gameObject.AddComponent<WindowPlanet>();
+            Window.Initialize(planet);
             // Screen of the status wall (2.5 × 1.18 m) and the dark plates over the doors (1.7 × .22 m) of the model.
             board = Wall("Statusanzeige", layout.Status, .8f, new Vector2(2.3f, 1.02f));
             for (int i = 0; i < roomSigns.Length; i++) roomSigns[i] = Wall("Raumschild " + i, layout.Signs[i], 1.5f, new Vector2(1.58f, .19f));
@@ -565,6 +574,17 @@ namespace PlanetHarvest.Station
             }
             seenArrivals = freight.Arrivals;
             if (Time.unscaledTime >= nextBoard && watched) RefreshBoard();
+        }
+
+        /// <summary>
+        /// The planet of the windows is switched after everything that moves the player this frame: back on the ground it
+        /// would hang in the sky for one picture otherwise.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (!Window) return;
+            bool seen = Watched && !Window.Withheld;
+            if (Window.enabled != seen) Window.enabled = seen;
         }
 
         /// <summary>

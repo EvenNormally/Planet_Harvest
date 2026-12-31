@@ -4,6 +4,7 @@ using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Net;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -71,6 +72,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(2, list.players.Length, "host and guest are in the room");
                 Assert.AreEqual("Testgast", list.players[1].name);
                 Assert.AreEqual(list.players[1].peer, list.self, "the guest learns which entry is its own");
+
+                Assert.IsTrue(EventSystem.current, "the room has an event system for its keys");
+                Assert.IsFalse(EventSystem.current.currentSelectedGameObject, "nothing is selected while the player walks (jump confirms in menus)");
 
                 CrewSession.StartGame(false);
                 for (float limit = Time.realtimeSinceStartup + 90; (!started || !miner) && Time.realtimeSinceStartup < limit;)

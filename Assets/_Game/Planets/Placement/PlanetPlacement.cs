@@ -249,6 +249,49 @@ namespace PlanetHarvest.Planets.Placement
             return fallback;
         }
 
+        /// <summary>How far above a candidate the ground ray of <see cref="SiteNear"/> starts, and how far below it still finds ground (m).</summary>
+        public const float NearAbove = 1.5f, NearBelow = 6;
+
+        /// <summary>
+        /// Site beside a world point at that point's own height: a cave, a tunnel or a pit count as the ground they are,
+        /// where <see cref="Site"/> would take the outermost terrain far above (QA-035). Tries the point, then rings of
+        /// eight candidates up to <paramref name="search"/> metres around it; a candidate behind rock (no free line from
+        /// <paramref name="world"/>) is left out. Returns the first valid result; otherwise the first candidate with ground
+        /// under its whole footprint (Valid = false, pose usable), otherwise "place.noGround" without contacts.
+        /// </summary>
+        public PlacementResult SiteNear(PlaceableKind kind, Vector3 world, Vector3 referenceForward, float search = 4,
+            Func<PlacementResult, PlacementResult> extraCheck = null, Transform ignored = null)
+        {
+            var fallback = PlacementResult.Invalid("place.noGround");
+            bool haveFallback = false;
+            Vector3 centre = Planet.transform.position;
+            Vector3 up = world - centre;
+            if (up.sqrMagnitude < 1e-6f) return fallback;
+            up.Normalize();
+            Vector3 tangent = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            Vector3 bitangent = Vector3.Cross(up, tangent);
+            for (float ring = 0; ring <= search + 1e-3f; ring += 1.5f)
+            {
+                int count = ring == 0 ? 1 : 8;
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i * Mathf.PI * 2 / count;
+                    Vector3 offset = (tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle)) * ring;
+                    // Rock between the point and the candidate: that place belongs to another cavity or lies in the wall.
+                    if (ring > 0 && Ground.Cast(world, offset / ring, ring, out _, out _)) continue;
+                    Vector3 from = world + offset;
+                    Vector3 down = (centre - from).normalized;
+                    if (!Ground.Cast(from - down * NearAbove, down, NearAbove + NearBelow, out float distance, out var normal)) continue;
+                    var request = Request(kind, from + down * (distance - NearAbove), 0, normal);
+                    request.ReferenceForward = referenceForward;
+                    var result = Evaluate(request, extraCheck, ignored);
+                    if (result.Valid) return result;
+                    if (!haveFallback && result.Contacts > 0 && result.Contacts == result.Samples) { fallback = result; haveFallback = true; }
+                }
+            }
+            return fallback;
+        }
+
         /// <summary>Planet-local point (save and network convention) of a world point and back.</summary>
         public Vector3 ToLocal(Vector3 world) => Planet.transform.InverseTransformPoint(world);
         public Vector3 ToWorld(Vector3 local) => Planet.transform.TransformPoint(local);

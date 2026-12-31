@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// The face of a device in the building window (<see cref="BuildingScreen"/>): one large part of 416 × 404 that shows
+    /// The face of a device in the building window (<see cref="BuildingScreen"/>): one large part of its own size that shows
     /// what the device does (tank level, vehicle orders, robot list, sorting rules, drone routes). It is built once, shown
     /// for the device the window holds and refilled by the window four times a second and after every click; it never opens
     /// a screen of its own. Large graphics for it are in <see cref="UiFaces"/>.
@@ -23,6 +23,24 @@ namespace PlanetHarvest.UI
 
         protected abstract string ObjectName { get; }
 
+        /// <summary>
+        /// Size of the face. The window grows around it (ENTSCHEIDUNGEN.md #596): with the head, the message line and the
+        /// action row it may be at most <see cref="BuildingScreen.MaxWidth"/> × <see cref="BuildingScreen.MaxHeight"/>.
+        /// </summary>
+        public virtual Vector2 Size => new Vector2(BuildingScreen.Column, BuildingScreen.PartHeight);
+
+        /// <summary>
+        /// True: the window lays one glass under the whole face (faces drawn for a dark plate). A face of the "Gehäuse"
+        /// look returns false and brings its own glass, with its setting rows on the paint below it.
+        /// </summary>
+        public virtual bool Glazed => true;
+
+        /// <summary>The face has a key of its own for this help, so the head does not offer it a second time.</summary>
+        public virtual bool Offers(SheetFix fix) => false;
+
+        /// <summary>The frame of the window: pages and lists of the face open in it.</summary>
+        protected CasingWindow Casing => window.Frame;
+
         public void Initialize(EarthMining owner, BuildingScreen screen, RectTransform parent, float x, float y, float w, float h)
         {
             mining = owner;
@@ -34,6 +52,12 @@ namespace PlanetHarvest.UI
             root.sizeDelta = new Vector2(w, h);
             Build(w, h);
             root.gameObject.SetActive(false);
+        }
+
+        /// <summary>The face has the size it names now (a part with two sizes, like the depot with its list and one robot).</summary>
+        public void Fit(Vector2 size)
+        {
+            if (root && root.sizeDelta != size) root.sizeDelta = size;
         }
 
         protected abstract void Build(float w, float h);
@@ -118,21 +142,5 @@ namespace PlanetHarvest.UI
         }
 
         private static bool IsCapacity(string label) => label == BuildCardFacts.LabelCapacity || label == BuildCardFacts.LabelTank;
-
-        protected static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, int size, Color color,
-            TextRole role, bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
-        {
-            var label = UiKit.Label(parent, UiKit.Font, x, y, w, h, size, color, role, bold, alignment);
-            label.name = name;
-            return label;
-        }
-
-        protected static (Button button, TextMeshProUGUI label) Pill(RectTransform parent, string name, float x, float y, float w, float h,
-            float size, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
-        {
-            var pill = ScreenKit.Pill(parent, x, y, w, h, size, action, voice);
-            pill.button.name = name;
-            return pill;
-        }
     }
 }

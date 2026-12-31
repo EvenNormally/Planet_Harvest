@@ -7,101 +7,121 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of a drone receiver: its landing pad from above with the drones that fly to it, stand on it or leave it (each
-    /// comes from the bearing of its sender, whose number stands on the rim), the store as a vessel with material layers,
-    /// and one row per sender with its distance; a click opens the sender. Without a sender the place of the rows shows
-    /// what is missing.
+    /// Face of a drone receiver ("Gehäuse" look, ENTSCHEIDUNGEN.md #594), all of it on one glass: on the left the senders
+    /// whose route ends here with number, distance and state (a click opens the sender), from each of them a pipe with its
+    /// drones to the store on the right, a vessel with material layers. Below the key figures and what the store holds.
+    /// Without a sender its place shows what is missing. The receiver has nothing to set: routes are chosen at the sender.
     /// </summary>
     public sealed class ReceiverFace : DevicePart
     {
         public const string PartName = "Landeplatz", VesselName = "Empfangslager", SenderPrefix = "Anflug:";
-        private const int MaxSenders = CourierRules.SenderLimit, MaxDrones = MaxSenders * 3;
-        private const float PadSize = 196, SideX = 210, RowsY = 204, RowStep = 33, RowHeight = 30;
-        private const float RimSize = 176, SpotSize = 72, MarkSize = 18, MarkRadius = 86;
+        private const int MaxSenders = CourierRules.SenderLimit, MaxDrones = MaxSenders * 3, MaxMaterials = 6;
+        private const float Width = 560, Edge = 12, Inner = Width - Edge * 2;
+        private const float RowWidth = 220, RowHeight = 30, RowStep = 31, FlowHeight = MaxSenders * RowStep;
+        /// <summary>The pipes run between the rows and the vessel.</summary>
+        private const float PipeX = Edge + RowWidth + 6, PipeWidth = 150, VesselX = PipeX + PipeWidth + 6;
+        private const float StatsY = Edge + FlowHeight + 8, StatHeight = 64, MaterialsY = StatsY + StatHeight + 8, ChipHeight = 30, ChipWidth = 80;
+        /// <summary>Where along its way a pipe bends (shares of its width), and how far the pipes close up at the vessel.</summary>
+        private const float BendFrom = .35f, BendTo = .65f, Closer = .55f;
 
         private sealed class Row
         {
-            public int Id;
+            public int Id, Number = -1, Metres = -1;
+            public RectTransform Box;
             public Button Button;
-            public TextMeshProUGUI Name, Metres, Mark;
-            public Glide Distance;
-            public Image State, Plate;
-            public Written Seen, MetresSeen;
+            public Image Picture, State;
+            public TextMeshProUGUI Name, Distance;
+            public CasingFlow Pipe, Flow;
+            /// <summary>Height of its pipe at the row and at the vessel (shares, 0 = top).</summary>
+            public float From, To;
+            public bool Flies;
+        }
+
+        private sealed class Chip
+        {
+            public Image Picture;
+            public TextMeshProUGUI Amount;
+            public long Seen = -1;
         }
 
         private readonly Row[] rows = new Row[MaxSenders];
-        private readonly int[] metres = new int[MaxSenders], numbers = new int[MaxSenders];
-        private readonly PadDrone[] drones = new PadDrone[MaxDrones];
+        private readonly Chip[] chips = new Chip[MaxMaterials];
+        private readonly PipeDrone[] drones = new PipeDrone[MaxDrones];
         private Vessel vessel;
-        private StockView stock;
-        private Glide spot;
-        private GameObject missing;
+        private CasingStat senderStat, droneStat, freeStat, contentStat;
+        private TextMeshProUGUI missingName, more;
+        private RectTransform missing;
         private Image missingPicture;
+        private int revisionSeen = -1, sendersSeen, flyingSeen, moreSeen;
+        private long freeSeen, amountSeen, capacitySeen;
 
         /// <summary>Senders whose route ends here (tests).</summary>
         public int Senders { get; private set; }
 
         protected override string ObjectName => PartName;
-        public override GameObject First => rows[0].Button.gameObject.activeSelf ? rows[0].Button.gameObject : null;
+        public override Vector2 Size => new Vector2(Width, MaterialsY + ChipHeight + Edge);
+        public override bool Glazed => false;
+        public override GameObject First => rows[0].Box.gameObject.activeSelf ? rows[0].Button.gameObject : null;
 
         protected override void Build(float w, float h)
         {
-            BuildPad();
-            vessel = UiFaces.Container(root, VesselName, SideX, 0, w - SideX, 170);
-            stock = new StockView(root, SideX, 178, w - SideX, h - 178, 36);
-
-            for (int i = 0; i < MaxSenders; i++)
-            {
-                int index = i;
-                var row = rows[i];
-                (row.Button, row.Name) = Pill(root, SenderPrefix + i, 0, RowsY + i * RowStep, PadSize, RowHeight, 12, () => Open(index));
-                StoragePart.Tight(row.Name, 14, 62, RowHeight);
-                row.Name.alignment = TextAlignmentOptions.MidlineLeft;
-                var tile = (RectTransform)row.Button.transform;
-                row.State = UiKit.Box(tile, 5, 8, 3, RowHeight - 16, UiKit.Mint);
-                row.State.name = "Zustand";
-                row.Distance = StoragePart.Bar(tile, "Entfernungsbalken", 80, (RowHeight - 6) * .5f - 1, 56, 6, UiKit.Cyan);
-                row.Metres = Text(tile, "Entfernung", 140, 0, PadSize - 148, RowHeight - 2, 12, UiKit.Paper, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
-                row.Button.gameObject.SetActive(false);
-            }
-
-            // No sender yet: the building that is missing, with an arrow to the pad.
-            const float picture = 84, arrow = 48, thick = 34;
-            var group = UiKit.Box(root, 0, RowsY, PadSize, h - RowsY, Color.clear).rectTransform;
-            group.name = "Sender fehlt";
-            missing = group.gameObject;
-            UiFaces.Arrow(group, "Richtung", (PadSize - arrow) * .5f, 32 - thick * .5f, arrow, thick, UiKit.Steel, 90, 3);
-            missingPicture = UiKit.Picture(group, "Sender", null, (PadSize - picture) * .5f, 66, picture, picture);
-            missingPicture.color = new Color(1, 1, 1, .5f);
-            missing.SetActive(false);
-        }
-
-        /// <summary>The pad from above: rim, landing spot with its H, the numbers of the senders on the rim, the drones over it.</summary>
-        private void BuildPad()
-        {
-            var pad = ScreenKit.Panel(root, "Platz", 0, 0, PadSize, PadSize, 22).rectTransform;
-            const float middle = PadSize * .5f;
-            UiGauges.Ring(pad, "Rand", middle - RimSize * .5f, middle - RimSize * .5f, RimSize, UiKit.Steel, 2).Snap(1);
-            spot = UiGauges.Ring(pad, "Landefeld", middle - SpotSize * .5f, middle - SpotSize * .5f, SpotSize, UiKit.Steel, 5);
-            spot.Snap(1);
-            UiKit.Box(pad, middle - 13, middle - 14, 5, 28, UiKit.Steel).name = "Marke";
-            UiKit.Box(pad, middle + 8, middle - 14, 5, 28, UiKit.Steel).name = "Marke";
-            UiKit.Box(pad, middle - 8, middle - 2.5f, 16, 5, UiKit.Steel).name = "Marke";
-            for (int i = 0; i < MaxSenders; i++)
-            {
-                var row = rows[i] = new Row();
-                row.Plate = UiKit.Box(pad, 0, 0, MarkSize, MarkSize, UiKit.DeepTile);
-                row.Plate.name = "Senderrichtung";
-                UiKit.Round(row.Plate, MarkSize * .5f);
-                row.Mark = Text(row.Plate.rectTransform, "Nummer", 0, 0, MarkSize, MarkSize, 11, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-                row.Plate.gameObject.SetActive(false);
-            }
+            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, h).rectTransform;
+            for (int i = 0; i < MaxSenders; i++) rows[i] = MakeRow(glass, i);
+            vessel = UiFaces.Container(glass, VesselName, VesselX, Edge, w - Edge - VesselX, FlowHeight);
             for (int i = 0; i < MaxDrones; i++)
             {
-                var drone = UiKit.Picture(pad, "Drohne", IconKit.Get(Icon.Drone, UiKit.Paper), 0, 0, PadDrone.Size, PadDrone.Size);
-                drones[i] = drone.gameObject.AddComponent<PadDrone>();
-                drone.gameObject.SetActive(false);
+                var picture = CasingKit.Picture(glass, "Drohne", IconKit.Get(Icon.Drone, CasingKit.Cream), PipeX, Edge, PipeDrone.Size, PipeDrone.Size, Color.white);
+                drones[i] = picture.gameObject.AddComponent<PipeDrone>();
+                picture.gameObject.SetActive(false);
             }
+
+            // No sender yet: the building that is missing, where the rows would stand.
+            const float node = 84;
+            missing = CasingKit.Box(glass, Edge, Edge, RowWidth, FlowHeight, Color.clear).rectTransform;
+            missing.name = "Sender fehlt";
+            missingPicture = CasingGauges.Node(missing, "Sender", (RowWidth - node) * .5f, (FlowHeight - node) * .5f, node, null);
+            missingPicture.color = new Color(1, 1, 1, .5f);
+            missingName = CasingKit.Text(missing, "Hinweis", 0, (FlowHeight + node) * .5f + 4, RowWidth, 24, 15, CasingKit.LampWarn, TextRole.Value, true,
+                TextAlignmentOptions.Center);
+            missing.gameObject.SetActive(false);
+
+            const float narrow = 104, middle = 128, gap = CasingKit.Gap;
+            senderStat = CasingGauges.Stat(glass, "Senderzahl", Edge, StatsY, narrow, StatHeight, null);
+            droneStat = CasingGauges.Stat(glass, "Drohnenzahl", Edge + narrow + gap, StatsY, narrow, StatHeight, null);
+            freeStat = CasingGauges.Stat(glass, "Platz", Edge + (narrow + gap) * 2, StatsY, middle, StatHeight, null);
+            const float last = (narrow + gap) * 2 + middle + gap;
+            contentStat = CasingGauges.Stat(glass, "Inhalt", Edge + last, StatsY, Inner - last, StatHeight, null, true);
+
+            for (int i = 0; i < MaxMaterials; i++)
+            {
+                float x = Edge + i * ChipWidth;
+                var chip = chips[i] = new Chip { Picture = CasingKit.Picture(glass, "Material", null, x, MaterialsY + 3, 24, 24, Color.white) };
+                chip.Amount = CasingKit.Text(glass, "Menge", x + 28, MaterialsY, ChipWidth - 32, ChipHeight, 14, CasingKit.Cream, TextRole.Caption, true);
+                chip.Picture.gameObject.SetActive(false);
+                chip.Amount.gameObject.SetActive(false);
+            }
+            more = CasingKit.Text(glass, "Weitere", Edge + MaxMaterials * ChipWidth, MaterialsY, Inner - MaxMaterials * ChipWidth, ChipHeight, 14, CasingKit.Dim,
+                TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
+        }
+
+        private Row MakeRow(RectTransform glass, int index)
+        {
+            var row = new Row
+            {
+                Pipe = CasingGauges.Path(glass, "Weg", PipeX, Edge, PipeWidth, FlowHeight, CasingKit.Track, false, 6),
+                Flow = CasingGauges.Path(glass, "Flug", PipeX, Edge, PipeWidth, FlowHeight, CasingKit.GlassLine, true, 3)
+            };
+            row.Box = CasingKit.Tile(glass, "Sender", Edge, Edge + index * RowStep, RowWidth, RowHeight).rectTransform;
+            row.Button = CasingControls.ListRow(row.Box, SenderPrefix + index, 2, 2, RowWidth - 4, RowHeight - 4, () => Open(index));
+            var on = (RectTransform)row.Button.transform;
+            row.Picture = CasingKit.Picture(on, "Bild", null, 5, 1, 24, 24, Color.white);
+            row.Name = CasingKit.Text(on, "Name", 36, 0, 84, RowHeight - 4, 14, CasingKit.Cream, TextRole.Value, true);
+            row.Distance = CasingKit.Text(on, "Entfernung", 122, 0, 62, RowHeight - 4, 13, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+            row.State = CasingKit.Picture(on, "Zustand", null, RowWidth - 4 - 24, 5, 16, 16, Color.white);
+            row.Box.gameObject.SetActive(false);
+            row.Pipe.gameObject.SetActive(false);
+            row.Flow.gameObject.SetActive(false);
+            return row;
         }
 
         private void Open(int index)
@@ -109,26 +129,43 @@ namespace PlanetHarvest.UI
             if (rows[index].Id > 0) mining.OpenDevice(DeviceTarget.Building(rows[index].Id));
         }
 
+        // ------------------------------------------------------------------ filling
+
         protected override void Fill()
         {
             var ledger = mining.Buildings.Ledger;
             var receiver = ledger.Find(target.Id);
             if (receiver == null || receiver.Content == null) return;
+            if (revisionSeen != Localization.Revision) Forget();
             UiFaces.Layers(vessel, receiver.Content);
-            stock.Fill(receiver.Content);
-            stock.Amount.Colour = receiver.Content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
 
-            var here = mining.Buildings.PadOf(receiver.Id);
-            Senders = FillSenders(ledger, receiver, here);
-            if (missing.activeSelf != (Senders == 0)) missing.SetActive(Senders == 0);
-            if (Senders == 0) missingPicture.sprite = GameIcons.Build("dronesender");
-            FillDrones(ledger, receiver, here);
+            ReadSenders(ledger, receiver);
+            int flying = FillDrones(ledger, receiver);
+            FillRows(ledger);
+            FillFigures(ledger, receiver, flying);
+            FillMaterials(receiver.Content);
         }
 
-        /// <summary>Rows and rim numbers of the senders whose route ends here; returns how many there are.</summary>
-        private int FillSenders(BuildingLedger ledger, Building receiver, Vector3? here)
+        /// <summary>Another language: everything that is only written on a change is written again.</summary>
+        private void Forget()
         {
-            int used = 0, number = 0, farthest = 1;
+            revisionSeen = Localization.Revision;
+            sendersSeen = flyingSeen = moreSeen = -1;
+            freeSeen = amountSeen = capacitySeen = -1;
+            foreach (var row in rows) row.Number = row.Metres = -1;
+            foreach (var chip in chips) chip.Seen = -1;
+            senderStat.SetCaption(Localization.Text("receiver.senders"));
+            droneStat.SetCaption(Localization.Text("receiver.flying"));
+            freeStat.SetCaption(Localization.Text("receiver.free"));
+            contentStat.SetCaption(Localization.Text("device.content"));
+            missingName.text = Localization.Text("receiver.none");
+        }
+
+        /// <summary>The senders whose route ends here, with number, distance and state.</summary>
+        private void ReadSenders(BuildingLedger ledger, Building receiver)
+        {
+            var here = mining.Buildings.PadOf(receiver.Id);
+            int used = 0, number = 0;
             for (int i = 0; i < ledger.Count && used < MaxSenders; i++)
             {
                 var sender = ledger[i];
@@ -137,120 +174,223 @@ namespace PlanetHarvest.UI
                 number++;
                 if (sender.Config == null || CourierRules.Target(sender.Config) != receiver.Id) continue;
                 var there = mining.Buildings.PadOf(sender.Id);
-                rows[used].Id = sender.Id;
-                numbers[used] = number;
-                metres[used] = here.HasValue && there.HasValue ? Mathf.RoundToInt(CourierRules.FlightLength(there.Value, here.Value)) : 0;
-                farthest = Mathf.Max(farthest, metres[used]);
-                used++;
+                int metres = here.HasValue && there.HasValue ? Mathf.RoundToInt(CourierRules.FlightLength(there.Value, here.Value)) : 0;
+                var row = rows[used++];
+                row.Id = sender.Id;
+                if (row.Number != number)
+                {
+                    row.Number = number;
+                    row.Name.text = Localization.Format("courier.sender", number);
+                }
+                if (row.Metres == metres) continue;
+                row.Metres = metres;
+                row.Distance.text = Localization.Format("unit.m", metres);
             }
+            for (int i = used; i < MaxSenders; i++) rows[i].Id = 0;
+            Senders = used;
+            // Few rows stand in the middle of the picture; the pipes close up towards the vessel.
+            for (int i = 0; i < MaxSenders; i++)
+            {
+                rows[i].From = (Top + i * RowStep + RowHeight * .5f) / FlowHeight;
+                rows[i].To = .5f + (rows[i].From - .5f) * Closer;
+            }
+        }
+
+        /// <summary>Where the first row stands, from the upper edge of the picture.</summary>
+        private float Top => (FlowHeight - Mathf.Max(1, Senders) * RowStep) * .5f;
+
+        private void FillRows(BuildingLedger ledger)
+        {
+            // Without a sender one pipe that carries nothing leads from the gap to the store.
             for (int i = 0; i < MaxSenders; i++)
             {
                 var row = rows[i];
-                bool shown = i < used;
-                StoragePart.Show((RectTransform)row.Button.transform, shown);
-                StoragePart.Show(row.Plate.rectTransform, shown);
-                if (!shown)
-                {
-                    row.Id = 0;
-                    continue;
-                }
-                var sender = ledger.Find(row.Id);
-                if (row.Seen.Changed(numbers[i]))
-                {
-                    row.Name.text = Localization.Format("courier.sender", numbers[i]);
-                    row.Mark.text = Localization.Format("unit.count", numbers[i]);
-                }
-                if (row.MetresSeen.Changed(metres[i])) row.Metres.text = Localization.Format("unit.m", metres[i]);
-                row.Distance.Set(metres[i] / (float)farthest);
-                Color32 tone = !CourierRules.Enabled(sender.Config) || sender.Paused ? UiKit.Steel
-                    : CourierRules.Problem(ledger, sender) != null ? UiKit.Pink : UiKit.Mint;
-                if (!tone.Equals((Color32)row.State.color)) row.State.color = tone;
-                Vector2 at = Bearing(here, mining.Buildings.PadOf(row.Id)) * MarkRadius;
-                const float corner = (PadSize - MarkSize) * .5f;
-                row.Plate.rectTransform.anchoredPosition = new Vector2(corner + at.x, -corner + at.y);
+                bool there = i < Senders, piped = there || i == 0;
+                Show(row.Box, there);
+                Show(row.Pipe, piped);
+                Show(row.Flow, piped);
+                if (!piped) continue;
+                Lay(row.Pipe.Shape, row);
+                Lay(row.Flow.Shape, row);
+                var sender = there ? ledger.Find(row.Id) : null;
+                bool still = sender == null || !CourierRules.Enabled(sender.Config) || sender.Paused;
+                row.Flow.Rate = row.Flies && !still ? 1.5f : 0;
+                Tint(row.Flow.Shape, row.Flies ? CasingKit.Readout : CasingKit.GlassLine);
+                if (sender == null) continue;
+                var at = new Vector2(Edge, -(Edge + Top + i * RowStep));
+                if (row.Box.anchoredPosition != at) row.Box.anchoredPosition = at;
+                Put(row.Picture, GameIcons.Build(sender.Entry.Id));
+                Put(row.State, still ? IconKit.Get(Icon.StateCross, CasingKit.Dim) : CourierRules.Problem(ledger, sender) != null
+                    ? IconKit.Get(Icon.StateTriangle, CasingKit.LampFault) : IconKit.Get(Icon.StateTick, CasingKit.LampOk));
             }
-            return used;
+            Show(missing, Senders == 0);
+            if (Senders == 0) Put(missingPicture, GameIcons.Build("dronesender"));
         }
 
-        private void FillDrones(BuildingLedger ledger, Building receiver, Vector3? here)
+        private static void Lay(CasingShape shape, Row row)
+        {
+            shape.SetPoint(0, 0, row.From);
+            shape.SetPoint(1, BendFrom, row.From);
+            shape.SetPoint(2, BendTo, row.To);
+            shape.SetPoint(3, 1, row.To);
+        }
+
+        /// <summary>Puts the drones of this receiver onto the pipes of their senders; returns how many are under way.</summary>
+        private int FillDrones(BuildingLedger ledger, Building receiver)
         {
             var couriers = ledger.Couriers;
-            int used = 0;
-            bool landed = false;
-            for (int i = 0; i < couriers.Count && used < MaxDrones; i++)
+            int used = 0, flying = 0;
+            foreach (var row in rows) row.Flies = false;
+            for (int i = 0; i < couriers.Count; i++)
             {
                 var courier = couriers[i];
                 if (courier.Receiver != receiver.Id) continue;
-                landed |= courier.Phase == CourierPhase.Unloading;
-                drones[used++].Show(courier, Bearing(here, mining.Buildings.PadOf(courier.Sender)));
+                flying++;
+                // A drone whose sender has another route by now still lands here, but has no pipe any more.
+                var way = RowOf(courier.Sender);
+                if (way == null || used >= MaxDrones) continue;
+                way.Flies = true;
+                drones[used++].Follow(courier, way);
             }
-            for (int i = used; i < MaxDrones; i++) drones[i].Show(null, default);
-            Color32 tone = landed ? UiKit.Mint : used > 0 ? UiKit.Cyan : UiKit.Steel;
-            if (!tone.Equals((Color32)spot.Shape.color)) spot.Shape.color = tone;
+            for (int i = used; i < MaxDrones; i++) drones[i].Follow(null, null);
+            return flying;
         }
 
-        /// <summary>Direction on the pad's ground in which another pad lies (length 1); up on the picture is towards the planet's pole.</summary>
-        private static Vector2 Bearing(Vector3? here, Vector3? there)
+        private Row RowOf(int sender)
         {
-            if (!here.HasValue || !there.HasValue) return Vector2.up;
-            Vector3 up = here.Value.normalized, offset = there.Value - here.Value;
-            Vector3 east = Vector3.Cross(Mathf.Abs(up.y) < .95f ? Vector3.up : Vector3.right, up).normalized, north = Vector3.Cross(up, east);
-            var flat = new Vector2(Vector3.Dot(offset, east), Vector3.Dot(offset, north));
-            return flat.sqrMagnitude > .0001f ? flat.normalized : Vector2.up;
+            for (int i = 0; i < Senders; i++) if (rows[i].Id == sender) return rows[i];
+            return null;
         }
 
-        /// <summary>A courier drone over the pad; follows its progress every frame without allocating.</summary>
-        private sealed class PadDrone : MonoBehaviour
+        private void FillFigures(BuildingLedger ledger, Building receiver, int flying)
         {
-            public const float Size = 24;
-            private const float Near = 14, Far = 72;
+            const long unit = HarvestInventory.CubicMetre;
+            if (sendersSeen != Senders)
+            {
+                sendersSeen = Senders;
+                senderStat.Set(Localization.Format("unit.count", Senders));
+            }
+            if (flyingSeen != flying)
+            {
+                flyingSeen = flying;
+                droneStat.Set(Localization.Format("unit.count", flying));
+            }
+            // Room that is not promised to a drone under way.
+            long free = CourierRules.FreeRoom(receiver, ledger.Couriers) / unit;
+            if (freeSeen != free)
+            {
+                freeSeen = free;
+                freeStat.Set(Localization.Format("unit.m3", free));
+                freeStat.Value.color = free <= 0 ? CasingKit.LampWarn : CasingKit.Cream;
+            }
+            var content = receiver.Content;
+            long amount = content.Amount / unit, capacity = content.Capacity / unit;
+            contentStat.Bar.Set(content.Capacity > 0 ? (float)((double)content.Amount / content.Capacity) : 0);
+            Tint(contentStat.Bar.Shape, content.Free <= 0 ? CasingKit.LampWarn : CasingKit.Readout);
+            if (amountSeen == amount && capacitySeen == capacity) return;
+            amountSeen = amount;
+            capacitySeen = capacity;
+            contentStat.Set(Localization.Format("device.fill", amount, capacity));
+        }
+
+        /// <summary>What the store holds, one picture with its amount per material; the rest as a number.</summary>
+        private void FillMaterials(HarvestInventory content)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            int used = 0, rest = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                long amount = content.AmountOf((MaterialId)m);
+                if (amount <= 0) continue;
+                if (used >= MaxMaterials) { rest++; continue; }
+                var chip = chips[used++];
+                Show(chip.Picture, true);
+                Show(chip.Amount, true);
+                Put(chip.Picture, GameIcons.Material((MaterialId)m));
+                if (chip.Seen == amount / unit) continue;
+                chip.Seen = amount / unit;
+                chip.Amount.text = Localization.Format("unit.m3", chip.Seen);
+            }
+            for (; used < MaxMaterials; used++)
+            {
+                Show(chips[used].Picture, false);
+                Show(chips[used].Amount, false);
+            }
+            if (moreSeen == rest) return;
+            moreSeen = rest;
+            more.text = rest > 0 ? Localization.Format("mast.more", rest) : string.Empty;
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private static void Show(Component part, bool on)
+        {
+            if (part.gameObject.activeSelf != on) part.gameObject.SetActive(on);
+        }
+
+        private static void Put(Image picture, Sprite sprite)
+        {
+            if (picture.sprite != sprite) picture.sprite = sprite;
+            if (picture.enabled != (bool)sprite) picture.enabled = sprite;
+        }
+
+        private static void Tint(Graphic graphic, Color32 colour)
+        {
+            if (!((Color32)graphic.color).Equals(colour)) graphic.color = colour;
+        }
+
+        /// <summary>A courier drone on the pipe of its sender; follows its progress every frame without allocating.</summary>
+        private sealed class PipeDrone : MonoBehaviour
+        {
+            public const float Size = 22;
+            private const float Aside = 5;
             private Courier courier;
-            private Vector2 direction;
+            private Row row;
             private RectTransform rect;
             private Image image;
             private float at;
 
-            /// <summary>Follows <paramref name="shown"/>, which comes from <paramref name="from"/>; null hides the drone.</summary>
-            public void Show(Courier shown, Vector2 from)
+            /// <summary>Follows <paramref name="next"/> on the pipe of <paramref name="way"/>; null hides the drone.</summary>
+            public void Follow(Courier next, Row way)
             {
                 if (!rect)
                 {
                     rect = (RectTransform)transform;
                     image = GetComponent<Image>();
                 }
-                bool other = shown != courier;
-                courier = shown;
-                direction = from;
-                if (gameObject.activeSelf != (shown != null)) gameObject.SetActive(shown != null);
-                if (shown == null) return;
-                if (other) at = Away;
+                bool other = next != courier;
+                courier = next;
+                row = way;
+                if (gameObject.activeSelf != (next != null)) gameObject.SetActive(next != null);
+                if (next == null) return;
+                if (other) at = Along;
                 Place();
             }
 
-            /// <summary>How far away it is, 0 = on the pad, 1 = at its sender.</summary>
-            private float Away => courier.Phase switch
+            /// <summary>Place on the pipe, 0 = sender, 1 = receiver.</summary>
+            private float Along => courier.Phase switch
             {
-                CourierPhase.Loading => 1,
-                CourierPhase.Out => 1 - courier.Progress,
-                CourierPhase.Unloading => 0,
-                _ => courier.Progress
+                CourierPhase.Loading => 0,
+                CourierPhase.Out => courier.Progress,
+                CourierPhase.Unloading => 1,
+                _ => 1 - courier.Progress
             };
 
             private void Update()
             {
                 if (courier == null) return;
-                at = UiMotion.Approach(at, Mathf.Clamp01(Away), Time.unscaledDeltaTime);
+                at = UiMotion.Approach(at, Mathf.Clamp01(Along), Time.unscaledDeltaTime);
                 Place();
             }
 
             private void Place()
             {
-                Vector2 place = direction * Mathf.Lerp(Near, Far, at);
-                const float corner = (PadSize - Size) * .5f;
-                rect.anchoredPosition = new Vector2(corner + place.x, -corner + place.y);
+                // The way out runs above the pipe, the way home below it.
+                float height = Mathf.Lerp(row.From, row.To, Mathf.InverseLerp(BendFrom, BendTo, at)) * FlowHeight;
+                float aside = courier.Phase == CourierPhase.Back ? Aside : -Aside;
+                rect.anchoredPosition = new Vector2(PipeX + at * PipeWidth - Size * .5f, -(Edge + height + aside - Size * .5f));
                 // Loaded drones are orange like every load on its way, empty ones pale.
-                Color32 tone = courier.Cargo.Amount > 0 ? UiKit.Orange : UiKit.Paper;
-                if (!tone.Equals((Color32)image.color)) image.color = tone;
+                Tint(image, courier.Cargo.Amount > 0 ? UiKit.Orange : CasingKit.Cream);
             }
         }
     }

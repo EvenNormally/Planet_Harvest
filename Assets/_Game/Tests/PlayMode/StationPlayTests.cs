@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using PlanetHarvest.Art;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
@@ -282,6 +283,7 @@ namespace PlanetHarvest.Tests
             yield return Picture(game, "station_pulte", new Vector3(-8, 1.1f, 0), new Vector3(.2f, 0, 1), 6);
             yield return Picture(game, "station_kuppel", new Vector3(0, 1.1f, -5.6f), Vector3.back, 0);
             yield return Picture(game, "station_kuppel_fenster", new Vector3(0, 1.1f, -9.4f), Vector3.back, 8);
+            yield return Picture(game, "station_kuppel_seite", new Vector3(1.5f, 1.1f, -7.4f), new Vector3(-.2f, 0, -1), 0);
             yield return Picture(game, "station_quartier", new Vector3(4.6f, 1.1f, 0), Vector3.right, 0);
             // From outside the player stays aboard; only the camera leaves.
             mining.Place(CrewLocation.Station, hub.ToWorld(hub.Layout.Arrival), hub.transform.rotation);
@@ -300,6 +302,79 @@ namespace PlanetHarvest.Tests
             lens.fieldOfView = 12;
             yield return GameDriver.Evidence("station_vom_boden", .3f);
             Object.Destroy(lens.gameObject);
+        }
+
+        /// <summary>
+        /// The planet in the windows: aboard a whole stand-in globe hangs before the live planet, turned like it, and takes a
+        /// new snapshot when somebody mines; back on the ground nothing of it is left in the sky.
+        /// </summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheWindowsShowAWholePlanetThatFollowsTheMining()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var mining = game.Miner;
+            var hub = mining.Hub;
+            var window = hub.Window;
+            Assert.NotNull(window);
+            Assert.IsFalse(window.Shown, "never seen from the ground");
+            Assert.IsNull(window.Globe.MeshOf(0), "and no work is spent on it there");
+
+            // In the cupola, looking out: the panorama side is -Z.
+            mining.Place(CrewLocation.Station, hub.ToWorld(new Vector3(0, 1.1f, -5.6f)), hub.ToWorld(Quaternion.LookRotation(Vector3.back, Vector3.up)));
+            game.Look(0);
+            for (float end = Time.realtimeSinceStartup + 20; !window.Shown && Time.realtimeSinceStartup < end;) yield return null;
+            Assert.IsTrue(window.Shown, "the globe is there within a few seconds");
+            Assert.IsTrue(window.Complete);
+            for (int face = 0; face < Art.GlobeMath.Faces; face++) Assert.NotNull(window.Globe.MeshOf(face), "face " + face);
+
+            yield return null;
+            var planet = mining.Planet;
+            Vector3 centre = planet.transform.position, station = hub.transform.position, globe = window.Globe.transform.position;
+            float orbit = Vector3.Distance(station, centre), scale = window.Globe.transform.lossyScale.x;
+            // The station has flown on for a part of a frame since the globe was placed: up to a metre.
+            Assert.Less(Vector3.Distance(WindowPlanetRules.Position(station, centre), globe), 1.5f, "it stands where the rules say");
+            Assert.AreEqual(WindowPlanetRules.Scale(orbit, planet.Earth.Radius), scale, .005f);
+            Assert.Less(Quaternion.Angle(planet.transform.rotation, window.Globe.transform.rotation), .1f, "the side below the station is the side one sees");
+            Vector3 eye = mining.GetComponentInChildren<Camera>().transform.position;
+            Assert.IsTrue(WindowPlanetRules.Hides(eye, globe, planet.Earth.Radius * scale, centre, planet.Earth.Radius), "the live planet lies behind it");
+
+            // Somebody digs below the station: the window follows.
+            int snapshots = window.Globe.Snapshots, removed = planet.Data.RemovedCount;
+            Vector3 below = planet.transform.InverseTransformPoint(station).normalized;
+            Assert.IsTrue(planet.TryGround(below, out _, out _, out var cell), "ground below the station");
+            var pack = new HarvestInventory(50 * HarvestInventory.CubicMetre);
+            Assert.IsTrue(planet.TryMine(pack, cell, out _));
+            Assert.Greater(planet.Data.RemovedCount, removed);
+            for (float end = Time.realtimeSinceStartup + 20; window.Globe.Snapshots == snapshots && Time.realtimeSinceStartup < end;) yield return null;
+            Assert.Greater(window.Globe.Snapshots, snapshots, "a new snapshot after mining");
+            Assert.IsTrue(window.Shown, "the old picture stays meanwhile");
+
+            // A large pit below the station: the planet in the window gets the dent, in its ground and in its colour.
+            float original = planet.Earth.SurfaceRadius(below);
+            const float pit = 36;
+            var job = new ExcavationJob(ExcavationShape.Sphere(below * (original - 6) / planet.CellSize, pit / planet.CellSize),
+                new HarvestInventory(400000 * GameDriver.Unit), mining.IsFoundation);
+            mining.Excavations.RunNow(job);
+            Assert.Greater(job.Mined, 1000, "a pit");
+            GlobeMath.Locate(below, WindowPlanetRules.Quads, out int side, out float x, out float y);
+            int vertex = Mathf.RoundToInt(y) * (WindowPlanetRules.Quads + 1) + Mathf.RoundToInt(x);
+            float shownRadius = original;
+            for (float end = Time.realtimeSinceStartup + 60; Time.realtimeSinceStartup < end;)
+            {
+                yield return null;
+                if (!window.Globe.Ready) continue;
+                shownRadius = window.Globe.MeshOf(side).vertices[vertex].magnitude;
+                if (shownRadius < original - 10) break;
+            }
+            Assert.Less(shownRadius, original - 10, "the pit is in the window's planet");
+            Assert.AreEqual((Color32)GlobeMath.Rock(original - shownRadius), window.Globe.MeshOf(side).colors32[vertex], "bare rock where it was dug");
+            yield return Picture(game, "station_kuppel_abbau", new Vector3(0, 1.1f, -9.4f), Vector3.back, 8);
+
+            mining.ArriveAt(CrewLocation.Planet);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(window.Shown, "back on the ground it is gone");
         }
 
         /// <summary>A second camera for a picture from outside; the player's own eyes belong to the player every frame.</summary>

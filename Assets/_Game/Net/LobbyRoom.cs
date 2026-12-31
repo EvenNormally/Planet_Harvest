@@ -8,6 +8,7 @@ using PlanetHarvest.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -66,14 +67,15 @@ namespace PlanetHarvest.Net
         public Characters.CharacterRig RigOf(int index) =>
             index >= 0 && index < remotes.Count && remotes[index].Figure ? remotes[index].Figure.Rig : null;
 
-        private TMP_FontAsset font;
-        private TextMeshProUGUI heading, status, hint, startHeading;
+        private CasingWindow lobbyWindow, startWindow;
+        private TextMeshProUGUI hint, startSlot, startState;
         private readonly TextMeshProUGUI[] seatNames = new TextMeshProUGUI[CrewRoster.MaxPlayers];
         private readonly Image[] seatLamps = new Image[CrewRoster.MaxPlayers];
-        private Image statusLamp;
-        private GameObject inviteButton;
-        private RectTransform startDialog;
+        private CasingKey inviteKey, leaveKey, startKey, startBack;
+        /// <summary>The slot chosen on the title screen holds a save: the expedition continues instead of starting new.</summary>
+        private bool slotUsed;
         private int language = -1, hints = -1;
+        private bool pointerFree, startShown;
         /// <summary>Whoever is there when this player enters is no arrival: heard are only those who come later.</summary>
         private bool rosterSeen, roomKnown;
 
@@ -301,12 +303,15 @@ namespace PlanetHarvest.Net
                     else SendPose();
                 }
             }
-            if (player && console && player.InteractPressed && CrewSession.Hosting && online && !startDialog.gameObject.activeSelf
+            if (player && console && player.InteractPressed && CrewSession.Hosting && online && !StartOpen
                 && (player.transform.position - console.position).sqrMagnitude < ConsoleReach * ConsoleReach)
             {
                 SoundBoard.Play(SoundId.LobbyConsole);
                 OpenStart(true);
             }
+            else if (StartOpen && (Keyboard.current?.escapeKey.wasPressedThisFrame == true || Gamepad.current?.buttonEast.wasPressedThisFrame == true))
+                CasingBack.Handle();
+            FollowFocus();
             float blend = 1 - Mathf.Exp(-12 * Time.deltaTime);
             foreach (var remote in remotes)
             {
@@ -415,7 +420,6 @@ namespace PlanetHarvest.Net
 
         private void BuildHud()
         {
-            font = UiKit.Font;
             var canvas = new GameObject("Lobbyanzeige", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
@@ -425,50 +429,103 @@ namespace PlanetHarvest.Net
             var screen = (RectTransform)canvas.transform;
             if (!EventSystem.current) new GameObject("Menü-Eingabe", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
-            var card = UiKit.Box(screen, 24, 24, 460, 340, UiKit.Deep);
-            UiKit.Round(card, 24);
-            var panel = card.rectTransform;
-            UiKit.Raster(panel);
-            heading = UiKit.Label(panel, font, 24, 12, 412, 34, 24, UiKit.Paper, true);
-            statusLamp = UiGauges.Lamp(panel, "Sitzungslampe", 24, 54);
-            status = UiKit.Label(panel, font, 44, 48, 392, 24, 14, UiKit.Paper);
-            for (int i = 0; i < seatNames.Length; i++)
-            {
-                var seat = UiKit.Box(panel, 24, 80 + i * 32, 412, 28, UiKit.DeepTile);
-                seat.name = "Platz " + (i + 1);
-                UiKit.Round(seat, 14);
-                seatLamps[i] = UiGauges.Lamp(seat.rectTransform, "Platzlampe", 12, 8);
-                seatNames[i] = UiKit.Label(seat.rectTransform, font, 34, 1, 366, 26, 15, UiKit.Paper, TextRole.Value, true);
-            }
-            hint = UiKit.Label(panel, font, 24, 214, 412, 58, 14, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
-            var invite = FrameKit.Tile(panel, 24, 282, 202, 40, 15, Icon.ActLink, () => CrewSession.Lobby?.InviteFriends());
-            invite.label.text = Localization.Text("lobby.invite");
-            inviteButton = invite.button.gameObject;
-            inviteButton.SetActive(CrewSession.OverSteam);
-            var leave = FrameKit.Tile(panel, 234, 282, 202, 40, 15, Icon.ActOpen, CrewSession.Leave, ButtonVoice.Back);
-            leave.label.text = Localization.Text("lobby.leave");
-
-            startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 258), UiKit.Deep);
-            UiKit.Raster(startDialog);
-            startHeading = UiKit.Label(startDialog, font, 24, 16, 372, 38, 22, UiKit.Paper, true);
-            // The slot was chosen on the title screen: an empty slot starts new, a used one continues (never overwritten).
-            bool used = Core.SaveSlots.HasSave(Core.SaveSlots.Folder, Core.SaveSlots.Active);
-            var fresh = FrameKit.Tile(startDialog, 24, 68, 372, 46, 17, Icon.ActMine, () => StartGame(false), ButtonVoice.None);
-            fresh.label.text = Localization.Text("lobby.new");
-            fresh.button.interactable = !used;
-            var load = FrameKit.Tile(startDialog, 24, 124, 372, 46, 17, Icon.ActUnload, () => StartGame(true), ButtonVoice.None);
-            load.label.text = Localization.Text("lobby.load");
-            load.button.interactable = used;
-            var back = FrameKit.Tile(startDialog, 24, 190, 372, 46, 17, Icon.StateCross, () => OpenStart(false), ButtonVoice.Back);
-            back.label.text = Localization.Text("lobby.back");
-            startDialog.gameObject.SetActive(false);
+            BuildCard(screen);
+            BuildStart(screen);
             if (emotes) canvas.AddComponent<EmoteWheel>().Initialize(() => emotes, screen);
         }
 
+        /// <summary>The card of the room at the upper left: session, seats, what to do next, invite and leave.</summary>
+        private void BuildCard(RectTransform screen)
+        {
+            const float width = 440, inner = width - CasingKit.Pad * 2, seatHeight = 30, seatStep = seatHeight + 4, hintHeight = 64;
+            const float glassHeight = CrewRoster.MaxPlayers * seatStep - 4 + CasingKit.Gap * 2, hintTop = glassHeight + CasingKit.Gap,
+                keyTop = hintTop + hintHeight + CasingKit.Gap, content = keyTop + CasingKit.KeyHeight;
+            var card = (RectTransform)new GameObject("Lobbykarte", typeof(RectTransform)).transform;
+            card.SetParent(screen, false);
+            card.anchorMin = card.anchorMax = card.pivot = Vector2.up;
+            card.anchoredPosition = new Vector2(24, -24);
+            card.sizeDelta = new Vector2(width, CasingFrame.FullHead + CasingKit.Gap + content + CasingKit.Pad);
+            lobbyWindow = CasingFrame.Dress(card, "Lobbykarte", null, true);
+
+            var glass = CasingKit.Pane(lobbyWindow.Main, "Crew", 0, 0, inner, glassHeight, false).rectTransform;
+            for (int i = 0; i < seatNames.Length; i++)
+            {
+                var seat = CasingKit.Tile(glass, "Platz " + (i + 1), CasingKit.Gap, CasingKit.Gap + i * seatStep, inner - CasingKit.Gap * 2, seatHeight).rectTransform;
+                seatLamps[i] = CasingKit.Lamp(seat, "Platzlampe", 11, 8, 14);
+                seatNames[i] = CasingKit.Text(seat, "Name", 36, 0, inner - CasingKit.Gap * 2 - 48, seatHeight, 15, CasingKit.Cream, TextRole.Value, true);
+            }
+            var note = CasingKit.Sunk(lobbyWindow.Main, "Hinweis", 0, hintTop, inner, hintHeight).rectTransform;
+            hint = CasingKit.Text(note, "Text", 12, 5, inner - 24, hintHeight - 10, 13, CasingKit.Dim, TextRole.Hint);
+
+            // Steam only: over LAN there is nobody to invite and "leave" takes the whole row.
+            bool steam = CrewSession.OverSteam;
+            float half = (inner - CasingKit.Gap) * .5f;
+            leaveKey = CasingControls.Key(lobbyWindow.Main, "Lobby:Verlassen", 0, keyTop, steam ? half : inner, CasingKit.KeyHeight, CrewSession.Leave,
+                KeyLook.Plain, ButtonVoice.Back);
+            leaveKey.SetSymbol(IconKit.Get(Icon.ActOpen, CasingKit.Cream));
+            inviteKey = CasingControls.Key(lobbyWindow.Main, "Lobby:Einladen", half + CasingKit.Gap, keyTop, half, CasingKit.KeyHeight,
+                () => CrewSession.Lobby?.InviteFriends(), KeyLook.Primary);
+            inviteKey.SetSymbol(IconKit.Get(Icon.ActLink, CasingKit.OnPrimary));
+            inviteKey.Show(steam);
+        }
+
+        /// <summary>
+        /// The question at the console. The slot was chosen on the title screen: an empty slot starts new, a used one
+        /// continues (never overwritten), so there is exactly one way to start.
+        /// </summary>
+        private void BuildStart(RectTransform screen)
+        {
+            const float width = 440, inner = width - CasingKit.Pad * 2, half = (inner - CasingKit.Gap) * .5f, glassHeight = 52,
+                keyTop = glassHeight + CasingKit.Gap, content = keyTop + CasingKit.KeyHeight;
+            slotUsed = Core.SaveSlots.HasSave(Core.SaveSlots.Folder, Core.SaveSlots.Active);
+            startWindow = CasingFrame.Window(screen, "Expeditionsstart",
+                new Vector2(width, CasingFrame.PlainHead + CasingKit.Gap + content + CasingKit.Pad), WindowPlace.Centre, () => OpenStart(false));
+            var glass = CasingKit.Pane(startWindow.Main, "Spielstand", 0, 0, inner, glassHeight, false).rectTransform;
+            startSlot = CasingKit.Text(glass, "Platz", 16, 0, 180, glassHeight, 17, CasingKit.Cream, TextRole.Value, true);
+            startState = CasingKit.Text(glass, "Zustand", 204, 0, inner - 220, glassHeight, 15, slotUsed ? CasingKit.Readout : CasingKit.LampOk, TextRole.Value,
+                true, TextAlignmentOptions.MidlineRight);
+            startBack = CasingControls.Key(startWindow.Main, "Expeditionsstart:Zurück", 0, keyTop, half, CasingKit.KeyHeight, () => OpenStart(false),
+                KeyLook.Plain, ButtonVoice.Back);
+            startBack.SetGlyph(CasingGlyph.Back);
+            startKey = CasingControls.Key(startWindow.Main, "Expeditionsstart:Starten", half + CasingKit.Gap, keyTop, half, CasingKit.KeyHeight,
+                () => StartGame(slotUsed), KeyLook.Primary, ButtonVoice.None);
+            startKey.SetSymbol(IconKit.Get(slotUsed ? Icon.ActUnload : Icon.ActMine, CasingKit.OnPrimary));
+            // The selection stays inside the question: the card behind the veil cannot be reached.
+            startKey.Button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = startBack.Button, selectOnUp = startWindow.Close.Button };
+            startBack.Button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = startKey.Button, selectOnUp = startWindow.Close.Button };
+            startWindow.Close.Button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = startKey.Button };
+        }
+
+        private bool StartOpen => startWindow != null && startWindow.Root.gameObject.activeSelf;
+
         private void OpenStart(bool open)
         {
-            startDialog.gameObject.SetActive(open);
+            startWindow.Root.gameObject.SetActive(open);
+            if (open)
+            {
+                CasingBack.Enter(this, () => OpenStart(false), () => this && StartOpen);
+                // Texts measure themselves only while they are shown.
+                startKey.Refit();
+                startBack.Refit();
+            }
+            else CasingBack.Leave(this);
             if (player) player.SetMenuOpen(open);
+        }
+
+        /// <summary>
+        /// Keyboard and gamepad stand on a key only while the player does not walk: on the start key while the question is
+        /// open, on the first key of the card while the mouse is free. Walking clears the selection, else the jump button of
+        /// the gamepad (it confirms in menus) would press "leave".
+        /// </summary>
+        private void FollowFocus()
+        {
+            bool free = !player || !player.Captured, shown = StartOpen;
+            if (free == pointerFree && shown == startShown) return;
+            var events = EventSystem.current;
+            if (!events) return;
+            pointerFree = free;
+            startShown = shown;
+            events.SetSelectedGameObject(!free ? null : shown ? startKey.Object : inviteKey.Object.activeSelf ? inviteKey.Object : leaveKey.Object);
         }
 
         private void RefreshHud(float now)
@@ -478,8 +535,14 @@ namespace PlanetHarvest.Net
             {
                 language = Localization.Revision;
                 hints = InputHints.Revision;
-                heading.text = Localization.Text("lobby.title");
-                startHeading.text = Localization.Format("title.slotName", Core.SaveSlots.Active + 1) + " · " + Localization.Text("lobby.startTitle");
+                lobbyWindow.SetTitle(Localization.Text("lobby.title"));
+                inviteKey.SetText(Localization.Text("lobby.invite"));
+                leaveKey.SetText(Localization.Text("lobby.leave"));
+                startWindow.SetTitle(Localization.Text("lobby.startTitle"));
+                startSlot.text = Localization.Format("title.slotName", Core.SaveSlots.Active + 1);
+                startState.text = Localization.Text(slotUsed ? "lobby.slotUsed" : "title.slotEmpty");
+                startKey.SetText(Localization.Text(slotUsed ? "lobby.load" : "lobby.new"));
+                startBack.SetText(Localization.Text("lobby.back"));
                 string interact = InputHints.Chip("Player/Interact");
                 consoleSign.text = Localization.Format("frame.lobbyConsole", interact);
                 // Only the keyboard frees the mouse (RadialPlayer reads Esc directly).
@@ -487,11 +550,10 @@ namespace PlanetHarvest.Net
                 hint.text = UiText.Keys((CrewSession.Hosting ? Localization.Format("frame.lobbyHost", interact, free)
                     : Localization.Format("frame.lobbyGuest", free)) + Localization.Format("frame.lobbyEmote", InputHints.Raw(GuideKey.Emote)));
             }
-            UiGauges.SetLamp(statusLamp, online ? UiKit.Mint : UiKit.Steel, false);
-            if (!online) status.text = Localization.Text("lobby.offline");
-            else if (CrewSession.Hosting)
-                status.text = CrewSession.OverSteam ? Localization.Text("lobby.hostSteam") : Localization.Format("lobby.hostLan", ExpeditionCrew.Port);
-            else status.text = Localization.Text(CrewSession.OverSteam ? "lobby.guestSteam" : "lobby.guestLan");
+            string session = !online ? Localization.Text("lobby.offline")
+                : !CrewSession.Hosting ? Localization.Text(CrewSession.OverSteam ? "lobby.guestSteam" : "lobby.guestLan")
+                : CrewSession.OverSteam ? Localization.Text("lobby.hostSteam") : Localization.Format("lobby.hostLan", ExpeditionCrew.Port);
+            lobbyWindow.SetStatus(session, online ? CasingKit.LampOk : CasingKit.Track, false);
             int row = 0;
             bool first = CrewSession.Hosting || !online;
             ShowSeat(row++, Display(first ? CrewIdentity.Name : HostName(), 0) + Localization.Text(first ? "lobby.youHost" : "lobby.hostTag"));
@@ -509,9 +571,10 @@ namespace PlanetHarvest.Net
         {
             if (seat >= seatNames.Length) return;
             bool taken = name != null;
-            seatNames[seat].text = taken ? name : Localization.Text("lobby.empty");
-            seatNames[seat].color = taken ? UiKit.Paper : UiKit.Muted;
-            UiGauges.SetLamp(seatLamps[seat], taken ? UiKit.Mint : UiKit.Steel, false);
+            string text = taken ? name : Localization.Text("lobby.empty");
+            if (seatNames[seat].text != text) seatNames[seat].text = text;
+            seatNames[seat].color = taken ? CasingKit.Cream : CasingKit.Dim;
+            CasingKit.SetLamp(seatLamps[seat], taken ? CasingKit.LampOk : CasingKit.Track, false);
         }
 
         private string HostName()

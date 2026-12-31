@@ -7,8 +7,10 @@ using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace PlanetHarvest.Tests
 {
@@ -223,6 +225,7 @@ namespace PlanetHarvest.Tests
             // Deleting asks first; cancel keeps the file.
             title.AskDelete(3);
             Assert.AreEqual(3, title.PendingDelete);
+            Assert.AreEqual("Löschen bestätigen:Nein", EventSystem.current.currentSelectedGameObject.name, "the question starts on cancel");
             title.Play(1);
             Assert.AreEqual(FieldMenu.Title, mining.Menu, "nothing starts behind the question");
             title.Back();
@@ -239,6 +242,33 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(FieldMenu.Closed, mining.Menu, mining.Crew.Status);
             Assert.AreEqual(1, SaveSlots.Active);
             Assert.AreEqual(credits, mining.Elevator.Freight.Credits);
+        }
+
+        private static int YellowKeys()
+        {
+            int count = 0;
+            foreach (var image in GameDriver.Require("Titelbild").GetComponentsInChildren<Image>())
+                if (image.sprite == CasingArt.Primary) count++;
+            return count;
+        }
+
+        /// <summary>Every page has exactly one yellow key, its main action, and a control for keyboard and gamepad.</summary>
+        [UnityTest]
+        public IEnumerator EveryTitlePageHasOneYellowKeyAndAFocus()
+        {
+            yield return LoadWithTitle();
+            var title = UnityEngine.Object.FindFirstObjectByType<TitleScreen>();
+            foreach (TitleScreen.Page page in Enum.GetValues(typeof(TitleScreen.Page)))
+            {
+                title.ShowPage(page);
+                yield return null;
+                Assert.AreEqual(1, YellowKeys(), page + ": one main action");
+                var selected = EventSystem.current.currentSelectedGameObject;
+                Assert.IsTrue(selected && selected.activeInHierarchy, page + ": something is selected");
+            }
+            title.OpenSlots(true);
+            yield return null;
+            Assert.AreEqual(1, YellowKeys(), "multiplayer slots: one main action");
         }
 
         [UnityTest]

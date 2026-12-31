@@ -1,29 +1,37 @@
 using PlanetHarvest.Mining;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of the ball tank: the tank in section with moving water up to its level, the amount as one big number, and an
-    /// arrow on each side whose dashes run while water arrives or leaves. A full tank turns its wall and cap ochre. The
-    /// arrows read the chains' rates of the logistics statistic, which guests get from the host, and the change of the
-    /// content (storing and taking by hand).
+    /// Face of the ball tank (#594 ff.): on its glass the tank in section with moving water up to its level, beside it a
+    /// ruler whose quarter marks stand where a ball holds that share, and an arrow on each side whose dashes run while water
+    /// arrives or leaves; below them the amount as a digital value, the fill in percent and the room that is left. A full
+    /// tank turns its wall and cap ochre. The arrows read the chains' rates of the logistics statistic, which guests get
+    /// from the host, and the change of the content (storing and taking by hand).
     /// </summary>
     public sealed class TankFace : DevicePart
     {
         public const string PartName = "Tankansicht";
-        private const float Size = 264, Top = 12, Wall = 6, NumberY = 298;
+        private const float Width = 408, Height = 312, Ball = 190, Left = 66, Top = 24, Wall = 6, ArrowWidth = 44, RulerX = 318, NumberY = 236;
         /// <summary>Slower chains count as standing (m³ per minute), and how long a change of the content keeps an arrow running.</summary>
         private const float LeastRate = .5f, HoldSeconds = 1;
+        private const int Quarters = 4;
 
         private Vessel vessel;
         private WaveFill water;
         private Image cap;
         private FlowDashes inflow, outflow;
-        private BigNumber amount;
-        private int shownId, shownLanguage = -1;
-        private long shownAmount = -1, shownCapacity = -1, stored;
+        private CasingReadout amount;
+        private CasingGlide ruler;
+        private readonly TextMeshProUGUI[] quarters = new TextMeshProUGUI[Quarters + 1];
+        private CasingStat filled, free;
+        private RectTransform glass;
+        private Written amountSeen, filledSeen, freeSeen, quartersSeen;
+        private int shownId;
+        private long stored;
         private float arriving, leaving, arrivedUntil, leftUntil, filledAt;
 
         /// <summary>Height the water stands at or glides to, 0..1 (tests).</summary>
@@ -33,36 +41,44 @@ namespace PlanetHarvest.UI
         public bool Leaves => outflow.Rate > 0;
 
         protected override string ObjectName => PartName;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
 
         protected override void Build(float w, float h)
         {
-            float centre = w * .5f, middle = Top + Size * .5f, left = centre - Size * .5f;
+            glass = CasingKit.Pane(root, "Glas", 0, 0, w, h).rectTransform;
+            const float centre = Left + Ball * .5f, middle = Top + Ball * .5f;
             // Stand and filler cap lie behind the ball.
-            Plate("Fuß", centre - 91, middle + 96, 10, 50);
-            Plate("Fuß", centre + 81, middle + 96, 10, 50);
-            Plate("Sockel", centre - 112, middle + 144, 224, 5);
-            cap = Plate("Stutzen", centre - 27, Top - 9, 54, 14);
+            Plate("Fuß", centre - 68, middle + 66, 9, 40);
+            Plate("Fuß", centre + 59, middle + 66, 9, 40);
+            Plate("Sockel", centre - 86, middle + 104, 172, 5);
+            cap = Plate("Stutzen", centre - 22, Top - 9, 44, 14);
             UiKit.Round(cap, 8);
 
-            vessel = UiFaces.Container(root, "Kugeltank", left, Top, Size, Size, true);
+            vessel = UiFaces.Container(glass, "Kugeltank", Left, Top, Ball, Ball, true);
             vessel.Wall = Wall;
             water = UiFaces.Water(vessel, IconKit.MaterialColor(MaterialId.Water));
-            // Quarter marks of the volume on the right wall: in a ball they do not stand at even heights.
-            float radius = Size * .5f - Wall - 1;
-            for (int i = 1; i < 4; i++)
+            inflow = UiFaces.Arrow(glass, "Zufluss", Left - ArrowWidth - 6, middle - 17, ArrowWidth, 34, UiKit.Steel, 0, 3);
+            outflow = UiFaces.Arrow(glass, "Abfluss", Left + Ball + 6, middle - 17, ArrowWidth, 34, UiKit.Steel, 0, 3);
+
+            // The ruler spans exactly the height of the water; in a ball the quarters of the volume do not stand at even heights.
+            const float low = Top + Ball - Wall - 1, span = Ball - (Wall + 1) * 2;
+            ruler = CasingGauges.Scale(glass, "Pegel", RulerX, low - span - 3, 24, span + 6, 2);
+            for (int i = 0; i <= Quarters; i++)
             {
-                float up = (UiFaces.BallLevel(i * .25f) * 2 - 1) * radius, edge = Mathf.Sqrt(radius * radius - up * up);
-                UiKit.Box(root, centre + edge - 18, middle - up - 1, 16, 2, UiKit.Paper).name = "Viertel";
+                float y = low - UiFaces.BallLevel(i / (float)Quarters) * span;
+                if (i > 0 && i < Quarters) CasingKit.Box(glass, RulerX + 8, y - 1, 11, 2, CasingKit.GlassLine).name = "Viertel";
+                quarters[i] = CasingKit.Text(glass, "Anteil", RulerX + 30, y - 8, 48, 16, 12, CasingKit.Dim, TextRole.Caption);
             }
 
-            inflow = UiFaces.Arrow(root, "Zufluss", 0, middle - 19, left - 6, 38, UiKit.Steel, 0, 3);
-            outflow = UiFaces.Arrow(root, "Abfluss", left + Size + 6, middle - 19, left - 6, 38, UiKit.Steel, 0, 3);
-            amount = UiFaces.Number(root, "Menge", 40, NumberY, w - 80, 46, TMPro.TextAlignmentOptions.Center);
+            amount = CasingGauges.Readout(glass, "Menge", 20, NumberY, 176, 38);
+            filled = CasingGauges.Stat(glass, "Füllung", 204, NumberY, 92, 58, null);
+            free = CasingGauges.Stat(glass, "Frei", 302, NumberY, 92, 58, null);
         }
 
         private Image Plate(string name, float x, float y, float w, float h)
         {
-            var plate = UiKit.Box(root, x, y, w, h, UiKit.Steel);
+            var plate = CasingKit.Box(glass, x, y, w, h, UiKit.Steel);
             plate.name = name;
             return plate;
         }
@@ -78,6 +94,7 @@ namespace PlanetHarvest.UI
                 shownId = target.Id;
                 arrivedUntil = leftUntil = 0;
                 water.Snap(level);
+                ruler.Snap(level);
             }
             else
             {
@@ -86,11 +103,12 @@ namespace PlanetHarvest.UI
                 if (watched && held > stored) arrivedUntil = now + HoldSeconds;
                 else if (watched && held < stored) leftUntil = now + HoldSeconds;
                 water.Set(level);
+                ruler.Set(level);
             }
             stored = held;
             filledAt = now;
 
-            Color wall = capacity > 0 && held >= capacity ? UiKit.Selection : UiKit.Steel;
+            Color32 wall = capacity > 0 && held >= capacity ? CasingKit.LampWarn : UiKit.Steel;
             vessel.color = wall;
             cap.color = wall;
 
@@ -136,12 +154,24 @@ namespace PlanetHarvest.UI
             // Below ten cubic metres a decimal shows that something arrives.
             bool fine = held < 10 * unit;
             long tenths = fine ? held * 10 / unit : held / unit * 10;
-            if (tenths == shownAmount && capacity == shownCapacity && shownLanguage == Localization.Revision) return;
-            shownAmount = tenths;
-            shownCapacity = capacity;
-            shownLanguage = Localization.Revision;
-            amount.Set((tenths / 10.0).ToString(fine ? "0.#" : "N0"), Localization.Text("face.water.volume"),
-                Localization.Format("face.water.capacity", capacity / unit));
+            if (amountSeen.Changed(tenths, capacity))
+                amount.Set((tenths / 10.0).ToString(fine ? "0.#" : "N0"), Localization.Text("face.water.volume"),
+                    Localization.Format("face.water.capacity", capacity / unit));
+            // "0 %" and "100 %" only for a tank that is really empty or full.
+            int percent = held <= 0 || capacity <= 0 ? 0 : held >= capacity ? 100 : Mathf.Clamp(Mathf.RoundToInt((float)(held * 100.0 / capacity)), 1, 99);
+            if (filledSeen.Changed(percent))
+            {
+                filled.SetCaption(Localization.Text("device.gauge.fill"));
+                filled.Set(Localization.Format("unit.percent", percent));
+            }
+            long room = System.Math.Max(0, capacity - held) / unit;
+            if (freeSeen.Changed(room))
+            {
+                free.SetCaption(Localization.Text("store.free"));
+                free.Set(Localization.Format("field.volume", room));
+            }
+            if (!quartersSeen.Changed(Quarters)) return;
+            for (int i = 0; i <= Quarters; i++) quarters[i].text = Localization.Format("unit.percent", i * 100 / Quarters);
         }
     }
 }

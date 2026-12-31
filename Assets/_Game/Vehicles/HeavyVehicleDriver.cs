@@ -730,7 +730,7 @@ namespace PlanetHarvest.Vehicles
                 if (Time.time < nextSettle) return;
                 nextSettle = Time.time + .5f;
                 Vector3 parkedUp = Up(p);
-                if (VoxelRay(p + parkedUp * .5f, -parkedUp, .5f + Snap, out _)) return;
+                if (VoxelRay(p + parkedUp * .5f, -parkedUp, .5f + Snap, out _) || OnCannonDeck(p, out _)) return;
             }
             if (!(dt > 0)) return;
             var stage = Stage;
@@ -766,8 +766,11 @@ namespace PlanetHarvest.Vehicles
             bool askedAny = asked || (field && pattern == DigPattern.Pulse && dig);
             if (profile.Modes && dig && !lastDig && mode == HeavyMode.Drive) Tell(rider, "heavy.needsWork", null);
             lastDig = dig;
-            if (askedAny && Full && !wasFull && rider == miner.RiderId) miner.Notify(UI.Localization.Text("heavy.full"));
-            wasFull = Full;
+            // Said once per press, to whoever rides: also to a guest, and also when the hold was full before the rider got
+            // on (it used to be said only in the frame the hold filled up under the host, QA-035 F-15).
+            bool refusedFull = askedAny && Full;
+            if (refusedFull && !wasFull) Tell(rider, "heavy.full", null);
+            wasFull = refusedFull;
             if (strip) wantDig = UpdateBench(wantDig, p, heading, rider);
             Digging = wantDig;
             if (tunnel)
@@ -791,6 +794,9 @@ namespace PlanetHarvest.Vehicles
             }
             else floorSet = false;
             bool pulse = field && pattern == DigPattern.Pulse;
+            // Nobody aboard, nothing fires: a rider who left while the crawler unloads (it is not parked then) used to
+            // release the pulse he was charging (QA-035 F-16).
+            if (rider < 0) { charging = false; charge = 0; }
             if (pulse) UpdateCharge(dt);
             else { charging = false; charge = 0; }
             bool boring = tunnel && Digging;
@@ -916,8 +922,30 @@ namespace PlanetHarvest.Vehicles
             return next - up * Mathf.Min(fallSpeed * dt, room);
         }
 
+        /// <summary>
+        /// The cannon platform carries a heavy machine that stands on its deck (QA-035 F-17): the sinking platform puts
+        /// machines from under its slab there (B-09), and a driver that knew only the voxels dropped through the deck again
+        /// into the slab. Pure geometry of the rig, no ray. <paramref name="onDeck"/> is the point on the walking surface.
+        /// </summary>
+        private bool OnCannonDeck(Vector3 world, out Vector3 onDeck)
+        {
+            onDeck = world;
+            var elevator = miner ? miner.Elevator : null;
+            if (!elevator || elevator.Rig == null || !elevator.OnDeck(world)) return false;
+            Vector3 local = elevator.transform.InverseTransformPoint(world);
+            local.y = elevator.Rig.DeckHeight;
+            onDeck = elevator.transform.TransformPoint(local);
+            return true;
+        }
+
         private Vector3 FollowGround(Vector3 from, Vector3 next, Vector3 heading, float dt, bool onLine = false)
         {
+            if (OnCannonDeck(next, out var deck))
+            {
+                fallSpeed = 0;
+                liftSpeed = 0;
+                return deck;
+            }
             Vector3 up = Up(next);
             float reach = climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f + (onLine ? LineReach : 0);
             bool found = VoxelRay(next + up * climb, -up, reach, out float distance);
@@ -1059,9 +1087,17 @@ namespace PlanetHarvest.Vehicles
                 Vector3 row = p + localUp * (climb + (h == 0 ? HeavyControl.BlockLow : HeavyControl.BlockHigh)) + along * front;
                 if (Solid(row) || Solid(row + side) || Solid(row - side)) return true;
             }
-            return Physics.Raycast(p + localUp * 2 + along * (extent + .1f), along, step + .4f,
-                GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore);
+            // Buildings over the whole width of the body, not only on its centre line (QA-035 F-19): a store beside the line
+            // but within the tracks did not stop the machine, it drove through the corner.
+            Vector3 across = Vector3.Cross(localUp, along);
+            if (across.sqrMagnitude < 1e-6f) return false;
+            float halfWide = (Mathf.Abs(Vector3.Dot(along, heading)) * foot.x + Mathf.Abs(Vector3.Dot(along, right)) * foot.y) * .5f * HeavyControl.BlockWidth;
+            return Physics.BoxCast(p + localUp * 2 + along * (extent + .1f - BlockBox), new Vector3(halfWide, BlockBox, BlockBox),
+                along, Quaternion.LookRotation(along, localUp), step + .4f, GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore);
         }
+
+        /// <summary>Half height and half depth of the box that feels for buildings ahead (m).</summary>
+        private const float BlockBox = .5f;
 
         // ------------------------------------------------------------------ bucket-wheel excavator: bench, boom and slew
 
@@ -1288,9 +1324,10 @@ namespace PlanetHarvest.Vehicles
             bay.Pose(kind, out var p, out var rotation);
             if (rider < 0 && (job == null || !job.Running))
             {
-                transform.SetPositionAndRotation(p, rotation);
                 Digging = false;
                 swimSpeed = sideNow = riseNow = turnNow = cameWith = 0;
+                p = ComeDown(p, rotation, dt);
+                transform.SetPositionAndRotation(p, rotation);
                 return;
             }
             if (!(dt > 0)) return;
@@ -1345,6 +1382,37 @@ namespace PlanetHarvest.Vehicles
         }
 
         private SwimHull hull;
+
+        /// <summary>Speed a leviathan without a rider comes down with, and the gap over the ground from which it does (m/s, m).</summary>
+        private const float SwimSink = 6, SwimRest = .75f;
+
+        /// <summary>
+        /// Left in the air, the leviathan comes down onto the ground (QA-035 F-11): it used to hang up to 30 m high for good,
+        /// out of reach over dug ground. In the rock it stays where it is, that is where it swims. Three rays along the keel,
+        /// the nearest ground counts; checked twice a second while it rests.
+        /// </summary>
+        private Vector3 ComeDown(Vector3 p, Quaternion rotation, float dt)
+        {
+            if (!(dt > 0) || (Time.time < nextSettle && !sinking)) return p;
+            nextSettle = Time.time + .5f;
+            if (OnCannonDeck(p, out _)) { sinking = false; return p; }
+            Vector3 up = Up(p);
+            Vector3 heading = Heading(p, rotation);
+            float gap = float.MaxValue;
+            for (int i = -1; i <= 1; i++)
+            {
+                Vector3 from = p + heading * (i * spec.Size.z * .25f) + up * .5f;
+                if (Solid(from)) { gap = 0; break; }
+                if (VoxelRay(from, -up, ExitDrop, out float below)) gap = Mathf.Min(gap, below - .5f);
+            }
+            sinking = gap > SwimRest && gap < float.MaxValue;
+            if (!sinking) return p;
+            p -= up * Mathf.Min(gap, SwimSink * dt);
+            bay.SetPose(kind, p, rotation);
+            return p;
+        }
+
+        private bool sinking;
 
         /// <summary>Asks the voxels how much room every feeler of the hull has, <paramref name="beyond"/> metres past the skin.</summary>
         private void FeelGround(Vector3 p, Quaternion rotation, float beyond)
@@ -1518,8 +1586,6 @@ namespace PlanetHarvest.Vehicles
                 wasTooHard = true;
                 return;
             }
-            TooHard = false;
-            wasTooHard = false;
             jobRider = rider;
             next.Ended += jobEnded;
             job = next;
@@ -1539,6 +1605,15 @@ namespace PlanetHarvest.Vehicles
             if (ended.Mined > 0) cutUntil = Time.time + GuestShowSeconds;
             LastRefused = ended.Refused;
             HardestRefused = ended.Refused > 0 ? ended.HardestRefused : 0;
+            // A cut that reaches from the soft tunnel behind into a harder layer is queued (its box is not refused as a whole)
+            // and ends without a cell: that is "too hard" just the same (QA-035 F-12). One cell taken ends it.
+            TooHard = ended.Mined == 0 && ended.Refused > 0;
+            if (TooHard)
+            {
+                Stalls++;
+                if (!wasTooHard) Tell(jobRider, "heavy.tooHard", Mathf.Max(Hardness + 1, HardestRefused));
+            }
+            wasTooHard = TooHard;
             NoteWater(ended);
             Swallow();
         }
@@ -1614,13 +1689,62 @@ namespace PlanetHarvest.Vehicles
             if (eyes) eyes.localPosition = eyesHome;
             if (profile.Steering == Steering.Swimmer) Shader.SetGlobalVector(FloraEyeId, Vector4.zero);
             if (!climbDown || miner == null) return;
-            Vector3 up = Up(transform.position);
+            ExitPose(out var exit, out var facing);
+            miner.Place(Station.CrewLocation.Planet, exit, facing);
+        }
+
+        /// <summary>Gap between the machine and the place its rider gets off at, the figure's middle over the ground there, and how far down ground is looked for (m).</summary>
+        private const float ExitGap = 2.5f, ExitStand = 1.2f, ExitDrop = 80;
+        /// <summary>Heights over the machine's foot from which the ground beside it is looked for: the way it came down may lie higher, a low tunnel lower.</summary>
+        private static readonly float[] ExitHeights = { 3, 1.3f, 5 };
+
+        /// <summary>
+        /// Where the rider stands after getting off (QA-035 F-09 to F-11, F-13): on the ground behind the machine (the driven
+        /// or dug way), else beside it, else in the leviathan's last bite, else in front; each only with room for the whole
+        /// figure in the rock and no building in it. The ground is looked for, so nobody is put into a rising tunnel floor
+        /// or dropped from a flying machine. Only if nothing is free: on the roof, as before. Also the pose a save stores for
+        /// a rider (the seat lies inside the machine).
+        /// </summary>
+        public void ExitPose(out Vector3 position, out Quaternion rotation)
+        {
+            Vector3 p = transform.position;
+            Vector3 up = Up(p);
             // B-20 b: never a zero heading (the old fallback crossed up with world x, zero where up is world x).
             Vector3 heading = Logistics.PlatformLowering.SafeHeading(up, transform.forward, transform.up);
-            // Behind the tracks is the driven or dug path; on top of the roof if that is buried.
-            Vector3 exit = transform.position - heading * (spec.Footprint.y * .5f + 2.5f) + up * 1.3f;
-            if (Solid(exit) || Solid(exit + up)) exit = transform.position + transform.up * (bodyHeight + 1.5f);
-            miner.Place(Station.CrewLocation.Planet, exit, Quaternion.LookRotation(heading, up));
+            Vector3 right = Vector3.Cross(up, heading);
+            Vector2 size = spec.Footprint;
+            rotation = Quaternion.LookRotation(heading, up);
+            if (Stand(p - heading * (size.y * .5f + ExitGap), up, out position)) return;
+            if (Stand(p - right * (size.x * .5f + ExitGap), up, out position)) return;
+            if (Stand(p + right * (size.x * .5f + ExitGap), up, out position)) return;
+            // Sunk straight down, the leviathan lies in uncut rock: the free space is what its maw bit last.
+            if (spec.OrbitSuction && Stand(p + transform.forward * (spec.Size.z * .5f) + transform.up * (spec.Size.y * .5f), up, out position)) return;
+            if (Stand(p + heading * (size.y * .5f + ExitGap), up, out position)) return;
+            position = p + transform.up * (bodyHeight + 1.5f);
+        }
+
+        /// <summary>A place to stand on the ground at or below a point beside the machine; false if rock, a building or no ground is there.</summary>
+        private bool Stand(Vector3 beside, Vector3 up, out Vector3 exit)
+        {
+            exit = default;
+            // On the cannon deck the deck is the ground (F-17): the voxels lie under its slab.
+            if (OnCannonDeck(beside + up * .5f, out var deck))
+            {
+                exit = deck + up * ExitStand;
+                return !Physics.CheckCapsule(exit - up * .5f, exit + up * .5f, .45f, Planets.Placement.GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore);
+            }
+            for (int i = 0; i < ExitHeights.Length; i++)
+            {
+                Vector3 from = beside + up * ExitHeights[i];
+                if (Solid(from)) continue;
+                if (!VoxelRay(from, -up, ExitDrop, out float below)) return false;
+                Vector3 at = from - up * (below - ExitStand);
+                if (Solid(at) || Solid(at + up * .9f)) continue;
+                if (Physics.CheckCapsule(at - up * .5f, at + up * .5f, .45f, Planets.Placement.GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore)) return false;
+                exit = at;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

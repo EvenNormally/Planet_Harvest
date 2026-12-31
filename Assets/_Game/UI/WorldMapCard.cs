@@ -1,46 +1,62 @@
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// The one info card of the world map, in the lower left corner of the globe's picture: name, state sentence and,
-    /// where there is one, a fill bar or a rate of the marker or beam line under the pointer. Written only when the thing
-    /// or its numbers changed.
+    /// The one info card of the world map, in the lower left corner of the globe's picture: name, lamp with the state
+    /// sentence, where there is one a tile with a fill bar or a rate, and the keys that show the thing and open its window
+    /// (the yellow one). It tells about the marker or beam line that was pointed at. Written only when the thing or its
+    /// numbers changed.
     /// </summary>
     public sealed class WorldMapCard
     {
-        public const string ObjectName = "Kartenauskunft";
-        public const float Width = 304, Height = 92;
+        public const string ObjectName = "Kartenauskunft", ShowName = "Kartenauskunft:Zeigen", OpenName = "Kartenauskunft:Öffnen";
+        public const float Width = 320;
+        private const float Side = 12, Inner = Width - Side * 2, FiguresY = 70, FiguresH = 30, KeyH = 36, Bottom = 12;
 
         private readonly EarthMining mining;
         private readonly RectTransform root;
         private readonly TextMeshProUGUI title, state, value;
-        private readonly Glide bar;
+        private readonly Image plate, lamp, figures;
+        private readonly CasingGlide bar;
+        private readonly CasingKey show, open;
+        private readonly float left, floor;
         private int shownThing = int.MinValue, shownStatus, shownLanguage;
 
         public bool Shown => root.gameObject.activeSelf;
         public string Title => title.text;
 
-        public WorldMapCard(EarthMining owner, RectTransform parent, float x, float y)
+        /// <summary><paramref name="bottom"/> is where the lower edge of the card stays while its height follows what it tells.</summary>
+        public WorldMapCard(EarthMining owner, RectTransform parent, float x, float bottom, UnityAction showIt, UnityAction openIt)
         {
             mining = owner;
-            var plate = UiKit.Box(parent, x, y, Width, Height, UiKit.Ink);
-            plate.name = ObjectName;
-            UiKit.Round(plate, 18);
+            left = x;
+            floor = bottom;
+            plate = CasingKit.Pane(parent, ObjectName, x, bottom - 150, Width, 150, false);
+            // The markers below the card do not answer through it.
+            plate.raycastTarget = true;
             root = plate.rectTransform;
-            title = UiKit.Label(root, UiKit.Font, 14, 8, Width - 28, 20, 15, UiKit.Paper, TextRole.Value, true);
-            title.name = "Name";
-            state = UiKit.Label(root, UiKit.Font, 14, 28, Width - 28, 34, 12, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            state.name = "Zustand";
-            bar = UiGauges.Segments(root, "Anzeige", 14, 72, 150, 6, 16, UiKit.Orange);
-            value = UiKit.Label(root, UiKit.Font, 172, 65, Width - 172 - 14, 20, 12, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
-            value.name = "Wert";
+            title = CasingKit.Text(root, "Name", Side + 2, 8, Inner - 4, 22, 16, CasingKit.Cream, TextRole.Value, true);
+            lamp = CasingKit.Lamp(root, "Lampe", Side + 2, 35, 14);
+            state = CasingKit.Text(root, "Zustand", Side + 24, 32, Inner - 26, 34, 13, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            figures = CasingKit.Tile(root, "Werte", Side, FiguresY, Inner, FiguresH);
+            bar = CasingGauges.Bar(figures.rectTransform, "Anzeige", 10, 11, 150, 8, 16, CasingKit.Readout);
+            value = CasingKit.Text(figures.rectTransform, "Wert", 168, 0, Inner - 168 - 10, FiguresH, 13, CasingKit.Cream, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+            show = CasingControls.Key(root, ShowName, Side, FiguresY, Inner, KeyH, showIt, KeyLook.Plain, ButtonVoice.Click, 14);
+            open = CasingControls.Key(root, OpenName, Side, FiguresY, Inner, KeyH, openIt, KeyLook.Primary, ButtonVoice.Click, 14);
             root.gameObject.SetActive(false);
         }
+
+        /// <summary>The place (layout pixels from the top left of the glass) is on the card.</summary>
+        public bool Covers(Vector2 at) => Shown && at.x >= left && at.x <= left + Width && at.y <= floor && at.y >= floor - root.sizeDelta.y;
 
         public void Hide()
         {
@@ -60,18 +76,33 @@ namespace PlanetHarvest.UI
             return true;
         }
 
-        private void Write(string name, string text, Color32 tone, float share, string number)
+        /// <summary><paramref name="share"/> below 0 = no bar, an empty <paramref name="number"/> = none; <paramref name="opens"/>: it has a window.</summary>
+        private void Write(string name, string text, Color32 tone, float share, string number, bool opens = false)
         {
             title.text = name;
             state.text = text;
             state.color = tone;
-            bar.gameObject.SetActive(share >= 0);
-            if (share >= 0)
+            CasingKit.SetLamp(lamp, tone, false);
+            bool measured = share >= 0, tells = measured || !string.IsNullOrEmpty(number);
+            if (figures.gameObject.activeSelf != tells) figures.gameObject.SetActive(tells);
+            if (bar.gameObject.activeSelf != measured) bar.gameObject.SetActive(measured);
+            if (measured)
             {
                 bar.Snap(share);
                 bar.Shape.color = tone;
             }
             value.text = number;
+
+            float keys = FiguresY + (tells ? FiguresH + CasingKit.Gap : 0), height = keys + KeyH + Bottom, half = (Inner - CasingKit.Gap) * .5f;
+            show.SetText(Localization.Text("device.show"));
+            open.Show(opens);
+            if (opens) open.SetText(Localization.Text("device.openOther"));
+            show.Place(Side, keys, opens ? half : Inner);
+            open.Place(Side + half + CasingKit.Gap, keys, half);
+            if (Mathf.Approximately(root.sizeDelta.y, height)) return;
+            root.sizeDelta = new Vector2(Width, height);
+            root.anchoredPosition = new Vector2(left, height - floor);
+            CasingKit.Slice(plate, CasingArt.Glass);
         }
 
         /// <summary>A beam line: state and rate against what it could carry.</summary>
@@ -85,7 +116,7 @@ namespace PlanetHarvest.UI
             ref readonly var facts = ref stats.Facts(index);
             var lineState = stats.State(index);
             Write(DeviceLinks.LineName(mining, line), Localization.Text("logistics.state." + (int)lineState), LogisticsScreen.Tone(lineState),
-                facts.Capacity > 0 ? facts.Rate / facts.Capacity : 0, Localization.Format("logistics.rate", facts.Rate, facts.Capacity));
+                facts.Capacity > 0 ? facts.Rate / facts.Capacity : 0, Localization.Format("logistics.rate", facts.Rate, facts.Capacity), true);
         }
 
         /// <summary>A marker, or the group its plate stands for.</summary>
@@ -101,12 +132,12 @@ namespace PlanetHarvest.UI
                 if (markers.KindOf(worst) == MapMarkerKind.Site && markers.KindOf(index) == MapMarkerKind.Site)
                 {
                     // Only ruins lie under this plate (they are collected last): how far their city is.
-                    Write(Localization.Format("site.mapGroup", group), SiteText.CityState(mining.Digs, markers.NumberOf(index)), UiKit.Muted, -1, string.Empty);
+                    Write(Localization.Format("site.mapGroup", group), SiteText.CityState(mining.Digs, markers.NumberOf(index)), CasingKit.Dim, -1, string.Empty);
                     return;
                 }
                 Write(Localization.Format("map.group", group), member.Kind != DeviceKind.None
                     ? DeviceText.Name(mining, member) + ": " + DeviceText.Status(mining.DeviceStatus(member)) : Localization.Text("map.groupHint"),
-                    markers.ToneOf(worst), -1, string.Empty);
+                    markers.ToneOf(worst), -1, string.Empty, member.Kind != DeviceKind.None);
                 return;
             }
             switch (markers.KindOf(index))
@@ -116,7 +147,7 @@ namespace PlanetHarvest.UI
                     ShowDevice(markers.TargetOf(index));
                     break;
                 case MapMarkerKind.Elevator:
-                    Write(Localization.Text("map.elevator"), Localization.Text("map.elevatorState"), UiKit.Muted, -1,
+                    Write(Localization.Text("map.elevator"), Localization.Text("map.elevatorState"), CasingKit.Dim, -1,
                         Localization.Format("field.rate", Localization.Number(Mathf.RoundToInt(mining.LogisticsStatus.Totals.Orbit))));
                     break;
                 case MapMarkerKind.Vehicle:
@@ -127,7 +158,7 @@ namespace PlanetHarvest.UI
                     int rider = bay.Rider(kind);
                     Write(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name,
                         rider >= 0 && mining.Crew != null ? Localization.Format("map.driven", mining.Crew.NameOf(rider)) : Localization.Text("map.parked"),
-                        UiKit.Muted, hold != null ? Share(hold.Amount, hold.Capacity) : -1, hold != null ? Volume(hold.Amount) : string.Empty);
+                        CasingKit.Dim, hold != null ? Share(hold.Amount, hold.Capacity) : -1, hold != null ? Volume(hold.Amount) : string.Empty);
                     break;
                 }
                 case MapMarkerKind.Site:
@@ -136,21 +167,21 @@ namespace PlanetHarvest.UI
                     bool done = mining.Digs.IsDone(site), known = mining.Digs.IsKnown(site);
                     float share = mining.Digs.Progress(site);
                     Write(SiteText.Name(mining.Digs, site), Localization.Text(done ? "site.done" : "site.open") + "\n" + SiteText.CityState(mining.Digs, site),
-                        done ? UiKit.Mint : UiKit.Muted, known ? share : -1,
+                        done ? CasingKit.LampOk : CasingKit.Dim, known ? share : -1,
                         known ? Localization.Format("site.percent", Mathf.FloorToInt(share * 100)) : string.Empty);
                     break;
                 }
                 case MapMarkerKind.Find:
                 {
                     string model = mining.Finds.PlaceOf(markers.NumberOf(index)).Model;
-                    Write(FindText.Name(model), FindText.About(model), UiKit.Cyan, -1, string.Empty);
+                    Write(FindText.Name(model), FindText.About(model), CasingKit.Readout, -1, string.Empty);
                     break;
                 }
                 case MapMarkerKind.Mate:
-                    Write(mining.Crew.NameOf(markers.NumberOf(index)), Localization.Text("map.mate"), UiKit.Muted, -1, string.Empty);
+                    Write(mining.Crew.NameOf(markers.NumberOf(index)), Localization.Text("map.mate"), CasingKit.Dim, -1, string.Empty);
                     break;
                 default:
-                    Write(Localization.Text("map.self"), Localization.Text("map.selfState"), UiKit.Muted, -1, string.Empty);
+                    Write(Localization.Text("map.self"), Localization.Text("map.selfState"), CasingKit.Dim, -1, string.Empty);
                     break;
             }
         }
@@ -177,7 +208,7 @@ namespace PlanetHarvest.UI
                 share = Share(hopper.Amount, hopper.Capacity);
                 number = Volume(hopper.Amount);
             }
-            Write(DeviceText.Name(mining, target), DeviceText.Status(status), DeviceText.Tone(status.Tone), share, number);
+            Write(DeviceText.Name(mining, target), DeviceText.Status(status), DeviceText.Tone(status.Tone), share, number, true);
         }
 
         private static float Share(long amount, long capacity) => capacity > 0 ? Mathf.Clamp01((float)((double)amount / capacity)) : 0;

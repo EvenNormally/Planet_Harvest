@@ -9,7 +9,7 @@ import sta_traeger
 import sta_werkzeug
 
 NAME = "OrbitalStation"
-DESCRIPTION = "Menschliche Raumstation: 96-m-Gittertraeger mit acht Solarfluegeln, fuenf begehbare Raeume auf einer Ebene, Kuppel mit sieben kleinen Fenstern zum Planeten."
+DESCRIPTION = "Menschliche Raumstation: 96-m-Gittertraeger mit acht Solarfluegeln, fuenf begehbare Raeume auf einer Ebene, verglaste Kuppel aus sieben grossen Scheiben zum Planeten."
 SIZE = 14.0             # scale of the audit thresholds and of the detail limits: the size of a room, not the 96 m of the truss
 AO_REACH = 0.8
 BUDGET = (600000, 140000, 20000)

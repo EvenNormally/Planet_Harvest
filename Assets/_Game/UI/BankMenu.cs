@@ -9,227 +9,203 @@ using PlanetHarvest.Station;
 using PlanetHarvest.Vehicles;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Shop of the space station (FieldMenu.Workshop): one card per offer with picture, stage pips, the effect
-    /// before → after and one button with its key cap and a price tile. A locked offer is grey and says why. One tab per
-    /// desk (<see cref="StationDesk"/>): the tool wall sells tools, scanner and explosives, the upgrade room the stages of
-    /// tools, backpack and owned vehicles and the licences of machines and beams. Only the desks within reach have a tab
-    /// (<see cref="EarthMining.OpenDesk"/>). No vehicle and no machine is sold here. Purchases go through EarthMining,
-    /// which checks the place and asks the host when the player is a guest.
+    /// Upgrade room of the space station (FieldMenu.Workshop) in the "Gehäuse" look: the stages of tools, backpack and
+    /// owned vehicles and the licences of machines and beams. One key per desk (<see cref="StationDesk"/>) within reach
+    /// (<see cref="EarthMining.OpenDesk"/>); below it every offer of the desk in one list that scrolls, beside it the
+    /// chosen offer with what it is now, what the next stage brings, its price and the yellow key. The tool wall has no key
+    /// (#524): its tools are bought at their mounts. No vehicle and no machine is sold here. Purchases go through
+    /// EarthMining, which checks the place and asks the host when the player is a guest.
+    /// Names: desks "Pult:&lt;desk&gt;", rows "Angebot:&lt;number&gt;", the key <see cref="BuyName"/>.
     /// </summary>
     public sealed class BankMenu : MonoBehaviour
     {
-        private const float Width = 828, Height = 500, Pad = 16, CardW = 258, CardH = 166, CardsTop = 98, CardGap = 11;
-        private const float FullButton = CardW - 24, ButtonH = 34, ButtonY = CardH - ButtonH - 10, TabGap = 6;
-        private const float TextX = 72, TextW = CardW - TextX - 10, PipsW = 84, KeyW = 20, PriceW = 84;
+        public const string BuyName = "Bank:Kaufen", RowPrefix = "Angebot:";
+        private const float Width = 980, Height = 600, ListWidth = 380, DetailWidth = 560, Top = CasingKit.Row + CasingKit.Gap;
+        private const float RowHeight = 64, RowStep = 70, FooterHeight = 34, DeskWidth = 220, Inner = DetailWidth - 32, Half = (Inner - CasingKit.Gap) * .5f;
 
-        private sealed class Card
+        /// <summary>What one row of the list offers; filled anew whenever something changed.</summary>
+        private sealed class Offer
         {
-            public RectTransform Root;
-            public Image Icon, Frame, Badge, Light, PriceTile;
-            public TextMeshProUGUI Name, Level, Effect, Action, Price;
-            /// <summary>Stage pips (one slanted segment per stage), hidden on offers without stages.</summary>
-            public Glide Pips;
-            public RectTransform Key;
-            public Button Buy;
+            /// <summary>Stays the same while the list changes, so the choice stays on its offer.</summary>
+            public string Id, Name;
+            public Sprite Picture;
+            /// <summary>Not open yet: grey with a lock.</summary>
+            public bool Locked;
+            public bool InHand;
+            /// <summary>Stages for the pips; Max 0 = an offer without stages, which shows <see cref="Status"/> instead.</summary>
+            public int Level, Max;
+            public string Status = string.Empty;
+            /// <summary>What it does now and after the purchase. Without <see cref="Next"/> one wide field shows <see cref="Now"/>.</summary>
+            public string Now = string.Empty, Next, NowCaption = "upgrade.effect";
+            public string Note = string.Empty;
+            /// <summary>The word on the key and the sentence beside the price, with its lamp.</summary>
+            public string Action = string.Empty, State = string.Empty;
+            public Color32 Lamp = CasingKit.Track;
+            public bool Enabled;
+            public string Key;
+            /// <summary>Below 0 = nothing to pay.</summary>
+            public long Price = -1;
+            public System.Action Buy;
+        }
+
+        private sealed class Row
+        {
+            public StationTile Plate;
+            public Image Picture, Lamp;
+            public TextMeshProUGUI Name, Level, Status;
+            public CasingShape Pips;
         }
 
         private static readonly string[] TabKeys =
             { "bank.tools", "bank.toolStages", "bank.pack", "bank.vehicles", "bank.machines", "bank.beam" };
-        /// <summary>Tab widths in the order of <see cref="StationDesk"/>; with the gaps they fill one row.</summary>
-        private static readonly float[] TabWidths = { 118, 152, 114, 118, 122, 142 };
         private EarthMining mining;
-        private RectTransform veil, panel;
-        private TextMeshProUGUI title, footer, closeLabel, pageLabel;
-        private Button pageButton;
-        /// <summary>Card pages (B-07): six cards per page, offers beyond them on the next pages.</summary>
-        private int page, offers, pageStart;
+        private CasingWindow window;
         private CountUp wallet;
-        private readonly Card[] cards = new Card[6];
-        private readonly Button[] tabs = new Button[StationDesks.Count];
-        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[StationDesks.Count];
-        private StationDesk tab;
-        /// <summary>Bit per desk that has a tab now.</summary>
+        private readonly CasingKey[] tabs = new CasingKey[StationDesks.Count];
+        private readonly Image[] tabLights = new Image[StationDesks.Count];
+        private ScrollRect list;
+        private TextMeshProUGUI footer;
+        private readonly List<Offer> offers = new List<Offer>();
+        private readonly List<Row> rows = new List<Row>();
+        /// <summary>Id of the chosen offer of each desk (null = none chosen yet).</summary>
+        private readonly string[] chosen = new string[StationDesks.Count];
+        // The chosen offer.
+        private Image picture, stateLamp;
+        private Punch punch;
+        private TextMeshProUGUI offerName, offerLevel, nowCaption, nowText, nextCaption, nextText, note, state;
+        private RectTransform nowField, nextField;
+        private CasingShape pips;
+        private CasingReadout price;
+        private CasingKey buy;
+        private StationDesk tab, listed = (StationDesk)(-1);
+        /// <summary>Bit per desk that has a key now.</summary>
         private int desks;
         private bool open;
         private float nextRefresh;
         private int lastSignature = int.MinValue;
         private CardContext context;
         private readonly UpgradeFact[] facts = new UpgradeFact[BuildCardFacts.MaxUpgradeFacts];
-        private readonly List<System.Action> actions = new List<System.Action>(6);
 
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, "Upgrade-Bank", out panel, new Vector2(Width, Height));
-            panel.name = "Bankkarte";
-            var background = panel.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 24);
-            title = UiKit.Label(panel, UiKit.Font, Pad + 2, 10, 420, 32, 24, UiKit.Paper, TextRole.Title, true);
-            UiKit.Picture(panel, "Credits-Symbol", IconKit.Get(Icon.Credits), Width - 156, 13, 26, 26);
-            var credits = UiKit.Label(panel, UiKit.Font, Width - 124, 10, 124 - Pad, 32, 22, UiKit.Selection, TextRole.Value, true);
-            wallet = credits.gameObject.AddComponent<CountUp>();
+            window = CasingFrame.Window(screen, "Upgrade-Bank", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
+            window.Card.name = "Bankkarte";
+            wallet = StationPurse.Add(window, 170).Value.gameObject.AddComponent<CountUp>();
             for (int i = 0; i < tabs.Length; i++)
             {
                 var desk = (StationDesk)i;
-                (tabs[i], tabLabels[i]) = ScreenKit.Pill(panel, Pad, 52, TabWidths[i], 34, 14, () => Show(desk), ButtonVoice.Tab);
+                string key = "Pult:" + desk;
+                tabs[i] = CasingControls.Key(window.Main, key, 0, 0, DeskWidth, CasingKit.Row, () => Show(desk), KeyLook.Plain, ButtonVoice.Tab, 15);
+                tabLights[i] = CasingKit.Box(tabs[i].Rect, 10, CasingKit.Row - 8.5f, DeskWidth - 20, 3, CasingKit.Readout);
+                tabLights[i].name = "Leuchte";
             }
-            for (int i = 0; i < cards.Length; i++) cards[i] = BuildCard(i);
-            // Footer row below the card grid with a fixed gap: key hints left, "Back" right. Status messages go to the
-            // HUD toast area above the panel, never over cards or buttons.
-            float footerY = CardsTop + 2 * (CardH + CardGap) + 2;
-            footer = UiKit.Label(panel, UiKit.Font, Pad + 2, footerY, Width - Pad * 2 - 306, 34, 12, UiKit.Muted, TextRole.Hint);
-            (pageButton, pageLabel) = ScreenKit.Pill(panel, Width - Pad - 292, footerY, 140, 34, 14, NextPage, ButtonVoice.Tab);
-            pageLabel.rectTransform.sizeDelta = new Vector2(104, 32);
-            // The arrow is a picture: the UI font has no arrow head.
-            var arrow = UiKit.Picture((RectTransform)pageButton.transform, "Weiter", IconKit.Get(Icon.ActUpgrade), 116, 10, 14, 14).rectTransform;
-            arrow.pivot = new Vector2(.5f, .5f);
-            arrow.anchoredPosition = new Vector2(121, -17);
-            arrow.localRotation = Quaternion.Euler(0, 0, -90);
-            (_, closeLabel) = ScreenKit.Pill(panel, Width - Pad - 144, footerY, 144, 34, 14, () => mining.CloseMenu(), ButtonVoice.Back);
-            veil.gameObject.SetActive(false);
+            float height = window.BodySize.y - Top;
+            var glass = CasingKit.Pane(window.Main, "Angebote", 0, Top, ListWidth, height, false).rectTransform;
+            list = CasingControls.Scroll(glass, "Liste", 8, 8, ListWidth - 16, height - 16 - FooterHeight);
+            footer = CasingKit.Text(glass, "Tasten", 16, height - FooterHeight - 4, ListWidth - 32, FooterHeight, 13, CasingKit.Dim, TextRole.Hint);
+            BuildDetail(ListWidth + CasingKit.Gap, height);
         }
 
-        private Card BuildCard(int index)
+        private void BuildDetail(float x, float height)
         {
-            float x = Pad + (index % 3) * (CardW + CardGap), y = CardsTop + (index / 3) * (CardH + CardGap);
-            var frame = UiKit.Box(panel, x, y, CardW, CardH, UiKit.DeepTile);
-            frame.name = "Angebot";
-            UiKit.Round(frame, 22);
-            var card = new Card { Root = frame.rectTransform, Frame = frame };
-            card.Light = ScreenKit.Light(card.Root, CardH);
-            card.Badge = UiKit.Box(card.Root, 10, 10, 54, 54, ScreenKit.Well);
-            card.Badge.name = "Bildfeld";
-            UiKit.Round(card.Badge, 16);
-            card.Icon = UiKit.Picture(card.Badge.rectTransform, "Symbol", null, 5, 5, 44, 44);
-            card.Name = UiKit.Label(card.Root, UiKit.Font, TextX, 8, TextW, 24, 17, UiKit.Paper, TextRole.Heading, true);
-            card.Pips = UiGauges.Segments(card.Root, "Stufen", TextX, 42, PipsW, 9, MiningTools.MaxStage, UiKit.Orange);
-            card.Level = UiKit.Label(card.Root, UiKit.Font, TextX, 33, TextW, 32, 12, UiKit.Mint, TextRole.Body);
-            // Effect text ends 4 px above the buy button.
-            card.Effect = UiKit.Label(card.Root, UiKit.Font, 12, 69, FullButton, ButtonY - 4 - 69, 12, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            (card.Buy, card.Action) = ScreenKit.Pill(card.Root, 12, ButtonY, FullButton, ButtonH, 14, () => Choose(index), ButtonVoice.Punch);
-            var buy = (RectTransform)card.Buy.transform;
-            card.Key = UiGauges.KeyCap(buy, "Taste", 8, 7, KeyW);
-            card.PriceTile = UiKit.Box(buy, FullButton - PriceW - 8, 5, PriceW, ButtonH - 10, UiKit.Ink);
-            card.PriceTile.name = "Preis";
-            UiKit.Round(card.PriceTile, 8);
-            UiKit.Picture(card.PriceTile.rectTransform, "Credits-Symbol", IconKit.Get(Icon.Credits), 5, 4, 16, 16);
-            card.Price = UiKit.Label(card.PriceTile.rectTransform, UiKit.Font, 24, 2, PriceW - 28, ButtonH - 14, 13, UiKit.Selection, TextRole.Value, true);
-            card.Root.gameObject.AddComponent<Punch>();
-            return card;
+            var glass = CasingKit.Pane(window.Main, "Auswahl", x, Top, DetailWidth, height - CasingKit.KeyHeight - CasingKit.Gap, false).rectTransform;
+            var frame = CasingKit.Tile(glass, "Bildfeld", 16, 14, 104, 104);
+            punch = frame.gameObject.AddComponent<Punch>();
+            picture = CasingKit.Picture(frame.rectTransform, "Bild", null, 8, 8, 88, 88, Color.white);
+            offerName = CasingKit.Text(glass, "Name", 136, 14, DetailWidth - 152, 34, 24, CasingKit.Cream, TextRole.Heading, true);
+            offerLevel = CasingKit.Text(glass, "Stufe", 136, 50, DetailWidth - 152, 24, 15, CasingKit.Cream, TextRole.Value, true);
+            pips = CasingGauges.Pips(glass, "Stufen", 136, 88, 220, 12, 1);
+            pips.Track = CasingKit.Track;
+            pips.color = CasingKit.Primary;
+            nowField = Field(glass, "Jetzt", 16, out nowCaption, out nowText);
+            nextField = Field(glass, "Danach", 16 + Half + CasingKit.Gap, out nextCaption, out nextText);
+            note = CasingKit.Text(glass, "Hinweis", 18, 274, Inner - 4, 40, 14, CasingKit.Dim, TextRole.Body);
+            var slot = CasingKit.Sunk(glass, "Preisfeld", 16, 322, Inner, 74).rectTransform;
+            CasingKit.Picture(slot, "Credits-Symbol", IconKit.Get(Icon.Credits), 14, 20, 34, 34, Color.white);
+            price = CasingGauges.Readout(slot, "Preis", 60, 9, 180, 30);
+            CasingKit.Hair(slot, 252, 14, 1.5f, 46);
+            stateLamp = CasingKit.Lamp(slot, "Lampe", 268, 29, 16);
+            state = CasingKit.Text(slot, "Zustand", 296, 10, Inner - 310, 54, 15, CasingKit.Cream, TextRole.Body);
+            buy = CasingControls.Key(window.Main, BuyName, x, Top + height - CasingKit.KeyHeight, DetailWidth, CasingKit.KeyHeight, Purchase, KeyLook.Primary,
+                ButtonVoice.Punch, 18);
         }
 
-        /// <summary>
-        /// Head of a card: picture, name and what it is. An offer that is not open yet goes grey (plate, lock, name); its
-        /// status line then carries the reason.
-        /// </summary>
-        private static void Head(Card card, Sprite icon, string name, bool open, bool chosen = false)
+        /// <summary>A tile with a caption and room for a few lines.</summary>
+        private static RectTransform Field(RectTransform glass, string name, float x, out TextMeshProUGUI caption, out TextMeshProUGUI text)
         {
-            card.Icon.sprite = open ? icon : IconKit.Get(Icon.Lock, UiKit.Steel);
-            card.Name.text = name;
-            card.Name.color = open ? UiKit.Paper : UiKit.Muted;
-            card.Effect.color = open ? UiKit.Paper : UiKit.Muted;
-            card.Frame.color = chosen ? UiKit.TileActive : open ? UiKit.DeepTile : UiKit.Navy;
-            card.Light.gameObject.SetActive(chosen);
+            const float height = 136;
+            var rect = CasingKit.Tile(glass, name, x, 130, Half, height).rectTransform;
+            caption = CasingKit.Text(rect, "Titel", 14, 8, Half - 28, 20, 13, CasingKit.Dim, TextRole.Caption);
+            text = CasingKit.Text(rect, "Text", 14, 32, Half - 28, height - 40, 15, CasingKit.Cream, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            // A late tool stage brings several abilities at once.
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 12;
+            text.fontSizeMax = 15;
+            return rect;
         }
 
-        /// <summary>Stage line: one pip per stage and "Stufe 2/4" beside them.</summary>
-        private static void Stages(Card card, int level, int max)
+        private Row BuildRow(int index)
         {
-            card.Pips.gameObject.SetActive(true);
-            card.Pips.Shape.Count = max;
-            card.Pips.Snap((float)level / max);
-            Place(card.Level.rectTransform, TextX + PipsW + 8, TextW - PipsW - 8);
-            card.Level.text = Localization.Format("bank.level", level, max);
-            card.Level.color = level >= max ? UiKit.Mint : UiKit.Paper;
-        }
-
-        /// <summary>Status line without stages: availability, stock or the reason of a lock.</summary>
-        private static void Status(Card card, string text, Color32 colour)
-        {
-            card.Pips.gameObject.SetActive(false);
-            Place(card.Level.rectTransform, TextX, TextW);
-            card.Level.text = text;
-            card.Level.color = colour;
-        }
-
-        /// <summary>
-        /// Buy button: key cap left (keyboard only, null = none), the word, price tile right (below 0 = none; red while
-        /// the credits do not reach).
-        /// </summary>
-        private static void Offer(Card card, string text, bool enabled, string key = null, long price = -1, long credits = 0)
-        {
-            bool cap = key != null, priced = price >= 0;
-            card.Key.gameObject.SetActive(cap);
-            float left = 5, right = 5;
-            if (cap) left = 8 + UiGauges.SetKeyCap(card.Key, key) + 6;
-            card.PriceTile.gameObject.SetActive(priced);
-            if (priced)
-            {
-                right = PriceW + 14;
-                card.Price.text = Localization.Number(price);
-                card.Price.color = credits >= price ? UiKit.Selection : UiKit.Pink;
-            }
-            Place(card.Action.rectTransform, left, ((RectTransform)card.Buy.transform).rect.width - left - right);
-            card.Action.text = text;
-            card.Action.color = enabled ? UiKit.Paper : UiKit.Muted;
-            card.Buy.interactable = enabled;
-        }
-
-        private static void Place(RectTransform rect, float x, float width)
-        {
-            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
-            rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
+            float width = ListWidth - 16 - CasingControls.ScrollInset;
+            var row = new Row { Plate = new StationTile(list.content, RowPrefix + index, 0, index * RowStep, width, RowHeight, () => Choose(index), list) };
+            var box = row.Plate.Rect;
+            row.Picture = CasingKit.Picture(box, "Bild", null, 10, 8, 48, 48, Color.white);
+            row.Name = CasingKit.Text(box, "Name", 70, 6, width - 110, 26, 16, CasingKit.Cream, TextRole.Value, true);
+            row.Lamp = CasingKit.Lamp(box, "Lampe", width - 28, 12, 14);
+            row.Pips = CasingGauges.Pips(box, "Stufen", 70, 41, 96, 8, 1);
+            row.Pips.Track = CasingKit.Track;
+            row.Pips.color = CasingKit.Primary;
+            row.Level = CasingKit.Text(box, "Stufe", 176, 33, width - 186, 24, 13, CasingKit.Dim, TextRole.Caption);
+            row.Status = CasingKit.Text(box, "Zustand", 70, 33, width - 80, 24, 13, CasingKit.Dim, TextRole.Caption);
+            return row;
         }
 
         /// <summary>Number key of an offer; none while a gamepad is in hand.</summary>
         private static string Digit(int key) => InputHints.Scheme == InputScheme.Gamepad ? null : key.ToString();
 
-        /// <summary>Status of an offer that can be bought: open, or how many credits are missing.</summary>
-        private static void Buyable(Card card, long price, long credits)
-        {
-            if (credits >= price) Status(card, Localization.Text("bank.available"), UiKit.Mint);
-            else Status(card, Localization.Format("bank.missing", Localization.Number(price - credits)), UiKit.Pink);
-        }
+        // ------------------------------------------------------------------ choice
 
+        /// <summary>A row was clicked: its offer moves to the right side. With a gamepad the focus follows to the key.</summary>
         private void Choose(int index)
         {
-            if (index < actions.Count) actions[index]?.Invoke();
-            cards[index].Root.GetComponent<Punch>().Play();
+            if (index >= offers.Count) return;
+            chosen[(int)tab] = offers[index].Id;
+            Paint();
+            var events = EventSystem.current;
+            if (events && InputHints.Scheme == InputScheme.Gamepad && buy.Button.interactable) events.SetSelectedGameObject(buy.Object);
+        }
+
+        /// <summary>The yellow key.</summary>
+        private void Purchase()
+        {
+            if (offers.Count == 0) return;
+            offers[Chosen()].Buy?.Invoke();
+            punch.Play();
             lastSignature = int.MinValue;
+        }
+
+        /// <summary>Row of the chosen offer; until the player chose one, the first that can be bought.</summary>
+        private int Chosen()
+        {
+            string id = chosen[(int)tab];
+            for (int i = 0; i < offers.Count; i++) if (id != null && offers[i].Id == id) return i;
+            for (int i = 0; i < offers.Count; i++) if (offers[i].Enabled) return i;
+            return 0;
         }
 
         /// <summary>Opens the tab of a desk; used by tests and screenshots.</summary>
         public void ShowDesk(StationDesk desk) => Show(desk);
 
-        /// <summary>Next card page of the current tab (wraps around); used by the page button, tests and screenshots.</summary>
-        public void NextPage()
-        {
-            page++;
-            lastSignature = int.MinValue;
-            Refresh(false);
-        }
-
-        public int Page => page;
-        public int Pages => Mathf.Max(1, (offers + cards.Length - 1) / cards.Length);
-
-        /// <summary>The card for the next offer on the current page, or null for offers on other pages.</summary>
-        private Card NextCard()
-        {
-            int index = offers++ - pageStart;
-            return index >= 0 && index < cards.Length ? cards[index] : null;
-        }
-
         private void Show(StationDesk next)
         {
-            if (next != tab) page = 0;
             tab = next;
             lastSignature = int.MinValue;
             Refresh(true);
@@ -238,13 +214,13 @@ namespace PlanetHarvest.UI
         /// <summary>The menu opens at the desk the player used.</summary>
         private void Open()
         {
-            if (mining.Desk.HasValue && mining.Desk.Value != tab)
-            {
-                tab = mining.Desk.Value;
-                page = 0;
-            }
+            if (mining.Desk.HasValue) tab = mining.Desk.Value;
             lastSignature = int.MinValue;
+            listed = (StationDesk)(-1);
             Refresh(true);
+            // Keys measure their words only while they are shown.
+            foreach (var key in tabs) key.Refit();
+            buy.Refit();
         }
 
         /// <summary>
@@ -269,7 +245,7 @@ namespace PlanetHarvest.UI
         public static string Footer(int desks)
         {
             string back = Localization.Format("bank.keyBack", MenuKeys.Of(GuideKey.Pause));
-            // A gamepad has no number keys: it buys the focused card.
+            // A gamepad has no number keys: the marked key buys.
             if (InputHints.Scheme == InputScheme.Gamepad) return MenuKeys.Click + " " + Localization.Text("bank.buy") + "   " + back;
             var text = new System.Text.StringBuilder();
             void Add(StationDesk desk, string key)
@@ -281,18 +257,22 @@ namespace PlanetHarvest.UI
             return text.Append(back).ToString();
         }
 
+        /// <summary>The desks within reach share the width; the open one is lit.</summary>
         private void LayTabs()
         {
-            float x = Pad;
+            int count = 0, at = 0;
+            for (int i = 0; i < tabs.Length; i++) if ((desks & 1 << i) != 0) count++;
+            float width = Mathf.Min(DeskWidth, (window.BodySize.x - (count - 1) * CasingKit.Gap) / Mathf.Max(1, count));
             for (int i = 0; i < tabs.Length; i++)
             {
-                bool shown = (desks & 1 << i) != 0;
-                if (tabs[i].gameObject.activeSelf != shown) tabs[i].gameObject.SetActive(shown);
+                bool shown = (desks & 1 << i) != 0, on = i == (int)tab;
+                tabs[i].Show(shown);
                 if (!shown) continue;
-                ((RectTransform)tabs[i].transform).anchoredPosition = new Vector2(x, -52);
-                x += TabWidths[i] + TabGap;
-                tabLabels[i].text = Localization.Text(TabKeys[i]);
-                ScreenKit.SetActive(tabs[i], tabLabels[i], i == (int)tab);
+                tabs[i].Place(at++ * (width + CasingKit.Gap), 0, width);
+                tabs[i].SetText(Localization.Text(TabKeys[i]));
+                tabs[i].Label.color = on ? CasingKit.Cream : CasingKit.Dim;
+                tabLights[i].rectTransform.sizeDelta = new Vector2(width - 20, 3);
+                tabLights[i].gameObject.SetActive(on);
             }
         }
 
@@ -302,7 +282,8 @@ namespace PlanetHarvest.UI
             if (shouldOpen != open)
             {
                 open = shouldOpen;
-                veil.gameObject.SetActive(open);
+                if (!open) window.Reset();
+                window.Root.gameObject.SetActive(open);
                 if (open) Open();
             }
             if (!open || Time.unscaledTime < nextRefresh) return;
@@ -314,34 +295,99 @@ namespace PlanetHarvest.UI
         {
             var freight = mining.Elevator.Freight;
             desks = DesksShown();
-            if ((desks & 1 << (int)tab) == 0) { tab = mining.Desk ?? StationDesk.ToolStages; page = 0; }
+            if ((desks & 1 << (int)tab) == 0) tab = mining.Desk ?? StationDesk.ToolStages;
             int signature = (int)tab * 7919 ^ freight.Revision * 31 ^ mining.Equipment.Upgrades.Revision * 131 ^
                 mining.Equipment.Tools.Ownership * 17 ^ (int)mining.Equipment.Tools.Active * 3 ^ mining.Vehicles.Revision * 701 ^
-                mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^ page * 104729 ^
+                mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^
                 LevelSignature(mining.Equipment.Tools) * 7 ^ mining.Equipment.Tools.Revision * 389 ^
                 mining.Equipment.Tools.ScannerLevel * 50021 ^ desks * 92821 ^ InputHints.Revision * 15485863 ^
                 (mining.Licenses.Revision * 31 + mining.Licenses.Level(UpgradeLicenses.BeamLine)) * 6151;
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
-            title.text = Localization.Text("bank.upgradeRoom");
+            window.SetTitle(Localization.Text("bank.upgradeRoom"));
             LayTabs();
             Fill(freight);
-            if (page > 0 && pageStart >= offers) { page = 0; Fill(freight); }
-            int used = Mathf.Clamp(offers - pageStart, 0, cards.Length);
-            for (int i = 0; i < cards.Length; i++) cards[i].Root.gameObject.SetActive(i < used);
-            pageButton.gameObject.SetActive(Pages > 1);
-            pageLabel.text = Localization.Format("bank.page", page + 1, Pages);
+            // From here on the choice stays where it is: buying one offer must not move the key to another.
+            if (offers.Count > 0) chosen[(int)tab] = offers[Chosen()].Id;
+            while (rows.Count < offers.Count) rows.Add(BuildRow(rows.Count));
+            CasingControls.SetScrollHeight(list, Mathf.Max(0, offers.Count * RowStep - (RowStep - RowHeight)), listed != tab);
+            listed = tab;
             footer.text = UiText.Keys(Footer(desks));
-            closeLabel.text = Localization.Text("bank.close");
-            if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
+            Paint();
+            if (select && EventSystem.current && offers.Count > 0) EventSystem.current.SetSelectedGameObject(rows[Chosen()].Plate.Button.gameObject);
         }
+
+        /// <summary>Writes the rows and the chosen offer.</summary>
+        private void Paint()
+        {
+            int at = Chosen();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                bool used = i < offers.Count;
+                row.Plate.Button.gameObject.SetActive(used);
+                if (!used) continue;
+                var offer = offers[i];
+                bool stages = offer.Max > 0;
+                row.Plate.Mark(i == at, CasingKit.Readout);
+                row.Picture.sprite = offer.Locked ? IconKit.Get(Icon.Lock, CasingKit.Dim) : offer.Picture;
+                row.Name.text = offer.Name;
+                row.Name.color = offer.Locked ? CasingKit.Dim : CasingKit.Cream;
+                CasingKit.SetLamp(row.Lamp, offer.Enabled ? CasingKit.LampOk : CasingKit.Track, false);
+                row.Pips.gameObject.SetActive(stages);
+                row.Level.gameObject.SetActive(stages);
+                row.Status.gameObject.SetActive(!stages);
+                if (stages)
+                {
+                    CasingGauges.SetPips(row.Pips, offer.Level, offer.Max);
+                    row.Level.text = Localization.Format("bank.level", offer.Level, offer.Max);
+                }
+                else row.Status.text = offer.Status;
+            }
+            if (offers.Count > 0) PaintDetail(offers[at]);
+        }
+
+        private void PaintDetail(Offer offer)
+        {
+            bool stages = offer.Max > 0, two = offer.Next != null;
+            picture.sprite = offer.Picture;
+            picture.color = offer.Locked ? new Color(1, 1, 1, .45f) : Color.white;
+            offerName.text = offer.Name;
+            string level = stages ? Localization.Format("bank.level", offer.Level, offer.Max) : offer.Status;
+            offerLevel.text = offer.InHand ? level + " · " + Localization.Text("bank.equipped") : level;
+            pips.gameObject.SetActive(stages);
+            if (stages) CasingGauges.SetPips(pips, offer.Level, offer.Max);
+            nextField.gameObject.SetActive(two);
+            float width = two ? Half : Inner;
+            if (!Mathf.Approximately(nowField.sizeDelta.x, width))
+            {
+                nowField.sizeDelta = new Vector2(width, nowField.sizeDelta.y);
+                nowCaption.rectTransform.sizeDelta = new Vector2(width - 28, nowCaption.rectTransform.sizeDelta.y);
+                nowText.rectTransform.sizeDelta = new Vector2(width - 28, nowText.rectTransform.sizeDelta.y);
+            }
+            nowCaption.text = Localization.Text(two ? "upgrade.now" : offer.NowCaption);
+            nowText.text = offer.Now;
+            if (two)
+            {
+                nextCaption.text = Localization.Text("upgrade.next");
+                nextText.text = offer.Next;
+            }
+            note.text = offer.Note;
+            price.Set(offer.Price >= 0 ? Localization.Number(offer.Price) : "–", null, Localization.Text("upgrade.price"));
+            price.Colour = offer.Price < 0 ? CasingKit.Dim : offer.Enabled ? CasingKit.Readout : CasingKit.LampFault;
+            CasingKit.SetLamp(stateLamp, offer.Lamp, false);
+            state.text = offer.State;
+            buy.SetText(offer.Action);
+            buy.SetKeyCap(offer.Key);
+            buy.Button.interactable = offer.Enabled;
+        }
+
+        // ------------------------------------------------------------------ offers
 
         private void Fill(EarthFreight freight)
         {
-            actions.Clear();
-            offers = 0;
-            pageStart = page * cards.Length;
+            offers.Clear();
             switch (tab)
             {
                 case StationDesk.ToolStages: FillToolStages(freight); break;
@@ -352,6 +398,38 @@ namespace PlanetHarvest.UI
             }
         }
 
+        private Offer Add(string id, Sprite image, string name, bool open)
+        {
+            var offer = new Offer { Id = id, Picture = image, Name = name, Locked = !open };
+            offers.Add(offer);
+            return offer;
+        }
+
+        /// <summary>For sale: the credits decide whether the key works.</summary>
+        private static void Sell(Offer offer, string action, long cost, long credits)
+        {
+            offer.Action = action;
+            offer.Price = cost;
+            offer.Enabled = credits >= cost;
+            offer.Lamp = offer.Enabled ? CasingKit.LampOk : CasingKit.LampFault;
+            offer.State = offer.Enabled ? Localization.Text("bank.available") : Localization.Format("bank.missing", Localization.Number(cost - credits));
+        }
+
+        /// <summary>Nothing left to buy: the key says so, the lamp is lit.</summary>
+        private static void Done(Offer offer, string text)
+        {
+            offer.Action = offer.State = text;
+            offer.Lamp = CasingKit.LampOk;
+        }
+
+        /// <summary>Waits for something: the key is locked, the sentence beside the price says for what.</summary>
+        private static void Wait(Offer offer, string reason)
+        {
+            offer.Action = Localization.Text("bank.locked");
+            offer.State = reason;
+            offer.Lamp = CasingKit.LampWarn;
+        }
+
         private static int LevelSignature(MiningTools tools)
         {
             int hash = 0;
@@ -359,7 +437,7 @@ namespace PlanetHarvest.UI
             return hash;
         }
 
-        /// <summary>One stage card per owned tool (Plan 3.3), the tool in hand first.</summary>
+        /// <summary>One offer per owned tool (Plan 3.3), the tool in hand first.</summary>
         private void FillToolStages(EarthFreight freight)
         {
             var tools = mining.Equipment.Tools;
@@ -367,58 +445,69 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < MiningTools.Count; i++)
                 if ((MiningTool)i != tools.Active && tools.Owns((MiningTool)i)) FillToolStage(freight, tools, (MiningTool)i);
             // The blast charge is a stage of the dynamite: sold here, the dynamite itself at its mount on the tool wall.
-            var blast = NextCard();
-            if (blast != null) FillBlast(blast, freight, mining.Equipment.Consumables);
+            FillBlast(freight, mining.Equipment.Consumables);
         }
 
         private void FillToolStage(EarthFreight freight, MiningTools tools, MiningTool tool)
         {
-            var card = NextCard();
-            if (card == null) return;
-            var spec = MiningTools.Spec(tool);
             int level = tools.Level(tool);
-            Head(card, GameIcons.Tool(tool), spec.Name, true, tool == tools.Active);
-            Stages(card, level, MiningTools.MaxStage);
-            card.Effect.text = BankToolCards.Effect(tool, level);
-            bool open = tools.CanUpgrade(tool) && tools.NextUnlocked(tool, freight);
-            if (!open) Offer(card, BankToolCards.Action(tools, tool, freight), false);
-            else Offer(card, BankToolCards.Action(tools, tool, freight), freight.Credits >= tools.UpgradePrice(tool),
-                tool == tools.Active ? Digit(4) : null, tools.UpgradePrice(tool), freight.Credits);
-            actions.Add(() => mining.ChooseToolLevel(tool));
+            var offer = Add("tool." + tool, GameIcons.Tool(tool), MiningTools.Spec(tool).Name, true);
+            offer.InHand = tool == tools.Active;
+            offer.Level = level;
+            offer.Max = MiningTools.MaxStage;
+            offer.Now = BankToolCards.Summary(tool, level);
+            if (level < HandToolCatalog.MaxStage) offer.Next = BankToolCards.Next(tool, level);
+            string action = BankToolCards.Action(tools, tool, freight);
+            if (!tools.CanUpgrade(tool)) Done(offer, action);
+            else if (!tools.NextUnlocked(tool, freight)) Wait(offer, action);
+            else
+            {
+                Sell(offer, action, tools.UpgradePrice(tool), freight.Credits);
+                if (offer.InHand) offer.Key = Digit(4);
+            }
+            offer.Buy = () => mining.ChooseToolLevel(tool);
         }
 
         private void FillCapacity(EarthFreight freight)
         {
-            var card = NextCard();
-            if (card == null) return;
             var upgrades = mining.Equipment.Upgrades;
-            var axis = UpgradeAxis.Capacity;
-            int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
-            Head(card, IconKit.Get(Icon.Backpack), upgrades.Catalog.Name(axis), true);
-            Stages(card, level, max);
-            string now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
-            card.Effect.text = upgrades.IsMaxed(axis) ? $"{now}\n{UiKit.GoodTag}{Localization.Text("bank.maxed")}{UiKit.EndTag}"
-                : $"{now} → <b>{Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)}</b>";
-            bool open = !upgrades.IsMaxed(axis) && upgrades.NextUnlocked(axis, freight);
-            if (upgrades.IsMaxed(axis)) Offer(card, Localization.Text("bank.maxed"), false);
-            else if (!open) Offer(card, Localization.Format("bank.lockedAfter", upgrades.NextRequiredContracts(axis)), false);
-            else Offer(card, Localization.Text("bank.buy"), freight.Credits >= upgrades.NextPrice(axis), Digit(6), upgrades.NextPrice(axis), freight.Credits);
-            actions.Add(() => mining.ChooseUpgrade(axis));
+            const UpgradeAxis axis = UpgradeAxis.Capacity;
+            int level = upgrades.Level(axis);
+            var offer = Add("pack", IconKit.Get(Icon.Backpack), upgrades.Catalog.Name(axis), true);
+            offer.Level = level;
+            offer.Max = upgrades.Catalog.MaxLevel(axis);
+            offer.Now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
+            if (upgrades.IsMaxed(axis)) Done(offer, Localization.Text("bank.maxed"));
+            else
+            {
+                offer.Next = $"<b>{Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)}</b>";
+                if (!upgrades.NextUnlocked(axis, freight)) Wait(offer, Localization.Format("bank.lockedAfter", upgrades.NextRequiredContracts(axis)));
+                else
+                {
+                    Sell(offer, Localization.Text("bank.buy"), upgrades.NextPrice(axis), freight.Credits);
+                    offer.Key = Digit(6);
+                }
+            }
+            offer.Buy = () => mining.ChooseUpgrade(axis);
         }
 
-        private void FillBlast(Card blast, EarthFreight freight, Consumables stock)
+        private void FillBlast(EarthFreight freight, Consumables stock)
         {
-            int level = stock.BlastLevel, max = Consumables.MaxBlastLevel;
+            int level = stock.BlastLevel;
             bool open = Consumables.Unlocked(ConsumableKind.Dynamite, freight);
-            Head(blast, IconKit.Get(Icon.Radius, UiKit.Pink), Localization.Text("bank.blast"), open);
-            if (open) Stages(blast, level, max);
-            else Status(blast, Localization.Format("bank.lockedAfter", Consumables.RequiredContracts(ConsumableKind.Dynamite)), UiKit.Muted);
-            string now = $"{stock.BlastRadius:0.#} m";
-            blast.Effect.text = stock.BlastMaxed ? $"{now}\n{UiKit.GoodTag}{Localization.Text("bank.maxed")}{UiKit.EndTag}"
-                : $"{now} → <b>{Consumables.BlastRadiusAt(level + 1):0.#} m</b>";
-            if (stock.BlastMaxed || !open) Offer(blast, Localization.Text(open ? "bank.maxed" : "bank.locked"), false);
-            else Offer(blast, Localization.Text("bank.buy"), freight.Credits >= stock.NextBlastPrice, null, stock.NextBlastPrice, freight.Credits);
-            actions.Add(() => mining.ChooseBlastUpgrade());
+            var offer = Add("blast", IconKit.Get(Icon.Radius, CasingKit.LampFault), Localization.Text("bank.blast"), open);
+            offer.Now = $"{stock.BlastRadius:0.#} m";
+            if (!stock.BlastMaxed) offer.Next = $"<b>{Consumables.BlastRadiusAt(level + 1):0.#} m</b>";
+            if (open)
+            {
+                offer.Level = level;
+                offer.Max = Consumables.MaxBlastLevel;
+            }
+            else offer.Status = Localization.Format("bank.lockedAfter", Consumables.RequiredContracts(ConsumableKind.Dynamite));
+            if (!open) Wait(offer, offer.Status);
+            else if (stock.BlastMaxed) Done(offer, Localization.Text("bank.maxed"));
+            else Sell(offer, Localization.Text("bank.buy"), stock.NextBlastPrice, freight.Credits);
+            offer.Buy = () => mining.ChooseBlastUpgrade();
         }
 
         /// <summary>
@@ -429,43 +518,49 @@ namespace PlanetHarvest.UI
         {
             for (int i = 0; i < VehicleBay.Count; i++)
             {
-                var card = NextCard();
-                if (card == null) continue;
                 var kind = (VehicleKind)i;
                 var spec = VehicleBay.Spec(kind);
                 bool owned = mining.Vehicles.Owned(kind);
-                Head(card, GameIcons.VehiclePicture(kind), spec.Name, owned);
+                var offer = Add("vehicle." + kind, GameIcons.VehiclePicture(kind), spec.Name, owned);
                 if (!owned)
                 {
-                    if (mining.Vehicles.OrderOpen(kind)) Status(card, Localization.Text("bank.ordered"), UiKit.Cyan);
-                    else if (VehicleBay.Unlocked(kind, freight)) Status(card, Localization.Text("bank.available"), UiKit.Mint);
-                    else Status(card, freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
-                        : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name()), UiKit.Muted);
-                    card.Effect.text = $"{spec.Description}\n{UiKit.WarnTag}{Localization.Text("vehicle.buyAtWorkshop")}{UiKit.EndTag}";
-                    Offer(card, Localization.Text("bank.notOwned"), false);
-                    actions.Add(null);
+                    offer.Status = mining.Vehicles.OrderOpen(kind) ? Localization.Text("bank.ordered")
+                        : VehicleBay.Unlocked(kind, freight) ? Localization.Text("bank.available")
+                        : freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
+                        : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name());
+                    offer.NowCaption = "upgrade.about";
+                    offer.Now = spec.Description;
+                    offer.Note = $"{UiKit.WarnTag}{Localization.Text("vehicle.buyAtWorkshop")}{UiKit.EndTag}";
+                    Wait(offer, offer.Status);
+                    offer.Action = Localization.Text("bank.notOwned");
                     continue;
                 }
                 if (!spec.Upgradable)
                 {
-                    Status(card, Localization.Text("bank.owned"), UiKit.Mint);
-                    card.Effect.text = spec.Description;
-                    Offer(card, Localization.Text("bank.owned"), false);
-                    actions.Add(null);
+                    offer.Status = Localization.Text("bank.owned");
+                    offer.NowCaption = "upgrade.about";
+                    offer.Now = spec.Description;
+                    Done(offer, offer.Status);
                     continue;
                 }
-                int level = mining.Vehicles.Level(kind), max = spec.MaxLevel, price = spec.UpgradePrice(level);
+                int level = mining.Vehicles.Level(kind);
                 var block = mining.Vehicles.UpgradeState(kind, freight, true);
-                Stages(card, level, max);
-                bool maxed = block == UpgradeBlock.MaxLevel || level >= max;
-                string stage = StageText(kind, maxed ? level : level + 1);
-                card.Effect.text = maxed ? $"{stage}\n{UiKit.GoodTag}{Localization.Text("vehicle.upgradeMax")}{UiKit.EndTag}"
-                    : $"<b>{stage}</b>\n{UiKit.MutedTag}{Localization.Format("bank.onlyYours", spec.Name)}{UiKit.EndTag}";
-                if (maxed) Offer(card, Localization.Text("vehicle.upgradeMax"), false);
-                else if (block == UpgradeBlock.Contracts)
-                    Offer(card, Localization.Format("vehicle.upgradeLocked", level + 1, spec.UpgradeContracts(level)), false);
-                else Offer(card, Localization.Text("bank.buy"), block == UpgradeBlock.Ok, null, price, freight.Credits);
-                actions.Add(() => mining.UpgradeVehicle(kind));
+                offer.Level = level;
+                offer.Max = spec.MaxLevel;
+                offer.Now = StageText(kind, level);
+                if (block == UpgradeBlock.MaxLevel || level >= spec.MaxLevel) Done(offer, Localization.Text("vehicle.upgradeMax"));
+                else
+                {
+                    offer.Next = $"<b>{StageText(kind, level + 1)}</b>";
+                    offer.Note = Localization.Format("bank.onlyYours", spec.Name);
+                    if (block == UpgradeBlock.Contracts) Wait(offer, Localization.Format("vehicle.upgradeLocked", level + 1, spec.UpgradeContracts(level)));
+                    else
+                    {
+                        Sell(offer, Localization.Text("bank.buy"), spec.UpgradePrice(level), freight.Credits);
+                        offer.Enabled = block == UpgradeBlock.Ok;
+                    }
+                }
+                offer.Buy = () => mining.UpgradeVehicle(kind);
             }
         }
 
@@ -481,7 +576,7 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>
-        /// One card per upgrade line of buildings and machines: the next stage's licence, what the stage changes and what it
+        /// One offer per upgrade line of buildings and machines: the next stage's licence, what the stage changes and what it
         /// costs at each device on the planet afterwards.
         /// </summary>
         private void FillMachines(EarthFreight freight)
@@ -492,29 +587,26 @@ namespace PlanetHarvest.UI
             {
                 string line = lines[i];
                 if (line == UpgradeLicenses.BeamLine || !BuildingCatalog.TryGet(line, out var entry)) continue;
-                var card = NextCard();
-                if (card == null) continue;
                 int level = mining.Licenses.Level(line), highest = UpgradeLicenses.Highest(line), next = level + 1;
-                bool maxed = next > highest;
-                Head(card, GameIcons.Build(line), Localization.Text(entry.NameKey), true);
+                var offer = Add("line." + line, GameIcons.Build(line), Localization.Text(entry.NameKey), true);
                 // Stage 1 is the device itself.
-                Stages(card, level + 1, highest + 1);
-                if (maxed)
+                offer.Level = level + 1;
+                offer.Max = highest + 1;
+                if (next > highest)
                 {
-                    card.Effect.text = $"{UiKit.GoodTag}{Localization.Text("license.all")}{UiKit.EndTag}";
-                    Offer(card, Localization.Text("bank.maxed"), false);
-                    actions.Add(null);
+                    offer.Now = $"{UiKit.GoodTag}{Localization.Text("license.all")}{UiKit.EndTag}";
+                    Done(offer, Localization.Text("bank.maxed"));
                     continue;
                 }
-                int count = Mathf.Min(2, BuildCardFacts.Upgrade(line, level, context, facts));
-                string price = $"{UiKit.MutedTag}{Localization.Format("license.perDevice", Localization.Number(entry.Price(next)))}{UiKit.EndTag}";
-                card.Effect.text = count > 0 ? FactText.Upgrades(facts, count, "\n") + "\n" + price : price;
-                OfferLicense(card, line, next, Localization.Format("license.buy", next + 1), freight);
-                actions.Add(() => mining.ChooseLicense(line));
+                offer.NowCaption = "upgrade.next";
+                offer.Now = FactText.Upgrades(facts, BuildCardFacts.Upgrade(line, level, context, facts), "\n");
+                offer.Note = Localization.Format("license.perDevice", Localization.Number(entry.Price(next)));
+                SellLicense(offer, line, next, Localization.Format("license.buy", next + 1), freight);
+                offer.Buy = () => mining.ChooseLicense(line);
             }
         }
 
-        /// <summary>One card per beam tier beyond Mk I; they are bought in order.</summary>
+        /// <summary>One offer per beam tier beyond Mk I; they are bought in order.</summary>
         private void FillBeam(EarthFreight freight)
         {
             ReadContext(freight);
@@ -522,30 +614,27 @@ namespace PlanetHarvest.UI
             int owned = mining.Licenses.Level(line);
             for (int tier = 1; tier <= UpgradeLicenses.Highest(line); tier++)
             {
-                var card = NextCard();
-                if (card == null) continue;
-                int contracts = UpgradeLicenses.LicenseContracts(line, tier), price = UpgradeLicenses.LicensePrice(line, tier);
+                int contracts = UpgradeLicenses.LicenseContracts(line, tier);
                 bool open = tier <= owned || freight.CompletedContracts >= contracts;
-                Head(card, GameIcons.Build(line), Localization.Format("unlock.beam", BeamTiers.Numeral(tier)), open);
-                card.Effect.text = FactText.Upgrades(facts, Mathf.Min(3, BuildCardFacts.Upgrade(line, tier - 1, context, facts)), "\n");
-                if (tier <= owned) Status(card, Localization.Text("bank.owned"), UiKit.Mint);
-                else if (!open) Status(card, Localization.Format("bank.lockedAfter", contracts), UiKit.Muted);
-                else if (tier == owned + 1) Buyable(card, price, freight.Credits);
-                else Status(card, Localization.Format("license.first", BeamTiers.Numeral(tier - 1)), UiKit.Muted);
-                if (tier <= owned) Offer(card, Localization.Text("bank.owned"), false);
-                else if (tier > owned + 1) Offer(card, Localization.Text("bank.locked"), false);
-                else OfferLicense(card, line, tier, Localization.Text("bank.buy"), freight);
-                if (tier == owned + 1) actions.Add(() => mining.ChooseLicense(line));
-                else actions.Add(null);
+                var offer = Add("beam." + tier, GameIcons.Build(line), Localization.Format("unlock.beam", BeamTiers.Numeral(tier)), open);
+                offer.Now = FactText.Upgrades(facts, BuildCardFacts.Upgrade(line, tier - 1, context, facts), "\n");
+                if (tier <= owned) Done(offer, Localization.Text("bank.owned"));
+                else if (tier == owned + 1)
+                {
+                    SellLicense(offer, line, tier, Localization.Text("bank.buy"), freight);
+                    offer.Buy = () => mining.ChooseLicense(line);
+                }
+                else Wait(offer, open ? Localization.Format("license.first", BeamTiers.Numeral(tier - 1)) : Localization.Format("bank.lockedAfter", contracts));
+                offer.Status = offer.State;
             }
         }
 
-        /// <summary>Buy button of the next licence of a line: its price, or the cannon stage it waits for.</summary>
-        private static void OfferLicense(Card card, string line, int level, string text, EarthFreight freight)
+        /// <summary>The next licence of a line: its price, or the cannon stage it waits for.</summary>
+        private static void SellLicense(Offer offer, string line, int level, string text, EarthFreight freight)
         {
-            int contracts = UpgradeLicenses.LicenseContracts(line, level), price = UpgradeLicenses.LicensePrice(line, level);
-            if (freight.CompletedContracts < contracts) Offer(card, Localization.Format("bank.lockedAfter", contracts), false);
-            else Offer(card, text, freight.Credits >= price, null, price, freight.Credits);
+            int contracts = UpgradeLicenses.LicenseContracts(line, level);
+            if (freight.CompletedContracts < contracts) Wait(offer, Localization.Format("bank.lockedAfter", contracts));
+            else Sell(offer, text, UpgradeLicenses.LicensePrice(line, level), freight.Credits);
         }
 
         /// <summary>Bank text of a vehicle stage ("vehicle.stage.&lt;Kind&gt;.&lt;n&gt;"); empty for unknown stages.</summary>
@@ -557,5 +646,59 @@ namespace PlanetHarvest.UI
 
         private static string Describe(UpgradeAxis axis, float value) =>
             axis == UpgradeAxis.Capacity ? Localization.Number(Mathf.RoundToInt(value)) + " m³" : $"×{value:0.##}";
+    }
+
+    /// <summary>
+    /// A tile on glass that can be chosen (a skill, an offer, a figure, a template): the tile of the kit as a button, with
+    /// a frame around it while it is marked. Put picture and texts onto <see cref="Rect"/>.
+    /// </summary>
+    internal sealed class StationTile
+    {
+        public readonly Button Button;
+        public readonly RectTransform Rect;
+        private readonly Image ring;
+
+        public StationTile(RectTransform parent, string name, float x, float y, float w, float h, UnityAction action, ScrollRect scroll = null,
+            ButtonVoice voice = ButtonVoice.Pick)
+        {
+            Button = CasingControls.ListRow(parent, name, x, y, w, h, action, voice, scroll);
+            Rect = (RectTransform)Button.transform;
+            CasingKit.Slice((Image)Button.targetGraphic, CasingArt.Tile);
+            var colors = Button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = colors.selectedColor = new Color(1.7f, 1.7f, 1.75f);
+            colors.pressedColor = CasingKit.KeyDown;
+            colors.disabledColor = new Color(.7f, .7f, .72f, .8f);
+            Button.colors = colors;
+            ring = CasingKit.Box(Rect, 0, 0, 0, 0, CasingKit.Readout);
+            ring.name = "Rahmen";
+            CasingKit.Stretch(ring.rectTransform, 0, 0, 0, 0);
+            ring.sprite = CasingArt.Ring;
+            ring.type = Image.Type.Sliced;
+            ring.pixelsPerUnitMultiplier = 1.6f;
+            ring.enabled = false;
+        }
+
+        /// <summary>Shows or hides the frame.</summary>
+        public void Mark(bool on, Color32 colour)
+        {
+            if (ring.enabled != on) ring.enabled = on;
+            if (on && !((Color32)ring.color).Equals(colour)) ring.color = colour;
+        }
+    }
+
+    /// <summary>The credits as a digital value in the head of a window, left of its cross; the title keeps clear of it.</summary>
+    internal static class StationPurse
+    {
+        public static CasingReadout Add(CasingWindow window, float width)
+        {
+            // The cross is 34 wide and stands one edge in.
+            const float right = CasingKit.Pad + 34 + CasingKit.Gap;
+            var slot = CasingKit.Sunk(window.Head, "Guthabenfeld", 0, 0, width, 34).rectTransform;
+            CasingFrame.Corner(slot, right, 12);
+            CasingKit.Picture(slot, "Credits-Symbol", IconKit.Get(Icon.Credits), 8, 6, 22, 22, Color.white);
+            CasingFrame.Span(window.Title.rectTransform, CasingKit.Pad + 6, 11, right + width + CasingKit.Gap, 36);
+            return CasingGauges.Readout(slot, "Guthaben", 36, 4.5f, width - 48, 20, TextAlignmentOptions.MidlineRight, false);
+        }
     }
 }

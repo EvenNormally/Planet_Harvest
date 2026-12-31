@@ -435,7 +435,7 @@ def port(p, base, axis, r, long=0.55):
 
 
 def dome(p):
-    """Cupola: six leaning panels round a flat one, every panel with a small round window, shutters folded open outside."""
+    """Cupola: six leaning panes round a large flat one, every pane in a frame of its own, shutters folded open outside."""
     room = L.CUPOLA
     f = room_pen(p, room, False).move(0, L.DOME_Y, room.b)
     k = 2 / math.sqrt(3)
@@ -445,34 +445,37 @@ def dome(p):
             f.screw((q[0], q[1], 0.385), (q[0] * 0.5, q[1] * 0.5, 1.9), 0.020, "st_seam")
     # collar the dome stands on
     f.turned([(L.DOME_OUT * k - 0.05, 0.17), (1.97, 0.17), (1.97, 0.35), (1.86, 0.42), (L.DOME_OUT * k + 0.02, 0.42)], "st_shade", 48, closed=True, lv=2)
-    from sta_kuppel import LINING, REVEAL, panels
-    for frame, outline, radius, ring in panels(room_pen(p, room, False)):
+    from sta_kuppel import HOLE, LINING, REVEAL, along, inset, panels
+    for frame, outline, glass, ring in panels(room_pen(p, room, False)):
         thick = 0.11
-        if frame.lod == 2:                              # no rooms behind the windows on this level
+        if frame.lod == 2:                              # no rooms behind the panes on this level
             frame.plate(outline, 0.0, thick, "st_shell", 0, lv=2)
-            frame.tube((0, 0, thick - 0.01), (0, 0, thick + 0.02), radius, "st_screen", 12, lv=2)
+            frame.plate(glass, thick - 0.01, thick + 0.02, "st_screen", 0, lv=2)
             continue
-        frame.pierced(outline, (0, 0), radius + 0.03, LINING + 0.002, thick, "st_shell", 36, lv=2)       # lining and sleeves: sta_kuppel.dome_inside
-        frame.hoop((0, 0, 0), Z, radius + REVEAL[0], radius + 0.105, thick - 0.03, thick + 0.075, "st_metal", 36, 0.012, lv=1)
+        frame.pierced(outline, (0, 0), inset(glass, -HOLE), LINING + 0.002, thick, "st_shell", lv=2)        # lining and sleeves: sta_kuppel.dome_inside
+        frame.pierced(inset(glass, -0.062), (0, 0), inset(glass, -REVEAL[0]), thick - 0.03, thick + 0.06, "st_metal", lv=1, bevel=0.008)
         if frame.lod == 0:
-            for i in range(10):
-                a = math.radians(36 * i + 18)
-                frame.screw((math.cos(a) * (radius + 0.055), math.sin(a) * (radius + 0.055), thick + 0.075), Z, 0.014, "st_seam")
+            for u, v in along(inset(glass, -0.038), 0.21):
+                frame.screw((u, v, thick + 0.06), Z, 0.013, "st_seam")
         if ring:                                        # shutter, hinged at the outer edge, stands open
             top = min(v for _, v in outline)
-            s = frame.sub(trs((0, top + 0.03, thick + 0.05), (112, 0, 0)))
-            s.plate([(-0.40, 0.03), (0.40, 0.03), (0.30, 0.70), (0.14, 0.80), (-0.14, 0.80), (-0.30, 0.70)], -0.03, 0.03, "st_white", 0.012, lv=1)
-            s.box((0, 0.40, 0.036), (0.42, 0.42, 0.03), "st_foil", bevel=0.01, lv=0)
-            frame.tube((-0.42, top + 0.03, thick + 0.05), (0.42, top + 0.03, thick + 0.05), 0.034, "st_metal", 10, lv=0)
+            hinge = (top + 0.014, thick + 0.05)            # in the outer strip of the frame, clear of the sleeve through the shell
+            wide = max(abs(u) for u, _ in glass) * 0.80     # narrower than the pane: the cone of the hull stands close at the corners
+            long = max(v for _, v in glass) - min(v for _, v in glass)
+            s = frame.sub(trs((0, hinge[0], hinge[1]), (112, 0, 0)))
+            s.plate([(-wide * 0.94, 0.03), (wide * 0.94, 0.03), (wide * 0.66, long * 0.78), (wide * 0.34, long * 0.90), (-wide * 0.34, long * 0.90), (-wide * 0.66, long * 0.78)],
+                    -0.03, 0.03, "st_white", 0.012, lv=1)
+            s.box((0, long * 0.44, 0.036), (wide * 1.0, long * 0.50, 0.03), "st_foil", bevel=0.01, lv=0)
+            frame.tube((-wide - 0.02, hinge[0], hinge[1]), (wide + 0.02, hinge[0], hinge[1]), 0.022, "st_metal", 10, lv=0)
             if frame.lod == 0:
-                quilt(s, (-0.19, 0.19), (0.21, 0.59), (0.045, 0.066), 3, 3, "st_foil", 0.010, 0.018)      # blanket on the shutter, stiffeners, motor of the hinge
+                quilt(s, (-wide * 0.44, wide * 0.44), (long * 0.24, long * 0.64), (0.045, 0.066), 3, 3, "st_foil", 0.010, 0.018)      # blanket on the shutter, stiffeners, motor of the hinge
                 for e in (-1, 1):
-                    s.box((e * 0.275, 0.36, 0.036), (0.030, 0.46, 0.030), "st_shade", bevel=0)
-                    s.screw((e * 0.12, 0.70, 0.030), Z, 0.014, "st_seam")
-                    frame.tube((e * 0.42, top + 0.03, thick + 0.05), (e * 0.50, top + 0.03, thick + 0.05), 0.048, "st_dark", 10, chamfer=0)
-                frame.tube((0.50, top + 0.03, thick + 0.05), (0.525, top + 0.03, thick + 0.05), 0.030, "st_orange", 8, chamfer=0)
+                    s.box((e * wide * 0.60, long * 0.42, 0.036), (0.030, long * 0.52, 0.030), "st_shade", bevel=0)
+                    s.screw((e * wide * 0.26, long * 0.82, 0.030), Z, 0.014, "st_seam")
+                    frame.tube((e * (wide + 0.02), hinge[0], hinge[1]), (e * (wide + 0.10), hinge[0], hinge[1]), 0.026, "st_dark", 10, chamfer=0)
+                frame.tube((wide + 0.10, hinge[0], hinge[1]), (wide + 0.125, hinge[0], hinge[1]), 0.018, "st_orange", 8, chamfer=0)
             for e in (-1, 1):
-                frame.box((e * 0.30, top + 0.03, thick + 0.02), (0.08, 0.10, 0.10), "st_shade", bevel=0.0, lv=0)
+                frame.box((e * wide * 0.75, hinge[0], hinge[1] + 0.018), (0.08, 0.050, 0.05), "st_shade", bevel=0.0, lv=0)
     # ribs over the joints of the panels
     o, i = L.DOME_OUT * k, L.DOME_IN * k
     for a in range(0, 360, 60):

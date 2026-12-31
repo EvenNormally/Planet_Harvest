@@ -5,16 +5,16 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of a collecting funnel: the backpack above it with an arrow that runs while something is thrown in, the funnel
-    /// with its content as material layers, and the outlet below, which either carries material away or is closed with a
-    /// cross as long as the chain has no target. Beside it the amount and what it is made of. Throwing in is the main
-    /// action of the window; the face has no control of its own.
+    /// Face of a collecting funnel (#594 ff.): on its glass the backpack above it with an arrow that runs while something is
+    /// thrown in, the funnel with its content as material layers, and the outlet below, which either carries material away
+    /// or is closed with a cross as long as the chain has no target. Beside it the amount and what it is made of. Throwing
+    /// in is the main action of the window; the face has no control of its own.
     /// </summary>
     public sealed class FunnelFace : DevicePart
     {
         public const string PartName = "Trichteransicht", VesselName = "Trichterinhalt", ClosedName = "Auslauf zu";
-        private const float FunnelWidth = 236, FunnelY = 112, FunnelHeight = 214, SideX = 252, Taper = .34f;
-        private const float PackSize = 64, FillSeconds = 1.2f;
+        private const float Width = 456, Height = 336, Edge = 14, FunnelWidth = 180, FunnelY = 108, FunnelHeight = 150, SideX = 206, Taper = .34f;
+        private const float PackSize = 54, FillSeconds = 1.2f;
 
         private Vessel vessel;
         private StockView stock;
@@ -30,18 +30,22 @@ namespace PlanetHarvest.UI
         public bool Closed => closed.gameObject.activeSelf;
 
         protected override string ObjectName => PartName;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
 
         protected override void Build(float w, float h)
         {
-            const float middle = FunnelWidth * .5f, inLength = 42, inWidth = 30, outLength = 62, outWidth = 40, cross = 34;
-            pack = UiKit.Picture(root, "Rucksack", IconKit.Get(Icon.Backpack), middle - PackSize * .5f, 0, PackSize, PackSize);
+            const float middle = Edge + FunnelWidth * .5f, inLength = 36, inWidth = 30, outLength = 54, outWidth = 38, cross = 34;
+            const float outY = FunnelY + FunnelHeight + 5 + outLength * .5f;
+            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, h).rectTransform;
+            pack = CasingKit.Picture(glass, "Rucksack", IconKit.Get(Icon.Backpack), middle - PackSize * .5f, 10, PackSize, PackSize, Color.white);
             // The arrows are laid out lying and turned downwards around their middle.
-            inflow = UiFaces.Arrow(root, "Einwurf", middle - inLength * .5f, 88 - inWidth * .5f, inLength, inWidth, UiKit.Steel, -90, 3);
-            vessel = UiFaces.Container(root, VesselName, 0, FunnelY, FunnelWidth, FunnelHeight, false, Taper);
-            float outY = FunnelY + FunnelHeight + 4 + outLength * .5f;
-            outflow = UiFaces.Arrow(root, "Auslauf", middle - outLength * .5f, outY - outWidth * .5f, outLength, outWidth, UiKit.Steel, -90, 3);
-            closed = UiKit.Picture(root, ClosedName, IconKit.Get(Icon.StateCross, UiKit.Selection), middle - cross * .5f, outY - cross * .5f, cross, cross);
-            stock = new StockView(root, SideX, FunnelY, w - SideX, h - FunnelY, 40);
+            inflow = UiFaces.Arrow(glass, "Einwurf", middle - inLength * .5f, 86 - inWidth * .5f, inLength, inWidth, UiKit.Steel, -90, 3);
+            vessel = UiFaces.Container(glass, VesselName, Edge, FunnelY, FunnelWidth, FunnelHeight, false, Taper);
+            outflow = UiFaces.Arrow(glass, "Auslauf", middle - outLength * .5f, outY - outWidth * .5f, outLength, outWidth, UiKit.Steel, -90, 3);
+            closed = CasingKit.Picture(glass, ClosedName, IconKit.Get(Icon.StateCross, CasingKit.LampWarn), middle - cross * .5f, outY - cross * .5f, cross, cross,
+                Color.white);
+            stock = new StockView(glass, SideX, Edge, w - SideX - Edge, h - Edge * 2, 40);
         }
 
         protected override void Fill()
@@ -65,7 +69,7 @@ namespace PlanetHarvest.UI
             Run(inflow, Time.unscaledTime < fillsUntil, UiKit.Orange);
 
             bool leads = target.Line.HasTarget;
-            Run(outflow, leads && chain.LumpCount > 0, UiKit.Cyan);
+            Run(outflow, leads && chain.LumpCount > 0, CasingKit.Readout);
             StoragePart.Show(closed.rectTransform, !leads);
         }
 

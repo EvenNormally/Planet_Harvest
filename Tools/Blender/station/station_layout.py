@@ -50,9 +50,9 @@ DESK_Y, DESK_OUT = 1.06, 0.62           # upper edge of the desk top, in front o
 PACK_RACK_W = 12.2                      # on the wall u = +half
 BEAM_W, BEAM_Y, BEAM_U = 14.35, 1.40, 2.75
 
-# cupola: seven small windows in a six sided dome, seen from inside: one in the middle, six round it
-DOME_Y, DOME_IN, DOME_OUT, DOME_DEPTH = 1.60, 0.52, 1.30, 0.62       # apothems of the inner and outer hexagon
-WINDOW_MID, WINDOW_RING = 0.36, 0.30    # clear radii
+# cupola: a glazed dome of seven panes, seen from inside: a large six sided one in the middle, six leaning ones round it
+DOME_Y, DOME_IN, DOME_OUT, DOME_DEPTH = 1.60, 0.80, 1.30, 0.50       # apothems of the inner and outer hexagon
+PANE_MID, PANE_RING = 0.075, 0.07       # width of the frame between the edge of a panel and its glass
 HOLO_W, HOLO_Y = 6.9, 0.95
 RAIL_W = 9.88
 

@@ -3239,7 +3239,11 @@ namespace PlanetHarvest.Mining
             {
                 if (hud && hud.EditingAddress && keys?.escapeKey.wasPressedThisFrame != true) return;
                 if (inventoryPressed || pausePressed || pad?.buttonEast.wasPressedThisFrame == true)
-                    CloseMenu();
+                {
+                    // Esc and B close an open list or a page inside the window before the window itself (#598).
+                    bool back = pausePressed || pad?.buttonEast.wasPressedThisFrame == true;
+                    if (!back || !UI.CasingBack.Handle()) CloseMenu();
+                }
                 else if (keys != null && Menu == FieldMenu.Inventory)
                 {
                     // Inventory: number keys pick hotbar tools (buildings start from the blueprints tab).
@@ -3310,7 +3314,9 @@ namespace PlanetHarvest.Mining
                 return;
             }
             AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
-            if (AtPad && player.InteractPressed)
+            // On a vehicle E belongs to the vehicle, also on the pad: it gets off (or unloads) below, as "get off first (E)"
+            // says; the pad opens with the next E on foot (QA-035 F-06).
+            if (AtPad && player.InteractPressed && !(Location == Station.CrewLocation.Planet && Riding != null))
             {
                 // Base pad on the planet: the destination list (orbital station, field teleporters); the station pad
                 // has one destination and travels at once.

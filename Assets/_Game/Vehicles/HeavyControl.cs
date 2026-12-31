@@ -121,6 +121,8 @@ namespace PlanetHarvest.Vehicles
         /// the climb and this share of the width to either side.
         /// </summary>
         public const float BlockAhead = .4f, BlockLow = .4f, BlockHigh = 1.6f, BlockSide = .35f;
+        /// <summary>Share of the body's width over which a building ahead stops it (the rock is felt at <see cref="BlockSide"/>).</summary>
+        public const float BlockWidth = .9f;
 
         /// <summary>Borer, tube: metres from the middle of the body to the centre of the round face of the cut, along the axis.</summary>
         public static float BoreFace(float halfLength, float radius) => halfLength + Mathf.Max(BoreLead - radius, -BoreFaceBack);

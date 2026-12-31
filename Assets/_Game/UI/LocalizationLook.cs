@@ -68,8 +68,8 @@ namespace PlanetHarvest.UI
             ["look.status.saveFailed"] = ("Preset nicht gespeichert (Datei nicht schreibbar).", "Preset not saved (file not writable)."),
 
             ["look.contours"] = ("Konturen", "Contours"),
-            ["look.contours.help"] = ("Linien an Tiefensprüngen und Silhouetten des Geländes. Nur das abbaubare Terrain bekommt sie; die Technik hat eigene Linien (Reiter Technik).",
-                "Lines at depth steps and silhouettes of the ground. Only the diggable terrain gets them; the equipment has its own lines (tab Gear)."),
+            ["look.contours.help"] = ("Linien an Tiefensprüngen und Silhouetten des Geländes. Nur das abbaubare Terrain bekommt sie; die Technik hat eigene Linien (Gruppe Technik).",
+                "Lines at depth steps and silhouettes of the ground. Only the diggable terrain gets them; the equipment has its own lines (group Gear)."),
             ["look.contourColor"] = ("Linienfarbe", "Line colour"),
             ["look.contourColor.help"] = ("Farbe der Geländelinien. Dunkelviolett passt zu den Schatten.", "Colour of the terrain lines. Dark violet matches the shadows."),
             ["look.contourOpacity"] = ("Deckkraft", "Opacity"),

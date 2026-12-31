@@ -128,7 +128,7 @@ namespace PlanetHarvest.Vehicles
         public bool owned;
         public Vector3 position;
         public Quaternion rotation = Quaternion.identity;
-        /// <summary>-1 parked, 0 host, 1 guest. A save always stores parked vehicles.</summary>
+        /// <summary>-1 parked, else the crew seat of the rider (0 host, 1 to 3 guests). A save always stores parked vehicles.</summary>
         public int rider = -1;
         /// <summary>
         /// Version 15: cargo hold of a heavy vehicle indexed by <see cref="MaterialId"/>; null or empty (older saves,
@@ -859,6 +859,8 @@ namespace PlanetHarvest.Vehicles
             else
             {
                 holds[(int)kind]?.Empty();
+                // The stage goes with the vehicle: a stage on a vehicle nobody owns is no valid state (QA-035 F-08).
+                s.level = 0;
                 s.workLevel = 0;
                 s.slew = 0;
                 s.mode = 0;
@@ -969,9 +971,10 @@ namespace PlanetHarvest.Vehicles
         {
             if ((uint)kind >= (uint)Catalog.Length || (uint)rider >= Core.CrewRoster.MaxPlayers || RiddenBy(rider) != null) return false;
             var s = state[(int)kind];
-            float reach = Catalog[(int)kind].MountReach;
-            if (!s.owned || s.rider >= 0 || (s.position - position).sqrMagnitude > reach * reach) return false;
+            if (!s.owned || s.rider >= 0 || !InReach((int)kind, position, out _)) return false;
             s.rider = rider;
+            // Boarded in flight: the call is over, getting off again must not replay its arc.
+            if (calling == (int)kind) calling = -1;
             Revision++;
             Show();
             return true;
@@ -990,23 +993,73 @@ namespace PlanetHarvest.Vehicles
                 Revision++;
                 return true;
             }
-            // Park on the ground below the rider (same rules as every placement); the rider never blocks itself.
-            var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle, planet.transform.InverseTransformDirection(position - planet.transform.position),
-                rotation * Vector3.forward, 0, 1.5f, null, RiderTransform?.Invoke(rider));
-            if (site.Contacts > 0)
-            {
-                s.position = site.Pose.position;
-                s.rotation = site.Pose.rotation;
-            }
-            else
-            {
-                Vector3 up = (position - planet.transform.position).normalized;
-                s.position = position - up * (1.1f + HoverClearance);
-                s.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(rotation * Vector3.forward, up), up);
-            }
+            // Park where the rider is: on the floor that carries them, on a free site at their own height, else right below them.
+            Rest((int)kind.Value, rider, position, rotation, out s.position, out s.rotation);
             Revision++;
             Show();
             return true;
+        }
+
+        /// <summary>Search radius for the resting place of a hover vehicle round its rider, and how far below a rider a carrying floor counts (m).</summary>
+        public const float RestSearch = 6, FloorReach = 3;
+
+        /// <summary>
+        /// Where a hover vehicle comes to rest when its rider gets off at a world pose (QA-035 F-02 to F-05): on the deck, hall
+        /// floor or cannon platform under the rider; else on the nearest free site at the rider's own height (a cave or tunnel
+        /// is the ground it is, another parked vehicle is no site); else on the ground straight below. Never a pose without
+        /// a rotation, never the outermost terrain far above a rider underground.
+        /// </summary>
+        private void Rest(int index, int rider, Vector3 at, Quaternion facing, out Vector3 position, out Quaternion rotation)
+        {
+            Vector3 centre = planet.transform.position;
+            Vector3 radial = (at - centre).normalized;
+            // On a deck "down" is square to the deck (#567): the rider's own up, unless it is no up at all (an empty pose).
+            Vector3 up = facing * Vector3.up;
+            if (!(Vector3.Dot(up, radial) > .5f)) up = radial;
+            Vector3 forward = Logistics.PlatformLowering.SafeHeading(up, facing * Vector3.forward, facing * Vector3.right);
+            if (FloorUnder(at, up, forward, out position, out rotation)) return;
+            var site = FreeSite(index, at, forward, RiderTransform?.Invoke(rider));
+            if (site.Valid)
+            {
+                position = site.Pose.position;
+                rotation = site.Pose.rotation;
+                return;
+            }
+            if (placement.Ground.Cast(at, -radial, 80, out float below, out _))
+            {
+                position = at - radial * below;
+                rotation = Planets.Placement.PlacementService.Frame(position, centre, forward, 0);
+                return;
+            }
+            // No ground at all below (a hole through the mesh): it hangs under the rider until SettleParked finds ground.
+            position = at - radial * (1.1f + HoverClearance);
+            rotation = Quaternion.LookRotation(Logistics.PlatformLowering.SafeHeading(radial, forward, facing * Vector3.right), radial);
+        }
+
+        /// <summary>The floor that carries a point (<see cref="Structure"/>: deck, hall floor, cannon platform) within <see cref="FloorReach"/> below it.</summary>
+        private bool FloorUnder(Vector3 at, Vector3 up, Vector3 forward, out Vector3 position, out Quaternion rotation)
+        {
+            position = default;
+            rotation = Quaternion.identity;
+            if (Structure == null || !Physics.Raycast(at, -up, out var floor, FloorReach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore) ||
+                !Structure(floor.collider)) return false;
+            position = floor.point;
+            rotation = Quaternion.LookRotation(forward, up);
+            return true;
+        }
+
+        /// <summary>Free site for a hover vehicle beside a world point at that point's height; other parked hover vehicles are no site.</summary>
+        private Planets.Placement.PlacementResult FreeSite(int index, Vector3 at, Vector3 forward, Transform ignored)
+        {
+            parkingFor = index;
+            try
+            {
+                return placement.SiteNear(Planets.Placement.PlaceableKind.Vehicle, at, forward, RestSearch, hoverParking, ignored);
+            }
+            finally
+            {
+                parkingFor = -1;
+            }
         }
 
         /// <summary>
@@ -1077,14 +1130,22 @@ namespace PlanetHarvest.Vehicles
                 var s = state[i];
                 if (!Catalog[i].Collector || !s.owned || s.rider >= 0) continue;
                 Vector3 up = (position - planet.transform.position).normalized;
-                Vector3 side = Vector3.Cross(up, rotation * Vector3.forward).normalized;
-                var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle,
-                    planet.transform.InverseTransformDirection(position + side * 4 - planet.transform.position), rotation * Vector3.forward, 0, 4,
-                    null, RiderTransform?.Invoke(rider));
-                if (site.Contacts == 0) return false;
+                Vector3 forward = Logistics.PlatformLowering.SafeHeading(up, rotation * Vector3.forward, rotation * Vector3.right);
+                Vector3 side = Vector3.Cross(up, forward).normalized;
+                // Beside the caller, at the caller's own height (a cave is the ground it is, QA-035 F-02); with rock in
+                // between, at the caller's own place. On a deck or the cannon platform it lands on that floor.
+                Vector3 target = placement.Ground.Cast(position, side, 4, out _, out _) ? position : position + side * 4;
+                if (!FloorUnder(target, up, forward, out var landing, out var turn))
+                {
+                    var site = FreeSite(i, target, forward, RiderTransform?.Invoke(rider));
+                    // A site that is only too steep or too close still takes it; one without ground under it does not.
+                    if (site.Contacts == 0 || site.Contacts < site.Samples) return false;
+                    landing = site.Pose.position;
+                    turn = site.Pose.rotation;
+                }
                 callFrom = bodies[i] ? bodies[i].position : s.position;
-                s.position = site.Pose.position;
-                s.rotation = site.Pose.rotation;
+                s.position = landing;
+                s.rotation = turn;
                 calling = i;
                 callStart = Time.time;
                 Revision++;
@@ -1350,11 +1411,32 @@ namespace PlanetHarvest.Vehicles
             {
                 var s = state[i];
                 if (!s.owned || s.rider >= 0) continue;
-                float d = (s.position - position).sqrMagnitude;
-                float reach = Catalog[i].MountReach;
-                if (d <= reach * reach && d < best) { best = d; found = (VehicleKind)i; }
+                if (InReach(i, position, out float d) && d < best) { best = d; found = (VehicleKind)i; }
             }
             return found;
+        }
+
+        /// <summary>
+        /// Whether a rider at a world point can board a vehicle: within its <see cref="VehicleSpec.MountReach"/> of the
+        /// middle, and for a heavy machine also as near to its long axis as to its flank. The middle of the leviathan lies
+        /// 30 m behind its maw: who got off into its last bite stood out of reach of a circle round the middle (QA-035 F-10).
+        /// <paramref name="sqrDistance"/> is the squared distance that put the point in reach.
+        /// </summary>
+        private bool InReach(int index, Vector3 position, out float sqrDistance)
+        {
+            var s = state[index];
+            var spec = Catalog[index];
+            Vector3 offset = position - s.position;
+            sqrDistance = offset.sqrMagnitude;
+            float reach = spec.MountReach;
+            if (sqrDistance <= reach * reach) return true;
+            if (!spec.Heavy) return false;
+            Vector2 size = spec.Footprint;
+            Vector3 axis = s.rotation * Vector3.forward;
+            float along = Mathf.Clamp(Vector3.Dot(offset, axis), -size.y * .5f, size.y * .5f);
+            float flank = size.x * .5f + 3;
+            sqrDistance = (offset - axis * along).sqrMagnitude;
+            return sqrDistance <= flank * flank;
         }
 
         private void Show()
@@ -1632,7 +1714,6 @@ namespace PlanetHarvest.Vehicles
                     c.position = bodies[i].position;
                     c.rotation = bodies[i].rotation;
                 }
-                if (calling == i) calling = -1;
                 if (holds[i] != null && holds[i].Amount > 0)
                 {
                     c.cargo = new long[HarvestInventory.MaterialSlots];
@@ -1652,6 +1733,8 @@ namespace PlanetHarvest.Vehicles
         public void Restore(VehicleSnapshot[] saved, bool full = false)
         {
             if (full) Loads++;
+            // A loaded or joined state knows no flight of the collector; reading the state (save, crew update) leaves it alone.
+            if (full) calling = -1;
             for (int i = 0; i < state.Length; i++)
             {
                 var s = saved != null && i < saved.Length && saved[i] != null ? saved[i] : new VehicleSnapshot();

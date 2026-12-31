@@ -51,9 +51,9 @@ namespace PlanetHarvest.UI
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 }
             }
-            else FieldProps.Part(turntable, "Figur", PrimitiveType.Capsule, Vector3.zero, new Vector3(.8f, 1.1f, .8f), UiKit.Orange, finish);
+            else FieldProps.Part(turntable, "Figur", PrimitiveType.Capsule, Vector3.zero, new Vector3(.8f, 1.1f, .8f), CasingKit.Primary, finish);
             var plate = FieldProps.Part(turntable, "Sockel", PrimitiveType.Cylinder, Vector3.down * 1.14f, new Vector3(1.4f, .04f, 1.4f),
-                UiKit.Steel, finish);
+                CasingKit.GlassLine, finish);
             Destroy(plate.GetComponent<Collider>());
             lens = new GameObject("Vorschaukamera").AddComponent<Camera>();
             lens.transform.SetParent(transform, false);

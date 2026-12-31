@@ -94,17 +94,21 @@ namespace PlanetHarvest.Tests
                 yield return Press(pad, GamepadButton.North);
                 Assert.AreEqual(5 * unit, freight.StageLoad(MaterialId.Soil), "Without its material E does nothing");
                 Assert.AreEqual(MaterialId.None, freight.Flying);
-                // E takes exactly what is missing; the surplus stays in the backpack instead of being sold.
+                // E takes exactly what is missing; the surplus stays in the backpack instead of being sold. The size of the
+                // container is the order of the stage (#564), so the test asks for it instead of naming a number.
+                long order = freight.StageCapacity(MaterialId.Soil);
+                Assert.Greater(order, 5 * unit, "the first press left room in the container");
+                Assert.Less(order, 23 * unit, "the backpack holds more than the container still takes");
                 Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, 18 * unit));
                 yield return Press(pad, GamepadButton.North);
-                Assert.AreEqual(3 * unit, mining.Inventory.AmountOf(MaterialId.Soil));
+                Assert.AreEqual(23 * unit - order, mining.Inventory.AmountOf(MaterialId.Soil));
                 Assert.AreEqual(0, freight.SoldVolume);
                 Assert.AreEqual(MaterialId.Soil, freight.Flying, "The full container goes up");
                 Assert.IsFalse(mining.RequestFire(), "Not before every container is in the barrel");
                 freight.Load(mining.Inventory, MaterialId.Stone);
                 CannonDriver.Fill(freight);
                 CannonDriver.Settle(freight);
-                Assert.AreEqual(20 * unit, freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(order, freight.Delivered(MaterialId.Soil));
                 Assert.AreEqual(1, freight.CompletedContracts);
             }
             finally { InputSystem.RemoveDevice(pad); }

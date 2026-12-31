@@ -7,18 +7,20 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of the three pumps: a section through the water they draw from. Below the basin with its real water line and
-    /// the volume left in it; above the pump as a ring (its effort) around its rate, and its own tank. The suction pipe
-    /// ends where the intake ends, on the same scale as the water line, so a pump that fell dry hangs above the water with
-    /// the missing metres in the colour of a fault. Shore pump and suction tower stand on a jetty (the tower higher, with
-    /// a wider pipe), the floating pump rides on the water and hangs on a hose. Everything it reads is known to guests.
+    /// Face of the three pumps (#594 ff.): on one glass a section through the water they draw from. Below the basin with its
+    /// real water line, a ruler beside it and the volume left in it; above the pump as a pointer instrument (needle = its
+    /// effort, number = its rate) and its own tank. The suction pipe ends where the intake ends, on the same scale as the
+    /// water line, so a pump that fell dry hangs above the water with the missing metres in the colour of a fault. Shore
+    /// pump and suction tower stand on a jetty (the tower higher, with a wider pipe), the floating pump rides on the water
+    /// and hangs on a hose. Everything it reads is known to guests.
     /// </summary>
     public sealed class PumpFace : DevicePart
     {
         public const string PartName = "Pumpenansicht";
-        private const float RingX = 36, RingY = 6, RingSize = 132, PipeX = RingX + RingSize * .5f;
-        private const float DeckY = 156, DeckHeight = 7, BasinX = 40, BasinWidth = 336, BasinBottom = 398, BasinWall = 3;
-        private const float LowBank = 190, HighBank = 222, TankX = 284, TankWidth = 122;
+        private const float Width = 432, Height = 372;
+        private const float DialX = 18, DialY = 10, DialWidth = 156, DialHeight = 132, PipeX = DialX + DialWidth * .5f, PipeTop = DialY + DialHeight + 1;
+        private const float DeckY = 148, DeckHeight = 7, BasinX = 34, BasinWidth = 334, BasinBottom = 358, BasinWall = 3, RulerX = 378, Edge = 8;
+        private const float LowBank = 182, HighBank = 210, TankX = 298, TankWidth = 112, TankY = 16, TankHeight = 88;
         /// <summary>Less effort than this counts as standing.</summary>
         private const float LeastEffort = .03f;
 
@@ -28,12 +30,12 @@ namespace PlanetHarvest.UI
         private SuctionLine suction;
         private FlowPipe pipe;
         private FlowDashes delivery;
-        private Glide effortRing;
-        private BigNumber rate;
-        private GameObject remainingPlate;
-        private TextMeshProUGUI remaining, content;
-        private int shownId, shownRate = -1, shownLanguage = -1;
-        private long shownRemaining = -1, shownStored = -1, shownCapacity = -1;
+        private CasingDial dial;
+        private CasingGlide ruler;
+        private CasingStat remaining;
+        private TextMeshProUGUI content;
+        private Written rateSeen, remainingSeen, contentSeen;
+        private int shownId;
 
         /// <summary>Water line of the body, 0 = its deepest bed, 1 = untouched (tests).</summary>
         public float BodyLevel => lake.Target;
@@ -43,59 +45,58 @@ namespace PlanetHarvest.UI
         public bool Dry => suction.Dry;
 
         protected override string ObjectName => PartName;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
 
         protected override void Build(float w, float h)
         {
             Color32 blue = IconKit.MaterialColor(MaterialId.Water);
-            var earth = UiKit.Box(root, 0, LowBank, w, h - LowBank, UiKit.DeepTile);
+            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, h).rectTransform;
+            var earth = CasingKit.Box(glass, Edge, LowBank, w - Edge * 2, h - Edge - LowBank, CasingKit.GlassTile);
             earth.name = "Boden";
             UiKit.Round(earth, 22);
             ground = earth.rectTransform;
-            basin = UiFaces.Container(root, "Becken", BasinX, LowBank, BasinWidth, BasinBottom - LowBank, false, .08f);
+            basin = UiFaces.Container(glass, "Becken", BasinX, LowBank, BasinWidth, BasinBottom - LowBank, false, .08f);
             basin.color = UiKit.NavyLight;
             basin.Wall = BasinWall;
             lake = UiFaces.Water(basin, blue);
+            ruler = CasingGauges.Scale(glass, "Pegel", RulerX, LowBank, 26, BasinBottom - LowBank);
 
-            jetty = Group("Steg", 0, 0, w, h);
-            leftLeg = Beam(jetty, "Bein", 14, DeckY, 8, 60);
-            rightLeg = Beam(jetty, "Bein", w - 22, DeckY, 8, 60);
-            Beam(jetty, "Tankfuß", TankX + 6, 120, 6, DeckY - 120);
-            Beam(jetty, "Tankfuß", TankX + TankWidth - 12, 120, 6, DeckY - 120);
-            Beam(jetty, "Pumpenfuß", PipeX - 26, RingY + RingSize - 6, 52, DeckY - RingY - RingSize + 6);
-            Beam(jetty, "Deck", 4, DeckY, w - 8, DeckHeight);
+            jetty = Group(glass, "Steg", w, h);
+            leftLeg = Beam(jetty, "Bein", 16, DeckY, 8, 60);
+            rightLeg = Beam(jetty, "Bein", w - 24, DeckY, 8, 60);
+            Beam(jetty, "Tankfuß", TankX + 6, 128, 6, DeckY - 128);
+            Beam(jetty, "Tankfuß", TankX + TankWidth - 12, 128, 6, DeckY - 128);
+            Beam(jetty, "Pumpenfuß", PipeX - 26, PipeTop, 52, DeckY - PipeTop);
+            Beam(jetty, "Deck", 10, DeckY, w - 20, DeckHeight);
 
-            pipe = new FlowPipe(root, "Saugrohr", 12);
+            pipe = new FlowPipe(glass, "Saugrohr", 12);
             suction = root.gameObject.AddComponent<SuctionLine>();
-            suction.Build(root, lake, pipe, PipeX, RingY + RingSize - 2);
+            suction.Build(glass, lake, pipe, PipeX, PipeTop);
 
-            remainingPlate = UiKit.Box(root, BasinX + BasinWidth * .5f - 56, BasinBottom - 34, 144, 24, UiKit.Navy).gameObject;
-            remainingPlate.name = "Restwasser";
-            UiKit.Round(remainingPlate.GetComponent<Image>(), 11);
-            remaining = Text((RectTransform)remainingPlate.transform, "Restmenge", 6, 1, 132, 22, 14, UiKit.Paper, TextRole.Caption, true,
-                TextAlignmentOptions.Center);
+            remaining = CasingGauges.Stat(glass, "Restwasser", 166, BasinBottom - 60, 168, 48, IconKit.Get(Icon.StateDrop, blue));
 
-            effortRing = UiGauges.Ring(root, "Leistung", RingX, RingY, RingSize, UiKit.Orange, 12);
-            rate = UiFaces.Number(root, "Förderrate", RingX + 17, RingY + 35, RingSize - 34, 36, TextAlignmentOptions.Center);
-            delivery = UiFaces.Arrow(root, "In den Tank", RingX + RingSize + 8, RingY + RingSize * .5f - 17, TankX - RingX - RingSize - 16, 34, UiKit.Steel);
-            tank = UiFaces.Container(root, "Eigener Tank", TankX, RingY + 4, TankWidth, 104);
+            dial = CasingGauges.Dial(glass, "Förderrate", DialX, DialY, DialWidth, DialHeight, 9, 240, 26);
+            delivery = UiFaces.Arrow(glass, "In den Tank", DialX + DialWidth + 12, TankY + TankHeight * .5f - 17, TankX - DialX - DialWidth - 24, 34, UiKit.Steel);
+            tank = UiFaces.Container(glass, "Eigener Tank", TankX, TankY, TankWidth, TankHeight);
             tankWater = UiFaces.Water(tank, blue);
-            content = Text(root, "Tankinhalt", TankX - 10, RingY + 110, TankWidth + 20, 20, 13, UiKit.Paper, TextRole.Caption, true,
+            content = CasingKit.Text(glass, "Tankinhalt", TankX - 14, TankY + TankHeight + 4, TankWidth + 28, 20, 13, CasingKit.Cream, TextRole.Caption, true,
                 TextAlignmentOptions.Center);
         }
 
         private static RectTransform Beam(RectTransform parent, string name, float x, float y, float w, float h)
         {
-            var beam = UiKit.Box(parent, x, y, w, h, UiKit.Steel);
+            var beam = CasingKit.Box(parent, x, y, w, h, UiKit.Steel);
             beam.name = name;
             return beam.rectTransform;
         }
 
-        private RectTransform Group(string name, float x, float y, float w, float h)
+        private static RectTransform Group(RectTransform parent, string name, float w, float h)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-            rect.SetParent(root, false);
+            rect.SetParent(parent, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-            rect.anchoredPosition = new Vector2(x, -y);
+            rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(w, h);
             return rect;
         }
@@ -118,18 +119,21 @@ namespace PlanetHarvest.UI
             if (fresh)
             {
                 lake.Snap(line);
+                ruler.Snap(line);
                 tankWater.Snap(fill);
-                effortRing.Snap(effort);
+                dial.Glide.Snap(effort);
             }
             else
             {
                 lake.Set(line);
+                ruler.Set(line);
                 tankWater.Set(fill);
-                effortRing.Set(effort);
+                dial.Glide.Set(effort);
             }
 
-            if (basin.gameObject.activeSelf != spot.Found) basin.gameObject.SetActive(spot.Found);
-            if (remainingPlate.activeSelf != spot.Found) remainingPlate.SetActive(spot.Found);
+            StoragePart.Show(basin.rectTransform, spot.Found);
+            StoragePart.Show(ruler.Shape.rectTransform, spot.Found);
+            StoragePart.Show(remaining.Tile.rectTransform, spot.Found);
             float bank = Bank(hint.Kind), inset = BasinWall + 1;
             suction.Set(PumpRules.Floats(hint.Kind), bank + inset, BasinBottom - bank - inset * 2, floor,
                 hint.Pump == PumpStatus.OutOfReach || hint.Pump == PumpStatus.NoWater || hint.Pump == PumpStatus.Empty, spot.Found);
@@ -140,8 +144,8 @@ namespace PlanetHarvest.UI
             pipe.Run(speed, blue);
             delivery.Rate = speed;
             delivery.Shape.color = runs ? blue : UiKit.Steel;
-            tank.color = hint.Capacity > 0 && hint.Stored >= hint.Capacity || hint.Pump == PumpStatus.Full ? UiKit.Selection : UiKit.Steel;
-            rate.Colour = runs ? UiKit.Paper : UiKit.Steel;
+            tank.color = hint.Capacity > 0 && hint.Stored >= hint.Capacity || hint.Pump == PumpStatus.Full ? CasingKit.LampWarn : UiKit.Steel;
+            dial.Readout.Colour = runs ? CasingKit.Readout : CasingKit.Dim;
             Write(hint);
         }
 
@@ -152,10 +156,15 @@ namespace PlanetHarvest.UI
         {
             float bank = Bank(kind);
             bool floats = PumpRules.Floats(kind);
-            ground.anchoredPosition = new Vector2(0, -bank);
-            ground.sizeDelta = new Vector2(ground.sizeDelta.x, root.sizeDelta.y - bank);
+            ground.anchoredPosition = new Vector2(Edge, -bank);
+            ground.sizeDelta = new Vector2(ground.sizeDelta.x, root.sizeDelta.y - Edge - bank);
             basin.rectTransform.anchoredPosition = new Vector2(BasinX, -bank);
             basin.rectTransform.sizeDelta = new Vector2(BasinWidth, BasinBottom - bank);
+            // The ruler draws 3 px inside its rectangle: its ends stand on the bed and at the untouched water line.
+            const float inset = BasinWall + 1 - 3;
+            var scale = ruler.Shape.rectTransform;
+            scale.anchoredPosition = new Vector2(RulerX, -(bank + inset));
+            scale.sizeDelta = new Vector2(scale.sizeDelta.x, BasinBottom - bank - inset * 2);
             if (jetty.gameObject.activeSelf == floats) jetty.gameObject.SetActive(!floats);
             leftLeg.sizeDelta = rightLeg.sizeDelta = new Vector2(8, bank - DeckY + 4);
             pipe.Width = kind == BuildingKind.SuctionTower ? 18 : 12;
@@ -195,24 +204,15 @@ namespace PlanetHarvest.UI
         private void Write(in BuildingHint hint)
         {
             const long unit = HarvestInventory.CubicMetre;
-            bool language = shownLanguage != Localization.Revision;
-            shownLanguage = Localization.Revision;
             int perMinute = Mathf.RoundToInt(hint.PumpRate);
-            if (language || perMinute != shownRate)
-            {
-                shownRate = perMinute;
-                rate.Set(perMinute.ToString(), null, Localization.Text("face.water.perMinute"));
-            }
+            if (rateSeen.Changed(perMinute)) dial.Readout.Set(Localization.Format("rules.number", perMinute), null, Localization.Text("face.water.perMinute"));
             long left = hint.BodyRemaining / unit, stored = hint.Stored / unit, capacity = hint.Capacity / unit;
-            if (language || left != shownRemaining)
+            if (remainingSeen.Changed(left))
             {
-                shownRemaining = left;
-                remaining.text = Localization.Format("field.volume", left);
+                remaining.SetCaption(Localization.Text("device.waterLeft"));
+                remaining.Set(Localization.Format("field.volume", left));
             }
-            if (!language && stored == shownStored && capacity == shownCapacity) return;
-            shownStored = stored;
-            shownCapacity = capacity;
-            content.text = Localization.Format("device.fill", stored, capacity);
+            if (contentSeen.Changed(stored, capacity)) content.text = Localization.Format("device.fill", stored, capacity);
         }
     }
 
@@ -319,7 +319,7 @@ namespace PlanetHarvest.UI
 
         public FlowPipe(RectTransform parent, string name, float width)
         {
-            var wall = UiKit.Box(parent, 0, 0, 0, width, UiKit.NavyLight);
+            var wall = CasingKit.Box(parent, 0, 0, 0, width, CasingKit.Track);
             wall.name = name;
             body = wall.rectTransform;
             body.pivot = new Vector2(0, .5f);

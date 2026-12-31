@@ -452,9 +452,37 @@ exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
 ## UI
 
-Gestaltung „Feldgerät“ (#328–#347). Baukasten: `UiKit` (Palette, Platte mit abgeschrägten Ecken über `Round`, Raster,
-`Label`, `Box`), `ScreenKit` (Wanne, `Veil` für Vollbildmenüs, `Dock` für das angedockte Gerätefenster, Kachelknopf `Pill`
-mit Leuchtleiste über `SetActive`, Pips), `UiShape` + `UiGauges` (Ring, Segment-, Stapelbalken, Säule mit Marken,
+Zwei Gestaltungen, zwei Baukästen (#594, #595): Das **HUD** und alles, was man im Spiel sieht (Hotbar, Meldungen, Schilder in
+der Welt, Marken, Emote-Rad), ist „Feldgerät“ aus `UiKit`; **Menüs und Gerätefenster** sind „Gehäuse“ aus `Casing*`. `UiKit`,
+`UiGauges`, `UiShape`, `UiMotion` und `IconKit` sind eingefroren: `UiKitFrozenTests` hält Farbrollen, Maße und Platten fest,
+`HudFrozenPlayTests` vergleicht den ganzen HUD-Baum mit `Docs/QA/HUD-Abdruck.txt`. Wer das HUD absichtlich ändert, schreibt den
+Abdruck neu (Datei löschen, Test einmal laufen lassen) und nennt das in `ENTSCHEIDUNGEN.md`.
+
+**Gehäuse (#594–#601), Menüs und Gerätefenster.** Rot lackierte Platte mit Gummipuffern, dunkles Glas für die Funktionsgrafik,
+Gummitasten, genau eine gelbe Haupttaste je Fenster. Alle Oberflächen sind prozedural (`CasingArt`, keine Bilddatei).
+
+| Datei | Inhalt |
+| --- | --- |
+| `UI/CasingKit` | Farbrollen (`Lacquer`, `Rubber`, `Glass`, `GlassTile`, `Slot`, `Cream`, `Dim`, `Readout`, `Primary`, `Needle`, `Lamp*`), Maße (`Pad` 16, `Gap` 8, `Row` 44, `KeyHeight` 46), `Plate` (Lack, Abnutzung, Abplatzer, Puffer; je Fenster aus dem Namen gewürfelt), `Pane` (Glas), `Tile`, `Sunk`, `Seam`, `Lamp`, `Text` (echte Schnitte Fredoka Medium/SemiBold, #601) |
+| `UI/CasingArt` | Malt die Flächen beim ersten Menü aus Abstandsfeldern und Rauschen, 2 Texturpixel je Layoutpixel |
+| `UI/CasingFrame` | `Window(screen, name, size, place, close, status, head)` → `CasingWindow` (Kopf mit Titel, Lampe + Zustand, „⋯“ und „✕“; Rumpf; `Resize`; Seiten über `AddPage`/`Show`); `CasingPick` (Auswahlseite mit Häkchen, Zähler, Zurücksetzen, Übernehmen) |
+| `UI/CasingControls` | `Key` (`KeyLook.Plain`/`Primary`, Symbol, Tastenkappe, `SetUsable`), `Dropdown` (bis 9 Einträge, `SetCaption`), `Switch`, `Stepper`, `Slider`, `Toggle`, `Check`, `Field`, `Scroll` + `ListRow` (sichtbare Laufleiste, folgt der Auswahl), `CasingMenu` (hinter „⋯“), `CasingBack` |
+| `UI/CasingGauges`, `UI/CasingShape` | `Dial` (Zeiger), `Readout` (Digitalwert), `Stat` (Kennwert-Kachel), `Bar`, `Scale`, `Path` (Rohr oder Strichlinie, `CasingFlow` lässt sie laufen), `Node`, `Pips`; Netze nur bei Wertänderung, Zeiger und Füllstände gleiten über `CasingGlide` (ohne Überschwingen, „Bewegung reduzieren“ schnappt) |
+| `UI/LocalizationCasing*` | Neue Texte, je Bereich eine Tabelle |
+| `Editor/CasingSheet` | **Planet Harvest → UI → Kontrollblatt schreiben** → `Logs/ui-casing-N.png` |
+
+Regeln: Auf Lack steht nur `Cream`, Signalfarben nur auf Glas, Kachel, Mulde oder Gummi (#599, `CasingKitTests`). Auswahl nie durch
+Durchklicken: kurze Listen als `Dropdown`, lange oder Mehrfachauswahl als Seite (`CasingPick`, ein Gast sendet einmal beim
+Übernehmen, #598). **Esc und B** schließen zuerst eine offene Liste, dann die Seite, dann das Fenster: Wer etwas über ein Fenster
+legt, meldet es bei `CasingBack` an; `EarthMining` fragt `CasingBack.Handle()` vor `CloseMenu()`. Tastatur und Gamepad gehen
+zeilenweise durch ein Fenster (#602): `CasingNav` (rein) nennt zu einem Bedienteil den Nachbarn je Richtung, `CasingNavigator`
+(auf jeder Fensterkarte) setzt ihn je Bild für das gewählte Bedienteil; Bedienteile mit eigenen Wegen (Listen, Auswahlzeilen)
+bleiben unberührt, und eine geschlossene Unterseite gibt den Fokus an das Bedienteil zurück, das sie geöffnet hat. Texte in Fenstern, die verborgen
+gebaut werden, messen sich erst, wenn sie sichtbar sind (`CasingKey.Refit`, `CasingDropdown.Refresh`).
+
+**Feldgerät (#328–#347), HUD.** Baukasten: `UiKit` (Palette, Platte mit abgeschrägten Ecken über `Round`, Raster,
+`Label`, `Box`), `ScreenKit` (nur noch Pips, römische Stufenzahlen und die Wanne der Weltkarte; seine Menühelfer sind mit
+dem Wechsel auf „Gehäuse“ entfernt), `UiShape` + `UiGauges` (Ring, Segment-, Stapelbalken, Säule mit Marken,
 Flussstriche, Verlaufslinie, Lampe, Tastenkappe; Mesh nur bei Wertänderung), `UiMotion` (Einblenden, `Glide`, `Pulse`,
 `CountUp`; `UiMotion.Reduced` aus der Einstellung „Bewegung reduzieren“). `UI/UiLayout`: Textrollen (Wrap, Auto-Size-
 Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen`, `HudScaler` (HUD mindestens 1080×600 Layoutpixel),
@@ -473,18 +501,26 @@ Rucksack-Uplink stehen dort nicht mehr (#349).
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
 zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
 
-**Gerätefenster (#350–#352):** `BuildingScreen` (immer 440×600, rechts angedockt, ohne Reiter): Kopf, Zustandssatz mit
-Lösungsknopf, Aktionsleiste (Hauptaktion mit Tastenkappe, sonst Symbole; die Fußzeile erklärt die gewählte Kachel) und genau
-ein `DevicePart` von 416×404 als „Gesicht“ des Geräts. Welches, sagt `BuildingSheet.Part` (`SheetPart`, ein Wert je Gerät;
-Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche → `JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall.
-Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschichten, `WaveFill`, große Zahl, Pfeil). Die Hilfe
-(`HelpPanel`) öffnet über „?“. Verbindungen stehen nur noch bei den Drohnenstationen im Fenster; sonst startet der
-Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+**Gerätefenster (#350–#352, Rahmen seit #596, #597):** `BuildingScreen` steht rechts angedockt auf `CasingFrame` und ist so groß,
+wie sein „Gesicht“ es verlangt: `DevicePart.Size` nennt die Fläche, `BuildingScreen.WindowSize` legt Kopf, Meldungszeile und
+Aktionszeile darum, höchstens 640×660. Kopf: Bild und Name, Lampe mit Zustandssatz und Lösungstaste, Stufen-Pips mit „Aufwerten“.
+Unten Worttasten (Hauptaktion gelb mit **E**, „In den Rucksack“, Ein/Aus; sie teilen die Zeile nach dem Platz, den ihr Wort
+braucht); Versetzen, Anleitung und Abbauen liegen hinter „⋯“ (`CasingMenu`). Jede Taste erklärt sich unter dem Zeiger. Genau ein
+`DevicePart` je Gerät, gewählt über `BuildingSheet.Part` (`SheetPart`; Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche →
+`JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall, die Anleitung (`HelpPanel`) liegt darüber. Ein Gesicht
+bringt sein Glas mit (`Glazed => false`): oben die große Grafik (Fluss, Zeiger, Füllstand, Kennwert-Kacheln), darunter die
+Einstellzeilen auf dem Lack. Seiten und Auswahl öffnet es im Fenster (`Casing.AddPage`, `window.Pick`). Grafikbausteine, die
+mehrere Gesichter teilen: `UiFaces` (Behälter mit Schichten, Wasser), `FlowFace` (Rohre und Stationen, in `SorterScreen.cs`),
+`FaceParts` (in `DepotScreen.cs`). Verbindungen stehen nur bei den Drohnenstationen im Fenster; sonst startet die Lösungstaste das
+Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
 Regeln eines Geräts liest ein Fenster nie direkt aus dem Verzeichnis, sondern über `EarthMining.ShownConfig` (#519): Beim Gast
 ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`AskedRules`), sonst der bekannte Stand. Zeichnen und
 Ändern nutzen denselben Wert.
-**Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (nur der Rucksack, mit `InventoryPreview` und eigener Kamera; der
-zweite Reiter öffnet die Weltkarte, #561), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
+**Vollbildmenüs** stehen auf `CasingFrame.Window` mit eigenen Maßen: `GameMenus` (Pause; Mehrspieler als Seite), `SettingsPanel`
+(häufiges direkt, der Rest auf der Seite „Erweitert“), `TitleScreen` und die Karten des Lobbyraums, `InventoryScreen` (der Rucksack, mit
+`InventoryPreview` und eigener Kamera; der zweite Reiter öffnet die Weltkarte, #561; die Hotbar darin bleibt `HotbarView`),
+`ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu` und `TeleportScreen` (wählen, dann die gelbe Taste),
+`LogisticsScreen` (die Weltkarte, #359), `CharacterScreen`, `TutorialScreen`, `MinigameView`, `EndingScreen`, `ShaderPanel`.
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
 Ding-Symbole aus dem gebackenen Umriss ihres Modells und dazu Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.
@@ -592,6 +628,20 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Maschine fällt nicht, solange beide Enden ihrer Standfläche Boden haben (sie überbrückt Gräben); der Leviathan dreht, gleitet
   und steigt über Rampen; Gäste sehen fremde schwere Fahrzeuge über `Core/PoseBuffer`. Messung: `VehicleSmoothnessPlayTests`
   (Gerade, Kurve, gegrabener Absatz, echte Bildrate; Reihen je Bild in `Logs/smooth-*.csv`), Bericht QA-033.
+- **Randfälle (QA-035, #585–#593):** *Abstellen von Schwebefahrzeugen* (`VehicleBay.Rest`): tragender Boden unter dem Fahrer
+  (`FloorUnder`, Prädikat `Structure` = Deck der Kanone, Konstruktionsdecks, Hallenböden), sonst der nächste ganze Stellplatz auf
+  seiner Höhe (`PlanetPlacement.SiteNear`: Ringe um den Punkt, kein Fels dazwischen, Boden von 1,5 m darüber bis 6 m darunter;
+  geparkte Schwebefahrzeuge gelten über `hoverParking` als belegt), sonst der Boden senkrecht darunter. `PlanetPlacement.Site`
+  sucht dagegen von außen und gehört nur an die Oberfläche. Abgelehnte Ergebnisse von `PlacementService.Evaluate` tragen den
+  Zielpunkt als Pose. `VehicleBay.Capture` liest nur. *Ausstieg schwerer Maschinen* (`HeavyVehicleDriver.ExitPose`): hinten, links,
+  rechts, beim Leviathan der letzte Biss, vorn; `Stand` sucht dort den Boden und verlangt Platz für die Figur und kein Gebäude.
+  Dieselbe Pose schreibt `ExpeditionCrew.CaptureSave` für jeden Fahrer in den Spielstand und nimmt `Leave` für einen getrennten
+  Gast. Einsteigen: `VehicleBay.InReach` (bei schweren Maschinen auch entlang der Längsachse). *Boden schwerer Maschinen:* Voxel,
+  dazu das Deck der Kanone (`OnCannonDeck`, Geometrie des Rigs ohne Strahl; in `FollowGround`, im Parkzweig und in `ComeDown`).
+  Ein Leviathan ohne Fahrer sinkt auf den Boden (`ComeDown`, zweimal je Sekunde geprüft). Gebäude voraus fühlt `Blocked` mit einem
+  Kasten über `HeavyControl.BlockWidth` der Breite. `TooHard` setzt `OnJobEnded` (kein Abbau, aber abgelehnte Zellen), nicht mehr
+  `Enqueue` allein. Ohne Fahrer verfällt die Pulsladung. *Montagezonen:* `BuildingRegistry.VehicleInZone` sperrt eine Zone, in der
+  ein eigenes Fahrzeug steht, für `AssemblySite` und `AssemblyClear`. Tests: `VehicleEdgeCasePlayTests` (18 Fälle).
 - **Großroboter** (bis 6) sind eine der drei Roboterflotten, siehe „Roboter“ im Abschnitt „Baumodus, Gebäude und Logistik“.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
@@ -1401,6 +1451,13 @@ Entscheidungen #487–#501.
   auch die EditMode-Tests rechnen. Die Station steht nicht in der Industrieliste (`IndustrialPalette`): schlichtes Finish, kein
   Verschleiß, kein Konturpass. `SpaceStationHub`: Bahn 900 m über dem Landeplatz, 600 s je Umlauf; an Bord hebt
   `EarthMining.Place` die Far-Clip-Ebene auf `SpaceStationHub.FarClip`.
+  **Fensterplanet (#603, #604):** Die Kuppel ist verglast (sieben Scheiben, `ST_Window_01…07`). An Bord zeigt
+  `Station/WindowPlanet` statt des Live-Planeten eine verkleinerte Kugel auf der Linie zum Planetenmittelpunkt; Ort, Größe,
+  „verdeckt den Live-Planeten“ und der Takt der Abzüge stehen rein in `WindowPlanetRules`. Die Kugel ist ein `Art/PlanetGlobe`
+  mit dem Shader `Resources/WindowPlanet` (Tag, Nacht, Lufthülle; eigene Tiefenpässe, damit die Geländekonturen des
+  Live-Planeten nicht darüber gezeichnet werden) und weichen Biomgrenzen (`PlanetGlobe.Blend`; die Weltkarte bleibt bei 0).
+  Ein neuer Abzug folgt aus `VoxelData.RemovedCount` und `WaterLevels.ShownRevision`. `SpaceStationHub.LateUpdate` schaltet
+  sie mit `Watched` ein und aus; in Zwischensequenzen bleibt sie aus. Nur Anzeige, nie gespeichert oder gesendet.
   `Station/ToolRoom` zeigt 14 Halter (zwölf Werkzeuge in der Reihenfolge von `MiningTool`, Restscanner, Sprengmittel) im Zustand
   gesperrt / zu kaufen / im Besitz; der Zustand ist der des lokalen Crewmitglieds und wird weder gespeichert noch gesendet.
   `Station/UpgradeBay` spielt die Montage nach `UpgradeBayRules` (rein: Dauer, Armwinkel, Drehteller, Probestrahl innerhalb der

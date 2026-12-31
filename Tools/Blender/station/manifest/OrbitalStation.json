@@ -1,6 +1,6 @@
 {
  "name": "OrbitalStation",
- "description": "Menschliche Raumstation: 96-m-Gittertraeger mit acht Solarfluegeln, fuenf begehbare Raeume auf einer Ebene, Kuppel mit sieben kleinen Fenstern zum Planeten.",
+ "description": "Menschliche Raumstation: 96-m-Gittertraeger mit acht Solarfluegeln, fuenf begehbare Raeume auf einer Ebene, verglaste Kuppel aus sieben grossen Scheiben zum Planeten.",
  "fbx": "Assets/_Game/Art/Models/Station/OrbitalStation.fbx",
  "module": "sta_orbital",
  "parts": {
@@ -1242,7 +1242,7 @@
    "point": [
     0.0,
     1.6,
-    -10.82
+    -10.7
    ],
    "parent": "ST_In_Cupola",
    "forward": [
@@ -1260,123 +1260,123 @@
   },
   "ST_Window_02": {
    "point": [
-    -0.815,
-    2.0706,
-    -10.4991
+    -0.9399,
+    2.1427,
+    -10.4354
    ],
    "parent": "ST_In_Cupola",
    "forward": [
-    -0.5389,
-    0.3111,
-    -0.7828
+    -0.6124,
+    0.3536,
+    -0.7071
    ],
    "rotation": [
-    -0.0468,
-    -0.943,
-    -0.1504,
-    0.2932
+    -0.0628,
+    -0.9217,
+    -0.1684,
+    0.3436
    ],
-   "yaw": -145.457
+   "yaw": -139.107
   },
   "ST_Window_03": {
    "point": [
     -0.0,
-    2.5411,
-    -10.4991
+    2.6854,
+    -10.4354
    ],
    "parent": "ST_In_Cupola",
    "forward": [
     0.0,
-    0.6222,
-    -0.7828
+    0.7071,
+    -0.7071
    ],
    "rotation": [
     0.0,
-    -0.9441,
-    -0.3295,
+    -0.9239,
+    -0.3827,
     0.0
    ],
    "yaw": -180.0
   },
   "ST_Window_04": {
    "point": [
-    0.815,
-    2.0706,
-    -10.4991
+    0.9399,
+    2.1427,
+    -10.4354
    ],
    "parent": "ST_In_Cupola",
    "forward": [
-    0.5389,
-    0.3111,
-    -0.7828
+    0.6124,
+    0.3536,
+    -0.7071
    ],
    "rotation": [
-    -0.0468,
-    0.943,
-    0.1504,
-    0.2932
+    -0.0628,
+    0.9217,
+    0.1684,
+    0.3436
    ],
-   "yaw": 145.457
+   "yaw": 139.107
   },
   "ST_Window_05": {
    "point": [
-    0.815,
-    1.1294,
-    -10.4991
+    0.9399,
+    1.0573,
+    -10.4354
    ],
    "parent": "ST_In_Cupola",
    "forward": [
-    0.5389,
-    -0.3111,
-    -0.7828
+    0.6124,
+    -0.3536,
+    -0.7071
    ],
    "rotation": [
-    0.0468,
-    0.943,
-    -0.1504,
-    0.2932
+    0.0628,
+    0.9217,
+    -0.1684,
+    0.3436
    ],
-   "yaw": 145.457
+   "yaw": 139.107
   },
   "ST_Window_06": {
    "point": [
     0.0,
-    0.6589,
-    -10.4991
+    0.5146,
+    -10.4354
    ],
    "parent": "ST_In_Cupola",
    "forward": [
     0.0,
-    -0.6222,
-    -0.7828
+    -0.7071,
+    -0.7071
    ],
    "rotation": [
     0.0,
-    0.9441,
-    -0.3295,
+    0.9239,
+    -0.3827,
     0.0
    ],
    "yaw": 180.0
   },
   "ST_Window_07": {
    "point": [
-    -0.815,
-    1.1294,
-    -10.4991
+    -0.9399,
+    1.0573,
+    -10.4354
    ],
    "parent": "ST_In_Cupola",
    "forward": [
-    -0.5389,
-    -0.3111,
-    -0.7828
+    -0.6124,
+    -0.3536,
+    -0.7071
    ],
    "rotation": [
-    0.0468,
-    -0.943,
-    0.1504,
-    0.2932
+    0.0628,
+    -0.9217,
+    0.1684,
+    0.3436
    ],
-   "yaw": -145.457
+   "yaw": -139.107
   },
   "ST_Holo": {
    "point": [
@@ -1502,12 +1502,12 @@
  "size": [
   96.776,
   54.26,
-  34.122
+  33.997
  ],
  "lo": [
   -48.388,
   -19.93,
-  -10.963
+  -10.838
  ],
  "hi": [
   48.388,
@@ -1515,9 +1515,9 @@
   23.159
  ],
  "triangles": [
-  599233,
-  62642,
-  8714
+  589013,
+  59474,
+  8638
  ],
  "moving": [
   {
@@ -3736,5 +3736,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "5ae8d11a1bd97673e42767b96ccf7b9283a9837aee05b776ec8480ff8098fe25"
+ "sha256": "88ed61d47d3edfc90bfedf2f8f9f7db4e7698eeac485aa51b314338b3622b876"
 }

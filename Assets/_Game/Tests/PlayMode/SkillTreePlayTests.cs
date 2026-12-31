@@ -33,7 +33,22 @@ namespace PlanetHarvest.Tests
         private static void SetCredits(GameDriver game, long credits) =>
             Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().SetCredits(credits));
 
-        private static bool CanBuy(string node) => GameDriver.Require(node).GetComponent<Button>().interactable;
+        /// <summary>Chooses the node (a click on its tile) and says whether the yellow key would buy its next level.</summary>
+        private static bool CanBuy(string node)
+        {
+            GameDriver.Click(node);
+            return GameDriver.Require(UI.SkillMenu.BuyName).GetComponent<Button>().interactable;
+        }
+
+        /// <summary>Chooses the node and presses the yellow key.</summary>
+        private static void Buy(string node)
+        {
+            GameDriver.Click(node);
+            GameDriver.Click(UI.SkillMenu.BuyName);
+        }
+
+        /// <summary>A text of the chosen node beside the tree ("Wirkung", "Voraussetzung").</summary>
+        private static string DetailText(string child) => GameDriver.TextOf(GameDriver.Require(UI.SkillMenu.DetailName), child);
 
         [UnityTest]
         public IEnumerator Skl01_EveryNodeAndLevelCanBeBoughtWithExactlyTheShownPrice()
@@ -67,13 +82,14 @@ namespace PlanetHarvest.Tests
                         SetCredits(game, 1000000);
                         yield return null;
                         if (!CanBuy(name)) continue;
-                        foreach (var child in new[] { "Wirkung", "Voraussetzung", "Stufe" }) GameDriver.TextOf(node, child);
+                        foreach (var child in new[] { "Wirkung", "Voraussetzung" }) DetailText(child);
+                        GameDriver.TextOf(node, "Stufe");
                         long price = GameDriver.NumberIn(GameDriver.TextOf(node, "Preis"));
                         Assert.Greater(price, 0, name);
                         SetCredits(game, price);
                         yield return null;
                         Assert.IsTrue(CanBuy(name), $"{name}: exact credits suffice");
-                        GameDriver.Click(name);
+                        Buy(name);
                         yield return null;
                         Assert.AreEqual(0, freight.Credits, $"{name}: exactly the shown price");
                         yield return new WaitForSecondsRealtime(.35f); // the next level is not a double click
@@ -101,8 +117,8 @@ namespace PlanetHarvest.Tests
             yield return null;
             var uplink = Prefix + "carry.remote";
             Assert.IsFalse(CanBuy(uplink), "uplink U1 waits for the robot works stage");
-            StringAssert.Contains(Progression.StageGate.RobotWorks.ToString(), GameDriver.TextOf(GameDriver.Require(uplink), "Voraussetzung"));
-            GameDriver.Click(uplink);
+            StringAssert.Contains(Progression.StageGate.RobotWorks.ToString(), DetailText("Voraussetzung"));
+            Buy(uplink);
             yield return null;
             Assert.AreEqual(1000000, game.Miner.Elevator.Freight.Credits, "nothing charged");
         }
@@ -116,7 +132,7 @@ namespace PlanetHarvest.Tests
             var freight = game.Miner.Elevator.Freight;
             SetCredits(game, 0);
             yield return null;
-            foreach (var name in Nodes()) { Assert.IsFalse(CanBuy(name), name); GameDriver.Click(name); }
+            foreach (var name in Nodes()) { Assert.IsFalse(CanBuy(name), name); Buy(name); }
             Assert.AreEqual(0, freight.Credits);
             SetCredits(game, 1000000);
             yield return null;
@@ -126,8 +142,8 @@ namespace PlanetHarvest.Tests
             long price = GameDriver.NumberIn(GameDriver.TextOf(GameDriver.Require(open), "Preis"));
             SetCredits(game, price);
             yield return null;
-            GameDriver.Click(open);
-            GameDriver.Click(open);
+            Buy(open);
+            Buy(open);
             yield return null;
             Assert.AreEqual(0, freight.Credits, "a double click charges once");
         }
@@ -153,7 +169,7 @@ namespace PlanetHarvest.Tests
             var node = GameDriver.Require(Prefix + "move.speed");
             long credits = freight.Credits, price = GameDriver.NumberIn(GameDriver.TextOf(node, "Preis"));
             Assert.GreaterOrEqual(credits, price, "first deliveries pay for an early skill");
-            GameDriver.Click(Prefix + "move.speed");
+            Buy(Prefix + "move.speed");
             Assert.AreEqual(credits - price, freight.Credits);
             yield return game.Press(Key.K);
             game.Miner.Place(Station.CrewLocation.Planet, game.Player.transform.position, game.Player.transform.rotation);
@@ -210,7 +226,7 @@ namespace PlanetHarvest.Tests
             SetCredits(game, 1000000);
             for (int i = 0; i < 40 && !GameDriver.TextOf(GameDriver.Require(Prefix + "move.airjump"), "Stufe").Contains("1"); i++)
             {
-                foreach (var name in Nodes().Where(n => n.StartsWith(Prefix + "move.")).ToList()) GameDriver.Click(name);
+                foreach (var name in Nodes().Where(n => n.StartsWith(Prefix + "move.")).ToList()) Buy(name);
                 yield return null;
             }
             yield return game.Press(Key.K);

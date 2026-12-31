@@ -6,16 +6,16 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of the pump hub: the hub in the middle with its extra rate in percent, and a spoke to every pump of the planet
-    /// (the hub drives them all, <see cref="PumpHubRules"/>). The dashes of a spoke run outwards while its pump works, the
-    /// lamp on the pump's picture tells its state. A hub that is switched off stands grey.
+    /// Face of the pump hub (#594 ff.): on its glass the hub in the middle with its extra rate in percent, and a spoke to
+    /// every pump of the planet (the hub drives them all, <see cref="PumpHubRules"/>). The dashes of a spoke run outwards
+    /// while its pump works, the lamp at the pump's socket tells its state. A hub that is switched off stands grey.
     /// </summary>
     public sealed class HubFace : DevicePart
     {
         public const string PartName = "Pumpenzentrale";
         /// <summary>More spokes than pumps may stand (four shore pumps, three floating pumps, two towers).</summary>
         public const int MaxSpokes = 12;
-        private const float HubSize = 132, NodeSize = 58, RadiusX = 172, RadiusY = 166, LeastEffort = .03f;
+        private const float Width = 440, Height = 356, HubSize = 124, NodeSize = 62, RadiusX = 174, RadiusY = 134, LeastEffort = .03f;
 
         private sealed class Spoke
         {
@@ -29,31 +29,34 @@ namespace PlanetHarvest.UI
         private readonly Spoke[] spokes = new Spoke[MaxSpokes];
         private Vector2 centre;
         private Vessel hub;
-        private BigNumber bonus;
-        private int shownPercent = -1, shownLanguage = -1;
+        private CasingReadout bonus;
+        private Written bonusSeen;
 
         /// <summary>Number of pumps shown (tests).</summary>
         public int Spokes { get; private set; }
 
         protected override string ObjectName => PartName;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
 
         protected override void Build(float w, float h)
         {
+            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, h).rectTransform;
             centre = new Vector2(w * .5f, h * .5f);
-            // The pipes end under the hub and under the pumps' plates.
-            for (int i = 0; i < MaxSpokes; i++) spokes[i] = new Spoke { Pipe = new FlowPipe(root, "Speiche", 12) };
+            // The pipes end under the hub and under the pumps' sockets.
+            for (int i = 0; i < MaxSpokes; i++) spokes[i] = new Spoke { Pipe = new FlowPipe(glass, "Speiche", 12) };
             foreach (var spoke in spokes)
             {
-                spoke.Node = ScreenKit.Panel(root, "Pumpe", 0, 0, NodeSize, NodeSize, 16).rectTransform;
-                spoke.Picture = UiKit.Picture(spoke.Node, "Bild", null, 5, 5, NodeSize - 10, NodeSize - 10);
-                spoke.Lamp = UiGauges.Lamp(spoke.Node, "Lampe", NodeSize - 16, 2, 14);
+                spoke.Picture = CasingGauges.Node(glass, "Pumpe", 0, 0, NodeSize, null);
+                spoke.Node = (RectTransform)spoke.Picture.transform.parent;
+                spoke.Lamp = CasingKit.Lamp(spoke.Node, "Lampe", NodeSize - 17, 1, 16);
                 spoke.Node.gameObject.SetActive(false);
                 spoke.Pipe.Object.SetActive(false);
             }
-            hub = UiFaces.Container(root, "Nabe", centre.x - HubSize * .5f, centre.y - HubSize * .5f, HubSize, HubSize, true);
-            hub.Wall = 9;
+            hub = UiFaces.Container(glass, "Nabe", centre.x - HubSize * .5f, centre.y - HubSize * .5f, HubSize, HubSize, true);
+            hub.Wall = 8;
             hub.Full = 1;
-            bonus = UiFaces.Number(root, "Mehrleistung", centre.x - 52, centre.y - 34, 104, 34, TextAlignmentOptions.Center);
+            bonus = CasingGauges.Readout(glass, "Mehrleistung", centre.x - 48, centre.y - 30, 96, 28, TextAlignmentOptions.Center);
         }
 
         protected override void Fill()
@@ -62,14 +65,10 @@ namespace PlanetHarvest.UI
             int percent = Mathf.RoundToInt((PumpHubRules.Factor(buildings.HubLevel) - 1) * 100);
             var self = buildings.Ledger.Find(target.Id);
             bool works = self != null && !self.Paused && percent > 0;
-            hub.color = works ? UiKit.Cyan : UiKit.Steel;
-            bonus.Colour = works ? UiKit.Paper : UiKit.Steel;
-            if (percent != shownPercent || shownLanguage != Localization.Revision)
-            {
-                shownPercent = percent;
-                shownLanguage = Localization.Revision;
+            hub.color = works ? CasingKit.Readout : UiKit.Steel;
+            bonus.Colour = works ? CasingKit.Readout : CasingKit.Dim;
+            if (bonusSeen.Changed(percent))
                 bonus.Set(Localization.Format("unit.percent", percent > 0 ? "+" + percent : "0"), null, Localization.Text("fact.rate"));
-            }
 
             Collect(buildings.Ledger);
             for (int i = 0; i < Spokes; i++)
@@ -77,8 +76,8 @@ namespace PlanetHarvest.UI
                 var spoke = spokes[i];
                 var status = buildings.PumpStatusOf(spoke.Id);
                 float effort = works ? buildings.PumpEffort(spoke.Id) : 0;
-                spoke.Pipe.Run(effort > LeastEffort ? Mathf.Lerp(.6f, 2.2f, effort) : 0, UiKit.Cyan);
-                UiGauges.SetLamp(spoke.Lamp, Tone(status), false);
+                spoke.Pipe.Run(effort > LeastEffort ? Mathf.Lerp(.6f, 2.2f, effort) : 0, CasingKit.Readout);
+                CasingKit.SetLamp(spoke.Lamp, Tone(status), false);
             }
         }
 
@@ -96,6 +95,7 @@ namespace PlanetHarvest.UI
                 spoke.Id = building.Id;
                 spoke.Kind = building.Kind;
                 spoke.Picture.sprite = GameIcons.Build(building.Entry.Id);
+                spoke.Picture.enabled = spoke.Picture.sprite;
                 changed = true;
             }
             if (!changed && used == Spokes) return;
@@ -123,7 +123,7 @@ namespace PlanetHarvest.UI
 
         private static Color32 Tone(PumpStatus status) => status switch
         {
-            PumpStatus.Pumping => UiKit.Mint, PumpStatus.Full => UiKit.Selection, PumpStatus.Paused => UiKit.Steel, _ => UiKit.Pink
+            PumpStatus.Pumping => CasingKit.LampOk, PumpStatus.Full => CasingKit.LampWarn, PumpStatus.Paused => CasingKit.Track, _ => CasingKit.LampFault
         };
     }
 }
