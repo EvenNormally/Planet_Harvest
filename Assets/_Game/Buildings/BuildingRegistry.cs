@@ -2079,7 +2079,7 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < count; i++)
             {
                 Vector3 world = frame.TransformPoint(zonePositions[i]);
-                if (ZoneTaken(kind, world, footprint)) continue;
+                if (ZoneTaken(kind, world, footprint) || VehicleInZone(kind, world, footprint)) continue;
                 RectInt cells = WorkshopLayout.ZoneCells(building.Address, footprint, i);
                 if (Ledger.Overlapping(site.Id, cells, 0, true) != null) continue;
                 var result = Evaluate(kind, world, frame.TransformDirection(zoneForwards[i]));
@@ -2097,7 +2097,30 @@ namespace PlanetHarvest.Buildings
             var view = ViewOf(id);
             if (view == null || !view.Root) return false;
             if (VehicleOrders.BuiltInBay(kind)) return !BayOccupied(view, id, kind);
-            return Evaluate(kind, place.position, place.rotation * Vector3.forward).Valid;
+            return !VehicleInZone(kind, place.position, VehicleBay.Spec(kind).Footprint) &&
+                Evaluate(kind, place.position, place.rotation * Vector3.forward).Valid;
+        }
+
+        /// <summary>
+        /// A vehicle the crew owns stands in an assembly zone, parked or ridden (QA-035 F-18). The placement rules do not see
+        /// it (heavy bodies are no blockers, hover vehicles have no collider), so a delivered machine that was never driven
+        /// away got the next one built into it. The zone as a circle against the vehicle's footprint as it stands.
+        /// </summary>
+        private bool VehicleInZone(VehicleKind kind, Vector3 world, Vector2 footprint)
+        {
+            var bay = miner.Vehicles;
+            float radius = footprint.magnitude * .5f + AssemblyView.ZoneMargin;
+            for (int i = 0; i < VehicleBay.Count; i++)
+            {
+                var other = (VehicleKind)i;
+                if (other == kind || !bay.Owned(other)) continue;
+                bay.Pose(other, out _, out Quaternion facing);
+                Vector3 offset = Quaternion.Inverse(facing) * (world - bay.LivePosition(other));
+                Vector2 half = VehicleBay.Spec(other).Footprint * .5f;
+                float aside = Mathf.Max(Mathf.Abs(offset.x) - half.x, 0), along = Mathf.Max(Mathf.Abs(offset.z) - half.y, 0);
+                if (aside * aside + along * along < radius * radius) return true;
+            }
+            return false;
         }
 
         /// <summary>World pose of a vehicle built in the bay: the model's bay point, else the layout's socket; facing out of the gate.</summary>

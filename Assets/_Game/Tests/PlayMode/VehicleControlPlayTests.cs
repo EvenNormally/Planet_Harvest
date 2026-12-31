@@ -118,10 +118,21 @@ namespace PlanetHarvest.Tests
             // it, lifts the nose with the head running and bores out through the side. The floor the head has cut at the
             // old pitch (about 6 m) comes first, then it climbs along its nose.
             yield return game.HoldFor(2, Key.D);
-            yield return game.HoldFor(3, Key.F, Key.Space);
+            // Held through without a gap, and measured once the nose has arrived (QA-035 B-01). While the nose pivots, the
+            // cut plane turns under the tracks and can take the cell under the middle, which lets the machine down by some
+            // centimetres. The second on the spot used to start after 3 s flat with the keys let go for a frame in between:
+            // the nose fell back to the tracks, came up again inside the measured second, and the test failed now and then.
+            game.Hold(Key.F, Key.Space);
+            for (float end = Time.time + 3; Time.time < end;) yield return new WaitForFixedUpdate();
+            for (float end = Time.time + 1.5f; Time.time < end && driver.Pitch < HeavyVehicleDriver.MaxPitch - .5f;) yield return new WaitForFixedUpdate();
+            float arrived = driver.Pitch;
             float still = Height();
-            yield return game.HoldFor(1, Key.F, Key.Space);
-            Assert.AreEqual(still, Height(), .05f, "boring on the spot it neither sinks nor creeps");
+            for (float end = Time.time + 1; Time.time < end;) yield return new WaitForFixedUpdate();
+            float crept = Height() - still;
+            game.Release();
+            yield return null;
+            Debug.Log($"[QA] drill on the spot: pitch {arrived:0}° when the second starts, {crept:+0.00;-0.00} m in it");
+            Assert.AreEqual(0, crept, .05f, "boring on the spot it neither sinks nor creeps");
             float low = Height();
             yield return game.HoldFor(7, Key.F, Key.W, Key.Space);
             miner.Excavations.CompleteAll();

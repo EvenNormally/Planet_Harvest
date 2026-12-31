@@ -592,6 +592,20 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Maschine fällt nicht, solange beide Enden ihrer Standfläche Boden haben (sie überbrückt Gräben); der Leviathan dreht, gleitet
   und steigt über Rampen; Gäste sehen fremde schwere Fahrzeuge über `Core/PoseBuffer`. Messung: `VehicleSmoothnessPlayTests`
   (Gerade, Kurve, gegrabener Absatz, echte Bildrate; Reihen je Bild in `Logs/smooth-*.csv`), Bericht QA-033.
+- **Randfälle (QA-035, #585–#593):** *Abstellen von Schwebefahrzeugen* (`VehicleBay.Rest`): tragender Boden unter dem Fahrer
+  (`FloorUnder`, Prädikat `Structure` = Deck der Kanone, Konstruktionsdecks, Hallenböden), sonst der nächste ganze Stellplatz auf
+  seiner Höhe (`PlanetPlacement.SiteNear`: Ringe um den Punkt, kein Fels dazwischen, Boden von 1,5 m darüber bis 6 m darunter;
+  geparkte Schwebefahrzeuge gelten über `hoverParking` als belegt), sonst der Boden senkrecht darunter. `PlanetPlacement.Site`
+  sucht dagegen von außen und gehört nur an die Oberfläche. Abgelehnte Ergebnisse von `PlacementService.Evaluate` tragen den
+  Zielpunkt als Pose. `VehicleBay.Capture` liest nur. *Ausstieg schwerer Maschinen* (`HeavyVehicleDriver.ExitPose`): hinten, links,
+  rechts, beim Leviathan der letzte Biss, vorn; `Stand` sucht dort den Boden und verlangt Platz für die Figur und kein Gebäude.
+  Dieselbe Pose schreibt `ExpeditionCrew.CaptureSave` für jeden Fahrer in den Spielstand und nimmt `Leave` für einen getrennten
+  Gast. Einsteigen: `VehicleBay.InReach` (bei schweren Maschinen auch entlang der Längsachse). *Boden schwerer Maschinen:* Voxel,
+  dazu das Deck der Kanone (`OnCannonDeck`, Geometrie des Rigs ohne Strahl; in `FollowGround`, im Parkzweig und in `ComeDown`).
+  Ein Leviathan ohne Fahrer sinkt auf den Boden (`ComeDown`, zweimal je Sekunde geprüft). Gebäude voraus fühlt `Blocked` mit einem
+  Kasten über `HeavyControl.BlockWidth` der Breite. `TooHard` setzt `OnJobEnded` (kein Abbau, aber abgelehnte Zellen), nicht mehr
+  `Enqueue` allein. Ohne Fahrer verfällt die Pulsladung. *Montagezonen:* `BuildingRegistry.VehicleInZone` sperrt eine Zone, in der
+  ein eigenes Fahrzeug steht, für `AssemblySite` und `AssemblyClear`. Tests: `VehicleEdgeCasePlayTests` (18 Fälle).
 - **Großroboter** (bis 6) sind eine der drei Roboterflotten, siehe „Roboter“ im Abschnitt „Baumodus, Gebäude und Logistik“.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).

@@ -3310,7 +3310,9 @@ namespace PlanetHarvest.Mining
                 return;
             }
             AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
-            if (AtPad && player.InteractPressed)
+            // On a vehicle E belongs to the vehicle, also on the pad: it gets off (or unloads) below, as "get off first (E)"
+            // says; the pad opens with the next E on foot (QA-035 F-06).
+            if (AtPad && player.InteractPressed && !(Location == Station.CrewLocation.Planet && Riding != null))
             {
                 // Base pad on the planet: the destination list (orbital station, field teleporters); the station pad
                 // has one destination and travels at once.

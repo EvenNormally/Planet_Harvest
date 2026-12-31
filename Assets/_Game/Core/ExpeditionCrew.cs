@@ -642,8 +642,17 @@ namespace PlanetHarvest.Core
         {
             if (member == null) return;
             bool host = !IsGuest && CrewRoster.IsGuestSeat(member.Seat);
-            if (host && member.Ready && miner.Vehicles && miner.Vehicles.RiddenBy(member.Seat) != null)
+            if (host && member.Ready && miner.Vehicles && miner.Vehicles.RiddenBy(member.Seat) is { } ridden)
+            {
+                // The seat of a heavy machine lies inside it: who comes back stands beside it (QA-035 F-13).
+                if (miner.Vehicles.Driver(ridden) is { } driver && driver)
+                {
+                    driver.ExitPose(out var beside, out var facing);
+                    member.Position = beside;
+                    member.Rotation = facing;
+                }
                 miner.Vehicles.Dismount(member.Seat, member.Position, member.Rotation);
+            }
             if (host) roster.Release(member.Seat);
             member.Ready = false;
             member.Peer = -1;
@@ -1179,6 +1188,18 @@ namespace PlanetHarvest.Core
                 Fun.FunDriver.StandPoseOf(saved.position, saved.rotation, out var beside, out var heading);
                 saved.position = beside;
                 saved.rotation = heading;
+            }
+            // QA-035 F-13: who rides a heavy machine is saved standing beside it (a save parks every vehicle, and the seat
+            // lies inside the machine's body).
+            if (miner.Vehicles)
+            {
+                if (miner.Location == Station.CrewLocation.Planet && miner.Vehicles.RiddenBy(miner.RiderId) is { } mine &&
+                    miner.Vehicles.Driver(mine) is { } own && own)
+                    own.ExitPose(out state.host.position, out state.host.rotation);
+                foreach (var saved in state.guests)
+                    if (saved.location == (int)Station.CrewLocation.Planet && miner.Vehicles.RiddenBy(saved.seat) is { } theirs &&
+                        miner.Vehicles.Driver(theirs) is { } other && other)
+                        other.ExitPose(out saved.position, out saved.rotation);
             }
             // B-12: sticks still burning left the stock at the throw; the save keeps them in the thrower's stock.
             AddPendingSticks(state.host, miner.Inventory);
@@ -2165,6 +2186,8 @@ namespace PlanetHarvest.Core
                 bool onPad = m.Location == Station.CrewLocation.Station ? miner.Hub.OnPad(p.position)
                     : miner.BasePad.Contains(p.position);
                 if (!onPad || (uint)p.choice > 1 || p.choice == p.location) return;
+                // Nobody travels off a vehicle (the guest's own game says "get off first"; the host says it too, QA-035 F-14).
+                if (miner.Vehicles && miner.Vehicles.RiddenBy(m.Seat) != null) { Notice(m, "msg.dismountFirst"); return; }
                 m.Location = (Station.CrewLocation)p.choice;
                 if (m.Location == Station.CrewLocation.Station)
                 {

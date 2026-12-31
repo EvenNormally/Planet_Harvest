@@ -135,7 +135,12 @@ namespace PlanetHarvest.Planets.Placement
                 sxx += p.x * p.x; sxz += p.x * p.y; szz += p.y * p.y;
                 sx += p.x; sz += p.y; sh += h; sxh += p.x * h; szh += p.y * h;
             }
-            var result = new PlacementResult { Samples = points.Count, Contacts = contacts, Highest = highest, Lowest = lowest };
+            // A rejected result keeps a real pose (the aimed point in its frame): callers that fall back on it never get a
+            // place at the origin without a rotation (QA-035 F-03).
+            var result = new PlacementResult
+            {
+                Samples = points.Count, Contacts = contacts, Highest = highest, Lowest = lowest, Pose = new Pose(request.Target, rotation)
+            };
             if (contacts == 0) return result.Reject("place.noGround");
             if (contacts < points.Count) return result.Reject("place.overhang");
 

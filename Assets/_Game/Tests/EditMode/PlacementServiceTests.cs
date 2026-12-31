@@ -169,6 +169,14 @@ namespace PlanetHarvest.Tests
             var result = PlacementService.Evaluate(Request(Mast, Vector3.up * Radius), ground);
             Assert.IsFalse(result.Valid);
             Assert.AreEqual("place.overhang", result.Reason);
+            // QA-035 F-03: a refused result still names a pose that can be used (a hover vehicle whose rider gets off over
+            // a shaft falls back to it); it used to be the origin without a rotation, which no save accepts.
+            Assert.Greater(result.Contacts, 0);
+            Assert.Less(result.Contacts, result.Samples);
+            Assert.AreEqual(Radius, result.Pose.position.magnitude, .01f, "the aimed point");
+            var turn = result.Pose.rotation;
+            Assert.AreEqual(1, Mathf.Sqrt(turn.x * turn.x + turn.y * turn.y + turn.z * turn.z + turn.w * turn.w), 1e-3f, "a real rotation");
+            Assert.Greater(Vector3.Dot(turn * Vector3.up, Vector3.up), .99f, "upright on the planet");
         }
 
         [Test]
