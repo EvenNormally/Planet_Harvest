@@ -92,7 +92,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode testbar:
   `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
   `PlatformLowering`, `LoaderMotion`, `FiringSequence`, `ExcavationSites`, `StructureSiting`, `FloraField`, `FloraSight`, `FloraRange`, `PlantCutting`,
-  `Hotbar`, `Onboarding`, `Tutorial`, `CampaignModel`, `GaitBlend`, `CrewSections`, `SaveQueue`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
+  `Hotbar`, `Onboarding`, `Tutorial`, `CampaignModel`, `GaitBlend`, `CrewSections`, `SaveQueue`, `UnlockFeed`, `PlanetMarks`, `Achievements`, `StationArmIk`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
   der Szene. Neue Regeln nach diesem Muster bauen.
 - **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
@@ -123,15 +123,29 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Stufen der Kanone (#487–#491):** Zwölf Stufen in `ElevatorContracts_Akt1`. Schwellen nennen ihre Stufe über `Progression/StageGate`,
   nie als nackte Zahl; was eine Stufe öffnet, leitet `StageUnlocks` aus den Katalogen ab. Wer die Liste ändert, friert die alte neben
   `LegacyProgram.V32` ein und migriert. Meerwasser gibt `Progression/SeaPlan` nur für die Meeres-Stufen bis zur laufenden frei.
+- **Freischaltungen (#605–#612):** Was eine Stufe öffnet, steht weiter nur in den Katalogen; `StageUnlocks` leitet alles ab (auch Bausatz,
+  Rucksack, Härte, Limits), `StagePrize` nennt nur die Rangfolge. Die Enthüllung nach dem Schuss (`UI/UnlockShow`, Ablauf rein in
+  `Progression/UnlockTimeline`) hat ein eigenes Canvas und folgt allein aus dem Anstieg der erfüllten Stufen. „NEU“-Marken sind lokal
+  (`Progression/UnlockMemory`, `unlocks.json` je Platz), Animation nur über `UI/CasingReveal`. Das Schloss im Bauplan heißt nur „Stufe fehlt“.
+- **Belohnungstakt (#629–#635):** Planetenmarken (`Progression/PlanetMarks`), Rückbau-Etappen (`DismantlePlan`) und Zwischenmomente
+  (`StageBeats`) folgen rein aus dem Zustand; der Host zahlt beim Überschreiten, nichts davon steht im Spielstand oder Netz, Belohnungen sind
+  nie Material. Logbuch, Rekorde, Sparziel (je Platz) und Errungenschaften (je Profil) liegen in lokalen Dateien über `Progression/LocalFile`;
+  Errungenschaften nur hinten ergänzen. Meldungen laufen über `UI/ToastQueue` (Feiern verfallen nie).
 - **Schuss und Finale (#492–#495):** Art und Klasse eines Schusses folgen rein aus Programm und Stufe (`Logistics/ShotProfile`), nie aus
   der Ladung; so zeigen Host, Gast und geladener Stand dasselbe ohne Netzfeld. Das Finale folgt `Progression/FinaleSequence`.
 - **Raumstation (#496–#501):** Alle Plätze und beweglichen Teile kommen aus dem Modell (`Station/StationLayout`), nichts hart codieren.
   An Bord gibt es Werkzeuge, Stufen und Lizenzen (`Progression/UpgradeLicenses`), nie Fahrzeuge oder Maschinen; jeder Kauf prüft den
-  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen. Die Werkzeugwand
+  Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station hat ein eigenes Finish (`Resources/FieldFinishStation`, #618): weiß, leichte Abnutzung, Tuschelinien, Regler in der Gruppe
+  „Raumstation“. Licht an Bord kommt nach Ort aus `Station/RoomLight` (Regeln rein in `RoomLightRules`, Räume aus `StationLayout.Rooms`,
+  #619), nie über ein eigenes Material für Dinge im Raum. Die Arme im Ausbauraum rechnen ihren Weg (`Station/StationArmIk`, Ablauf rein in
+  `UpgradeBayRules`, #613–#615): keine festen Winkel setzen. Die Werkzeugwand
   hat kein Fenster (#524): Blick + E kauft oder rüstet aus; was ein Halter anbietet, sagt allein `Station/ToolOffer` (rein).
   Die Figur ändert man nur am Kleiderspind im Quartier (`ST_Wardrobe`, #561), nicht im Titel oder Inventar.
   Aus der verglasten Kuppel sieht man nicht den Live-Planeten, sondern seinen Stellvertreter (`Station/WindowPlanet`, Regeln rein in
-  `WindowPlanetRules`, #603, #604): nur Anzeige, folgt Abbau und Wasserstand, nie gespeichert oder gesendet.
+  `WindowPlanetRules`, #603, #604): nur Anzeige, folgt Abbau und Wasserstand, nie gespeichert oder gesendet. Farbe, Relief, Nachtlicht und
+  Wolken rechnet `Art/PlanetSurfaceMaps` je Pixel aus der gebackenen Welt (#621–#623, keine Bilddatei); die Sonne an Bord folgt rein aus der
+  Umlaufphase (`Station/WindowSunRules`, #624), die Phase selbst wird nie verschoben. Der erste Blick ist inszeniert (`Station/PlanetReveal`,
+  Regeln rein in `PlanetRevealRules`, #628). Weltkarte, Fernschale und Finale bleiben davon unberührt.
 - **Tutorial (#580–#584):** Kein eigener Modus. Jeder Schritt folgt aus dem Spielzustand (`Progression/Tutorial`, rein) oder aus
   einer Marke für Dinge ohne Spur (`TutorialSeen`, nur hinten ergänzen; lokal in `tutorial.json` je Spielstandplatz, nie im Spielstand
   oder Netz). Texte als `tip.*` in `UI/LocalizationTutorial` mit höchstens drei Argumenten, Tasten nur über `UI/TutorialText`
@@ -219,8 +233,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Ding-Symbole kommen aus dem Umriss ihres Modells (`Glyph_*.png`), nie eine Form für mehrere Dinge (#482–#484).
 - **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Technikkonturen, Punktraster, abgenutztes Metall,
   Schatten, Licht, Farben) stehen in `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an.
-  Linien bekommen nur das Gelände (Pass `PHTerrainMask` in `EarthTerrain.shader`) und die Technik (Pass `PHInkMask`, nur in
-  `Resources/FieldFinishWorn.shader`), nie Figuren, Pflanzen, Wasser, Container oder Alien-Technik. Technik bekommt ihr
+  Linien bekommen nur das Gelände (Pass `PHTerrainMask` in `EarthTerrain.shader`) und die Technik samt Raumstation (Pass `PHInkMask`, nur in
+  `Resources/FieldFinishWorn.shader` und `Resources/FieldFinishStation.shader`), nie Figuren, Pflanzen, Wasser, Container oder Alien-Technik. Technik bekommt ihr
   Material über `ModelLibrary.Spawn` → `Art/IndustrialPalette.Finish` (Farbtabelle + Verschleiß, ENTSCHEIDUNGEN #274–#277).
   Werte liegen lokal in `shader-look.json`, nicht im Spielstand. Renderer-Eintrag nur über `Editor/ShaderLookSetup`.
 - `Assets/_Game/Resources` enthält nur Shader, die per `Resources.Load` geladen werden (dazu Schriften, das kleine

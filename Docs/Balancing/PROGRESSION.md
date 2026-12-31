@@ -3,6 +3,9 @@
 Stand 24.12.2026, Branch `feature/kampagne-station-finale`: **12 Kanonenstufen statt 18 Aufträge.** Dieses Dokument ist die
 maßgebliche Stelle für alle Stufentabellen; `KAMPAGNE.md`, `DURCHSATZ.md`, `GEOLOGIE.md` und `AUSRUESTUNG.md` verweisen hierher.
 
+Stand der Tabellen: 24.12.2026, Schwellen geändert am 31.12.2026 (§2.2, §4.5, §4.6; Mengen, Boni und Reihenfolge der Stufen gleich). Zeiten und
+Modellwerte sind danach nicht neu gerechnet; Planetenmarken und Rückbau-Prämien (§4.7) sind in ihnen nicht enthalten.
+
 Ziel der Umstellung: Die erste Stufe geht schnell, die zweite dauert spürbar länger, insgesamt weniger, aber längere Stufen; auf
 Werkzeuge arbeitet man hin, und jede Stufe hat mit dem zu tun, was sie freischaltet.
 
@@ -74,13 +77,15 @@ Prüfung: `EveryStageLandsNearItsTargetTime` (±20 % solo), `TheCoastWorldCampai
 | 3 | Saugrüssel, Uferpumpe, Kugeltank | Rucksack 120 |
 | 4 | Werkstatt, Schwebe-Bike, Schwebe-Sammler, Teleporter, Roboterdepot, Dynamit | Seitenschub, Schubdüsen, Erzpeilung je St. 1, zweite Uferpumpe, Rucksack 170 |
 | 5 | Strahl Mk II, Pumpwerk, Schwimmpumpe | Bike St. 2, Kugeltank St. 2 |
-| 6 | Bohrroboter, Flächenräumer, Großroboter, Vermessung, Pufferlager, Silo, Sortierer, Zusammenführer | Uplink U1 und U2, Erzfach St. 1, Rucksack 250 |
-| 7 | Plasmabohrer, Resonanzgabel, Plasma-Peitsche, Gravitationsgreifer, Kristall-Krabbler | **Härte 3**, Bike St. 3, Seitenschub und Schubdüsen St. 2 |
+| 6 | Bohrroboter, Flächenräumer, Vermessung, Pufferlager, Silo, Sortierer, Zusammenführer | Uplink U1 und U2, Erzfach St. 1, Rucksack 250 |
+| 7 | Plasmabohrer, Resonanzgabel, Plasma-Peitsche, Gravitationsgreifer, Kristall-Krabbler, Großroboter (bis 31.12.2026 ab 6) | **Härte 3**, Bike St. 3, Seitenschub und Schubdüsen St. 2 |
 | 8 | Riesenbohrer samt Rampe, Schaufelradbagger, Doppelrotor, Frachtdock, Sammelstation, Drohnensender und -empfänger | **Härte 4**, Depot St. 2, Uplink U3, Erzfach und Erzpeilung St. 2, Rucksack 400 |
-| 9 | Strahl Mk III, Transporter, Drohnenhangar, Saugturm | Riesenbohrer H3, Bagger St. 1, Uplink U4, zweiter Teleporter, Rucksack 650 |
-| 10 | Phasen-Zerleger, Nanit-Schwarm, Singularität (dazu 500 m³ Alien-Legierung geliefert), Restscanner | **Härte 5** (Singularität St. 1), Riesenbohrer H4, Bagger H3 |
+| 9 | Strahl Mk III, Transporter, Saugturm | Riesenbohrer H3, Bagger St. 1, Uplink U4, zweiter Teleporter, Rucksack 650 |
+| 10 | Phasen-Zerleger, Nanit-Schwarm, Singularität (dazu 500 m³ Alien-Legierung geliefert), Restscanner, Drohnenhangar (bis 31.12.2026 ab 9) | **Härte 5** (Singularität St. 1), Riesenbohrer H4, Bagger H3 |
 | 11 | Strahl Mk IV mit Schwebeknoten, Großlager | Riesenbohrer H5, Krabbler H4, Uplink U5, Rucksack 1 100 |
 | 12 | Leviathan (dazu 200 m³ Kernmaterial geliefert) | Transporter und Bagger St. 4, Hangar St. 3, Rucksack 2 000 |
+
+Möbel und Bauteile stehen in §4.6. Den Hauptpreis jeder Stufe, mit dem Auftragsleiste und Enthüllung beginnen, nennt `Progression/StagePrize` [Code].
 
 Prüfung: `StageUnlocksTests` (jede Stufe bringt mindestens ein neues Ding; keine Schwelle über 12; IDs und Reihenfolge wie im Asset;
 jede Stufe ist ohne ihre eigene Freischaltung lieferbar; die Sonderbedingungen sind durch die Stufen davor erfüllt).
@@ -220,9 +225,43 @@ Prüfung `HandToolMechanicsTests`):
 | Transporter | 9 / 420 | 1 500 m³ | 4 000 m³ · 900 | Umschlagstrahl · 2 000 (ab 10) | 12 000 m³ · 5 000 (ab 11) | 30 000 m³ · 12 000 (ab 12) |
 | Leviathan | 12 + 200 m³ Kern / 60 000 | r 16 m, H5, Orbit | r 20 m · 180 000 | r 24 m · 480 000 | 15/10 m/s · 600 000 | – |
 
-Maschinen [Code `Machines/RobotCatalog.cs`]: Bohrroboter 300 Cr (vorher 80), Flächenräumer 600 Cr (braucht Depot), Großroboter 3 000 Cr
-(vorher 1 200), alle ab 6. Der Großroboter gräbt H3 erst ab Stufe 7, davor H2. Dynamit H2, 12 Cr je Stange ab 4, Startbestand 0.
+Maschinen [Code `Machines/RobotCatalog.cs`]: Bohrroboter 300 Cr (vorher 80), Flächenräumer 600 Cr (braucht Depot), beide ab 6;
+Großroboter 3 000 Cr (vorher 1 200) ab 7, gräbt von Anfang an H3. Dynamit H2, 12 Cr je Stange ab 4, Startbestand 0.
 Gebäude: Tabelle in `LOGISTIK.md` §5.
+
+### 4.6 Möbel und Bauteile [Code `Buildings/BuildingCatalog.cs`, `Construction/ConstructionCatalog.cs`]
+
+Über die Kampagne verteilt, damit auch späte Stufen etwas für die Basis bringen. In Klammern die Schwelle bis 31.12.2026.
+
+| ab | Möbel (Cr) | Bauteile (Cr) |
+|---|---|---|
+| 1 | Bank 40, Farnkübel 30 | Bodenplatte 10, Plattform 35, Treppe 25, Rampe 40, Wand 8, Türrahmen 10, Geländer 4, Eckteil 3 |
+| 2 | Stehlampe 45 | Schiebetür 16 (1), Gittertür 14 (1) |
+| 3 | Trampolin 150 | – |
+| 4 | Tisch 50 (2) | Tor 30 (1) |
+| 5 | Tischkicker 300 | – |
+| 7 | Leuchtblumen 60 (3) | Fensterwand 10 (1) |
+| 8 | Airhockey 400 (4) | – |
+| 10 | Sessel 60 (2) | – |
+| 12 | Bäumchen 80 (3) | – |
+
+### 4.7 Planetenmarken und Rückbau-Prämien [Code `Progression/PlanetMarks.cs`, `Progression/DismantlePlan.cs`]
+
+Einmalige Credits für den insgesamt entfernten Planeten, nie Material. Bis 10 Mio. m³ zählen Kubikmeter, darüber Prozent.
+
+| Marke | ×1 | ×1,5 | ×2 | ×3 | ×5 | ×7,5 |
+|---|---|---|---|---|---|---|
+| 100 m³ | 5 | 5 | 10 | 10 | 15 | 20 |
+| 1 000 m³ | 40 | 40 | 50 | 60 | 80 | 100 |
+| 10 000 m³ | 150 | 150 | 200 | 250 | 300 | 400 |
+| 100 000 m³ | 600 | 600 | 700 | 800 | 1 000 | 1 200 |
+| 1 Mio. m³ | 1 500 | 1 500 | 1 500 | 2 000 | 2 000 | 2 500 |
+| 10 Mio. m³ | 5 000 | – | – | – | – | – |
+
+- **Prozentmarken** (Küstenwelt: 10 bis 95 %): 60 000 Cr je volle 10 %, 25 000 Cr je 5 % dazwischen.
+- **Rückbau** nach Stufe 12: zehn Etappen zu je 10 %, die letzte endet mit dem Finale bei 99 %. Die Etappen zahlen nichts Eigenes, ihre Prämien sind
+  die Prozentmarken.
+- **Vorgabe:** Was die Marken bis zu einer Stufe zahlen, bleibt unter 5 % ihres Vertragsbodens [Ziel]; Prüfung `PlanetMarksTests.MarksStaySmallAgainstTheContractsAtEveryStage`.
 
 ## 5. Ausrüstungsannahme je Stufe [Sim]
 

@@ -67,13 +67,13 @@ günstigste Werkzeugstufe (`Onboarding.CheapestToolStage`, Handbohrer Stufe 1).
 
 ## Tutorial (Progression/Tutorial, #580–#584)
 
-Kein eigener Modus: `Tutorial` (rein) ist eine feste Liste von 24 Schritten in fünf Kapiteln. `UI/TutorialGuide` liest je
+Kein eigener Modus: `Tutorial` (rein) ist eine feste Liste von 25 Schritten in fünf Kapiteln. `UI/TutorialGuide` liest je
 HUD-Takt das Spiel in einen `TutorialState` und fragt `Tutorial.Next` nach dem ersten offenen Schritt. Erledigt ist ein
 Schritt durch seinen Zustand (`Fact`: Rucksack, Stufe, Schuss, Käufe, Ketten, Bauteile), durch eine Marke (`TutorialSeen`
-für alles ohne Spur: Fenster geöffnet, Station besucht, verkauft …) oder weil der Zustand ihn einschließt (`Implied`).
+für alles ohne Spur: Fenster geöffnet, Station besucht, Planet aus der Kuppel gesehen, verkauft …) oder weil der Zustand ihn einschließt (`Implied`).
 Die Marken und der Schalter „Hinweise im HUD“ liegen je Spielstandplatz in `tutorial.json` neben den Spielständen
 (`Progression/TutorialMemory`), nie im Spielstand oder Netz; Gäste merken nur für die Sitzung. Was die Karte „Nächster
-Schritt“ zeigt, ordnet `Tutorial.Card` (Finale, erstes Gebäude, Schritt, Erzhinweis). Texte stehen als `tip.*` in
+Schritt“ zeigt, ordnet `Tutorial.Card` (Finale, erstes Gebäude, Schritt, Erzhinweis, Sparziel). Texte stehen als `tip.*` in
 `UI/LocalizationTutorial`, Tasten und Preise setzt `UI/TutorialText` ein (`.pad`-Variante ohne Taste am Gerät). Das Ziel
 eines Schritts (`Tutorial.Goal`) zeigt `UI/TutorialMarker` als Schild in der Welt und im Kompass; die Seite „Anleitung“
 (`UI/TutorialScreen`, `FieldMenu.Tutorial`) listet alle Schritte aus demselben `TutorialGuide`. Neue Schritte: Enum,
@@ -187,7 +187,7 @@ Bake, sondern aus `Planets/StarterOre` (rein: Site `cave.first` und ihre Gänge;
 In der Startregion (volle Wirkung bis 110 m um den Startpunkt, Ende bei 150 m) würfelt der Generator zusätzliche Eisenlager und Eisennester
 dicht unter der Oberfläche (`StarterOre.IronBonus`, #576); alle übrigen Vorkommen bleiben. Erzsuche: `PlanetDecoration` setzt leuchtende
 Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Karte „Nächster Schritt“, nach dem Tutorial), Biom-, Schicht- und Brocken-Meldungen
-(`EarthHud.WatchProspecting`, zweimal je Sekunde, allokationsfrei bis auf die Meldung selbst).
+(`EarthHud.WatchProspecting`, zweimal je Sekunde, allokationsfrei bis auf die Meldung selbst; jede einmal je Expedition, gemerkt im Logbuch).
 `EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels
 haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
 beim ersten Abbau. Je Chunk ein Abbau-Bitset; `ChunkDeltaCodec` schreibt daraus komprimierte Deltas (Spielstand v9,
@@ -495,7 +495,8 @@ Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen`, `HudScaler` (HUD 
 Fahrzeugkarte, `Toaster`. `HudCoveragePlayTests` hält die Fläche bei höchstens 9 % in Ruhe. Gestein zeigt die Blickkarte nur
 beim ersten Hinsehen je Material (`FirstLook`, 4 s; bekannt = schon gezeigt, im Rucksack oder schon geliefert), danach die
 Blickzeile (#348). Die Statuschips zeigen Planetenanteil, Credits, Kanone, Roboter, Crew und Bildrate; Störungen und
-Rucksack-Uplink stehen dort nicht mehr (#349).
+Rucksack-Uplink stehen dort nicht mehr (#349). Unter 0,01 % steht der Abbau in m³. Der `Toaster` reiht über `ToastQueue`; die Tafel der
+Freischaltungen (`UnlockShow`) und das Schussbanner sind eigene Canvas und zählen nicht zum HUD.
 
 **Was man jetzt tun kann:** `ActionGuide` (rein) baut aus einem `GuideContext` die Liste `GuideAction`; `Resolve` holt die
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
@@ -520,7 +521,7 @@ ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`Asked
 (häufiges direkt, der Rest auf der Seite „Erweitert“), `TitleScreen` und die Karten des Lobbyraums, `InventoryScreen` (der Rucksack, mit
 `InventoryPreview` und eigener Kamera; der zweite Reiter öffnet die Weltkarte, #561; die Hotbar darin bleibt `HotbarView`),
 `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu` und `TeleportScreen` (wählen, dann die gelbe Taste),
-`LogisticsScreen` (die Weltkarte, #359), `CharacterScreen`, `TutorialScreen`, `MinigameView`, `EndingScreen`, `ShaderPanel`.
+`LogisticsScreen` (die Weltkarte, #359), `CharacterScreen`, `TutorialScreen`, `LogbookScreen` (aus dem Pausenmenü), `MinigameView`, `EndingScreen`, `ShaderPanel`.
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
 Ding-Symbole aus dem gebackenen Umriss ihres Modells und dazu Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.
@@ -897,8 +898,8 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
 
 Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262–#268, überarbeitet #272–#278). Auftrag: `Docs/Art/ShaderLook/Prompt.md`.
 
-- **Eine Parameterquelle:** `Art/ShaderLookSettings` hält alle Werte in sieben Gruppen (Konturen, Punktraster, Schatten,
-  Licht, Farbe, Technikkonturen, Metall); die Tabelle `LookParams` (Kennung, Gruppe, Art, Bereich, Schritt, Einheit) speist
+- **Eine Parameterquelle:** `Art/ShaderLookSettings` hält alle Werte in neun Gruppen (Konturen, Punktraster, Schatten,
+  Licht, Farbe, Technikkonturen, Metall, Boden, Raumstation); die Tabelle `LookParams` (Kennung, Gruppe, Art, Bereich, Schritt, Einheit) speist
   Panel, Speicherung, Begrenzung und Tests. `Sanitize` begrenzt jeden Wert, hält den Punktdurchmesser unter 92 % des
   feinsten Punktabstands (`MaxDotDiameter`) und die Ausblendstrecken mindestens 2 m lang. `ShaderLookStore` Version 2:
   ein übernommener Look aus Version 1 wird verworfen, Presets werden migriert (#278).
@@ -932,7 +933,8 @@ Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262
   Facettennormalen, die aus der Maskentiefe gerechnet werden (#273); die Linie sitzt auf der nahen Seite. Technik,
   Figuren, Pflanzen und Wasser stehen nie in dieser Maske, bekommen also keine Geländelinie und erzeugen keine auf dem
   Gelände dahinter. Wasser und Effekte werden danach gezeichnet und liegen über den Linien.
-- **Technikkonturen (#274):** Zweite Maske aus dem Pass `LightMode = PHInkMask`, den nur `FieldFinishWorn.shader` hat;
+- **Technikkonturen (#274):** Zweite Maske aus dem Pass `LightMode = PHInkMask`, den nur `FieldFinishWorn.shader`
+  und `FieldFinishStation.shader` (abschaltbar über `stationInk`) haben;
   Pass 1 von `TerrainContour.shader` zeichnet Silhouetten (innen am Objekt), Tiefenstufen zwischen Bauteilen und Knicke
   aus `_CameraNormalsTexture` (`ConfigureInput(Normal)` nur, solange die Tusche an ist). Jede Linienart wird nur
   eingereiht, wenn sie eingeschaltet ist (`ShaderLook.ContoursActive`, `ShaderLook.InkActive`; Zähler
@@ -1421,8 +1423,8 @@ Entscheidungen #487–#501.
 
 - **Stufen und Schwellen:** Die Stufenliste steht allein in `ScriptableObjects/ElevatorContracts_Akt1.asset` (zwölf Stufen).
   Jede Schwelle im Code nennt ihre Stufe über `Progression/StageGate` (`StageGate.Suction` statt `3`; „nach *n* erfüllten
-  Stufen“). `Progression/StageUnlocks` leitet aus den Katalogen ab, was eine Stufe öffnet (Auftragsleiste, Werkzeugraum,
-  Test); eine zweite Tabelle gibt es nicht. Wer die Liste ändert, friert vorher die bisherige neben `LegacyProgram.V32` ein,
+  Stufen“). `Progression/StageUnlocks` leitet aus den Katalogen ab, was eine Stufe öffnet (Auftragsleiste, Ladestand,
+  Enthüllung, Test); eine zweite Tabelle gibt es nicht. Wer die Liste ändert, friert vorher die bisherige neben `LegacyProgram.V32` ein,
   denn Spielstände speichern nur den Index der Stufe.
 - **Balance:** `Progression/Balancing/CampaignModel` rechnet je Stufe mit den Mengen des Assets und den Preisen der Kataloge;
   Zielzeiten und Preisregeln sichern `CampaignModelTests`, `ProgressionBalanceTests`, `LogisticsTierTests`
@@ -1448,28 +1450,27 @@ Entscheidungen #487–#501.
   `Editor/StationModelImport`, Menü „Planet Harvest → Modelle → Raumstation importieren“). `Station/StationLayout` liest alle
   Plätze (`ST_Pad`, `ST_Tool_NN`, `ST_Desk_*`, `ST_Turntable`, `ST_Window_NN` …) und beweglichen Teile (`ST_Clamp_NN`,
   `ST_ArmA_*`, `ST_SolarWing_NN` …) aus dem Modell; fehlt ein Name, steht der Ersatzaufbau (`StationLayout.Fallback`), mit dem
-  auch die EditMode-Tests rechnen. Die Station steht nicht in der Industrieliste (`IndustrialPalette`): schlichtes Finish, kein
-  Verschleiß, kein Konturpass. `SpaceStationHub`: Bahn 900 m über dem Landeplatz, 600 s je Umlauf; an Bord hebt
+  auch die EditMode-Tests rechnen. Die Station steht nicht in der Industrieliste (`IndustrialPalette`), sondern hat
+  ein eigenes Finish mit leichter Abnutzung und Tuschelinien (`FieldFinishStation.shader`, siehe Stand 31.12.2026). `SpaceStationHub`: Bahn 900 m über dem Landeplatz, 600 s je Umlauf; an Bord hebt
   `EarthMining.Place` die Far-Clip-Ebene auf `SpaceStationHub.FarClip`.
   **Fensterplanet (#603, #604):** Die Kuppel ist verglast (sieben Scheiben, `ST_Window_01…07`). An Bord zeigt
   `Station/WindowPlanet` statt des Live-Planeten eine verkleinerte Kugel auf der Linie zum Planetenmittelpunkt; Ort, Größe,
   „verdeckt den Live-Planeten“ und der Takt der Abzüge stehen rein in `WindowPlanetRules`. Die Kugel ist ein `Art/PlanetGlobe`
-  mit dem Shader `Resources/WindowPlanet` (Tag, Nacht, Lufthülle; eigene Tiefenpässe, damit die Geländekonturen des
-  Live-Planeten nicht darüber gezeichnet werden) und weichen Biomgrenzen (`PlanetGlobe.Blend`; die Weltkarte bleibt bei 0).
+  mit dem Shader `Resources/WindowPlanet` (eigene Tiefenpässe, damit die Geländekonturen des Live-Planeten nicht darüber
+  gezeichnet werden). Farbe, Relief, Nachtlicht und Wolken kommen aus berechneten Karten (`Art/PlanetSurfaceMaps`, siehe Stand 31.12.2026).
   Ein neuer Abzug folgt aus `VoxelData.RemovedCount` und `WaterLevels.ShownRevision`. `SpaceStationHub.LateUpdate` schaltet
   sie mit `Watched` ein und aus; in Zwischensequenzen bleibt sie aus. Nur Anzeige, nie gespeichert oder gesendet.
   `Station/ToolRoom` zeigt 14 Halter (zwölf Werkzeuge in der Reihenfolge von `MiningTool`, Restscanner, Sprengmittel) im Zustand
   gesperrt / zu kaufen / im Besitz; der Zustand ist der des lokalen Crewmitglieds und wird weder gespeichert noch gesendet.
-  `Station/UpgradeBay` spielt die Montage nach `UpgradeBayRules` (rein: Dauer, Armwinkel, Drehteller, Probestrahl innerhalb der
-  Gelenkgrenzen des Modells). Blickziele sind `Station/StationSpot` (Pult oder Halter). Ein Pult öffnet sein Fenster (`EarthMining.OpenDesk`), ein Halter der
+  `Station/UpgradeBay` spielt die Montage nach `UpgradeBayRules` (rein: Dauer, Ablauf, Drehteller, Probestrahl); die Armwinkel
+  rechnet `StationArmIk` aus der Lage der Werkzeugspitze. Blickziele sind `Station/StationSpot` (Pult oder Halter). Ein Pult öffnet sein Fenster (`EarthMining.OpenDesk`), ein Halter der
   Werkzeugwand hat keines (#524): `EarthMining.UseMount(platz)` kauft oder rüstet aus, was `Station/ToolOffer` (rein) für diesen Platz
   anbietet; dieselbe Antwort lesen Schild, Blickkarte (`EarthHud.DeskCard`), Tastenliste (`GuideSpot.Mount`) und der Host
   (`ExpeditionCrew.MountOpen`, antwortet auf jede Ablehnung mit ihrem Grund).
   Die Blickkästen liegen **vor** den Kollisionswänden des Modells (Wand 0,22 m vor dem Halter, Pultfront 0,16 m vor dem Pult),
   sonst trifft der Blick die Wand. Schilder hängen fest (`WorldLabel.CreateFixed`, kein Billboard). Die Innenteile
-  (alles außer `StationLayout.IsOutside`) bekommen eine Kopie des schlichten Finishs mit dem Schalter `_PH_ROOM`
-  (`SpaceStationHub.LightRooms`): gleichmäßiges Raumlicht statt Sonne, Schattenfarbe und Raster; nur `FieldFinish.shader`
-  kennt den Schalter. An Bord schaltet `PlanetAtmosphere.SetSpace(1)` den Himmel auf offenen Weltraum (`_PH_SkySpace` in
+  (alles außer `StationLayout.IsOutside`) bekommen das Stations-Finish mit dem Schalter `_PH_ROOM`
+  (`SpaceStationHub.LightRooms`). Das Licht kommt nicht vom Material, sondern vom Ort: Lampen je Raum statt Sonne (`RoomLight.hlsl`). An Bord schaltet `PlanetAtmosphere.SetSpace(1)` den Himmel auf offenen Weltraum (`_PH_SkySpace` in
   `EarthSky.shader`). Die Spielautomaten sind Teil von `ST_In_Quarters` samt Kollider; der Code setzt dort nur Schild und Platz.
 - **Käufe:** `Station/StationDesk` nennt die sechs Pulte; `EarthMining.BuysAt` verlangt für jeden Kauf den Stand am passenden
   Pult (`StationLayout.NearDesk`, 5 m), der Host prüft Gäste genauso. `Progression/UpgradeLicenses` (rein) hält die Lizenzen
@@ -1480,11 +1481,11 @@ Entscheidungen #487–#501.
 
 Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverändert.
 
-- **Flächentexturen:** `Art/StationTextures` berechnet beim ersten Gebrauch ein `Texture2DArray` (sieben Lagen, 512², Mipmaps:
-  Wandpaneel, Hüllenplatte, Boden, Stoff, Solarzellen, Folie, Bildschirm; R Helligkeit, G Linien, B Bildschirmlicht, A Höhe).
+- **Flächentexturen:** `Art/StationTextures` berechnet beim ersten Gebrauch ein `Texture2DArray` (elf Lagen, 512², Mipmaps:
+  Wandpaneel, Hüllenplatte, Boden, Stoff, Solarzellen, Folie, Bildschirm, Warnstreifen, drei Bildschirmbilder; R Helligkeit, G Linien, B Bildschirmlicht, A Höhe).
   `FieldFinish.hlsl` legt es im Objektraum in Metern auf (`StationSurface`, Kastenprojektion, unabhängig von den UVs), wählt die
-  Lage aus der Materialklasse im zweiten UV-Satz (Klassen 13–18 des Stations-Kits) und blendet zwischen 40 und 120 m aus.
-  Schalter `_PH_STATION` (Hülle, Sonnenlicht) im selben Satz wie `_PH_ROOM` (innen). `SpaceStationHub.LightRooms` verteilt drei
+  Lage aus der Materialklasse im zweiten UV-Satz (Klassen 13–22 des Stations-Kits) und blendet zwischen 40 und 120 m aus.
+  Schalter `_PH_STATION` (Hülle, Sonnenlicht) im selben Satz wie `_PH_ROOM` (innen), beide nur in `FieldFinishStation.shader`. `SpaceStationHub.LightRooms` verteilt drei
   eigene Materialien: Raumfinish, Hüllenfinish und eine Glühkopie für innen, deren Bildschirme laufen; das geteilte Finish und
   `ModelLibrary.Glow` bleiben unberührt. `StationTextures.Detail` (global `_PH_StationDetail`) schaltet die Struktur ab.
 - **Teleporter:** `Station/TeleportPadRules` (rein) beschreibt einen Sprung von 1,6 s: Hub und Drehung der drei Ringe, Blende,
@@ -1492,12 +1493,12 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
   Stationsmodells (`ST_PadRing_NN`, `ST_PadIris`, `ST_PadLamp`, Anker `ST_PadTop`), an der Kanone bleibt deren Modell; beide
   bekommen dieselbe Lichtsäule (`Resources/ShotVeil.shader` über `ShotParts`). Ohne die Ringe im Modell steht das alte Pad.
 - **Wahlfreie Namen:** `StationLayout.OptionalPartNames` (Ringe, Blende, Lampe, `ST_Level_NN`, `ST_Fan_NN`,
-  `ST_Door_<Raum>_L/_R`). Fehlt eines, bewegt oder leuchtet es nicht; der Import meldet, wie viele gefunden wurden. Pflicht bleiben
+  `ST_Door_<Raum>_L/_R`; seit 31.12.2026 auch `ST_ArmA_Tip_N`, `ST_ArmB_Tip`, `ST_ArmA_Finger_N`, `ST_Jaw_NN`,
+  `ST_Turntable_Pinion`, `ST_Turntable_Contact`, `ST_Shutter_NN`, `ST_ShutterEdge_NN`, `ST_DoorLamp_<Raum>`, `ST_DeskScreen_<Pult>`). Fehlt eines, bewegt oder leuchtet es nicht; der Import meldet, wie viele gefunden wurden. Pflicht bleiben
   die 41 Anker und 35 beweglichen Teile aus Stand c.
 - **Ausbauraum:** `UpgradeBay.Play(pult, stufe, ding)` stellt das gekaufte Ding auf den Drehteller (`UpgradeBay.Subjects`,
   `SubjectName`; Werkzeug, Rucksack, Fahrzeug, Gebäude der Ausbaulinie, Strahlmast), skaliert in die freie Hülle unter den
-  Armköpfen. `UpgradeBayRules` (rein): Erscheinen als Bauplan → je Stufe ein Schweißstoß (`Bursts`, `Burst`) und eine
-  Stufenleuchte (`Lit`) → fest (`Solid`) → Abtasten (`Scan`) → Blitz. Schild über dem Teller; Pultschilder zeigen den Besitz
+  Armköpfen. Den Ablauf nennt `UpgradeBayRules` (rein, siehe Stand 31.12.2026). Schild über dem Teller; Pultschilder zeigen den Besitz
   (`SpaceStationHub.CountDesk`). Gäste sehen die Montage aus dem Zustandswechsel (`FollowPurchases`), ohne Netzfeld.
 - **Leben an Bord** (`SpaceStationHub.Idle`, nur solange jemand in 140 m ist): Flügel folgen der Sonne
   (`StationLayout.WingAngle`), Lüfter drehen, Türen schließen hinter der eigenen Kamera (reines Bild, kein Kollider).
@@ -1538,7 +1539,7 @@ Entscheidungen #509–#515. Kein neues Feld in Spielstand oder Netz, Weltkennung
 
 Entscheidungen #533–#540. Klang ist nur Anzeige: nie gespeichert, nie gesendet, kein Netzfeld.
 
-- **Bausatz `Tools/Audio`:** `katalog.json` (382 Klänge seit #549, einzige Quelle) → Rezepte `rezepte/r_<gruppe>.py` (je Kennung eine
+- **Bausatz `Tools/Audio`:** `katalog.json` (387 Klänge, einzige Quelle; 383–387 für Freischaltung, Schloss, Kuppelklappen, Planet, Errungenschaft) → Rezepte `rezepte/r_<gruppe>.py` (je Kennung eine
   Funktion, Hilfen in `h_<gruppe>.py`, Werkzeugkasten `au_core.py`) → Prüfung `au_audit.py` (sperrt `--install`) →
   Kontrollblätter `au_sheet.py` → `--install` kopiert nach `Art/Audio/<Ordner>` und schreibt `manifest.json` und
   `Art/Audio/Quellen_CC0.txt`. Fremde Aufnahmen nur CC0, festgehalten in `quellen.json` (`fetch_quellen.py`). Läuft in
@@ -1617,6 +1618,92 @@ neuen Bauteile.
 - **Tests:** EditMode `FunRulesTests`, `FunModelTests`, `AirHockeyRulesTests`, `FoosballRulesTests`; PlayMode `FunPlayTests`
   (Rad, Bank, Trampolin auf Deck, Türen samt Speichern, beide Tische) und `FunNetworkPlayTests` (Host + `GuestProbe`:
   Emote, Stupser, High-Five, geteilte Bank, Airhockey mit Gast bis zum Tor; Emotes im Lobbyraum).
+
+## Freischaltungen, Belohnungstakt, Bewegung und Licht der Station, Planet aus dem All (Stand 31.12.2026, Spielstand v37 unverändert)
+
+Entscheidungen #605–#635. Alles hier folgt aus dem Spielzustand oder liegt lokal neben den Spielständen: kein neues Feld in Spielstand oder Netz,
+Weltkennung unverändert. Mengen, Zahl, Reihenfolge und IDs der zwölf Stufen sind gleich geblieben, verschoben sind nur Schwellen in
+`BuildingCatalog`, `RobotCatalog`, `HangarTiers` und `ConstructionCatalog` (`Docs/Balancing/PROGRESSION.md` §2.2).
+
+### Freischaltungen und Enthüllung
+
+- **Was eine Stufe öffnet:** `Progression/StageUnlocks.Collect` leitet es weiter aus den Katalogen ab, jetzt auch Bauteile,
+  Rucksackgrößen, Härten, Teleporter- und Portzahlen, neue Materialien und Meeresanteile (`UnlockKind`, nur hinten ergänzen).
+  `StagePrize` nennt je Stufe den Hauptpreis, `Headline` stellt ihn in der Auftragsleiste voran; der Ladestand zeigt dasselbe als Bilder.
+- **Karten:** `UnlockFeed` (rein) macht daraus geordnete Karten (Hauptpreis, Dinge, Versorgung, Fähigkeiten, Einrichtung; Ausbaustufen
+  als eine Sammelkarte) mit festem Schlüssel (`tool:…`, `build:…`, `beam:…`) und dem Ort, an dem man das Neue findet.
+- **Tafel:** `UI/UnlockShow` hat wie `ShotShow` ein eigenes Canvas und gehört nicht zum HUD. Auslöser ist allein der Anstieg von
+  `CompletedContracts`, darum sehen Host und Gast dasselbe; nach Laden und Beitreten bleibt sie stumm. Den Ablauf (höchstens
+  fünf Karten, höchstens 9 s, Ausblick auf die nächste Stufe) rechnet `UnlockTimeline` (rein). Menü, Schussbanner und Finale gehen vor.
+- **„NEU“:** `UnlockMemory` merkt je Spielstandplatz, was noch niemand angesehen hat. Bauplan, Pulte, Werkstatt und
+  Fähigkeiten zeigen Marke und Zähler; `UI/CasingReveal` lässt Schloss und Karte einmal aufspringen. An der Werkzeugwand bleibt der
+  Riegel eines neu käuflichen Halters zu, bis jemand davorsteht (`ToolRoom`); was man kaufen kann, sagt weiter allein `ToolOffer`.
+  Im Bauplan heißt das Vorhängeschloss nur noch „Stufe fehlt“, andere Gründe färben Lampe und Text.
+- **Meldungen:** `UI/ToastQueue` (rein) ordnet den `Toaster`: Feierliches zuerst und nie verworfen, von den übrigen warten höchstens vier.
+
+### Belohnungstakt
+
+- **Planetenmarken:** `Progression/PlanetMarks` (rein) kennt Marken von 100 m³ bis 10 Mio. m³, darüber alle 5 %. Die erreichte Marke
+  folgt aus `RemovedCount`. Host oder Solo zahlen in `Mining/EarthMiningMarks` nur Credits, nie Material, und nach dem Finale nichts mehr; eine
+  geladene Welt übernimmt den Stand, ohne zu zahlen. Wo die Kanone kommentiert (`FinaleCommentary`), ersetzt ihr Satz die Meldung.
+- **Rückbau:** Nach Stufe 12 zeigt die Auftragsleiste zehn Etappen aus `DismantlePlan` (rein, aus dem abgebauten Anteil; die letzte endet mit dem
+  Finale bei 99 %). Die Auftragsliste bleibt unberührt.
+- **In der Stufe:** `StageBeats` (rein) meldet volle Kapseln, bei großen Stufen und Meeres-Stufen auch 25, 50 und 75 %.
+- **Logbuch:** `Logbook` (rein) + `LogbookMemory`, Fenster `UI/LogbookScreen` (`FieldMenu.Logbook`, Pausenmenü): Welt, Funde, Technik, Chronik, Erfolge.
+  Biom-, Schicht- und Brocken-Meldungen lesen dieselbe Seite und kommen deshalb einmal je Expedition.
+- **Errungenschaften:** `Achievements` (rein, IDs nur hinten ergänzen) mit `AchievementWatch` und `AchievementMemory`. Was eine geladene Welt schon
+  erfüllt, wird still vergeben; ein Gast bekommt nichts für das, was vor seinem Beitritt da war; `DeveloperMode.Tainted` zählt nicht.
+  `Rewards` öffnet drei Gebäudepaletten und drei Gesichter, nur Aussehen. `Net/IAchievementSink` ist die Naht für Steam und hat noch keine Umsetzung.
+- **Sparziel:** `SavingsGoal` (rein) rechnet Preis und Fehlbetrag aus den Katalogen, `UI/SavingsGoalPin` ist die Taste „Anheften“ in Bauplan, Pulten,
+  Werkstatt und Fähigkeiten. Die HUD-Karte ist das letzte Thema in `Tutorial.Card` (`CardTopic.Goal`).
+- **Szenenseite:** `UI/ProgressWatch` vergleicht Zustände, keine Events. `EndingScreen` hat die Seite „Bilanz“ (Zeiten aus `RecordMemory`).
+- **Lokale Dateien** neben den Spielständen, atomar geschrieben, in Testläufen nur im Speicher. Gäste merken
+  Freischaltungen, Logbuch und Zeiten nur für die Sitzung.
+
+  | Datei | Inhalt | gilt je |
+  |---|---|---|
+  | `unlocks.json` | noch nicht angesehene Freischaltungen | Platz |
+  | `logbook.json` | Biome, Schicht, Erze, gebaute Gebäude, Sparziel | Platz |
+  | `records.json` | Zeit je Stufe und bis zum Finale, High-Fives, Tischsiege; Bestzeiten über alle Plätze | Platz |
+  | `achievements.json` | Errungenschaften, Bestwerte der Automaten | Profil |
+
+### Raumstation: Bewegung
+
+- **Arme:** `Station/StationArmIk` (rein) misst Gelenke und Werkzeugspitzen in der Ruhepose und rechnet zu Ort und Neigung der Spitze die Winkel
+  innerhalb der Gelenkgrenzen. `StationHull` nimmt den Umriss des ausgestellten Dings ab, `UpgradeBayPlan` legt daraus die Plätze der Spitzen fest,
+  `UpgradeBayRules` den Ablauf: Backen spannen, Arme fahren an, je Ausbaustufe setzt Arm A ein Teil und Arm B schweißt, während der Teller
+  unter der Düse dreht, dann Abtasten, Rückfahrt, Ehrenrunde. Das Werkzeug an Arm A (Greifer, Schrauber, Scanner) richtet sich nach dem Pult.
+- **Zwei Seiten:** Dieselben Regeln stehen für die Prüfposen des Kits in `Tools/Blender/station/station_motion.py`; wer eine Seite ändert, ändert die andere.
+- **Werkzeugwand, Türen, Pulte:** `ToolMountRules` (Riegel, Ausschwingen) und `StationLifeRules` (Türsignal, Pultschirme, Ladelicht), beide rein.
+- **Klappen:** `StationShutters` öffnet und schließt die Kuppel (`SpaceStationHub.SetShutters`, 0…1). Fehlen sie im Modell, stehen einfache Platten davor.
+
+### Raumstation: Finish und Raumlicht
+
+- **Finish:** `Resources/FieldFinishStation.shader` baut auf `FieldFinish.hlsl` (`PH_STATION_FINISH`): Flächentexturen, leichte Abnutzung
+  (Abplatzer an Kanten, Griffspuren, Ruß um den Drehteller; kein Rost) und der Pass `PHInkMask`. Schalter `_PH_ROOM` innen,
+  `_PH_STATION` außen. In der Industrieliste (`IndustrialPalette`) steht die Station weiterhin nicht: Das abgenutzte Metall machte ihr Weiß zu Stahl.
+- **Raumlicht nach Ort:** `Art/Shaders/RoomLight.hlsl` greift am Anfang von `PlanetToonLightAnchored`. Was in einem Raum steht (Wand, Werkzeug, Figur,
+  Fahrzeug auf dem Teller), bekommt das Licht seiner Lampen, egal mit welchem Material. Kästen aus `StationLayout.Rooms` (Boden- und Deckenkollider),
+  Lampen und Stimmung je Raum aus `RoomLightRules` (rein); `Station/RoomLight` setzt die Globals nur, solange jemand in der Nähe ist.
+  Auf dem Planeten ist `_PH_RoomOn` 0. Einen Raum schaltet niemand am Material.
+- **Regler:** Gruppe „Raumstation“ in `ShaderLookSettings` (Linien, Abnutzung, Ruß, Raster, Grundlicht, Lampen, Hüllenweiß, Dunst).
+
+### Fensterplanet
+
+- **Karten:** `Art/PlanetSurfaceMaps` rechnet auf der Grafikkarte (`Resources/PlanetSurfaceBake.shader`, Mathematik in `PlanetSurface.hlsl`) vier
+  Würfelkarten: Farbe, Normalen, Nachtlicht, Wolken. Quelle sind Höhen, Biome und Becken der gebackenen Welt, der Abbau (`PlanetGlobe.Dug`),
+  der Wasserstand und die Lampen der eigenen Basis; keine Bilddatei. Je Schritt entsteht eine Würfelseite einer Karte. Kantenlänge 512, 1024 oder 1536
+  nach Qualitätsstufe und Grafikspeicher. Graben und Pumpen backen Farbe, Normalen und Nachtlicht neu, die Wolken bleiben. Der Speicher
+  wird nach dem Verlassen der Station wieder frei.
+- **Bild:** `WindowPlanet.shader` (Boden, Meer mit Sonnenglanz, Wolkenschatten, Nacht), `WindowPlanetClouds.shader` und `WindowPlanetHalo.shader` (Luft)
+  teilen sich `WindowPlanetLight.hlsl`; Vorbild der Werte ist das Material des Planeten. Die Kugel liefert nur noch die Form. `WindowPlanetRules.Satellite`
+  dämpft die Spielfarben. Den Himmel an Bord malt `SpaceSky.hlsl`; Schussflug und Finale behalten ihren eigenen.
+- **Sonne an Bord:** `WindowSunRules` (rein): ein Umlauf ist ein Tag, die Nacht ist kurz. Sie folgt allein aus der Umlaufphase, die der Gast ohnehin hat,
+  und wirkt nur im Bild an Bord (`PlanetAtmosphere.SetSpaceSun`, `ClearSpaceSun`); am Boden scheint die Sonne des Bodens.
+- **Erster Blick:** `PlanetReveal` + `PlanetRevealRules` (rein). Bis dahin sind Klappen zu und Hologramm aus. Beim ersten Schritt in die Kuppel gehen die Lampen
+  aus, die Klappen öffnen über der Nachtseite, dann geht die Sonne hinter dem Planeten auf. Die Steuerung bleibt frei; wer geht, bekommt sofort den
+  Normalzustand. Gemerkt als `TutorialSeen.Planet` in `tutorial.json`. „Bewegung reduzieren“ öffnet die Klappen ohne Fahrt.
+- Weltkarte, Fernschale und Finale nutzen die Karten nicht.
 
 ## Trailer (Stand 26.12.2026, nur Editor und Werkzeuge; Spielstand v35 unverändert)
 
