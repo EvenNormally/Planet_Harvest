@@ -301,8 +301,15 @@ namespace PlanetHarvest.Tests
             int removed = moon.Data.InitialCount - moon.Data.SolidCount;
             Assert.Greater(removed, 1000);
             Assert.AreEqual(removed * HarvestInventory.CubicMetre, a.Amount + b.Amount);
+            // Only the terrain: the shaft of the cannon stands under the planet too and has its own body (#532).
+            int chunks = 0;
             foreach (var filter in moon.GetComponentsInChildren<MeshFilter>())
-                if (filter.sharedMesh.vertexCount > 0) Assert.AreSame(filter.sharedMesh, filter.GetComponent<MeshCollider>().sharedMesh);
+            {
+                if (filter.name != "Chunk" || filter.sharedMesh.vertexCount == 0) continue;
+                Assert.AreSame(filter.sharedMesh, filter.GetComponent<MeshCollider>().sharedMesh);
+                chunks++;
+            }
+            Assert.Greater(chunks, 0, "the terrain has chunks with a mesh");
             TestContext.Out.WriteLine($"{strokes} strokes, {removed} cells, {watch.ElapsedMilliseconds} ms including frame yields.");
         }
 
