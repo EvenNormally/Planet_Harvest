@@ -1,4 +1,3 @@
-using System.Globalization;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
@@ -11,8 +10,9 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of the survey station: a radar disc with the station in the middle and north on top, every find as a dot in
-    /// the colour of its material; below the find that is marked, or else the nearest one, with distance and depth. A click
+    /// Face of the survey station: on the glass a radar disc with the station in the middle and north on top, every find as
+    /// a dot in the colour of its material; beside it the find that is marked, or else the nearest one, with distance, depth
+    /// and what is left of it as key figures. A click
     /// on a dot marks that find in the world, like the main action does with the nearest one. The finds come from the
     /// terrain, which every player has, so the face works the same for a guest. The registry keeps its own list to itself;
     /// this one is searched with the same rules while the window is open and kept until another station is shown.
@@ -21,7 +21,7 @@ namespace PlanetHarvest.UI
     {
         public const string PartName = "Bodenradar", DotPrefix = "Fund:";
         private const int MaxDots = 36;
-        private const float Disc = 300, DiscX = (BuildingScreen.Column - Disc) * .5f, DotSize = 14, HitSize = 24, MarkSize = 28, CardY = 312, CardHeight = 92;
+        private const float Width = 576, Height = 324, Disc = 300, DiscAt = 12, DotSize = 14, HitSize = 24, MarkSize = 28;
         /// <summary>Seconds after which the dots are checked against the terrain again although the list did not change.</summary>
         private const float CheckSeconds = 2;
 
@@ -52,8 +52,8 @@ namespace PlanetHarvest.UI
         private RectTransform disc, mark;
         private SurveySweep sweep;
         private Image station, picture;
-        private TextMeshProUGUI north, reach, heading, name, rest;
-        private BigNumber distance, depth;
+        private TextMeshProUGUI north, reach, heading, name;
+        private CasingStat distance, depth, rest;
         private Vector3 centre;
         private GridAddress address;
         private float foot, checkAt;
@@ -63,34 +63,38 @@ namespace PlanetHarvest.UI
         private int shownDistance = int.MinValue, shownDepth, shownRest, shownState = -1;
 
         protected override string ObjectName => PartName;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
         public override GameObject First => nearest >= 0 ? dots[nearest].Button.gameObject : null;
 
         protected override void Build(float w, float h)
         {
-            disc = RadarShape.Create(root, "Radar", DiscX, 0, Disc, false).rectTransform;
+            var glass = CasingKit.Pane(root, "Umgebung", 0, 0, w, h, false).rectTransform;
+            disc = RadarShape.Create(glass, "Radar", DiscAt, DiscAt, Disc, false).rectTransform;
             var turning = RadarShape.Create(disc, "Strahl", 0, 0, Disc, true);
             turning.rectTransform.pivot = new Vector2(.5f, .5f);
             turning.rectTransform.anchoredPosition = new Vector2(Disc * .5f, -Disc * .5f);
             sweep = root.gameObject.AddComponent<SurveySweep>();
             sweep.Beam = turning.rectTransform;
             sweep.Work = Scan;
-            north = Text(disc, "Norden", Disc * .5f - 12, 3, 24, 18, 13, UiKit.Cyan, TextRole.Caption, true, TextAlignmentOptions.Center);
-            reach = Text(root, "Reichweite", DiscX + Disc - 8, Disc - 26, w - DiscX - Disc + 6, 18, 12, UiKit.Muted, TextRole.Caption, false,
-                TextAlignmentOptions.MidlineRight);
-            station = UiKit.Picture(disc, "Station", null, (Disc - 34) * .5f, (Disc - 34) * .5f, 34, 34);
+            north = CasingKit.Text(disc, "Norden", Disc * .5f - 12, 3, 24, 18, 13, CasingKit.Readout, TextRole.Caption, true, TextAlignmentOptions.Center);
+            // In the corner beside the disc: how far its edge is away.
+            reach = CasingKit.Text(disc, "Reichweite", 0, Disc - 20, 60, 20, 13, CasingKit.Dim, TextRole.Caption);
+            station = CasingKit.Picture(disc, "Station", null, (Disc - 34) * .5f, (Disc - 34) * .5f, 34, 34, Color.white);
             var ring = UiGauges.Ring(disc, "Markierung", 0, 0, MarkSize, UiKit.Selection, 3);
             ring.Snap(1);
             mark = (RectTransform)ring.transform;
             mark.pivot = new Vector2(.5f, .5f);
             for (int i = 0; i < MaxDots; i++) dots[i] = MakeDot(i);
 
-            var card = ScreenKit.Panel(root, "Fund", 0, CardY, w, CardHeight, 16).rectTransform;
-            picture = UiKit.Picture(card, "Material", null, 14, 16, 60, 60);
-            heading = Text(card, "Überschrift", 88, 9, 158, 18, 12, UiKit.Cyan, TextRole.Caption, true);
-            name = Text(card, "Name", 88, 28, 158, 28, 18, UiKit.Paper, TextRole.Value, true);
-            rest = Text(card, "Rest", 88, 59, 158, 20, 13, UiKit.Muted, TextRole.Caption);
-            distance = UiFaces.Number(card, "Entfernung", 250, 15, 84, 30);
-            depth = UiFaces.Number(card, "Tiefe", 338, 15, 72, 30);
+            const float x = DiscAt + Disc + 16, picture = 56, statHeight = 56, statStep = statHeight + CasingKit.Gap;
+            float width = w - x - 12, statY = h - 12 - statStep * 3 + CasingKit.Gap, textX = x + picture + 12;
+            this.picture = CasingKit.Picture(glass, "Material", null, x, 28, picture, picture, Color.white);
+            heading = CasingKit.Text(glass, "Überschrift", textX, 30, w - textX - 12, 20, 13, CasingKit.Dim, TextRole.Caption);
+            name = CasingKit.Text(glass, "Name", textX, 50, w - textX - 12, 30, 20, CasingKit.Cream, TextRole.Value, true);
+            distance = CasingGauges.Stat(glass, "Entfernung", x, statY, width, statHeight, IconKit.Get(Icon.ActScan), true);
+            depth = CasingGauges.Stat(glass, "Tiefe", x, statY + statStep, width, statHeight, IconKit.Get(Icon.Measure));
+            rest = CasingGauges.Stat(glass, "Rest", x, statY + statStep * 2, width, statHeight, IconKit.Get(Icon.Gem));
         }
 
         /// <summary>A dot in a hit area large enough for the pointer; the area lights up while it is under it or selected.</summary>
@@ -171,6 +175,9 @@ namespace PlanetHarvest.UI
                 listSeen = -1;
                 north.text = Localization.Text("radar.north");
                 reach.text = Localization.Format("unit.m", finds.Radius);
+                distance.SetCaption(Localization.Text("works.survey.distance"));
+                depth.SetCaption(Localization.Text("depot.depth"));
+                rest.SetCaption(Localization.Text("works.survey.rest"));
             }
             station.sprite = GameIcons.Build(building.Entry.Id);
             if (listSeen != finds.Revision || Time.unscaledTime >= checkAt)
@@ -252,16 +259,18 @@ namespace PlanetHarvest.UI
             shownDepth = down;
             shownRest = left;
 
-            picture.sprite = any ? GameIcons.Material(material) : IconKit.Get(state == 2 ? Icon.ActScan : Icon.StateCross, UiKit.Muted);
+            picture.sprite = any ? GameIcons.Material(material) : IconKit.Get(state == 2 ? Icon.ActScan : Icon.StateCross, CasingKit.Dim);
             heading.text = any ? Localization.Text(marked ? "radar.marked" : "radar.nearest") : string.Empty;
             name.text = any ? material.Name() : Localization.Text(state == 2 ? "radar.search" : "radar.none");
-            string amount = left.ToString(CultureInfo.CurrentCulture);
-            rest.text = left > 0 ? Localization.Format("unit.m3", capped ? amount + "+" : amount) : string.Empty;
-            StoragePart.Show(distance.Root, any);
-            StoragePart.Show(depth.Root, any);
+            FaceParts.Show(distance.Tile, any);
+            FaceParts.Show(depth.Tile, any);
+            FaceParts.Show(rest.Tile, left > 0);
             if (!any) return;
-            distance.Set(Localization.Format("unit.count", metres), Localization.Text("radar.metre"), Localization.Text("radar.away"));
-            depth.Set(Localization.Format("unit.count", down), Localization.Text("radar.metre"), Localization.Text("depot.depth"));
+            distance.Set(Localization.Format("unit.m", metres), metres / (float)Mathf.Max(1, finds.Radius));
+            depth.Set(Localization.Format("unit.m", down));
+            if (left <= 0) return;
+            string amount = Localization.Number(left);
+            rest.Set(Localization.Format("unit.m3", capped ? amount + "+" : amount));
         }
     }
 

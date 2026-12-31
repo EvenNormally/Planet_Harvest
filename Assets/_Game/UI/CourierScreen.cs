@@ -1,4 +1,3 @@
-using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
@@ -9,169 +8,181 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Drone routes of a sender (part of the building window, ENTSCHEIDUNGEN.md #240): every sender as a tab with a state
-    /// strip (choosing one turns the window to it), the route as a picture (sender, line with its drones under way,
-    /// receiver, waiting materials, countdown of an interval start), the receivers with distance and fill, when a drone
-    /// starts, and the materials it takes. Every change goes through <see cref="EarthMining.ConfigureCourier(int, int[])"/>
-    /// (a guest asks the host). On/off is the window's own switch.
+    /// Face of a drone sender (part of the building window, ENTSCHEIDUNGEN.md #240, #594). On the glass the route as a
+    /// flow: the sender, the way with its drones under way, the receiver with its fill, and below it the load of the next
+    /// drone against what it waits for. On the paint the settings, each seen with all its options at once: the receiver,
+    /// the materials (a page that picks several), when a drone starts and from how much. With several senders the name
+    /// under the picture opens a list that turns the window to another one. Every change goes through
+    /// <see cref="EarthMining.ConfigureCourier(int, int[])"/> (a guest asks the host). On/off is the window's own switch.
     /// </summary>
     public sealed class CourierScreen : DevicePart
     {
-        public const string PartName = "Drohnenrouten";
+        public const string PartName = "Drohnenrouten", BuildButton = "Kurier:EmpfängerBauen";
         public const int MaxSenders = CourierRules.SenderLimit, MaxReceivers = CourierRules.ReceiverLimit;
         public const int MaterialButtons = HarvestInventory.MaterialSlots - 1;
-        private const int MostDrones = 3, PerLine = 3;
-        private const float LineX = 70, LineY = 27, DotSize = 9;
+        private const int MostDrones = 3, MaxLoads = 6;
+        private const float Width = 568, GlassHeight = 226, Half = (Width - CasingKit.Gap) * .5f;
+        /// <summary>Middle of the sender's picture from the left edge (the receiver mirrors it), and the width of the names below.</summary>
+        private const float NodeX = 100, NodeSize = 64, NameWidth = 176, PathY = 60, NameY = 97;
+        private const float LineX = NodeX + NodeSize * .5f + 6, LineLength = Width - LineX * 2;
+        /// <summary>Caption of a setting row until its first text is known: the row then has a place for one.</summary>
+        private const string Unnamed = " ";
 
-        private TextMeshProUGUI receiverHeading, startHeading, materialHeading, fromName, toName, distance, waiting, countdown, hostOnly;
-        private readonly Button[] senderButtons = new Button[MaxSenders];
-        private readonly TextMeshProUGUI[] senderLabels = new TextMeshProUGUI[MaxSenders];
-        private readonly Image[] senderStates = new Image[MaxSenders];
-        private readonly int[] senderIds = new int[MaxSenders];
-        private readonly Button[] receiverButtons = new Button[MaxReceivers];
-        private readonly TextMeshProUGUI[] receiverLabels = new TextMeshProUGUI[MaxReceivers];
-        private readonly Glide[] receiverFills = new Glide[MaxReceivers];
-        private readonly int[] receiverIds = new int[MaxReceivers];
-        private readonly Button[] materialButtons = new Button[MaterialButtons];
-        private readonly TextMeshProUGUI[] materialLabels = new TextMeshProUGUI[MaterialButtons];
-        private readonly Image[] materialIcons = new Image[MaterialButtons];
-        private readonly MaterialId[] materialIds = new MaterialId[MaterialButtons];
-        private readonly CourierDot[] dots = new CourierDot[MostDrones];
-        private Button lessButton, moreButton, startButton;
-        private TextMeshProUGUI startLabel, lessLabel, moreLabel;
-        private Image fromIcon, toIcon;
-        private FlowDashes line;
-        private UiShape waitingBar;
-        private Glide ring;
+        private Image fromPicture, toPicture;
+        private TextMeshProUGUI fromName, toName, distance, clock, loadName;
+        private CasingDropdown senderRow, receiverRow, materialRow, startRow;
+        private CasingStepper threshold;
+        private CasingKey build;
+        private CasingFlow flow;
+        private CasingGlide receiverFill, loadBar;
+        private CasingReadout load;
+        private readonly CourierDrone[] drones = new CourierDrone[MostDrones];
+        private readonly Image[] loads = new Image[MaxLoads];
+
+        // What the rows and lists show; read from the ledger with every filling.
+        private readonly int[] senderIds = new int[MaxSenders], receiverIds = new int[MaxReceivers], receiverMetres = new int[MaxReceivers];
+        private readonly float[] receiverFills = new float[MaxReceivers];
+        private readonly MaterialId[] materialIds = new MaterialId[MaterialButtons], pickIds = new MaterialId[MaterialButtons];
+        private int senders, receivers, materials, senderAt = -1, goal, startAt = -1, limit;
+
+        // What the texts were written for: they are written again only when it changes.
+        private int revisionSeen = -1, shownId, numberSeen, goalSeen, metresSeen, clockSeen, maskSeen, materialsSeen, startSeen, limitSeen, levelSeen;
+        private long readySeen, neededSeen;
 
         protected override string ObjectName => PartName;
-        public override GameObject First => receiverButtons[0].gameObject.activeSelf ? receiverButtons[0].gameObject : startButton.gameObject;
+        public override Vector2 Size => new Vector2(Width, GlassHeight + 2 * (CasingKit.Gap + CasingKit.Row));
+        public override bool Glazed => false;
+        public override GameObject First => receivers > 0 ? receiverRow.gameObject : build.Object;
 
         protected override void Build(float w, float h)
         {
-            const float gap = 4;
-            float tab = (w - (MaxSenders - 1) * gap) / MaxSenders, third = (w - (PerLine - 1) * gap) / PerLine;
-            for (int i = 0; i < MaxSenders; i++)
-            {
-                int index = i;
-                (senderButtons[i], senderLabels[i]) = Pill(root, "CourierSender:" + i, i * (tab + gap), 0, tab, 24, 12, () => Choose(index), ButtonVoice.Tab);
-                Narrow(senderLabels[i], 8, tab - 11, 22);
-                senderStates[i] = UiKit.Box((RectTransform)senderButtons[i].transform, 3, 7, 3, 11, UiKit.Mint);
-                senderStates[i].name = "Zustand";
-            }
-            BuildRoute(w);
+            var glass = CasingKit.Pane(root, "Strecke", 0, 0, w, GlassHeight).rectTransform;
+            BuildFlow(glass, w);
+            BuildLoad(glass, w);
 
-            receiverHeading = Heading("Empfänger", 146, w);
-            for (int i = 0; i < MaxReceivers; i++)
-            {
-                int index = i;
-                (receiverButtons[i], receiverLabels[i]) = Pill(root, "CourierReceiver:" + i, i % PerLine * (third + gap), 164 + i / PerLine * 36, third, 32, 12,
-                    () => Target(index));
-                Narrow(receiverLabels[i], 8, third - 16, 17);
-                receiverFills[i] = UiGauges.Segments((RectTransform)receiverButtons[i].transform, "Füllung", 8, 19, third - 22, 5, 10, UiKit.Orange);
-            }
-
-            startHeading = Text(root, "Start", 2, 238, 44, 26, 12, UiKit.Cyan, TextRole.Caption, true);
-            (startButton, startLabel) = Pill(root, "CourierStart", 48, 238, w - 48 - 2 * 52, 26, 12, NextStart, ButtonVoice.Step);
-            (lessButton, lessLabel) = Pill(root, "CourierLess", w - 100, 238, 48, 26, 14, () => Threshold(-1), ButtonVoice.Step);
-            (moreButton, moreLabel) = Pill(root, "CourierMore", w - 48, 238, 48, 26, 14, () => Threshold(1), ButtonVoice.Step);
-
-            materialHeading = Heading("Materialien", 270, w);
-            const float materialsY = 288;
-            // Water never flies, so four lines hold every material there is.
-            float step = Mathf.Min(29, (h - materialsY + gap) / 4);
-            for (int i = 0; i < MaterialButtons; i++)
-            {
-                int index = i;
-                (materialButtons[i], materialLabels[i]) = Pill(root, "CourierMaterial:" + i, i % PerLine * (third + gap), materialsY + i / PerLine * step, third,
-                    step - gap, 12, () => Toggle(index), ButtonVoice.None);
-                Narrow(materialLabels[i], 26, third - 32, step - gap - 2);
-                materialLabels[i].alignment = TextAlignmentOptions.MidlineLeft;
-                materialIcons[i] = UiKit.Picture((RectTransform)materialButtons[i].transform, "Material", null, 7, (step - gap - 16) * .5f, 16, 16);
-                materialButtons[i].gameObject.SetActive(false);
-            }
+            const float right = Half + CasingKit.Gap, first = GlassHeight + CasingKit.Gap, second = first + CasingKit.Row + CasingKit.Gap;
+            receiverRow = CasingControls.Dropdown(root, "CourierReceiver", 0, first, Half, CasingKit.Row, Unnamed);
+            receiverRow.Bind(() => receivers + 1, ReceiverText, () => goal, ChooseReceiver, ReceiverPicture);
+            build = CasingControls.Key(root, BuildButton, 0, first, Half, CasingKit.Row, BuildReceiver, KeyLook.Primary);
+            build.SetSymbol(IconKit.Get(Icon.ActBuild, CasingKit.OnPrimary));
+            build.Show(false);
+            // Any number of materials: the row opens the page that picks several and sends them once.
+            materialRow = CasingControls.Dropdown(root, "CourierMaterial", right, first, Half, CasingKit.Row, Unnamed);
+            materialRow.Button.onClick.AddListener(PickMaterials);
+            startRow = CasingControls.Dropdown(root, "CourierStart", 0, second, Half, CasingKit.Row, Unnamed);
+            startRow.Bind(() => 3, StartText, () => startAt, ChooseStart);
+            threshold = CasingControls.Stepper(root, "CourierThreshold", right, second, Half, CasingKit.Row, () => Threshold(-1), () => Threshold(1));
         }
 
-        /// <summary>The route as a picture: sender, line with drones, receiver; below what waits and when the next one starts.</summary>
-        private void BuildRoute(float w)
+        /// <summary>The route as a picture: sender, pipe with dashes and drones, receiver; the names below.</summary>
+        private void BuildFlow(RectTransform glass, float w)
         {
-            var panel = ScreenKit.Panel(root, "Strecke", 0, 30, w, 110, 14).rectTransform;
-            const float cell = 96, picture = 42;
-            fromIcon = UiKit.Picture(panel, "Senderbild", null, 16, 6, picture, picture);
-            toIcon = UiKit.Picture(panel, "Empfängerbild", null, w - 16 - picture, 6, picture, picture);
-            fromName = Text(panel, "Sendername", 10, 49, cell, 16, 12, UiKit.Paper, TextRole.Caption, true);
-            toName = Text(panel, "Empfängername", w - 10 - cell, 49, cell, 16, 12, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
-            float length = w - 2 * LineX;
-            line = UiGauges.Flow(panel, "Flugstrecke", LineX, LineY - 2, length, 4, UiKit.Cyan, 14);
+            var pipe = CasingGauges.Path(glass, "Weg", LineX, PathY - 8, LineLength, 16, CasingKit.Track, false, 8);
+            pipe.Shape.SetPoint(0, 0, .5f);
+            pipe.Shape.SetPoint(1, 1, .5f);
+            flow = CasingGauges.Path(glass, "Flugstrecke", LineX, PathY - 8, LineLength, 16, CasingKit.GlassLine, true, 4);
+            flow.Shape.SetPoint(0, 0, .5f);
+            flow.Shape.SetPoint(1, 1, .5f);
+            fromPicture = CasingGauges.Node(glass, "Senderbild", NodeX - NodeSize * .5f, PathY - NodeSize * .5f, NodeSize, null);
+            toPicture = CasingGauges.Node(glass, "Empfängerbild", w - NodeX - NodeSize * .5f, PathY - NodeSize * .5f, NodeSize, null);
             for (int i = 0; i < MostDrones; i++)
             {
-                var dot = UiKit.Box(panel, LineX, LineY, DotSize, DotSize, UiKit.Orange);
-                dot.name = "Kurierpunkt";
-                UiKit.Round(dot, 8);
-                dots[i] = dot.gameObject.AddComponent<CourierDot>();
-                dots[i].Length = length;
-                dot.gameObject.SetActive(false);
+                var picture = CasingKit.Picture(glass, "Kurierdrohne", IconKit.Get(Icon.Drone, CasingKit.Cream), LineX, PathY, CourierDrone.Size, CourierDrone.Size,
+                    Color.white);
+                drones[i] = picture.gameObject.AddComponent<CourierDrone>();
+                picture.gameObject.SetActive(false);
             }
-            distance = Text(panel, "Entfernung", 10 + cell + 4, 49, w - 2 * (14 + cell), 16, 12, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
-            waiting = Text(panel, "Wartet", 12, 72, 270, 16, 12, UiKit.Paper, TextRole.Caption);
-            waitingBar = UiGauges.Stack(panel, "Wartebalken", 12, 90, 270, 14);
-            ring = UiGauges.Ring(panel, "Startzeit", w - 48, 68, 36, UiKit.Orange, 4);
-            countdown = Text(panel, "Startsekunden", w - 48, 77, 36, 18, 12, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-            hostOnly = Text(panel, "Startzeithinweis", 292, 72, w - 302, 32, 12, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.MidlineRight);
+
+            const float left = NodeX - NameWidth * .5f, middle = left + NameWidth + 8;
+            float right = w - NodeX - NameWidth * .5f;
+            fromName = CasingKit.Text(glass, "Sendername", left, NameY, NameWidth, 24, 15, CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+            senderRow = CasingControls.Dropdown(glass, "CourierSender", left, NameY, NameWidth, 32, null);
+            senderRow.Bind(() => senders, SenderText, () => senderAt, ChooseSender, SenderPicture);
+            senderRow.gameObject.SetActive(false);
+            toName = CasingKit.Text(glass, "Empfängername", right, NameY, NameWidth, 24, 15, CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+            receiverFill = CasingGauges.Bar(glass, "Füllung", w - NodeX - 50, NameY + 25, 100, 8, 10, CasingKit.Readout);
+            distance = CasingKit.Text(glass, "Entfernung", middle, NameY, w - middle * 2, 24, 14, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
+            clock = CasingKit.Text(glass, "Startzeit", LineX, 8, LineLength, 20, 13, CasingKit.Readout, TextRole.Caption, false, TextAlignmentOptions.Center);
         }
 
-        private TextMeshProUGUI Heading(string name, float y, float w)
+        /// <summary>The load of the next drone: what waits, in pieces of what it needs to start.</summary>
+        private void BuildLoad(RectTransform glass, float w)
         {
-            var label = Text(root, name, 2, y, w - 4, 16, 12, UiKit.Cyan, TextRole.Caption, true);
-            label.characterSpacing = 2;
-            return label;
-        }
-
-        /// <summary>Tile label that uses the tile almost to its edges and may shrink to caption size.</summary>
-        private static void Narrow(TextMeshProUGUI label, float x, float w, float h)
-        {
-            UiText.Apply(label, TextRole.Caption, 12);
-            label.rectTransform.anchoredPosition = new Vector2(x, -1);
-            label.rectTransform.sizeDelta = new Vector2(w, h);
+            const float margin = 12, height = 74, number = 168;
+            var tile = CasingKit.Tile(glass, "Ladung", margin, GlassHeight - margin - height, w - margin * 2, height).rectTransform;
+            float bar = w - margin * 2 - number - 14 * 2 - 12;
+            loadName = CasingKit.Text(tile, "Name", 14, 8, 100, 22, 14, CasingKit.Dim, TextRole.Caption);
+            for (int i = 0; i < MaxLoads; i++)
+            {
+                loads[i] = CasingKit.Picture(tile, "Material", null, 14 + bar - (i + 1) * 28, 6, 24, 24, Color.white);
+                loads[i].gameObject.SetActive(false);
+            }
+            loadBar = CasingGauges.Bar(tile, "Ladebalken", 14, 38, bar, 22, 10, CasingKit.Readout);
+            load = CasingGauges.Readout(tile, "Menge", w - margin * 2 - 14 - number, 18, number, 28, TextAlignmentOptions.MidlineRight, false);
         }
 
         // ------------------------------------------------------------------ changes
 
         private int[] Config => CourierRules.OrDefault(mining.ShownConfig(target.Id));
 
-        private void Choose(int index)
+        private void ChooseSender(int index)
         {
-            if (senderIds[index] != 0) mining.OpenDevice(DeviceTarget.Building(senderIds[index]));
+            if (index < senders && senderIds[index] != target.Id) mining.OpenDevice(DeviceTarget.Building(senderIds[index]));
         }
 
-        private void Target(int index)
+        /// <summary>Entry 0 takes the route away, the others are the receivers.</summary>
+        private void ChooseReceiver(int index)
         {
-            if (receiverIds[index] == 0) return;
-            int id = receiverIds[index];
-            Apply(CourierRules.With(Config, CourierRules.TargetField, CourierRules.Target(Config) == id ? 0 : id));
+            if (index > receivers) return;
+            var config = Config;
+            int id = index > 0 ? receiverIds[index - 1] : 0;
+            if (CourierRules.Target(config) != id) Apply(CourierRules.With(config, CourierRules.TargetField, id));
         }
 
-        private void NextStart()
+        /// <summary>The way out while there is no receiver: the build plan.</summary>
+        private void BuildReceiver()
+        {
+            mining.CloseMenu();
+            mining.OpenBuildPanel();
+        }
+
+        private void ChooseStart(int index)
         {
             var config = Config;
-            Apply(CourierRules.With(config, CourierRules.StartField, ((int)CourierRules.Start(config) + 1) % 3));
+            if ((int)CourierRules.Start(config) != index) Apply(CourierRules.With(config, CourierRules.StartField, index));
         }
 
         private void Threshold(int step)
         {
             var config = Config;
+            var start = CourierRules.Start(config);
+            if (start == CourierStart.Full) return;
             // m³ in steps of 5, seconds in steps of 10.
-            int unit = CourierRules.Start(config) == CourierStart.Interval ? 10 : 5;
-            int value = Mathf.Clamp(CourierRules.Threshold(config) + step * unit, unit, CourierRules.MaxThreshold);
+            int unit = Step(start), value = Mathf.Clamp(CourierRules.Threshold(config) + step * unit, unit, CourierRules.MaxThreshold);
             Apply(CourierRules.With(config, CourierRules.ThresholdField, value));
         }
 
-        private void Toggle(int index)
+        private static int Step(CourierStart start) => start == CourierStart.Interval ? 10 : 5;
+
+        private void PickMaterials()
+        {
+            int count = materials, mask = CourierRules.Mask(Config);
+            System.Array.Copy(materialIds, pickIds, count);
+            window.Pick.Open(Localization.Text("courier.pick"), count, i => pickIds[i].Name(), i => GameIcons.Material(pickIds[i]),
+                i => (mask & SorterRules.Bit(pickIds[i])) != 0, TakeMaterials);
+        }
+
+        /// <summary>One request for the whole choice; materials that were not in the list keep their state.</summary>
+        private void TakeMaterials(bool[] states, int count)
         {
             var config = Config;
-            int bit = SorterRules.Bit(materialIds[index]), mask = CourierRules.Mask(config) ^ bit;
-            UiSound.Toggle((mask & bit) != 0);
-            Apply(CourierRules.With(config, CourierRules.MaskField, mask));
+            int before = CourierRules.Mask(config), mask = before;
+            for (int i = 0; i < count; i++)
+            {
+                int bit = SorterRules.Bit(pickIds[i]);
+                mask = states[i] ? mask | bit : mask & ~bit;
+            }
+            if (mask != before) Apply(CourierRules.With(config, CourierRules.MaskField, mask));
         }
 
         private void Apply(int[] config)
@@ -180,7 +191,30 @@ namespace PlanetHarvest.UI
             window.Redraw();
         }
 
-        // ------------------------------------------------------------------ texts
+        // ------------------------------------------------------------------ what the lists show
+
+        private string SenderText(int index) => Localization.Format("courier.sender", index + 1);
+
+        private Sprite SenderPicture(int index)
+        {
+            var ledger = mining.Buildings.Ledger;
+            var sender = ledger.Find(senderIds[index]);
+            if (sender == null || !CourierRules.Enabled(sender.Config) || sender.Paused) return IconKit.Get(Icon.StateCross, CasingKit.Dim);
+            return CourierRules.Problem(ledger, sender) != null ? IconKit.Get(Icon.StateTriangle, CasingKit.LampFault) : IconKit.Get(Icon.StateTick, CasingKit.LampOk);
+        }
+
+        private string ReceiverText(int index) => index == 0 ? Localization.Text("courier.noRoute")
+            : Localization.Format("fleet.receiver", index, receiverMetres[index - 1]);
+
+        /// <summary>A receiver that is full warns before it is chosen.</summary>
+        private Sprite ReceiverPicture(int index) => index == 0 ? IconKit.Get(Icon.StateCross, CasingKit.Dim)
+            : Full(receiverFills[index - 1]) ? IconKit.Get(Icon.StateTriangle, CasingKit.LampWarn) : GameIcons.Build("dronereceiver");
+
+        private static bool Full(float fill) => fill >= .98f;
+
+        private string StartText(int index) => Localization.Format("courier.start." + index, limit);
+
+        // ------------------------------------------------------------------ filling
 
         protected override void Fill()
         {
@@ -188,162 +222,241 @@ namespace PlanetHarvest.UI
             var building = ledger.Find(target.Id);
             if (building == null || building.Kind != BuildingKind.DroneSender) return;
             var program = mining.Elevator.Freight.Program;
-            int senders = 0, number = 1;
-            for (int i = 0; i < ledger.Count && senders < MaxSenders; i++)
-                if (ledger[i].Kind == BuildingKind.DroneSender) senderIds[senders++] = ledger[i].Id;
-            for (int i = 0; i < MaxSenders; i++)
-            {
-                bool shown = i < senders;
-                if (!shown) senderIds[i] = 0;
-                Switch(senderButtons[i], shown);
-                if (!shown) continue;
-                bool chosen = senderIds[i] == target.Id;
-                if (chosen) number = i + 1;
-                senderLabels[i].text = Localization.Format("courier.sender", i + 1);
-                ScreenKit.SetActive(senderButtons[i], senderLabels[i], chosen);
-                var sender = ledger.Find(senderIds[i]);
-                senderStates[i].color = !CourierRules.Enabled(sender.Config) || sender.Paused ? UiKit.Steel
-                    : CourierRules.Problem(ledger, sender) != null ? UiKit.Pink : UiKit.Mint;
-            }
+            bool other = shownId != target.Id;
+            if (other || revisionSeen != Localization.Revision) Forget();
+            shownId = target.Id;
+
             var config = Config;
-
-            int receivers = 0, goal = 0, goalMetres = 0;
-            for (int i = 0; i < ledger.Count && receivers < MaxReceivers; i++)
-                if (ledger[i].Kind == BuildingKind.DroneReceiver) receiverIds[receivers++] = ledger[i].Id;
-            receiverHeading.text = Localization.Text(receivers > 0 ? "courier.receivers" : "device.noReceiver");
-            receiverHeading.color = receivers > 0 ? UiKit.Cyan : UiKit.Selection;
-            var from = mining.Buildings.PadOf(building.Id);
-            for (int i = 0; i < MaxReceivers; i++)
-            {
-                bool shown = i < receivers;
-                if (!shown) receiverIds[i] = 0;
-                Switch(receiverButtons[i], shown);
-                if (!shown) continue;
-                var receiver = ledger.Find(receiverIds[i]);
-                var to = mining.Buildings.PadOf(receiver.Id);
-                int metres = from.HasValue && to.HasValue ? Mathf.RoundToInt(CourierRules.FlightLength(from.Value, to.Value)) : 0;
-                bool chosen = CourierRules.Target(config) == receiver.Id;
-                if (chosen) { goal = i + 1; goalMetres = metres; }
-                receiverLabels[i].text = Localization.Format("fleet.receiver", i + 1, metres);
-                ScreenKit.SetActive(receiverButtons[i], receiverLabels[i], chosen);
-                var store = receiver.Content;
-                float fill = store != null && store.Capacity > 0 ? (float)((double)store.Amount / store.Capacity) : 0;
-                receiverFills[i].Set(fill);
-                receiverFills[i].Shape.color = fill >= .98f ? UiKit.Selection : UiKit.Orange;
-            }
-            FillRoute(ledger, building, program, number, goal, goalMetres);
-
-            startHeading.text = Localization.Text("courier.start");
-            var start = CourierRules.Start(config);
-            startLabel.text = Localization.Format("courier.start." + (int)start, CourierRules.Threshold(config));
-            bool threshold = start != CourierStart.Full;
-            Switch(lessButton, threshold);
-            Switch(moreButton, threshold);
-            lessLabel.text = Localization.Text("courier.less");
-            moreLabel.text = Localization.Text("courier.more");
-
-            int mask = CourierRules.Mask(config);
-            materialHeading.text = Localization.Text(mask == 0 ? "courier.materialsAll" : "courier.materials");
-            int used = 0;
-            var materials = program.Materials;
-            for (int i = 0; i < materials.Count && used < MaterialButtons; i++)
-            {
-                var material = materials[i].Id;
-                if (!HarvestInventory.IsResource(material) || material == MaterialId.Water || SorterRules.Bit(material) == 0) continue;
-                materialIds[used] = material;
-                Switch(materialButtons[used], true);
-                materialLabels[used].text = material.Name();
-                materialIcons[used].sprite = GameIcons.Material(material);
-                ScreenKit.SetActive(materialButtons[used], materialLabels[used], (mask & SorterRules.Bit(material)) != 0);
-                used++;
-            }
-            for (int i = used; i < MaterialButtons; i++) Switch(materialButtons[i], false);
+            ReadSenders(ledger);
+            ReadReceivers(ledger, building, CourierRules.Target(config));
+            FillRoute(ledger, building, config);
+            FillLoad(building, program, config, other);
+            FillSettings(building, program, config);
         }
 
-        private void FillRoute(BuildingLedger ledger, Building sender, FreightProgram program, int number, int goal, int metres)
+        /// <summary>Another sender or another language: everything is written again.</summary>
+        private void Forget()
         {
-            const long unit = HarvestInventory.CubicMetre;
-            var config = sender.Id == target.Id ? Config : CourierRules.OrDefault(sender.Config);
-            bool routed = goal > 0;
-            fromIcon.sprite = GameIcons.Build(sender.Entry.Id);
-            fromName.text = Localization.Format("courier.sender", number);
-            var receiver = routed ? ledger.Find(receiverIds[goal - 1]) : null;
-            toIcon.sprite = receiver != null ? GameIcons.Build(receiver.Entry.Id) : IconKit.Get(Icon.StateQuestion);
-            toName.text = routed ? Localization.Format("fleet.receiverName", goal) : Localization.Text("courier.noRoute");
-            toName.color = routed ? UiKit.Paper : UiKit.Selection;
-            distance.text = routed ? Localization.Format("unit.m", metres) : string.Empty;
+            revisionSeen = Localization.Revision;
+            numberSeen = goalSeen = metresSeen = clockSeen = maskSeen = materialsSeen = startSeen = limitSeen = levelSeen = -1;
+            readySeen = neededSeen = -1;
+            Caption(receiverRow, Localization.Text("courier.receivers"));
+            Caption(materialRow, Localization.Text("courier.material"));
+            Caption(startRow, Localization.Text("courier.start"));
+            Put(loadName, Localization.Text("courier.load"));
+        }
 
-            // Drones of this sender on the line: loaded ones fly out above it, empty ones home below it.
+        private void ReadSenders(BuildingLedger ledger)
+        {
+            senders = 0;
+            senderAt = -1;
+            for (int i = 0; i < ledger.Count && senders < MaxSenders; i++)
+            {
+                if (ledger[i].Kind != BuildingKind.DroneSender) continue;
+                if (ledger[i].Id == target.Id) senderAt = senders;
+                senderIds[senders++] = ledger[i].Id;
+            }
+        }
+
+        /// <summary>The receivers with distance and fill; <see cref="goal"/> is the number of the chosen one, 0 = none.</summary>
+        private void ReadReceivers(BuildingLedger ledger, Building sender, int chosen)
+        {
+            receivers = goal = 0;
+            var from = mining.Buildings.PadOf(sender.Id);
+            for (int i = 0; i < ledger.Count && receivers < MaxReceivers; i++)
+            {
+                var receiver = ledger[i];
+                if (receiver.Kind != BuildingKind.DroneReceiver) continue;
+                var to = mining.Buildings.PadOf(receiver.Id);
+                var store = receiver.Content;
+                receiverIds[receivers] = receiver.Id;
+                receiverMetres[receivers] = from.HasValue && to.HasValue ? Mathf.RoundToInt(CourierRules.FlightLength(from.Value, to.Value)) : 0;
+                receiverFills[receivers] = store != null && store.Capacity > 0 ? (float)((double)store.Amount / store.Capacity) : 0;
+                receivers++;
+                if (receiver.Id == chosen) goal = receivers;
+            }
+        }
+
+        private void FillRoute(BuildingLedger ledger, Building sender, int[] config)
+        {
+            bool routed = goal > 0, several = senders > 1;
+            Put(fromPicture, GameIcons.Build(sender.Entry.Id));
+            Put(toPicture, routed ? GameIcons.Build("dronereceiver") : IconKit.Get(Icon.StateQuestion, CasingKit.Dim));
+            Show(fromName, !several);
+            Show(senderRow, several);
+            if (several) senderRow.Refresh();
+            if (numberSeen != senderAt)
+            {
+                numberSeen = senderAt;
+                Put(fromName, Localization.Format("courier.sender", senderAt + 1));
+            }
+            if (goalSeen != goal)
+            {
+                goalSeen = goal;
+                Put(toName, routed ? Localization.Format("fleet.receiverName", goal) : Localization.Text("courier.noRoute"));
+                toName.color = routed ? CasingKit.Cream : CasingKit.LampWarn;
+            }
+            int metres = routed ? receiverMetres[goal - 1] : 0;
+            if (metresSeen != metres)
+            {
+                metresSeen = metres;
+                Put(distance, routed ? Localization.Format("unit.m", metres) : string.Empty);
+            }
+            Show(receiverFill, routed);
+            if (routed)
+            {
+                receiverFill.Set(receiverFills[goal - 1]);
+                Tint(receiverFill.Shape, Full(receiverFills[goal - 1]) ? CasingKit.LampWarn : CasingKit.Readout);
+            }
+
+            // Loaded drones fly out above the pipe, empty ones home below it; one that is not needed stands at the sender.
             var couriers = ledger.Couriers;
             int away = 0;
             for (int i = 0; i < couriers.Count && away < MostDrones; i++)
-                if (couriers[i].Sender == sender.Id) dots[away++].Show(couriers[i]);
-            for (int i = away; i < MostDrones; i++) dots[i].Show(null);
-            line.Rate = away > 0 && !sender.Paused ? 1.2f : 0;
-            line.Shape.color = !routed ? UiKit.Selection : away > 0 ? UiKit.Cyan : UiKit.Steel;
-
-            long ready = CourierRules.Waiting(sender, program), load = CourierRules.Capacity(sender.Level);
-            var start = CourierRules.Start(config);
-            long needed = start == CourierStart.MinLoad ? System.Math.Min(load, System.Math.Max(1, CourierRules.Threshold(config)) * unit) : load;
-            waiting.text = Localization.Format("fleet.waiting", ready / unit, needed / unit);
-            waiting.color = ready >= needed ? UiKit.Mint : UiKit.Paper;
-            // The load of the next drone, one part per material in its colour.
-            int part = 0;
-            double free = 1;
-            for (int m = 1; sender.Content != null && m < HarvestInventory.MaterialSlots && part < UiShape.MaxParts && free > 0; m++)
-            {
-                var material = (MaterialId)m;
-                long amount = CourierRules.Carries(program, sender.Config, material) ? sender.Content.AmountOf(material) : 0;
-                if (amount <= 0) continue;
-                double share = System.Math.Min(free, (double)amount / needed);
-                free -= share;
-                waitingBar.SetPart(part++, (float)share, IconKit.MaterialColor(material));
-            }
-            waitingBar.TrimParts(part);
+                if (couriers[i].Sender == sender.Id) drones[away++].Follow(couriers[i], false);
+            for (int i = away; i < MostDrones; i++) drones[i].Follow(null, i == 0);
+            flow.Rate = away > 0 && !sender.Paused ? 1.5f : 0;
+            Tint(flow.Shape, !routed ? CasingKit.LampWarn : away > 0 ? CasingKit.Readout : CasingKit.GlassLine);
 
             // The clock of an interval start runs on the host only and is not part of the network state.
-            bool interval = start == CourierStart.Interval, guest = mining.Crew != null && mining.Crew.IsGuest;
-            bool clock = interval && !guest && routed && !sender.Paused;
-            Switch(ring, clock);
-            Switch(countdown, clock);
-            hostOnly.text = interval && guest ? Localization.Text("fleet.hostOnly") : string.Empty;
-            if (!clock) return;
-            float left = Mathf.Max(0, sender.CourierTimer - Time.time), whole = Mathf.Max(1, CourierRules.Threshold(config));
-            ring.Set(left / whole);
-            countdown.text = Localization.Format("unit.count", Mathf.CeilToInt(left));
+            bool interval = CourierRules.Start(config) == CourierStart.Interval, guest = mining.Crew != null && mining.Crew.IsGuest;
+            int seconds = !interval ? -2 : guest ? -3 : !routed || sender.Paused ? -2 : Mathf.CeilToInt(Mathf.Max(0, sender.CourierTimer - Time.time));
+            if (clockSeen == seconds) return;
+            clockSeen = seconds;
+            Put(clock, seconds >= 0 ? Localization.Format("courier.nextStart", seconds) : seconds == -3 ? Localization.Text("fleet.hostOnly") : string.Empty);
+            clock.color = seconds >= 0 ? CasingKit.Readout : CasingKit.Dim;
         }
 
-        private static void Switch(Component part, bool on)
+        private void FillLoad(Building sender, FreightProgram program, int[] config, bool snap)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            long ready = CourierRules.Waiting(sender, program), full = CourierRules.Capacity(sender.Level);
+            long needed = CourierRules.Start(config) == CourierStart.MinLoad ? System.Math.Min(full, System.Math.Max(1, CourierRules.Threshold(config)) * unit) : full;
+            float share = Mathf.Clamp01((float)((double)ready / needed));
+            if (snap) loadBar.Snap(share);
+            else loadBar.Set(share);
+            Color32 tone = ready >= needed ? CasingKit.LampOk : CasingKit.Readout;
+            Tint(loadBar.Shape, tone);
+            load.Colour = tone;
+            if (readySeen != ready / unit || neededSeen != needed / unit)
+            {
+                readySeen = ready / unit;
+                neededSeen = needed / unit;
+                load.Set(Localization.Format("unit.count", readySeen), Localization.Format("window.ofVolume", neededSeen));
+            }
+
+            int used = 0;
+            for (int m = 1; sender.Content != null && m < HarvestInventory.MaterialSlots && used < MaxLoads; m++)
+            {
+                var material = (MaterialId)m;
+                if (sender.Content.AmountOf(material) <= 0 || !CourierRules.Carries(program, sender.Config, material)) continue;
+                Show(loads[used], true);
+                Put(loads[used++], GameIcons.Material(material));
+            }
+            for (; used < MaxLoads; used++) Show(loads[used], false);
+        }
+
+        private void FillSettings(Building sender, FreightProgram program, int[] config)
+        {
+            bool none = receivers == 0;
+            Show(receiverRow, !none);
+            build.Show(none);
+            if (none) build.SetText(Localization.Text("courier.build"));
+            else receiverRow.Refresh();
+
+            var start = CourierRules.Start(config);
+            startAt = (int)start;
+            limit = CourierRules.Threshold(config);
+            if (startSeen != startAt || limitSeen != limit || levelSeen != sender.Level)
+            {
+                startSeen = startAt;
+                limitSeen = limit;
+                levelSeen = sender.Level;
+                startRow.Refresh();
+                // A full load is what the drone holds: shown, but not set here.
+                bool free = start != CourierStart.Full;
+                threshold.Write(start == CourierStart.Interval ? Localization.Format("fleet.seconds", limit)
+                    : Localization.Format("unit.m3", free ? limit : CourierRules.LoadOf(sender.Level)));
+                threshold.Allow(free && limit > Step(start), free && limit < CourierRules.MaxThreshold);
+            }
+
+            int mask = CourierRules.Mask(config), chosen = 0;
+            var last = MaterialId.None;
+            materials = 0;
+            var all = program.Materials;
+            for (int i = 0; i < all.Count && materials < MaterialButtons; i++)
+            {
+                var material = all[i].Id;
+                // Water never flies.
+                if (!HarvestInventory.IsResource(material) || material == MaterialId.Water || SorterRules.Bit(material) == 0) continue;
+                materialIds[materials++] = material;
+                if ((mask & SorterRules.Bit(material)) == 0) continue;
+                chosen++;
+                last = material;
+            }
+            if (maskSeen == mask && materialsSeen == materials) return;
+            maskSeen = mask;
+            materialsSeen = materials;
+            materialRow.Write(mask == 0 ? Localization.Text("courier.everything") : chosen == 1 ? last.Name() : Localization.Format("courier.materialCount", chosen));
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        /// <summary>
+        /// Names a setting row and places its line and value behind the name. The kit does this once when it builds the
+        /// row, but a face is built while its window is hidden (a text measures itself only while it is shown) and the
+        /// language can change later.
+        /// </summary>
+        private static void Caption(CasingDropdown row, string caption) => row.SetCaption(caption);
+
+        private static void Show(Component part, bool on)
         {
             if (part.gameObject.activeSelf != on) part.gameObject.SetActive(on);
         }
 
-        /// <summary>A courier drone on the route line; follows its progress every frame without allocating.</summary>
-        private sealed class CourierDot : MonoBehaviour
+        private static void Put(TextMeshProUGUI label, string text)
         {
-            public float Length;
+            if (label.text != text) label.text = text;
+        }
+
+        private static void Put(Image picture, Sprite sprite)
+        {
+            if (picture.sprite != sprite) picture.sprite = sprite;
+            if (picture.enabled != (bool)sprite) picture.enabled = sprite;
+        }
+
+        private static void Tint(Graphic graphic, Color32 colour)
+        {
+            if (!((Color32)graphic.color).Equals(colour)) graphic.color = colour;
+        }
+
+        /// <summary>A courier drone on the way between the two pictures; follows its progress every frame without allocating.</summary>
+        private sealed class CourierDrone : MonoBehaviour
+        {
+            public const float Size = 28;
+            private const float Aside = 13;
             private Courier courier;
             private RectTransform rect;
             private Image image;
             private float at;
 
-            /// <summary>Follows <paramref name="shown"/>; null hides the dot.</summary>
-            public void Show(Courier shown)
+            /// <summary>Follows <paramref name="next"/>; without one the drone waits at the sender (<paramref name="waits"/>) or is hidden.</summary>
+            public void Follow(Courier next, bool waits)
             {
                 if (!rect)
                 {
                     rect = (RectTransform)transform;
                     image = GetComponent<Image>();
                 }
-                bool other = shown != courier;
-                courier = shown;
-                if (gameObject.activeSelf != (shown != null)) gameObject.SetActive(shown != null);
-                if (shown == null) return;
-                if (other) at = Along;
+                bool other = next != courier, there = next != null || waits;
+                courier = next;
+                if (gameObject.activeSelf != there) gameObject.SetActive(there);
+                if (!there) return;
+                if (other || next == null) at = next != null ? Along : 0;
                 Place();
             }
 
-            /// <summary>Place on the line, 0 = sender, 1 = receiver.</summary>
+            /// <summary>Place on the way, 0 = sender, 1 = receiver.</summary>
             private float Along => courier.Phase switch
             {
                 CourierPhase.Loading => 0,
@@ -361,10 +474,10 @@ namespace PlanetHarvest.UI
 
             private void Place()
             {
-                bool home = courier.Phase == CourierPhase.Back;
-                rect.anchoredPosition = new Vector2(LineX + at * (Length - DotSize), -(home ? LineY + 5 : LineY - 5 - DotSize));
-                Color32 tone = courier.Cargo.Amount > 0 ? UiKit.Orange : UiKit.Paper;
-                if (!tone.Equals((Color32)image.color)) image.color = tone;
+                float aside = courier == null ? 0 : courier.Phase == CourierPhase.Back ? Aside : -Aside;
+                rect.anchoredPosition = new Vector2(LineX + at * (LineLength - Size), -(PathY + aside - Size * .5f));
+                // Loaded drones are orange like every load on its way, empty ones pale, a waiting one grey.
+                Tint(image, courier == null ? UiKit.Steel : courier.Cargo.Amount > 0 ? UiKit.Orange : CasingKit.Cream);
             }
         }
     }

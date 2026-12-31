@@ -172,7 +172,7 @@ namespace PlanetHarvest.UI
                 !TestWorldTexts.TryGetValue(key, out entry) && !BeamTexts.TryGetValue(key, out entry) && !WindowTexts.TryGetValue(key, out entry) &&
                 !MapTexts.TryGetValue(key, out entry) && !SiteTexts.TryGetValue(key, out entry) &&
                 !FindTexts.TryGetValue(key, out entry) && !FunTexts.TryGetValue(key, out entry) &&
-                !TutorialTexts.TryGetValue(key, out entry)) return key;
+                !TutorialTexts.TryGetValue(key, out entry) && !CasingTexts.TryGetValue(key, out entry) && !CasingText(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
 
@@ -201,6 +201,19 @@ namespace PlanetHarvest.UI
             return value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '\u00A0');
         }
 
+        /// <summary>Texts the windows of the "Gehäuse" look added, one table per group of screens.</summary>
+        private static bool CasingText(string key, out (string de, string en) entry) =>
+            CasingMenuTexts.TryGetValue(key, out entry) ||
+            CasingTitleTexts.TryGetValue(key, out entry) ||
+            CasingInventoryTexts.TryGetValue(key, out entry) ||
+            CasingStationTexts.TryGetValue(key, out entry) ||
+            CasingMapTexts.TryGetValue(key, out entry) ||
+            CasingShippingTexts.TryGetValue(key, out entry) ||
+            CasingFlowTexts.TryGetValue(key, out entry) ||
+            CasingStoreTexts.TryGetValue(key, out entry) ||
+            CasingWorkTexts.TryGetValue(key, out entry) ||
+            CasingSortTexts.TryGetValue(key, out entry);
+
         /// <summary>For tests: every key has both languages.</summary>
         public static IEnumerable<KeyValuePair<string, (string de, string en)>> All
         {
@@ -220,6 +233,17 @@ namespace PlanetHarvest.UI
                 foreach (var entry in FindTexts) yield return entry;
                 foreach (var entry in FunTexts) yield return entry;
                 foreach (var entry in TutorialTexts) yield return entry;
+                foreach (var entry in CasingTexts) yield return entry;
+                foreach (var entry in CasingMenuTexts) yield return entry;
+                foreach (var entry in CasingTitleTexts) yield return entry;
+                foreach (var entry in CasingInventoryTexts) yield return entry;
+                foreach (var entry in CasingStationTexts) yield return entry;
+                foreach (var entry in CasingMapTexts) yield return entry;
+                foreach (var entry in CasingShippingTexts) yield return entry;
+                foreach (var entry in CasingFlowTexts) yield return entry;
+                foreach (var entry in CasingStoreTexts) yield return entry;
+                foreach (var entry in CasingWorkTexts) yield return entry;
+                foreach (var entry in CasingSortTexts) yield return entry;
             }
         }
     }

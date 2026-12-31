@@ -452,9 +452,37 @@ exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
 ## UI
 
-Gestaltung „Feldgerät“ (#328–#347). Baukasten: `UiKit` (Palette, Platte mit abgeschrägten Ecken über `Round`, Raster,
-`Label`, `Box`), `ScreenKit` (Wanne, `Veil` für Vollbildmenüs, `Dock` für das angedockte Gerätefenster, Kachelknopf `Pill`
-mit Leuchtleiste über `SetActive`, Pips), `UiShape` + `UiGauges` (Ring, Segment-, Stapelbalken, Säule mit Marken,
+Zwei Gestaltungen, zwei Baukästen (#594, #595): Das **HUD** und alles, was man im Spiel sieht (Hotbar, Meldungen, Schilder in
+der Welt, Marken, Emote-Rad), ist „Feldgerät“ aus `UiKit`; **Menüs und Gerätefenster** sind „Gehäuse“ aus `Casing*`. `UiKit`,
+`UiGauges`, `UiShape`, `UiMotion` und `IconKit` sind eingefroren: `UiKitFrozenTests` hält Farbrollen, Maße und Platten fest,
+`HudFrozenPlayTests` vergleicht den ganzen HUD-Baum mit `Docs/QA/HUD-Abdruck.txt`. Wer das HUD absichtlich ändert, schreibt den
+Abdruck neu (Datei löschen, Test einmal laufen lassen) und nennt das in `ENTSCHEIDUNGEN.md`.
+
+**Gehäuse (#594–#601), Menüs und Gerätefenster.** Rot lackierte Platte mit Gummipuffern, dunkles Glas für die Funktionsgrafik,
+Gummitasten, genau eine gelbe Haupttaste je Fenster. Alle Oberflächen sind prozedural (`CasingArt`, keine Bilddatei).
+
+| Datei | Inhalt |
+| --- | --- |
+| `UI/CasingKit` | Farbrollen (`Lacquer`, `Rubber`, `Glass`, `GlassTile`, `Slot`, `Cream`, `Dim`, `Readout`, `Primary`, `Needle`, `Lamp*`), Maße (`Pad` 16, `Gap` 8, `Row` 44, `KeyHeight` 46), `Plate` (Lack, Abnutzung, Abplatzer, Puffer; je Fenster aus dem Namen gewürfelt), `Pane` (Glas), `Tile`, `Sunk`, `Seam`, `Lamp`, `Text` (echte Schnitte Fredoka Medium/SemiBold, #601) |
+| `UI/CasingArt` | Malt die Flächen beim ersten Menü aus Abstandsfeldern und Rauschen, 2 Texturpixel je Layoutpixel |
+| `UI/CasingFrame` | `Window(screen, name, size, place, close, status, head)` → `CasingWindow` (Kopf mit Titel, Lampe + Zustand, „⋯“ und „✕“; Rumpf; `Resize`; Seiten über `AddPage`/`Show`); `CasingPick` (Auswahlseite mit Häkchen, Zähler, Zurücksetzen, Übernehmen) |
+| `UI/CasingControls` | `Key` (`KeyLook.Plain`/`Primary`, Symbol, Tastenkappe, `SetUsable`), `Dropdown` (bis 9 Einträge, `SetCaption`), `Switch`, `Stepper`, `Slider`, `Toggle`, `Check`, `Field`, `Scroll` + `ListRow` (sichtbare Laufleiste, folgt der Auswahl), `CasingMenu` (hinter „⋯“), `CasingBack` |
+| `UI/CasingGauges`, `UI/CasingShape` | `Dial` (Zeiger), `Readout` (Digitalwert), `Stat` (Kennwert-Kachel), `Bar`, `Scale`, `Path` (Rohr oder Strichlinie, `CasingFlow` lässt sie laufen), `Node`, `Pips`; Netze nur bei Wertänderung, Zeiger und Füllstände gleiten über `CasingGlide` (ohne Überschwingen, „Bewegung reduzieren“ schnappt) |
+| `UI/LocalizationCasing*` | Neue Texte, je Bereich eine Tabelle |
+| `Editor/CasingSheet` | **Planet Harvest → UI → Kontrollblatt schreiben** → `Logs/ui-casing-N.png` |
+
+Regeln: Auf Lack steht nur `Cream`, Signalfarben nur auf Glas, Kachel, Mulde oder Gummi (#599, `CasingKitTests`). Auswahl nie durch
+Durchklicken: kurze Listen als `Dropdown`, lange oder Mehrfachauswahl als Seite (`CasingPick`, ein Gast sendet einmal beim
+Übernehmen, #598). **Esc und B** schließen zuerst eine offene Liste, dann die Seite, dann das Fenster: Wer etwas über ein Fenster
+legt, meldet es bei `CasingBack` an; `EarthMining` fragt `CasingBack.Handle()` vor `CloseMenu()`. Tastatur und Gamepad gehen
+zeilenweise durch ein Fenster (#602): `CasingNav` (rein) nennt zu einem Bedienteil den Nachbarn je Richtung, `CasingNavigator`
+(auf jeder Fensterkarte) setzt ihn je Bild für das gewählte Bedienteil; Bedienteile mit eigenen Wegen (Listen, Auswahlzeilen)
+bleiben unberührt, und eine geschlossene Unterseite gibt den Fokus an das Bedienteil zurück, das sie geöffnet hat. Texte in Fenstern, die verborgen
+gebaut werden, messen sich erst, wenn sie sichtbar sind (`CasingKey.Refit`, `CasingDropdown.Refresh`).
+
+**Feldgerät (#328–#347), HUD.** Baukasten: `UiKit` (Palette, Platte mit abgeschrägten Ecken über `Round`, Raster,
+`Label`, `Box`), `ScreenKit` (nur noch Pips, römische Stufenzahlen und die Wanne der Weltkarte; seine Menühelfer sind mit
+dem Wechsel auf „Gehäuse“ entfernt), `UiShape` + `UiGauges` (Ring, Segment-, Stapelbalken, Säule mit Marken,
 Flussstriche, Verlaufslinie, Lampe, Tastenkappe; Mesh nur bei Wertänderung), `UiMotion` (Einblenden, `Glide`, `Pulse`,
 `CountUp`; `UiMotion.Reduced` aus der Einstellung „Bewegung reduzieren“). `UI/UiLayout`: Textrollen (Wrap, Auto-Size-
 Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen`, `HudScaler` (HUD mindestens 1080×600 Layoutpixel),
@@ -473,18 +501,26 @@ Rucksack-Uplink stehen dort nicht mehr (#349).
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
 zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
 
-**Gerätefenster (#350–#352):** `BuildingScreen` (immer 440×600, rechts angedockt, ohne Reiter): Kopf, Zustandssatz mit
-Lösungsknopf, Aktionsleiste (Hauptaktion mit Tastenkappe, sonst Symbole; die Fußzeile erklärt die gewählte Kachel) und genau
-ein `DevicePart` von 416×404 als „Gesicht“ des Geräts. Welches, sagt `BuildingSheet.Part` (`SheetPart`, ein Wert je Gerät;
-Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche → `JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall.
-Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschichten, `WaveFill`, große Zahl, Pfeil). Die Hilfe
-(`HelpPanel`) öffnet über „?“. Verbindungen stehen nur noch bei den Drohnenstationen im Fenster; sonst startet der
-Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+**Gerätefenster (#350–#352, Rahmen seit #596, #597):** `BuildingScreen` steht rechts angedockt auf `CasingFrame` und ist so groß,
+wie sein „Gesicht“ es verlangt: `DevicePart.Size` nennt die Fläche, `BuildingScreen.WindowSize` legt Kopf, Meldungszeile und
+Aktionszeile darum, höchstens 640×660. Kopf: Bild und Name, Lampe mit Zustandssatz und Lösungstaste, Stufen-Pips mit „Aufwerten“.
+Unten Worttasten (Hauptaktion gelb mit **E**, „In den Rucksack“, Ein/Aus; sie teilen die Zeile nach dem Platz, den ihr Wort
+braucht); Versetzen, Anleitung und Abbauen liegen hinter „⋯“ (`CasingMenu`). Jede Taste erklärt sich unter dem Zeiger. Genau ein
+`DevicePart` je Gerät, gewählt über `BuildingSheet.Part` (`SheetPart`; Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche →
+`JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall, die Anleitung (`HelpPanel`) liegt darüber. Ein Gesicht
+bringt sein Glas mit (`Glazed => false`): oben die große Grafik (Fluss, Zeiger, Füllstand, Kennwert-Kacheln), darunter die
+Einstellzeilen auf dem Lack. Seiten und Auswahl öffnet es im Fenster (`Casing.AddPage`, `window.Pick`). Grafikbausteine, die
+mehrere Gesichter teilen: `UiFaces` (Behälter mit Schichten, Wasser), `FlowFace` (Rohre und Stationen, in `SorterScreen.cs`),
+`FaceParts` (in `DepotScreen.cs`). Verbindungen stehen nur bei den Drohnenstationen im Fenster; sonst startet die Lösungstaste das
+Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
 Regeln eines Geräts liest ein Fenster nie direkt aus dem Verzeichnis, sondern über `EarthMining.ShownConfig` (#519): Beim Gast
 ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`AskedRules`), sonst der bekannte Stand. Zeichnen und
 Ändern nutzen denselben Wert.
-**Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (nur der Rucksack, mit `InventoryPreview` und eigener Kamera; der
-zweite Reiter öffnet die Weltkarte, #561), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
+**Vollbildmenüs** stehen auf `CasingFrame.Window` mit eigenen Maßen: `GameMenus` (Pause; Mehrspieler als Seite), `SettingsPanel`
+(häufiges direkt, der Rest auf der Seite „Erweitert“), `TitleScreen` und die Karten des Lobbyraums, `InventoryScreen` (der Rucksack, mit
+`InventoryPreview` und eigener Kamera; der zweite Reiter öffnet die Weltkarte, #561; die Hotbar darin bleibt `HotbarView`),
+`ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu` und `TeleportScreen` (wählen, dann die gelbe Taste),
+`LogisticsScreen` (die Weltkarte, #359), `CharacterScreen`, `TutorialScreen`, `MinigameView`, `EndingScreen`, `ShaderPanel`.
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
 Ding-Symbole aus dem gebackenen Umriss ihres Modells und dazu Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.

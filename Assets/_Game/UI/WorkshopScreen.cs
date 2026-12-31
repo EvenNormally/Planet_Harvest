@@ -3,76 +3,97 @@ using PlanetHarvest.Progression;
 using PlanetHarvest.Vehicles;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Vehicle orders of a workshop (part of the building window): one card per vehicle type with its symbol in a ring (the
-    /// progress of an open order, closed and green once owned), level pips, what it does and one tile that orders it. Orders
-    /// go through <see cref="EarthMining"/> (a guest asks the host); the buyer stands at the workshop. Stages are sold in the
-    /// upgrade room of the station: an owned vehicle names that place.
+    /// Vehicle orders of a workshop (part of the building window): on the glass one card per vehicle type with its large
+    /// picture, what it does and what its next stage brings; below that the price as a digital value beside the key that
+    /// orders it. An open order shows its progress as a bar across the card and a key that cancels it, an owned vehicle its
+    /// level. Orders go through <see cref="EarthMining"/> (a guest asks the host); the buyer stands at the workshop. Stages
+    /// are sold in the upgrade room of the station: an owned vehicle names that place.
     /// </summary>
     public sealed class WorkshopScreen : DevicePart
     {
         public const string PartName = "Werkstatt";
         public const float DoubleClickSeconds = .3f;
-        private const float TextX = 56, LineY = 36, ActionWidth = 112, LevelWidth = 60, PipWidth = 8, PipStep = PipWidth + 4;
+        private const int Columns = 2;
+        private const float Width = 608, Height = 452, CardHeight = 148, CardGap = 8, Edge = 10;
+        private const float LineY = 68, BarY = 100, KeyY = 110, KeyHeight = 32, OrderWidth = 130, RunsWidth = 104, CancelWidth = 96;
 
         private sealed class Card
         {
             public VehicleKind Kind;
-            public TextMeshProUGUI Name, Owned, Effect, Stage, Order, ActionLabel, CancelLabel;
-            public Image Picture, StageSymbol, ActionSymbol;
-            public Image[] Pips;
-            public Glide Ring;
-            public Button Action, Cancel;
+            public TextMeshProUGUI Name, Owned, Effect, Stage, Order;
+            public Image Picture, StageSymbol;
+            public CasingShape Pips;
+            public CasingGlide Progress;
+            public CasingReadout Price;
+            public CasingKey Action, Cancel;
             public float LastClick = -1;
+            public int PriceSeen = -1;
         }
 
         private Card[] cards;
+        private float cardWidth;
 
         protected override string ObjectName => PartName;
-        public override GameObject First => cards[0].Action.gameObject;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
+        public override GameObject First => cards[0].Action.Object;
 
         /// <summary>Symbol of a vehicle type (workshop card, vehicle on a dock).</summary>
         internal static Icon IconOf(VehicleKind kind) => GameIcons.Symbol(kind);
 
         protected override void Build(float w, float h)
         {
+            var glass = CasingKit.Pane(root, "Fahrzeuge", 0, 0, w, h, false).rectTransform;
+            var scroll = CasingControls.Scroll(glass, "Liste", 8, 8, w - 16, h - 16);
+            cardWidth = (w - 16 - CasingControls.ScrollInset - CardGap * (Columns - 1)) / Columns;
             cards = new Card[VehicleBay.Count];
-            float step = (h + 4) / cards.Length;
-            for (int i = 0; i < cards.Length; i++) cards[i] = MakeCard((VehicleKind)i, i * step, w, step - 4);
+            for (int i = 0; i < cards.Length; i++)
+                cards[i] = MakeCard(scroll, (VehicleKind)i, i % Columns * (cardWidth + CardGap), i / Columns * (CardHeight + CardGap));
+            int lines = (cards.Length + Columns - 1) / Columns;
+            CasingControls.SetScrollHeight(scroll, lines * (CardHeight + CardGap) - CardGap, true);
         }
 
-        private Card MakeCard(VehicleKind kind, float y, float w, float h)
+        private Card MakeCard(ScrollRect scroll, VehicleKind kind, float x, float y)
         {
-            var result = new Card { Kind = kind };
-            var box = ScreenKit.Panel(root, "Fahrzeugkarte:" + kind, 0, y, w, h, 14).rectTransform;
-            result.Ring = UiGauges.Ring(box, "Auftragsring", 7, 6, 42, UiKit.Orange, 4);
+            const float picture = 60, textX = Edge + picture + 10;
+            float w = cardWidth, text = w - textX - Edge;
+            var card = new Card { Kind = kind };
+            var box = CasingKit.Tile(scroll.content, "Fahrzeugkarte:" + kind, x, y, w, CardHeight).rectTransform;
             // The baked view of the model; the flat symbol only where none was baked.
-            result.Picture = UiKit.Picture(box, "Bild", GameIcons.Vehicle(kind) ?? IconKit.Get(IconOf(kind)), 11, 10, 34, 34);
+            card.Picture = CasingKit.Picture(box, "Bild", GameIcons.VehiclePicture(kind), Edge, 5, picture, picture, Color.white);
+            card.Name = CasingKit.Text(box, "Name", textX, 7, text, 22, 15, CasingKit.Cream, TextRole.Value, true);
+            card.Effect = CasingKit.Text(box, "Werte", textX, 30, text, 34, 12, CasingKit.Dim, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
 
-            // First line: name and level pips; second: what it does; third: where its stages are sold or the open order.
-            float action = w - ActionWidth - 8, middle = action - 8 - TextX;
+            // One line for what the next stage brings, where stages are sold, or how far the open order is.
+            card.StageSymbol = CasingKit.Picture(box, "Stufensymbol", IconKit.Get(Icon.ActUpgrade), Edge, LineY + 8, 14, 14, Color.white);
+            card.Stage = CasingKit.Text(box, "Stufe", Edge + 20, LineY, w - Edge * 2 - 20, 30, 12, CasingKit.Cream, TextRole.Hint);
+            card.Order = CasingKit.Text(box, "Auftrag", Edge, LineY, w - Edge * 2, 30, 12, CasingKit.LampWarn, TextRole.Hint, true);
+            card.Progress = CasingGauges.Bar(box, "Montage", Edge, BarY, w - Edge * 2, 6, 1, CasingKit.Readout);
             int levels = VehicleBay.Spec(kind).MaxLevel;
-            float pips = levels * PipStep;
-            result.Name = Text(box, "Name", TextX, 3, middle - pips - 2, 18, 13, UiKit.Paper, TextRole.Caption, true);
-            result.Pips = ScreenKit.Pips(box, action - 8 - pips + 4, 7, levels, PipWidth);
-            result.Effect = Text(box, "Werte", TextX, 20, middle, 16, 12, UiKit.Muted, TextRole.Caption);
-            result.StageSymbol = UiKit.Picture(box, "Stufensymbol", IconKit.Get(Icon.ActUpgrade), TextX, LineY + 2, 11, 11);
-            result.Stage = Text(box, "Stufe", TextX + 15, LineY, action - 2 - TextX - 15, 16, 12, UiKit.Paper, TextRole.Caption);
-            result.Order = Text(box, "Auftrag", TextX, LineY, action - 6 - TextX, 16, 12, UiKit.Selection, TextRole.Caption, true);
-            result.Owned = Text(box, "Besitz", action, LineY, ActionWidth, 16, 12, UiKit.Mint, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+            card.Pips = CasingGauges.Pips(box, "Stufen", Edge, BarY, w - Edge * 2, 6, levels);
+            card.Pips.Track = CasingKit.Track;
 
-            (result.Action, result.ActionLabel) = Pill(box, "Vehicle:" + kind, action, 4, ActionWidth, 28, 12, () => Act(result));
-            result.ActionSymbol = UiKit.Picture((RectTransform)result.Action.transform, "Symbol", null, 8, 7, 14, 14);
-            UiText.Apply(result.ActionLabel, TextRole.Caption, 12);
-            result.ActionLabel.rectTransform.anchoredPosition = new Vector2(25, -1);
-            result.ActionLabel.rectTransform.sizeDelta = new Vector2(ActionWidth - 30, 26);
-            (result.Cancel, result.CancelLabel) = Pill(box, "VehicleCancel:" + kind, action, 33, ActionWidth, h - 35, 12, () => CancelOrder(result));
-            UiText.Apply(result.CancelLabel, TextRole.Caption, 12);
-            return result;
+            card.Price = CasingGauges.Readout(box, "Preis", Edge, KeyY + 3, w - Edge * 2 - OrderWidth - 8, 20, TextAlignmentOptions.MidlineLeft, false);
+            card.Owned = CasingKit.Text(box, "Besitz", Edge, KeyY, w - Edge * 2 - OrderWidth - 8, KeyHeight - 3, 14, CasingKit.LampOk, TextRole.Value, true);
+            card.Action = CasingControls.Key(box, "Vehicle:" + kind, w - Edge - OrderWidth, KeyY, OrderWidth, KeyHeight, () => Act(card), size: 13);
+            card.Cancel = CasingControls.Key(box, "VehicleCancel:" + kind, w - Edge - CancelWidth, KeyY, CancelWidth, KeyHeight, () => CancelOrder(card),
+                size: 13);
+            Follow(card.Action, scroll, box);
+            Follow(card.Cancel, scroll, box);
+            return card;
+        }
+
+        private static void Follow(CasingKey key, ScrollRect scroll, RectTransform card)
+        {
+            var follow = key.Object.AddComponent<CardInView>();
+            follow.Scroll = scroll;
+            follow.Card = card;
         }
 
         /// <summary>Orders a vehicle that is not owned yet; a double click acts once.</summary>
@@ -123,72 +144,69 @@ namespace PlanetHarvest.UI
             card.Effect.text = spec.Description;
             card.Picture.color = owned || ordered || unlocked ? Color.white : (Color)UiKit.Steel;
 
-            // The ring: progress of the order, ochre when the finished vehicle waits for room, green once it is owned.
+            // The bar across the card: progress of the order, ochre when the finished vehicle waits for room; once the
+            // vehicle is owned its levels take that place.
             bool waits = ordered && bay.OrderWaiting(kind);
-            card.Ring.Set(owned ? 1 : ordered ? bay.OrderProgress(kind) : 0);
-            card.Ring.Shape.color = owned ? UiKit.Mint : waits ? UiKit.Selection : UiKit.Orange;
-            foreach (var pip in card.Pips) if (pip.gameObject.activeSelf != owned) pip.gameObject.SetActive(owned);
-            ScreenKit.SetPips(card.Pips, level);
-
-            card.Owned.text = ordered ? string.Empty : !owned ? Localization.Text("garage.notOwned")
-                : spec.Upgradable ? Localization.Format("fleet.level", level, max) : Localization.Text("garage.ownedPlain");
-            card.Owned.color = owned ? UiKit.Mint : UiKit.Muted;
-            // The level is short: the next stage gets the room beside it.
-            float right = root.sizeDelta.x - 8, ownedWidth = owned && spec.Upgradable ? LevelWidth : ActionWidth;
-            card.Owned.rectTransform.anchoredPosition = new Vector2(right - ownedWidth, -LineY);
-            card.Owned.rectTransform.sizeDelta = new Vector2(ownedWidth, 16);
-            card.Stage.rectTransform.sizeDelta = new Vector2(right - ownedWidth - 2 - TextX - 15, 16);
-            card.Order.text = ordered ? OrderText(bay, kind) : string.Empty;
-            if (card.Cancel.gameObject.activeSelf != ordered) card.Cancel.gameObject.SetActive(ordered);
-            card.CancelLabel.text = Localization.Text("bank.cancelOrder");
-
-            // An owned vehicle with a stage left says where it is sold; one not owned yet shows what its first stage brings.
-            bool maxed = owned && level >= max;
-            string stage = ordered || !spec.Upgradable ? string.Empty
-                : owned && !maxed ? Localization.Text("vehicle.stagesAboard") : StageText(kind, maxed ? level : 1);
-            card.Stage.text = stage;
-            card.Stage.color = maxed ? UiKit.Muted : UiKit.Paper;
-            bool staged = stage.Length > 0;
-            if (card.StageSymbol.gameObject.activeSelf != staged) card.StageSymbol.gameObject.SetActive(staged);
-            card.StageSymbol.sprite = IconKit.Get(maxed ? Icon.StateTick : Icon.ActUpgrade);
-
+            FaceParts.Show(card.Progress, ordered);
             if (ordered)
             {
-                SetAction(card, waits ? Icon.StateTriangle : Icon.StateHourglass, Localization.Text(waits ? "fleet.orderWaits" : "fleet.orderRuns"), false);
+                card.Progress.Set(bay.OrderProgress(kind));
+                card.Progress.Shape.color = waits ? CasingKit.LampWarn : CasingKit.Readout;
+            }
+            bool leveled = owned && !ordered && spec.Upgradable;
+            FaceParts.Show(card.Pips, leveled);
+            if (leveled) CasingGauges.SetPips(card.Pips, level, max);
+
+            card.Owned.text = ordered || !owned ? string.Empty
+                : spec.Upgradable ? Localization.Format("fleet.level", level, max) : Localization.Text("garage.ownedPlain");
+            card.Order.text = ordered ? OrderText(bay, kind) : string.Empty;
+
+            // An owned vehicle with a stage left says where it is sold; one not owned yet shows what its first stage brings.
+            bool maxed = owned && level >= max, byDelivery = !owned && !ordered && !unlocked && freight.CompletedContracts >= spec.RequiredContracts;
+            string stage = ordered ? string.Empty
+                : byDelivery ? Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name())
+                : !spec.Upgradable ? string.Empty
+                : owned && !maxed ? Localization.Text("vehicle.stagesAboard") : StageText(kind, maxed ? level : 1);
+            card.Stage.text = stage;
+            card.Stage.color = byDelivery ? CasingKit.LampWarn : maxed ? CasingKit.Dim : CasingKit.Cream;
+            FaceParts.Show(card.StageSymbol, stage.Length > 0);
+            card.StageSymbol.sprite = IconKit.Get(byDelivery ? Icon.StateTriangle : maxed ? Icon.StateTick : Icon.ActUpgrade);
+
+            // The price in the colour of a fault while the credits do not reach.
+            bool priced = !owned && !ordered, affordable = freight.Credits >= spec.Price;
+            FaceParts.Show(card.Price.Root, priced);
+            if (priced)
+            {
+                if (card.PriceSeen != spec.Price)
+                {
+                    card.PriceSeen = spec.Price;
+                    card.Price.Set(Localization.Number(spec.Price), "Cr");
+                }
+                card.Price.Colour = !unlocked ? CasingKit.Dim : affordable ? CasingKit.Readout : CasingKit.LampFault;
+            }
+
+            card.Cancel.Show(ordered);
+            float right = cardWidth - Edge;
+            if (ordered)
+            {
+                card.Cancel.SetText(Localization.Text("bank.cancelOrder"));
+                card.Action.Place(right - CancelWidth - 6 - RunsWidth, KeyY, RunsWidth);
+                SetAction(card, null, Localization.Text(waits ? "fleet.orderWaits" : "fleet.orderRuns"), false);
                 return;
             }
-            if (owned)
-            {
-                SetAction(card, Icon.StateTick, Localization.Text(maxed && spec.Upgradable ? "fleet.maxed" : "garage.ownedPlain"), false);
-                return;
-            }
-            if (unlocked) SetPrice(card, Icon.ActBuild, spec.Price, freight.Credits >= spec.Price, freight);
-            else if (freight.CompletedContracts < spec.RequiredContracts)
-                SetAction(card, Icon.Lock, Localization.Format("fleet.contract", spec.RequiredContracts), false);
-            else
-            {
-                // Locked by a delivery: the amount fits the tile, the line below says of what.
-                SetAction(card, Icon.Lock, Localization.Format("unit.m3", spec.DeliveredCubicMetres), false);
-                card.Stage.text = Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name());
-                card.Stage.color = UiKit.Selection;
-                card.StageSymbol.sprite = IconKit.Get(Icon.StateTriangle);
-                if (!card.StageSymbol.gameObject.activeSelf) card.StageSymbol.gameObject.SetActive(true);
-            }
+            card.Action.Place(right - OrderWidth, KeyY, OrderWidth);
+            if (owned) SetAction(card, IconKit.Get(Icon.StateTick), Localization.Text(maxed && spec.Upgradable ? "fleet.maxed" : "garage.ownedPlain"), false);
+            else if (unlocked) SetAction(card, IconKit.Get(Icon.ActBuild), Localization.Text("works.order"), affordable);
+            else if (byDelivery) SetAction(card, IconKit.Get(Icon.Lock), Localization.Format("unit.m3", spec.DeliveredCubicMetres), false);
+            else SetAction(card, IconKit.Get(Icon.Lock), Localization.Format("fleet.contract", spec.RequiredContracts), false);
         }
 
-        /// <summary>Price tile; a price above the balance is red.</summary>
-        private static void SetPrice(Card card, Icon icon, int price, bool usable, EarthFreight freight)
+        private static void SetAction(Card card, Sprite symbol, string text, bool usable)
         {
-            SetAction(card, icon, Localization.Format("fleet.price", price), usable);
-            if (freight.Credits < price) card.ActionLabel.color = UiKit.Pink;
-        }
-
-        private static void SetAction(Card card, Icon icon, string text, bool usable)
-        {
-            card.ActionSymbol.sprite = IconKit.Get(icon);
-            card.ActionLabel.text = text;
-            card.ActionLabel.color = usable ? UiKit.Paper : UiKit.Muted;
-            card.Action.interactable = usable;
+            card.Action.SetSymbol(symbol);
+            card.Action.SetText(text);
+            card.Action.SetUsable(usable);
+            if (card.Action.Button.interactable != usable) card.Action.Button.interactable = usable;
         }
 
         /// <summary>Text of a vehicle stage ("vehicle.stage.&lt;Kind&gt;.&lt;n&gt;"); empty for unknown stages.</summary>
@@ -196,6 +214,23 @@ namespace PlanetHarvest.UI
         {
             string key = VehicleUpgrades.StageKey(kind, level);
             return key != null ? Localization.Text(key) : string.Empty;
+        }
+    }
+
+    /// <summary>Scrolls a list so that the whole card is in view whose key keyboard or gamepad moved onto.</summary>
+    public sealed class CardInView : MonoBehaviour, ISelectHandler
+    {
+        public ScrollRect Scroll;
+        public RectTransform Card;
+
+        public void OnSelect(BaseEventData eventData)
+        {
+            if (!Scroll || !Card || eventData is PointerEventData) return;
+            var content = Scroll.content;
+            float view = Scroll.viewport.rect.height, top = -Card.anchoredPosition.y, bottom = top + Card.rect.height, at = content.anchoredPosition.y;
+            if (top < at) at = top;
+            else if (bottom > at + view) at = bottom - view;
+            content.anchoredPosition = new Vector2(content.anchoredPosition.x, Mathf.Clamp(at, 0, Mathf.Max(0, content.rect.height - view)));
         }
     }
 }

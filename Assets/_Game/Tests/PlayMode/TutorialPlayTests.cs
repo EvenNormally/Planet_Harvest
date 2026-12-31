@@ -139,8 +139,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(TutorialChapter.Upgrades, hud.TutorialPage.Chosen);
             hud.TutorialPage.Choose(TutorialChapter.Landing);
             yield return Looks();
-            var firstRow = page.transform.Find(TutorialScreen.ObjectName + " · Karte/Schritte/" + TutorialScreen.StepPrefix + "0");
-            Assert.IsNotNull(firstRow, "the first chapter lists its steps");
+            var firstRow = GameDriver.Require(TutorialScreen.StepPrefix + "0").transform;
+            Assert.IsTrue(firstRow.IsChildOf(page.transform), "the first chapter lists its steps");
             Assert.IsTrue(firstRow.Find("Erledigt").GetComponent<UnityEngine.UI.Image>().enabled, "what is done is ticked");
             yield return GameDriver.Evidence("tutorial-anleitung-kapitel1");
             guide.SetTips(false);

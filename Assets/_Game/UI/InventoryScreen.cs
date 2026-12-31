@@ -5,6 +5,7 @@ using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -35,8 +36,51 @@ namespace PlanetHarvest.UI
     }
 
     /// <summary>
-    /// Inventory after Docs/Art/Referenzen/Referenz_Inventar.png (FieldMenu.Inventory): header with logo, title,
-    /// two tabs (backpack, logistics) and credits; the page shows the collected resources as a filterable tile grid with
+    /// A tile on glass that is chosen with a click (a material of the inventory, a card or a hotbar slot of the build plan):
+    /// lighter under pointer and focus, lighter still with a cyan light strip while it is the chosen one.
+    /// </summary>
+    internal static class CatalogTile
+    {
+        private static readonly Color Hover = new Color(1.4f, 1.4f, 1.45f), Chosen = new Color(1.65f, 1.75f, 1.9f), ChosenHover = new Color(1.9f, 2f, 2.15f);
+
+        public static Button Make(RectTransform parent, string name, float x, float y, float w, float h, UnityAction action, ButtonVoice voice, out Image light)
+        {
+            var plate = CasingKit.Tile(parent, name, x, y, w, h);
+            plate.raycastTarget = true;
+            var button = plate.gameObject.AddComponent<Button>();
+            button.targetGraphic = plate;
+            Paint(button, false);
+            ButtonSound.Give(button, voice);
+            if (action != null) button.onClick.AddListener(action);
+            light = CasingKit.Box(plate.rectTransform, 12, h - 6, w - 24, 2.5f, CasingKit.Readout);
+            light.name = "Leuchte";
+            light.enabled = false;
+            return button;
+        }
+
+        public static void Choose(Button button, Image light, bool chosen)
+        {
+            if (light.enabled == chosen) return;
+            light.enabled = chosen;
+            Paint(button, chosen);
+        }
+
+        private static void Paint(Button button, bool chosen)
+        {
+            var colors = button.colors;
+            colors.normalColor = chosen ? Chosen : Color.white;
+            colors.highlightedColor = colors.selectedColor = chosen ? ChosenHover : Hover;
+            colors.pressedColor = CasingKit.KeyDown;
+            colors.disabledColor = CasingKit.KeyOff;
+            colors.colorMultiplier = 1;
+            colors.fadeDuration = .07f;
+            button.colors = colors;
+        }
+    }
+
+    /// <summary>
+    /// Inventory (FieldMenu.Inventory) as a window of the "Gehäuse" look (<see cref="CasingFrame"/>): the head with title,
+    /// a switch between backpack and logistics, and credits; the page shows the collected resources as a filterable tile grid with
     /// amount badges and the backpack bar (m³), on the right the crew figure (3D preview), equipment slots, active upgrades
     /// and the detail card of the selected tile. The logistics tab is the world map, a menu of its own. The hotbar stays
     /// visible below, key chips on the right. Q/R or the shoulder buttons change between the two, E selects, Esc/B closes.
@@ -45,40 +89,40 @@ namespace PlanetHarvest.UI
     public sealed class InventoryScreen : MonoBehaviour
     {
         public const float Width = 1220, Height = 660;
-        private const float LeftWidth = 700, RightX = 736, RightWidth = 464, BodyY = 84, BodyHeight = 476;
+        // Places in the body of the window (1188 × 578).
+        private const float LeftWidth = 700, RightX = 708, RightWidth = 480, PaneH = 484, BarY = 492, BarW = 768, BarH = 86, Edge = 14;
         private const int Columns = 4, MinimumTiles = 12;
-        private const float TileW = 158, TileH = 100, TileGap = 12;
+        private const float TileW = 160, TileH = 108, TileGap = 8;
 
         private sealed class Tile
         {
             public MaterialId Material;
             public Button Button;
-            public Image Frame, Icon, Light, Colour;
-            public TextMeshProUGUI Badge, Plus;
+            public Image Frame, Icon, Light, Colour, Plus;
+            public TextMeshProUGUI Badge;
         }
 
         private EarthMining mining;
-        private RectTransform veil, card, backpack, gridContent, gridViewport;
-        private Button backpackTab, logisticsTab;
-        private TextMeshProUGUI backpackTabLabel, logisticsTabLabel;
-        private readonly Button[] filters = new Button[4];
-        private readonly TextMeshProUGUI[] filterLabels = new TextMeshProUGUI[4];
+        private CasingWindow window;
+        private RectTransform veil, body, gridContent;
+        private ScrollRect gridScroll;
+        private CasingSwitch tabs, filters;
         private readonly List<Tile> tiles = new List<Tile>();
-        private TextMeshProUGUI title, subtitle, wallet, resourcesHeading, packLabel, packPercent, equipmentHeading, upgradesHeading,
-            detailName, detailText, footer;
+        private TextMeshProUGUI wallet, resourcesHeading, packPercent, equipmentHeading, upgradesHeading, detailName, detailText, footer;
+        private CasingReadout packLoad;
         private readonly TextMeshProUGUI[] slotCaptions = new TextMeshProUGUI[3];
         private readonly Image[] slotIcons = new Image[3];
         private readonly Image[] upgradeIcons = new Image[UpgradeCatalog.AxisCount];
         private readonly TextMeshProUGUI[] upgradeNames = new TextMeshProUGUI[UpgradeCatalog.AxisCount];
-        private readonly Image[][] upgradePips = new Image[UpgradeCatalog.AxisCount][];
-        private Image[] toolPips;
+        private readonly CasingShape[] upgradePips = new CasingShape[UpgradeCatalog.AxisCount];
+        private CasingShape toolPips;
         private Image detailIcon, detailFrame, detailColour;
         // Hold of the vehicle in reach (#475): takes the place of the upgrade list while it can be reached.
         private const int HoldChips = 5;
         private RectTransform upgradeGroup, holdGroup;
-        private TextMeshProUGUI holdHeading, holdLoad, stowAllLabel, stowOneLabel, takeAllLabel;
+        private TextMeshProUGUI holdHeading, holdLoad;
         private UiShape holdBar;
-        private Button stowAll, stowOne, takeAll;
+        private CasingKey stowAll, stowOne, takeAll;
         private readonly Button[] holdChips = new Button[HoldChips];
         private readonly Image[] holdChipIcons = new Image[HoldChips];
         private readonly TextMeshProUGUI[] holdChipLabels = new TextMeshProUGUI[HoldChips];
@@ -104,19 +148,19 @@ namespace PlanetHarvest.UI
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, "Inventar", out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
+            window = CasingFrame.Window(screen, "Inventar", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
+            veil = window.Root;
+            body = window.Main;
             BuildHeader();
             BuildBackpack();
-            hotbar = HotbarView.Create(card, UiKit.Font, "Inventar-Hotbar", new Vector2(20, 10));
+            // The hotbar is the one of the HUD, on a glass of its own. Smaller than there, so all ten tiles (with dynamite) fit.
+            var glass = CasingKit.Pane(body, "Hotbar-Glas", 0, BarY, BarW, BarH, false).rectTransform;
+            hotbar = HotbarView.Create(glass, UiKit.Font, "Inventar-Hotbar", new Vector2(9.5f, 8));
             var bar = (RectTransform)hotbar.transform;
             bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.zero;
-            // Smaller than in the HUD, so all ten tiles (with dynamite) end before the key hints at x 800: 20 + 1012 × .74 = 769.
             bar.localScale = Vector3.one * .74f;
-            footer = ScreenKit.KeyHint(card, 800, Height - 58, Width - 820, TextAlignmentOptions.MidlineRight);
+            footer = CasingKit.Text(body, "Tasten", BarW + 16, BarY + (BarH - 40) / 2, RightX + RightWidth - BarW - 20, 40, 14, CasingKit.Cream,
+                TextRole.Hint, true, TextAlignmentOptions.MidlineRight);
             preview = InventoryPreview.Create(mining.Elevator ? mining.Elevator.Models : null);
             preview.transform.SetParent(transform, true);
             figure.texture = preview.Texture;
@@ -124,139 +168,115 @@ namespace PlanetHarvest.UI
 
         private void BuildHeader()
         {
-            var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
-            logo.name = "Logo";
-            logo.sprite = IconKit.Get(Icon.Radius, UiKit.Orange);
-            var divider = UiKit.Box(card, 84, 20, 2, 40, UiKit.Steel);
-            divider.name = "Trenner";
-            title = UiKit.Label(card, UiKit.Font, 96, 12, TabLeft - 102, 38, 30, UiKit.Paper, TextRole.Title, true);
-            subtitle = UiKit.Label(card, UiKit.Font, 98, 51, TabLeft - 104, 18, 11, UiKit.Muted, TextRole.Caption, true);
-            subtitle.characterSpacing = 18;
-            (backpackTab, backpackTabLabel) = ScreenKit.Pill(card, TabLeft, 16, TabWidth, 48, 18, Focus, ButtonVoice.Tab);
-            TabIcon(backpackTab, backpackTabLabel, IconKit.Get(Icon.Backpack, UiKit.Paper));
-            ScreenKit.SetActive(backpackTab, backpackTabLabel, true);
             // The logistics overview (#301) is a menu of its own; the same keys lead back here.
-            (logisticsTab, logisticsTabLabel) = ScreenKit.Pill(card, TabLeft + TabStride, 16, TabWidth, 48, 18,
-                () => mining.OpenMenu(FieldMenu.Logistics), ButtonVoice.Tab);
-            logisticsTab.name = LogisticsTabName;
-            TabIcon(logisticsTab, logisticsTabLabel, IconKit.Get(Icon.StateTick, UiKit.Paper));
-            ScreenKit.SetActive(logisticsTab, logisticsTabLabel, false);
-            var coin = UiKit.Box(card, 1074, 24, 30, 30, Color.white);
-            coin.name = "Credits-Symbol";
-            coin.sprite = IconKit.Get(Icon.Credits);
-            wallet = UiKit.Label(card, UiKit.Font, 1108, 20, 92, 38, 22, UiKit.Selection, TextRole.Value, true);
+            tabs = CasingControls.Switch(window.Head, "Reiter", TabLeft, 8, 360, 42, 2, i =>
+            {
+                if (i == 0) Focus();
+                else mining.OpenMenu(FieldMenu.Logistics);
+            });
+            tabs.Buttons[0].name = "Reiter:Rucksack";
+            tabs.Buttons[1].name = LogisticsTabName;
+            TabIcon(0, Icon.Backpack);
+            TabIcon(1, Icon.ActFlow);
+            tabs.Set(0);
+            var purse = CasingKit.Sunk(window.Head, "Kontostand", 0, 0, 170, 36).rectTransform;
+            CasingFrame.Corner(purse, 60, 11);
+            CasingKit.Picture(purse, "Credits-Symbol", IconKit.Get(Icon.Credits), 12, 7, 22, 22, Color.white);
+            wallet = CasingKit.Text(purse, "Guthaben", 42, 1, 116, 34, 19, CasingKit.Readout, TextRole.Value, true);
+            CasingFrame.Span(window.Title.rectTransform, CasingKit.Pad + 6, 11, Width - TabLeft + 12, 36);
         }
 
-        // Two tabs behind the title.
-        private const float TabLeft = 306, TabStride = 176, TabWidth = 168;
+        // The two tabs stand behind the title.
+        private const float TabLeft = 236;
         /// <summary>Name of the logistics tab (test contract).</summary>
         public const string LogisticsTabName = "Reiter:Logistik";
 
-        private static void TabIcon(Button tab, TextMeshProUGUI label, Sprite sprite)
+        /// <summary>Symbol at the left end of a tab; the word keeps the rest.</summary>
+        private void TabIcon(int index, Icon icon)
         {
-            var icon = UiKit.Box(tab.GetComponent<RectTransform>(), 10, 12, 24, 24, Color.white);
-            icon.name = "Reiter-Symbol";
-            icon.sprite = sprite;
-            label.rectTransform.anchoredPosition = new Vector2(36, -1);
-            label.rectTransform.sizeDelta = new Vector2(TabWidth - 40, 46);
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 10;
-            label.fontSizeMax = 18;
+            CasingKit.Picture((RectTransform)tabs.Buttons[index].transform, "Reiter-Symbol", IconKit.Get(icon, CasingKit.Cream), 14, 7, 20, 20, Color.white);
+            var word = tabs.Labels[index].rectTransform;
+            word.anchoredPosition = new Vector2(42, 0);
+            word.sizeDelta = new Vector2(122, word.sizeDelta.y);
+            tabs.Labels[index].alignment = TextAlignmentOptions.MidlineLeft;
+        }
+
+        /// <summary>Heading of a block on the glass: symbol and words.</summary>
+        private static TextMeshProUGUI Heading(RectTransform parent, Icon icon, float x, float y, float w)
+        {
+            CasingKit.Picture(parent, "Symbol", IconKit.Get(icon, CasingKit.Readout), x, y + 3, 20, 20, Color.white);
+            return CasingKit.Text(parent, "Überschrift", x + 28, y, w - 28, 26, 15, CasingKit.Cream, TextRole.Heading, true);
         }
 
         private void BuildBackpack()
         {
-            backpack = (RectTransform)new GameObject("Rucksack", typeof(RectTransform)).transform;
-            backpack.SetParent(card, false);
-            backpack.anchorMin = backpack.anchorMax = backpack.pivot = new Vector2(0, 1);
-            // The page covers only the body between header and hotbar (no overlap with tabs or footer).
-            backpack.sizeDelta = new Vector2(Width, BodyHeight);
-            backpack.anchoredPosition = new Vector2(0, -BodyY);
-            var left = ScreenKit.Panel(backpack, "Gesammelte Ressourcen", 20, 0, LeftWidth, BodyHeight).rectTransform;
-            resourcesHeading = ScreenKit.Heading(left, IconKit.Get(Icon.Gem, UiKit.Cyan), 16, 14, 290);
-            for (int i = 0; i < filters.Length; i++)
-            {
-                int index = i;
-                (filters[i], filterLabels[i]) = ScreenKit.Pill(left, 312 + i * 94, 14, 88, 32, 13, () => ShowFilter((ResourceFilter)index), ButtonVoice.Tab);
-            }
-            gridViewport = (RectTransform)new GameObject("Raster", typeof(RectTransform), typeof(RectMask2D)).transform;
-            gridViewport.SetParent(left, false);
-            gridViewport.anchorMin = gridViewport.anchorMax = gridViewport.pivot = new Vector2(0, 1);
-            gridViewport.anchoredPosition = new Vector2(16, -60);
-            gridViewport.sizeDelta = new Vector2(Columns * TileW + (Columns - 1) * TileGap, 3 * TileH + 2 * TileGap + 8);
-            gridContent = (RectTransform)new GameObject("Kacheln", typeof(RectTransform)).transform;
-            gridContent.SetParent(gridViewport, false);
-            gridContent.anchorMin = gridContent.anchorMax = gridContent.pivot = new Vector2(0, 1);
-            gridContent.sizeDelta = gridViewport.sizeDelta;
-            var scroll = gridViewport.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = gridViewport;
-            scroll.content = gridContent;
-            scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 30;
-            var catcher = gridViewport.gameObject.AddComponent<Image>();
-            catcher.color = Color.clear;
+            var left = CasingKit.Pane(body, "Gesammelte Ressourcen", 0, 0, LeftWidth, PaneH, false).rectTransform;
+            resourcesHeading = Heading(left, Icon.Gem, Edge, 15, 270);
+            filters = CasingControls.Switch(left, "Filter", LeftWidth - 10 - 392, 10, 392, 36, 4, i => ShowFilter((ResourceFilter)i));
+            filters.Set((int)Filter);
+            // The tiles lie on the glass itself: the list brings no plate of its own.
+            gridScroll = CasingControls.Scroll(left, "Raster", 6, 52, LeftWidth - 12, 360);
+            gridScroll.GetComponent<Image>().color = Color.clear;
+            gridScroll.verticalScrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+            gridContent = gridScroll.content;
             int count = Mathf.Max(MinimumTiles, mining.Elevator.Freight.Program.Materials.Count);
             for (int i = 0; i < count; i++) tiles.Add(MakeTile(i));
-            var packIcon = UiKit.Box(left, 16, 412, 36, 36, Color.white);
-            packIcon.name = "Rucksack-Symbol";
-            packIcon.sprite = IconKit.Get(Icon.Backpack, UiKit.Paper);
-            packLabel = UiKit.Label(left, UiKit.Font, 60, 414, 250, 32, 17, UiKit.Paper, TextRole.Value, true);
+            CasingKit.Picture(left, "Rucksack-Symbol", IconKit.Get(Icon.Backpack, CasingKit.Cream), Edge, 427, 36, 36, Color.white);
+            packLoad = CasingGauges.Readout(left, "Rucksack", 60, 421, 220, 24);
             // One part per material, in the colour of the mark on its tile.
-            packBar = UiGauges.Stack(left, "Füllung", 318, 423, 290, 14);
-            packPercent = UiKit.Label(left, UiKit.Font, 614, 414, 70, 32, 16, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
+            packBar = UiGauges.Stack(left, "Füllung", 292, 437, 316, 16);
+            packBar.Track = CasingKit.Track;
+            packPercent = CasingKit.Text(left, "Anteil", 614, 429, LeftWidth - 614 - Edge, 32, 17, CasingKit.Cream, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
 
-            var right = ScreenKit.Panel(backpack, "Ausrüstung", RightX, 0, RightWidth, BodyHeight).rectTransform;
-            equipmentHeading = ScreenKit.Heading(right, IconKit.Get(Icon.Star, UiKit.Cyan), 16, 12, 260);
-            var stage = UiKit.Box(right, 16, 46, 262, 176, UiKit.DeepTile);
-            stage.name = "Vorschau";
-            UiKit.Round(stage, 16);
+            var right = CasingKit.Pane(body, "Ausrüstung", RightX, 0, RightWidth, PaneH, false).rectTransform;
+            equipmentHeading = Heading(right, Icon.Star, Edge, 12, 260);
+            var stage = CasingKit.Sunk(right, "Vorschau", Edge, 46, 268, 176);
             figure = new GameObject("Figur", typeof(RectTransform)).AddComponent<RawImage>();
             figure.rectTransform.SetParent(stage.rectTransform, false);
             figure.rectTransform.anchorMin = figure.rectTransform.anchorMax = figure.rectTransform.pivot = new Vector2(.5f, .5f);
-            figure.rectTransform.sizeDelta = new Vector2(176, 176);
+            figure.rectTransform.sizeDelta = new Vector2(170, 170);
             figure.raycastTarget = false;
             for (int i = 0; i < 3; i++)
             {
-                var slot = UiKit.Box(right, 292, 46 + i * 60, 54, 54, UiKit.DeepTile);
-                slot.name = "Ausrüstungsplatz";
-                UiKit.Round(slot, 12);
-                slotIcons[i] = UiKit.Box(slot.rectTransform, 7, 7, 40, 40, Color.white);
-                slotIcons[i].name = "Symbol";
+                var slot = CasingKit.Tile(right, "Ausrüstungsplatz", 294, 46 + i * 60, 54, 54);
+                slotIcons[i] = CasingKit.Picture(slot.rectTransform, "Symbol", null, 7, 7, 40, 40, Color.white);
                 slotIcons[i].preserveAspect = true;
                 // The tool slot keeps room for its stage pips below the name.
-                slotCaptions[i] = UiKit.Label(right, UiKit.Font, 352, i == 0 ? 47 : 50 + i * 60, 100, i == 0 ? 32 : 46, 12, UiKit.Paper,
-                    TextRole.Body, true);
+                slotCaptions[i] = CasingKit.Text(right, "Platzname", 356, i == 0 ? 47 : 50 + i * 60, RightWidth - 356 - Edge, i == 0 ? 32 : 46, 12,
+                    CasingKit.Cream, TextRole.Body, true);
             }
-            toolPips = ScreenKit.Pips(right, 352, 84, MiningTools.MaxStage, 14);
+            toolPips = Pips(right, "Werkzeugstufe", 356, 85, 100, MiningTools.MaxStage);
             upgradeGroup = Group(right, "Aktive Upgrades");
-            upgradesHeading = ScreenKit.Heading(upgradeGroup, IconKit.Get(Icon.Speed, UiKit.Cyan), 16, 230, 300);
+            upgradesHeading = Heading(upgradeGroup, Icon.Speed, Edge, 230, 300);
             var upgrades = mining.Equipment.Upgrades;
             Icon[] axisIcons = { Icon.Radius, Icon.Speed, Icon.Backpack };
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
             {
                 float y = 262 + i * 32;
-                upgradeIcons[i] = UiKit.Box(upgradeGroup, 18, y, 26, 26, Color.white);
-                upgradeIcons[i].name = "Upgrade-Symbol";
-                upgradeIcons[i].sprite = IconKit.Get(axisIcons[i]);
-                upgradeNames[i] = UiKit.Label(upgradeGroup, UiKit.Font, 52, y, 230, 26, 14, UiKit.Paper, TextRole.Value, true);
-                int levels = Mathf.Max(1, upgrades.Catalog.MaxLevel((UpgradeAxis)i));
-                float pip = Mathf.Min(22, (150 - 4 * (levels - 1)) / (float)levels);
-                upgradePips[i] = ScreenKit.Pips(upgradeGroup, 292, y + 8, levels, pip);
+                upgradeIcons[i] = CasingKit.Picture(upgradeGroup, "Upgrade-Symbol", IconKit.Get(axisIcons[i]), Edge, y, 26, 26, Color.white);
+                upgradeNames[i] = CasingKit.Text(upgradeGroup, "Ausbauname", 50, y, 240, 26, 14, CasingKit.Cream, TextRole.Value, true);
+                upgradePips[i] = Pips(upgradeGroup, "Ausbaustufe", 300, y + 10, RightWidth - 300 - Edge, upgrades.Catalog.MaxLevel((UpgradeAxis)i));
             }
             BuildHold(right);
-            detailFrame = UiKit.Box(right, 16, 362, RightWidth - 32, 100, UiKit.DeepTile);
-            detailFrame.name = "Detailkarte";
-            UiKit.Round(detailFrame, 16);
-            detailIcon = UiKit.Box(detailFrame.rectTransform, 10, 10, 80, 80, Color.white);
-            detailIcon.name = "Symbol";
+            detailFrame = CasingKit.Tile(right, "Detailkarte", Edge, 364, RightWidth - Edge * 2, 108);
+            detailIcon = CasingKit.Picture(detailFrame.rectTransform, "Symbol", null, 12, 14, 80, 80, Color.white);
             detailIcon.preserveAspect = true;
             // The divider carries the material colour (the same as in the backpack bar).
-            detailColour = UiKit.Box(detailFrame.rectTransform, 100, 12, 3, 76, UiKit.Steel);
+            detailColour = CasingKit.Box(detailFrame.rectTransform, 102, 14, 3, 80, CasingKit.GlassLine);
             detailColour.name = "Materialfarbe";
-            detailName = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 6, 300, 26, 17, UiKit.Paper, TextRole.Heading, true);
-            detailText = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 34, 306, 62, 12, UiKit.Muted, TextRole.Body, false,
+            detailName = CasingKit.Text(detailFrame.rectTransform, "Name", 116, 9, 324, 26, 18, CasingKit.Cream, TextRole.Heading, true);
+            detailText = CasingKit.Text(detailFrame.rectTransform, "Beschreibung", 116, 38, 324, 62, 13, CasingKit.Dim, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
+        }
+
+        /// <summary>Level pips on glass: reached pieces are lit.</summary>
+        private static CasingShape Pips(RectTransform parent, string name, float x, float y, float w, int levels)
+        {
+            var pips = CasingGauges.Pips(parent, name, x, y, w, 7, levels);
+            pips.color = CasingKit.Primary;
+            pips.Track = CasingKit.Track;
+            return pips;
         }
 
         /// <summary>Empty layer over a panel, so a block of it can be shown and hidden as one.</summary>
@@ -278,32 +298,32 @@ namespace PlanetHarvest.UI
         private void BuildHold(RectTransform right)
         {
             holdGroup = Group(right, "Laderaum");
-            holdHeading = ScreenKit.Heading(holdGroup, IconKit.Get(Icon.Hauler, UiKit.Cyan), 16, 230, 290);
-            holdLoad = UiKit.Label(holdGroup, UiKit.Font, 300, 230, RightWidth - 316, 30, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
-            holdBar = UiGauges.Stack(holdGroup, "Laderaum-Füllung", 16, 264, RightWidth - 32, 12);
-            const float chipW = 82, chipGap = 5.5f;
+            holdHeading = Heading(holdGroup, Icon.Hauler, Edge, 230, 300);
+            holdLoad = CasingKit.Text(holdGroup, "Laderaum-Stand", 320, 230, RightWidth - 320 - Edge, 26, 15, CasingKit.Cream, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+            holdBar = UiGauges.Stack(holdGroup, "Laderaum-Füllung", Edge, 262, RightWidth - Edge * 2, 12);
+            holdBar.Track = CasingKit.Track;
+            const float chipW = 86, chipGap = 5.5f;
             for (int i = 0; i < HoldChips; i++)
             {
                 int index = i;
-                var chip = UiKit.Box(holdGroup, 16 + i * (chipW + chipGap), 284, chipW, 34, UiKit.DeepTile);
-                chip.name = "Laderaum-Material";
-                UiKit.Round(chip, 10);
-                chip.raycastTarget = true;
-                holdChips[i] = chip.gameObject.AddComponent<Button>();
-                holdChips[i].targetGraphic = chip;
-                UiKit.Tint(holdChips[i]);
-                ButtonSound.Give(holdChips[i], ButtonVoice.Move);
-                holdChips[i].onClick.AddListener(() => MoveHold(holdChipMaterials[index], false));
-                holdChipIcons[i] = UiKit.Box(chip.rectTransform, 3, 3, 28, 28, Color.white);
-                holdChipIcons[i].name = "Symbol";
+                holdChips[i] = CatalogTile.Make(holdGroup, "Laderaum-Material", Edge + i * (chipW + chipGap), 281, chipW, 34,
+                    () => MoveHold(holdChipMaterials[index], false), ButtonVoice.Move, out _);
+                var chip = (Image)holdChips[i].targetGraphic;
+                CasingControls.Focus(chip, null);
+                holdChipIcons[i] = CasingKit.Picture(chip.rectTransform, "Symbol", null, 5, 3, 28, 28, Color.white);
                 holdChipIcons[i].preserveAspect = true;
-                holdChipLabels[i] = UiKit.Label(chip.rectTransform, UiKit.Font, 32, 0, chipW - 36, 34, 13, UiKit.Paper, TextRole.Value, true,
+                holdChipLabels[i] = CasingKit.Text(chip.rectTransform, "Menge", 34, 0, chipW - 42, 34, 13, CasingKit.Cream, TextRole.Value, true,
                     TextAlignmentOptions.MidlineRight);
             }
-            const float pillW = 140, pillGap = 6;
-            (stowAll, stowAllLabel) = ScreenKit.Pill(holdGroup, 16, 324, pillW, 30, 12, () => MoveHold(MaterialId.None, true), ButtonVoice.Move);
-            (stowOne, stowOneLabel) = ScreenKit.Pill(holdGroup, 16 + pillW + pillGap, 324, pillW, 30, 12, () => MoveHold(selected, true), ButtonVoice.Move);
-            (takeAll, takeAllLabel) = ScreenKit.Pill(holdGroup, 16 + 2 * (pillW + pillGap), 324, pillW, 30, 12, () => MoveHold(MaterialId.None, false), ButtonVoice.Move);
+            // "Stow all" is the main action while a hold is in reach, so it is the yellow key of the window then.
+            const float keyW = 146, keyGap = 7, keyY = 321, keyH = 36;
+            stowAll = CasingControls.Key(holdGroup, "Laderaum:Einlagern", Edge, keyY, keyW, keyH, () => MoveHold(MaterialId.None, true), KeyLook.Primary,
+                ButtonVoice.Move, 13);
+            stowOne = CasingControls.Key(holdGroup, "Laderaum:Auswahl", Edge + keyW + keyGap, keyY, keyW, keyH, () => MoveHold(selected, true), KeyLook.Plain,
+                ButtonVoice.Move, 13);
+            takeAll = CasingControls.Key(holdGroup, "Laderaum:Entnehmen", Edge + 2 * (keyW + keyGap), keyY, keyW, keyH, () => MoveHold(MaterialId.None, false),
+                KeyLook.Plain, ButtonVoice.Move, 13);
             holdGroup.gameObject.SetActive(false);
         }
 
@@ -325,7 +345,7 @@ namespace PlanetHarvest.UI
             if (!shown) return;
             holdHeading.text = Localization.Format("hold.title", Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind.Value).Name));
             holdLoad.text = Localization.Format("hold.load", hold.Amount / unit, hold.Capacity / unit);
-            holdLoad.color = hold.Free < unit ? UiKit.Selection : UiKit.Paper;
+            holdLoad.color = hold.Free < unit ? CasingKit.LampWarn : CasingKit.Cream;
             float whole = System.Math.Max(1, System.Math.Max(hold.Capacity, hold.Amount));
             int used = 0;
             foreach (var spec in freight.Program.Materials)
@@ -357,50 +377,37 @@ namespace PlanetHarvest.UI
                 holdChipLabels[i].text = Localization.Format("inv.badge", hold.AmountOf(holdChipMaterials[i]) / unit);
                 holdChips[i].interactable = pack.FreeFor(holdChipMaterials[i]) > 0;
             }
-            stowAllLabel.text = Localization.Text("hold.stowAll");
-            stowOneLabel.text = Localization.Text("hold.stowOne");
-            takeAllLabel.text = Localization.Text("hold.takeAll");
-            stowAll.interactable = pack.Amount > 0 && hold.Free > 0;
-            stowOne.interactable = selected != MaterialId.None && pack.AmountOf(selected) > 0 && hold.FreeFor(selected) > 0;
-            takeAll.interactable = hold.Amount > 0 && pack.Free > 0;
+            stowAll.SetText(Localization.Text("hold.stowAll"));
+            stowOne.SetText(Localization.Text("hold.stowOne"));
+            takeAll.SetText(Localization.Text("hold.takeAll"));
+            stowAll.Button.interactable = pack.Amount > 0 && hold.Free > 0;
+            stowOne.Button.interactable = selected != MaterialId.None && pack.AmountOf(selected) > 0 && hold.FreeFor(selected) > 0;
+            takeAll.Button.interactable = hold.Amount > 0 && pack.Free > 0;
         }
 
         private Tile MakeTile(int index)
         {
             var tile = new Tile();
             int column = index % Columns, line = index / Columns;
-            tile.Frame = UiKit.Box(gridContent, column * (TileW + TileGap) + 2, line * (TileH + TileGap) + 4, TileW - 4, TileH, UiKit.DeepTile);
-            tile.Frame.name = "Kachel";
-            UiKit.Round(tile.Frame, 16);
-            tile.Frame.raycastTarget = true;
-            tile.Button = tile.Frame.gameObject.AddComponent<Button>();
-            tile.Button.targetGraphic = tile.Frame;
-            UiKit.Tint(tile.Button);
-            ButtonSound.Give(tile.Button);
-            tile.Button.onClick.AddListener(() => Select(tile.Material));
-            tile.Icon = UiKit.Box(tile.Frame.rectTransform, (TileW - 4 - 76) / 2, 6, 76, 76, Color.white);
-            tile.Icon.name = "Symbol";
+            tile.Button = CatalogTile.Make(gridContent, "Kachel", column * (TileW + TileGap) + 2, line * (TileH + TileGap) + 4, TileW, TileH,
+                () => Select(tile.Material), ButtonVoice.Click, out tile.Light);
+            tile.Frame = (Image)tile.Button.targetGraphic;
+            CasingControls.Focus(tile.Frame, null);
+            tile.Icon = CasingKit.Picture(tile.Frame.rectTransform, "Symbol", null, (TileW - 72) / 2, 6, 72, 72, Color.white);
             tile.Icon.preserveAspect = true;
-            var badge = UiKit.Box(tile.Frame.rectTransform, TileW - 4 - 76, TileH - 30, 70, 24, UiKit.Ink);
-            badge.name = "Mengenmarke";
-            UiKit.Round(badge, 10);
-            tile.Badge = UiKit.Label(badge.rectTransform, UiKit.Font, 4, 0, 62, 24, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
             // Key to the backpack bar: the material's colour.
-            tile.Colour = UiKit.Box(tile.Frame.rectTransform, 10, TileH - 23, 12, 12, UiKit.Steel);
-            tile.Colour.name = "Materialfarbe";
-            UiKit.Round(tile.Colour, 6);
-            tile.Light = ScreenKit.Light(tile.Frame.rectTransform, TileH);
-            tile.Light.gameObject.SetActive(false);
-            tile.Plus = UiKit.Label(tile.Frame.rectTransform, UiKit.Font, 0, 20, TileW - 4, 60, 44, UiKit.Steel, TextRole.Title, true,
-                TextAlignmentOptions.Center);
-            tile.Plus.text = "+";
+            tile.Colour = CasingKit.Picture(tile.Frame.rectTransform, "Materialfarbe", CasingArt.Light, 12, TileH - 27, 14, 14, Color.white);
+            tile.Badge = CasingKit.Text(tile.Frame.rectTransform, "Mengenmarke", 34, TileH - 32, TileW - 46, 24, 16, CasingKit.Cream, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+            tile.Plus = CasingKit.Picture(tile.Frame.rectTransform, "Frei", CasingArt.Glyph(CasingGlyph.Plus), (TileW - 26) / 2, (TileH - 26) / 2, 26, 26,
+                CasingKit.GlassLine);
             return tile;
         }
 
         public void ShowFilter(ResourceFilter filter)
         {
             Filter = filter;
-            for (int i = 0; i < filters.Length; i++) ScreenKit.SetActive(filters[i], filterLabels[i], i == (int)filter);
+            filters.Set((int)filter);
             Refresh();
         }
 
@@ -423,16 +430,16 @@ namespace PlanetHarvest.UI
         {
             if (language == Localization.Revision) return;
             language = Localization.Revision;
-            title.text = Localization.Text("inv.title").ToUpperInvariant();
-            subtitle.text = Localization.Text("hud.brand");
-            backpackTabLabel.text = Localization.Text("inv.tabBackpack");
-            logisticsTabLabel.text = Localization.Text("inv.tabLogistics");
-            string[] filterKeys = { "inv.filterAll", "inv.filterOres", "inv.filterLiquid", "inv.filterOrganic" };
-            for (int i = 0; i < filterLabels.Length; i++) filterLabels[i].text = Localization.Text(filterKeys[i]);
-            resourcesHeading.text = Localization.Text("inv.collected");
-            equipmentHeading.text = Localization.Text("inv.equipment");
-            upgradesHeading.text = Localization.Text("inv.activeUpgrades");
+            window.SetTitle(Localization.Text("inv.title"));
+            tabs.SetText(0, Localization.Text("bank.pack"));
+            tabs.SetText(1, Localization.Text("building.category.logistics"));
+            for (int i = 0; i < FilterKeys.Length; i++) filters.SetText(i, Localization.Text(FilterKeys[i]));
+            resourcesHeading.text = Localization.Text("inv.collectedHeading");
+            equipmentHeading.text = Localization.Text("inv.equipmentHeading");
+            upgradesHeading.text = Localization.Text("inv.upgradesHeading");
         }
+
+        private static readonly string[] FilterKeys = { "inv.showAll", "inv.showOres", "inv.showLiquid", "inv.showOrganic" };
 
         private void Refresh()
         {
@@ -488,7 +495,7 @@ namespace PlanetHarvest.UI
                 bool filled = i < visible.Count;
                 tile.Material = filled ? visible[i] : MaterialId.None;
                 tile.Icon.gameObject.SetActive(filled);
-                tile.Badge.transform.parent.gameObject.SetActive(filled);
+                tile.Badge.gameObject.SetActive(filled);
                 tile.Colour.gameObject.SetActive(filled);
                 tile.Plus.gameObject.SetActive(!filled);
                 tile.Button.interactable = filled;
@@ -499,49 +506,47 @@ namespace PlanetHarvest.UI
                     tile.Badge.text = Localization.Format("inv.badge", pack.AmountOf(tile.Material) / unit);
                 }
                 bool chosen = filled && tile.Material == selected;
-                tile.Light.gameObject.SetActive(chosen);
-                tile.Frame.color = chosen ? UiKit.TileActive : UiKit.DeepTile;
+                CatalogTile.Choose(tile.Button, tile.Light, chosen);
             }
-            gridContent.sizeDelta = new Vector2(gridContent.sizeDelta.x, Mathf.CeilToInt(count / (float)Columns) * (TileH + TileGap) + 8);
+            CasingControls.SetScrollHeight(gridScroll, Mathf.CeilToInt(count / (float)Columns) * (TileH + TileGap));
             float share = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
-            packLabel.text = Localization.Format("inv.pack", pack.Amount / unit, UiText.PackCapacity(pack));
+            packLoad.Set(Localization.Number(pack.Amount / unit), Localization.Format("inv.ofCapacity", UiText.PackCapacity(pack)), Localization.Text("bank.pack"));
             RefreshPackBar(freight, pack);
             packPercent.text = $"{share * 100:F0} %";
-            packPercent.color = share >= 1 ? UiKit.Selection : UiKit.Paper;
+            packPercent.color = share >= 1 ? CasingKit.LampWarn : CasingKit.Cream;
             var tools = mining.Equipment.Tools;
             var upgrades = mining.Equipment.Upgrades;
             slotIcons[0].sprite = GameIcons.Tool(tools.Active);
             slotCaptions[0].text = MiningTools.Spec(tools.Active).Name;
-            ScreenKit.SetPips(toolPips, tools.Level(tools.Active));
+            CasingGauges.SetPips(toolPips, tools.Level(tools.Active), MiningTools.MaxStage);
             slotIcons[1].sprite = IconKit.Get(Icon.Backpack);
             int packLevel = upgrades.Level(UpgradeAxis.Capacity);
             slotCaptions[1].text = Localization.Format("inv.slotPack", upgrades.Capacity / unit, packLevel > 0 ? " " + ScreenKit.Roman(packLevel) : string.Empty);
             bool scanner = ResidueScanner.Unlocked(freight, mining.MinedFraction);
             slotIcons[2].sprite = scanner ? GameIcons.Scanner : IconKit.Get(Icon.Lock);
             slotCaptions[2].text = Localization.Text(scanner ? "inv.slotScanner" : "inv.slotSoon");
-            slotCaptions[2].color = scanner ? UiKit.Paper : UiKit.Selection;
+            slotCaptions[2].color = scanner ? CasingKit.Cream : CasingKit.LampWarn;
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
             {
                 var axis = (UpgradeAxis)i;
                 int level = upgrades.Level(axis);
-                upgradeNames[i].text = level > 0 ? $"{upgrades.Catalog.Name(axis).ToUpperInvariant()} {ScreenKit.Roman(level)}"
-                    : upgrades.Catalog.Name(axis).ToUpperInvariant();
-                ScreenKit.SetPips(upgradePips[i], upgrades.Level(axis));
+                upgradeNames[i].text = level > 0 ? $"{upgrades.Catalog.Name(axis)} {ScreenKit.Roman(level)}" : upgrades.Catalog.Name(axis);
+                CasingGauges.SetPips(upgradePips[i], level, upgrades.Catalog.MaxLevel(axis));
             }
             RefreshHold(freight, pack);
             detailFrame.gameObject.SetActive(true);
             if (selected == MaterialId.None)
             {
                 detailIcon.sprite = IconKit.Get(Icon.Backpack);
-                detailColour.color = UiKit.Steel;
-                detailName.text = Localization.Text("inv.emptyTitle");
+                detailColour.color = CasingKit.GlassLine;
+                detailName.text = Localization.Text("inv.emptyHeading");
                 detailText.text = Localization.Text("inv.emptyText");
                 return;
             }
             var spec = freight.Program.Material(selected);
             detailIcon.sprite = GameIcons.Material(selected);
             detailColour.color = IconKit.MaterialColor(selected);
-            detailName.text = spec.Name.ToUpperInvariant();
+            detailName.text = spec.Name;
             long need = freight.NeededForContract(selected);
             detailText.text = Localization.Format("inv.detail", spec.DensityKgPerCubicMetre, spec.MilliCreditsPerCubicMetre / 1000f,
                 pack.AmountOf(selected) / unit, freight.StageLoad(selected) / unit) +
@@ -558,7 +563,7 @@ namespace PlanetHarvest.UI
         {
             var events = EventSystem.current;
             if (!events) return;
-            events.SetSelectedGameObject(tiles.Count > 0 && tiles[0].Button.interactable ? tiles[0].Button.gameObject : backpackTab.gameObject);
+            events.SetSelectedGameObject(tiles.Count > 0 && tiles[0].Button.interactable ? tiles[0].Button.gameObject : tabs.Buttons[0].gameObject);
         }
 
         private void Update()
@@ -609,8 +614,8 @@ namespace PlanetHarvest.UI
             var current = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if (!current || !current.transform.IsChildOf(gridContent)) return;
             var rect = (RectTransform)current.transform;
-            float top = -rect.anchoredPosition.y, bottom = top + TileH + 8;
-            float view = gridViewport.rect.height, offset = gridContent.anchoredPosition.y;
+            float top = -rect.anchoredPosition.y, bottom = top + TileH + 4;
+            float view = gridScroll.viewport.rect.height, offset = gridContent.anchoredPosition.y;
             if (top < offset) offset = top;
             else if (bottom > offset + view) offset = bottom - view;
             gridContent.anchoredPosition = new Vector2(0, Mathf.Max(0, offset));

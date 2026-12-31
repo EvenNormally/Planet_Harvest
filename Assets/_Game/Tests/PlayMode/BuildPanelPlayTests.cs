@@ -377,13 +377,16 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(SorterRules.Splits(sorter.Config), "a new sorter sorts");
             Assert.IsNull(GameDriver.Find(PlanetHarvest.UI.SorterScreen.RatioName), "no slider while it sorts");
 
-            // Sorting: B names the first material, then takes the rest from A.
-            GameDriver.Click(PlanetHarvest.UI.SorterScreen.MaterialPrefix + "1:0");
+            // Sorting: B names the first material on the page of the window, then takes the rest from A.
+            yield return Choose(PlanetHarvest.UI.SorterScreen.MaterialsOption);
+            GameDriver.Click(PlanetHarvest.UI.CasingPick.RowName + 0);
             yield return null;
-            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 1), "a click on a material names it");
+            Assert.AreEqual(0, SorterRules.Mask(sorter.Config, 1), "a tick alone changes nothing");
+            GameDriver.Click(PlanetHarvest.UI.CasingPick.ApplyName);
+            yield return null;
+            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 1), "the ticked materials are named when they are applied");
             Assert.AreNotEqual(0, SorterRules.Mask(sorter.Config, 1));
-            GameDriver.Click(PlanetHarvest.UI.SorterScreen.RestPrefix + 1);
-            yield return null;
+            yield return Choose(PlanetHarvest.UI.SorterScreen.RestOption);
             Assert.AreEqual(SorterMode.Rest, SorterRules.Mode(sorter.Config, 1));
             Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 0), "one outlet takes the rest");
             yield return GameDriver.Evidence("Geb02_Sortieren");
@@ -392,7 +395,7 @@ namespace PlanetHarvest.Tests
             GameDriver.Click(PlanetHarvest.UI.SorterScreen.SplitButton);
             yield return null;
             Assert.IsTrue(SorterRules.Splits(sorter.Config));
-            Assert.IsNull(GameDriver.Find(PlanetHarvest.UI.SorterScreen.RestPrefix + 1), "the lanes of sorting are gone");
+            Assert.IsNull(GameDriver.Find(PlanetHarvest.UI.SorterScreen.MaterialPrefix + 1), "the rows of sorting are gone");
             AssertRatio(sorter, 50, 50, 0);
             var events = UnityEngine.EventSystems.EventSystem.current;
             var right = new UnityEngine.EventSystems.AxisEventData(events) { moveDir = UnityEngine.EventSystems.MoveDirection.Right };
@@ -419,6 +422,15 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(SorterMode.Rest, SorterRules.Mode(sorter.Config, 1), "the sorting rules came back");
             yield return game.Press(Key.Escape);
             Assert.AreEqual(FieldMenu.Closed, game.Miner.Menu);
+        }
+
+        /// <summary>Opens the row of outlet B and takes an entry of its list.</summary>
+        private static IEnumerator Choose(int option)
+        {
+            GameDriver.Click(PlanetHarvest.UI.SorterScreen.MaterialPrefix + 1);
+            yield return null;
+            GameDriver.Click(PlanetHarvest.UI.CasingDropdown.OptionName + option);
+            yield return null;
         }
 
         private static void AssertRatio(Building sorter, int a, int b, int c)

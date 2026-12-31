@@ -9,22 +9,23 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of the hangar of the salvage drones: on top the island they work on, floating, filled with what is left of it,
-    /// and how many drones are out; below one large tile per drone of the hangar's level with what it does now and a ring
+    /// Face of the hangar of the salvage drones, all on one glass: on top the island they work on, floating, filled with what
+    /// is left of it, beside it that amount and how many drones are out as key figures; below one large tile per drone of the hangar's level with what it does now and a ring
     /// for how far it is (way out, island cleared, way home). The drones come from the compact list a guest has as well
     /// (<see cref="DroneFleet.CaptureViews"/>); how much of an island is left only the host knows, a guest sees it whole.
     /// </summary>
     public sealed class HangarFace : DevicePart
     {
         public const string PartName = "Drohnenhangar", TilePrefix = "Drohnenplatz:";
-        private const float JobHeight = 150, TilesY = 160, Gap = 8, LabelHeight = 32;
+        private const float Width = 480, Height = 420, Edge = 12, TilesY = 156, Gap = CasingKit.Gap, LabelHeight = 32;
 
         /// <summary>What a drone does, as the tile tells it apart.</summary>
         private enum Doing { Docked, Out, Cutting, Waiting, Home }
 
         private sealed class Tile
         {
-            public RectTransform Box, Badge;
+            public Image Plate;
+            public RectTransform Badge;
             public Glide Ring;
             public DroneShape Drone;
             public Image BadgePicture;
@@ -41,32 +42,34 @@ namespace PlanetHarvest.UI
         private readonly List<DroneView> views = new List<DroneView>(12);
         private IslandShape island;
         private DroneShape worker;
-        private Image material;
         private FlowDashes beam;
-        private BigNumber left, away;
+        private CasingStat left, away;
         private int laidOut, shownId, revision = -1, cellsSeen = -1, awaySeen = -1;
 
         protected override string ObjectName => PartName;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
 
         protected override void Build(float w, float h)
         {
-            var job = ScreenKit.Panel(root, "Auftrag", 0, 0, w, JobHeight, 18).rectTransform;
-            worker = DroneShape.Create(job, "Drohne", 82, 4, 36);
-            beam = UiFaces.Arrow(job, "Schneidstrahl", 88, 38, 24, 16, UiKit.Cyan, -90, 2);
-            island = IslandShape.Create(job, "Insel", 20, 60, 160, 78);
-            left = UiFaces.Number(job, "Rest", 206, 8, w - 206 - 50, 32);
-            material = UiKit.Picture(job, "Material", null, w - 46, 14, 34, 34);
-            away = UiFaces.Number(job, "Unterwegs", 206, 78, w - 206 - 12, 32);
+            const float statX = 204, statHeight = 60;
+            var glass = CasingKit.Pane(root, "Auftrag", 0, 0, w, h, false).rectTransform;
+            worker = DroneShape.Create(glass, "Drohne", 82, 8, 36);
+            beam = UiFaces.Arrow(glass, "Schneidstrahl", 88, 42, 24, 16, CasingKit.Readout, -90, 2);
+            island = IslandShape.Create(glass, "Insel", 20, 64, 160, 78);
+            left = CasingGauges.Stat(glass, "Rest", statX, Edge, w - statX - Edge, statHeight, IconKit.Get(Icon.Gem));
+            away = CasingGauges.Stat(glass, "Unterwegs", statX, Edge + statHeight + Gap, w - statX - Edge, statHeight, IconKit.Get(Icon.Drone), true);
             for (int i = 0; i < tiles.Length; i++)
             {
-                var tile = tiles[i] = new Tile { Box = ScreenKit.Panel(root, TilePrefix + i, 0, 0, 0, 0, 16).rectTransform };
-                tile.Ring = UiGauges.Ring(tile.Box, "Ring", 0, 0, 0, UiKit.Cyan, 7);
-                tile.Drone = DroneShape.Create(tile.Box, "Drohne", 0, 0, 0);
-                tile.BadgePicture = UiKit.Picture(tile.Box, "Zustandssymbol", null, 0, 0, 22, 22);
+                var tile = tiles[i] = new Tile { Plate = CasingKit.Tile(glass, TilePrefix + i, 0, 0, 0, 0) };
+                var box = tile.Plate.rectTransform;
+                tile.Ring = UiGauges.Ring(box, "Ring", 0, 0, 0, CasingKit.Readout, 7);
+                tile.Drone = DroneShape.Create(box, "Drohne", 0, 0, 0);
+                tile.BadgePicture = CasingKit.Picture(box, "Zustandssymbol", null, 0, 0, 22, 22, Color.white);
                 tile.Badge = tile.BadgePicture.rectTransform;
                 tile.Badge.pivot = new Vector2(.5f, .5f);
                 tile.Badge.anchoredPosition = new Vector2(20, -20);
-                tile.State = Text(tile.Box, "Zustand", 0, 0, 0, LabelHeight, 13, UiKit.Paper, TextRole.Hint, true, TextAlignmentOptions.Center);
+                tile.State = CasingKit.Text(box, "Zustand", 0, 0, 0, LabelHeight, 13, CasingKit.Cream, TextRole.Hint, true, TextAlignmentOptions.Center);
             }
         }
 
@@ -76,15 +79,18 @@ namespace PlanetHarvest.UI
             if (laidOut == count) return;
             laidOut = count;
             awaySeen = -1;
+            away.Bar.Shape.Count = Mathf.Max(1, count);
+            away.Bar.Shape.Thickness = count > 1 ? 4 : 0;
             int perLine = count > 4 ? 3 : 2, lines = (count + perLine - 1) / perLine;
-            float w = (BuildingScreen.Column - (perLine - 1) * Gap) / perLine, h = (BuildingScreen.PartHeight - TilesY - (lines - 1) * Gap) / lines;
+            float w = (Width - Edge * 2 - (perLine - 1) * Gap) / perLine, h = (Height - Edge - TilesY - (lines - 1) * Gap) / lines;
             float ring = Mathf.Min(w - 40, h - LabelHeight - 14), drone = ring * .56f, x = (w - ring) * .5f, y = 8;
             for (int i = 0; i < tiles.Length; i++)
             {
                 var tile = tiles[i];
-                StoragePart.Show(tile.Box, i < count);
+                FaceParts.Show(tile.Plate, i < count);
                 if (i >= count) continue;
-                Place(tile.Box, i % perLine * (w + Gap), TilesY + i / perLine * (h + Gap), w, h);
+                Place(tile.Plate.rectTransform, Edge + i % perLine * (w + Gap), TilesY + i / perLine * (h + Gap), w, h);
+                CasingKit.Slice(tile.Plate, CasingArt.Tile);
                 Place((RectTransform)tile.Ring.transform, x, y, ring, ring);
                 Place(tile.Drone.rectTransform, (w - drone) * .5f, y + (ring - drone) * .5f, drone, drone);
                 Place(tile.State.rectTransform, 5, h - LabelHeight - 3, w - 10, LabelHeight);
@@ -110,6 +116,8 @@ namespace PlanetHarvest.UI
                 shownId = target.Id;
                 revision = Localization.Revision;
                 cellsSeen = awaySeen = -1;
+                left.SetCaption(Localization.Text("hangar.left"));
+                away.SetCaption(Localization.Text("hangar.out"));
                 foreach (var tile in tiles)
                 {
                     tile.Shown = -1;
@@ -136,7 +144,7 @@ namespace PlanetHarvest.UI
             FillJob(fleet, bestSlot, best == 2);
             if (flying == awaySeen) return;
             awaySeen = flying;
-            away.Set(Localization.Format("unit.count", flying), Localization.Format("hangar.of", count), Localization.Text("hangar.out"));
+            away.Set(Localization.Format("works.share", flying, count), flying / (float)Mathf.Max(1, count));
         }
 
         /// <summary>The drone itself (host and solo; null on a guest).</summary>
@@ -239,13 +247,12 @@ namespace PlanetHarvest.UI
             if (beam.gameObject.activeSelf != cutting) beam.gameObject.SetActive(cutting);
             beam.Rate = cutting ? 1.6f : 0;
 
-            StoragePart.Show(left.Root, cells >= 0);
-            bool pictured = kind != MaterialId.None;
-            if (material.gameObject.activeSelf != pictured) material.gameObject.SetActive(pictured);
-            if (pictured) material.sprite = GameIcons.Material(kind);
-            if (cells < 0 || cells == cellsSeen) return;
+            FaceParts.Show(left.Tile, cells >= 0);
+            if (cells < 0) return;
+            left.Picture.sprite = GameIcons.Material(kind);
+            if (cells == cellsSeen) return;
             cellsSeen = cells;
-            left.Set(Localization.Format("unit.count", cells), Localization.Text("hangar.volume"), Localization.Text("hangar.left"));
+            left.Set(Localization.Format("unit.m3", Localization.Number(cells)));
         }
     }
 

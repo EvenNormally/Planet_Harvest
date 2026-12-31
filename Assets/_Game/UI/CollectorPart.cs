@@ -9,118 +9,104 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of a collection drone station (part of the building window, ENTSCHEIDUNGEN.md #306): the circle as a map (the
-    /// ring shows how much of the possible radius is used, the dots are the robot boxes in it), radius, threshold, one
-    /// material or all, the drones as pips, the station's own store as a bar by material, every box or only the chosen ones,
-    /// and the boxes as tiles with their fill; a click on a tile takes a box out or in. Every change goes through
-    /// <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
+    /// Face of a collection drone station (part of the building window, ENTSCHEIDUNGEN.md #306). On the glass the circle as
+    /// a map (the ring shows how much of the possible radius is used, the dots are the robot boxes in it), beside it the
+    /// boxes as rows with their fill and a check for "gets emptied", below both the drones and the station's own store. On
+    /// the paint radius and threshold as steppers, every box or only the chosen ones, and one material or all. Every change
+    /// goes through <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class CollectorPart : DevicePart
     {
         public const string PartName = "Sammelbereich";
         public const string ModePrefix = "SammelArt:", RowPrefix = "SammelKiste:", MaterialButton = "SammelMaterial", RadiusName = "SammelRadius",
             ThresholdName = "SammelSchwelle";
-        /// <summary>One tile per robot the planet can hold (5 precision robots, 4 sweepers, 6 giants).</summary>
-        private const int Tiles = 15, PerLine = 3, RadiusStep = 10, ThresholdStep = 10, MostDrones = 6, MostClaims = 2;
-        private const float MapSize = 128, DotSize = 9, StepperWidth = 256;
+        /// <summary>One row per robot the planet can hold (5 precision robots, 4 sweepers, 6 giants).</summary>
+        private const int Rows = 15, RadiusStep = 10, ThresholdStep = 10, MostClaims = 2;
+        private const float Width = 600, GlassHeight = 282, Line = 40, LineGap = 6, Height = GlassHeight + CasingKit.Gap + Line * 2 + LineGap;
+        private const float MapAt = 12, MapSize = 192, DotSize = 11, RowHeight = 34;
 
-        private sealed class Tile
+        private sealed class Row
         {
-            public int Crate;
+            public int Crate, PercentSeen = -1;
             public Button Button;
             public TextMeshProUGUI Title, Share;
-            public Glide Fill;
-            public Image Dot;
+            public CasingGlide Fill;
+            public Image Dot, Frame, Tick;
             public readonly Image[] Claims = new Image[MostClaims];
         }
 
-        private readonly Button[] modes = new Button[2];
-        private readonly TextMeshProUGUI[] modeLabels = new TextMeshProUGUI[2];
-        private readonly Tile[] tiles = new Tile[Tiles];
-        private Image[] drones;
-        private Image stationIcon, materialIcon;
+        private readonly Row[] rows = new Row[Rows];
+        private Image stationIcon;
         private Glide ring;
-        private Button material;
-        private TextMeshProUGUI radius, threshold, materialLabel, heading, legend, none, droneLabel, storeName, storeText;
-        private UiShape storeBar;
-        private Written storeSeen;
+        private CasingStepper radius, threshold;
+        private CasingSwitch mode;
+        private CasingDropdown material;
+        private CasingStat drones, store;
+        private UiShape storeMix;
+        private ScrollRect scroll;
+        private TextMeshProUGUI heading, none;
+        private int revision = -1;
+        private long storeSeen = -1, roomSeen = -1;
 
         protected override string ObjectName => PartName;
-        public override GameObject First => modes[0].gameObject;
+        public override Vector2 Size => new Vector2(Width, Height);
+        public override bool Glazed => false;
+        public override GameObject First => mode.Buttons[0].gameObject;
 
         protected override void Build(float w, float h)
         {
-            const float station = 34;
-            var settings = ScreenKit.Panel(root, "Einstellungen", 0, 0, w, 176, 14).rectTransform;
-            ring = UiGauges.Ring(settings, "Umkreis", 10, 8, MapSize, UiKit.Cyan, 5);
-            stationIcon = UiKit.Picture(settings, "Station", null, 10 + (MapSize - station) * .5f, 8 + (MapSize - station) * .5f, station, station);
-            float x = w - StepperWidth - 10;
-            radius = Stepper(settings, RadiusName, x, 8, direction => Apply(CollectorRules.With(Config, CollectorRules.RadiusField,
-                Mathf.Clamp(CollectorRules.Radius(Config, Level) + direction * RadiusStep, RadiusStep, CollectorRules.RadiusOf(Level)))));
-            threshold = Stepper(settings, ThresholdName, x, 40, direction => Apply(CollectorRules.With(Config, CollectorRules.ThresholdField,
-                Mathf.Clamp(CollectorRules.Threshold(Config) + direction * ThresholdStep, 0, 100))));
-            (material, materialLabel) = Pill(settings, MaterialButton, x, 72, StepperWidth, 28, 12, NextMaterial, ButtonVoice.Step);
-            materialIcon = UiKit.Picture((RectTransform)material.transform, "Material", null, 9, 5, 18, 18);
-            drones = ScreenKit.Pips(settings, 16, 150, MostDrones, 16);
-            droneLabel = Text(settings, "Drohnen", x, 104, StepperWidth, 20, 12, UiKit.Paper, TextRole.Caption);
-            storeName = Text(settings, "Lager", x, 126, 90, 20, 12, UiKit.Cyan, TextRole.Caption, true);
-            storeText = Text(settings, "Lagermenge", x + 94, 126, StepperWidth - 94, 20, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
-            storeBar = UiGauges.Stack(settings, "Lagerbalken", x, 149, StepperWidth, 16);
+            const float station = 44, listX = MapAt + MapSize + 14, listY = 36, statHeight = 56, statY = GlassHeight - statHeight - 10;
+            var glass = CasingKit.Pane(root, "Umgebung", 0, 0, w, GlassHeight, false).rectTransform;
+            ring = UiGauges.Ring(glass, "Umkreis", MapAt, MapAt, MapSize, CasingKit.Readout, 6);
+            stationIcon = CasingKit.Picture(glass, "Station", null, MapAt + (MapSize - station) * .5f, MapAt + (MapSize - station) * .5f, station, station,
+                Color.white);
 
-            float half = (w - 8) * .5f;
-            for (int i = 0; i < 2; i++)
-            {
-                int mode = i;
-                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (half + 8), 182, half, 28, 12,
-                    () => Apply(CollectorRules.With(Config, CollectorRules.ModeField, mode)), ButtonVoice.Tab);
-            }
-            heading = Text(root, "Kisten", 2, 213, 210, 16, 12, UiKit.Cyan, TextRole.Caption, true);
-            legend = Text(root, "Legende", 214, 213, w - 216, 16, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
-            const float tilesY = 232, gap = 5;
-            float width = (w - gap * (PerLine - 1)) / PerLine, step = (h - tilesY + gap) / (Tiles / PerLine);
-            for (int i = 0; i < Tiles; i++) tiles[i] = MakeTile(settings, i, i % PerLine * (width + gap), tilesY + i / PerLine * step, width, step - gap);
-            none = Text(root, "KeineKiste", 2, tilesY + 2, w - 4, 50, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            float listWidth = w - listX - 12;
+            heading = CasingKit.Text(glass, "Kisten", listX + 2, 10, listWidth - 4, 22, 14, CasingKit.Cream, TextRole.Caption, true);
+            scroll = CasingControls.Scroll(glass, "Kistenliste", listX, listY, listWidth, statY - listY - 8);
+            for (int i = 0; i < Rows; i++) rows[i] = MakeRow(glass, i, listWidth - CasingControls.ScrollInset);
+            none = CasingKit.Text(glass, "KeineKiste", listX + 16, listY + 12, listWidth - 32, 64, 14, CasingKit.Dim, TextRole.Body, false,
+                TextAlignmentOptions.TopLeft);
+
+            float stat = (w - 12 * 2 - CasingKit.Gap) * .5f;
+            drones = CasingGauges.Stat(glass, "Drohnen", 12, statY, stat, statHeight, IconKit.Get(Icon.Drone), true);
+            store = CasingGauges.Stat(glass, "Lager", 12 + stat + CasingKit.Gap, statY, stat, statHeight, IconKit.Get(Icon.Backpack), true);
+            // The store shows what lies in it, so its bar is made of the colours of the materials.
+            store.Bar.gameObject.SetActive(false);
+            storeMix = UiGauges.Stack(store.Tile.rectTransform, "Lagerbalken", 10, statHeight - 15, stat - 20, 6);
+
+            const float choiceWidth = 224;
+            float y = GlassHeight + CasingKit.Gap, half = (w - CasingKit.Gap) * .5f;
+            radius = CasingControls.Stepper(root, RadiusName, 0, y, half, Line, () => StepRadius(-1), () => StepRadius(1));
+            threshold = CasingControls.Stepper(root, ThresholdName, half + CasingKit.Gap, y, half, Line, () => StepThreshold(-1), () => StepThreshold(1));
+            y += Line + LineGap;
+            mode = CasingControls.Switch(root, "SammelArt", 0, y, w - choiceWidth - CasingKit.Gap, Line, 2,
+                index => Apply(CollectorRules.With(Config, CollectorRules.ModeField, index)));
+            for (int i = 0; i < mode.Buttons.Length; i++) mode.Buttons[i].name = ModePrefix + i;
+            // More materials than an open list holds: the row opens a page.
+            material = CasingControls.Dropdown(root, MaterialButton, w - choiceWidth, y, choiceWidth, Line, string.Empty, IconKit.Get(Icon.Gem));
+            material.Button.onClick.AddListener(OpenMaterials);
         }
 
-        private Tile MakeTile(RectTransform map, int index, float x, float y, float w, float h)
+        private Row MakeRow(RectTransform map, int index, float w)
         {
-            var tile = new Tile();
-            (tile.Button, tile.Title) = Pill(root, RowPrefix + index, x, y, w, h, 12, () => Toggle(index), ButtonVoice.None);
-            var box = (RectTransform)tile.Button.transform;
-            UiText.Apply(tile.Title, TextRole.Caption, 12);
-            tile.Title.name = "Name";
-            tile.Title.alignment = TextAlignmentOptions.MidlineLeft;
-            tile.Title.rectTransform.anchoredPosition = new Vector2(8, -1);
-            tile.Title.rectTransform.sizeDelta = new Vector2(w - 50, 16);
-            tile.Share = Text(box, "Zustand", w - 41, 1, 35, 16, 11, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
-            tile.Fill = UiGauges.Segments(box, "Füllung", 8, 18, w - 36, 5, 8, UiKit.Orange);
+            const float check = 20, share = 46, claim = 16;
+            float claimsX = w - MostClaims * (claim + 2) - 6, shareX = claimsX - share - 8, barX = 146;
+            var row = new Row();
+            row.Button = CasingControls.ListRow(scroll.content, RowPrefix + index, 0, index * RowHeight, w, RowHeight - 2, () => Toggle(index),
+                ButtonVoice.None, scroll);
+            var rect = (RectTransform)row.Button.transform;
+            (row.Frame, row.Tick) = CasingControls.Check(rect, "Wahl", 8, (RowHeight - 2 - check) * .5f, check);
+            row.Title = CasingKit.Text(rect, "Name", 38, 0, barX - 44, RowHeight - 2, 14, CasingKit.Cream, TextRole.Value, true);
+            row.Fill = CasingGauges.Bar(rect, "Füllung", barX, (RowHeight - 2 - 8) * .5f, shareX - barX - 8, 8, 1, CasingKit.Readout);
+            row.Share = CasingKit.Text(rect, "Zustand", shareX, 0, share, RowHeight - 2, 13, CasingKit.Cream, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < MostClaims; i++)
-            {
                 // A drone at this box or on its way to it.
-                var claim = tile.Claims[i] = UiKit.Box(box, w - 23 + i * 8, 18, 6, 6, UiKit.Cyan);
-                claim.name = "Drohne";
-                UiKit.Round(claim, 6);
-            }
-            tile.Dot = UiKit.Box(map, 0, 0, DotSize, DotSize, UiKit.Mint);
-            tile.Dot.name = "Kistenpunkt";
-            UiKit.Round(tile.Dot, 6);
-            return tile;
-        }
-
-        /// <summary>"−  value  +" in one line; returns the value label.</summary>
-        private static TextMeshProUGUI Stepper(RectTransform parent, string name, float x, float y, System.Action<int> step)
-        {
-            const float height = 28, button = 38;
-            var box = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-            box.SetParent(parent, false);
-            box.anchorMin = box.anchorMax = box.pivot = new Vector2(0, 1);
-            box.anchoredPosition = new Vector2(x, -y);
-            box.sizeDelta = new Vector2(StepperWidth, height);
-            var (_, down) = Pill(box, name + ":-", 0, 0, button, height, 14, () => step(-1), ButtonVoice.Step);
-            var (_, up) = Pill(box, name + ":+", StepperWidth - button, 0, button, height, 14, () => step(1), ButtonVoice.Step);
-            down.text = "−";
-            up.text = "+";
-            return Text(box, "Wert", button + 4, 0, StepperWidth - 2 * button - 8, height, 13, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
+                row.Claims[i] = CasingKit.Picture(rect, "Drohne", IconKit.Get(Icon.Drone, CasingKit.Readout), claimsX + i * (claim + 2),
+                    (RowHeight - 2 - claim) * .5f, claim, claim, Color.white);
+            row.Dot = CasingKit.Picture(map, "Kistenpunkt", CasingArt.Light, 0, 0, DotSize, DotSize, CasingKit.LampOk);
+            return row;
         }
 
         private Building Station => mining.Buildings.Ledger.Find(target.Id);
@@ -134,24 +120,41 @@ namespace PlanetHarvest.UI
             window.Redraw();
         }
 
+        private void StepRadius(int direction) => Apply(CollectorRules.With(Config, CollectorRules.RadiusField,
+            Mathf.Clamp(CollectorRules.Radius(Config, Level) + direction * RadiusStep, RadiusStep, CollectorRules.RadiusOf(Level))));
+
+        private void StepThreshold(int direction) => Apply(CollectorRules.With(Config, CollectorRules.ThresholdField,
+            Mathf.Clamp(CollectorRules.Threshold(Config) + direction * ThresholdStep, 0, 100)));
+
         private void Toggle(int index)
         {
-            int crate = tiles[index].Crate;
+            int crate = rows[index].Crate;
             if (crate <= 0) return;
             bool on = !CollectorRules.Listed(Config, crate);
             UiSound.Toggle(on);
             Apply(CollectorRules.WithListed(Config, crate, on));
         }
 
-        private void NextMaterial()
+        /// <summary>Everything, or exactly one material of the program; the click on a row applies it.</summary>
+        private void OpenMaterials()
         {
             var program = mining.Elevator ? mining.Elevator.Freight.Program : null;
-            if (program == null) return;
-            var current = CollectorRules.Material(Config);
-            int at = -1;
-            for (int i = 0; i < program.Materials.Count; i++) if (program.Materials[i].Id == current) at = i;
-            var next = at + 1 < program.Materials.Count ? program.Materials[at + 1].Id : MaterialId.None;
-            Apply(CollectorRules.With(Config, CollectorRules.MaterialField, (int)next));
+            if (program == null || Station == null) return;
+            var now = CollectorRules.Material(Config);
+            MaterialId At(int index) => index == 0 ? MaterialId.None : program.Materials[index - 1].Id;
+            window.Pick.Open(Localization.Text("works.collector.material"), program.Materials.Count + 1,
+                index => index == 0 ? Localization.Text("dock.material.all") : At(index).Name(),
+                index => index == 0 ? IconKit.Get(Icon.Gem) : GameIcons.Material(At(index)),
+                index => At(index) == now,
+                (chosen, count) =>
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (!chosen[i]) continue;
+                        Apply(CollectorRules.With(Config, CollectorRules.MaterialField, (int)At(i)));
+                        return;
+                    }
+                }, true);
         }
 
         /// <summary>Name of a robot box: robot class and number.</summary>
@@ -161,51 +164,53 @@ namespace PlanetHarvest.UI
             return Localization.Format("collector.crate", Localization.Text("collector.class." + (int)kind), robot);
         }
 
-        /// <summary>The same, short enough for a tile.</summary>
+        /// <summary>The same, short enough for a row.</summary>
         private static string ShortName(int crate)
         {
             RobotBox.TryParse(crate, out var kind, out int robot);
             return Localization.Format("fleet.crate." + (int)kind, robot);
         }
 
-        private static void Switch(Component part, bool on)
-        {
-            if (part.gameObject.activeSelf != on) part.gameObject.SetActive(on);
-        }
-
         protected override void Fill()
         {
             var station = Station;
             if (station == null) return;
+            if (revision != Localization.Revision)
+            {
+                revision = Localization.Revision;
+                storeSeen = roomSeen = -1;
+                foreach (var row in rows) row.PercentSeen = -1;
+                drones.SetCaption(Localization.Text("works.drones"));
+                store.SetCaption(Localization.Text("storage.head.stock"));
+            }
             var config = Config;
-            int level = station.Level, reach = CollectorRules.Radius(config, level);
-            radius.text = Localization.Format("collector.radius", reach);
-            threshold.text = Localization.Format("collector.threshold", CollectorRules.Threshold(config));
-            ring.Set(reach / (float)CollectorRules.RadiusOf(level));
+            int level = station.Level, reach = CollectorRules.Radius(config, level), most = CollectorRules.RadiusOf(level), full = CollectorRules.Threshold(config);
+            radius.Write(Localization.Format("collector.radius", reach));
+            radius.Allow(reach > RadiusStep, reach < most);
+            threshold.Write(Localization.Format("collector.threshold", full));
+            threshold.Allow(full > 0, full < 100);
+            ring.Set(reach / (float)most);
             stationIcon.sprite = GameIcons.Build(station.Entry.Id);
             var only = CollectorRules.Material(config);
-            materialLabel.text = only == MaterialId.None ? Localization.Text("dock.material.all") : Localization.Format("dock.material", only.Name());
-            materialIcon.enabled = only != MaterialId.None;
-            if (only != MaterialId.None) materialIcon.sprite = GameIcons.Material(only);
-            ScreenKit.SetActive(material, materialLabel, only != MaterialId.None);
-            bool listed = CollectorRules.OnlyListed(config);
-            for (int i = 0; i < 2; i++)
-            {
-                modeLabels[i].text = Localization.Text("collector.mode." + i);
-                ScreenKit.SetActive(modes[i], modeLabels[i], (i == 1) == listed);
-            }
+            bool one = only != MaterialId.None;
+            material.Write(one ? Localization.Format("dock.material", only.Name()) : Localization.Text("dock.material.all"));
+            material.Symbol.sprite = one ? GameIcons.Material(only) : IconKit.Get(Icon.Gem);
+            for (int i = 0; i < mode.Buttons.Length; i++) mode.SetText(i, Localization.Text("collector.mode." + i));
+            mode.Set(CollectorRules.OnlyListed(config) ? 1 : 0);
             FillStore(station.Content);
 
-            var collectors = mining.Buildings.Ledger.Collectors;
-            int away = CollectorRules.Away(collectors, station.Id), owned = CollectorRules.DronesOf(level);
-            for (int i = 0; i < MostDrones; i++) Switch(drones[i], i < owned);
-            ScreenKit.SetPips(drones, away);
-            droneLabel.text = Localization.Format("fleet.drones", away, owned, Mathf.RoundToInt(CollectorRules.SpeedOf(level)));
+            int away = CollectorRules.Away(mining.Buildings.Ledger.Collectors, station.Id), owned = CollectorRules.DronesOf(level);
+            if (drones.Bar.Shape.Count != owned)
+            {
+                drones.Bar.Shape.Count = Mathf.Max(1, owned);
+                drones.Bar.Shape.Thickness = owned > 1 ? 4 : 0;
+            }
+            drones.Set(Localization.Format("works.drones.value", away, owned, Mathf.RoundToInt(CollectorRules.SpeedOf(level))),
+                away / (float)Mathf.Max(1, owned));
 
             int inReach = FillCrates(station, config, reach);
             heading.text = Localization.Format("collector.crates", inReach);
-            legend.text = inReach > 0 ? Localization.Text("fleet.legend") : string.Empty;
-            Switch(none, inReach == 0);
+            FaceParts.Show(none, inReach == 0);
             none.text = Localization.Text("collector.noCrate");
         }
 
@@ -214,20 +219,16 @@ namespace PlanetHarvest.UI
         {
             if (content == null || content.Capacity <= 0) return;
             const long unit = HarvestInventory.CubicMetre;
-            int part = 0;
-            for (int m = 1; m < HarvestInventory.MaterialSlots && part < UiShape.MaxParts; m++)
-            {
-                long amount = content.AmountOf((MaterialId)m);
-                if (amount > 0) storeBar.SetPart(part++, (float)((double)amount / content.Capacity), IconKit.MaterialColor((MaterialId)m));
-            }
-            storeBar.TrimParts(part);
-            storeText.color = content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
-            if (!storeSeen.Changed(content.Amount / unit, content.Capacity)) return;
-            storeName.text = Localization.Text("storage.head.stock");
-            storeText.text = Localization.Format("device.fill", content.Amount / unit, content.Capacity / unit);
+            FaceParts.Mix(storeMix, content);
+            store.Value.color = content.Free <= 0 ? CasingKit.LampWarn : CasingKit.Cream;
+            long held = content.Amount / unit, room = content.Capacity / unit;
+            if (held == storeSeen && room == roomSeen) return;
+            storeSeen = held;
+            roomSeen = room;
+            store.Set(Localization.Format("device.fill", held, room));
         }
 
-        /// <summary>Tiles and map dots of the boxes in the circle; returns how many there are.</summary>
+        /// <summary>Rows and map dots of the boxes in the circle; returns how many there are.</summary>
         private int FillCrates(Building station, int[] config, int reach)
         {
             var pad = mining.Buildings.PadOf(station.Id);
@@ -242,35 +243,42 @@ namespace PlanetHarvest.UI
                 var crate = crates[i];
                 if (!CollectorRules.InReach(pad.Value, crate, reach)) continue;
                 inReach++;
-                if (used >= Tiles) continue;
-                var tile = tiles[used++];
-                tile.Crate = crate.Key;
-                Switch(tile.Button, true);
-                Switch(tile.Dot, true);
+                if (used >= Rows) continue;
+                var row = rows[used++];
+                row.Crate = crate.Key;
+                FaceParts.Show(row.Button, true);
+                FaceParts.Show(row.Dot, true);
                 var hopper = crate.Hopper;
                 float fill = hopper != null && hopper.Capacity > 0 ? (float)((double)hopper.Amount / hopper.Capacity) : 0;
                 bool works = CollectorRules.Selected(config, crate.Key);
-                tile.Title.text = ShortName(crate.Key);
-                ScreenKit.SetActive(tile.Button, tile.Title, works);
-                tile.Title.color = works ? UiKit.Paper : UiKit.Muted;
-                tile.Share.text = Localization.Format("unit.percent", Mathf.RoundToInt(fill * 100));
-                tile.Fill.Set(fill);
-                tile.Fill.Shape.color = works ? UiKit.Orange : UiKit.Steel;
+                row.Title.text = ShortName(crate.Key);
+                row.Title.color = works ? CasingKit.Cream : CasingKit.Dim;
+                CasingControls.SetCheck(row.Frame, row.Tick, works);
+                int percent = Mathf.RoundToInt(fill * 100);
+                if (percent != row.PercentSeen)
+                {
+                    row.PercentSeen = percent;
+                    row.Share.text = Localization.Format("unit.percent", percent);
+                }
+                row.Fill.Set(fill);
+                row.Fill.Shape.color = works ? CasingKit.Readout : UiKit.Steel;
                 int claimed = CrateClaims.Claimed(collectors, crate.Key);
-                for (int c = 0; c < MostClaims; c++) Switch(tile.Claims[c], c < claimed);
+                for (int c = 0; c < MostClaims; c++) FaceParts.Show(row.Claims[c], c < claimed);
 
                 Vector3 offset = crate.Local - pad.Value;
                 var at = new Vector2(Vector3.Dot(offset, east), Vector3.Dot(offset, north)) / Mathf.Max(1, reach);
-                at = Vector2.ClampMagnitude(at, 1) * (MapSize * .5f - 4 - DotSize * .5f);
-                tile.Dot.rectTransform.anchoredPosition = new Vector2(10 + (MapSize - DotSize) * .5f + at.x, -(8 + (MapSize - DotSize) * .5f) + at.y);
-                tile.Dot.color = works ? UiKit.Mint : UiKit.Steel;
+                at = Vector2.ClampMagnitude(at, 1) * (MapSize * .5f - 6 - DotSize * .5f);
+                const float middle = MapAt + (MapSize - DotSize) * .5f;
+                row.Dot.rectTransform.anchoredPosition = new Vector2(middle + at.x, -middle + at.y);
+                row.Dot.color = works ? CasingKit.LampOk : UiKit.Steel;
             }
-            for (int i = used; i < Tiles; i++)
+            for (int i = used; i < Rows; i++)
             {
-                tiles[i].Crate = 0;
-                Switch(tiles[i].Button, false);
-                Switch(tiles[i].Dot, false);
+                rows[i].Crate = 0;
+                FaceParts.Show(rows[i].Button, false);
+                FaceParts.Show(rows[i].Dot, false);
             }
+            CasingControls.SetScrollHeight(scroll, used * RowHeight);
             return inReach;
         }
     }

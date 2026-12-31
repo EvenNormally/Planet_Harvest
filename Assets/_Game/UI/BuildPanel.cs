@@ -14,8 +14,9 @@ namespace PlanetHarvest.UI
 {
     /// <summary>
     /// Build plan (FieldMenu.Build; V / d-pad up anywhere on foot, key 7, R3 during a preview, plan §2): a visual
-    /// catalogue in the style of the inventory reference. Six category pills on top (only the active category's cards
-    /// are shown), a three-column card grid that scrolls, and a detail view of the selected card on the right.
+    /// catalogue in a window of the "Gehäuse" look (<see cref="CasingFrame"/>). Seven categories in one switch on top (only the
+    /// active category's cards are shown), a glass with a three-column card grid that scrolls, and on the right the glass with
+    /// the selected card in detail, below it the keys "Hotbar zuweisen" and the yellow "Platzieren".
     /// <para>Cards: every <see cref="BuildingCatalog"/> entry and every <see cref="ConstructionCatalog"/> part; the
     /// licences of beams and building stages are sold aboard the station (<see cref="Progression.UpgradeLicenses"/>). A card shows the baked model picture (<see cref="GameIcons.Build"/>),
     /// built / limit or the one reason it is locked, the name, two key numbers of <see cref="BuildCardFacts"/> with a
@@ -29,8 +30,8 @@ namespace PlanetHarvest.UI
     /// Locked or unaffordable entries name exactly one reason (<see cref="BuildingRegistry.Problem"/>); browsing costs
     /// nothing. V/R3, RMB, Esc/Start, B, I and Select close the panel (<see cref="EarthMining"/>); while the hotbar
     /// overlay is open, <see cref="Modal"/> is true and Esc/B/RMB only close the overlay.</para>
-    /// <para>States that look different: active category and selected card (dark teal tile with the cyan light strip; the
-    /// card drives the detail view), keyboard/pad focus (ochre ring), locked (ochre padlock and reason).</para>
+    /// <para>States that look different: active category and selected card (lighter tile with the cyan light strip; the
+    /// card drives the detail view), keyboard/pad focus (cyan ring), locked (ochre padlock, lamp and reason).</para>
     /// <para>No per-frame allocation: texts are rebuilt only when a shown value changed (signature of credits,
     /// contracts, buildings, devices, pins, language and input device) or the selection changed.</para>
     /// <para>Names follow Docs/QA/Testvertrag.md: veil "Baupanel", balance "Guthaben", button "Abbauen", categories
@@ -52,12 +53,11 @@ namespace PlanetHarvest.UI
         /// <summary>Category pills: <see cref="BuildingCategory"/> 0..6.</summary>
         public const int Categories = 7;
 
-        // Layout in reference pixels (ScreenKit.Veil scales the sheet to the screen).
-        private const float Width = 1180, Height = 700, PillY = 66, PillW = 154, PillH = 40, PillGap = 8, PillX = 24,
-            BodyY = 116, BodyH = 524, GridX = 20, GridW = 792, DetailX = 824, DetailW = 336, FooterY = 656,
-            CardW = 244, CardH = 196, GapX = 12, GapY = 14, Inset = 6, ViewportX = 12, ViewportY = 12, ViewportH = 500,
-            BarW = 66, RowY = 200, RowStep = 21;
-        private const int Columns = 3, CardFacts = 2, Rows = 7, FactRowStart = 4, BarSegments = 8;
+        // Layout in reference pixels: the window, then places in its body (CasingFrame scales the window to the screen).
+        private const float Width = 1180, Height = 688, SwitchH = 44, BodyY = 52, BodyH = 526, GridW = 792, DetailX = 800, DetailW = 348,
+            PaneH = 472, KeyY = 480, FooterY = 583, CardW = 246, CardH = 196, GapX = 11, GapY = 12, Inset = 6, ViewportH = BodyH - 8,
+            BarW = 66, PriceY = 200, RowY = 236, RowStep = 20;
+        private const int Columns = 3, CardFacts = 2, Rows = 6, FactRowStart = 3, BarSegments = 8;
         private const string CancelAction = "Build/Cancel", RemoveAction = "Build/Remove", MoveAction = "Build/Move",
             UpgradeAction = "Build/Upgrade";
 
@@ -70,6 +70,8 @@ namespace PlanetHarvest.UI
         private static readonly string[] SlotKeys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
         private static readonly Key[] DigitKeys =
             { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
+        /// <summary>Tint of the picture of a locked entry: there, but not lit.</summary>
+        private static readonly Color32 LockedTint = new Color32(118, 128, 146, 255);
         /// <summary>Symbols of the category tabs, in the order of <see cref="CategoryIds"/>.</summary>
         private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Robot, Icon.ActMine, Icon.Building, Icon.ActBuild, Icon.Seat };
 
@@ -77,7 +79,7 @@ namespace PlanetHarvest.UI
         {
             public RectTransform Rect;
             public Image Icon;
-            public Glide Bar;
+            public CasingGlide Bar;
             public TextMeshProUGUI Text;
         }
 
@@ -105,12 +107,14 @@ namespace PlanetHarvest.UI
         private sealed class SlotView
         {
             public Button Button;
-            public Image Lock;
-            public TextMeshProUGUI Key, Caption;
+            public Image Lock, Light;
+            public RectTransform Key;
+            public TextMeshProUGUI Caption;
         }
 
         private EarthMining mining;
-        private RectTransform veil, sheet, viewport, content, detail, overlay, upgradeGroup;
+        private CasingWindow window;
+        private RectTransform veil, sheet, content, detail, overlay, upgradeGroup;
         private ScrollRect scroll;
         private Card[] cards;
         private Card[] visible;
@@ -126,25 +130,24 @@ namespace PlanetHarvest.UI
             return none;
         }
         private int category, lastCategory = -1;
-        private readonly Button[] pills = new Button[Categories];
-        private readonly TextMeshProUGUI[] pillLabels = new TextMeshProUGUI[Categories];
-        private TextMeshProUGUI title, wallet, closeHint, footer, demolishLabel, linkLabel;
-        private Image detailPicture;
+        private CasingSwitch pills;
+        private CasingKey demolishKey, linkKey, placeKey, pinKey, upgradeKey, unpinKey, backKey;
+        private TextMeshProUGUI wallet, footer;
+        private Image detailPicture, detailLock, detailLamp;
         private TextMeshProUGUI detailName, detailCount, detailPurpose, detailHint;
-        private Image detailState, priceCoin, upgradeCoin;
-        private readonly Glide[] rowBars = new Glide[Rows];
-        private Glide upgradeSteps;
+        private Image priceCoin, upgradeCoin;
+        private TextMeshProUGUI priceCaption;
+        private CasingReadout price;
+        private readonly CasingGlide[] rowBars = new CasingGlide[Rows];
+        private CasingGlide upgradeSteps;
         private readonly TextMeshProUGUI[] rowKeys = new TextMeshProUGUI[Rows], rowValues = new TextMeshProUGUI[Rows];
-        private TextMeshProUGUI upgradeTitle, upgradePrice, upgradeFactsText, upgradeStatus, upgradeLabel;
-        private Button upgradeButton, placeButton, pinButton;
-        private TextMeshProUGUI placeLabel, pinLabel;
+        private TextMeshProUGUI upgradeTitle, upgradePrice, upgradeFactsText, upgradeStatus;
         private string[] upgradeNames;
         private float[] upgradeClicks;
         private string upgradeLine;
         private int upgradeIndex = -1;
         private readonly SlotView[] slots = new SlotView[Hotbar.MaxSlots];
-        private TextMeshProUGUI overlayTitle, overlayHint, overlayKeys, unpinLabel, backLabel;
-        private Button unpinButton, backButton;
+        private TextMeshProUGUI overlayTitle, overlayHint, overlayKeys;
         private string overlayMessage;
         private bool overlayMessageGood, overlayOpen;
         private int overlayOpenedFrame = -1, overlayClosedFrame = -1;
@@ -202,81 +205,71 @@ namespace PlanetHarvest.UI
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, ObjectName, out sheet, new Vector2(Width, Height));
-            var background = sheet.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
+            window = CasingFrame.Window(screen, ObjectName, new Vector2(Width, Height), WindowPlace.Centre, Close);
+            veil = window.Root;
+            sheet = window.Main;
+            NoFocus(window.Close.Button);
             BuildHeader();
             BuildGrid();
             BuildDetail();
             BuildOverlay();
-            footer = ScreenKit.KeyHint(sheet, 28, FooterY, Width - 56, TextAlignmentOptions.Midline);
-            footer.name = "Fußzeile";
+            footer = CasingKit.Text(sheet, "Fußzeile", 0, FooterY, DetailX + DetailW, 22, 14, CasingKit.Cream, TextRole.Hint, true,
+                TextAlignmentOptions.Midline);
             category = 0;
             ShowCategory(0, false);
         }
 
-        private void BuildHeader()
+        /// <summary>The cross: the same way out as V, B and Esc.</summary>
+        private void Close()
         {
-            title = Text(sheet, "Titel", 28, 14, 300, 40, 30, UiKit.Paper, TextRole.Title, true);
-            var purse = ScreenKit.Panel(sheet, "Kontostand", 452, 16, 186, 38, 16).rectTransform;
-            UiKit.Picture(purse, "Credits", IconKit.Get(Icon.Credits), 12, 8, 22, 22);
-            wallet = Text(purse, WalletName, 42, 2, 134, 34, 20, UiKit.Selection, TextRole.Value, true);
-            Button demolish;
-            (demolish, demolishLabel) = ScreenKit.Pill(sheet, 816, 16, 150, 38, 16, Demolish, ButtonVoice.None);
-            demolish.name = DemolishName;
-            Symbol(demolish, demolishLabel, Icon.StateCross, UiKit.Paper);
-            demolish.navigation = new Navigation { mode = Navigation.Mode.None };
-            Button linker;
-            (linker, linkLabel) = ScreenKit.Pill(sheet, 652, 16, 150, 38, 16, Link);
-            linker.name = LinkName;
-            Symbol(linker, linkLabel, Icon.ActLink, UiKit.Paper);
-            linker.navigation = new Navigation { mode = Navigation.Mode.None };
-            closeHint = ScreenKit.KeyHint(sheet, 978, 20, 178, TextAlignmentOptions.MidlineRight);
-            closeHint.name = "Schließen";
-            for (int i = 0; i < Categories; i++)
-            {
-                int index = i;
-                (pills[i], pillLabels[i]) = ScreenKit.Pill(sheet, PillX + i * (PillW + PillGap), PillY, PillW, PillH, 16,
-                    () => ShowCategory(index, true), ButtonVoice.Tab);
-                pills[i].name = CategoryPrefix + CategoryIds[i];
-                Symbol(pills[i], pillLabels[i], CategoryIcons[i], UiKit.Paper);
-                pills[i].navigation = new Navigation { mode = Navigation.Mode.None };
-            }
+            if (mining && mining.Menu == FieldMenu.Build) mining.CloseBuildPanel(true);
         }
 
-        /// <summary>Puts a symbol at the left end of a tile; the caption keeps the rest.</summary>
-        private static void Symbol(Button tile, TextMeshProUGUI caption, Icon icon, Color32 colour)
+        /// <summary>Keyboard and pad focus stays on the cards; this control is reached with the pointer or its own key.</summary>
+        private static void NoFocus(Selectable control) => control.navigation = new Navigation { mode = Navigation.Mode.None };
+
+        private void BuildHeader()
         {
-            var rect = (RectTransform)tile.transform;
-            Vector2 size = rect.sizeDelta;
-            UiKit.Picture(rect, "Symbol", IconKit.Get(icon, colour), 13, (size.y - 18) / 2, 18, 18);
-            caption.rectTransform.anchoredPosition = new Vector2(38, -1);
-            caption.rectTransform.sizeDelta = new Vector2(size.x - 48, size.y - 2);
-            caption.alignment = TextAlignmentOptions.MidlineLeft;
+            // From the right: cross, demolish, link, balance. The title keeps what is left.
+            const float y = 11, h = 36, demolishX = 60, demolishW = 146, linkX = demolishX + demolishW + 8, linkW = 146,
+                purseX = linkX + linkW + 12, purseW = 190;
+            demolishKey = CasingControls.Key(window.Head, DemolishName, 0, 0, demolishW, h, Demolish, KeyLook.Plain, ButtonVoice.None, 15);
+            CasingFrame.Corner(demolishKey.Rect, demolishX, y);
+            demolishKey.SetSymbol(IconKit.Get(Icon.StateCross, CasingKit.Cream));
+            NoFocus(demolishKey.Button);
+            linkKey = CasingControls.Key(window.Head, LinkName, 0, 0, linkW, h, Link, KeyLook.Plain, ButtonVoice.Click, 15);
+            CasingFrame.Corner(linkKey.Rect, linkX, y);
+            linkKey.SetSymbol(IconKit.Get(Icon.ActLink, CasingKit.Cream));
+            NoFocus(linkKey.Button);
+            var purse = CasingKit.Sunk(window.Head, "Kontostand", 0, 0, purseW, h).rectTransform;
+            CasingFrame.Corner(purse, purseX, y);
+            CasingKit.Picture(purse, "Credits", IconKit.Get(Icon.Credits), 12, 7, 22, 22, Color.white);
+            wallet = CasingKit.Text(purse, WalletName, 42, 1, purseW - 54, h - 2, 19, CasingKit.Readout, TextRole.Value, true);
+            CasingFrame.Span(window.Title.rectTransform, CasingKit.Pad + 6, y, purseX + purseW + 12, 36);
+
+            const float part = (DetailX + DetailW) / Categories;
+            pills = CasingControls.Switch(sheet, "Kategorien", 0, 0, DetailX + DetailW, SwitchH, Categories, i => ShowCategory(i, true));
+            for (int i = 0; i < Categories; i++)
+            {
+                pills.Buttons[i].name = CategoryPrefix + CategoryIds[i];
+                NoFocus(pills.Buttons[i]);
+                // Symbol at the left end of the position; the word keeps the rest.
+                CasingKit.Picture((RectTransform)pills.Buttons[i].transform, "Symbol", IconKit.Get(CategoryIcons[i], CasingKit.Cream), 12, 8, 20, 20,
+                    Color.white);
+                var word = pills.Labels[i];
+                word.rectTransform.anchoredPosition = new Vector2(40, 0);
+                word.rectTransform.sizeDelta = new Vector2(part - 52, word.rectTransform.sizeDelta.y);
+                word.alignment = TextAlignmentOptions.MidlineLeft;
+            }
         }
 
         private void BuildGrid()
         {
-            var panel = ScreenKit.Panel(sheet, "Karten", GridX, BodyY, GridW, BodyH).rectTransform;
-            viewport = (RectTransform)new GameObject("Raster", typeof(RectTransform), typeof(RectMask2D)).transform;
-            viewport.SetParent(panel, false);
-            viewport.anchorMin = viewport.anchorMax = viewport.pivot = new Vector2(0, 1);
-            viewport.anchoredPosition = new Vector2(ViewportX, -ViewportY);
-            viewport.sizeDelta = new Vector2(ContentWidth, ViewportH);
-            var catcher = viewport.gameObject.AddComponent<Image>();
-            catcher.color = Color.clear;
-            content = (RectTransform)new GameObject("Kartenraster", typeof(RectTransform)).transform;
-            content.SetParent(viewport, false);
-            content.anchorMin = content.anchorMax = content.pivot = new Vector2(0, 1);
-            content.sizeDelta = viewport.sizeDelta;
-            scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = viewport;
-            scroll.content = content;
-            scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 30;
+            // The list is the glass itself: the cards are the tiles on it.
+            scroll = CasingControls.Scroll(sheet, "Karten", 0, BodyY, GridW, BodyH);
+            CasingKit.Slice(scroll.GetComponent<Image>(), CasingArt.Glass);
+            NoFocus(scroll.verticalScrollbar);
+            content = scroll.content;
 
             var entries = BuildingCatalog.Entries;
             var modules = ConstructionCatalog.Entries;
@@ -295,10 +288,8 @@ namespace PlanetHarvest.UI
             visible = new Card[cards.Length];
         }
 
-        /// <summary>Price on a card: left end behind the coin and right end (without a coin the text starts at 10).</summary>
-        private const float CostX = 30, CostRight = 124;
-
-        private static float ContentWidth => 2 * Inset + Columns * CardW + (Columns - 1) * GapX;
+        /// <summary>Price on a card: left end behind the coin and right end (without a coin the text starts at 12).</summary>
+        private const float CostX = 32, CostRight = 126, CostY = 167;
 
         private Card MakeCard(int index, string id, int cardCategory, BuildingEntry entry, ModuleEntry module)
         {
@@ -306,44 +297,25 @@ namespace PlanetHarvest.UI
             {
                 Id = id, Index = index, Category = Mathf.Clamp(cardCategory, 0, Categories - 1), Entry = entry, Module = module
             };
-            c.Frame = UiKit.Box(content, 0, 0, CardW, CardH, UiKit.DeepTile);
-            c.Frame.name = EntryPrefix + id;
-            UiKit.Round(c.Frame, 18);
-            c.Frame.raycastTarget = true;
+            c.Button = CatalogTile.Make(content, EntryPrefix + id, 0, 0, CardW, CardH, () => OnCardClick(c), ButtonVoice.None, out c.Light);
+            c.Frame = (Image)c.Button.targetGraphic;
             c.Rect = c.Frame.rectTransform;
-            c.Button = c.Frame.gameObject.AddComponent<Button>();
-            c.Button.targetGraphic = c.Frame;
-            UiKit.Tint(c.Button);
-            ButtonSound.Give(c.Button, ButtonVoice.None);
-            c.Button.onClick.AddListener(() => OnCardClick(c));
             c.Frame.gameObject.AddComponent<ButtonJuice>();
-            c.Light = ScreenKit.Light(c.Rect, CardH);
-            c.Light.enabled = false;
+            c.Ring = CasingControls.Focus(c.Frame, null).Frame;
 
-            var ground = UiKit.Box(c.Rect, 10, 10, 96, 84, UiKit.Ink);
-            ground.name = "Bildfeld";
-            UiKit.Round(ground, 12);
-            c.Picture = UiKit.Box(ground.rectTransform, 4, 4, 88, 76, Color.white);
-            c.Picture.name = "Bild";
+            var ground = CasingKit.Sunk(c.Rect, "Bildfeld", 10, 10, 96, 84).rectTransform;
+            c.Picture = CasingKit.Picture(ground, "Bild", null, 4, 4, 88, 76, Color.white);
             c.Picture.preserveAspect = true;
-            c.Lock = UiKit.Box(ground.rectTransform, 68, 4, 24, 24, Color.white);
-            c.Lock.name = "Schloss";
-            c.Lock.sprite = IconKit.Get(Icon.Lock, UiKit.Selection);
-            c.Lock.preserveAspect = true;
+            c.Lock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), 67, 5, 24, 24, Color.white);
             c.Lock.enabled = false;
-            c.Status = Text(c.Rect, "Status", 112, 8, 122, 46, 12, UiKit.Mint, TextRole.Body, false);
-            c.Status.alignment = TextAlignmentOptions.TopRight;
-            c.Name = Text(c.Rect, "Name", 10, 98, 224, 22, 16, UiKit.Paper, TextRole.Heading, true);
-            for (int k = 0; k < CardFacts; k++) c.Facts[k] = MakeFact(c.Rect, 10, 122 + k * 22, 224);
-            c.Coin = UiKit.Picture(c.Rect, "Credits", IconKit.Get(Icon.Credits), 10, 170, 16, 16);
-            c.Cost = Text(c.Rect, "Kosten", CostX, 168, CostRight - CostX, 20, 14, UiKit.Selection, TextRole.Value, true);
-            c.Unlock = Text(c.Rect, "Freischaltung", 126, 168, 108, 20, 13, UiKit.Mint, TextRole.Value, false);
-            c.Unlock.alignment = TextAlignmentOptions.MidlineRight;
-            // Focus ring: the outline of a plate just outside the card, ochre like the kit's selection colour.
-            c.Ring = UiKit.Box(c.Rect, -4, -4, CardW + 8, CardH + 8, UiKit.Selection);
-            c.Ring.name = "Fokusring";
-            UiKit.Outline(c.Ring);
-            c.Ring.enabled = false;
+            c.Status = CasingKit.Text(c.Rect, "Status", 112, 9, CardW - 124, 48, 12, CasingKit.LampOk, TextRole.Body, false,
+                TextAlignmentOptions.TopRight);
+            c.Name = CasingKit.Text(c.Rect, "Name", 12, 98, CardW - 24, 22, 16, CasingKit.Cream, TextRole.Heading, true);
+            for (int k = 0; k < CardFacts; k++) c.Facts[k] = MakeFact(c.Rect, 12, 122 + k * 22, CardW - 24);
+            c.Coin = CasingKit.Picture(c.Rect, "Credits", IconKit.Get(Icon.Credits), 12, CostY + 2, 16, 16, Color.white);
+            c.Cost = CasingKit.Text(c.Rect, "Kosten", CostX, CostY, CostRight - CostX, 20, 14, CasingKit.Readout, TextRole.Value, true);
+            c.Unlock = CasingKit.Text(c.Rect, "Freischaltung", 128, CostY, CardW - 140, 20, 13, CasingKit.LampOk, TextRole.Value, false,
+                TextAlignmentOptions.MidlineRight);
             return c;
         }
 
@@ -355,61 +327,64 @@ namespace PlanetHarvest.UI
             view.Rect.anchorMin = view.Rect.anchorMax = view.Rect.pivot = Vector2.up;
             view.Rect.anchoredPosition = new Vector2(x, -y);
             view.Rect.sizeDelta = new Vector2(w, 20);
-            view.Icon = UiKit.Box(view.Rect, 0, 1, 18, 18, Color.white);
-            view.Icon.name = "Symbol";
+            view.Icon = CasingKit.Picture(view.Rect, "Symbol", null, 0, 1, 18, 18, Color.white);
             view.Icon.preserveAspect = true;
-            view.Text = Text(view.Rect, "Zahl", 22, 0, w - 22 - BarW - 8, 20, 14, UiKit.Paper, TextRole.Value, true);
-            view.Bar = UiGauges.Segments(view.Rect, "Vergleich", w - BarW, 6, BarW, 8, BarSegments, UiKit.Orange);
+            view.Text = CasingKit.Text(view.Rect, "Zahl", 22, 0, w - 22 - BarW - 8, 20, 14, CasingKit.Cream, TextRole.Value, true);
+            view.Bar = CasingGauges.Bar(view.Rect, "Vergleich", w - BarW, 6, BarW, 8, BarSegments, CasingKit.Readout);
             return view;
         }
 
-        private const float RowValueX = 156, RowValueW = 164;
+        private const float Edge = 14, RowValueX = 154, RowValueW = DetailW - Edge - RowValueX, RowBarX = 262;
 
         private void BuildDetail()
         {
-            var image = ScreenKit.Panel(sheet, DetailName, DetailX, BodyY, DetailW, BodyH);
-            detail = image.rectTransform;
-            var ground = UiKit.Box(detail, 16, 12, 304, 116, UiKit.Ink);
-            ground.name = "Bildfeld";
-            UiKit.Round(ground, 16);
-            detailPicture = UiKit.Box(ground.rectTransform, 8, 4, 288, 108, Color.white);
-            detailPicture.name = "Bild";
+            const float inner = DetailW - Edge * 2;
+            // One group for the glass and the keys below it: the hotbar overlay takes its place as a whole.
+            detail = Group(sheet, DetailName, DetailX, BodyY, DetailW, BodyH);
+            var pane = CasingKit.Pane(detail, "Detailglas", 0, 0, DetailW, PaneH, false).rectTransform;
+            var ground = CasingKit.Sunk(pane, "Bildfeld", Edge, 10, inner, 100).rectTransform;
+            detailPicture = CasingKit.Picture(ground, "Bild", null, 8, 4, inner - 16, 92, Color.white);
             detailPicture.preserveAspect = true;
-            detailName = Text(detail, "Name", 16, 134, 200, 26, 19, UiKit.Paper, TextRole.Heading, true);
-            detailCount = Text(detail, "Anzahl", 220, 134, 100, 26, 15, UiKit.Mint, TextRole.Value, true);
-            detailCount.alignment = TextAlignmentOptions.MidlineRight;
-            detailPurpose = Text(detail, "Zweck", 16, 162, 304, 34, 13, UiKit.Muted, TextRole.Body, false);
-            detailPurpose.alignment = TextAlignmentOptions.TopLeft;
-            var price = UiKit.Box(detail, 150, RowY - 1, 170, RowStep, UiKit.DeepTile);
-            price.name = "Preiskachel";
-            UiKit.Round(price, 8);
-            priceCoin = UiKit.Picture(detail, "Credits", IconKit.Get(Icon.Credits), 156, RowY + 2, 16, 16);
-            string[] names = { "Kosten", "Freischaltung", "Stellfläche", "Limit", "Wert", "Wert", "Wert" };
+            detailLock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), inner - 40, 8, 30, 30, Color.white);
+            detailLock.enabled = false;
+            detailName = CasingKit.Text(pane, "Name", Edge, 114, 212, 24, 18, CasingKit.Cream, TextRole.Heading, true);
+            detailCount = CasingKit.Text(pane, "Anzahl", Edge + 216, 114, inner - 216, 24, 14, CasingKit.LampOk, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+            detailPurpose = CasingKit.Text(pane, "Zweck", Edge, 138, inner, 34, 13, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            // Can it be placed now? The lamp and the one reason.
+            detailLamp = CasingKit.Lamp(pane, "Zustand", Edge + 2, 178, 14);
+            detailHint = CasingKit.Text(pane, "Hinweis", Edge + 26, 174, inner - 26, 22, 13, CasingKit.Dim, TextRole.Value, true);
+
+            var tile = CasingKit.Tile(pane, "Preiskachel", Edge, PriceY, inner, 32).rectTransform;
+            priceCaption = CasingKit.Text(tile, "Bezeichnung", 12, 0, 88, 32, 13, CasingKit.Dim, TextRole.Caption);
+            priceCoin = CasingKit.Picture(tile, "Credits", IconKit.Get(Icon.Credits), 104, 8, 16, 16, Color.white);
+            price = CasingGauges.Readout(tile, "Preis", 124, 4, inner - 136, 19, TextAlignmentOptions.MidlineRight, false);
+            price.Value.name = "Kosten";
+            string[] names = { "Freischaltung", "Stellfläche", "Limit", "Wert", "Wert", "Wert" };
             for (int i = 0; i < Rows; i++)
             {
                 float y = RowY + i * RowStep;
-                rowKeys[i] = Text(detail, "Bezeichnung", 16, y, 136, 20, 13, UiKit.Muted, TextRole.Caption, false);
-                rowValues[i] = Text(detail, names[i], RowValueX, y, RowValueW, 20, 13, UiKit.Paper, TextRole.Value, true);
-                if (i >= FactRowStart) rowBars[i] = UiGauges.Segments(detail, "Vergleich", 262, y + 7, 58, 7, BarSegments, UiKit.Orange);
+                rowKeys[i] = CasingKit.Text(pane, "Bezeichnung", Edge, y, 136, 20, 13, CasingKit.Dim, TextRole.Caption);
+                rowValues[i] = CasingKit.Text(pane, names[i], RowValueX, y, RowValueW, 20, 13, CasingKit.Cream, TextRole.Value, true);
+                if (i >= FactRowStart)
+                    rowBars[i] = CasingGauges.Bar(pane, "Vergleich", RowBarX, y + 7, DetailW - Edge - RowBarX, 7, BarSegments, CasingKit.Readout);
             }
-            upgradeGroup = (RectTransform)new GameObject("Ausbau", typeof(RectTransform)).transform;
-            upgradeGroup.SetParent(detail, false);
-            upgradeGroup.anchorMin = upgradeGroup.anchorMax = upgradeGroup.pivot = Vector2.up;
-            upgradeGroup.anchoredPosition = new Vector2(0, -352);
-            upgradeGroup.sizeDelta = new Vector2(DetailW, 104);
-            UiGauges.Seam(upgradeGroup, 16, 0, DetailW - 32).name = "Trenner";
-            upgradeCoin = UiKit.Picture(upgradeGroup, "Credits", IconKit.Get(Icon.Credits), 220, 6, 16, 16);
+
+            upgradeGroup = Group(pane, "Ausbau", 0, 360, DetailW, 104);
+            CasingKit.Hair(upgradeGroup, Edge, 0, inner, 1.5f);
+            upgradeTitle = CasingKit.Text(upgradeGroup, "Ausbaustufe", Edge, 4, 204, 20, 14, CasingKit.Cream, TextRole.Value, true);
+            upgradeCoin = CasingKit.Picture(upgradeGroup, "Credits", IconKit.Get(Icon.Credits), 222, 6, 16, 16, Color.white);
+            upgradePrice = CasingKit.Text(upgradeGroup, "Ausbaupreis", 242, 4, DetailW - Edge - 242, 20, 14, CasingKit.Readout, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
             // One segment per level: reached ones are lit.
-            upgradeSteps = UiGauges.Segments(upgradeGroup, "Stufen", 16, 26, DetailW - 32, 6, 3, UiKit.Orange);
-            upgradeTitle = Text(upgradeGroup, "Ausbaustufe", 16, 4, 200, 20, 14, UiKit.Paper, TextRole.Value, true);
-            upgradePrice = Text(upgradeGroup, "Ausbaupreis", 240, 4, 80, 20, 14, UiKit.Selection, TextRole.Value, true);
-            upgradeFactsText = Text(upgradeGroup, "Ausbauwerte", 16, 35, 304, 34, 12, UiKit.Mint, TextRole.Body, false);
-            upgradeFactsText.alignment = TextAlignmentOptions.TopLeft;
+            upgradeSteps = CasingGauges.Bar(upgradeGroup, "Stufen", Edge, 26, inner, 6, 3, CasingKit.Primary);
+            upgradeFactsText = CasingKit.Text(upgradeGroup, "Ausbauwerte", Edge, 35, inner, 34, 12, CasingKit.LampOk, TextRole.Body, false,
+                TextAlignmentOptions.TopLeft);
             // Two lines: the longest lock reason ("Freischaltung nach 4 erfüllten Aufträgen") does not fit in one.
-            upgradeStatus = Text(upgradeGroup, "Ausbaustatus", 16, 70, 184, 34, 12, UiKit.Muted, TextRole.Body, false);
-            upgradeStatus.alignment = TextAlignmentOptions.MidlineLeft;
-            (upgradeButton, upgradeLabel) = ScreenKit.Pill(upgradeGroup, 204, 71, 116, 32, 14, UpgradeSelected);
-            upgradeButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            upgradeStatus = CasingKit.Text(upgradeGroup, "Ausbaustatus", Edge, 70, 186, 34, 12, CasingKit.Dim, TextRole.Body);
+            upgradeKey = CasingControls.Key(upgradeGroup, UpgradePrefix, 214, 70, DetailW - Edge - 214, 33, UpgradeSelected, KeyLook.Plain,
+                ButtonVoice.Click, 14);
+            NoFocus(upgradeKey.Button);
             var lines = BuildingCatalog.UpgradeLines;
             upgradeNames = new string[lines.Count];
             upgradeClicks = new float[lines.Count];
@@ -418,41 +393,41 @@ namespace PlanetHarvest.UI
                 upgradeNames[i] = UpgradePrefix + lines[i];
                 upgradeClicks[i] = -10;
             }
-            upgradeButton.name = UpgradePrefix;
-            (placeButton, placeLabel) = ScreenKit.Pill(detail, 16, 458, 146, 36, 15, PlaceSelected);
-            placeButton.name = PlaceName;
-            placeButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            Symbol(placeButton, placeLabel, Icon.ActBuild, UiKit.Paper);
-            ScreenKit.SetActive(placeButton, placeLabel, true);
-            (pinButton, pinLabel) = ScreenKit.Pill(detail, 170, 458, 150, 36, 15, () => OpenHotbarOverlay());
-            pinButton.name = PinName;
-            pinButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            detailState = UiKit.Picture(detail, "Zustand", IconKit.Get(Icon.StateTick, UiKit.Mint), 16, 501, 16, 16);
-            detailHint = Text(detail, "Hinweis", 38, 498, 282, 22, 12, UiKit.Muted, TextRole.Body, false);
+
+            const float pinW = 158;
+            pinKey = CasingControls.Key(detail, PinName, 0, KeyY, pinW, CasingKit.KeyHeight, () => OpenHotbarOverlay(), KeyLook.Plain, ButtonVoice.Click, 14);
+            NoFocus(pinKey.Button);
+            placeKey = CasingControls.Key(detail, PlaceName, pinW + 8, KeyY, DetailW - pinW - 8, CasingKit.KeyHeight, PlaceSelected, KeyLook.Primary);
+            NoFocus(placeKey.Button);
+        }
+
+        /// <summary>Empty part that holds others, placed like everything from the top left.</summary>
+        private static RectTransform Group(RectTransform parent, string name, float x, float y, float w, float h)
+        {
+            var group = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            group.SetParent(parent, false);
+            group.anchorMin = group.anchorMax = group.pivot = Vector2.up;
+            group.anchoredPosition = new Vector2(x, -y);
+            group.sizeDelta = new Vector2(w, h);
+            return group;
         }
 
         private void BuildOverlay()
         {
-            overlay = ScreenKit.Panel(sheet, OverlayName, DetailX, BodyY, DetailW, BodyH).rectTransform;
-            overlayTitle = Text(overlay, "Titel", 16, 12, 304, 26, 17, UiKit.Paper, TextRole.Heading, true);
+            const float inner = DetailW - Edge * 2, slotW = (inner - 8) / 2, slotH = 56, slotStep = 62;
+            overlay = CasingKit.Pane(sheet, OverlayName, DetailX, BodyY, DetailW, BodyH, false).rectTransform;
+            overlayTitle = CasingKit.Text(overlay, "Titel", Edge, 12, inner, 26, 17, CasingKit.Cream, TextRole.Heading, true);
             for (int i = 0; i < Hotbar.MaxSlots; i++)
             {
                 int index = i;
                 var view = new SlotView();
-                float x = 16 + (i % 2) * 156, y = 46 + (i / 2) * 64;
-                TextMeshProUGUI hidden;
-                (view.Button, hidden) = ScreenKit.Pill(overlay, x, y, 148, 56, 13, () => Assign(index), ButtonVoice.None);
-                hidden.gameObject.SetActive(false);
-                view.Button.name = SlotPrefix + i;
-                var image = view.Button.GetComponent<Image>();
-                UiKit.Round(image, 14);
+                view.Button = CatalogTile.Make(overlay, SlotPrefix + i, Edge + i % 2 * (slotW + 8), 46 + i / 2 * slotStep, slotW, slotH, () => Assign(index),
+                    ButtonVoice.None, out view.Light);
                 var box = (RectTransform)view.Button.transform;
-                view.Key = Text(box, "Taste", 10, 4, 30, 20, 15, UiKit.Selection, TextRole.Value, true);
-                view.Caption = Text(box, "Inhalt", 10, 26, 128, 24, 13, UiKit.Paper, TextRole.Value, false);
-                view.Lock = UiKit.Box(box, 118, 6, 20, 20, Color.white);
-                view.Lock.name = "Schloss";
-                view.Lock.sprite = IconKit.Get(Icon.Lock, UiKit.Steel);
-                view.Lock.preserveAspect = true;
+                CasingControls.Focus((Image)view.Button.targetGraphic, null);
+                view.Key = UiGauges.KeyCap(box, "Taste", 10, 6);
+                view.Caption = CasingKit.Text(box, "Inhalt", 10, 28, slotW - 20, 22, 13, CasingKit.Cream, TextRole.Value);
+                view.Lock = CasingKit.Picture(box, "Schloss", IconKit.Get(Icon.Lock, CasingKit.Dim), slotW - 30, 6, 20, 20, Color.white);
                 slots[i] = view;
             }
             for (int i = 0; i < Hotbar.MaxSlots; i++)
@@ -464,25 +439,14 @@ namespace PlanetHarvest.UI
                 if (i + 2 < Hotbar.MaxSlots) nav.selectOnDown = slots[i + 2].Button;
                 slots[i].Button.navigation = nav;
             }
-            (unpinButton, unpinLabel) = ScreenKit.Pill(overlay, 16, 368, 148, 36, 15, Unpin);
-            unpinButton.name = UnpinName;
-            unpinButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            (backButton, backLabel) = ScreenKit.Pill(overlay, 172, 368, 148, 36, 15, CloseHotbarOverlay, ButtonVoice.Back);
-            backButton.name = "HotbarZurück";
-            backButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            overlayHint = Text(overlay, "Hinweis", 16, 412, 304, 50, 13, UiKit.Mint, TextRole.Body, false);
-            overlayHint.alignment = TextAlignmentOptions.TopLeft;
-            overlayKeys = ScreenKit.KeyHint(overlay, 16, 470, 304, TextAlignmentOptions.MidlineLeft);
-            overlayKeys.name = "Tasten";
+            unpinKey = CasingControls.Key(overlay, UnpinName, Edge, 364, slotW, 40, Unpin, KeyLook.Plain, ButtonVoice.Click, 15);
+            NoFocus(unpinKey.Button);
+            backKey = CasingControls.Key(overlay, "HotbarZurück", Edge + slotW + 8, 364, slotW, 40, CloseHotbarOverlay, KeyLook.Plain, ButtonVoice.Back, 15);
+            backKey.SetGlyph(CasingGlyph.Back);
+            NoFocus(backKey.Button);
+            overlayHint = CasingKit.Text(overlay, "Hinweis", Edge, 414, inner, 50, 13, CasingKit.LampOk, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            overlayKeys = CasingKit.Text(overlay, "Tasten", Edge, 474, inner, 40, 14, CasingKit.Cream, TextRole.Hint, true);
             overlay.gameObject.SetActive(false);
-        }
-
-        private static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, int size,
-            Color color, TextRole role, bool bold)
-        {
-            var label = UiKit.Label(parent, UiKit.Font, x, y, w, h, size, color, role, bold);
-            label.name = name;
-            return label;
         }
 
         // ------------------------------------------------------------------ categories and selection
@@ -496,7 +460,7 @@ namespace PlanetHarvest.UI
             if (overlayOpen) CloseHotbarOverlay();
             category = Wrap(index);
             if (open) lastCategory = category;
-            for (int i = 0; i < Categories; i++) ScreenKit.SetActive(pills[i], pillLabels[i], i == category);
+            pills.Set(category);
             visibleCount = 0;
             for (int i = 0; i < cards.Length; i++)
             {
@@ -517,10 +481,7 @@ namespace PlanetHarvest.UI
                 c.Button.navigation = nav;
             }
             int rows = (visibleCount + Columns - 1) / Columns;
-            float height = Mathf.Max(ViewportH, 2 * Inset + rows * (CardH + GapY) - GapY);
-            content.sizeDelta = new Vector2(ContentWidth, height);
-            content.anchoredPosition = Vector2.zero;
-            scroll.StopMovement();
+            CasingControls.SetScrollHeight(scroll, Mathf.Max(ViewportH, 2 * Inset + rows * (CardH + GapY) - GapY), true);
             var target = remembered[category] >= 0 && cards[remembered[category]].Category == category
                 ? cards[remembered[category]] : FirstAvailableIn(category);
             if (target != null) Select(target, focus);
@@ -538,7 +499,7 @@ namespace PlanetHarvest.UI
             remembered[c.Category] = c.Index;
             upgradeLine = UpgradeLineOf(c.Id);
             upgradeIndex = IndexOfLine(upgradeLine);
-            upgradeButton.name = upgradeIndex >= 0 ? upgradeNames[upgradeIndex] : UpgradePrefix;
+            upgradeKey.Object.name = upgradeIndex >= 0 ? upgradeNames[upgradeIndex] : UpgradePrefix;
             detailPicture.sprite = c.Picture.sprite;
             Reveal(c);
             if (focus) Focus(c.Button.gameObject);
@@ -554,11 +515,7 @@ namespace PlanetHarvest.UI
             return -1;
         }
 
-        private static void Look(Card c, bool chosen)
-        {
-            c.Frame.color = chosen ? UiKit.TileActive : UiKit.DeepTile;
-            c.Light.enabled = chosen;
-        }
+        private static void Look(Card c, bool chosen) => CatalogTile.Choose(c.Button, c.Light, chosen);
 
         /// <summary>Scrolls the grid so the card is fully visible (keyboard and pad focus never leave the view).</summary>
         private void Reveal(Card c)
@@ -918,12 +875,11 @@ namespace PlanetHarvest.UI
             context.Precision = mining.Precision ? mining.Precision.Spec : null;
             if (!picturesSet || pictureSource != GameIcons.Library) SetPictures();
 
-            title.text = Localization.Text("panel.title").ToUpperInvariant();
+            window.SetTitle(Localization.Text("panel.title"));
             wallet.text = Localization.Format("panel.cost", Localization.Number(freight.Credits));
-            demolishLabel.text = Localization.Text("demolish.title");
-            linkLabel.text = Localization.Text("panel.link");
-            closeHint.text = UiText.Keys(Localization.Format("panel.close", InputHints.Chip(CancelAction)));
-            for (int i = 0; i < Categories; i++) pillLabels[i].text = Localization.Text(CategoryKeys[i]);
+            demolishKey.SetText(Localization.Text("demolish.title"));
+            linkKey.SetText(Localization.Text("panel.link"));
+            for (int i = 0; i < Categories; i++) pills.SetText(i, Localization.Text(CategoryKeys[i]));
             footer.text = UiText.Keys(InputHints.Scheme == InputScheme.Gamepad
                 ? Localization.Format("panel.footerPad", InputHints.Chip(MoveAction), InputHints.Chip(UpgradeAction), InputHints.Chip(CancelAction))
                 : Localization.Format("panel.footer", InputHints.Chip(RemoveAction), InputHints.Chip(MoveAction), InputHints.Chip(UpgradeAction),
@@ -1028,23 +984,23 @@ namespace PlanetHarvest.UI
             if (problem != null)
             {
                 c.Status.text = Localization.Format(problem, argument);
-                c.Status.color = info ? UiKit.Muted : UiKit.Selection;
+                c.Status.color = info ? CasingKit.Dim : CasingKit.LampWarn;
             }
             else
             {
                 c.Status.text = CountText(c, completed);
-                c.Status.color = UiKit.Mint;
+                c.Status.color = CasingKit.LampOk;
             }
             c.Lock.enabled = locked;
-            c.Picture.color = locked ? (Color)UiKit.Steel : Color.white;
+            c.Picture.color = locked ? (Color)LockedTint : Color.white;
             c.Cost.text = CostText(c, false);
             bool priced = HasPrice(c);
             c.Coin.enabled = priced;
-            float left = priced ? CostX : 10;
-            c.Cost.rectTransform.anchoredPosition = new Vector2(left, -168);
+            float left = priced ? CostX : 12;
+            c.Cost.rectTransform.anchoredPosition = new Vector2(left, -CostY);
             c.Cost.rectTransform.sizeDelta = new Vector2(CostRight - left, 20);
             c.Unlock.text = UnlockText(c, completed, out bool unlocked);
-            c.Unlock.color = unlocked ? UiKit.Mint : UiKit.Selection;
+            c.Unlock.color = unlocked ? CasingKit.LampOk : CasingKit.LampWarn;
             int count = FactsOf(c);
             int shown = 0;
             for (int i = 0; i < count && shown < CardFacts; i++)
@@ -1088,14 +1044,13 @@ namespace PlanetHarvest.UI
             detailName.text = Localization.Text(c.NameKey);
             detailCount.text = c.Module != null ? string.Empty : CountText(c, completed);
             detailPurpose.text = Localization.Text(c.PurposeKey);
-            SetRow(0, "panel.rowCost", CostText(c, true), UiKit.Selection);
-            bool priced = HasPrice(c);
-            priceCoin.enabled = priced;
-            PlaceValue(0, priced ? RowValueX + 20 : RowValueX, priced ? RowValueW - 20 : RowValueW);
+            priceCaption.text = Localization.Text("panel.rowCost");
+            price.Set(CostText(c, true));
+            priceCoin.enabled = HasPrice(c);
             string unlock = UnlockText(c, completed, out bool unlocked);
-            SetRow(1, "panel.rowUnlock", unlock, unlocked ? UiKit.Mint : UiKit.Selection);
-            SetRow(2, "panel.rowSize", SizeText(c), UiKit.Paper);
-            SetRow(3, "panel.rowLimit", LimitText(c, completed), UiKit.Paper);
+            SetRow(0, "panel.rowUnlock", unlock, unlocked ? CasingKit.LampOk : CasingKit.LampWarn);
+            SetRow(1, "panel.rowSize", SizeText(c), CasingKit.Cream);
+            SetRow(2, "panel.rowLimit", LimitText(c, completed), CasingKit.Cream);
             int count = FactsOf(c);
             int row = FactRowStart;
             for (int i = 0; i < count && row < Rows; i++)
@@ -1103,25 +1058,28 @@ namespace PlanetHarvest.UI
                 var fact = facts[i];
                 // Footprint and limit have their own rows.
                 if (fact.Kind == FactKind.Size || fact.LabelKey == BuildCardFacts.LabelLimit || !Shows(fact)) continue;
-                SetRow(row, fact.LabelKey, FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), UiKit.Paper);
+                SetRow(row, fact.LabelKey, FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), CasingKit.Cream);
                 ShowBar(row, fact.HasBar, fact.Share);
                 row++;
             }
             for (; row < Rows; row++)
             {
-                SetRow(row, null, null, UiKit.Paper);
+                SetRow(row, null, null, CasingKit.Cream);
                 ShowBar(row, false, 0);
             }
             FillUpgrade(c);
-            placeLabel.text = Localization.Text("panel.place");
-            pinLabel.text = Localization.Text("panel.pin");
-            placeButton.interactable = c.Placeable;
-            pinButton.interactable = c.Placeable;
+            placeKey.SetText(Localization.Text("panel.place"));
+            placeKey.SetKeyCap(InputHints.Short(InputHints.Scheme == InputScheme.Gamepad ? "<Gamepad>/buttonSouth" : "<Keyboard>/enter"));
+            pinKey.SetText(Localization.Text("panel.pin"));
+            placeKey.Button.interactable = c.Placeable;
+            pinKey.Button.interactable = c.Placeable;
             string problem = Problem(c, out object argument, out bool info);
+            bool locked = problem != null && !info;
             detailHint.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
-            detailHint.color = problem == null ? UiKit.Mint : info ? UiKit.Muted : UiKit.Selection;
-            detailState.sprite = problem == null ? IconKit.Get(Icon.StateTick, UiKit.Mint)
-                : info ? IconKit.Get(Icon.StateRing, UiKit.Muted) : IconKit.Get(Icon.Lock, UiKit.Selection);
+            detailHint.color = problem == null ? CasingKit.LampOk : info ? CasingKit.Dim : CasingKit.LampWarn;
+            CasingKit.SetLamp(detailLamp, problem == null ? CasingKit.LampOk : info ? CasingKit.Track : CasingKit.LampWarn, false);
+            detailLock.enabled = locked;
+            detailPicture.color = locked ? (Color)LockedTint : Color.white;
         }
 
         private void PlaceValue(int row, float x, float w)
@@ -1137,7 +1095,7 @@ namespace PlanetHarvest.UI
             var bar = rowBars[row];
             if (bar.gameObject.activeSelf != on) bar.gameObject.SetActive(on);
             if (on) bar.Set(share);
-            PlaceValue(row, RowValueX, on ? 102 : RowValueW);
+            PlaceValue(row, RowValueX, on ? RowBarX - RowValueX - 6 : RowValueW);
         }
 
         /// <summary>One label/value row of the detail view; a null value hides the row.</summary>
@@ -1204,9 +1162,9 @@ namespace PlanetHarvest.UI
             int count = maxed ? 0 : BuildCardFacts.Upgrade(upgradeLine, level, context, upgradeFacts);
             upgradeFactsText.text = FactText.Upgrades(upgradeFacts, count, "  ·  ");
             upgradeStatus.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
-            upgradeStatus.color = problem == null ? UiKit.Mint : maxed ? UiKit.Muted : UiKit.Selection;
-            upgradeLabel.text = Localization.Text("panel.upgradeButton");
-            upgradeButton.interactable = !maxed;
+            upgradeStatus.color = problem == null ? CasingKit.LampOk : maxed ? CasingKit.Dim : CasingKit.LampWarn;
+            upgradeKey.SetText(Localization.Text("panel.upgradeButton"));
+            upgradeKey.Button.interactable = !maxed;
         }
 
         private void FillOverlay()
@@ -1221,21 +1179,21 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < slots.Length; i++)
             {
                 var view = slots[i];
-                view.Key.text = SlotKeys[i];
+                UiGauges.SetKeyCap(view.Key, SlotKeys[i]);
                 bool locked = i == Hotbar.BuildPlanSlot || i < tools;
                 string caption = entries != null && i < entries.Count ? HotbarView.CaptionOf(entries[i]) : null;
                 if (string.IsNullOrEmpty(caption))
                     caption = Localization.Text(i == Hotbar.BuildPlanSlot ? "hotbar.buildPlan" : "panel.slotFree");
-                ScreenKit.SetActive(view.Button, view.Caption, i == mine);
+                CatalogTile.Choose(view.Button, view.Light, i == mine);
                 view.Caption.text = caption;
-                view.Key.color = UiKit.Selection;
+                view.Caption.color = i == mine ? CasingKit.Readout : CasingKit.Cream;
                 view.Lock.enabled = locked;
             }
-            unpinLabel.text = Localization.Text("panel.unpin");
-            backLabel.text = Localization.Text("panel.back");
-            unpinButton.interactable = mine >= 0;
+            unpinKey.SetText(Localization.Text("panel.unpin"));
+            backKey.SetText(Localization.Text("panel.back"));
+            unpinKey.Button.interactable = mine >= 0;
             overlayHint.text = overlayMessage ?? string.Empty;
-            overlayHint.color = overlayMessageGood ? UiKit.Mint : UiKit.Pink;
+            overlayHint.color = overlayMessageGood ? CasingKit.LampOk : CasingKit.LampFault;
             overlayKeys.text = UiText.Keys(Localization.Format("frame.pinKeys",
                 InputHints.Scheme == InputScheme.Gamepad ? "A" : InputHints.Raw(GuideKey.Slots), InputHints.Chip(CancelAction)));
         }

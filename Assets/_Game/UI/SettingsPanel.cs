@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using PlanetHarvest.Audio;
 using PlanetHarvest.Core;
@@ -11,42 +13,51 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// F10 settings: volume, graphics quality, UI scale, language, reduced motion, shot camera and rebinding of the interact action.
+    /// F10 settings. In the window itself: volume, language, UI scale, graphics quality, frame rate, reduced motion. On its
+    /// page "Erweitert": autosave, shot camera, colours of the buildings, bloom, vegetation, rebinding of the interact
+    /// action and the shader panel. A value with several choices is a row that opens its list, a switch is a toggle.
     /// Changes apply at once and are stored in settings.json beside the save games.
-    /// Stepped values show a segment bar under their text, switches are one tile whose light strip is on or off, the
-    /// language is a pair of tiles with the chosen one lit.
     /// </summary>
     public sealed class SettingsPanel : MonoBehaviour
     {
         private static readonly Vector2 ReferenceResolution = new Vector2(1280, 720);
+        private const float Width = 560, Inner = Width - 2 * CasingKit.Pad, ControlX = 222, ControlW = Inner - ControlX - 14,
+            RowStep = CasingKit.Row + 6, PanePad = 10, KeyStep = CasingKit.KeyHeight + CasingKit.Gap, RebindW = 290;
+        private const int MainRows = 6, AdvancedRows = 6;
+        /// <summary>Height of the glass: its rows without the gap below the last one, and its edge above and below them.</summary>
+        private const float MainPane = MainRows * RowStep - 6 + 2 * PanePad,
+            AdvancedPane = MenuParts.HeadHeight + AdvancedRows * RowStep - 6 + 2 * PanePad;
+        /// <summary>What a window needs around its body: head, gap below it, edge.</summary>
+        private const float Around = CasingFrame.PlainHead + CasingKit.Gap + CasingKit.Pad;
+        private static readonly Vector2 MainSize = new Vector2(Width, Around + MainPane + KeyStep),
+            AdvancedSize = new Vector2(Width, Around + AdvancedPane + 2 * KeyStep);
+        /// <summary>Positions of the volume slider: keyboard and gamepad move it by 5 %.</summary>
+        private const int VolumeSteps = 20;
+        private const float ScaleStep = .125f;
+        /// <summary>Seconds the volume rests before it is stored: a drag must not write the file at every step.</summary>
+        private const float StoreDelay = .5f;
+
+        /// <summary>A toggle with its state in words beside it.</summary>
+        private sealed class Flip
+        {
+            public CasingToggle Toggle;
+            public TextMeshProUGUI State;
+        }
+
         private EarthMining mining;
         private RadialPlayer player;
-        private TMP_FontAsset font;
-        private RectTransform panel;
-        private const float Width = 520, Side = 22, Inner = Width - 2 * Side, ControlX = 232, ControlW = Width - Side - ControlX,
-            FirstRow = 58, RowStep = 38, RowHeight = 34, StepW = 40, RebindW = 262;
-        /// <summary>How much lower everything below the rows sits than under eight rows of 40; twelve rows of 38 just fit 720 lines unscaled.</summary>
-        private const float Lower = 12 * RowStep - 8 * 40;
-        private const int VolumeSteps = 10;
-        private const float ScaleStep = .125f;
-
-        private sealed class Step
-        {
-            public TextMeshProUGUI Name, Value;
-            public Glide Gauge;
-        }
-
-        private sealed class Switch
-        {
-            public TextMeshProUGUI Name, Label;
-            public Button Button;
-        }
-
-        private TextMeshProUGUI title, languageName, rebind, reset, close, hint, shader;
-        private Step volume, quality, scale, autosave, frame, floraReach, floraPreload, buildings;
-        private Switch bloom, motion, shotCamera, german, english;
-        private RectTransform rebindKey;
-        private int hints = -1;
+        private CasingWindow window;
+        private RectTransform advancedPage;
+        /// <summary>Texts that only change with the language, with their localization keys.</summary>
+        private readonly List<(TextMeshProUGUI label, string key)> captions = new List<(TextMeshProUGUI, string)>();
+        private Slider volume;
+        private TextMeshProUGUI volumeValue;
+        private CasingDropdown languages, scale, quality, frame, autosave, buildings, floraReach, floraPreload;
+        private Flip motion, shotCamera, bloom;
+        private CasingKey advanced, close, rebind, reset, shader;
+        private int hints = -1, language = -1;
+        /// <summary>When a changed volume is stored (unscaled time); below 0 = nothing waits.</summary>
+        private float storeAt = -1;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
         public GameSettings Settings { get; private set; }
         public string SettingsPath => Path.Combine(Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath, "settings.json");
@@ -55,7 +66,6 @@ namespace PlanetHarvest.UI
         {
             mining = owner;
             player = owner.GetComponent<RadialPlayer>();
-            font = typeface;
             Settings = GameSettings.Load(SettingsPath, QualitySettings.names.Length);
             Build(screen);
             Apply(false);
@@ -63,81 +73,144 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(Width, 552 + Lower), UiKit.Deep);
-            panel.gameObject.AddComponent<FitToScreen>();
-            UiKit.Raster(panel);
-            title = UiKit.Label(panel, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);
-            volume = Stepper(0, VolumeSteps, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
-            quality = Stepper(1, QualitySettings.names.Length, () => StepQuality(-1), () => StepQuality(1));
-            scale = Stepper(2, Mathf.RoundToInt((GameSettings.MaxUiScale - GameSettings.MinUiScale) / ScaleStep) + 1,
-                () => Change(ref Settings.uiScale, -ScaleStep, GameSettings.MinUiScale, GameSettings.MaxUiScale),
-                () => Change(ref Settings.uiScale, ScaleStep, GameSettings.MinUiScale, GameSettings.MaxUiScale));
-            languageName = RowName(3);
-            const float half = (ControlW - 8) / 2;
-            german = Toggle(3, ControlX, half, () => { if (Settings.language != GameLanguage.German) ToggleLanguage(); }, ButtonVoice.Tab);
-            english = Toggle(3, ControlX + half + 8, half, () => { if (Settings.language != GameLanguage.English) ToggleLanguage(); }, ButtonVoice.Tab);
-            bloom = Toggle(4, ControlX, ControlW, ToggleBloom);
-            bloom.Name = RowName(4);
-            autosave = Stepper(5, AutosavePolicy.Choices.Length - 1, () => StepAutosave(-1), () => StepAutosave(1));
-            frame = Stepper(6, FramePacing.Choices.Length, () => StepFrameLimit(-1), () => StepFrameLimit(1));
+            window = CasingFrame.Window(screen, "Einstellungen", MainSize, WindowPlace.Centre, () => mining.CloseMenu());
+            window.PageChanged = PageChanged;
+            var main = window.Main;
+            var glass = CasingKit.Pane(main, "Glas", 0, 0, Inner, MainPane, false).rectTransform;
+
+            float y = Row(glass, 0, PanePad, "settings.volume");
+            volume = CasingControls.Slider(glass, "Einstellung:Lautstärke", ControlX, y + (CasingKit.Row - 24) / 2, ControlW - 68, 24, 0, VolumeSteps, true, SetVolume);
+            volumeValue = CasingKit.Text(glass, "Lautstärkewert", ControlX + ControlW - 60, y, 60, CasingKit.Row, 16, CasingKit.Readout, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+
+            languages = Choice(glass, "Einstellung:Sprache", Row(glass, 1, PanePad, "settings.language"), () => 2,
+                i => Localization.Text(i == 0 ? "frame.german" : "frame.english"),
+                () => Settings.language == GameLanguage.German ? 0 : 1,
+                i => { if (i != (Settings.language == GameLanguage.German ? 0 : 1)) ToggleLanguage(); });
+
+            scale = Choice(glass, "Einstellung:UI-Größe", Row(glass, 2, PanePad, "settings.uiScale"),
+                () => Mathf.RoundToInt((GameSettings.MaxUiScale - GameSettings.MinUiScale) / ScaleStep) + 1,
+                i => Percent(GameSettings.MinUiScale + i * ScaleStep),
+                () => Mathf.RoundToInt((Settings.uiScale - GameSettings.MinUiScale) / ScaleStep),
+                i => { Settings.uiScale = GameSettings.MinUiScale + i * ScaleStep; Apply(true); });
+
+            quality = Choice(glass, "Einstellung:Grafik", Row(glass, 3, PanePad, "settings.quality"),
+                () => QualitySettings.names.Length, i => QualitySettings.names[i],
+                () => Settings.quality < 0 ? QualitySettings.GetQualityLevel() : Settings.quality,
+                i => { Settings.quality = i; Apply(true); });
+
+            // VSync / 30 / 60 / 120 / 144 / unlimited (Core/FramePacing.cs).
+            frame = Choice(glass, "Einstellung:Bildrate", Row(glass, 4, PanePad, "settings.frameLimit"),
+                () => FramePacing.Choices.Length, i => FrameText(FramePacing.Choices[i]),
+                () => Array.IndexOf(FramePacing.Choices, Settings.frameLimit),
+                i => { Settings.frameLimit = FramePacing.Choices[i]; Apply(true); });
+
             // Calm UI: values jump instead of gliding, nothing pulses (UiMotion.Reduced).
-            motion = Toggle(7, ControlX, ControlW, ToggleMotion);
-            motion.Name = RowName(7);
-            // Vegetation: drawing range and how much of it stays in memory (Planets/Flora/FloraRange.cs).
-            floraReach = Stepper(8, Planets.Flora.FloraRange.Count, () => StepFloraReach(-1), () => StepFloraReach(1));
-            floraPreload = Stepper(9, 3, () => StepFloraPreload(-1), () => StepFloraPreload(1));
+            motion = OnOff(glass, "Einstellung:Bewegung", Row(glass, 5, PanePad, "settings.motion"), ToggleMotion);
+
+            const float half = (Inner - CasingKit.Gap) / 2;
+            advanced = CasingControls.Key(main, "Einstellungen:Erweitert", 0, MainPane + CasingKit.Gap, half, CasingKit.KeyHeight, OpenAdvanced,
+                KeyLook.Plain, ButtonVoice.Tab);
+            MenuParts.Chevron(advanced, half);
+            close = CasingControls.Key(main, "Einstellungen:Schließen", half + CasingKit.Gap, MainPane + CasingKit.Gap, half, CasingKit.KeyHeight,
+                () => mining.CloseMenu(), KeyLook.Primary, ButtonVoice.Back);
+            BuildAdvanced();
+        }
+
+        /// <summary>Page "Erweitert": what is set once and rarely again.</summary>
+        private void BuildAdvanced()
+        {
+            advancedPage = window.AddPage("Erweitert");
+            var glass = CasingKit.Pane(advancedPage, "Glas", 0, 0, Inner, AdvancedPane, false).rectTransform;
+            captions.Add((MenuParts.PageHead(glass, "Erweitert:Zurück", Inner, CloseAdvanced), "settings.advanced"));
+            const float top = MenuParts.HeadHeight + PanePad;
+
+            // Off / 5 / 10 / 15 minutes (B-11).
+            autosave = Choice(glass, "Einstellung:Autospeichern", Row(glass, 0, top, "settings.autosave"),
+                () => AutosavePolicy.Choices.Length, i => AutosaveText(AutosavePolicy.Choices[i]),
+                () => Array.IndexOf(AutosavePolicy.Choices, Settings.autosaveMinutes),
+                i => { Settings.autosaveMinutes = AutosavePolicy.Choices[i]; Apply(true); });
+
             // Camera cut to the cannon for large stages (UI/ShotShow).
-            shotCamera = Toggle(10, ControlX, ControlW, ToggleShotCamera);
-            shotCamera.Name = RowName(10);
+            shotCamera = OnOff(glass, "Einstellung:Schusskamera", Row(glass, 1, top, "settings.shotCamera"), ToggleShotCamera);
+
             // Colour palette of the buildings, only on this screen (Art/BuildingPalette.cs).
-            buildings = Stepper(11, Art.BuildingPalette.Count, () => StepBuildingColours(-1), () => StepBuildingColours(1));
-            UiGauges.Seam(panel, Side, 383 + Lower, Inner).name = "Trenner";
+            buildings = Choice(glass, "Einstellung:Gebäudefarben", Row(glass, 2, top, "settings.buildingColours"),
+                () => Art.BuildingPalette.Count, i => Localization.Text(Art.BuildingPalette.NameKey((Art.BuildingColours)i)),
+                () => (int)Settings.buildingColours,
+                i => { Settings.buildingColours = (Art.BuildingColours)i; Apply(true); });
+
+            bloom = OnOff(glass, "Einstellung:Leuchteffekte", Row(glass, 3, top, "settings.bloom"), ToggleBloom);
+
+            // Vegetation: drawing range and how much of it stays in memory (Planets/Flora/FloraRange.cs).
+            floraReach = Choice(glass, "Einstellung:Pflanzen-Sichtweite", Row(glass, 4, top, "settings.floraReach"),
+                () => ReachKeys.Length, i => Localization.Text(ReachKeys[i]), () => (int)Settings.floraReach,
+                i => { Settings.floraReach = (Planets.Flora.FloraReach)i; Apply(true); });
+            floraPreload = Choice(glass, "Einstellung:Pflanzen vorladen", Row(glass, 5, top, "settings.floraPreload"),
+                () => PreloadKeys.Length, i => Localization.Text(PreloadKeys[i]), () => (int)Settings.floraPreload,
+                i => { Settings.floraPreload = (Planets.Flora.FloraPreload)i; Apply(true); });
+
+            float y = AdvancedPane + CasingKit.Gap;
+            rebind = IconKey("Einstellungen:Belegen", 0, y, RebindW, Icon.ActLink, StartRebind);
+            reset = IconKey("Einstellungen:Belegung zurücksetzen", RebindW + CasingKit.Gap, y, Inner - RebindW - CasingKit.Gap, Icon.ActRotate, ResetBindings);
             // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
-            shader = FrameKit.Tile(panel, Side, 392 + Lower, Inner, 36, 15, Icon.ActScan, () => mining.OpenMenu(FieldMenu.Shader)).label;
-            rebind = FrameKit.Tile(panel, Side, 434 + Lower, RebindW, 36, 14, Icon.ActLink, StartRebind).label;
-            // Wraps: a long key name takes room from the caption.
-            UiText.Apply(rebind, TextRole.Hint, 14);
-            rebindKey = UiGauges.KeyCap((RectTransform)rebind.transform.parent, "Tastenkappe", RebindW - 32, 8);
-            reset = FrameKit.Tile(panel, Side + RebindW + 8, 434 + Lower, Inner - RebindW - 8, 36, 14, Icon.ActRotate, ResetBindings).label;
-            close = FrameKit.Tile(panel, Side, 476 + Lower, Inner, 36, 15, Icon.StateCross, () => mining.CloseMenu(), ButtonVoice.Back).label;
-            hint = UiKit.Label(panel, font, Side, 518 + Lower, Inner, 24, 13, UiKit.Muted, TextRole.Hint);
-            panel.gameObject.SetActive(false);
+            shader = IconKey("Einstellungen:Shader", 0, y + KeyStep, Inner, Icon.ActScan, () => mining.OpenMenu(FieldMenu.Shader));
+            MenuParts.Chevron(shader, Inner);
         }
 
-        private TextMeshProUGUI RowName(int row) =>
-            UiKit.Label(panel, font, Side, FirstRow + row * RowStep, ControlX - Side - 8, RowHeight, 16, UiKit.Paper, TextRole.Body);
-
-        /// <summary>Row with − and + around the value and a segment bar that shows its place in the range.</summary>
-        private Step Stepper(int row, int segments, UnityEngine.Events.UnityAction minus, UnityEngine.Events.UnityAction plus)
+        /// <summary>Name of a row on the glass and the line above it; returns the top edge of the row.</summary>
+        private float Row(RectTransform glass, int row, float top, string key)
         {
-            float y = FirstRow + row * RowStep;
-            const float valueX = ControlX + StepW + 6, valueW = ControlW - 2 * (StepW + 6);
-            var step = new Step { Name = RowName(row) };
-            ScreenKit.Pill(panel, ControlX, y, StepW, RowHeight, 17, minus, ButtonVoice.Step).label.text = "−";
-            step.Value = UiKit.Label(panel, font, valueX, y, valueW, 23, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
-            step.Gauge = UiGauges.Segments(panel, "Stufen", valueX + 8, y + 25, valueW - 16, 7, segments, UiKit.Orange);
-            ScreenKit.Pill(panel, ControlX + ControlW - StepW, y, StepW, RowHeight, 17, plus, ButtonVoice.Step).label.text = "+";
-            return step;
+            float y = top + row * RowStep;
+            if (row > 0) CasingKit.Hair(glass, 14, y - 3.5f, Inner - 28, 1);
+            captions.Add((CasingKit.Text(glass, "Name " + row, 16, y, ControlX - 24, CasingKit.Row, 16, CasingKit.Cream, TextRole.Value, true), key));
+            return y;
         }
 
-        private Switch Toggle(int row, float x, float w, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.None)
+        /// <summary>Row that opens a list. Its name stands beside it, so it can change with the language.</summary>
+        private static CasingDropdown Choice(RectTransform glass, string name, float y, Func<int> count, Func<int, string> text, Func<int> chosen, Action<int> pick)
         {
-            var (button, label) = ScreenKit.Pill(panel, x, FirstRow + row * RowStep, w, RowHeight, 15, action, voice);
-            return new Switch { Button = button, Label = label };
+            var dropdown = CasingControls.Dropdown(glass, name, ControlX, y, ControlW, CasingKit.Row, null);
+            dropdown.Bind(count, text, chosen, pick);
+            return dropdown;
         }
 
-        private void Change(ref float value, float step, float min, float max)
+        private static Flip OnOff(RectTransform glass, string name, float y, UnityEngine.Events.UnityAction action)
         {
-            value = Mathf.Clamp(Mathf.Round((value + step) * 1000) / 1000, min, max);
-            Apply(true);
+            var flip = new Flip { Toggle = CasingControls.Toggle(glass, name, ControlX, y + (CasingKit.Row - 24) / 2, action) };
+            // The action plays the sound of the new state itself.
+            ButtonSound.Give(flip.Toggle.Button, ButtonVoice.None);
+            flip.State = CasingKit.Text(glass, name + " · Zustand", ControlX + 58, y, ControlW - 58, CasingKit.Row, 15, CasingKit.Cream, TextRole.Value, true);
+            return flip;
         }
 
-        private void StepQuality(int step)
+        private CasingKey IconKey(string name, float x, float y, float w, Icon icon, UnityEngine.Events.UnityAction action)
         {
-            int count = QualitySettings.names.Length;
-            int current = Settings.quality < 0 ? QualitySettings.GetQualityLevel() : Settings.quality;
-            Settings.quality = Mathf.Clamp(current + step, 0, count - 1);
-            Apply(true);
+            var key = CasingControls.Key(advancedPage, name, x, y, w, CasingKit.KeyHeight, action);
+            key.SetSymbol(IconKit.Get(icon, CasingKit.Cream));
+            return key;
+        }
+
+        private void OpenAdvanced() => window.Show(advancedPage);
+        private void CloseAdvanced() => window.Show(null);
+
+        private void PageChanged()
+        {
+            bool page = window.Page == advancedPage;
+            window.Resize(page ? AdvancedSize : MainSize);
+            // Also called when the window closes with its page open: nothing to select then.
+            if (!mining || mining.Menu != FieldMenu.Settings) return;
+            Refresh();
+            MenuParts.Select(page ? autosave.Button.gameObject : advanced.Object);
+        }
+
+        /// <summary>The slider moved: heard at once, stored when it rests.</summary>
+        private void SetVolume(float position)
+        {
+            Settings.masterVolume = position / VolumeSteps;
+            AudioListener.volume = Settings.masterVolume;
+            volumeValue.text = Percent(Settings.masterVolume);
+            storeAt = Time.unscaledTime + StoreDelay;
         }
 
         public void ToggleLanguage()
@@ -167,47 +240,12 @@ namespace PlanetHarvest.UI
             Apply(true);
         }
 
-        /// <summary>Steps the autosave interval through off / 5 / 10 / 15 minutes (B-11).</summary>
-        public void StepAutosave(int direction)
-        {
-            Settings.autosaveMinutes = AutosavePolicy.Step(Settings.autosaveMinutes, direction);
-            Apply(true);
-        }
-
-        /// <summary>Steps the frame rate through VSync / 30 / 60 / 120 / 144 / unlimited (<see cref="FramePacing"/>).</summary>
-        public void StepFrameLimit(int direction)
-        {
-            Settings.frameLimit = FramePacing.Step(Settings.frameLimit, direction);
-            Apply(true);
-        }
-
-        /// <summary>Steps the drawing range of the vegetation (low / medium / high).</summary>
-        public void StepFloraReach(int direction)
-        {
-            Settings.floraReach = Planets.Flora.FloraQuality.Sanitize(Settings.floraReach + direction);
-            Apply(true);
-        }
-
-        /// <summary>Steps how much of the vegetation stays in memory (off / around / whole planet).</summary>
-        public void StepFloraPreload(int direction)
-        {
-            Settings.floraPreload = Planets.Flora.FloraQuality.Sanitize(Settings.floraPreload + direction);
-            Apply(true);
-        }
-
-        /// <summary>Steps the colour palette of the buildings (<see cref="Art.BuildingPalette"/>), wrapping around.</summary>
-        public void StepBuildingColours(int direction)
-        {
-            Settings.buildingColours = Art.BuildingPalette.Step(Settings.buildingColours, direction);
-            Apply(true);
-        }
-
         private void StartRebind()
         {
             var action = player.Actions?.FindAction("Player/Interact");
             if (action == null || rebinding != null) return;
             action.Disable();
-            rebind.text = Localization.Text("settings.rebindWait");
+            rebind.SetText(Localization.Text("settings.rebindWait"));
             rebinding = action.PerformInteractiveRebinding(0)
                 .WithControlsExcluding("<Mouse>/position").WithControlsExcluding("<Mouse>/delta")
                 .WithCancelingThrough("<Keyboard>/escape")
@@ -257,88 +295,94 @@ namespace PlanetHarvest.UI
                 InputHints.Invalidate();
             }
             Refresh();
-            if (!save) return;
+            if (save) Store();
+        }
+
+        private void Store()
+        {
+            storeAt = -1;
             try { Settings.Save(SettingsPath); }
             catch (IOException) { /* Settings stay active for this session. */ }
         }
 
         private void Refresh()
         {
-            if (!panel) return;
+            if (window == null) return;
             hints = InputHints.Revision;
-            title.text = Localization.Text("settings.title");
-            Show(volume, "settings.volume", $"{Settings.masterVolume * 100:F0} %", Settings.masterVolume);
-            int level = Settings.quality < 0 ? QualitySettings.GetQualityLevel() : Settings.quality;
-            Show(quality, "settings.quality", Settings.quality < 0 ? Localization.Text("settings.default") : QualitySettings.names[Settings.quality],
-                (level + 1) / (float)Mathf.Max(1, QualitySettings.names.Length));
-            float scales = (GameSettings.MaxUiScale - GameSettings.MinUiScale) / ScaleStep;
-            Show(scale, "settings.uiScale", $"{Settings.uiScale * 100:F0} %",
-                ((Settings.uiScale - GameSettings.MinUiScale) / ScaleStep + 1) / (scales + 1));
-            languageName.text = Localization.Text("settings.language");
-            Show(german, "frame.german", Settings.language == GameLanguage.German);
-            Show(english, "frame.english", Settings.language == GameLanguage.English);
-            bloom.Name.text = Localization.Text("settings.bloom");
-            Show(bloom, Settings.bloom ? "settings.on" : "settings.off", Settings.bloom);
-            Show(autosave, "settings.autosave", Settings.autosaveMinutes > 0
-                ? Localization.Format("settings.autosaveMinutes", Settings.autosaveMinutes)
-                : Localization.Text("settings.off"),
-                System.Array.IndexOf(AutosavePolicy.Choices, Settings.autosaveMinutes) / (float)(AutosavePolicy.Choices.Length - 1));
-            Show(frame, "settings.frameLimit", Settings.frameLimit == FramePacing.VSync ? Localization.Text("settings.frameVSync")
-                : Settings.frameLimit == FramePacing.Unlimited ? Localization.Text("settings.frameUnlimited")
-                : Localization.Format("settings.frameFps", Settings.frameLimit),
-                (System.Array.IndexOf(FramePacing.Choices, Settings.frameLimit) + 1) / (float)FramePacing.Choices.Length);
-            motion.Name.text = Localization.Text("settings.motion");
-            Show(motion, Settings.reduceMotion ? "settings.on" : "settings.off", Settings.reduceMotion);
-            shotCamera.Name.text = Localization.Text("settings.shotCamera");
-            Show(shotCamera, Settings.shotCamera ? "settings.on" : "settings.off", Settings.shotCamera);
-            Show(floraReach, "settings.floraReach", Localization.Text(ReachKeys[(int)Settings.floraReach]),
-                ((int)Settings.floraReach + 1) / (float)Planets.Flora.FloraRange.Count);
-            Show(floraPreload, "settings.floraPreload", Localization.Text(PreloadKeys[(int)Settings.floraPreload]), ((int)Settings.floraPreload + 1) / 3f);
-            Show(buildings, "settings.buildingColours", Localization.Text(Art.BuildingPalette.NameKey(Settings.buildingColours)),
-                ((int)Settings.buildingColours + 1) / (float)Art.BuildingPalette.Count);
-            rebind.text = Localization.Text("settings.rebind");
-            reset.text = Localization.Text("settings.reset");
-            shader.text = Localization.Text("settings.shader");
-            close.text = Localization.Text("settings.close");
-            string back = "[" + InputHints.Raw(GuideKey.Pause) + "]", settings = InputHints.Raw(GuideKey.Settings);
-            if (settings != InputHints.Unbound) back = "[" + settings + "]/" + back;
-            hint.text = UiText.Keys(Localization.Format("frame.back", back));
-            // Measured only while the label is awake; opening the panel refreshes again.
-            if (!panel.gameObject.activeInHierarchy) return;
-            float cap = UiGauges.SetKeyCap(rebindKey, InteractBinding());
-            rebindKey.anchoredPosition = new Vector2(RebindW - cap - 12, -8);
-            rebind.rectTransform.sizeDelta = new Vector2(RebindW - FrameKit.TextLeft - cap - 18, rebind.rectTransform.sizeDelta.y);
+            language = Localization.Revision;
+            window.SetTitle(Localization.Text("settings.title"));
+            foreach (var (label, key) in captions) label.text = Localization.Text(key);
+            volume.SetValueWithoutNotify(Mathf.Round(Settings.masterVolume * VolumeSteps));
+            volumeValue.text = Percent(Settings.masterVolume);
+            languages.Refresh();
+            scale.Refresh();
+            quality.Refresh();
+            // Never chosen: the level of the project runs, whatever its name.
+            if (Settings.quality < 0) quality.Write(Localization.Text("settings.default"));
+            frame.Refresh();
+            autosave.Refresh();
+            buildings.Refresh();
+            floraReach.Refresh();
+            floraPreload.Refresh();
+            Write(motion, Settings.reduceMotion);
+            Write(shotCamera, Settings.shotCamera);
+            Write(bloom, Settings.bloom);
+            // Keys measure their content, which needs a label that is awake: only those on the screen, the others when their page opens.
+            if (window.Main.gameObject.activeInHierarchy)
+            {
+                advanced.SetText(Localization.Text("settings.advanced"));
+                close.SetText(Localization.Text("settings.close"));
+                close.SetKeyCap(InputHints.Raw(GuideKey.Pause));
+            }
+            if (advancedPage.gameObject.activeInHierarchy)
+            {
+                rebind.SetText(Localization.Text(rebinding != null ? "settings.rebindWait" : "settings.rebind"));
+                rebind.SetKeyCap(InteractBinding());
+                reset.SetText(Localization.Text("settings.reset"));
+                shader.SetText(Localization.Text("settings.shader"));
+            }
         }
 
         private static readonly string[] ReachKeys = { "settings.floraLow", "settings.floraMedium", "settings.floraHigh" };
         private static readonly string[] PreloadKeys = { "settings.preloadOff", "settings.preloadAround", "settings.preloadPlanet" };
 
-        private static void Show(Step row, string key, string value, float share)
+        private static void Write(Flip row, bool on)
         {
-            row.Name.text = Localization.Text(key);
-            row.Value.text = value;
-            row.Gauge.Set(share);
+            row.Toggle.Set(on);
+            row.State.text = Localization.Text(on ? "settings.on" : "settings.off");
         }
 
-        private static void Show(Switch tile, string key, bool on)
-        {
-            tile.Label.text = Localization.Text(key);
-            ScreenKit.SetActive(tile.Button, tile.Label, on);
-        }
+        private static string Percent(float share) => $"{share * 100:F0} %";
+
+        private static string AutosaveText(int minutes) =>
+            minutes > 0 ? Localization.Format("settings.autosaveMinutes", minutes) : Localization.Text("settings.off");
+
+        private static string FrameText(int limit) => limit == FramePacing.VSync ? Localization.Text("settings.frameVSync")
+            : limit == FramePacing.Unlimited ? Localization.Text("settings.frameUnlimited")
+            : Localization.Format("settings.frameFps", limit);
 
         private string InteractBinding() => InputHints.Display(player.Actions?.FindAction("Player/Interact"), InputScheme.KeyboardMouse);
 
         private void LateUpdate()
         {
             bool open = mining && mining.Menu == FieldMenu.Settings;
-            if (panel.gameObject.activeSelf != open)
+            if (storeAt >= 0 && (!open || Time.unscaledTime >= storeAt)) Store();
+            if (window == null) return;
+            if (window.Root.gameObject.activeSelf != open)
             {
-                panel.gameObject.SetActive(open);
-                if (open) Refresh();
+                window.Root.gameObject.SetActive(open);
+                window.Reset();
+                if (!open) return;
+                Refresh();
+                MenuParts.Select(volume.gameObject);
             }
-            else if (open && rebinding == null && hints != InputHints.Revision) Refresh();
+            else if (open && rebinding == null && (hints != InputHints.Revision || language != Localization.Revision)) Refresh();
         }
 
-        private void OnDestroy() => rebinding?.Dispose();
+        private void OnDestroy()
+        {
+            rebinding?.Dispose();
+            if (storeAt >= 0) Store();
+        }
     }
 }

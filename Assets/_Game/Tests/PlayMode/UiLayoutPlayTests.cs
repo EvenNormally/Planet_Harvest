@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using NUnit.Framework;
+using PlanetHarvest.Buildings;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.UI;
@@ -14,12 +16,12 @@ using UnityEngine.UI;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Opens every screen (HUD, menus, all inventory tabs and filters, shipping terminal; HUD, backpack and shipping
-    /// also with 2, 6 and 12 unlocked materials) in German and English at 1280×720, 1920×1080, 2560×1440, 3440×1440 (21:9) and 1920×1200
-    /// (16:10) with 75, 100 and 150 % UI scale and checks: no text overflows or is cut, no sibling buttons, labels
-    /// or cards overlap, nothing leaves the screen. The canvas is emulated in world space at the logical size the
-    /// CanvasScaler would produce (match height, reference 720 / UI scale), so the editor's game view size does not
-    /// matter.
+    /// Opens every screen (HUD, menus with their sub pages, all inventory tabs and filters, shipping terminal; HUD, backpack
+    /// and shipping also with 2, 6 and 12 unlocked materials) and the window of every kind of device in German and English
+    /// at 1280×720, 1920×1080, 2560×1440, 3440×1440 (21:9), 1920×1200 (16:10) and 1361×804 with 75, 100 and 150 % UI scale
+    /// and checks: no text overflows or is cut, no sibling buttons, labels or cards overlap, nothing leaves the screen. The
+    /// canvas is emulated in world space at the logical size the CanvasScaler would produce (match height, reference
+    /// 720 / UI scale), so the editor's game view size does not matter.
     /// </summary>
     public class UiLayoutPlayTests
     {
@@ -40,10 +42,63 @@ namespace PlanetHarvest.Tests
             // Logistics overview (#301).
             Logistics,
             // Guide page of the pause menu: the running chapter, the longest one and the one with the longest texts.
-            Tutorial, TutorialLanding, TutorialBeams
+            Tutorial, TutorialLanding, TutorialBeams,
+            // The three tabs of the skill tree, in the order of SkillMenu.Tabs.
+            SkillsMove, SkillsCarry, SkillsSense,
+            Teleport, Character, Shader, Minigame, MinigameBall,
+            // Sub pages of the pause menu ("Mehrspieler") and of the settings ("Erweitert").
+            PauseCrew, SettingsAdvanced
         }
 
         private static bool IsBuildPlan(Screen screen) => screen >= Screen.BuildPlan && screen <= Screen.BuildPlanHotbar;
+
+        private static bool IsMinigame(Screen screen) => screen == Screen.Minigame || screen == Screen.MinigameBall;
+
+        /// <summary>Key that opens the sub page of a screen and the key that leads back from it; null without a sub page.</summary>
+        private static (string open, string back) SubPage(Screen screen) => screen switch
+        {
+            Screen.PauseCrew => ("Pause:Mehrspieler", "Mehrspieler:Zurück"),
+            Screen.SettingsAdvanced => ("Einstellungen:Erweitert", "Erweitert:Zurück"),
+            _ => (null, null)
+        };
+
+        /// <summary>
+        /// The canvas in world space at the logical size the CanvasScaler would produce; Dispose puts it back on the screen.
+        /// </summary>
+        private sealed class WorldCanvas : System.IDisposable
+        {
+            private readonly RectTransform root;
+            private readonly Canvas canvas;
+            private readonly CanvasScaler scaler;
+
+            public WorldCanvas(RectTransform root)
+            {
+                this.root = root;
+                canvas = root.GetComponent<Canvas>();
+                scaler = root.GetComponent<CanvasScaler>();
+                scaler.enabled = false;
+                canvas.renderMode = RenderMode.WorldSpace;
+                root.position = new Vector3(0, -5000, 0);
+            }
+
+            public void Size(Vector2Int resolution, float scale)
+            {
+                float reference = 720 / scale;
+                root.sizeDelta = new Vector2(resolution.x * reference / resolution.y, reference);
+                root.localScale = Vector3.one;
+            }
+
+            public void Dispose()
+            {
+                if (!root) return;
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                scaler.enabled = true;
+            }
+        }
+
+        /// <summary>A failing nested coroutine never reaches the end of the using block.</summary>
+        [TearDown]
+        public void Clean() => GameDriver.DisposeCurrent();
 
         /// <summary>Unlocked materials per pass: start (2), mid game (6), everything (12) with a full backpack.</summary>
         private static readonly int[] Unlocked = { 2, 6, 12 };
@@ -75,7 +130,7 @@ namespace PlanetHarvest.Tests
             freight.Restore(state);
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(900000)]
         public IEnumerator EveryScreenFitsInBothLanguagesAtEveryResolutionAndScale()
         {
             yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
@@ -83,34 +138,33 @@ namespace PlanetHarvest.Tests
             var mining = Object.FindFirstObjectByType<EarthMining>();
             var hud = mining.GetComponent<EarthHud>();
             var root = hud.CanvasRoot;
-            var canvas = root.GetComponent<Canvas>();
-            var scaler = root.GetComponent<CanvasScaler>();
             var bank = mining.GetComponent<BankMenu>();
+            var skills = mining.GetComponent<SkillMenu>();
             var inventory = hud.Inventory;
             int savedMask = mining.Elevator.Freight.Unlocks.Mask;
             var previous = Localization.Language;
             var failures = new List<string>();
             int checkedStates = 0;
+            var reached = new HashSet<Screen>();
+            using var world = new WorldCanvas(root);
             try
             {
-                scaler.enabled = false;
-                canvas.renderMode = RenderMode.WorldSpace;
-                root.position = new Vector3(0, -5000, 0);
                 foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
                 {
                     Localization.Language = language;
                     foreach (var resolution in Resolutions)
                     foreach (float scale in Scales)
                     {
-                        float reference = 720 / scale;
-                        root.sizeDelta = new Vector2(resolution.x * reference / resolution.y, reference);
-                        root.localScale = Vector3.one;
+                        world.Size(resolution, scale);
                         foreach (int unlocked in Unlocked)
                         foreach (Screen screen in System.Enum.GetValues(typeof(Screen)))
                         {
                             if (unlocked != Unlocked[0] && !Varies(screen)) continue;
                             SetProgress(mining, unlocked);
+                            // The game is chosen before its window opens.
+                            if (IsMinigame(screen)) hud.Minigame.Scrapball = screen == Screen.MinigameBall;
                             mining.OpenMenu(Menu(screen));
+                            if (screen >= Screen.SkillsMove && screen <= Screen.SkillsSense) skills.ShowTab(screen - Screen.SkillsMove);
                             // The tool wall has no window (#524): the desks of the upgrade room start at the tool stages.
                             if (screen >= Screen.BankToolStages && screen <= Screen.BankBeam)
                                 bank.ShowDesk(Station.StationDesk.ToolStages + (screen - Screen.BankToolStages));
@@ -141,14 +195,35 @@ namespace PlanetHarvest.Tests
                                 yield return null;
                                 hud.TutorialPage.Choose(screen == Screen.TutorialLanding ? Progression.TutorialChapter.Landing : Progression.TutorialChapter.Beams);
                             }
+                            var (open, back) = SubPage(screen);
+                            if (open != null)
+                            {
+                                // The window opens in its own LateUpdate; then its key opens the page.
+                                yield return null;
+                                GameDriver.Click(open);
+                            }
                             // A long status message in the toast area must fit between the HUD columns.
                             if (screen == Screen.Hud) mining.Notify(Localization.Format("msg.vehicleParked", "HoverHauler") + " · " +
                                 Localization.Text("msg.dismountFirst"));
                             yield return null;
                             yield return null;
                             Canvas.ForceUpdateCanvases();
+                            if (screen >= Screen.SkillsMove) Assert.AreEqual(Menu(screen), mining.Menu, screen + " is open");
+                            if (back != null) Assert.IsNotNull(GameDriver.Find(back), screen + ": the sub page is open");
                             Check(root, $"{language} {resolution.x}×{resolution.y} {scale * 100:F0}% {screen} ({unlocked} Rohstoffe)", failures);
+                            // Once per screen: keyboard and gamepad reach every control (#602).
+                            // The hotbar overlay holds the focus on purpose: the cards behind it are not to be reached.
+                            // The minigames are played with the d-pad themselves and the shader panel is a tool for the
+                            // mouse: both switch the navigation of their controls off.
+                            if (Menu(screen) != FieldMenu.Closed && screen != Screen.BuildPlanHotbar && screen != Screen.Shader && !IsMinigame(screen)
+                                && reached.Add(screen))
+                                GamepadMenuPlayTests.Unreached(root, screen.ToString(), failures);
                             checkedStates++;
+                            // Closing leads back to the main page, and the next game starts anew.
+                            if (back == null && !IsMinigame(screen)) continue;
+                            mining.CloseMenu();
+                            yield return null;
+                            if (back != null) Assert.IsNull(GameDriver.Find(back), screen + ": the sub page is closed");
                         }
                         mining.CloseMenu();
                     }
@@ -158,7 +233,7 @@ namespace PlanetHarvest.Tests
                 foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
                 {
                     Localization.Language = language;
-                    root.sizeDelta = new Vector2(1280, 720);
+                    world.Size(new Vector2Int(1280, 720), 1);
                     foreach (var entry in Localization.All)
                     {
                         if (!(entry.Key.StartsWith("hint.") || entry.Key.StartsWith("teleport.") || entry.Key.StartsWith("vehicle.") ||
@@ -182,12 +257,11 @@ namespace PlanetHarvest.Tests
                 state.deliveredByMaterial[(int)MaterialId.Stone] = 0;
                 state.stage = state.rewardedContracts = 0;
                 mining.Elevator.Freight.Restore(state);
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                scaler.enabled = true;
             }
             var report = new StringBuilder();
             for (int i = 0; i < Mathf.Min(40, failures.Count); i++) report.AppendLine(failures[i]);
-            Assert.Greater(checkedStates, 500);
+            Assert.Greater(checkedStates, 1300);
+            Dump("screens", failures);
             Assert.IsEmpty(failures, $"{failures.Count} layout problems in {checkedStates} screens:\n{report}");
         }
 
@@ -204,6 +278,13 @@ namespace PlanetHarvest.Tests
             Screen.BuildPlan or Screen.BuildPlanConstruction or Screen.BuildPlanHotbar => FieldMenu.Build,
             Screen.Logistics => FieldMenu.Logistics,
             Screen.Tutorial or Screen.TutorialLanding or Screen.TutorialBeams => FieldMenu.Tutorial,
+            Screen.SkillsMove or Screen.SkillsCarry or Screen.SkillsSense => FieldMenu.Skills,
+            Screen.Teleport => FieldMenu.Teleport,
+            Screen.Character => FieldMenu.Character,
+            Screen.Shader => FieldMenu.Shader,
+            Screen.Minigame or Screen.MinigameBall => FieldMenu.Minigame,
+            Screen.PauseCrew => FieldMenu.Pause,
+            Screen.SettingsAdvanced => FieldMenu.Settings,
             _ => FieldMenu.Closed
         };
 
@@ -231,16 +312,12 @@ namespace PlanetHarvest.Tests
             var mining = Object.FindFirstObjectByType<EarthMining>();
             var hud = mining.GetComponent<EarthHud>();
             var root = hud.CanvasRoot;
-            var canvas = root.GetComponent<Canvas>();
-            var scaler = root.GetComponent<CanvasScaler>();
             var previous = Localization.Language;
             var failures = new List<string>();
             int tips = 0;
+            using var world = new WorldCanvas(root);
             try
             {
-                scaler.enabled = false;
-                canvas.renderMode = RenderMode.WorldSpace;
-                root.position = new Vector3(0, -5000, 0);
                 hud.TipCard.gameObject.SetActive(true);
                 var label = hud.TipCard.GetComponentsInChildren<TextMeshProUGUI>(true)[1];
                 foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
@@ -248,7 +325,7 @@ namespace PlanetHarvest.Tests
                     Localization.Language = language;
                     foreach (var resolution in new[] { new Vector2Int(1280, 720), new Vector2Int(1920, 1080) })
                     {
-                        root.sizeDelta = new Vector2(resolution.x * 720f / resolution.y, 720);
+                        world.Size(resolution, 1);
                         foreach (var entry in Localization.All)
                         {
                             if (!entry.Key.StartsWith("tip.")) continue;
@@ -266,14 +343,169 @@ namespace PlanetHarvest.Tests
                     }
                 }
             }
+            finally { Localization.Language = previous; }
+            Assert.Greater(tips, 8);
+            Assert.IsEmpty(failures, string.Join(" | ", failures));
+        }
+
+        /// <summary>
+        /// The docked window of every kind of device with a face of its own: the face, the pages of the stores, both modes of
+        /// the sorter, and on one store the menu behind the three dots and the guide. The teleporter list with a field
+        /// teleporter in it stands here too, because the first test has none.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator EveryDeviceWindowFitsInBothLanguagesAtEveryResolutionAndScale()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var developer = miner.GetComponent<DeveloperMode>();
+            Assert.IsTrue(developer.ApplyPreset("end"));
+            Assert.IsTrue(developer.SetCredits(1000000));
+            yield return null;
+
+            var ids = new Dictionary<BuildingKind, int>();
+            yield return BuildingWindowPlayTests.PlaceKinds(game, ids);
+            var devices = new List<(string name, DeviceTarget target)>();
+            foreach (var kind in BuildingWindowPlayTests.Kinds) devices.Add((kind.ToString(), DeviceTarget.Building(ids[kind])));
+
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            yield return BuildingWindowPlayTests.BuildChain(game, ids[BuildingKind.Buffer]);
+            var line = beams.Lines.First(l => l.NodeCount > 1);
+            yield return BuildingWindowPlayTests.DrawFrom(game, ids[BuildingKind.Buffer]);
+            var drawing = beams.LastBuilt;
+            // The mast beside the funnel becomes a junction with a mast behind each of two outlets.
+            Assert.IsTrue(beams.TryBranch(line, 1, freight, out string refused), refused);
+            yield return BuildingWindowPlayTests.NextMast(game);
+            Assert.IsTrue(beams.TryBranch(line, 1, freight, out refused), refused);
+            yield return BuildingWindowPlayTests.NextMast(game);
+            var branch = beams.LastBuilt;
+            Assert.IsNotNull(beams.JunctionOf(line, line.MastCount), "a junction mast");
+            devices.Add(("Trichter", DeviceTarget.Of(line, 0)));
+            devices.Add(("Knoten", DeviceTarget.Of(line, line.MastCount)));
+            devices.Add(("Mast", DeviceTarget.Of(branch, branch.MastCount)));
+            devices.Add(("Mast_Quelle", DeviceTarget.Of(drawing, 0)));
+
+            yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
+            Assert.Greater(PumpDriver.Built, 0, $"shore pump: {PumpDriver.Refused}");
+            devices.Add(("ShorePump", DeviceTarget.Building(PumpDriver.Built)));
+
+            // A robot, stopped so that it does not dig during the passes.
+            var fleet = miner.Precision;
+            var ground = DrillRobotPlayTests.FarGround(miner.Planet);
+            var order = DrillRobotPlayTests.OrderAt(fleet, miner.Planet, ground.point);
+            Assert.IsTrue(fleet.TryPlace(in order, ground.point, out refused, 0, ground.normal), refused);
+            var robot = fleet.Robot(fleet.Count - 1);
+            if (robot.State != Machines.RobotState.Stopped) robot.Toggle();
+            Assert.AreEqual(Machines.RobotState.Stopped, robot.State, "the robot stands still");
+            devices.Add(("Roboter", DeviceTarget.Robot(RobotFleet.Precision, robot.Id)));
+
+            var hud = miner.GetComponent<EarthHud>();
+            var root = hud.CanvasRoot;
+            var window = (RectTransform)root.Find(BuildingScreen.ObjectName);
+            var previous = Localization.Language;
+            var failures = new List<string>();
+            int checkedStates = 0;
+            var reached = new HashSet<string>();
+            // No nested coroutine from here on: a failure inside one would skip the clean-up.
+            using var world = new WorldCanvas(root);
+            try
+            {
+                foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
+                {
+                    Localization.Language = language;
+                    foreach (var resolution in Resolutions)
+                    foreach (float scale in Scales)
+                    {
+                        world.Size(resolution, scale);
+                        string pass = $"{language} {resolution.x}×{resolution.y} {scale * 100:F0}%";
+                        foreach (var (name, target) in devices)
+                        {
+                            Assert.IsTrue(miner.OpenDevice(target), $"{name}: the window opens");
+                            yield return null;
+                            yield return null;
+                            Assert.IsTrue(Visible(window), $"{name}: the window is visible");
+                            Assert.IsFalse(hud.Building.HelpShown, name + " opens with its face");
+                            foreach (string page in Pages(hud.Building.Face))
+                            {
+                                if (page != null)
+                                {
+                                    Press(window, page);
+                                    yield return null;
+                                    yield return null;
+                                }
+                                Canvas.ForceUpdateCanvases();
+                                Check(root, $"{pass} {name} {page}", failures);
+                                if (reached.Add(name + " " + page)) GamepadMenuPlayTests.Unreached(root, name + " " + page, failures);
+                                checkedStates++;
+                            }
+                            if (name != nameof(BuildingKind.Buffer)) continue;
+
+                            // The menu and the plate that explains its entry lie over the face on purpose: each for itself.
+                            Press(window, BuildingScreen.MoreButton);
+                            yield return null;
+                            yield return null;
+                            Canvas.ForceUpdateCanvases();
+                            var menu = (RectTransform)GameDriver.Child(window.gameObject, CasingMenu.ListName).transform;
+                            var tip = (RectTransform)GameDriver.Child(window.gameObject, BuildingScreen.TipName).transform;
+                            Assert.IsTrue(Visible(menu), name + ": the menu is open");
+                            Check(root, menu, $"{pass} {name} menu", failures);
+                            if (Visible(tip)) Check(root, tip, $"{pass} {name} explanation", failures);
+                            checkedStates++;
+
+                            // A choice closes the menu, so the guide stands alone in the window.
+                            Press(window, BuildingScreen.HelpButton);
+                            yield return null;
+                            yield return null;
+                            Canvas.ForceUpdateCanvases();
+                            Assert.IsTrue(hud.Building.HelpShown, name + " shows its guide");
+                            Assert.IsFalse(Visible(menu), name + ": the menu is closed");
+                            Check(root, $"{pass} {name} guide", failures);
+                            if (reached.Add(name + " guide")) GamepadMenuPlayTests.Unreached(root, name + " guide", failures);
+                            checkedStates++;
+                        }
+                        miner.CloseMenu();
+                        miner.OpenMenu(FieldMenu.Teleport);
+                        yield return null;
+                        yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        Assert.Greater(hud.Teleports.RowCount, 1, "the field teleporter is listed");
+                        Check(root, $"{pass} teleporter list", failures);
+                        checkedStates++;
+                        miner.CloseMenu();
+                        yield return null;
+                    }
+                }
+            }
             finally
             {
                 Localization.Language = previous;
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                scaler.enabled = true;
+                miner.CloseMenu();
             }
-            Assert.Greater(tips, 8);
-            Assert.IsEmpty(failures, string.Join(" | ", failures));
+            var report = new StringBuilder();
+            for (int i = 0; i < Mathf.Min(40, failures.Count); i++) report.AppendLine(failures[i]);
+            Assert.Greater(checkedStates, 1100);
+            Dump("devices", failures);
+            Assert.IsEmpty(failures, $"{failures.Count} layout problems in {checkedStates} device windows:\n{report}");
+        }
+
+        /// <summary>
+        /// Keys that are pressed one after the other in a face, null for the face as it opens. The mode of a sorter is part of
+        /// the building and stays, so it ends with the one it began with.
+        /// </summary>
+        private static string[] Pages(DevicePart face) => face switch
+        {
+            StoragePart => new[] { null, StoragePart.PagePrefix + StoragePart.MaterialPage, StoragePart.PagePrefix + StoragePart.PortPage },
+            SorterScreen => new[] { null, SorterScreen.SplitButton, SorterScreen.SortButton },
+            _ => new string[] { null }
+        };
+
+        private static void Press(RectTransform window, string name)
+        {
+            var key = GameDriver.Child(window.gameObject, name);
+            Assert.IsTrue(key && key.activeInHierarchy, name + " can be pressed");
+            key.GetComponent<Button>().onClick.Invoke();
         }
 
         private static TextMeshProUGUI FindLabel(RectTransform root, string panel)
@@ -301,29 +533,46 @@ namespace PlanetHarvest.Tests
             return true;
         }
 
+        /// <summary>
+        /// A label that puts text on the screen. A switched-off label draws nothing (the placeholder of a text field
+        /// that holds text), and an empty text field holds only a zero-width space.
+        /// </summary>
+        private static bool Drawn(TMP_Text label) => label.enabled && !string.IsNullOrWhiteSpace((label.text ?? "").Replace("\u200B", ""));
+
         /// <summary>Elements that must not overlap a sibling: buttons, labels with text, cards (images that hold a label).</summary>
         private static bool Block(RectTransform rect)
         {
             if (!Visible(rect)) return false;
             if (rect.GetComponent<Selectable>()) return true;
             var label = rect.GetComponent<TMP_Text>();
-            if (label) return !string.IsNullOrWhiteSpace(label.text);
+            if (label) return Drawn(label);
             // Panels and containers that hold text (cards, hint box, info box, gauge rows, the hotbar); plain bars and
             // tracks without text may sit under their value labels.
             return rect.GetComponentInChildren<TMP_Text>() != null;
         }
 
-        private static void Check(RectTransform root, string state, List<string> failures)
+        /// <summary>The whole list of a failed run as "Logs/ui-layout-&lt;name&gt;.txt" (the message of the test shows the first 40).</summary>
+        private static void Dump(string name, List<string> failures)
+        {
+            string path = System.IO.Path.Combine("Logs", "ui-layout-" + name + ".txt");
+            if (failures.Count == 0) System.IO.File.Delete(path);
+            else System.IO.File.WriteAllLines(path, failures);
+        }
+
+        private static void Check(RectTransform root, string state, List<string> failures) => Check(root, root, state, failures);
+
+        /// <summary>Checks everything in <paramref name="part"/> against the screen <paramref name="root"/>.</summary>
+        private static void Check(RectTransform root, RectTransform part, string state, List<string> failures)
         {
             Rect screen = root.rect;
-            foreach (var label in root.GetComponentsInChildren<TMP_Text>())
+            foreach (var label in part.GetComponentsInChildren<TMP_Text>())
             {
-                if (!Visible(label.rectTransform) || string.IsNullOrWhiteSpace(label.text)) continue;
+                if (!Visible(label.rectTransform) || !Drawn(label)) continue;
                 label.ForceMeshUpdate();
                 if (label.isTextOverflowing || label.isTextTruncated)
                     failures.Add($"{state}: \"{Short(label.text)}\" ({Path(label.transform)}) is cut");
             }
-            foreach (var rect in root.GetComponentsInChildren<RectTransform>())
+            foreach (var rect in part.GetComponentsInChildren<RectTransform>())
             {
                 // Scrolling text inside a mask (credits crawl) leaves its window on purpose.
                 if (rect == root || !Visible(rect) || !Block(rect) || rect.GetComponentInParent<RectMask2D>()) continue;
@@ -331,7 +580,7 @@ namespace PlanetHarvest.Tests
                 if (b.xMin < screen.xMin - 1 || b.yMin < screen.yMin - 1 || b.xMax > screen.xMax + 1 || b.yMax > screen.yMax + 1)
                     failures.Add($"{state}: {Path(rect)} leaves the screen ({b})");
             }
-            foreach (var parent in root.GetComponentsInChildren<RectTransform>())
+            foreach (var parent in part.GetComponentsInChildren<RectTransform>())
             {
                 if (!Visible(parent) || parent.childCount < 2) continue;
                 var blocks = new List<RectTransform>();

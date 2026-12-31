@@ -15,18 +15,21 @@ namespace PlanetHarvest.UI
     /// <see cref="CharacterPreview"/>, drag turns, wheel zooms, helmet close-up) with the face templates below, and the
     /// pixel face editor on the right. Everything edits a draft; "Übernehmen" hands it to <see cref="CharacterProfile"/>
     /// (saved, sent to the crew), "Abbrechen" and Esc drop it, "Zurücksetzen" brings back the character's own face.
+    /// "Gehäuse" look: figures, faces, templates and colours lie open as tiles on glass, nothing is paged through.
     /// Purely cosmetic: nothing here touches the world, physics or the expedition save.
     /// </summary>
     public sealed class CharacterScreen : MonoBehaviour
     {
         public enum Tool { Brush, Eraser }
 
-        public const float Width = 1220, Height = 660;
-        private const float Cell = 28, GridX = 732, GridY = 112;
+        private const float Width = 1160, Height = 660, BodyHeight = Height - CasingFrame.PlainHead - CasingKit.Gap - CasingKit.Pad;
+        private const float LeftWidth = 260, MiddleX = LeftWidth + CasingKit.Gap, MiddleWidth = 400, RightX = MiddleX + MiddleWidth + CasingKit.Gap;
+        private const float RightWidth = Width - CasingKit.Pad * 2 - RightX, Cell = 26, GridX = 18, GridY = 40;
         private const int UndoDepth = 64;
 
         private EarthMining mining;
-        private RectTransform veil, card, grid, previewRect, hueRect, shadeRect;
+        private CasingWindow window;
+        private RectTransform left, grid, previewRect, hueRect, shadeRect;
         private Canvas canvas;
         private CharacterPreview preview;
         private RawImage previewImage, faceImage, customSwatch, shadeImage;
@@ -34,21 +37,20 @@ namespace PlanetHarvest.UI
         private Texture2D faceTexture, hueTexture, shadeTexture;
         private readonly Color32[] faceBuffer = new Color32[PixelFace.PixelCount];
         private readonly Color32[] shadeBuffer = new Color32[64];
-        private TextMeshProUGUI title, subtitle, chooseHeading, cosmetic, presetHeading, faceHeading, templateHeading, colours, message, keys;
+        private TextMeshProUGUI chooseHeading, cosmetic, presetHeading, faceHeading, templateHeading, colours, message, keys;
         private readonly List<(TextMeshProUGUI label, string key)> captions = new List<(TextMeshProUGUI, string)>();
+        private readonly List<(CasingKey control, string key)> keyCaptions = new List<(CasingKey, string)>();
 
-        private readonly Button[] characterButtons = new Button[CharacterLook.CharacterCount];
+        private readonly StationTile[] characterTiles = new StationTile[CharacterLook.CharacterCount];
         private readonly TextMeshProUGUI[] characterNames = new TextMeshProUGUI[CharacterLook.CharacterCount];
         private readonly TextMeshProUGUI[] characterNotes = new TextMeshProUGUI[CharacterLook.CharacterCount];
-        private readonly Button[] presetButtons = new Button[CharacterProfile.PresetCount];
+        private readonly StationTile[] presetTiles = new StationTile[CharacterProfile.PresetCount];
         private readonly TextMeshProUGUI[] presetLabels = new TextMeshProUGUI[CharacterProfile.PresetCount];
-        private readonly RawImage[] presetFaces = new RawImage[CharacterProfile.PresetCount];
         private readonly Texture2D[] presetTextures = new Texture2D[CharacterProfile.PresetCount];
         private readonly List<Texture2D> templateTextures = new List<Texture2D>();
-        private readonly Image[] swatches = new Image[FaceTemplates.Palette.Length + 1];
         private readonly Image[] swatchLights = new Image[FaceTemplates.Palette.Length + 1];
-        private Button brushButton, eraserButton, closeUpButton;
-        private TextMeshProUGUI brushLabel, eraserLabel, closeUpLabel;
+        private CasingSwitch toolSwitch;
+        private CasingKey closeUpKey;
 
         private readonly List<PixelFace> undo = new List<PixelFace>(UndoDepth);
         private readonly List<PixelFace> redo = new List<PixelFace>(UndoDepth);
@@ -80,174 +82,148 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            veil = ScreenKit.Veil(screen, "Charakter", out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
-
-            var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
-            logo.name = "Logo";
-            logo.sprite = IconKit.Get(Icon.Radius, UiKit.Orange);
-            UiKit.Box(card, 84, 20, 2, 40, UiKit.Steel).name = "Trenner";
-            title = UiKit.Label(card, UiKit.Font, 96, 12, 400, 38, 30, UiKit.Paper, TextRole.Title, true);
-            subtitle = UiKit.Label(card, UiKit.Font, 98, 51, 400, 18, 11, UiKit.Muted, TextRole.Caption, true);
-            subtitle.characterSpacing = 18;
-
+            window = CasingFrame.Window(screen, "Charakter", new Vector2(Width, Height), WindowPlace.Centre, Cancel);
+            left = CasingKit.Pane(window.Main, "Figuren", 0, 0, LeftWidth, BodyHeight, false).rectTransform;
             BuildCharacters();
             BuildPresets();
             BuildPreview();
             BuildTemplates();
             BuildEditor();
             BuildFooter();
-            veil.gameObject.SetActive(false);
+        }
+
+        private static TextMeshProUGUI Heading(RectTransform parent, float x, float y, float w) =>
+            CasingKit.Text(parent, "Überschrift", x, y, w, 24, 15, CasingKit.Dim, TextRole.Heading, true);
+
+        private CasingKey Key(RectTransform parent, string name, float x, float y, float w, float h, UnityEngine.Events.UnityAction action, string caption,
+            KeyLook look = KeyLook.Plain, ButtonVoice voice = ButtonVoice.Click, float size = 14)
+        {
+            var key = CasingControls.Key(parent, name, x, y, w, h, action, look, voice, size);
+            if (caption != null) keyCaptions.Add((key, caption));
+            return key;
         }
 
         private void BuildCharacters()
         {
-            ScreenKit.Panel(card, "Figuren", 20, 84, 268, 262);
-            chooseHeading = ScreenKit.Heading(card, null, 36, 92, 236);
-            for (int i = 0; i < characterButtons.Length; i++)
+            chooseHeading = Heading(left, 16, 10, LeftWidth - 32);
+            for (int i = 0; i < characterTiles.Length; i++)
             {
                 int index = i;
-                var (button, label) = ScreenKit.Pill(card, 32, 122 + i * 44, 244, 41, 16, () => ChooseCharacter(index), ButtonVoice.Tab);
-                label.alignment = TextAlignmentOptions.TopLeft;
-                label.rectTransform.anchoredPosition = new Vector2(46, -2);
-                label.rectTransform.sizeDelta = new Vector2(190, 24);
-                var dot = UiKit.Box(button.GetComponent<RectTransform>(), 12, 9, 23, 23, Suit(index));
-                dot.name = "Anzugfarbe";
-                UiKit.Round(dot, 11);
-                var note = UiKit.Label(button.GetComponent<RectTransform>(), UiKit.Font, 46, 21, 192, 18, 10.5f, UiKit.Muted, TextRole.Caption, false);
-                note.enableAutoSizing = true;
-                note.fontSizeMin = 8;
-                note.fontSizeMax = 10.5f;
-                characterButtons[i] = button;
-                characterNames[i] = label;
-                characterNotes[i] = note;
+                var tile = new StationTile(left, "Figur " + (i + 1), 10, 40 + i * 51, LeftWidth - 20, 48, () => ChooseCharacter(index), null, ButtonVoice.Tab);
+                CasingKit.Picture(tile.Rect, "Anzugfarbe", CasingArt.Light, 11, 12, 24, 24, Suit(index));
+                characterNames[i] = CasingKit.Text(tile.Rect, "Name", 46, 2, LeftWidth - 76, 18, 15, CasingKit.Cream, TextRole.Value, true);
+                characterNotes[i] = CasingKit.Text(tile.Rect, "Beschreibung", 46, 19, LeftWidth - 72, 28, 11, CasingKit.Dim, TextRole.Hint, false,
+                    TextAlignmentOptions.TopLeft);
+                characterTiles[i] = tile;
             }
         }
 
         private void BuildPresets()
         {
-            ScreenKit.Panel(card, "Gesichter", 20, 354, 268, 222);
-            presetHeading = ScreenKit.Heading(card, null, 36, 362, 236);
-            for (int i = 0; i < presetButtons.Length; i++)
+            const float half = (LeftWidth - 28) * .5f;
+            presetHeading = Heading(left, 16, 298, LeftWidth - 32);
+            for (int i = 0; i < presetTiles.Length; i++)
             {
                 int index = i;
-                var (button, label) = ScreenKit.Pill(card, 32 + (i % 2) * 124, 394 + (i / 2) * 40, 118, 34, 13, () => ChoosePreset(index), ButtonVoice.Tab);
-                label.alignment = TextAlignmentOptions.MidlineLeft;
-                label.rectTransform.anchoredPosition = new Vector2(12, -1);
-                label.rectTransform.sizeDelta = new Vector2(30, 32);
-                var frame = UiKit.Box(button.GetComponent<RectTransform>(), 44, 5, 64, 24, UiKit.Ink);
-                frame.name = "Gesichtsrahmen";
-                UiKit.Round(frame, 6);
+                var tile = new StationTile(left, "Platz " + (i + 1), 10 + (i % 2) * (half + 8), 324 + (i / 2) * 38, half, 34, () => ChoosePreset(index), null,
+                    ButtonVoice.Tab);
+                presetLabels[i] = CasingKit.Text(tile.Rect, "Nummer", 12, 0, 26, 34, 15, CasingKit.Cream, TextRole.Value, true);
+                var frame = CasingKit.Sunk(tile.Rect, "Gesichtsrahmen", 42, 5, 64, 24);
                 presetTextures[i] = FaceTexture("Platz " + (i + 1));
-                presetFaces[i] = Raw(frame.rectTransform, "Gesicht", 4, 2, 56, 20, presetTextures[i]);
-                presetButtons[i] = button;
-                presetLabels[i] = label;
+                Raw(frame.rectTransform, "Gesicht", 4, 2, 56, 20, presetTextures[i]);
+                presetTiles[i] = tile;
             }
-            var save = ScreenKit.Pill(card, 32, 554, 118, 30, 13, SavePreset);
-            captions.Add((save.label, "char.presetSave"));
-            var delete = ScreenKit.Pill(card, 156, 554, 118, 30, 13, DeletePreset);
-            captions.Add((delete.label, "char.presetDelete"));
+            Key(left, "Gesicht:Speichern", 10, 480, half, 36, SavePreset, "char.presetSave");
+            Key(left, "Gesicht:Löschen", 18 + half, 480, half, 36, DeletePreset, "char.presetDelete");
+            cosmetic = CasingKit.Text(left, "Hinweis", 16, 524, LeftWidth - 32, 42, 12, CasingKit.Dim, TextRole.Hint);
         }
 
         private void BuildPreview()
         {
-            var panel = ScreenKit.Panel(card, "Vorschau", 300, 84, 404, 330);
+            const float half = (MiddleWidth - CasingKit.Gap) * .5f;
+            var panel = CasingKit.Pane(window.Main, "Vorschau", MiddleX, 0, MiddleWidth, 330, false);
             previewRect = panel.rectTransform;
             panel.raycastTarget = true;
             var models = mining && mining.Elevator ? mining.Elevator.Models : null;
             preview = CharacterPreview.Create(models, CharacterProfile.Current.Look);
             preview.transform.SetParent(transform, true);
-            previewImage = Raw(previewRect, "Figur", 2, 2, 400, 326, preview.Texture);
-            cosmetic = UiKit.Label(previewRect, UiKit.Font, 14, 300, 376, 22, 11, UiKit.Muted, TextRole.Caption, false);
-            (closeUpButton, closeUpLabel) = ScreenKit.Pill(card, 300, 422, 198, 32, 14, ToggleCloseUp, ButtonVoice.None);
-            var reset = ScreenKit.Pill(card, 506, 422, 198, 32, 14, () => preview.ResetView());
-            captions.Add((reset.label, "char.resetView"));
+            previewImage = Raw(previewRect, "Figur", 4, 4, MiddleWidth - 8, 320, preview.Texture);
+            keys = CasingKit.Text(previewRect, "Tasten", 14, 292, MiddleWidth - 28, 32, 12, CasingKit.Dim, TextRole.Hint);
+            closeUpKey = Key(window.Main, "Ansicht:Nah", MiddleX, 338, half, 36, ToggleCloseUp, null, KeyLook.Plain, ButtonVoice.None);
+            Key(window.Main, "Ansicht:Zurück", MiddleX + half + CasingKit.Gap, 338, half, 36, () => preview.ResetView(), "char.resetView");
         }
 
         private void BuildTemplates()
         {
-            templateHeading = ScreenKit.Heading(card, null, 302, 460, 300);
+            const float top = 382, wide = (MiddleWidth - 38) / 4;
+            var glass = CasingKit.Pane(window.Main, "Vorlagen", MiddleX, top, MiddleWidth, BodyHeight - top, false).rectTransform;
+            templateHeading = Heading(glass, 16, 8, MiddleWidth - 32);
             for (int i = 0; i < FaceTemplates.All.Length; i++)
             {
                 var template = FaceTemplates.All[i];
-                var (button, label) = ScreenKit.Pill(card, 300 + (i % 4) * 102, 490 + (i / 4) * 30, 98, 27, 10, () => ApplyTemplate(template));
-                label.alignment = TextAlignmentOptions.MidlineRight;
-                label.rectTransform.anchoredPosition = new Vector2(30, -1);
-                label.rectTransform.sizeDelta = new Vector2(62, 25);
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 7;
-                label.fontSizeMax = 10;
+                var tile = new StationTile(glass, "Vorlage " + template.Key, 10 + (i % 4) * (wide + 6), 36 + (i / 4) * 51, wide, 47, () => ApplyTemplate(template),
+                    null, ButtonVoice.Click);
                 var texture = FaceTexture(template.Key);
                 Write(texture, template.Create());
                 templateTextures.Add(texture);
-                var frame = UiKit.Box(button.GetComponent<RectTransform>(), 6, 4, 30, 19, UiKit.Ink);
-                UiKit.Round(frame, 4);
-                Raw(frame.rectTransform, "Vorlage", 1, 1, 28, 17, texture);
+                Raw(tile.Rect, "Vorlage", (wide - 38) * .5f, 5, 38, 24, texture);
+                var label = CasingKit.Text(tile.Rect, "Name", 3, 30, wide - 6, 15, 11, CasingKit.Cream, TextRole.Caption, false, TextAlignmentOptions.Center);
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 9;
+                label.fontSizeMax = 11;
                 captions.Add((label, template.NameKey));
             }
         }
 
         private void BuildEditor()
         {
-            ScreenKit.Panel(card, "Editor", 716, 84, 484, 492);
-            faceHeading = ScreenKit.Heading(card, null, 732, 88, 300);
-            colours = UiKit.Label(card, UiKit.Font, 1000, 88, 186, 22, 13, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+            const float gridWidth = PixelFace.Width * Cell, gridHeight = PixelFace.Height * Cell, inner = RightWidth - 24;
+            var glass = CasingKit.Pane(window.Main, "Editor", RightX, 0, RightWidth, BodyHeight - CasingKit.KeyHeight - CasingKit.Gap, false).rectTransform;
+            faceHeading = Heading(glass, 18, 8, 250);
+            colours = CasingKit.Text(glass, "Farbenzahl", RightWidth - 178, 9, 160, 22, 14, CasingKit.Readout, TextRole.Caption, true,
+                TextAlignmentOptions.MidlineRight);
 
-            var visor = UiKit.Box(card, GridX - 6, GridY - 6, PixelFace.Width * Cell + 12, PixelFace.Height * Cell + 12, UiKit.Ink);
-            visor.name = "Visier";
-            UiKit.Round(visor, 14);
-            var cells = Raw(card, "Raster", GridX, GridY, PixelFace.Width * Cell, PixelFace.Height * Cell, CellTexture());
+            CasingKit.Sunk(glass, "Visier", GridX - 6, GridY - 6, gridWidth + 12, gridHeight + 12);
+            var cells = Raw(glass, "Raster", GridX, GridY, gridWidth, gridHeight, CellTexture());
             cells.uvRect = new Rect(0, 0, PixelFace.Width, PixelFace.Height);
             grid = cells.rectTransform;
             faceTexture = FaceTexture("Editor");
-            faceImage = Raw(grid, "Gesicht", 0, 0, PixelFace.Width * Cell, PixelFace.Height * Cell, faceTexture);
-            hover = UiKit.Box(grid, 0, 0, Cell, Cell, UiKit.Paper);
+            faceImage = Raw(grid, "Gesicht", 0, 0, gridWidth, gridHeight, faceTexture);
+            hover = CasingKit.Box(grid, 0, 0, Cell, Cell, CasingKit.Cream);
             hover.name = "Zeiger";
-            UiKit.Outline(hover, 20);
+            hover.sprite = CasingArt.Ring;
+            hover.type = Image.Type.Sliced;
+            hover.pixelsPerUnitMultiplier = 2.2f;
             hover.gameObject.SetActive(false);
 
-            float y = GridY + PixelFace.Height * Cell + 12;
-            string[] toolKeys = { "face.brush", "face.eraser", "face.undo", "face.redo", "face.clear", "face.mirror", "face.center" };
-            UnityEngine.Events.UnityAction[] actions =
-            {
-                () => SetTool(Tool.Brush), () => SetTool(Tool.Eraser), Undo, Redo, ClearFace, MirrorFace, CenterFace
-            };
-            for (int i = 0; i < toolKeys.Length; i++)
-            {
-                var (button, label) = ScreenKit.Pill(card, GridX - 4 + i * 66, y, 62, 32, 12, actions[i]);
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 8;
-                label.fontSizeMax = 12;
-                label.rectTransform.anchoredPosition = new Vector2(4, -1);
-                label.rectTransform.sizeDelta = new Vector2(54, 30);
-                captions.Add((label, toolKeys[i]));
-                if (i == 0) (brushButton, brushLabel) = (button, label);
-                if (i == 1) (eraserButton, eraserLabel) = (button, label);
-            }
+            float y = GridY + gridHeight + 14;
+            toolSwitch = CasingControls.Switch(glass, "Werkzeug", 12, y, 188, 38, 2, index => SetTool(index == 0 ? Tool.Brush : Tool.Eraser));
+            captions.Add((toolSwitch.Labels[0], "face.brush"));
+            captions.Add((toolSwitch.Labels[1], "face.eraser"));
+            const float step = (inner - 188 - 16) * .5f, third = (inner - 16) / 3;
+            Key(glass, "Gesicht:Rückgängig", 208, y, step, 38, Undo, "face.undo");
+            Key(glass, "Gesicht:Wiederholen", 216 + step, y, step, 38, Redo, "face.redo");
+            y += 46;
+            Key(glass, "Gesicht:Leeren", 12, y, third, 36, ClearFace, "face.clear");
+            Key(glass, "Gesicht:Spiegeln", 20 + third, y, third, 36, MirrorFace, "face.mirror");
+            Key(glass, "Gesicht:Zentrieren", 28 + third * 2, y, third, 36, CenterFace, "face.center");
 
-            y += 44;
-            for (int i = 0; i < swatches.Length; i++)
+            y += 46;
+            for (int i = 0; i < swatchLights.Length; i++)
             {
                 int index = i;
                 bool custom = i == FaceTemplates.Palette.Length;
-                var swatch = UiKit.Box(card, GridX + i * 44, y, 38, 38, custom ? Color.white : (Color)FaceTemplates.Palette[i]);
-                swatch.name = custom ? "Eigene Farbe" : "Farbe " + FaceTemplates.PaletteKeys[i];
-                UiKit.Round(swatch, 10);
-                swatch.raycastTarget = true;
-                var button = swatch.gameObject.AddComponent<Button>();
-                button.targetGraphic = swatch;
-                ButtonSound.Give(button);
-                button.onClick.AddListener(() => PickSwatch(index));
-                swatches[i] = swatch;
-                // Light strip under the chosen colour (a frame would vanish on a cyan or white one).
-                swatchLights[i] = UiKit.Box(card, GridX + i * 44 + 3, y + 40, 32, 3, UiKit.Cyan);
+                float x = GridX + i * 42;
+                var tile = new StationTile(glass, custom ? "Eigene Farbe" : "Farbe " + FaceTemplates.PaletteKeys[i], x, y, 36, 36, () => PickSwatch(index), null,
+                    ButtonVoice.Click);
+                var paint = Raw(tile.Rect, "Farbe", 6, 6, 24, 24, Texture2D.whiteTexture);
+                if (custom) customSwatch = paint;
+                else paint.color = FaceTemplates.Palette[i];
+                // Light strip under the chosen colour (a frame would vanish beside a cyan or white one).
+                swatchLights[i] = CasingKit.Box(glass, x + 3, y + 39, 30, 3, CasingKit.Readout);
                 swatchLights[i].name = "Leuchte";
                 swatchLights[i].gameObject.SetActive(!custom && PixelFace.Same(FaceTemplates.Palette[i], CurrentColor));
             }
-            customSwatch = Raw(swatches[swatches.Length - 1].rectTransform, "Farbe", 6, 6, 26, 26, Texture2D.whiteTexture);
 
             y += 48;
             hueTexture = new Texture2D(64, 1, TextureFormat.RGBA32, false) { name = "Farbton", wrapMode = TextureWrapMode.Clamp };
@@ -255,34 +231,26 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < hues.Length; i++) hues[i] = Color.HSVToRGB(i / 63f, .85f, 1);
             hueTexture.SetPixels32(hues);
             hueTexture.Apply(false, true);
-            var hue = Raw(card, "Farbton", GridX, y, 448, 18, hueTexture);
+            var hue = Raw(glass, "Farbton", GridX, y, gridWidth, 16, hueTexture);
             hue.raycastTarget = true;
             hueRect = hue.rectTransform;
             shadeTexture = new Texture2D(64, 1, TextureFormat.RGBA32, false) { name = "Helligkeit", wrapMode = TextureWrapMode.Clamp };
-            shadeImage = Raw(card, "Helligkeit", GridX, y + 24, 448, 18, shadeTexture);
+            shadeImage = Raw(glass, "Helligkeit", GridX, y + 20, gridWidth, 16, shadeTexture);
             shadeImage.raycastTarget = true;
             shadeRect = shadeImage.rectTransform;
             RefreshShade();
 
-            message = UiKit.Label(card, UiKit.Font, GridX, y + 48, 448, 22, 12, UiKit.Mint, TextRole.Hint, false);
+            message = CasingKit.Text(glass, "Meldung", GridX, y + 39, gridWidth, 24, 13, CasingKit.LampOk, TextRole.Hint);
         }
 
         private void BuildFooter()
         {
-            keys = ScreenKit.KeyHint(card, 24, Height - 64, 520, TextAlignmentOptions.MidlineLeft);
-            var reset = ScreenKit.Pill(card, 716, Height - 70, 150, 46, 16, ResetFace);
-            captions.Add((reset.label, "char.reset"));
-            var cancel = ScreenKit.Pill(card, 874, Height - 70, 150, 46, 16, Cancel, ButtonVoice.Back);
-            captions.Add((cancel.label, "char.cancel"));
-            var apply = ScreenKit.Pill(card, 1032, Height - 70, 168, 46, 17, Apply);
-            // Main action: the ochre plate.
-            var main = apply.button.colors;
-            main.normalColor = UiKit.Selection;
-            main.highlightedColor = main.selectedColor = Color.Lerp(UiKit.Selection, UiKit.Paper, .35f);
-            main.pressedColor = UiKit.Orange;
-            apply.button.colors = main;
-            apply.label.color = UiKit.OnBright;
-            captions.Add((apply.label, "char.apply"));
+            const float third = (RightWidth - CasingKit.Gap * 2) / 3, y = BodyHeight - CasingKit.KeyHeight;
+            Key(window.Main, "Figur:Zurücksetzen", RightX, y, third, CasingKit.KeyHeight, ResetFace, "char.reset", size: 16);
+            Key(window.Main, "Figur:Abbrechen", RightX + third + CasingKit.Gap, y, third, CasingKit.KeyHeight, Cancel, "char.cancel", KeyLook.Plain,
+                ButtonVoice.Back, 16);
+            Key(window.Main, "Figur:Übernehmen", RightX + (third + CasingKit.Gap) * 2, y, third, CasingKit.KeyHeight, Apply, "char.apply", KeyLook.Primary,
+                size: 16);
         }
 
         // The figure is turned and zoomed with the mouse on every device.
@@ -323,7 +291,7 @@ namespace PlanetHarvest.UI
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
-                    pixels[y * size + x] = x == 0 || y == 0 ? ScreenKit.Well : UiKit.DeepTile;
+                    pixels[y * size + x] = x == 0 || y == 0 ? CasingKit.Slot : CasingKit.GlassTile;
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             templateTextures.Add(texture);
@@ -351,7 +319,8 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
+                if (!open) window.Reset();
+                window.Root.gameObject.SetActive(open);
                 preview.Show(open);
                 if (open) Begin();
                 else End();
@@ -390,8 +359,7 @@ namespace PlanetHarvest.UI
             if (language == Localization.Revision && shownHints == InputHints.Revision) return;
             language = Localization.Revision;
             shownHints = InputHints.Revision;
-            title.text = Localization.Text("char.heading").ToUpperInvariant();
-            subtitle.text = Localization.Text("char.subtitle");
+            window.SetTitle(Localization.Text("char.heading"));
             chooseHeading.text = Localization.Text("char.choose");
             presetHeading.text = Localization.Text("char.presets");
             faceHeading.text = Localization.Text("char.face");
@@ -404,7 +372,8 @@ namespace PlanetHarvest.UI
                 characterNotes[i].text = Localization.Text(NoteKeys[i]);
             }
             foreach (var (label, key) in captions) label.text = Localization.Text(key);
-            closeUpLabel.text = Localization.Text(preview.CloseUp ? "char.fullView" : "char.closeUp");
+            foreach (var (control, key) in keyCaptions) control.SetText(Localization.Text(key));
+            closeUpKey.SetText(Localization.Text(preview.CloseUp ? "char.fullView" : "char.closeUp"));
             shownRevision = -1;
         }
 
@@ -447,13 +416,13 @@ namespace PlanetHarvest.UI
             {
                 customHue = Mathf.Clamp01(hueAt.x / hueRect.rect.width + hueRect.pivot.x);
                 RefreshShade();
-                PickSwatch(swatches.Length - 1);
+                PickSwatch(swatchLights.Length - 1);
             }
             else if (left && Local(shadeRect, at, out var shadeAt))
             {
                 float t = Mathf.Clamp01(shadeAt.x / shadeRect.rect.width + shadeRect.pivot.x);
                 ShadeAt(t, out customSaturation, out customValue);
-                PickSwatch(swatches.Length - 1);
+                PickSwatch(swatchLights.Length - 1);
             }
 
             // preview: drag turns, wheel zooms
@@ -500,8 +469,7 @@ namespace PlanetHarvest.UI
         public void SetTool(Tool tool)
         {
             CurrentTool = tool;
-            ScreenKit.SetActive(brushButton, brushLabel, tool == Tool.Brush);
-            ScreenKit.SetActive(eraserButton, eraserLabel, tool == Tool.Eraser);
+            toolSwitch.Set((int)tool);
         }
 
         /// <summary>Paints (or erases) one pixel as one undo step.</summary>
@@ -519,9 +487,9 @@ namespace PlanetHarvest.UI
             color.a = 255;
             CurrentColor = color;
             if (CurrentTool == Tool.Eraser) SetTool(Tool.Brush);
-            for (int i = 0; i < swatches.Length; i++)
+            for (int i = 0; i < swatchLights.Length; i++)
             {
-                bool custom = i == swatches.Length - 1;
+                bool custom = i == swatchLights.Length - 1;
                 bool chosen = custom ? !IsPalette(color) : PixelFace.Same(FaceTemplates.Palette[i], color);
                 swatchLights[i].gameObject.SetActive(chosen);
             }
@@ -630,7 +598,7 @@ namespace PlanetHarvest.UI
         {
             preview.SetCloseUp(!preview.CloseUp);
             UiSound.Toggle(preview.CloseUp);
-            closeUpLabel.text = Localization.Text(preview.CloseUp ? "char.fullView" : "char.closeUp");
+            closeUpKey.SetText(Localization.Text(preview.CloseUp ? "char.fullView" : "char.closeUp"));
         }
 
         // ------------------------------------------------------------------ presets
@@ -676,11 +644,11 @@ namespace PlanetHarvest.UI
         private void RefreshPresets()
         {
             var profile = CharacterProfile.Current;
-            for (int i = 0; i < presetButtons.Length; i++)
+            for (int i = 0; i < presetTiles.Length; i++)
             {
                 presetLabels[i].text = (i + 1).ToString();
                 Write(presetTextures[i], profile.Preset(i));
-                ScreenKit.SetActive(presetButtons[i], presetLabels[i], i == presetSlot);
+                presetTiles[i].Mark(i == presetSlot, CasingKit.Readout);
             }
         }
 
@@ -708,8 +676,7 @@ namespace PlanetHarvest.UI
             if (draft.Character != shownCharacter)
             {
                 shownCharacter = draft.Character;
-                for (int i = 0; i < characterButtons.Length; i++)
-                    ScreenKit.SetActive(characterButtons[i], characterNames[i], i == shownCharacter);
+                for (int i = 0; i < characterTiles.Length; i++) characterTiles[i].Mark(i == shownCharacter, CasingKit.Readout);
                 shownRevision = -1;
             }
             if (draft.Face.Revision == shownRevision && preview.Avatar && preview.Avatar.Look != null

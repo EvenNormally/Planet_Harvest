@@ -11,214 +11,215 @@ namespace PlanetHarvest.UI
 {
     /// <summary>
     /// Loading station of the orbital cannon at the breech (FieldMenu.Shipping; the class keeps its name from the
-    /// shipping terminal it replaced). On the left the containers of the running stage as tank columns with their load,
-    /// their value and where they are (filling, full, on the arm, in the barrel), below them what was sold on the spot.
-    /// On the right the barrel with one chamber place per container, the carriage on its rail, what the loader is doing
-    /// and the big firing button. Below, a section through the ground with the platform's depth. Every action goes
-    /// through EarthMining, which asks the host when the player is a guest. A text is only written when it would read
-    /// differently.
+    /// shipping terminal it replaced), a window of the "Gehäuse" look. The large glass shows the machine: the platform's
+    /// depth on a ruler, the barrel with one chamber place per container and the carriage on its rail, the containers of
+    /// the running stage as tank columns (load, value, where they are) and below them the closed containers of the ring.
+    /// The small glass shows the stage: how far it is as a dial, why the cannon does not fire yet, and what it pays. The
+    /// keys below lower the platform, open drone routes and world map, and fire. Every action goes through EarthMining,
+    /// which asks the host when the player is a guest. A text is only written when it would read differently.
     /// </summary>
     public sealed class ShippingMenu : MonoBehaviour
     {
-        private const float Width = 860, Height = 516, Pad = 14, BodyY = 54, BodyHeight = 366;
+        private const float Width = 1020, Height = 560;
         private const int Cards = ContractSpec.MaxRequirements;
-        private const float CardW = 112, CardH = 236, CardGap = 8, ListWidth = Cards * CardW + (Cards - 1) * CardGap + 20;
-        private const float SideX = Pad + ListWidth + 10, SideWidth = Width - Pad - SideX;
-        /// <summary>Rail beside the barrel: top (muzzle) and bottom (deck) of the carriage inside the side panel.</summary>
-        private const float TrackTop = 44, TrackBottom = 236;
-        /// <summary>Section through the ground: surface and planet heart inside the picture.</summary>
-        private const float CutTop = 5, CutBottom = 29;
+        /// <summary>Containers in the ring round the cannon, one per material.</summary>
+        private const int Ring = 12;
+        /// <summary>The two glasses and the row of keys inside the body of the window.</summary>
+        private const float PaneWidth = 680, PaneHeight = 402, SideX = PaneWidth + CasingKit.Gap, SideWidth = 300, KeyY = PaneHeight + 10;
+        /// <summary>Containers of the stage on the large glass.</summary>
+        private const float CardX = 190, CardY = 32, CardW = 114, CardH = 232, CardGap = 8, RowWidth = Cards * CardW + (Cards - 1) * CardGap;
+        private const float LockW = 36, LockH = 44, LockStep = 40;
+        private const float ScaleX = 36, ScaleY = 36, ScaleW = 26, ScaleHeight = 232;
+        /// <summary>Rail beside the barrel: top (muzzle) and bottom (deck) of the carriage.</summary>
+        private const float TrackTop = 42, TrackBottom = 246;
 
         private sealed class Card
         {
             public RectTransform Rect;
-            public Glide Fill;
+            public Vessel Tank;
             public Image Icon, Lamp;
             public TextMeshProUGUI Name, Amount, Value, State;
+            public Color32 Colour;
+            /// <summary>Load as a share of the requirement: what the tank shows now and where it glides to.</summary>
+            public float Shown, Target;
             public int Signature;
         }
 
         private EarthMining mining;
-        private RectTransform veil, card, carriage, platformBar, shaft;
+        private CasingWindow window;
+        private RectTransform carriage, doneSign;
         private readonly Card[] cards = new Card[Cards];
         private readonly Image[] chambers = new Image[Cards], chamberIcons = new Image[Cards];
-        private Image[] plots;
+        private readonly Image[] locks = new Image[Ring], lockIcons = new Image[Ring];
         /// <summary>Requirements of the stage in the order their containers stand round the cannon, from the main ramp on.</summary>
         private readonly int[] ring = new int[Cards];
-        private TextMeshProUGUI title, subtitle, listHeading, stageTitle, saleHeading, sale, saleHint, cannonHeading, status, loader, reward, freightPay,
-            fireLabel, fireHint, footer, platformHeading, platformDepth, platformStatus, lowerLabel, routesLabel, logisticsLabel;
+        /// <summary>Program indices of the closed containers in the same order.</summary>
+        private readonly int[] closed = new int[Ring];
+        private TextMeshProUGUI platformHeading, barrelHeading, listHeading, lockHeading, doneHint, platformDepth, platformStatus, loader, stageNumber,
+            stageTitle, status;
         private CountUp wallet;
+        private CasingDial dial;
+        private CasingGlide platformScale;
+        private CasingStat freightPay, reward, sale;
         private Image carriageImage, platformLamp, platformGoal, statusLamp;
-        private Button fireButton, routesButton, lowerButton, logisticsButton;
+        private CasingKey fireKey, routesKey, lowerKey, logisticsKey;
+        private string place = string.Empty;
         private float nextRefresh;
-        private int language = -1, stageSignature, cannonSignature, platformSignature, saleSignature;
+        private int language = -1, hints = -1, stageSignature, dialSignature, cannonSignature, platformSignature, saleSignature;
         private bool open, fresh;
-        private bool? lowerShown;
 
         /// <summary>Containers of the running stage shown as cards (tests).</summary>
         public int RowCount { get; private set; }
-        public RectTransform Root => veil;
+        public RectTransform Root => window.Root;
         /// <summary>The firing button (tests, gamepad focus).</summary>
-        public Button Fire => fireButton;
+        public Button Fire => fireKey.Button;
 
         // ------------------------------------------------------------------ building the screen
 
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, "Ladestand", out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 24);
-            BuildHeader();
-            BuildCapsules();
-            BuildCannon();
-            BuildPlatform();
-            footer = ScreenKit.KeyHint(card, Pad + 2, Height - 31, Width - Pad * 2 - 4, TextAlignmentOptions.MidlineRight);
-            footer.fontSizeMax = 12;
-            footer.color = UiKit.Muted;
+            window = CasingFrame.Window(screen, "Ladestand", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu(), true);
+            BuildWallet();
+            var machine = CasingKit.Pane(window.Main, "Kapseln der Stufe", 0, 0, PaneWidth, PaneHeight, false).rectTransform;
+            BuildPlatform(machine);
+            BuildBarrel(machine);
+            BuildCapsules(machine);
+            BuildStage(CasingKit.Pane(window.Main, "Kanone", SideX, 0, SideWidth, PaneHeight).rectTransform);
+            BuildKeys();
         }
 
-        private void BuildHeader()
+        /// <summary>Credits in a slot in the head, left of the cross; the title ends before it.</summary>
+        private void BuildWallet()
         {
-            UiKit.Picture(card, "Logo", IconKit.Get(Icon.ActUnload, UiKit.Orange), 16, 11, 32, 32);
-            title = Text(card, "Titel", 56, 7, 260, 26, 20, UiKit.Paper, TextRole.Title, true);
-            title.characterSpacing = 2;
-            subtitle = Text(card, "Untertitel", 57, 32, 270, 15, 11, UiKit.Muted, TextRole.Caption, true);
-            // Drone routes of every sender (#240) and the logistics overview (#301).
-            (routesButton, routesLabel) = ScreenKit.Pill(card, 330, 13, 150, 28, 12, () => { if (mining.Buildings) mining.Buildings.OpenCourierRoutes(); });
-            routesButton.name = "Drohnenrouten";
-            (logisticsButton, logisticsLabel) = ScreenKit.Pill(card, 488, 13, 176, 28, 12, () => mining.OpenMenu(FieldMenu.Logistics));
-            logisticsButton.name = "Logistikübersicht";
-            UiKit.Picture(card, "Credits-Symbol", IconKit.Get(Icon.Credits), 700, 15, 24, 24);
-            wallet = Text(card, "Credits", 730, 11, Width - 730 - Pad, 32, 20, UiKit.Selection, TextRole.Value, true).gameObject.AddComponent<CountUp>();
+            const float width = 190, right = CasingKit.Pad + 42;
+            CasingFrame.Span(window.Title.rectTransform, CasingKit.Pad + 6, 9, right + width + 12, 36);
+            var slot = CasingKit.Sunk(window.Head, "Guthaben", 0, 0, width, 34);
+            CasingFrame.Corner(slot.rectTransform, right, 12);
+            CasingKit.Picture(slot.rectTransform, "Credits-Symbol", IconKit.Get(Icon.Credits), 9, 6, 22, 22, Color.white);
+            var credits = CasingGauges.Readout(slot.rectTransform, "Credits", 38, 4.5f, width - 50, 20, TextAlignmentOptions.MidlineRight, false);
+            wallet = credits.Value.gameObject.AddComponent<CountUp>();
         }
 
-        private void BuildCapsules()
+        /// <summary>Ruler from the landing height down to the planet heart, and the sentence that says whether it can sink (#255).</summary>
+        private void BuildPlatform(RectTransform p)
         {
-            var list = ScreenKit.Panel(card, "Kapseln der Stufe", Pad, BodyY, ListWidth, BodyHeight).rectTransform;
-            listHeading = Heading(list, 12, 8, 190);
-            stageTitle = Text(list, "Stufentitel", 204, 6, ListWidth - 216, 20, 13, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
-            // Dark plots behind the cards: a stage with fewer materials leaves bays empty.
-            plots = new Image[Cards];
+            platformHeading = Caption(p, 12, 10, 84);
+            platformScale = CasingGauges.Scale(p, "Plattformhöhe", ScaleX, ScaleY, ScaleW, ScaleHeight, 11);
+            platformGoal = CasingKit.Box(platformScale.Shape.rectTransform, 8, 0, 18, 2, CasingKit.Primary);
+            platformGoal.name = "Zieltiefe";
+            platformGoal.gameObject.SetActive(false);
+            CasingKit.Picture(p, "Planetenherz", CasingArt.Light, 64, ScaleY + ScaleHeight - 16, 16, 16, IconKit.MaterialColor(MaterialId.CoreMaterial));
+            platformDepth = CasingKit.Text(p, "Tiefe", 8, 270, 92, 18, 13, CasingKit.Readout, TextRole.Caption, true, TextAlignmentOptions.Center);
+            var strip = CasingKit.Tile(p, "Plattform", 10, 344, PaneWidth - 20, 48).rectTransform;
+            platformLamp = CasingKit.Lamp(strip, "Plattformlampe", 14, 16);
+            platformStatus = CasingKit.Text(strip, "Plattformzustand", 42, 4, PaneWidth - 20 - 54, 40, 14, CasingKit.Cream, TextRole.Body);
+        }
+
+        /// <summary>The barrel in section: muzzle on top, breech at the bottom, one chamber place per container of the stage.</summary>
+        private void BuildBarrel(RectTransform p)
+        {
+            barrelHeading = Caption(p, 104, 10, 80);
+            Metal(p, "Schiene", 107.5f, TrackTop, 3, TrackBottom - TrackTop + 12, CasingKit.Track);
+            CasingKit.Tile(p, "Rohr", 124, 42, 52, 208);
+            Metal(p, "Mündung", 118, 36, 64, 12, CasingKit.GlassLine);
+            Metal(p, "Verschluss", 120, 248, 60, 16, CasingKit.GlassLine);
             for (int i = 0; i < Cards; i++)
             {
-                float x = 10 + i * (CardW + CardGap);
-                plots[i] = UiKit.Box(list, x, 30, CardW, CardH, UiKit.Ink);
-                plots[i].name = "Leere Bucht";
-                UiKit.Round(plots[i], 14);
-                var frame = UiKit.Box(list, x, 30, CardW, CardH, UiKit.DeepTile);
-                frame.name = "Kapsel " + (i + 1);
-                UiKit.Round(frame, 14);
-                var item = new Card { Rect = frame.rectTransform };
-                item.Name = Text(item.Rect, "Name", 2, 6, CardW - 4, 18, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-                item.Icon = UiKit.Picture(item.Rect, "Symbol", null, 10, 32, 38, 38);
-                item.Fill = UiGauges.Column(item.Rect, "Füllstand", 62, 32, 38, 142, UiKit.Orange);
-                UiKit.Picture(item.Rect, "Wert-Symbol", IconKit.Get(Icon.Credits), 9, 80, 14, 14);
-                item.Value = Text(item.Rect, "Wert", 26, 78, 34, 18, 12, UiKit.Selection, TextRole.Caption, true);
-                item.Amount = Text(item.Rect, "Menge", 4, 180, CardW - 8, 18, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-                item.Lamp = UiGauges.Lamp(item.Rect, "Zustandslampe", 10, 209);
-                item.State = Text(item.Rect, "Zustand", 26, 200, CardW - 30, 30, 11, UiKit.Paper, TextRole.Caption, true);
+                chambers[i] = CasingKit.Sunk(p, "Kammerplatz " + (i + 1), 129, 202 - i * 48, 42, 42);
+                chamberIcons[i] = CasingKit.Picture(chambers[i].rectTransform, "Material", null, 6, 6, 30, 30, Color.white);
+                chamberIcons[i].gameObject.SetActive(false);
+            }
+            carriageImage = Metal(p, "Schlitten", 101, TrackBottom, 16, 12, CasingKit.LampOk);
+            carriage = carriageImage.rectTransform;
+            loader = CasingKit.Text(p, "Lader", 12, 291, 170, 44, 12, CasingKit.Dim, TextRole.Body);
+        }
+
+        private void BuildCapsules(RectTransform p)
+        {
+            listHeading = Caption(p, CardX, 10, RowWidth);
+            for (int i = 0; i < Cards; i++)
+            {
+                var item = new Card { Rect = CasingKit.Tile(p, "Kapsel " + (i + 1), CardX + i * (CardW + CardGap), CardY, CardW, CardH).rectTransform };
+                item.Name = CasingKit.Text(item.Rect, "Name", 4, 6, CardW - 8, 18, 14, CasingKit.Cream, TextRole.Caption, true, TextAlignmentOptions.Center);
+                item.Icon = CasingKit.Picture(item.Rect, "Symbol", null, 8, 32, 38, 38, Color.white);
+                // The dashed line of the tank is what the stage asks for.
+                item.Tank = UiFaces.Container(item.Rect, "Füllstand", 54, 30, 50, 138);
+                item.Tank.Chamfer = 9;
+                item.Tank.Wall = 3;
+                CasingKit.Picture(item.Rect, "Wert-Symbol", IconKit.Get(Icon.Credits), 18, 86, 18, 18, Color.white);
+                item.Value = CasingKit.Text(item.Rect, "Wert", 5, 106, 45, 18, 13, CasingKit.LampWarn, TextRole.Caption, true, TextAlignmentOptions.Center);
+                item.Amount = CasingKit.Text(item.Rect, "Menge", 4, 174, CardW - 8, 20, 14, CasingKit.Readout, TextRole.Caption, true, TextAlignmentOptions.Center);
+                item.Lamp = CasingKit.Lamp(item.Rect, "Zustandslampe", 9, 205, 12);
+                item.State = CasingKit.Text(item.Rect, "Zustand", 27, 201, CardW - 32, 20, 12, CasingKit.Cream, TextRole.Caption, true);
                 item.Rect.gameObject.SetActive(false);
                 cards[i] = item;
             }
-            saleHeading = Heading(list, 12, 276, ListWidth - 24);
-            UiKit.Picture(list, "Verkauf-Symbol", IconKit.Get(Icon.Credits), 12, 297, 20, 20);
-            sale = Text(list, "Verkaufssumme", 38, 296, ListWidth - 50, 22, 15, UiKit.Selection, TextRole.Value, true);
-            saleHint = Text(list, "Verkaufshinweis", 12, 322, ListWidth - 24, 34, 12, UiKit.Muted, TextRole.Body);
-        }
-
-        private void BuildCannon()
-        {
-            var p = ScreenKit.Panel(card, "Kanone", SideX, BodyY, SideWidth, BodyHeight).rectTransform;
-            cannonHeading = Heading(p, 10, 8, SideWidth - 20);
-            // The barrel in section: muzzle on top, breech at the bottom, one chamber place per container of the stage.
-            UiKit.Box(p, 19.5f, TrackTop, 3, TrackBottom - TrackTop + 12, UiKit.NavyLight).name = "Schiene";
-            var muzzle = UiKit.Box(p, 36, 34, 72, 14, UiKit.Steel);
-            muzzle.name = "Mündung";
-            UiKit.Round(muzzle, 6);
-            var barrel = UiKit.Box(p, 44, 44, 56, 196, UiKit.NavyLight);
-            barrel.name = "Rohr";
-            UiKit.Round(barrel, 10);
-            var breech = UiKit.Box(p, 34, 236, 76, 16, UiKit.Steel);
-            breech.name = "Verschluss";
-            UiKit.Round(breech, 6);
-            for (int i = 0; i < Cards; i++)
+            // The containers the stage does not ask for stay closed: small, dimmed, with a lock.
+            lockHeading = Caption(p, CardX, 270, RowWidth);
+            for (int i = 0; i < Ring; i++)
             {
-                chambers[i] = UiKit.Box(p, 51, 190 - i * 46, 42, 42, UiKit.Ink);
-                chambers[i].name = "Kammerplatz " + (i + 1);
-                UiKit.Round(chambers[i], 10);
-                chamberIcons[i] = UiKit.Picture(chambers[i].rectTransform, "Material", null, 6, 6, 30, 30);
-                chamberIcons[i].gameObject.SetActive(false);
+                locks[i] = CasingKit.Sunk(p, "Verschlossen " + (i + 1), CardX + i * LockStep, 290, LockW, LockH);
+                lockIcons[i] = CasingKit.Picture(locks[i].rectTransform, "Material", null, 6, 3, 24, 24, new Color(1, 1, 1, .4f));
+                CasingKit.Picture(locks[i].rectTransform, "Schloss", IconKit.Get(Icon.Lock, CasingKit.Dim), 11, 27, 14, 14, Color.white);
+                locks[i].gameObject.SetActive(false);
             }
-            carriageImage = UiKit.Box(p, 13, TrackBottom, 16, 12, UiKit.Orange);
-            carriageImage.name = "Schlitten";
-            UiKit.Round(carriageImage, 6);
-            carriage = carriageImage.rectTransform;
-            float x = 124, w = SideWidth - x - 10;
-            statusLamp = UiGauges.Lamp(p, "Kanonenlampe", x, 44);
-            status = Text(p, "Kanonenzustand", x + 18, 34, w - 18, 34, 14, UiKit.Paper, TextRole.Body, true);
-            loader = Text(p, "Lader", x, 72, w, 34, 12, UiKit.Muted, TextRole.Body);
-            UiKit.Picture(p, "Fracht-Symbol", IconKit.Get(Icon.Credits), x, 113, 16, 16);
-            freightPay = Text(p, "Frachtgeld", x + 22, 111, w - 22, 20, 13, UiKit.Selection, TextRole.Caption, true);
-            UiKit.Picture(p, "Bonus-Symbol", IconKit.Get(Icon.ActList, UiKit.Selection), x, 135, 16, 16);
-            reward = Text(p, "Bonus", x + 22, 133, w - 22, 20, 13, UiKit.Selection, TextRole.Caption, true);
-            // The main action of the screen: ochre with dark text.
+            // Every stage delivered: a large tick where the containers stood.
+            doneSign = (RectTransform)new GameObject("Alles geliefert", typeof(RectTransform)).transform;
+            doneSign.SetParent(p, false);
+            doneSign.anchorMin = doneSign.anchorMax = doneSign.pivot = Vector2.up;
+            doneSign.anchoredPosition = new Vector2(CardX, -CardY);
+            doneSign.sizeDelta = new Vector2(RowWidth, CardH);
+            CasingKit.Picture(doneSign, "Haken", CasingArt.Glyph(CasingGlyph.Check), (RowWidth - 110) * .5f, 34, 110, 110, CasingKit.Readout);
+            doneHint = CasingKit.Text(doneSign, "Hinweis", 20, 166, RowWidth - 40, 40, 16, CasingKit.Cream, TextRole.Body, false, TextAlignmentOptions.Center);
+            doneSign.gameObject.SetActive(false);
+        }
+
+        private void BuildStage(RectTransform p)
+        {
+            const float inner = SideWidth - 24, half = (inner - CasingKit.Gap) * .5f;
+            stageNumber = CasingKit.Text(p, "Stufe", 12, 12, inner, 18, 13, CasingKit.Dim, TextRole.Caption, true, TextAlignmentOptions.Center);
+            stageTitle = CasingKit.Text(p, "Stufentitel", 12, 30, inner, 28, 20, CasingKit.Cream, TextRole.Heading, true, TextAlignmentOptions.Center);
+            dial = CasingGauges.Dial(p, "Fortschritt", 12, 62, inner, 172);
+            var why = CasingKit.Tile(p, "Feuerfreigabe", 12, 242, inner, 50).rectTransform;
+            statusLamp = CasingKit.Lamp(why, "Kanonenlampe", 12, 17);
+            status = CasingKit.Text(why, "Kanonenzustand", 38, 4, inner - 48, 42, 14, CasingKit.Cream, TextRole.Body, true);
+            freightPay = CasingGauges.Stat(p, "Frachtgeld", 12, 300, half, 44, IconKit.Get(Icon.Credits));
+            reward = CasingGauges.Stat(p, "Bonus", 12 + half + CasingKit.Gap, 300, half, 44, IconKit.Get(Icon.Star));
+            sale = CasingGauges.Stat(p, "Verkaufssumme", 12, 350, inner, 44, IconKit.Get(Icon.ActUnload, CasingKit.Readout));
+        }
+
+        private void BuildKeys()
+        {
+            const float lower = 236, other = (PaneWidth - lower - CasingKit.Gap * 2) * .5f;
+            lowerKey = CasingControls.Key(window.Main, "Plattform absenken", 0, KeyY, lower, CasingKit.KeyHeight, () => mining.RequestLowerPlatform());
+            lowerKey.SetGlyph(CasingGlyph.ChevronDown);
+            // Drone routes of every sender (#240) and the logistics overview (#301).
+            routesKey = CasingControls.Key(window.Main, "Drohnenrouten", lower + CasingKit.Gap, KeyY, other, CasingKit.KeyHeight,
+                () => { if (mining.Buildings) mining.Buildings.OpenCourierRoutes(); });
+            routesKey.SetSymbol(IconKit.Get(Icon.Drone));
+            logisticsKey = CasingControls.Key(window.Main, "Logistikübersicht", lower + other + CasingKit.Gap * 2, KeyY, other, CasingKit.KeyHeight,
+                () => mining.OpenMenu(FieldMenu.Logistics));
+            logisticsKey.SetSymbol(IconKit.Get(Icon.ActFlow));
             // The button answers in the same frame: one shot per stage, so it must not stay bright after the click.
-            (fireButton, fireLabel) = ScreenKit.Pill(p, x, 166, w, 62, 22, () => { mining.RequestFire(); nextRefresh = 0; });
-            fireButton.name = "Feuer";
-            fireLabel.characterSpacing = 4;
-            var colors = fireButton.colors;
-            colors.normalColor = UiKit.Selection;
-            colors.highlightedColor = colors.selectedColor = Color.Lerp(UiKit.Selection, UiKit.Paper, .4f);
-            colors.pressedColor = UiKit.Orange;
-            colors.disabledColor = UiKit.DeepTile;
-            fireButton.colors = colors;
-            fireHint = Text(p, "Feuerhinweis", x, 232, w, 34, 12, UiKit.Muted, TextRole.Body);
+            fireKey = CasingControls.Key(window.Main, "Feuer", SideX, KeyY, SideWidth, CasingKit.KeyHeight, () => { mining.RequestFire(); nextRefresh = 0; },
+                KeyLook.Primary, size: 20);
+            fireKey.Label.characterSpacing = 4;
         }
 
-        private void BuildPlatform()
-        {
-            // #255: the platform sinks only on this button, once everything under it and its ramps is mined.
-            var q = ScreenKit.Panel(card, "Plattform", Pad, BodyY + BodyHeight + 8, Width - Pad * 2, 54).rectTransform;
-            var rock = UiKit.Box(q, 10, 7, 74, 40, UiKit.NavyLight);
-            rock.name = "Schnittbild";
-            UiKit.Round(rock, 8);
-            var picture = rock.rectTransform;
-            var shaftImage = UiKit.Box(picture, 19, 0, 36, CutTop, UiKit.Ink);
-            shaftImage.name = "Schacht";
-            shaft = shaftImage.rectTransform;
-            var heart = UiKit.Box(picture, 32, 33, 10, 6, UiKit.Pink);
-            heart.name = "Planetenherz";
-            UiKit.Round(heart, 5);
-            platformGoal = UiKit.Box(picture, 19, CutTop, 36, 2, UiKit.Selection);
-            platformGoal.name = "Zieltiefe";
-            var bar = UiKit.Box(picture, 17, CutTop, 40, 4, UiKit.Cyan);
-            bar.name = "Plattformhöhe";
-            platformBar = bar.rectTransform;
-            platformHeading = Heading(q, 96, 5, 130);
-            platformDepth = Text(q, "Tiefe", 230, 5, 200, 16, 12, UiKit.Paper, TextRole.Caption, true);
-            platformLamp = UiGauges.Lamp(q, "Plattformlampe", 96, 30);
-            platformStatus = Text(q, "Plattformzustand", 114, 21, 490, 31, 12, UiKit.Paper, TextRole.Body);
-            (lowerButton, lowerLabel) = ScreenKit.Pill(q, Width - Pad * 2 - 212, 8, 200, 38, 13, () => mining.RequestLowerPlatform());
-            lowerButton.name = "Plattform absenken";
-            ScreenKit.SetActive(lowerButton, lowerLabel, false);
-        }
+        private static TextMeshProUGUI Caption(RectTransform parent, float x, float y, float w) =>
+            CasingKit.Text(parent, "Überschrift", x, y, w, 18, 13, CasingKit.Dim, TextRole.Caption, true);
 
-        private static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, int size, Color color,
-            TextRole role, bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
+        /// <summary>Plain part of the machine drawing.</summary>
+        private static Image Metal(RectTransform parent, string name, float x, float y, float w, float h, Color32 colour)
         {
-            var label = UiKit.Label(parent, UiKit.Font, x, y, w, h, size, color, role, bold, alignment);
-            label.name = name;
-            return label;
-        }
-
-        private static TextMeshProUGUI Heading(RectTransform parent, float x, float y, float w)
-        {
-            var label = Text(parent, "Überschrift", x, y, w, 16, 12, UiKit.Cyan, TextRole.Caption, true);
-            label.characterSpacing = 2;
-            return label;
+            var part = CasingKit.Box(parent, x, y, w, h, colour);
+            part.name = name;
+            if (w < 8) return part;
+            part.sprite = UiKit.Chip;
+            part.type = Image.Type.Sliced;
+            part.pixelsPerUnitMultiplier = 5;
+            return part;
         }
 
         // ------------------------------------------------------------------ content
@@ -227,41 +228,60 @@ namespace PlanetHarvest.UI
         {
             if (language == Localization.Revision) return;
             language = Localization.Revision;
-            title.text = Localization.Text("ship.title");
-            listHeading.text = Localization.Text("ship.capsules");
-            cannonHeading.text = Localization.Text("ship.cannon");
-            saleHeading.text = Localization.Text("ship.sale");
-            saleHint.text = Localization.Text("ship.saleHint");
-            fireLabel.text = Localization.Text("ship.fire");
-            routesLabel.text = Localization.Text("courier.open");
-            logisticsLabel.text = Localization.Text("logistics.open");
-            platformHeading.text = Localization.Text("platform.heading").ToUpperInvariant();
-            lowerLabel.text = Localization.Text("platform.lowerButton");
-            footer.text = UiText.Keys(Localization.Text("ship.keys"));
+            window.SetTitle(Localization.Text("guide.terminal"));
+            platformHeading.text = Localization.Text("platform.heading");
+            barrelHeading.text = Localization.Text("ship.barrel");
+            listHeading.text = Localization.Text("ship.ring");
+            lockHeading.text = Localization.Text("ship.locked");
+            doneHint.text = Localization.Text("ship.doneHint");
+            freightPay.SetCaption(Localization.Text("ship.payName"));
+            reward.SetCaption(Localization.Text("ship.bonusName"));
+            sale.SetCaption(Localization.Text("ship.soldName"));
+            fireKey.SetText(Localization.Text("ship.fire"));
+            lowerKey.SetText(Localization.Text("platform.lowerButton"));
+            routesKey.SetText(Localization.Text("courier.open"));
+            logisticsKey.SetText(Localization.Text("logistics.open"));
             Forget();
         }
 
         /// <summary>Everything is written again with the next refresh.</summary>
         private void Forget()
         {
-            stageSignature = cannonSignature = platformSignature = saleSignature = 0;
+            stageSignature = dialSignature = cannonSignature = platformSignature = saleSignature = 0;
             foreach (var item in cards) item.Signature = 0;
         }
 
         /// <summary>Whole numbers up to 9999, thousands beyond ("125k"), so a late-game load still fits its card.</summary>
         private static string Short(long value) => value < 10000 ? value.ToString() : value < 10000000 ? value / 1000 + "k" : value / 1000000 + "M";
 
-        private static void Show(Glide gauge, float share, bool now)
+        private static void Glide(CasingGlide gauge, float share, bool now)
         {
             if (now) gauge.Snap(share);
             else gauge.Set(share);
+        }
+
+        /// <summary>Dims word and symbol of a key that has nothing to do now (its plate dims by itself when it is locked).</summary>
+        private static void SetUsable(CasingKey key, bool usable)
+        {
+            float alpha = usable ? 1 : .5f;
+            if (Mathf.Approximately(key.Label.alpha, alpha)) return;
+            key.Label.alpha = alpha;
+            Color tint = key.Symbol.color;
+            tint.a = alpha;
+            key.Symbol.color = tint;
         }
 
         private void Refresh()
         {
             var freight = mining.Elevator.Freight;
             wallet.Set(freight.Credits, "{0}");
-            ScreenKit.SetActive(routesButton, routesLabel, mining.Buildings && mining.Buildings.Ledger.CountOf(Buildings.BuildingKind.DroneSender) > 0);
+            if (hints != InputHints.Revision)
+            {
+                hints = InputHints.Revision;
+                fireKey.SetKeyCap(MenuKeys.Submit.Trim('[', ']'));
+            }
+            // Without a sender the key stays reachable: pressing it says what is missing.
+            SetUsable(routesKey, mining.Buildings && mining.Buildings.Ledger.CountOf(Buildings.BuildingKind.DroneSender) > 0);
             RefreshStage(freight);
             RefreshCannon(freight);
             RefreshSale(freight);
@@ -275,13 +295,33 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < count; i++)
             {
                 float at = mining.Elevator.BayAzimuth(wanted[i].Material);
-                int place = i;
-                for (; place > 0 && mining.Elevator.BayAzimuth(wanted[ring[place - 1]].Material) > at; place--) ring[place] = ring[place - 1];
-                ring[place] = i;
+                int slot = i;
+                for (; slot > 0 && mining.Elevator.BayAzimuth(wanted[ring[slot - 1]].Material) > at; slot--) ring[slot] = ring[slot - 1];
+                ring[slot] = i;
             }
         }
 
-        /// <summary>The open containers of the stage: one card per requirement, in the order of the ring.</summary>
+        /// <summary>The containers the stage does not ask for, in the order of the ring.</summary>
+        private void ShowClosed(EarthFreight freight)
+        {
+            var materials = freight.Program.Materials;
+            int used = 0;
+            for (int i = 0; i < materials.Count && used < Ring; i++)
+            {
+                if (freight.StageRequired(materials[i].Id) > 0) continue;
+                float at = mining.Elevator.BayAzimuth(materials[i].Id);
+                int slot = used++;
+                for (; slot > 0 && mining.Elevator.BayAzimuth(materials[closed[slot - 1]].Id) > at; slot--) closed[slot] = closed[slot - 1];
+                closed[slot] = i;
+            }
+            for (int i = 0; i < Ring; i++)
+            {
+                locks[i].gameObject.SetActive(i < used);
+                if (i < used) lockIcons[i].sprite = GameIcons.Material(materials[closed[i]].Id);
+            }
+        }
+
+        /// <summary>The open containers of the stage: one card per requirement, in the order of the ring; the dial sums them up.</summary>
         private void RefreshStage(EarthFreight freight)
         {
             const long unit = HarvestInventory.CubicMetre;
@@ -289,15 +329,20 @@ namespace PlanetHarvest.UI
             var wanted = current?.Requirements;
             int count = wanted != null ? Mathf.Min(wanted.Count, Cards) : 0;
             int signature = System.HashCode.Combine(freight.CompletedContracts, count, Localization.Revision) | 1;
+            bool jump = fresh || signature != stageSignature;
             if (signature != stageSignature)
             {
                 stageSignature = signature;
                 RowCount = count;
                 SortByRing(wanted, count);
+                ShowClosed(freight);
                 stageTitle.text = current != null ? current.Title : Localization.Text("hud.contractsDone");
-                subtitle.text = current != null
-                    ? Localization.Format("ship.subtitle", freight.CompletedContracts + 1, freight.Contracts.Count)
-                    : Localization.Text("ship.subtitleDone");
+                stageNumber.text = current != null ? Localization.Format("ship.stage", freight.CompletedContracts + 1) : string.Empty;
+                place = current != null
+                    ? Localization.Format("ship.place", freight.CompletedContracts + 1, freight.Contracts.Count)
+                    : Localization.Text("ship.placeDone");
+                doneSign.gameObject.SetActive(count == 0);
+                listHeading.gameObject.SetActive(count > 0);
                 for (int i = 0; i < Cards; i++)
                 {
                     bool used = i < count;
@@ -307,26 +352,39 @@ namespace PlanetHarvest.UI
                     var material = wanted[ring[i]].Material;
                     cards[i].Name.text = material.Name();
                     cards[i].Icon.sprite = GameIcons.Material(material);
-                    cards[i].Fill.Shape.color = IconKit.MaterialColor(material);
+                    cards[i].Colour = IconKit.MaterialColor(material);
                 }
             }
+            float sum = 0;
+            int chambered = 0;
             for (int i = 0; i < count; i++)
             {
                 var item = cards[i];
                 var material = wanted[ring[i]].Material;
                 long required = wanted[ring[i]].Volume, done = freight.StageProgress(material), value = freight.ValueOf(material);
                 var state = freight.State(material);
-                Show(item.Fill, required > 0 ? (float)done / required : 1, fresh);
+                item.Target = required > 0 ? (float)((double)done / required) : 1;
+                if (jump) item.Shown = item.Target;
+                sum += item.Target;
+                if (state == CapsuleState.Chambered) chambered++;
                 int mark = System.HashCode.Combine(done / unit, required, value, (int)state) | 1;
                 if (mark == item.Signature) continue;
                 item.Signature = mark;
-                item.Amount.text = Localization.Format("ship.amount", Short(done / unit), Short((required + unit - 1) / unit));
+                item.Amount.text = Localization.Format("ship.load", Short(done / unit), Short((required + unit - 1) / unit));
                 item.Value.text = Short(value);
                 item.State.text = Localization.Text(StateKey(state));
-                Color32 tone = state == CapsuleState.Chambered ? UiKit.Mint : state == CapsuleState.Filling ? UiKit.Selection : UiKit.Cyan;
+                Color32 tone = state == CapsuleState.Chambered ? CasingKit.LampOk : state == CapsuleState.Filling ? CasingKit.LampWarn : CasingKit.Readout;
                 item.State.color = tone;
-                UiGauges.SetLamp(item.Lamp, tone, state == CapsuleState.Lifting);
+                item.Tank.color = state == CapsuleState.Chambered ? CasingKit.LampOk : CasingKit.GlassLine;
+                CasingKit.SetLamp(item.Lamp, tone, state == CapsuleState.Lifting);
             }
+            float share = count > 0 ? sum / count : 1;
+            Glide(dial.Glide, share, jump);
+            int percent = Mathf.FloorToInt(share * 100 + .001f), summary = System.HashCode.Combine(percent, chambered, count, Localization.Revision) | 1;
+            if (summary == dialSignature) return;
+            dialSignature = summary;
+            string caption = count > 0 ? Localization.Format("ship.inBarrel", chambered, count) : string.Empty;
+            dial.Readout.Set(percent.ToString(), "%", caption);
         }
 
         private static string StateKey(CapsuleState state) => state switch
@@ -337,7 +395,7 @@ namespace PlanetHarvest.UI
             _ => "ship.state.filling"
         };
 
-        /// <summary>Barrel, loader and the firing button.</summary>
+        /// <summary>Barrel, loader, why the cannon does not fire yet, and the firing button.</summary>
         private void RefreshCannon(EarthFreight freight)
         {
             var current = freight.Contracts.Current;
@@ -357,24 +415,23 @@ namespace PlanetHarvest.UI
                 if (!used) continue;
                 var material = wanted[ring[i]].Material;
                 bool inBarrel = freight.State(material) == CapsuleState.Chambered;
-                chambers[i].color = inBarrel ? UiKit.TileActive : UiKit.Ink;
                 chamberIcons[i].gameObject.SetActive(inBarrel);
                 if (inBarrel) chamberIcons[i].sprite = GameIcons.Material(material);
                 pay += freight.ValueOf(material);
             }
             bool ready = check == FireCheck.Ready;
             status.text = freight.ShotFlying ? Localization.Format(freight.Igniting ? "ship.ignition" : "ship.flight", tenths * .1f) : Localization.Text(EarthMining.FireKey(check));
-            Color32 tone = ready || freight.ShotFlying ? UiKit.Mint : check == FireCheck.Held ? UiKit.Selection : UiKit.Cyan;
-            status.color = ready ? (Color)UiKit.Mint : (Color)UiKit.Paper;
-            UiGauges.SetLamp(statusLamp, tone, ready);
+            Color32 tone = ready || freight.ShotFlying ? CasingKit.LampOk : check == FireCheck.Held ? CasingKit.LampWarn : CasingKit.Readout;
+            status.color = ready ? (Color)CasingKit.LampOk : (Color)CasingKit.Cream;
+            CasingKit.SetLamp(statusLamp, tone, ready);
+            window.SetStatus(place, tone, ready);
+            dial.Fill = ready || freight.ShotFlying || current == null ? CasingKit.LampOk : CasingKit.Readout;
             loader.text = !busy ? Localization.Text(freight.Queue.Count > 0 ? "ship.loader.next" : "ship.loader.rest")
                 : freight.Returning ? Localization.Text("ship.loader.down") : Localization.Format("ship.loader.up", freight.Flying.Name());
-            freightPay.text = Localization.Format("ship.freightPay", Short(pay));
-            reward.text = Localization.Format("ship.bonus", Short(current != null ? current.BonusCredits : 0));
-            fireButton.interactable = ready;
-            fireLabel.color = ready ? UiKit.OnBright : UiKit.Muted;
-            fireHint.text = Localization.Text(current == null ? "fire.noStage" : "ship.fireHint");
-            carriageImage.color = busy && !freight.Returning ? UiKit.Orange : busy ? UiKit.Steel : UiKit.Mint;
+            freightPay.Set(Localization.Format("ship.gain", Short(pay)));
+            reward.Set(Localization.Format("ship.gain", Short(current != null ? current.BonusCredits : 0)));
+            fireKey.Button.interactable = ready;
+            carriageImage.color = busy && !freight.Returning ? CasingKit.Needle : busy ? CasingKit.GlassLine : CasingKit.LampOk;
         }
 
         private void RefreshSale(EarthFreight freight)
@@ -383,37 +440,30 @@ namespace PlanetHarvest.UI
             int signature = System.HashCode.Combine(freight.SoldCredits, freight.SoldVolume / unit, Localization.Revision) | 1;
             if (signature == saleSignature) return;
             saleSignature = signature;
-            sale.text = Localization.Format("ship.saleTotal", freight.SoldCredits.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' '),
-                Short(freight.SoldVolume / unit));
+            sale.Set(Localization.Format("ship.soldValue", Localization.Number(freight.SoldCredits), Short(freight.SoldVolume / unit)));
         }
 
-        /// <summary>Platform strip: section with its depth, why it cannot sink yet, or the button (measured at most once a second).</summary>
+        /// <summary>Ruler with the platform's depth, why it cannot sink yet, and its button (measured at most once a second).</summary>
         private void RefreshPlatform()
         {
             var elevator = mining.Elevator;
             var check = elevator.LowerStatus(out float drop);
             bool ready = check == LowerCheck.Ready, waiting = check == LowerCheck.Busy && elevator.LowerRequested;
             float depth = elevator.PlatformDrop, deepest = Mathf.Max(1, depth + elevator.DropToHeart);
+            Glide(platformScale, 1 - depth / deepest, fresh);
             int signature = System.HashCode.Combine((int)check, waiting, Mathf.RoundToInt(depth * 10), Mathf.RoundToInt(drop * 10), Mathf.RoundToInt(deepest)) | 1;
-            if (signature != platformSignature)
-            {
-                platformSignature = signature;
-                float at = Mathf.Lerp(CutTop, CutBottom, depth / deepest);
-                platformBar.anchoredPosition = new Vector2(platformBar.anchoredPosition.x, -at);
-                shaft.sizeDelta = new Vector2(shaft.sizeDelta.x, at);
-                bool goal = (ready || check == LowerCheck.Busy) && drop > .05f;
-                platformGoal.gameObject.SetActive(goal);
-                platformGoal.rectTransform.anchoredPosition = new Vector2(platformGoal.rectTransform.anchoredPosition.x,
-                    -Mathf.Lerp(CutTop, CutBottom, (depth + drop) / deepest) - 2);
-                platformDepth.text = Localization.Format("platform.depth", depth);
-                platformStatus.text = Localization.Format(waiting ? "platform.requested" : EarthElevator.LowerKey(check), drop);
-                UiGauges.SetLamp(platformLamp, ready || check == LowerCheck.OnHeart ? UiKit.Mint : check == LowerCheck.Busy ? UiKit.Cyan : UiKit.Selection, false);
-            }
-            if (ready == lowerShown) return;
-            lowerShown = ready;
-            ScreenKit.SetActive(lowerButton, lowerLabel, ready);
-            lowerButton.interactable = ready;
-            lowerLabel.color = ready ? UiKit.Paper : UiKit.Muted;
+            if (signature == platformSignature) return;
+            platformSignature = signature;
+            bool goal = (ready || check == LowerCheck.Busy) && drop > .05f;
+            platformGoal.gameObject.SetActive(goal);
+            // The ruler runs from 3 px below its upper edge to 3 px above its lower one.
+            platformGoal.rectTransform.anchoredPosition = new Vector2(platformGoal.rectTransform.anchoredPosition.x,
+                -Mathf.Lerp(3, ScaleHeight - 3, (depth + drop) / deepest) + 1);
+            platformDepth.text = Localization.Format("platform.depth", depth);
+            platformStatus.text = Localization.Format(waiting ? "platform.requested" : EarthElevator.LowerKey(check), drop);
+            CasingKit.SetLamp(platformLamp, ready || check == LowerCheck.OnHeart ? CasingKit.LampOk : check == LowerCheck.Busy ? CasingKit.Readout : CasingKit.LampWarn, false);
+            lowerKey.Button.interactable = ready;
+            SetUsable(lowerKey, ready);
         }
 
         private void LateUpdate()
@@ -424,31 +474,39 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
+                if (!open) window.Reset();
+                window.Root.gameObject.SetActive(open);
                 if (open)
                 {
+                    // Words measure themselves only while they are shown.
+                    fireKey.Refit();
+                    lowerKey.Refit();
+                    routesKey.Refit();
+                    logisticsKey.Refit();
                     Forget();
-                    lowerShown = null;
                     fresh = true;
                     Refresh();
                     Navigate();
-                    EventSystem.current?.SetSelectedGameObject(fireButton.gameObject);
+                    EventSystem.current?.SetSelectedGameObject(fireKey.Object);
                 }
             }
             if (!open) return;
             MoveCarriage();
+            FillTanks();
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .1f;
             Refresh();
         }
 
-        /// <summary>Gamepad: the firing button in the middle, the header buttons above, the platform button below.</summary>
+        /// <summary>Gamepad: the row of keys from left to right, the cross above all of them.</summary>
         private void Navigate()
         {
-            fireButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = logisticsButton, selectOnDown = lowerButton };
-            lowerButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = fireButton };
-            routesButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = logisticsButton, selectOnDown = fireButton };
-            logisticsButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = routesButton, selectOnDown = fireButton };
+            Button cross = window.Close.Button, lower = lowerKey.Button, routes = routesKey.Button, map = logisticsKey.Button, fire = fireKey.Button;
+            lower.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = cross, selectOnRight = routes };
+            routes.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = cross, selectOnLeft = lower, selectOnRight = map };
+            map.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = cross, selectOnLeft = routes, selectOnRight = fire };
+            fire.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = cross, selectOnLeft = map };
+            cross.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = fire };
         }
 
         /// <summary>The carriage follows the loader every frame: up the rail with the container, down again without.</summary>
@@ -457,6 +515,17 @@ namespace PlanetHarvest.UI
             float height = mining.Elevator.Loader.Ride;
             var at = new Vector2(carriage.anchoredPosition.x, -Mathf.Lerp(TrackBottom, TrackTop, height));
             if (carriage.anchoredPosition != at) carriage.anchoredPosition = at;
+        }
+
+        /// <summary>The loads glide to their level; a tank at rest rebuilds nothing.</summary>
+        private void FillTanks()
+        {
+            for (int i = 0; i < RowCount; i++)
+            {
+                var item = cards[i];
+                item.Shown = UiMotion.Approach(item.Shown, item.Target, Time.unscaledDeltaTime);
+                item.Tank.SetLayer(0, item.Shown, item.Colour);
+            }
         }
     }
 }

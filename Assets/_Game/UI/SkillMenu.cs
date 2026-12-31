@@ -13,51 +13,60 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Character screen (FieldMenu.Skills, key K): three tabs (movement / carrying &amp; delivering / sensing), one tile per
-    /// node with symbol, level pips, effect, requirement and price. The tiles stand as a tree: a node's successors are one
-    /// column to its right, joined by a line that lights up once the node is owned. Owned nodes carry the cyan light
-    /// strip, a level that can be bought now an ochre frame and price plate, everything else is grey. Retired nodes get no
-    /// tile. A level that waits for contracts shows "from contract N". A click buys the next level with the shared credits
-    /// (a guest asks the host).
-    /// Names follow Docs/QA/Testvertrag.md: tiles "SkillNode:&lt;id&gt;", tabs "SkillTab:&lt;tab&gt;".
+    /// Skill screen (FieldMenu.Skills, key K) in the "Gehäuse" look: three tabs (movement / carrying &amp; delivering /
+    /// sensing), the tree of the tab on the left glass, the chosen node on the right one. A node's successors stand one
+    /// column to its right, joined by a line that lights up once the node is owned. A tile shows symbol, name, level pips
+    /// and price; a yellow frame means that its next level can be bought now, a cyan one that it is chosen. A click only
+    /// chooses: effect, requirement and key figures stand beside the tree, and the yellow key buys the next level with the
+    /// shared credits (a guest asks the host). Retired nodes get no tile.
+    /// Names: tiles "SkillNode:&lt;id&gt;" with the texts "Preis" and "Stufe", tabs "SkillTab:&lt;tab&gt;", the chosen node
+    /// <see cref="DetailName"/> with the texts "Wirkung" and "Voraussetzung", the key <see cref="BuyName"/>.
     /// </summary>
     public sealed class SkillMenu : MonoBehaviour
     {
-        private const float Width = 1180, Height = 660, TabWidth = 374, TabStride = 383, TabY = 62, TabHeight = 44, GridY = 122;
-        // Three columns with room for the lines between them (3 × 340 + 2 × 60 = 1140), four rows above the footer.
-        private const float Column = 340, ColumnGap = 60, TileHeight = 106, RowGap = 16, PriceWidth = 112;
+        public const string BuyName = "Skill:Kaufen", DetailName = "Skill:Detail";
+        private const float Width = 1080, Height = 620, PaneY = CasingKit.Row + CasingKit.Gap;
+        // Three columns with room for the lines between them and four rows fill the glass of the tree.
+        private const float TreeWidth = 704, Edge = 14, Column = 208, ColumnGap = 26, TileHeight = 104, RowGap = 14, DetailWidth = 336;
         private const int Columns = 3;
-        /// <summary>A second click on the same node within this time is a double click and is ignored.</summary>
+        /// <summary>A second press on the key for the same node within this time is a double click and is ignored.</summary>
         public const float DoubleClickSeconds = .3f;
 
         private sealed class Tile
         {
             public int Index, Tab;
             public int Column, Row;
-            public Button Button;
-            public Image Symbol, Frame, PricePlate, PriceSymbol;
-            public Image[] Pips;
-            public TextMeshProUGUI Hidden, Title, Effect, Requirement, Level, Price;
+            public StationTile Plate;
+            public Image Symbol, PriceSymbol;
+            public CasingShape Pips;
+            public TextMeshProUGUI Title, Level, Price;
             public float LastClick = -10;
         }
 
         /// <summary>Piece of the line from a node to its successors.</summary>
         private struct Link
         {
-            public int Parent, Tab;
+            public int Parent;
             public Image Line;
         }
 
         /// <summary>Tab keys: skill.tab.&lt;key&gt; and the object name SkillTab:&lt;key&gt;.</summary>
         public static readonly string[] Tabs = { "move", "carry", "sense" };
         private EarthMining mining;
-        private RectTransform veil, card;
+        private CasingWindow window;
         private readonly Tile[] tiles = new Tile[SkillCatalog.Count];
         private readonly List<Link> links = new List<Link>();
         private readonly int[] freeRow = new int[Columns];
-        private readonly Button[] tabButtons = new Button[3];
-        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[3];
-        private TextMeshProUGUI title, wallet, footer;
+        /// <summary>One holder per tab with its lines and tiles, and the node chosen on it.</summary>
+        private readonly RectTransform[] pages = new RectTransform[3];
+        private readonly Tile[] chosen = new Tile[3];
+        private CasingSwitch tabSwitch;
+        private CasingReadout wallet;
+        // The chosen node.
+        private Image symbol, lamp;
+        private TextMeshProUGUI nodeName, tabName, effectCaption, effect, requirement, footer;
+        private CasingStat levelStat, priceStat;
+        private CasingKey buy;
         private long shownCredits = -1;
         private int shownRevision = -1, shownContracts = -1, language = -1, shownHints = -1, tab;
         private bool open;
@@ -78,39 +87,64 @@ namespace PlanetHarvest.UI
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, "Skilltree", out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
-            title = UiKit.Label(card, UiKit.Font, 28, 14, 460, 36, 30, UiKit.Paper, TextRole.Title, true);
-            var purse = UiKit.Box(card, Width - 200, 16, 180, 36, ScreenKit.Well);
-            purse.name = "Guthabenplatte";
-            UiKit.Round(purse, 16);
-            UiKit.Picture(purse.rectTransform, "Credits-Symbol", IconKit.Get(Icon.Credits), 12, 6, 24, 24);
-            wallet = UiKit.Label(purse.rectTransform, UiKit.Font, 42, 2, 124, 32, 20, UiKit.Selection, TextRole.Value, true,
-                TextAlignmentOptions.MidlineRight);
-            wallet.name = "Guthaben";
+            window = CasingFrame.Window(screen, "Skilltree", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
+            wallet = StationPurse.Add(window, 170);
+            Vector2 room = window.BodySize;
+            tabSwitch = CasingControls.Switch(window.Main, "Reiter", 0, 0, room.x, CasingKit.Row, Tabs.Length, ShowTab);
             for (int t = 0; t < Tabs.Length; t++)
             {
-                int index = t;
-                (tabButtons[t], tabLabels[t]) = ScreenKit.Pill(card, 20 + t * TabStride, TabY, TabWidth, TabHeight, 18, () => ShowTab(index), ButtonVoice.Tab);
-                tabButtons[t].name = "SkillTab:" + Tabs[t];
-                UiKit.Picture((RectTransform)tabButtons[t].transform, "Reiter-Symbol", IconKit.Get(TabIcons[t], UiKit.Paper), 16, 11, 22, 22);
+                tabSwitch.Buttons[t].name = "SkillTab:" + Tabs[t];
+                CasingKit.Picture((RectTransform)tabSwitch.Buttons[t].transform, "Reiter-Symbol", IconKit.Get(TabIcons[t], CasingKit.Cream), 14, 7, 22, 22,
+                    Color.white);
             }
+
+            var tree = CasingKit.Pane(window.Main, "Baum", 0, PaneY, TreeWidth, room.y - PaneY, false).rectTransform;
             for (int i = 0; i < SkillCatalog.Count; i++)
                 if (TabOf(i) >= 0) tiles[i] = new Tile { Index = i, Tab = TabOf(i) };
             for (int t = 0; t < Tabs.Length; t++)
             {
+                pages[t] = (RectTransform)new GameObject("Seite " + Tabs[t], typeof(RectTransform)).transform;
+                pages[t].SetParent(tree, false);
+                CasingKit.Stretch(pages[t], 0, 0, 0, 0);
                 Array.Clear(freeRow, 0, freeRow.Length);
                 foreach (var tile in tiles)
-                    if (tile != null && tile.Tab == t && !HasParent(tile)) Place(tile, 0, Mathf.Max(freeRow));
+                {
+                    if (tile == null || tile.Tab != t) continue;
+                    chosen[t] ??= tile;
+                    if (!HasParent(tile)) Place(tile, 0, Mathf.Max(freeRow));
+                }
             }
             // Lines first, so they lie under the tiles.
             foreach (var tile in tiles) if (tile != null) MakeLinks(tile);
             foreach (var tile in tiles) if (tile != null) MakeTile(tile);
-            footer = ScreenKit.KeyHint(card, 28, Height - 34, Width - 56, TextAlignmentOptions.Midline);
+            MakeDetail(TreeWidth + CasingKit.Gap, room.y);
             ShowTab(0);
+        }
+
+        /// <summary>The glass with the chosen node and the key below it.</summary>
+        private void MakeDetail(float x, float bottom)
+        {
+            float height = bottom - PaneY - CasingKit.KeyHeight - CasingKit.Gap, wide = DetailWidth - 32, half = (wide - CasingKit.Gap) * .5f;
+            var glass = CasingKit.Pane(window.Main, DetailName, x, PaneY, DetailWidth, height, false).rectTransform;
+            symbol = CasingGauges.Node(glass, "Bild", 16, 14, 62, IconKit.Get(Icon.Star));
+            nodeName = CasingKit.Text(glass, "Name", 90, 16, DetailWidth - 106, 32, 21, CasingKit.Cream, TextRole.Heading, true);
+            tabName = CasingKit.Text(glass, "Bereich", 90, 48, DetailWidth - 106, 22, 14, CasingKit.Dim, TextRole.Caption);
+            levelStat = CasingGauges.Stat(glass, "Stufenwert", 16, 88, half, 60, null, true);
+            priceStat = CasingGauges.Stat(glass, "Preiswert", 16 + half + CasingKit.Gap, 88, half, 60, IconKit.Get(Icon.Credits));
+            priceStat.Value.enableAutoSizing = true;
+            priceStat.Value.fontSizeMin = 12;
+            priceStat.Value.fontSizeMax = 18;
+            var about = CasingKit.Tile(glass, "Wirkungsfeld", 16, 156, wide, 146).rectTransform;
+            effectCaption = CasingKit.Text(about, "Titel", 14, 8, wide - 28, 20, 13, CasingKit.Dim, TextRole.Caption);
+            effect = CasingKit.Text(about, "Wirkung", 14, 32, wide - 28, 106, 16, CasingKit.Cream, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            effect.enableAutoSizing = true;
+            effect.fontSizeMin = 13;
+            effect.fontSizeMax = 16;
+            var needs = CasingKit.Tile(glass, "Bedingung", 16, 310, wide, 62).rectTransform;
+            lamp = CasingKit.Lamp(needs, "Lampe", 14, 23, 16);
+            requirement = CasingKit.Text(needs, "Voraussetzung", 42, 6, wide - 54, 50, 15, CasingKit.Cream, TextRole.Body);
+            footer = CasingKit.Text(glass, "Tasten", 16, 380, wide, height - 388, 13, CasingKit.Dim, TextRole.Hint);
+            buy = CasingControls.Key(window.Main, BuyName, x, bottom - CasingKit.KeyHeight, DetailWidth, CasingKit.KeyHeight, Buy, KeyLook.Primary);
         }
 
         private static readonly Icon[] TabIcons = { Icon.ActWalk, Icon.Backpack, Icon.ActScan };
@@ -142,13 +176,13 @@ namespace PlanetHarvest.UI
                 if (next != null && HasParent(next) && SkillCatalog.Nodes[next.Index].Requires == tile.Index) Place(next, column + 1, tile.Row);
         }
 
-        private static float X(int column) => 20 + column * (Column + ColumnGap);
-        private static float Y(int row) => GridY + row * (TileHeight + RowGap);
+        private static float X(int column) => Edge + column * (Column + ColumnGap);
+        private static float Y(int row) => Edge + row * (TileHeight + RowGap);
 
         /// <summary>Lines from a node to its successors: a stem, one upright per step down, one branch per successor.</summary>
         private void MakeLinks(Tile tile)
         {
-            const float thick = 3;
+            const float thick = 4;
             float left = X(tile.Column) + Column, middle = left + ColumnGap * .5f;
             int from = -1;
             foreach (var next in tiles)
@@ -169,81 +203,61 @@ namespace PlanetHarvest.UI
 
         private void AddLink(Tile parent, float x, float y, float w, float h)
         {
-            var line = UiKit.Box(card, x, y, w, h, UiKit.NavyLight);
+            var line = CasingKit.Box(pages[parent.Tab], x, y, w, h, CasingKit.Track);
             line.name = "Verbindung";
-            links.Add(new Link { Parent = parent.Index, Tab = parent.Tab, Line = line });
+            links.Add(new Link { Parent = parent.Index, Line = line });
         }
 
         private void MakeTile(Tile tile)
         {
-            (tile.Button, tile.Hidden) = ScreenKit.Pill(card, X(tile.Column), Y(tile.Row), Column, TileHeight, 14, () => Buy(tile));
-            tile.Hidden.gameObject.SetActive(false);
-            tile.Button.name = "SkillNode:" + SkillCatalog.Nodes[tile.Index].Id;
-            var box = (RectTransform)tile.Button.transform;
-            UiKit.Round(tile.Button.GetComponent<Image>(), 14);
-            // Ochre frame while the next level can be bought.
-            tile.Frame = UiKit.Box(box, 0, 0, Column, TileHeight, UiKit.Selection);
-            tile.Frame.name = "Kaufrahmen";
-            UiKit.Outline(tile.Frame, 14);
-            tile.Symbol = UiKit.Picture(box, "Symbol", IconKit.Get(SymbolOf(tile.Index), UiKit.Paper), 13, 9, 24, 24);
-            tile.Title = Text(box, "Titel", 46, 5, Column - 46 - 90, 21, 16, UiKit.Paper, true);
-            tile.Level = Text(box, "Stufe", Column - 88, 5, 74, 21, 13, UiKit.Muted, true);
-            tile.Level.alignment = TextAlignmentOptions.MidlineRight;
-            tile.Pips = ScreenKit.Pips(box, 46, 28, SkillCatalog.Nodes[tile.Index].MaxLevel, 20);
-            tile.Effect = Text(box, "Wirkung", 14, 41, Column - 28, 33, 12, UiKit.Paper, false);
-            tile.Requirement = Text(box, "Voraussetzung", 14, 74, Column - 14 - PriceWidth - 22, 28, 12, UiKit.Muted, false);
-            // Predecessor and stage in one line ("Benötigt: Flinke Fühler · nach Stufe 4") are wider than the column: shrink, never cut.
-            tile.Requirement.enableAutoSizing = true;
-            tile.Requirement.fontSizeMin = 9;
-            tile.Requirement.fontSizeMax = 12;
-            tile.PricePlate = UiKit.Box(box, Column - PriceWidth - 14, 76, PriceWidth, 23, UiKit.Ink);
-            tile.PricePlate.name = "Preisplatte";
-            UiKit.Round(tile.PricePlate, 8);
-            tile.PriceSymbol = UiKit.Picture(tile.PricePlate.rectTransform, "Preissymbol", IconKit.Get(Icon.Credits), 7, 3.5f, 16, 16);
-            tile.Price = Text(tile.PricePlate.rectTransform, "Preis", 27, 1, PriceWidth - 36, 21, 14, UiKit.Selection, true);
-            tile.Price.alignment = TextAlignmentOptions.MidlineRight;
+            tile.Plate = new StationTile(pages[tile.Tab], "SkillNode:" + SkillCatalog.Nodes[tile.Index].Id, X(tile.Column), Y(tile.Row), Column, TileHeight,
+                () => Choose(tile));
+            var box = tile.Plate.Rect;
+            tile.Symbol = CasingKit.Picture(box, "Symbol", IconKit.Get(SymbolOf(tile.Index), CasingKit.Cream), 11, 10, 28, 28, Color.white);
+            tile.Title = CasingKit.Text(box, "Titel", 48, 8, Column - 58, 22, 15, CasingKit.Cream, TextRole.Value, true);
+            tile.Pips = CasingGauges.Pips(box, "Stufen", 48, 37, 84, 8, SkillCatalog.Nodes[tile.Index].MaxLevel);
+            tile.Pips.Track = CasingKit.Track;
+            tile.Pips.color = CasingKit.Primary;
+            tile.Level = CasingKit.Text(box, "Stufe", 136, 31, Column - 146, 20, 13, CasingKit.Dim, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
+            CasingKit.Hair(box, 10, 62, Column - 20, 1);
+            tile.PriceSymbol = CasingKit.Picture(box, "Preissymbol", IconKit.Get(Icon.Credits), 13, 73, 20, 20, Color.white);
+            tile.Price = CasingKit.Text(box, "Preis", 42, 70, Column - 54, 26, 18, CasingKit.Readout, TextRole.Value, true);
         }
 
         /// <summary>
-        /// Look of a tile: owned = light strip, buyable now = ochre frame and plate, otherwise grey. A node whose
-        /// predecessor or contract is missing says so in ochre.
+        /// Look of a tile: a cyan frame = chosen, a yellow one = the next level can be bought now; grey as long as nothing
+        /// is owned and nothing can be bought.
         /// </summary>
-        private static void Paint(Tile tile, int level, bool maxed, bool buyable, bool waits)
+        private void Paint(Tile tile, int level, bool maxed, bool buyable, bool waits)
         {
-            bool owned = level > 0;
-            ScreenKit.SetActive(tile.Button, tile.Hidden, owned);
-            // An owned node stays lit when nothing can be bought (the button is then disabled).
-            var colors = tile.Button.colors;
-            Color resting = owned ? UiKit.TileActive : UiKit.TileOff;
-            if (colors.disabledColor != resting)
-            {
-                colors.disabledColor = resting;
-                tile.Button.colors = colors;
-            }
-            bool lit = owned || buyable;
-            tile.Frame.gameObject.SetActive(buyable);
-            tile.Symbol.color = lit ? Color.white : (Color)UiKit.Steel;
-            tile.Title.color = tile.Effect.color = lit ? UiKit.Paper : UiKit.Muted;
-            tile.Level.color = owned ? UiKit.Mint : UiKit.Muted;
-            ScreenKit.SetPips(tile.Pips, level);
-            tile.Requirement.color = waits ? UiKit.Selection : UiKit.Muted;
-            tile.PricePlate.color = buyable ? UiKit.Selection : UiKit.Ink;
-            tile.PriceSymbol.sprite = maxed ? IconKit.Get(Icon.StateTick, UiKit.Mint)
-                : IconKit.Get(Icon.Credits, buyable ? UiKit.OnBright : waits ? UiKit.Steel : UiKit.Selection);
-            tile.Price.color = maxed ? UiKit.Mint : buyable ? UiKit.OnBright : waits ? UiKit.Muted : UiKit.Selection;
+            bool lit = level > 0 || buyable, picked = chosen[tile.Tab] == tile;
+            tile.Plate.Mark(picked || buyable, picked ? CasingKit.Readout : CasingKit.Primary);
+            tile.Symbol.color = lit ? Color.white : new Color(1, 1, 1, .45f);
+            tile.Title.color = lit ? CasingKit.Cream : CasingKit.Dim;
+            tile.Level.color = level > 0 ? CasingKit.Cream : CasingKit.Dim;
+            CasingGauges.SetPips(tile.Pips, level, SkillCatalog.Nodes[tile.Index].MaxLevel);
+            tile.PriceSymbol.sprite = maxed ? IconKit.Get(Icon.StateTick, CasingKit.LampOk)
+                : waits ? IconKit.Get(Icon.Lock, CasingKit.Dim) : IconKit.Get(Icon.Credits);
+            tile.Price.color = PriceColour(maxed, buyable, waits);
         }
 
-        private static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, int size,
-            Color color, bool bold)
+        private static Color32 PriceColour(bool maxed, bool buyable, bool waits) =>
+            maxed ? CasingKit.LampOk : buyable ? CasingKit.Readout : waits ? CasingKit.Dim : CasingKit.LampFault;
+
+        /// <summary>Shows a node beside the tree. With a gamepad the focus moves on to the key, so a second press buys.</summary>
+        private void Choose(Tile tile)
         {
-            var label = UiKit.Label(parent, UiKit.Font, x, y, w, h, size, color, bold ? TextRole.Value : TextRole.Body, bold);
-            label.name = name;
-            return label;
+            chosen[tile.Tab] = tile;
+            Refresh();
+            var events = EventSystem.current;
+            if (events && InputHints.Scheme == InputScheme.Gamepad && buy.Button.interactable) events.SetSelectedGameObject(buy.Object);
         }
 
-        private void Buy(Tile tile)
+        /// <summary>The yellow key: buys the next level of the chosen node.</summary>
+        private void Buy()
         {
-            if (Time.unscaledTime - tile.LastClick < DoubleClickSeconds) return;
+            var tile = chosen[tab];
+            if (tile == null || Time.unscaledTime - tile.LastClick < DoubleClickSeconds) return;
             tile.LastClick = Time.unscaledTime;
             mining.ChooseSkill(tile.Index);
         }
@@ -252,10 +266,8 @@ namespace PlanetHarvest.UI
         public void ShowTab(int index)
         {
             tab = Mathf.Clamp(index, 0, Tabs.Length - 1);
-            foreach (var tile in tiles)
-                if (tile != null) tile.Button.gameObject.SetActive(tile.Tab == tab);
-            foreach (var link in links) link.Line.gameObject.SetActive(link.Tab == tab);
-            for (int t = 0; t < Tabs.Length; t++) ScreenKit.SetActive(tabButtons[t], tabLabels[t], t == tab);
+            for (int t = 0; t < pages.Length; t++) pages[t].gameObject.SetActive(t == tab);
+            tabSwitch.Set(tab);
             shownRevision = -1;
             if (open) Focus();
         }
@@ -264,10 +276,7 @@ namespace PlanetHarvest.UI
         {
             var events = EventSystem.current;
             if (!events) return;
-            GameObject target = tabButtons[tab].gameObject;
-            foreach (var tile in tiles)
-                if (tile != null && tile.Tab == tab) { target = tile.Button.gameObject; break; }
-            events.SetSelectedGameObject(target);
+            events.SetSelectedGameObject(chosen[tab] != null ? chosen[tab].Plate.Button.gameObject : tabSwitch.Buttons[tab].gameObject);
         }
 
         private void Update()
@@ -277,11 +286,12 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
+                if (!open) window.Reset();
+                window.Root.gameObject.SetActive(open);
                 shownRevision = -1;
                 if (open)
                 {
-                    veil.SetAsLastSibling();
+                    window.Root.SetAsLastSibling();
                     ShowTab(tab);
                 }
             }
@@ -298,41 +308,71 @@ namespace PlanetHarvest.UI
             }
             var skills = mining.Equipment.Upgrades.Skills;
             var freight = mining.Elevator.Freight;
+            if (freight.Credits == shownCredits && skills.Revision == shownRevision && freight.CompletedContracts == shownContracts &&
+                language == Localization.Revision && shownHints == InputHints.Revision) return;
+            Refresh();
+            var events = EventSystem.current;
+            if (events && !events.currentSelectedGameObject) Focus();
+        }
+
+        private void Refresh()
+        {
+            var skills = mining.Equipment.Upgrades.Skills;
+            var freight = mining.Elevator.Freight;
             long credits = freight.Credits;
             int completed = freight.CompletedContracts;
-            if (credits == shownCredits && skills.Revision == shownRevision && completed == shownContracts &&
-                language == Localization.Revision && shownHints == InputHints.Revision) return;
             shownCredits = credits;
             shownRevision = skills.Revision;
             shownContracts = completed;
             language = Localization.Revision;
             shownHints = InputHints.Revision;
-            title.text = Localization.Text("skill.screenTitle").ToUpperInvariant();
-            wallet.text = Localization.Number(credits);
+            window.SetTitle(Localization.Text("skill.title"));
+            wallet.Set(Localization.Number(credits));
             // The skill key closes the screen too, but only the keyboard has one.
             string back = MenuKeys.Of(GuideKey.Pause);
             if (InputHints.Raw(GuideKey.Skills) != InputHints.Unbound) back = MenuKeys.Of(GuideKey.Skills) + "/" + back;
-            footer.text = UiText.Keys(Localization.Format("field.keysSkills", MenuKeys.Tabs, MenuKeys.Click, back));
-            for (int t = 0; t < Tabs.Length; t++) tabLabels[t].text = Localization.Text("skill.tab." + Tabs[t]);
+            footer.text = UiText.Keys(Localization.Format("skill.keys", MenuKeys.Tabs, MenuKeys.Click, back));
+            for (int t = 0; t < Tabs.Length; t++) tabSwitch.SetText(t, Localization.Text("skill.tab." + Tabs[t]));
             foreach (var tile in tiles)
             {
                 if (tile == null) continue;
-                var node = SkillCatalog.Nodes[tile.Index];
                 int level = skills.Level(tile.Index);
-                bool maxed = skills.IsMaxed(tile.Index);
-                tile.Title.text = Localization.Text("skill." + node.Id);
-                tile.Effect.text = Effect(tile.Index, level);
+                bool maxed = skills.IsMaxed(tile.Index), buyable = skills.CanBuy(tile.Index, credits, completed), waits = Waits(skills, tile.Index, completed);
+                tile.Title.text = Localization.Text("skill." + SkillCatalog.Nodes[tile.Index].Id);
                 tile.Level.text = Localization.Format("skill.level", level);
-                tile.Requirement.text = Requirement(skills, tile.Index, completed);
                 tile.Price.text = maxed ? Localization.Text("skill.complete") : Localization.Number(skills.NextPrice(tile.Index));
-                bool buyable = skills.CanBuy(tile.Index, credits, completed);
-                bool waits = !maxed && !(skills.PrerequisiteMet(tile.Index) && skills.ContractsMet(tile.Index, completed));
-                tile.Button.interactable = buyable;
                 Paint(tile, level, maxed, buyable, waits);
+                if (tile == chosen[tab]) ShowNode(tile, skills, credits, completed);
             }
-            foreach (var link in links) link.Line.color = skills.Level(link.Parent) > 0 ? UiKit.CyanGlow : UiKit.NavyLight;
-            var events = EventSystem.current;
-            if (events && !events.currentSelectedGameObject) Focus();
+            foreach (var link in links) link.Line.color = skills.Level(link.Parent) > 0 ? CasingKit.Readout : CasingKit.Track;
+        }
+
+        /// <summary>The next level waits for its predecessor or for a stage of the cannon.</summary>
+        private static bool Waits(SkillSet skills, int index, int completed) =>
+            !skills.IsMaxed(index) && !(skills.PrerequisiteMet(index) && skills.ContractsMet(index, completed));
+
+        /// <summary>The chosen node: key figures, what the next level does, what it waits for, and the key.</summary>
+        private void ShowNode(Tile tile, SkillSet skills, long credits, int completed)
+        {
+            var node = SkillCatalog.Nodes[tile.Index];
+            int level = skills.Level(tile.Index), price = skills.NextPrice(tile.Index);
+            bool maxed = skills.IsMaxed(tile.Index), buyable = skills.CanBuy(tile.Index, credits, completed), waits = Waits(skills, tile.Index, completed);
+            symbol.sprite = IconKit.Get(SymbolOf(tile.Index), CasingKit.Cream);
+            nodeName.text = Localization.Text("skill." + node.Id);
+            tabName.text = Localization.Text("skill.tab." + Tabs[tile.Tab]);
+            levelStat.SetCaption(Localization.Text("upgrade.level"));
+            levelStat.Set($"{level} / {node.MaxLevel}", level / (float)node.MaxLevel);
+            priceStat.SetCaption(Localization.Text("upgrade.price"));
+            priceStat.Set(maxed ? Localization.Text("skill.complete") : Localization.Number(price));
+            priceStat.Value.color = PriceColour(maxed, buyable, waits);
+            effectCaption.text = Localization.Text(maxed ? "upgrade.effect" : "upgrade.next");
+            effect.text = Effect(tile.Index, level);
+            requirement.text = Requirement(skills, tile.Index, completed);
+            CasingKit.SetLamp(lamp, waits ? CasingKit.LampWarn : CasingKit.LampOk, false);
+            buy.Button.interactable = buyable;
+            buy.SetText(maxed ? Localization.Text("skill.complete") : waits ? Localization.Text("bank.locked")
+                : !buyable ? Localization.Format("bank.missing", Localization.Number(price - credits))
+                : Localization.Text(level > 0 ? "head.upgrade" : "bank.buy"));
         }
 
         /// <summary>Predecessor and contract threshold of the next level ("from contract N" while it waits).</summary>

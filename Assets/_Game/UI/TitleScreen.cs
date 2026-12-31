@@ -5,6 +5,7 @@ using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -12,10 +13,11 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// The start screen (ENTSCHEIDUNGEN.md #260): a menu column on the left over the live planet, where a small crew
-    /// works a dig site (<see cref="TitleShow"/>). Pages: main menu (continue, new expedition, expeditions, multiplayer,
-    /// settings, controls and info, quit), the four save slots (<see cref="SaveSlots"/>; play, start new, delete with
-    /// confirmation; in multiplayer mode the chosen slot opens a Steam lobby) and the info page.
+    /// The start screen (ENTSCHEIDUNGEN.md #260): one housing (<see cref="CasingFrame"/>) on the left over the live planet,
+    /// as large as the page it shows, while a small crew works a dig site (<see cref="TitleShow"/>). Pages: main menu
+    /// (continue, new expedition, expeditions, multiplayer, settings, controls and info, quit), the four save slots
+    /// (<see cref="SaveSlots"/>; play, start new, delete with confirmation; in multiplayer mode the chosen slot opens a
+    /// Steam lobby) and the info page.
     /// A slot is either empty (a new expedition starts there) or used (it continues); starting over means deleting it.
     /// Keyboard, mouse and gamepad: arrows/stick move, Enter/A confirms, Esc/B steps back.
     /// </summary>
@@ -23,16 +25,25 @@ namespace PlanetHarvest.UI
     {
         public enum Page { Main, Slots, Info }
 
-        private const float ColumnWidth = 560, FadeSeconds = .7f, MenuWidth = 300, MenuHeight = 42, MenuStep = 49, RowHeight = 78, RowStep = 86;
+        private const string MainName = "Hauptmenü", SlotsName = "Expeditionen", InfoName = "Info";
+        private const float FadeSeconds = .7f, Left = 48, StatusHeight = 46;
+        /// <summary>Main page: width of the plate and of its content, height of the head with the brand, step of the keys.</summary>
+        private const float MainWidth = 460, MainInner = MainWidth - CasingKit.Pad * 2, MainHead = 104, LastHeight = 44, KeyStep = CasingKit.KeyHeight + 6;
+        /// <summary>Slot page and info page: width, cards on the glass, the "back" key at the bottom.</summary>
+        private const float PageWidth = 600, PageInner = PageWidth - CasingKit.Pad * 2, CardHeight = 82, CardStep = CardHeight + 6, BackWidth = 160,
+            SlotsGlass = SaveSlots.Count * CardStep - 6 + CasingKit.Gap * 2, InfoGlass = 250;
 
         private EarthMining mining;
-        private RectTransform root, column, mainPage, slotsPage, infoPage, confirm;
-        private Image fade;
-        private TextMeshProUGUI logo, tagline, status, version, slotsHeading, infoHeading, infoBody, continueInfo, confirmText, confirmWarn;
-        private readonly System.Collections.Generic.List<(TextMeshProUGUI label, string key)> captions =
-            new System.Collections.Generic.List<(TextMeshProUGUI, string)>();
-        private Button continueButton, newButton, slotsBack, infoBack, confirmNo;
-        private readonly Button[] mainButtons = new Button[7];
+        private RectTransform root;
+        private CasingWindow mainWindow, slotsWindow, infoWindow;
+        private ConfirmCard confirm;
+        private Image fade, statusSlot, lastPane;
+        private TextMeshProUGUI tagline, status, version, infoBody, lastName, lastTime;
+        /// <summary>Every key of the title; the ones with a localization key are written by <see cref="Translate"/>.</summary>
+        private readonly System.Collections.Generic.List<(CasingKey key, string text)> keys =
+            new System.Collections.Generic.List<(CasingKey, string)>();
+        private CasingKey continueKey, newKey, slotsBack, infoBack;
+        private readonly CasingKey[] mainKeys = new CasingKey[7];
         private readonly SlotRow[] rows = new SlotRow[SaveSlots.Count];
         private readonly SlotInfo[] slots = new SlotInfo[SaveSlots.Count];
         private TitleShow show;
@@ -42,9 +53,54 @@ namespace PlanetHarvest.UI
 
         private sealed class SlotRow
         {
-            public Button Play, Delete;
-            public Image Badge;
+            public Button Play;
+            /// <summary>The yellow key of the page: only the newest save carries it, without one the first empty slot.</summary>
+            public CasingKey Start;
+            public CasingKey Delete;
             public TextMeshProUGUI Number, Name, Stats, Saved;
+        }
+
+        /// <summary>
+        /// Small housing that asks before something is done for good: the question as its title, what follows from it on the
+        /// glass, "no" on the left and the yellow "yes" on the right. Keyboard and gamepad start on "no".
+        /// </summary>
+        private sealed class ConfirmCard
+        {
+            private const float Width = 460, Glass = 64;
+            private readonly CasingWindow window;
+            private readonly TextMeshProUGUI consequence;
+            private readonly CasingKey yes, no;
+
+            public GameObject First => no.Object;
+
+            public ConfirmCard(RectTransform screen, string name, UnityAction confirm, UnityAction cancel, ButtonVoice voice)
+            {
+                const float inner = Width - CasingKit.Pad * 2, half = (inner - CasingKit.Gap) * .5f, keyTop = Glass + CasingKit.Gap;
+                window = CasingFrame.Window(screen, name, new Vector2(Width, 200), WindowPlace.Centre, cancel);
+                Fit(window, Width, keyTop + CasingKit.KeyHeight);
+                var pane = CasingKit.Pane(window.Main, "Glas", 0, 0, inner, Glass, false);
+                consequence = CasingKit.Text(pane.rectTransform, "Folge", 14, 6, inner - 28, Glass - 12, 15, CasingKit.Cream, TextRole.Body);
+                no = CasingControls.Key(window.Main, name + ":Nein", 0, keyTop, half, CasingKit.KeyHeight, cancel, KeyLook.Plain, ButtonVoice.Back);
+                yes = CasingControls.Key(window.Main, name + ":Ja", half + CasingKit.Gap, keyTop, half, CasingKit.KeyHeight, confirm, KeyLook.Primary, voice);
+                // The selection stays inside the question: nothing behind the veil can be reached.
+                Link(no.Button, null, null, null, yes.Button);
+                Link(yes.Button, null, null, no.Button, null);
+                Link(window.Close.Button, null, no.Button, null, null);
+            }
+
+            public void Open(string question, string follows, string confirm, string cancel)
+            {
+                window.SetTitle(question);
+                consequence.text = follows;
+                yes.SetText(confirm);
+                no.SetText(cancel);
+                window.Root.gameObject.SetActive(true);
+                // Texts measure themselves only while they are shown.
+                yes.Refit();
+                no.Refit();
+            }
+
+            public void Close() => window.Root.gameObject.SetActive(false);
         }
 
         /// <summary>Page on screen (tests).</summary>
@@ -77,154 +133,128 @@ namespace PlanetHarvest.UI
             blocker.color = Color.clear;
             blocker.raycastTarget = true;
 
-            var shade = Stretch(root, "Verlauf").gameObject.AddComponent<Image>();
-            shade.sprite = Gradient;
-            shade.color = FrameKit.Fade(UiKit.Ink, 255);
-            shade.raycastTarget = false;
-
-            column = (RectTransform)new GameObject("Spalte", typeof(RectTransform)).transform;
-            column.SetParent(root, false);
-            column.anchorMin = column.anchorMax = column.pivot = new Vector2(0, .5f);
-            column.anchoredPosition = new Vector2(56, 0);
-            column.sizeDelta = new Vector2(ColumnWidth, 664);
-            column.gameObject.AddComponent<FitToScreen>();
-
-            logo = UiKit.Label(column, UiKit.Font, 0, 0, ColumnWidth, 72, 60, UiKit.Paper, TextRole.Title, true);
-            UiText.Readable(logo, .18f);
-            tagline = UiKit.Label(column, UiKit.Font, 4, 72, ColumnWidth - 8, 26, 17, UiKit.Cyan, TextRole.Heading, false);
-            UiText.Readable(tagline, .16f);
-
             BuildMain();
             BuildSlots();
             BuildInfo();
-            BuildConfirm();
-
-            version = UiKit.Label(root, UiKit.Font, 0, 0, 240, 22, 12, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
-            var corner = version.rectTransform;
-            corner.anchorMin = corner.anchorMax = corner.pivot = new Vector2(1, 0);
-            corner.anchoredPosition = new Vector2(-24, 14);
-            UiText.Readable(version, .16f);
+            confirm = new ConfirmCard(root, "Löschen bestätigen", ConfirmDelete, CancelDelete, ButtonVoice.None);
 
             fade = Stretch(root, "Blende").gameObject.AddComponent<Image>();
             fade.color = Color.black;
             fade.raycastTarget = false;
         }
 
-        private RectTransform PageRoot(string name)
+        /// <summary>The housing of a page at the left edge; it stays hidden until the page is shown.</summary>
+        private CasingWindow PageWindow(string name, float width, UnityAction close, float head)
         {
-            var page = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-            page.SetParent(column, false);
-            page.anchorMin = page.anchorMax = page.pivot = Vector2.up;
-            page.anchoredPosition = new Vector2(0, -118);
-            // Ends above the status line of the column, also while the opening pop (UiFader) enlarges it.
-            page.sizeDelta = new Vector2(ColumnWidth, 470);
-            page.gameObject.AddComponent<UiFader>();
-            return page;
+            var window = CasingFrame.Window(root, name, new Vector2(width, 480), WindowPlace.DockLeft, close, false, head);
+            window.Card.anchoredPosition = new Vector2(Left, 0);
+            return window;
         }
+
+        /// <summary>Gives a window the height its content needs.</summary>
+        private static void Fit(CasingWindow window, float width, float content) =>
+            window.Resize(new Vector2(width, content + window.Size.y - window.BodySize.y));
+
+        /// <summary>Where the arrows and the d-pad go from a control.</summary>
+        private static void Link(Button button, Selectable up, Selectable down, Selectable left, Selectable right) =>
+            button.navigation = new Navigation
+            {
+                mode = Navigation.Mode.Explicit, selectOnUp = up, selectOnDown = down, selectOnLeft = left, selectOnRight = right
+            };
 
         private void BuildMain()
         {
-            mainPage = PageRoot("Hauptmenü");
-            continueButton = mainButtons[0] = MenuButton(mainPage, Icon.ActWalk, "title.continue", ContinueLatest, ButtonVoice.None);
-            newButton = mainButtons[1] = MenuButton(mainPage, Icon.ActMine, "title.new", StartNew, ButtonVoice.None);
-            mainButtons[2] = MenuButton(mainPage, Icon.ActLoad, "title.expeditions", () => OpenSlots(false));
-            mainButtons[3] = MenuButton(mainPage, Icon.ActLink, "title.multiplayer", () => OpenSlots(true));
-            mainButtons[4] = MenuButton(mainPage, Icon.ActList, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
-            mainButtons[5] = MenuButton(mainPage, Icon.StateQuestion, "title.info", () => ShowPage(Page.Info));
-            mainButtons[6] = MenuButton(mainPage, Icon.ActPower, "title.quit", Application.Quit);
-            continueInfo = UiKit.Label(mainPage, UiKit.Font, MenuWidth + 16, 0, ColumnWidth - MenuWidth - 16, MenuHeight, 14, UiKit.Paper, TextRole.Value, false);
-            UiText.Readable(continueInfo, .16f);
-            // One status line for all pages; it lives in the column so it survives page changes.
-            status = UiKit.Label(column, UiKit.Font, 0, 610, ColumnWidth, 50, 14, UiKit.Paper, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
-            UiText.Readable(status, .16f);
+            mainWindow = PageWindow(MainName, MainWidth, null, MainHead);
+            // The head is the nameplate of the machine: the brand, large, with the motto below it.
+            CasingFrame.Span(mainWindow.Title.rectTransform, 26, 12, 26, 54);
+            UiText.Apply(mainWindow.Title, TextRole.Title, 46);
+            tagline = CasingKit.Text(mainWindow.Head, "Motto", 28, 68, MainWidth - 54, 24, 15, CasingKit.Cream, TextRole.Heading);
+
+            lastPane = CasingKit.Pane(mainWindow.Main, "Letzte Expedition", 0, 0, MainInner, LastHeight, false);
+            lastName = CasingKit.Text(lastPane.rectTransform, "Name", 16, 0, 220, LastHeight, 16, CasingKit.Cream, TextRole.Value, true);
+            lastTime = CasingKit.Text(lastPane.rectTransform, "Spielzeit", 244, 0, MainInner - 260, LastHeight, 16, CasingKit.Readout, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+
+            continueKey = MenuKey(0, "Fortsetzen", Icon.ActWalk, "title.continue", ContinueLatest, ButtonVoice.None);
+            newKey = MenuKey(1, "Neue Expedition", Icon.ActMine, "title.new", StartNew, ButtonVoice.None);
+            MenuKey(2, "Spielstände", Icon.ActLoad, "title.expeditions", () => OpenSlots(false));
+            MenuKey(3, "Mehrspieler", Icon.ActLink, "title.multiplayer", () => OpenSlots(true));
+            MenuKey(4, "Einstellungen", Icon.ActList, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
+            MenuKey(5, "Steuerung", Icon.StateQuestion, "title.info", () => ShowPage(Page.Info));
+            MenuKey(6, "Beenden", Icon.ActPower, "title.quit", Application.Quit);
+
+            // One status line for all pages: it moves to the page that is shown (PlaceStatus), so a message survives a page change.
+            statusSlot = CasingKit.Sunk(mainWindow.Main, "Meldung", 0, 0, MainInner, StatusHeight);
+            status = CasingKit.Text(statusSlot.rectTransform, "Text", 12, 3, MainInner - 24, StatusHeight - 6, 13, CasingKit.Cream, TextRole.Hint);
+
+            var plaque = CasingKit.Sunk(mainWindow.Root, "Version", 0, 0, 236, 26);
+            var corner = plaque.rectTransform;
+            corner.anchorMin = corner.anchorMax = corner.pivot = new Vector2(1, 0);
+            corner.anchoredPosition = new Vector2(-16, 14);
+            version = CasingKit.Text(corner, "Text", 10, 0, 216, 26, 12, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
         }
 
-        private Button MenuButton(RectTransform page, Icon icon, string key, UnityEngine.Events.UnityAction action,
-            ButtonVoice voice = ButtonVoice.Click)
+        private CasingKey MenuKey(int index, string name, Icon icon, string text, UnityAction action, ButtonVoice voice = ButtonVoice.Click)
         {
-            var (button, label) = FrameKit.Tile(page, 0, 0, MenuWidth, MenuHeight, 17, icon, action, voice);
-            captions.Add((label, key));
-            return button;
+            var key = CasingControls.Key(mainWindow.Main, name, 0, index * KeyStep, MainInner, CasingKit.KeyHeight, action, KeyLook.Plain, voice, 17);
+            key.SetSymbol(IconKit.Get(icon, CasingKit.Cream));
+            keys.Add((key, text));
+            mainKeys[index] = key;
+            return key;
+        }
+
+        private CasingKey BackKey(CasingWindow window, float x, float y, KeyLook look)
+        {
+            var key = CasingControls.Key(window.Main, "Zurück", x, y, BackWidth, CasingKit.KeyHeight, Back, look, ButtonVoice.Back);
+            key.SetGlyph(CasingGlyph.Back);
+            keys.Add((key, "title.back"));
+            return key;
         }
 
         private void BuildSlots()
         {
-            slotsPage = PageRoot("Expeditionen");
-            slotsHeading = UiKit.Label(slotsPage, UiKit.Font, 0, 0, ColumnWidth, 36, 23, UiKit.Paper, TextRole.Heading, true);
-            UiText.Readable(slotsHeading, .16f);
-            for (int i = 0; i < SaveSlots.Count; i++) rows[i] = BuildRow(i, 46 + i * RowStep);
-            var (back, backLabel) = FrameKit.Tile(slotsPage, 0, 46 + SaveSlots.Count * RowStep, 200, 40, 16, Icon.ActOpen, Back, ButtonVoice.Back);
-            captions.Add((backLabel, "title.back"));
-            slotsBack = back;
+            slotsWindow = PageWindow(SlotsName, PageWidth, Back, 0);
+            Fit(slotsWindow, PageWidth, SlotsGlass + CasingKit.Gap + CasingKit.KeyHeight);
+            var glass = CasingKit.Pane(slotsWindow.Main, "Glas", 0, 0, PageInner, SlotsGlass, false);
+            for (int i = 0; i < SaveSlots.Count; i++) rows[i] = BuildRow(glass.rectTransform, i, CasingKit.Gap + i * CardStep);
+            slotsBack = BackKey(slotsWindow, 0, SlotsGlass + CasingKit.Gap, KeyLook.Plain);
         }
 
-        private SlotRow BuildRow(int slot, float y)
+        /// <summary>One slot: a card on the glass. A click on it plays the slot; its own keys start or delete it.</summary>
+        private SlotRow BuildRow(RectTransform glass, int slot, float y)
         {
+            const float cardWidth = PageInner - CasingKit.Gap * 2, width = cardWidth - 6, height = CardHeight - 6, textLeft = 72;
             var row = new SlotRow();
-            var panel = ScreenKit.Panel(slotsPage, "Platz " + (slot + 1), 0, y, ColumnWidth - 8, RowHeight, 22);
-            panel.color = Color.white;
-            panel.raycastTarget = true;
-            row.Play = panel.gameObject.AddComponent<Button>();
-            row.Play.targetGraphic = panel;
-            var colors = row.Play.colors;
-            colors.pressedColor = UiKit.Selection;
-            colors.colorMultiplier = 1;
-            colors.fadeDuration = .08f;
-            row.Play.colors = colors;
-            ButtonSound.Give(row.Play, ButtonVoice.None);
-            row.Play.onClick.AddListener(() => Play(slot));
-            var rect = panel.rectTransform;
-            row.Badge = UiKit.Box(rect, 14, 14, 50, 50, UiKit.Cyan);
-            row.Badge.name = "Nummer";
-            UiKit.Round(row.Badge, 25);
-            row.Number = UiKit.Label(row.Badge.rectTransform, UiKit.Font, 0, 0, 50, 50, 24, UiKit.OnBright, TextRole.Title, true,
-                TextAlignmentOptions.Center);
+            var card = CasingKit.Tile(glass, "Karte " + (slot + 1), CasingKit.Gap, y, cardWidth, CardHeight);
+            row.Play = CasingControls.ListRow(card.rectTransform, "Platz " + (slot + 1), 3, 3, width, height, () => Play(slot), ButtonVoice.None);
+            CasingControls.Focus((Image)row.Play.targetGraphic, null);
+            var rect = (RectTransform)row.Play.transform;
+            var badge = CasingKit.Sunk(rect, "Nummer", 11, 13, 50, 50);
+            row.Number = CasingKit.Text(badge.rectTransform, "Text", 0, 0, 50, 50, 24, CasingKit.Readout, TextRole.Title, true, TextAlignmentOptions.Center);
             row.Number.text = (slot + 1).ToString();
-            row.Name = UiKit.Label(rect, UiKit.Font, 78, 6, 336, 26, 18, UiKit.Paper, TextRole.Heading, true);
-            row.Stats = UiKit.Label(rect, UiKit.Font, 78, 32, ColumnWidth - 98, 21, 14, UiKit.Paper, TextRole.Value, false);
-            row.Saved = UiKit.Label(rect, UiKit.Font, 78, 54, ColumnWidth - 98, 18, 12, UiKit.Muted, TextRole.Caption, false);
-            // The row lights up like every tile while it is selected.
-            ScreenKit.SetActive(row.Play, row.Name, false);
-            panel.gameObject.AddComponent<FocusLight>().Label = row.Name;
-            var (delete, deleteLabel) = ScreenKit.Pill(rect, ColumnWidth - 8 - 112, 7, 100, 26, 13, () => AskDelete(slot));
-            ScreenKit.SetActive(delete, deleteLabel, false);
-            captions.Add((deleteLabel, "title.delete"));
-            row.Delete = delete;
+            row.Name = CasingKit.Text(rect, "Name", textLeft, 4, width - textLeft - 254, 28, 18, CasingKit.Cream, TextRole.Heading, true);
+            row.Stats = CasingKit.Text(rect, "Werte", textLeft, 35, width - textLeft - 8, 21, 14, CasingKit.Cream, TextRole.Value);
+            row.Saved = CasingKit.Text(rect, "Gespeichert", textLeft, 56, width - textLeft - 8, 18, 12, CasingKit.Dim, TextRole.Caption);
+            row.Start = CasingControls.Key(rect, "Starten", width - DeleteWidth - StartWidth - 16, 4, StartWidth, 30, () => Play(slot), KeyLook.Primary,
+                ButtonVoice.None, 14);
+            keys.Add((row.Start, null));
+            row.Delete = CasingControls.Key(rect, "Löschen", width - DeleteWidth - 8, 4, DeleteWidth, 30, () => AskDelete(slot), KeyLook.Plain,
+                ButtonVoice.Click, 13);
+            keys.Add((row.Delete, "title.delete"));
             return row;
         }
 
+        private const float StartWidth = 136, DeleteWidth = 96;
+
         private void BuildInfo()
         {
-            infoPage = PageRoot("Info");
-            infoHeading = UiKit.Label(infoPage, UiKit.Font, 0, 0, ColumnWidth, 36, 23, UiKit.Paper, TextRole.Heading, true);
-            UiText.Readable(infoHeading, .16f);
-            var panel = ScreenKit.Panel(infoPage, "Infotext", 0, 46, ColumnWidth - 8, 250, 22);
-            infoBody = UiKit.Label(panel.rectTransform, UiKit.Font, 20, 16, ColumnWidth - 48, 218, 15, UiKit.Paper, TextRole.Body, false,
+            infoWindow = PageWindow(InfoName, PageWidth, Back, 0);
+            Fit(infoWindow, PageWidth, InfoGlass + CasingKit.Gap + CasingKit.KeyHeight);
+            var glass = CasingKit.Pane(infoWindow.Main, "Infotext", 0, 0, PageInner, InfoGlass, false);
+            infoBody = CasingKit.Text(glass.rectTransform, "Text", 18, 14, PageInner - 36, InfoGlass - 28, 15, CasingKit.Cream, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
             infoBody.lineSpacing = 12;
-            var (back, backLabel) = FrameKit.Tile(infoPage, 0, 308, 200, 40, 16, Icon.ActOpen, Back, ButtonVoice.Back);
-            captions.Add((backLabel, "title.back"));
-            infoBack = back;
-        }
-
-        private void BuildConfirm()
-        {
-            confirm = ScreenKit.Veil(root, "Löschen bestätigen", out var card, new Vector2(500, 236));
-            confirm.GetComponent<Image>().raycastTarget = true;
-            ScreenKit.Panel(card, "Karte", 0, 0, 500, 236, 26).color = UiKit.Deep;
-            confirmText = UiKit.Label(card, UiKit.Font, 24, 22, 452, 40, 24, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
-            confirmWarn = UiKit.Label(card, UiKit.Font, 32, 70, 436, 64, 15, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.Top);
-            var (yes, yesLabel) = ScreenKit.Pill(card, 28, 160, 214, 46, 17, ConfirmDelete, ButtonVoice.None);
-            // The one red tile: it cannot be undone.
-            var danger = yes.colors;
-            danger.normalColor = UiKit.Pink;
-            danger.highlightedColor = danger.selectedColor = UiKit.Orange;
-            yes.colors = danger;
-            yesLabel.color = UiKit.OnBright;
-            captions.Add((yesLabel, "title.deleteYes"));
-            var (no, noLabel) = FrameKit.Tile(card, 258, 160, 214, 46, 17, Icon.StateCross, CancelDelete, ButtonVoice.Back);
-            captions.Add((noLabel, "title.cancel"));
-            confirmNo = no;
+            infoBack = BackKey(infoWindow, PageInner - BackWidth, InfoGlass + CasingKit.Gap, KeyLook.Primary);
         }
 
         private static RectTransform Stretch(RectTransform parent, string name)
@@ -235,31 +265,6 @@ namespace PlanetHarvest.UI
             rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             return rect;
-        }
-
-        private static Sprite gradient;
-
-        /// <summary>Left-to-right shade (opaque left, clear from the middle on) that carries the menu column.</summary>
-        private static Sprite Gradient
-        {
-            get
-            {
-                if (gradient) return gradient;
-                const int width = 128;
-                var texture = new Texture2D(width, 1, TextureFormat.RGBA32, false) { name = "Titel Verlauf", wrapMode = TextureWrapMode.Clamp };
-                var pixels = new Color32[width];
-                for (int x = 0; x < width; x++)
-                {
-                    float t = Mathf.Clamp01(x / (width * .62f));
-                    float alpha = .9f * (1 - t * t * (3 - 2 * t));
-                    pixels[x] = FrameKit.Fade(Color.white, (byte)(alpha * 255));
-                }
-                texture.SetPixels32(pixels);
-                texture.Apply(false, true);
-                gradient = Sprite.Create(texture, new Rect(0, 0, width, 1), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
-                gradient.name = "Titel Verlauf";
-                return gradient;
-            }
         }
 
         // ------------------------------------------------------------------ opening, closing
@@ -281,7 +286,11 @@ namespace PlanetHarvest.UI
             {
                 uiShown = ui;
                 root.gameObject.SetActive(ui);
-                if (ui) Focus();
+                if (ui)
+                {
+                    Refit();
+                    Focus();
+                }
             }
             if (!ui) return;
             if (hints != InputHints.Revision)
@@ -304,7 +313,7 @@ namespace PlanetHarvest.UI
             fade.color = Color.black;
             fade.gameObject.SetActive(true);
             pendingDelete = -1;
-            confirm.gameObject.SetActive(false);
+            confirm.Close();
             ReadSlots();
             uiShown = false;
             ShowPage(Page.Main);
@@ -336,7 +345,7 @@ namespace PlanetHarvest.UI
                 else return;
             }
             float alpha = 1 - Mathf.Clamp01((now - fadeFrom) / FadeSeconds);
-            fade.color = FrameKit.Fade(Color.black, (byte)(alpha * alpha * 255));
+            fade.color = new Color(0, 0, 0, alpha * alpha);
             if (alpha <= 0) fade.gameObject.SetActive(false);
         }
 
@@ -371,9 +380,9 @@ namespace PlanetHarvest.UI
         {
             Current = page;
             if (page != Page.Slots) Multiplayer = false;
-            mainPage.gameObject.SetActive(page == Page.Main);
-            slotsPage.gameObject.SetActive(page == Page.Slots);
-            infoPage.gameObject.SetActive(page == Page.Info);
+            mainWindow.Root.gameObject.SetActive(page == Page.Main);
+            slotsWindow.Root.gameObject.SetActive(page == Page.Slots);
+            infoWindow.Root.gameObject.SetActive(page == Page.Info);
             language = -1;
             Translate();
             Focus();
@@ -391,10 +400,10 @@ namespace PlanetHarvest.UI
         {
             var events = EventSystem.current;
             if (!events || !root.gameObject.activeInHierarchy) return;
-            GameObject first = pendingDelete >= 0 ? confirmNo.gameObject
-                : Current == Page.Info ? infoBack.gameObject
+            GameObject first = pendingDelete >= 0 ? confirm.First
+                : Current == Page.Info ? infoBack.Object
                 : Current == Page.Slots ? rows[Mathf.Max(0, PreferredSlot())].Play.gameObject
-                : (continueButton.gameObject.activeSelf ? continueButton : newButton).gameObject;
+                : (continueKey.Object.activeSelf ? continueKey : newKey).Object;
             events.SetSelectedGameObject(first);
         }
 
@@ -469,16 +478,15 @@ namespace PlanetHarvest.UI
         {
             if (slots[slot] == null || !slots[slot].Exists) return;
             pendingDelete = slot;
-            confirmText.text = Localization.Format("title.deleteAsk", SlotName(slot));
-            confirmWarn.text = Localization.Text("title.deleteWarn");
-            confirm.gameObject.SetActive(true);
+            confirm.Open(Localization.Format("title.deleteAsk", SlotName(slot)), Localization.Text("title.deleteWarn"),
+                Localization.Text("title.deleteYes"), Localization.Text("title.cancel"));
             Focus();
         }
 
         public void CancelDelete()
         {
             pendingDelete = -1;
-            confirm.gameObject.SetActive(false);
+            confirm.Close();
             Focus();
         }
 
@@ -487,7 +495,7 @@ namespace PlanetHarvest.UI
             int slot = pendingDelete;
             if (slot < 0) return;
             pendingDelete = -1;
-            confirm.gameObject.SetActive(false);
+            confirm.Close();
             try
             {
                 SaveSlots.Delete(SaveSlots.Folder, slot);
@@ -544,61 +552,130 @@ namespace PlanetHarvest.UI
         {
             if (language == Localization.Revision) return;
             language = Localization.Revision;
-            foreach (var (label, key) in captions) label.text = Localization.Text(key);
-            string brand = Localization.Text("hud.brand");
-            int space = brand.IndexOf(' ');
-            logo.text = space < 0 ? brand : brand.Substring(0, space) + " " + UiKit.LightTag + brand.Substring(space + 1) + UiKit.EndTag;
+            foreach (var (key, text) in keys)
+                if (text != null) key.SetText(Localization.Text(text));
+            mainWindow.SetTitle(Localization.Text("hud.brand"));
             tagline.text = Localization.Text("title.tagline");
             version.text = Localization.Format("title.version", Application.version, ExpeditionSnapshot.CurrentVersion);
-            slotsHeading.text = Localization.Text(Multiplayer ? "title.multiHeading" : "title.slotsHeading");
-            infoHeading.text = Localization.Text("title.info");
+            slotsWindow.SetTitle(Localization.Text(Multiplayer ? "title.multiHeading" : "title.slotsHeading"));
+            infoWindow.SetTitle(Localization.Text("title.info"));
             infoBody.text = UiText.Keys(Controls("frame.controlsDesk", DeskWalk, InputScheme.KeyboardMouse) + "\n" +
                 Controls("frame.controlsPad", PadWalk, InputScheme.Gamepad) + "\n\n" + Localization.Text("title.infoSaves")) + "\n\n" +
                 Localization.Text("title.infoCredits");
             if (statusIsHint) ShowHint();
 
-            int recent = SaveSlots.MostRecent(slots);
-            continueButton.gameObject.SetActive(recent >= 0);
-            continueInfo.gameObject.SetActive(recent >= 0);
-            if (recent >= 0)
-                continueInfo.text = SlotName(recent) + "\n" + SaveSlots.PlayTime(slots[recent].PlaySeconds);
-            // The first shown button carries the ochre symbol: continue when there is a save, else the new expedition.
-            float y = 0;
-            for (int i = 0; i < mainButtons.Length; i++)
+            float bottom = ArrangeMain(SaveSlots.MostRecent(slots));
+            int preferred = PreferredSlot();
+            for (int i = 0; i < rows.Length; i++) Describe(rows[i], slots[i], i, i == preferred);
+            LinkSlots();
+            switch (Current)
             {
-                var button = mainButtons[i];
-                if (!button.gameObject.activeSelf) continue;
-                ((RectTransform)button.transform).anchoredPosition = new Vector2(0, -y);
-                if (i < 2)
-                    button.transform.Find("Symbol").GetComponent<Image>().sprite =
-                        IconKit.Get(i == 0 ? Icon.ActWalk : Icon.ActMine, y == 0 ? UiKit.Selection : UiKit.Paper);
-                y += MenuStep;
+                case Page.Slots:
+                    PlaceStatus(slotsWindow, BackWidth + CasingKit.Gap, SlotsGlass + CasingKit.Gap, PageInner - BackWidth - CasingKit.Gap);
+                    break;
+                case Page.Info:
+                    PlaceStatus(infoWindow, 0, InfoGlass + CasingKit.Gap, PageInner - BackWidth - CasingKit.Gap);
+                    break;
+                default:
+                    PlaceStatus(mainWindow, 0, bottom, MainInner);
+                    break;
             }
-            for (int i = 0; i < rows.Length; i++) Describe(rows[i], slots[i], i);
+            Refit();
         }
 
-        private void Describe(SlotRow row, SlotInfo info, int slot)
+        /// <summary>
+        /// Stacks the main page: with a save the last expedition and the yellow "continue" on top, else "new expedition" is
+        /// the yellow key. The plate gets the height that is left. Returns where the status line goes.
+        /// </summary>
+        private float ArrangeMain(int recent)
+        {
+            bool saved = recent >= 0;
+            continueKey.Show(saved);
+            lastPane.gameObject.SetActive(saved);
+            if (saved)
+            {
+                lastName.text = SlotName(recent);
+                lastTime.text = SaveSlots.PlayTime(slots[recent].PlaySeconds);
+            }
+            Colour(continueKey, Icon.ActWalk, true);
+            Colour(newKey, Icon.ActMine, !saved);
+            float y = saved ? LastHeight + CasingKit.Gap : 0;
+            foreach (var key in mainKeys)
+            {
+                if (!key.Object.activeSelf) continue;
+                key.Place(0, y, MainInner);
+                y += KeyStep;
+            }
+            Fit(mainWindow, MainWidth, y + StatusHeight);
+            return y;
+        }
+
+        private static void Colour(CasingKey key, Icon icon, bool main)
+        {
+            key.SetLook(main ? KeyLook.Primary : KeyLook.Plain);
+            key.SetSymbol(IconKit.Get(icon, main ? CasingKit.OnPrimary : CasingKit.Cream));
+        }
+
+        /// <summary>Puts the status line into the window that is shown.</summary>
+        private void PlaceStatus(CasingWindow window, float x, float y, float width)
+        {
+            var rect = statusSlot.rectTransform;
+            rect.SetParent(window.Main, false);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, StatusHeight);
+            CasingKit.Slice(statusSlot, CasingArt.Slot);
+            status.rectTransform.sizeDelta = new Vector2(width - 24, StatusHeight - 6);
+        }
+
+        /// <summary>Texts measure themselves only while they are shown: lays the visible keys out again.</summary>
+        private void Refit()
+        {
+            foreach (var (key, _) in keys)
+                if (key.Object.activeInHierarchy) key.Refit();
+        }
+
+        /// <summary>Up and down move from card to card, right and left between a card and its keys.</summary>
+        private void LinkSlots()
+        {
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                Selectable up = i > 0 ? rows[i - 1].Play : slotsWindow.Close.Button;
+                Selectable down = i < rows.Length - 1 ? rows[i + 1].Play : slotsBack.Button;
+                Selectable start = row.Start.Object.activeSelf ? row.Start.Button : null, delete = row.Delete.Object.activeSelf ? row.Delete.Button : null;
+                Link(row.Play, up, down, null, start ? start : delete);
+                Link(row.Start.Button, up, down, row.Play, delete);
+                Link(row.Delete.Button, up, down, start ? start : row.Play, null);
+            }
+            Link(slotsBack.Button, rows[rows.Length - 1].Play, null, null, null);
+            Link(slotsWindow.Close.Button, null, rows[0].Play, null, null);
+        }
+
+        private void Describe(SlotRow row, SlotInfo info, int slot, bool preferred)
         {
             row.Name.text = SlotName(slot);
             bool used = info != null && info.Exists;
-            row.Delete.gameObject.SetActive(used);
-            row.Badge.color = used ? UiKit.Cyan : UiKit.Ink;
-            row.Number.color = used ? UiKit.OnBright : UiKit.Muted;
+            row.Delete.Show(used);
+            row.Start.Show(preferred);
+            row.Start.SetText(Localization.Text(Multiplayer ? "title.openLobby" : used ? "title.continue" : "title.start"));
+            float right = ((RectTransform)row.Play.transform).sizeDelta.x - 8;
+            row.Start.Place(right - StartWidth - (used ? DeleteWidth + CasingKit.Gap : 0), 4, StartWidth);
+            row.Number.color = used ? CasingKit.Readout : CasingKit.Dim;
             if (!used)
             {
                 row.Stats.text = Localization.Text("title.slotEmpty");
-                row.Stats.color = UiKit.Mint;
+                row.Stats.color = CasingKit.LampOk;
                 row.Saved.text = Localization.Text(Multiplayer ? "title.slotEmptyCrew" : "title.slotEmptyHint");
                 return;
             }
             if (!info.Playable)
             {
                 row.Stats.text = Localization.Text(info.Newer ? "title.slotNewer" : "title.slotDamaged");
-                row.Stats.color = UiKit.Pink;
+                row.Stats.color = CasingKit.LampFault;
                 row.Saved.text = Localization.Format("title.slotSaved", Date(info.SavedUtc));
                 return;
             }
-            row.Stats.color = UiKit.Paper;
+            row.Stats.color = CasingKit.Cream;
             row.Stats.text = Localization.Format("title.slotStats", SaveSlots.PlayTime(info.PlaySeconds), Number(info.Credits), info.Contracts,
                 Number(info.Delivered / HarvestInventory.CubicMetre));
             string saved = Localization.Format("title.slotSaved", Date(info.SavedUtc));

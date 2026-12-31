@@ -1,0 +1,185 @@
+Lieferauftrag | Image | #1C202D | UI Platte Sliced 6.29
+Lieferauftrag/Auftragsring | UiShape | #FF982C | Ring 5 5 #3E465C
+Lieferauftrag/Text[0] | TextMeshProUGUI | #78E8B0 | Fredoka SDF 11 Bold MidlineLeft
+Lieferauftrag/Text[1] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 15 Bold MidlineLeft
+Lieferauftrag/Text[2] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Normal MidlineLeft
+Lieferauftrag/Text[3] | TextMeshProUGUI | #78E8B0 | Fredoka SDF 11 Normal MidlineLeft
+Lieferauftrag/Meerespegel | TextMeshProUGUI | #78E8B0 | Fredoka SDF 11 Bold MidlineRight
+Lieferauftrag/Bedarf 0/Symbol | Image | #FFFFFF | Material_Soil Simple
+Lieferauftrag/Bedarf 0/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11 Bold MidlineLeft
+Lieferauftrag/Bedarf 0/Fortschritt | UiShape | #FF982C | Segments 2 6 #3E465C
+Lieferauftrag/Bedarf 1/Symbol | Image | #FFFFFF | Material_Stone Simple
+Lieferauftrag/Bedarf 1/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11 Bold MidlineLeft
+Lieferauftrag/Bedarf 1/Fortschritt | UiShape | #FF982C | Segments 2 6 #3E465C
+Lieferauftrag/Bedarf 2/Symbol | Image | #FFFFFF | - Simple
+Lieferauftrag/Bedarf 2/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11 Bold MidlineLeft
+Lieferauftrag/Bedarf 2/Fortschritt | UiShape | #FF982C | Segments 2 6 #3E465C
+Nächster Schritt | Image | #1C202D | UI Platte Sliced 6.29
+Nächster Schritt/Leuchtkante | Image | #F0BA42 | - Simple
+Nächster Schritt/Text[0] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineLeft
+Nächster Schritt/Text[1] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal TopLeft
+Nächster Schritt/Schritte | UiShape | #F0BA42 | Segments 2 8 #3E465C
+Kompass/Linie | Image | #F4F0E2 | - Simple
+Kompass/Blickmarke | Image | #F0BA42 | - Simple
+Kompass/Text[0] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 16 Bold Center
+Kompass/Text[1] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal Center
+Kompass/Text[2] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 16 Bold Center
+Kompass/Text[3] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal Center
+Kompass/Text[4] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 16 Bold Center
+Kompass/Text[5] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal Center
+Kompass/Text[6] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 16 Bold Center
+Kompass/Text[7] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal Center
+Kompass/Kompassziel/Fassung | Image | #1A1221 | - Simple
+Kompass/Kompassziel/Marke | Image | #FFFFFF | - Simple
+Kompass/Kompassziel/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold Center
+Kompass/Kompassweg/Fassung | Image | #1A1221 | - Simple
+Kompass/Kompassweg/Marke | Image | #F0BA42 | - Simple
+Statusleiste/Chip Planet | Image | #1C202D | UI Plättchen Sliced 3.23
+Statusleiste/Chip Planet/Ring | UiShape | #46E2F4 | Ring 3.5 5 #3E465C
+Statusleiste/Chip Planet/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Statusleiste/Chip Credits | Image | #1C202D | UI Plättchen Sliced 3.23
+Statusleiste/Chip Credits/Symbol | Image | #FFFFFF | Icon Credits Simple
+Statusleiste/Chip Credits/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Statusleiste/Chip Cabin | Image | #1C202D | UI Plättchen Sliced 3.23
+Statusleiste/Chip Cabin/Ring | UiShape | #FF982C | Ring 3.5 5 #3E465C
+Statusleiste/Chip Cabin/Text | TextMeshProUGUI | #C4CCDE | Fredoka SDF 13 Bold MidlineLeft
+Statusleiste/Chip Robots | Image | #1C202D | UI Plättchen Sliced 3.23
+Statusleiste/Chip Robots/Symbol | Image | #FFFFFF | Icon Robot Simple
+Statusleiste/Chip Robots/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Statusleiste/Chip Crew | Image | #1C202D | UI Plättchen Sliced 3.23
+Statusleiste/Chip Crew/Symbol | Image | #FFFFFF | Icon Star Simple
+Statusleiste/Chip Crew/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Statusleiste/Chip Frames | Image | #1C202D | UI Plättchen Sliced 3.23
+Statusleiste/Chip Frames/Symbol | Image | #FFFFFF | Icon Speed Simple
+Statusleiste/Chip Frames/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[0] | Image | #46E2F4 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[0]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[0]/Kachelgrund/Symbol | Image | #FFFFFF | Tool_Pick Simple
+Ausrüstung/Hotbar-Kachel[0]/Kachelgrund/Text[0] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[0]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[0]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[0]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[1] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[1]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[1]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[1]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[1]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[1]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[1]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[2] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[2]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[2]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[2]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[2]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[2]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[2]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[3] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[3]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[3]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[3]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[3]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[3]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[3]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[4] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[4]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[4]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[4]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[4]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[4]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[4]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[5] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[5]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[5]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[5]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[5]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[5]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[5]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[6] | Image | #424C62 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[6]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[6]/Kachelgrund/Symbol | Image | #FFFFFF | Tool_Blueprint Simple
+Ausrüstung/Hotbar-Kachel[6]/Kachelgrund/Text[0] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[6]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[6]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[6]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[7] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[7]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[7]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[7]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[7]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[7]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[7]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[8] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[8]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[8]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[8]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[8]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[8]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[8]/Leuchte | Image | #46E2F4 | - Simple
+Ausrüstung/Hotbar-Kachel[9] | Image | #3A4256 | UI Plättchen Sliced 3.23
+Ausrüstung/Hotbar-Kachel[9]/Kachelgrund | Image | #141620 | UI Plättchen Sliced 3.64
+Ausrüstung/Hotbar-Kachel[9]/Kachelgrund/Symbol | Image | #FFFFFF | - Simple
+Ausrüstung/Hotbar-Kachel[9]/Kachelgrund/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Bold MidlineLeft
+Ausrüstung/Hotbar-Kachel[9]/Kachelgrund/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Bold Center
+Ausrüstung/Hotbar-Kachel[9]/Kachelgrund/Text[2] | TextMeshProUGUI | #F0BA42 | Fredoka SDF 11 Bold MidlineRight
+Ausrüstung/Hotbar-Kachel[9]/Leuchte | Image | #46E2F4 | - Simple
+Rucksack | Image | #1C202D | UI Plättchen Sliced 3.23
+Rucksack/Text[0] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Normal MidlineLeft
+Rucksack/Text[1] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Bold MidlineRight
+Rucksack/Füllung | UiShape | #FFFFFF | Stack 4 5 #3E465C
+Aktion | Image | #1C202D | UI Plättchen Sliced 2.91
+Aktion/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Normal Center
+Zielanzeige/Visier | Image | #F4F0E2 | - Simple
+Zielanzeige/Visierbogen[0] | Image | #F4F0E2 | - Simple
+Zielanzeige/Visierbogen[1] | Image | #F4F0E2 | - Simple
+Zielanzeige/Visierbogen[2] | Image | #F4F0E2 | - Simple
+Zielanzeige/Visierbogen[3] | Image | #F4F0E2 | - Simple
+Zielanzeige/Abladen | Image | #FF982C | UI Ring Filled
+Zielanzeige/Schub/Schubring | UiShape | #46E2F4 | Ring 2.5 5 #3E465C
+Zielanzeige/Sprintladungen/Stufe[0] | Image | #4A5268 | UI Plättchen Sliced 5.82
+Zielanzeige/Sprintladungen/Stufe[1] | Image | #4A5268 | UI Plättchen Sliced 5.82
+Zielanzeige/Sprintladungen/Stufe[2] | Image | #4A5268 | UI Plättchen Sliced 5.82
+Zielanzeige/Sprintladungen/Stufe[3] | Image | #4A5268 | UI Plättchen Sliced 5.82
+Blickkarte | Image | #1C202D | UI Platte Sliced 6.29
+Blickkarte/Leuchtkante | Image | #46E2F4 | - Simple
+Blickkarte/Lampe-Fassung | Image | #141620 | UI Plättchen Sliced 4.85
+Blickkarte/Lampe-Fassung/Lampe | Image | #78E8B0 | UI Plättchen Sliced 7.27
+Blickkarte/Text[0] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Blickkarte/Text[1] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 11 Normal MidlineLeft
+Blickkarte/Text[2] | TextMeshProUGUI | #C4CCDE | Fredoka SDF 12 Normal TopLeft
+Blickkarte/Füllstand | UiShape | #FF982C | Segments 2 8 #3E465C
+Blickkarte/Taste | Image | #0C0D14 | UI Plättchen Sliced 3.64
+Blickkarte/Taste/Kappe | Image | #4A546C | UI Plättchen Sliced 4.16
+Blickkarte/Taste/Taste | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11 Bold Center
+Blickkarte/Text[3] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Bold MidlineLeft
+Tastenliste | Image | #1C202D | UI Platte Sliced 6.29
+Tastenliste/Text | TextMeshProUGUI | #78E8B0 | Fredoka SDF 12 Bold MidlineLeft
+Tastenliste/Zeile 0/Taste | Image | #0C0D14 | UI Plättchen Sliced 3.64
+Tastenliste/Zeile 0/Taste/Kappe | Image | #4A546C | UI Plättchen Sliced 4.16
+Tastenliste/Zeile 0/Taste/Taste | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11.4 Bold Center
+Tastenliste/Zeile 0/Symbol | Image | #FFFFFF | Icon ActMine Simple
+Tastenliste/Zeile 0/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Tastenliste/Zeile 1/Taste | Image | #0C0D14 | UI Plättchen Sliced 3.64
+Tastenliste/Zeile 1/Taste/Kappe | Image | #4A546C | UI Plättchen Sliced 4.16
+Tastenliste/Zeile 1/Taste/Taste | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11.4 Bold Center
+Tastenliste/Zeile 1/Symbol | Image | #FFFFFF | Icon ActBuild Simple
+Tastenliste/Zeile 1/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Tastenliste/Zeile 2/Taste | Image | #0C0D14 | UI Plättchen Sliced 3.64
+Tastenliste/Zeile 2/Taste/Kappe | Image | #4A546C | UI Plättchen Sliced 4.16
+Tastenliste/Zeile 2/Taste/Taste | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11.4 Bold Center
+Tastenliste/Zeile 2/Symbol | Image | #FFFFFF | Icon Backpack Simple
+Tastenliste/Zeile 2/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Tastenliste/Zeile 3/Taste | Image | #0C0D14 | UI Plättchen Sliced 3.64
+Tastenliste/Zeile 3/Taste/Kappe | Image | #4A546C | UI Plättchen Sliced 4.16
+Tastenliste/Zeile 3/Taste/Taste | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 11.4 Bold Center
+Tastenliste/Zeile 3/Symbol | Image | #FFFFFF | Icon ActList Simple
+Tastenliste/Zeile 3/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Blickzeile | Image | #1C202D | UI Plättchen Sliced 3.64
+Blickzeile/Leuchtkante | Image | #FF7A68 | - Simple
+Blickzeile/Symbol | Image | #FFFFFF | - Simple
+Blickzeile/Text[0] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 13 Bold MidlineLeft
+Blickzeile/Text[1] | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal MidlineLeft
+Blickzeile/Text[2] | TextMeshProUGUI | #FF7A68 | Fredoka SDF 11 Normal TopLeft
+Fahrzeug | Image | #1C202D | UI Platte Sliced 6.29
+Fahrzeug/Leuchtkante | Image | #46E2F4 | - Simple
+Fahrzeug/Text | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 12 Normal TopLeft
+Zielmarken/Vermessungsziel | TextMeshProUGUI | #F4F0E2 | Fredoka SDF 15 Bold Center

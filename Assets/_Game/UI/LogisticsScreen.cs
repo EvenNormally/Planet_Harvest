@@ -15,25 +15,35 @@ namespace PlanetHarvest.UI
     /// World map (FieldMenu.Logistics, successor of the logistics overview #301): a snapshot of the whole planet as a globe
     /// that turns with a drag or the right stick and zooms with the wheel or the triggers. Every beam line runs over it in
     /// its state colour and with its flow (<see cref="WorldMapLines"/>), every building, robot, vehicle and crew member has
-    /// a marker (<see cref="WorldMapMarkers"/>); pointing at one shows its card, a click opens the device window. The
-    /// column beside it holds the totals, the material path, the legend and the problems; a click on a problem turns the
-    /// globe there. Opened by Tab in the logistics mode, from the inventory, the shipping terminal and a device window
-    /// (<see cref="EarthMining.MapFocus"/>); Esc/B/Tab close it. Texts are rebuilt only when the statistic, the choice or
-    /// the language changed.
+    /// a marker (<see cref="WorldMapMarkers"/>); pointing at one shows its card, a click opens the device window. The card
+    /// stays until something else is pointed at or the empty map is clicked, so its keys can be reached. The globe and the
+    /// legend share one glass; the column beside it holds the totals, one cell per material for its path, and the problems;
+    /// a click on a problem turns the globe there. Opened by Tab in the logistics mode, from the inventory, the shipping
+    /// terminal and a device window (<see cref="EarthMining.MapFocus"/>); Esc/B/Tab close it. Texts are rebuilt only when
+    /// the statistic, the choice or the language changed.
     /// </summary>
     public sealed class LogisticsScreen : MonoBehaviour
     {
         public const string ObjectName = "Logistikübersicht";
-        /// <summary>Button names (test contract); problems: <c>LogistikProblem:i</c>, markers: <see cref="WorldMapMarkers.Prefix"/>.</summary>
+        /// <summary>
+        /// Button names (test contract); problems: <c>LogistikProblem:i</c>, markers: <see cref="WorldMapMarkers.Prefix"/>,
+        /// material path: <see cref="FilterButton"/> = all, <c>Logistik:Material:Stone</c> = one material.
+        /// </summary>
         public const string ProblemPrefix = "LogistikProblem:", WorldButton = "Logistik:Welt", FilterButton = "Logistik:Material",
-            HomeButton = "Weltkarte:ZuMir", RefreshButton = "Weltkarte:Neu";
+            FilterPrefix = FilterButton + ":", HomeButton = "Weltkarte:ZuMir", RefreshButton = "Weltkarte:Neu";
         public const int Rows = 7;
-        public const float Width = 1220, Height = 660;
-        /// <summary>The globe's panel, and the column beside it.</summary>
-        private const float GlobeX = 20, GlobeY = 70, GlobeW = 884, GlobeH = 550, SideX = 916, SideW = 284;
-        private const float TotalsH = 130, FilterY = GlobeY + TotalsH + 8, FilterH = 36, LegendY = FilterY + FilterH + 8, LegendH = 130,
-            ProblemsY = LegendY + LegendH + 8, ProblemsH = GlobeY + GlobeH - ProblemsY;
-        private const float RowHeight = 24, RowStep = 25;
+        public const float Width = 1240, Height = 684;
+        /// <summary>Inside the window: the glass with the globe, the column beside it, the row of keys below.</summary>
+        private const float KeyY = Height - CasingFrame.PlainHead - CasingKit.Gap - CasingKit.Pad - CasingKit.KeyHeight, GlobeW = 908,
+            GlobeH = KeyY - CasingKit.Gap, SideX = GlobeW + CasingKit.Gap, SideW = Width - CasingKit.Pad * 2 - SideX;
+        /// <summary>The picture stays inside the cut corners of the glass; the legend runs below it.</summary>
+        private const float Inset = 6, LegendH = 30;
+        private const float TotalsH = 128, FilterY = TotalsH + CasingKit.Gap, FilterH = 122, ProblemsY = FilterY + FilterH + CasingKit.Gap,
+            ProblemsH = GlobeH - ProblemsY;
+        private const float RowHeight = 36, RowStep = 38;
+        /// <summary>Material cells in a row and the space between two of them.</summary>
+        private const int FilterColumns = 6;
+        private const float CellGap = 4, CellH = 34;
         /// <summary>Layout pixels a press may move and still be a click; reach of a beam line around the pointer.</summary>
         private const float ClickSlack = 5, LineReach = 6;
         /// <summary>Zoom per notch of the wheel and per second of a trigger; pixels per second of the right stick.</summary>
@@ -47,25 +57,43 @@ namespace PlanetHarvest.UI
             public TextMeshProUGUI Label, State;
         }
 
+        /// <summary>One material of the program: a click shows only its path.</summary>
+        private sealed class Cell
+        {
+            public MaterialId Material;
+            public Button Button;
+            public Image Ring;
+        }
+
         private EarthMining mining;
         private Canvas canvas;
-        private RectTransform veil, card, globe;
+        private CasingWindow window;
+        private RectTransform globe, filterPane;
         private WorldMapView view;
         private WorldMapLines lines;
         private WorldMapMarkers markers;
         private WorldMapCard info;
         private readonly Row[] problemRows = new Row[Rows];
+        private Cell[] cells = System.Array.Empty<Cell>();
         private readonly TextMeshProUGUI[] totalNames = new TextMeshProUGUI[Totals], totalValues = new TextMeshProUGUI[Totals], legend = new TextMeshProUGUI[States];
-        private readonly Glide[] totalBars = new Glide[Totals];
-        private TextMeshProUGUI title, legendHeading, problemHeading, problemMore, footer, empty;
-        private Button worldButton, filterButton, homeButton, refreshButton;
-        private TextMeshProUGUI worldLabel, filterLabel, homeLabel, refreshLabel;
+        private readonly RectTransform[] legendItems = new RectTransform[States];
+        private readonly CasingGlide[] totalBars = new CasingGlide[Totals];
+        private TextMeshProUGUI filterHeading, problemHeading, problemMore, footer, empty;
+        private CasingKey world, all, home, refresh;
+        private ScrollRect problemList;
         private Image problemLamp;
         private bool open, held, dragged, stickHeld;
         private MaterialId filter = MaterialId.None;
         private int shownSignature = int.MinValue, seenFocus, chosenLine;
         /// <summary>Device the globe last turned to: its card stays while nothing else is pointed at.</summary>
         private DeviceTarget chosen;
+        /// <summary>What was pointed at last: its card stays, so the pointer can go to the keys on it.</summary>
+        private bool keptMarker;
+        private MapMarkerKind keptKind;
+        private int keptNumber, keptLine;
+        private RobotFleet keptFleet;
+        /// <summary>What the card shows now (its keys act on it): a marker, or a beam line.</summary>
+        private int cardMarker = -1, cardLine;
         private Vector2 pressedAt, lastPointer;
         private GameObject steadyFocus;
 
@@ -82,56 +110,80 @@ namespace PlanetHarvest.UI
         {
             mining = owner;
             canvas = screen.GetComponentInParent<Canvas>();
-            veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
-            var logo = UiKit.Box(card, 26, 11, 48, 48, Color.white);
-            logo.name = "Logo";
-            logo.sprite = IconKit.Get(Icon.ActFlow, UiKit.Orange);
-            title = UiKit.Label(card, UiKit.Font, 86, 15, 330, 40, 30, UiKit.Paper, TextRole.Title, true);
-            title.name = "Titel";
-            (homeButton, homeLabel) = ScreenKit.Pill(card, 486, 16, 120, 38, 15, GoHome);
-            homeButton.name = HomeButton;
-            (refreshButton, refreshLabel) = ScreenKit.Pill(card, 616, 16, 160, 38, 15, TakeSnapshot);
-            refreshButton.name = RefreshButton;
-            (worldButton, worldLabel) = ScreenKit.Pill(card, Width - 20 - 284, 16, 284, 38, 15, ToggleWorld, ButtonVoice.None);
-            worldButton.name = WorldButton;
+            window = CasingFrame.Window(screen, ObjectName, new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
             BuildGlobe();
             BuildTotals();
-            (filterButton, filterLabel) = ScreenKit.Pill(card, SideX, FilterY, SideW, FilterH, 14, NextFilter, ButtonVoice.Step);
-            filterButton.name = FilterButton;
-            BuildLegend();
+            BuildFilter();
             BuildProblems();
-            footer = ScreenKit.KeyHint(card, 28, Height - 36, Width - 56, TextAlignmentOptions.Center);
-            footer.name = "Fußzeile";
+            home = CasingControls.Key(window.Main, HomeButton, 0, KeyY, 130, CasingKit.KeyHeight, GoHome);
+            refresh = CasingControls.Key(window.Main, RefreshButton, 138, KeyY, 190, CasingKit.KeyHeight, TakeSnapshot);
+            footer = CasingKit.Text(window.Main, "Fußzeile", 340, KeyY, GlobeW - 340 - 4, CasingKit.KeyHeight, 14, CasingKit.Cream, TextRole.Hint, false,
+                TextAlignmentOptions.Center);
+            // Silent: switching the mode has its own sound.
+            world = CasingControls.Key(window.Main, WorldButton, SideX, KeyY, SideW, CasingKit.KeyHeight, ToggleWorld, KeyLook.Plain, ButtonVoice.None, 15);
         }
 
         // ------------------------------------------------------------------ building
 
+        private static RectTransform Area(RectTransform parent, string name, float x, float y, float w, float h)
+        {
+            var area = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            area.SetParent(parent, false);
+            area.anchorMin = area.anchorMax = area.pivot = Vector2.up;
+            area.anchoredPosition = new Vector2(x, -y);
+            area.sizeDelta = new Vector2(w, h);
+            return area;
+        }
+
         private void BuildGlobe()
         {
-            var panel = ScreenKit.Panel(card, "Globus", GlobeX, GlobeY, GlobeW, GlobeH);
-            // Inset, so the square picture stays inside the cut corners.
-            const float inset = 6;
-            var picture = (RectTransform)new GameObject("Weltbild", typeof(RectTransform)).transform;
-            picture.SetParent(panel.rectTransform, false);
-            picture.anchorMin = picture.anchorMax = picture.pivot = Vector2.up;
-            picture.anchoredPosition = new Vector2(inset, -inset);
-            picture.sizeDelta = new Vector2(GlobeW - inset * 2, GlobeH - inset * 2);
-            var image = picture.gameObject.AddComponent<RawImage>();
+            var pane = CasingKit.Pane(window.Main, "Globus", 0, 0, GlobeW, GlobeH, false).rectTransform;
+            const float w = GlobeW - Inset * 2, h = GlobeH - Inset * 2 - LegendH;
+            globe = Area(pane, "Weltbild", Inset, Inset, w, h);
+            var image = globe.gameObject.AddComponent<RawImage>();
             image.raycastTarget = false;
-            globe = picture;
-            var layer = (RectTransform)new GameObject("Marken", typeof(RectTransform)).transform;
-            layer.SetParent(panel.rectTransform, false);
-            layer.anchorMin = layer.anchorMax = layer.pivot = Vector2.up;
-            layer.anchoredPosition = picture.anchoredPosition;
-            layer.sizeDelta = picture.sizeDelta;
+            var layer = Area(pane, "Marken", Inset, Inset, w, h);
+            BuildLegend(pane, Inset + h);
             view = WorldMapView.Create(mining, image);
             lines = WorldMapLines.Create(mining, view.transform);
             markers = new WorldMapMarkers(mining, view, layer, ClickMarker);
-            info = new WorldMapCard(mining, panel.rectTransform, 14, GlobeH - WorldMapCard.Height - 14);
+            info = new WorldMapCard(mining, pane, 14, Inset + h - 8, ShowCarded, OpenCarded);
+        }
+
+        /// <summary>The states of the beams in one line along the lower edge of the glass.</summary>
+        private void BuildLegend(RectTransform pane, float y)
+        {
+            CasingKit.Hair(pane, 14, y, GlobeW - 28, 1);
+            var strip = Area(pane, "Legende", 14, y + 2, GlobeW - 28, LegendH - 2);
+            for (int i = 0; i < States; i++)
+            {
+                var state = (LineState)i;
+                var item = legendItems[i] = Area(strip, "Strahl " + i, 0, 0, 10, LegendH - 2);
+                CasingKit.Box(item, 0, 12, 10, 4, Tone(state)).name = "Strahl";
+                CasingKit.Picture(item, "Zustandssymbol", Symbol(state), 14, 6, 16, 16, Color.white);
+                legend[i] = CasingKit.Text(item, "Zustand", 34, 3, 80, 22, 13, CasingKit.Cream, TextRole.Caption);
+            }
+        }
+
+        /// <summary>Every item as wide as its word in this language, spread over the strip.</summary>
+        private void ArrangeLegend()
+        {
+            const float room = GlobeW - 28, lead = 34;
+            float used = 0;
+            for (int i = 0; i < States; i++)
+            {
+                legend[i].text = Localization.Text("logistics.state." + i);
+                float text = Mathf.Ceil(legend[i].GetPreferredValues(legend[i].text, 9999, 0).x) + 4;
+                legend[i].rectTransform.sizeDelta = new Vector2(text, 22);
+                legendItems[i].sizeDelta = new Vector2(lead + text, LegendH - 2);
+                used += lead + text;
+            }
+            float gap = Mathf.Max(4, (room - used) / (States - 1)), x = 0;
+            for (int i = 0; i < States; i++)
+            {
+                legendItems[i].anchoredPosition = new Vector2(x, 0);
+                x += legendItems[i].sizeDelta.x + gap;
+            }
         }
 
         private static readonly Icon[] TotalSymbols = { Icon.ActMine, Icon.ActFlow, Icon.ActUnload };
@@ -140,70 +192,80 @@ namespace PlanetHarvest.UI
         /// <summary>Mined, transported and delivered per minute; the bars compare the three, so a bottleneck shows at once.</summary>
         private void BuildTotals()
         {
-            var panel = ScreenKit.Panel(card, "Summen", SideX, GlobeY, SideW, TotalsH).rectTransform;
+            var pane = CasingKit.Pane(window.Main, "Summen", SideX, 0, SideW, TotalsH, false).rectTransform;
             for (int i = 0; i < Totals; i++)
             {
-                float y = 9 + i * 38;
-                UiKit.Picture(panel, "Symbol", IconKit.Get(TotalSymbols[i], UiKit.Cyan), 14, y + 5, 24, 24);
-                totalNames[i] = UiKit.Label(panel, UiKit.Font, 50, y, 96, 20, 13, UiKit.Muted, TextRole.Caption);
-                totalNames[i].name = "Name";
-                totalValues[i] = UiKit.Label(panel, UiKit.Font, 150, y, SideW - 150 - 16, 20, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
-                totalValues[i].name = "Wert";
-                totalBars[i] = UiGauges.Segments(panel, "Anteil", 50, y + 23, SideW - 50 - 16, 7, 20, i == Totals - 1 ? UiKit.Orange : UiKit.Mint);
+                float y = 10 + i * 38;
+                CasingKit.Picture(pane, "Symbol", IconKit.Get(TotalSymbols[i], CasingKit.Readout), 14, y + 4, 24, 24, Color.white);
+                totalNames[i] = CasingKit.Text(pane, "Name", 50, y, 100, 20, 13, CasingKit.Dim, TextRole.Caption);
+                totalValues[i] = CasingKit.Text(pane, "Wert", 150, y, SideW - 150 - 14, 20, 16, CasingKit.Readout, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
+                totalBars[i] = CasingGauges.Bar(pane, "Anteil", 50, y + 22, SideW - 50 - 14, 7, 20, i == Totals - 1 ? CasingKit.Primary : CasingKit.Readout);
             }
         }
 
-        private void BuildLegend()
+        private void BuildFilter()
         {
-            var panel = ScreenKit.Panel(card, "Legende", SideX, LegendY, SideW, LegendH).rectTransform;
-            legendHeading = ScreenKit.Heading(panel, null, 14, 4, SideW - 28);
-            legendHeading.name = "Überschrift";
-            for (int i = 0; i < States; i++)
+            filterPane = CasingKit.Pane(window.Main, "Materialweg", SideX, FilterY, SideW, FilterH, false).rectTransform;
+            filterHeading = CasingKit.Text(filterPane, "Überschrift", 14, 8, SideW - 14 - 14 - 72 - 4, 28, 15, CasingKit.Cream, TextRole.Heading, true);
+            all = CasingControls.Key(filterPane, FilterButton, SideW - 14 - 72, 7, 72, 30, () => ChooseFilter(MaterialId.None), KeyLook.Plain, ButtonVoice.Step, 13);
+        }
+
+        /// <summary>One cell per material of the program; the program is there only once the cannon is.</summary>
+        private void BuildCells()
+        {
+            var program = mining.Elevator ? mining.Elevator.Freight.Program : null;
+            int count = program != null ? program.Materials.Count : 0;
+            if (cells.Length == count) return;
+            foreach (var old in cells) Destroy(old.Button.gameObject);
+            cells = new Cell[count];
+            int columns = Mathf.Max(FilterColumns, (count + 1) / 2);
+            float pitch = (SideW - 28 + CellGap) / columns, w = pitch - CellGap, picture = Mathf.Min(28, w - 4);
+            for (int i = 0; i < count; i++)
             {
-                var state = (LineState)i;
-                float x = i % 2 == 0 ? 14 : 146, y = 34 + i / 2 * 23;
-                var ribbon = UiKit.Box(panel, x, y + 8, 10, 4, Tone(state));
-                ribbon.name = "Strahl";
-                UiKit.Picture(panel, "Zustandssymbol", Symbol(state), x + 13, y + 2, 16, 16);
-                legend[i] = UiKit.Label(panel, UiKit.Font, x + 32, y, 98, 20, 12, UiKit.Paper, TextRole.Caption);
-                legend[i].fontSizeMin = 9;
-                legend[i].name = "Zustand";
+                var cell = new Cell { Material = program.Materials[i].Id };
+                cell.Button = CasingControls.ListRow(filterPane, FilterPrefix + cell.Material, 14 + i % columns * pitch, 43 + i / columns * (CellH + 3), w, CellH,
+                    () => ChooseFilter(cell.Material), ButtonVoice.Step);
+                var area = (RectTransform)cell.Button.transform;
+                CasingKit.Picture(area, "Bild", GameIcons.Material(cell.Material), (w - picture) * .5f, (CellH - picture) * .5f, picture, picture, Color.white);
+                cell.Ring = CasingKit.Box(area, 0, 0, w, CellH, CasingKit.Readout);
+                cell.Ring.name = "Gewählt";
+                cell.Ring.sprite = CasingArt.Ring;
+                cell.Ring.type = Image.Type.Sliced;
+                cell.Ring.pixelsPerUnitMultiplier = 1.6f;
+                cell.Ring.enabled = false;
+                cells[i] = cell;
             }
         }
 
         private void BuildProblems()
         {
-            var panel = ScreenKit.Panel(card, "Probleme", SideX, ProblemsY, SideW, ProblemsH).rectTransform;
-            problemHeading = ScreenKit.Heading(panel, null, 14, 4, SideW - 28 - 24);
-            problemHeading.name = "Überschrift";
-            problemLamp = UiGauges.Lamp(panel, "Problemlampe", SideW - 32, 12, 14);
+            var pane = CasingKit.Pane(window.Main, "Probleme", SideX, ProblemsY, SideW, ProblemsH, false).rectTransform;
+            problemHeading = CasingKit.Text(pane, "Überschrift", 14, 7, SideW - 28 - 28, 26, 15, CasingKit.Cream, TextRole.Heading, true);
+            problemLamp = CasingKit.Lamp(pane, "Problemlampe", SideW - 32, 12, 16);
+            problemList = CasingControls.Scroll(pane, "Liste", 8, 38, SideW - 16, ProblemsH - 46);
+            const float w = SideW - 16 - CasingControls.ScrollInset;
             for (int i = 0; i < Rows; i++)
             {
                 var row = new Row();
-                const float w = SideW - 20;
-                (row.Button, row.Label) = ScreenKit.Pill(panel, 10, 35 + i * RowStep, w, RowHeight, 12, () => GoToProblem(row));
-                row.Label.alignment = TextAlignmentOptions.MidlineLeft;
-                row.Label.rectTransform.anchoredPosition = new Vector2(30, -1);
-                row.Label.rectTransform.sizeDelta = new Vector2(134, RowHeight - 2);
-                row.Label.fontSizeMin = 9;
+                row.Button = CasingControls.ListRow(problemList.content, ProblemPrefix + i.ToString(CultureInfo.InvariantCulture), 0, i * RowStep, w, RowHeight,
+                    () => GoToProblem(row), ButtonVoice.Click, problemList);
                 var tile = (RectTransform)row.Button.transform;
-                row.Symbol = UiKit.Picture(tile, "Zustandssymbol", null, 8, 3, 18, 18);
-                row.State = UiKit.Label(tile, UiKit.Font, 166, 1, w - 166 - 10, RowHeight - 2, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
-                row.State.fontSizeMin = 9;
-                row.State.name = "Zustand";
-                row.Button.name = ProblemPrefix + i.ToString(CultureInfo.InvariantCulture);
+                row.Symbol = CasingKit.Picture(tile, "Zustandssymbol", null, 8, 8, 20, 20, Color.white);
+                row.Label = CasingKit.Text(tile, "Text", 36, 0, w - 36 - 6, 19, 14, CasingKit.Cream, TextRole.Value, true);
+                row.State = CasingKit.Text(tile, "Zustand", 36, 19, w - 36 - 6, 16, 12, CasingKit.Dim, TextRole.Caption);
                 row.Button.gameObject.SetActive(false);
                 problemRows[i] = row;
             }
-            problemMore = UiKit.Label(panel, UiKit.Font, 14, ProblemsH - 21, SideW - 28, 17, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
-            problemMore.name = "Weitere";
-            empty = UiKit.Label(panel, UiKit.Font, 16, 44, SideW - 32, 96, 14, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            empty.name = "Leer";
+            problemMore = CasingKit.Text(problemList.content, "Weitere", 8, 0, w - 16, 20, 12, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
+            empty = CasingKit.Text(problemList.content, "Leer", 8, 6, w - 16, 96, 14, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.TopLeft);
         }
 
         // ------------------------------------------------------------------ states
 
-        /// <summary>State colour from the palette of the UI. States that share a colour differ by their symbol.</summary>
+        /// <summary>
+        /// State colour, the same as in the logistics mode of the HUD (so from its palette). States that share a colour
+        /// differ by their symbol.
+        /// </summary>
         internal static Color32 Tone(LineState state) => state switch
         {
             LineState.Normal => UiKit.Mint, LineState.Busy => UiKit.Selection, LineState.Backlog => UiKit.Orange,
@@ -242,14 +304,10 @@ namespace PlanetHarvest.UI
             else if (mining.Elevator) view.Centre(mining.Elevator.FootLocal, snap);
         }
 
-        /// <summary>Cycles the material path: all, then every material of the program.</summary>
-        private void NextFilter()
+        /// <summary>Shows only the path of one material; None shows every line.</summary>
+        private void ChooseFilter(MaterialId material)
         {
-            var program = mining.Elevator ? mining.Elevator.Freight.Program : null;
-            if (program == null || program.Materials.Count == 0) { filter = MaterialId.None; return; }
-            int at = -1;
-            for (int i = 0; i < program.Materials.Count; i++) if (program.Materials[i].Id == filter) at = i;
-            filter = at + 1 < program.Materials.Count ? program.Materials[at + 1].Id : MaterialId.None;
+            filter = material;
             shownSignature = int.MinValue;
         }
 
@@ -265,6 +323,7 @@ namespace PlanetHarvest.UI
         private void TurnTo(in DeviceTarget target, Vector3 local)
         {
             chosen = target;
+            Forget();
             view.Centre(local);
             view.SetZoom(Mathf.Max(view.TargetZoom, WorldMapView.DeviceZoom));
             markers.Highlight(target, local);
@@ -321,6 +380,40 @@ namespace PlanetHarvest.UI
             }
         }
 
+        /// <summary>The key "show" of the card: turns to the thing on it, a group is taken apart by coming closer.</summary>
+        private void ShowCarded()
+        {
+            if (cardLine > 0)
+            {
+                if (!lines.TryMiddle(cardLine, out var middle)) return;
+                view.Centre(middle);
+            }
+            else if (cardMarker >= 0 && cardMarker < markers.Count)
+            {
+                view.Centre(markers.LocalOf(cardMarker));
+                if (markers.GroupOf(cardMarker) > 1)
+                {
+                    view.Zoom(.3f);
+                    return;
+                }
+            }
+            else return;
+            view.SetZoom(Mathf.Max(view.TargetZoom, WorldMapView.DeviceZoom));
+        }
+
+        /// <summary>The key "open" of the card: the window of the device it names (of a group: the one that needs attention most).</summary>
+        private void OpenCarded()
+        {
+            if (cardLine > 0)
+            {
+                if (mining.Beams.FindLine(cardLine) is BeamLine chain) mining.OpenDevice(DeviceTarget.Of(chain, 0));
+                return;
+            }
+            if (cardMarker < 0 || cardMarker >= markers.Count) return;
+            var target = markers.TargetOf(markers.GroupOf(cardMarker) > 1 ? markers.WorstOf(cardMarker) : cardMarker);
+            if (target.Kind != DeviceKind.None) mining.OpenDevice(target);
+        }
+
         // ------------------------------------------------------------------ frame
 
         private void Update()
@@ -330,7 +423,7 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
+                window.Root.gameObject.SetActive(open);
                 shownSignature = int.MinValue;
                 if (open) Begin();
                 else End();
@@ -347,16 +440,17 @@ namespace PlanetHarvest.UI
             if (Signature() != shownSignature) Refresh();
             if (EventSystem.current && (!EventSystem.current.currentSelectedGameObject ||
                     !EventSystem.current.currentSelectedGameObject.activeInHierarchy))
-                EventSystem.current.SetSelectedGameObject(homeButton.gameObject);
+                EventSystem.current.SetSelectedGameObject(home.Object);
         }
 
         private void Begin()
         {
-            veil.SetAsLastSibling();
+            window.Root.SetAsLastSibling();
             mining.RefreshLogistics();
             held = dragged = false;
             chosenLine = 0;
             chosen = default;
+            Forget();
             markers.ClearHighlight();
             view.Show(true);
             CentreOnPlayer(true);
@@ -365,7 +459,8 @@ namespace PlanetHarvest.UI
         private void End()
         {
             ReleaseFocus();
-            info.Hide();
+            window.Reset();
+            HideCard();
             lines.Mark(0);
             markers.ClearHighlight();
             view.Show(false);
@@ -406,7 +501,7 @@ namespace PlanetHarvest.UI
             at = new Vector2(local.x, -local.y);
             if (mouse.leftButton.wasPressedThisFrame)
             {
-                held = inside;
+                held = inside && !OnCard(at);
                 dragged = false;
                 pressedAt = lastPointer = at;
             }
@@ -470,30 +565,83 @@ namespace PlanetHarvest.UI
             if (EventSystem.current) EventSystem.current.sendNavigationEvents = true;
         }
 
-        /// <summary>Card and mark of the thing pointed at: a marker, a beam line, or the marker with the gamepad's focus.</summary>
+        private bool OnCard(Vector2 at) => info.Covers(at + new Vector2(Inset, Inset));
+
+        /// <summary>Nothing was pointed at: the card goes back to the chosen device.</summary>
+        private void Forget()
+        {
+            keptMarker = false;
+            keptLine = 0;
+        }
+
+        private void HideCard()
+        {
+            cardMarker = -1;
+            cardLine = 0;
+            info.Hide();
+        }
+
+        /// <summary>
+        /// Index of the marker that was pointed at last, -1 when it is gone or not on the picture. The list is collected
+        /// anew every second, so it is found by what it stands for.
+        /// </summary>
+        private int KeptIndex()
+        {
+            for (int i = 0; i < markers.Count; i++)
+                if (markers.KindOf(i) == keptKind && markers.NumberOf(i) == keptNumber && markers.TargetOf(i).Fleet == keptFleet) return markers.Seen(i) ? i : -1;
+            return -1;
+        }
+
+        /// <summary>
+        /// Card and mark of the thing pointed at: a marker, a beam line, or the marker with the gamepad's focus. It stays
+        /// when the pointer moves on over the empty map or onto the card.
+        /// </summary>
         private void Point(bool inside, Vector2 at)
         {
-            int marker = inside && !dragged ? markers.Pick(at) : -1;
-            int line = inside && !dragged && marker < 0 ? lines.Pick(view, at, LineReach) : 0;
+            bool free = inside && !dragged && !OnCard(at);
+            int marker = free ? markers.Pick(at) : -1;
+            int line = free && marker < 0 ? lines.Pick(view, at, LineReach) : 0;
             var mouse = Mouse.current;
             if (mouse != null && mouse.leftButton.wasReleasedThisFrame)
             {
                 bool click = held && !dragged;
                 held = dragged = false;
                 if (click && line > 0 && mining.Beams.FindLine(line) is BeamLine chain && mining.OpenDevice(DeviceTarget.Of(chain, 0))) return;
+                if (click && line == 0 && marker < 0) Forget();
             }
             if (marker < 0 && line == 0 && !inside && EventSystem.current) marker = markers.IndexOf(EventSystem.current.currentSelectedGameObject);
             if (marker >= 0 && !markers.Leads(marker)) marker = -1;
-            if (marker < 0 && line == 0 && chosenLine == 0 && chosen.Kind != DeviceKind.None)
+            if (marker >= 0)
             {
-                marker = markers.IndexOf(chosen);
-                if (!markers.Seen(marker)) marker = -1;
+                keptMarker = true;
+                keptKind = markers.KindOf(marker);
+                keptNumber = markers.NumberOf(marker);
+                keptFleet = markers.TargetOf(marker).Fleet;
+                keptLine = 0;
+            }
+            else if (line > 0)
+            {
+                keptMarker = false;
+                keptLine = line;
+            }
+            else if (keptMarker) marker = KeptIndex();
+            else if (keptLine > 0 && mining.Beams && mining.Beams.FindLine(keptLine) != null) line = keptLine;
+            else
+            {
+                keptLine = 0;
+                if (chosenLine > 0) line = chosenLine;
+                else if (chosen.Kind != DeviceKind.None)
+                {
+                    marker = markers.IndexOf(chosen);
+                    if (!markers.Seen(marker)) marker = -1;
+                }
             }
             lines.Mark(line > 0 ? line : chosenLine);
+            cardMarker = marker;
+            cardLine = marker < 0 ? line : 0;
             if (marker >= 0) info.ShowMarker(markers, marker);
             else if (line > 0) info.ShowLine(line);
-            else if (chosenLine > 0) info.ShowLine(chosenLine);
-            else info.Hide();
+            else HideCard();
         }
 
         // ------------------------------------------------------------------ texts
@@ -507,21 +655,27 @@ namespace PlanetHarvest.UI
         {
             shownSignature = Signature();
             var stats = mining.LogisticsStatus;
-            title.text = Localization.Text("map.title").ToUpperInvariant();
-            homeLabel.text = Localization.Text("map.toMe");
-            refreshLabel.text = Localization.Text("map.refresh");
-            worldLabel.text = Localization.Text(mining.LogisticsMode ? "logistics.worldOff" : "logistics.worldOn");
-            ScreenKit.SetActive(worldButton, worldLabel, mining.LogisticsMode);
-            filterLabel.text = filter == MaterialId.None ? Localization.Text("logistics.filterAll") : Localization.Format("logistics.filter", filter.Name());
-            ScreenKit.SetActive(filterButton, filterLabel, filter != MaterialId.None);
+            window.SetTitle(Localization.Text("map.title"));
+            home.SetText(Localization.Text("map.toMe"));
+            refresh.SetText(Localization.Text("map.refresh"));
+            world.SetText(Localization.Text(mining.LogisticsMode ? "logistics.worldOff" : "logistics.worldOn"));
+            world.SetSymbol(IconKit.Get(Icon.ActFlow, mining.LogisticsMode ? CasingKit.Readout : CasingKit.Dim));
+            RefreshFilter();
             bool pad = InputHints.Scheme == InputScheme.Gamepad;
             string turn = Key(pad ? "<Gamepad>/rightStick" : "<Mouse>/leftButton");
             string zoom = pad ? Key("<Gamepad>/leftTrigger") + "/" + Key("<Gamepad>/rightTrigger") : Key("<Mouse>/scroll");
             footer.text = UiText.Keys(Localization.Format("map.keys", turn, zoom, MenuKeys.Click, MenuKeys.Of(GuideKey.Pause), MenuKeys.Tabs));
-            legendHeading.text = Localization.Text("map.legend");
-            for (int i = 0; i < States; i++) legend[i].text = Localization.Text("logistics.state." + i);
+            ArrangeLegend();
             RefreshTotals(stats.Totals);
             RefreshProblems(stats);
+        }
+
+        private void RefreshFilter()
+        {
+            BuildCells();
+            filterHeading.text = filter == MaterialId.None ? Localization.Text("logistics.filterAll") : Localization.Format("logistics.filter", filter.Name());
+            all.SetText(Localization.Text("map.all"));
+            foreach (var cell in cells) cell.Ring.enabled = cell.Material == filter;
         }
 
         private void RefreshTotals(in LogisticsTotals t)
@@ -539,9 +693,9 @@ namespace PlanetHarvest.UI
         private void RefreshProblems(LogisticsStats stats)
         {
             var problems = stats.Problems;
-            int all = problems.Count + stats.MoreProblems;
-            problemHeading.text = Localization.Format("map.problems", all);
-            UiGauges.SetLamp(problemLamp, all > 0 ? UiKit.Pink : UiKit.Mint, all > 0);
+            int total = problems.Count + stats.MoreProblems;
+            problemHeading.text = Localization.Format("map.problems", total);
+            CasingKit.SetLamp(problemLamp, total > 0 ? CasingKit.LampFault : CasingKit.LampOk, total > 0);
             ProblemCount = Mathf.Min(problems.Count, Rows);
             for (int i = 0; i < Rows; i++)
             {
@@ -555,9 +709,13 @@ namespace PlanetHarvest.UI
                 row.Label.text = NameOf(problem);
                 row.State.text = Localization.Text(problem.Kind == ProblemKind.RobotFull || problem.Kind == ProblemKind.StoreFull
                     ? "logistics.problem." + (int)problem.Kind : "logistics.state." + (int)state);
+                row.State.color = Tone(state);
             }
-            problemMore.text = all > ProblemCount ? Localization.Format("logistics.more", all - ProblemCount) : string.Empty;
-            empty.text = all > 0 ? string.Empty : Localization.Text(stats.Count == 0 ? "logistics.empty" : "logistics.noProblems");
+            bool more = total > ProblemCount;
+            problemMore.text = more ? Localization.Format("logistics.more", total - ProblemCount) : string.Empty;
+            problemMore.rectTransform.anchoredPosition = new Vector2(8, -ProblemCount * RowStep);
+            empty.text = total > 0 ? string.Empty : Localization.Text(stats.Count == 0 ? "logistics.empty" : "logistics.noProblems");
+            CasingControls.SetScrollHeight(problemList, total > 0 ? ProblemCount * RowStep + (more ? 22 : 0) : 104);
         }
 
         private static LineState StateOf(ProblemKind kind) => kind switch

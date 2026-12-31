@@ -243,12 +243,15 @@ namespace PlanetHarvest.Tests
             }
             yield return GameDriver.Evidence("weltkarte_nah", .2f);
 
-            // The material path cycles through every material and back to all.
+            // Every material of the program has its own key for its path; "all" shows every line again.
+            foreach (var material in miner.Elevator.Freight.Program.Materials)
+            {
+                GameDriver.Click(LogisticsScreen.FilterPrefix + material.Id);
+                yield return null;
+                Assert.AreEqual(material.Id, map.Filter);
+            }
             GameDriver.Click(LogisticsScreen.FilterButton);
-            yield return null;
-            Assert.AreNotEqual(MaterialId.None, map.Filter);
-            for (int guard = 0; guard < 20 && map.Filter != MaterialId.None; guard++) GameDriver.Click(LogisticsScreen.FilterButton);
-            Assert.AreEqual(MaterialId.None, map.Filter, "the filter cycles back to all");
+            Assert.AreEqual(MaterialId.None, map.Filter, "back to all materials");
             yield return null;
 
             // A problem turns the globe to its place.

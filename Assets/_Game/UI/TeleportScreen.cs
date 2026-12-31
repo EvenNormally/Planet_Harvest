@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Mining;
 using TMPro;
@@ -11,45 +12,37 @@ namespace PlanetHarvest.UI
 {
     /// <summary>
     /// One destination as a tile: picture, name, distance in metres and as a bar (or the reason why it cannot be used).
-    /// Shared by the list of the base teleporter and the window of a field teleporter.
+    /// Shared by the list of the base teleporter (inside a scrolling list: a click chooses) and the window of a field
+    /// teleporter (a click travels). Works from about 40 px height; a higher row gets a larger picture and larger words.
     /// </summary>
     internal sealed class TeleportRow
     {
-        private const float Pad = 12, MetresWidth = 72, NameHeight = 18;
+        private const float Pad = 12, MetresWidth = 80;
         public readonly Button Button;
+        private readonly StationTile tile;
         private readonly TextMeshProUGUI metres, name, reason;
         private readonly Image picture;
-        private readonly UiShape bar;
-        private readonly float height;
+        private readonly CasingGlide bar;
+        private readonly float nameTop, nameAlone;
 
-        public TeleportRow(RectTransform parent, float x, float y, float w, float h, UnityEngine.Events.UnityAction action)
+        public TeleportRow(RectTransform parent, float x, float y, float w, float h, UnityEngine.Events.UnityAction action, ScrollRect scroll = null)
         {
-            height = h;
-            // The tile's own label carries the distance (tests read the first text of the row).
-            (Button, metres) = ScreenKit.Pill(parent, x, y, w, h, 12, action);
-            var rect = (RectTransform)Button.transform;
-            // The selection scale grows from the pivot: centred, so the highlighted row stays symmetric in the card.
-            rect.pivot = new Vector2(.5f, .5f);
-            rect.anchoredPosition += new Vector2(w * .5f, -h * .5f);
-            metres.name = "Meter";
-            metres.alignment = TextAlignmentOptions.MidlineRight;
-            metres.rectTransform.anchoredPosition = new Vector2(w - Pad - MetresWidth, -3);
-            metres.rectTransform.sizeDelta = new Vector2(MetresWidth, NameHeight);
-            float side = h - 10, textX = Pad + side + 8, textW = w - textX - Pad;
-            picture = UiKit.Picture(rect, "Bild", null, Pad, 5, side, side);
-            name = Label(rect, "Name", textX, textW - MetresWidth - 6, 13, UiKit.Paper, TextRole.Value, true);
-            reason = Label(rect, "Zustand", textX, textW, 12, UiKit.Selection, TextRole.Caption, false);
-            reason.rectTransform.anchoredPosition = new Vector2(textX, -(h - 19));
-            reason.rectTransform.sizeDelta = new Vector2(textW, 16);
-            bar = UiGauges.Stack(rect, "Entfernung", textX, h - 14, textW, 5);
+            tile = new StationTile(parent, "Ziel", x, y, w, h, action, scroll, scroll ? ButtonVoice.Pick : ButtonVoice.Click);
+            Button = tile.Button;
+            var rect = tile.Rect;
+            bool large = h >= 60;
+            float side = Mathf.Min(h - 12, 84), textX = Pad + side + 10, textW = w - textX - Pad, line = large ? 26 : 18, low = large ? 20 : 15;
+            nameTop = large ? (h - line - low - 4) * .5f : 3;
+            nameAlone = (h - line) * .5f;
+            float lowTop = large ? nameTop + line + 4 : h - low - 4;
+            // The first text of the row is the distance (tests read it).
+            metres = CasingKit.Text(rect, "Meter", w - Pad - MetresWidth, nameTop, MetresWidth, line, large ? 17 : 14, CasingKit.Readout, TextRole.Value, true,
+                TextAlignmentOptions.MidlineRight);
+            picture = CasingKit.Picture(rect, "Bild", null, Pad, (h - side) * .5f, side, side, Color.white);
+            name = CasingKit.Text(rect, "Name", textX, nameTop, textW - MetresWidth - 6, line, large ? 18 : 14, CasingKit.Cream, TextRole.Value, true);
+            reason = CasingKit.Text(rect, "Zustand", textX, lowTop, textW, low, large ? 14 : 12, CasingKit.LampWarn, TextRole.Caption);
+            bar = CasingGauges.Bar(rect, "Entfernung", textX, lowTop + (low - 6) * .5f, textW, 6, 1, CasingKit.Readout);
             Button.gameObject.SetActive(false);
-        }
-
-        private static TextMeshProUGUI Label(RectTransform parent, string name, float x, float w, int size, Color32 colour, TextRole role, bool bold)
-        {
-            var label = UiKit.Label(parent, UiKit.Font, x, 3, w, NameHeight, size, colour, role, bold);
-            label.name = name;
-            return label;
         }
 
         /// <summary>Shows a destination; a distance below 0 is not known, a reason key locks the row.</summary>
@@ -59,27 +52,28 @@ namespace PlanetHarvest.UI
             Button.gameObject.SetActive(true);
             Button.interactable = usable;
             picture.sprite = image;
-            var tint = picture.color;
-            tint.a = usable ? 1 : .45f;
-            picture.color = tint;
+            picture.color = new Color(1, 1, 1, usable ? 1 : .45f);
             name.text = title;
-            name.color = usable ? UiKit.Paper : UiKit.Muted;
+            name.color = usable ? CasingKit.Cream : CasingKit.Dim;
             // Without a second line the name stands in the middle.
-            float y = measured || !usable ? 3 : (height - NameHeight) * .5f;
-            name.rectTransform.anchoredPosition = new Vector2(name.rectTransform.anchoredPosition.x, -y);
+            name.rectTransform.anchoredPosition = new Vector2(name.rectTransform.anchoredPosition.x, -(measured || !usable ? nameTop : nameAlone));
             metres.text = measured ? Localization.Format("unit.m", Mathf.RoundToInt(distance)) : string.Empty;
             reason.text = usable ? string.Empty : Localization.Text(reasonKey);
             bar.gameObject.SetActive(usable && measured);
-            if (usable && measured) bar.SetPart(0, distance / Mathf.Max(1, farthest), UiKit.Cyan);
+            if (usable && measured) bar.Set(distance / Mathf.Max(1, farthest));
         }
+
+        /// <summary>The cyan frame of the chosen destination.</summary>
+        public void Mark(bool on) => tile.Mark(on, CasingKit.Readout);
     }
 
     /// <summary>
     /// Destination list of the base teleporter (FieldMenu.Teleport, plan §5): E at the base pad opens it. First row the
     /// orbital station, then one row per built field teleporter with its distance as number and bar
     /// (<see cref="TeleportTargets"/>); a pad that is being moved, switched off or without support is listed with its
-    /// reason and cannot be chosen. The card is as high as its list. The list follows the building revision while it is
-    /// open, so a pad that disappears leaves the list at once. A choice is checked again by
+    /// reason and cannot be chosen. A click chooses a row, the yellow key <see cref="TravelName"/> travels there. The window is
+    /// as high as its list (from five rows on the list scrolls). The list follows the building revision while it is
+    /// open, so a pad that disappears leaves the list at once. The journey is checked again by
     /// <see cref="EarthMining.TeleportToField"/>; if the target is gone or blocked meanwhile, the player stays at the base
     /// with the reason. Esc/B/RMB close it. Rows are a fixed pool; texts are rebuilt only when buildings, language, input
     /// device or the whole-metre distances changed.
@@ -90,16 +84,23 @@ namespace PlanetHarvest.UI
         /// <summary>Row buttons (test contract): <c>TeleportZiel:station</c> and <c>TeleportZiel:&lt;building id&gt;</c>.</summary>
         public const string RowPrefix = "TeleportZiel:";
         public const int MaxRows = 9;
-        private const float Width = 448, RowHeight = 38, RowStep = 42, ListY = 64, RowMargin = 14, FooterSpace = 38;
+        public const string TravelName = "Teleport:Reisen";
+        private const float Width = 480, Body = Width - CasingKit.Pad * 2, RowHeight = 72, RowStep = 78, FooterHeight = 28;
+        private const int Visible = 4;
 
         private EarthMining mining;
-        private RectTransform veil, card, edge;
+        private CasingWindow window;
+        private Image glass;
+        private ScrollRect list;
+        private CasingKey travel;
         private readonly TeleportRow[] rows = new TeleportRow[MaxRows];
         private readonly int[] ids = new int[MaxRows];
         private readonly List<TeleportTarget> targets = new List<TeleportTarget>(MaxRows);
-        private TextMeshProUGUI title, hint, footer;
+        private TextMeshProUGUI footer;
         private bool open;
-        private int shownSignature = int.MinValue;
+        private int shownSignature = int.MinValue, shownRows = -1;
+        /// <summary>Row the key travels to, and the building it stands for (0 = station).</summary>
+        private int chosen, chosenId;
 
         /// <summary>Rows shown now: the station plus the listed field teleporters.</summary>
         public int RowCount { get; private set; }
@@ -107,34 +108,63 @@ namespace PlanetHarvest.UI
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, CardHeight(1)));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 22);
-            // Light strip on the left edge, as on the device window.
-            var strip = UiKit.Box(card, 0, 14, 3, 10, UiKit.Cyan);
-            strip.name = "Leuchtkante";
-            edge = strip.rectTransform;
-            title = UiKit.Label(card, UiKit.Font, 18, 8, Width - 36, 30, 20, UiKit.Paper, TextRole.Title, true);
-            title.name = "Titel";
-            hint = UiKit.Label(card, UiKit.Font, 18, 38, Width - 36, 18, 12, UiKit.Muted, TextRole.Caption);
-            hint.name = "Hinweis";
+            window = CasingFrame.Window(screen, ObjectName, new Vector2(Width, CardHeight(1)), WindowPlace.Centre, () => mining.CloseMenu(), true);
+            glass = CasingKit.Pane(window.Main, "Glas", 0, 0, Body, GlassHeight(1), false);
+            list = CasingControls.Scroll(glass.rectTransform, "Ziele", 8, 8, Body - 16, ListHeight(1));
             for (int i = 0; i < MaxRows; i++)
             {
                 int index = i;
-                rows[i] = new TeleportRow(card, RowMargin, ListY + i * RowStep, Width - 2 * RowMargin, RowHeight, () => Choose(index));
+                rows[i] = new TeleportRow(list.content, 0, i * RowStep, Body - 16 - CasingControls.ScrollInset, RowHeight, () => Choose(index), list);
             }
-            footer = ScreenKit.KeyHint(card, 18, 0, Width - 36, TextAlignmentOptions.MidlineLeft);
-            footer.name = "Fußzeile";
+            footer = CasingKit.Text(glass.rectTransform, "Fußzeile", 16, 0, Body - 32, FooterHeight, 13, CasingKit.Dim, TextRole.Hint);
+            travel = CasingControls.Key(window.Main, TravelName, 0, 0, Body, CasingKit.KeyHeight, Travel, KeyLook.Primary, ButtonVoice.Click, 18);
         }
 
-        private static float CardHeight(int used) => ListY + used * RowStep + FooterSpace;
+        // The list keeps 4 px to its upper and lower edge.
+        private static float ListHeight(int used) => Mathf.Min(used, Visible) * RowStep - (RowStep - RowHeight) + 8;
+        private static float GlassHeight(int used) => 8 + ListHeight(used) + FooterHeight + 8;
+        private static float CardHeight(int used) =>
+            CasingFrame.FullHead + CasingKit.Gap + GlassHeight(used) + CasingKit.Gap + CasingKit.KeyHeight + CasingKit.Pad;
 
+        /// <summary>The window grows and shrinks with its list.</summary>
+        private void Lay(int used)
+        {
+            if (shownRows == used) return;
+            shownRows = used;
+            window.Resize(new Vector2(Width, CardHeight(used)));
+            Size(glass, GlassHeight(used));
+            Size((Image)list.GetComponent<Graphic>(), ListHeight(used));
+            footer.rectTransform.anchoredPosition = new Vector2(16, -(GlassHeight(used) - FooterHeight - 4));
+            travel.Rect.anchoredPosition = new Vector2(0, -(GlassHeight(used) + CasingKit.Gap));
+            CasingControls.SetScrollHeight(list, used * RowStep - (RowStep - RowHeight));
+        }
+
+        private static void Size(Image plate, float height)
+        {
+            plate.rectTransform.sizeDelta = new Vector2(plate.rectTransform.sizeDelta.x, height);
+            CasingKit.Slice(plate, plate.sprite);
+        }
+
+        /// <summary>A row was clicked. With a gamepad the focus moves on to the key, so a second press travels.</summary>
         private void Choose(int index)
         {
+            Mark(index);
+            var events = EventSystem.current;
+            if (events && InputHints.Scheme == InputScheme.Gamepad) events.SetSelectedGameObject(travel.Object);
+        }
+
+        private void Mark(int index)
+        {
+            chosen = index;
+            chosenId = ids[index];
+            for (int i = 0; i < MaxRows; i++) rows[i].Mark(i == index);
+        }
+
+        /// <summary>The yellow key: travels to the chosen row.</summary>
+        private void Travel()
+        {
             if (!mining || mining.Menu != FieldMenu.Teleport) return;
-            if (ids[index] == 0)
+            if (chosenId == 0)
             {
                 mining.CloseMenu();
                 mining.Travel();
@@ -142,7 +172,7 @@ namespace PlanetHarvest.UI
             }
             // The target is checked again; a pad that vanished or lost its support keeps the player here with the reason
             // (the list stays open and shows the new state).
-            if (mining.TeleportToField(ids[index])) return;
+            if (mining.TeleportToField(chosenId)) return;
             shownSignature = int.MinValue;
         }
 
@@ -153,16 +183,18 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
+                if (!open) window.Reset();
+                window.Root.gameObject.SetActive(open);
                 shownSignature = int.MinValue;
-                if (open) veil.SetAsLastSibling();
+                chosenId = 0;
+                if (open) window.Root.SetAsLastSibling();
             }
             if (!open) return;
             if (Signature() == shownSignature) return;
             Refresh();
             if (EventSystem.current && (!EventSystem.current.currentSelectedGameObject ||
                     !EventSystem.current.currentSelectedGameObject.activeInHierarchy))
-                EventSystem.current.SetSelectedGameObject(rows[0].Button.gameObject);
+                EventSystem.current.SetSelectedGameObject(rows[chosen].Button.gameObject);
         }
 
         /// <summary>Building revision, language, key names and the player's position in whole metres. No allocation.</summary>
@@ -184,7 +216,8 @@ namespace PlanetHarvest.UI
         private void Refresh()
         {
             shownSignature = Signature();
-            title.text = Localization.Text("teleport.title");
+            window.SetTitle(Localization.Text("teleport.title"));
+            travel.SetText(Localization.Text("teleport.travel"));
             // The list is operated by the event system: click or the pad's south button.
             string choose = InputHints.Short(InputHints.Scheme == InputScheme.Gamepad ? "<Gamepad>/buttonSouth" : "<Mouse>/leftButton");
             footer.text = UiText.Keys(Localization.Format("teleport.keys", choose, InputHints.Raw(GuideKey.Pause)));
@@ -204,11 +237,13 @@ namespace PlanetHarvest.UI
             }
             for (int i = used; i < MaxRows; i++) rows[i].Button.gameObject.SetActive(false);
             RowCount = used;
-            float height = CardHeight(used);
-            card.sizeDelta = new Vector2(Width, height);
-            edge.sizeDelta = new Vector2(3, height - 28);
-            footer.rectTransform.anchoredPosition = new Vector2(18, -(height - 34));
-            hint.text = targets.Count == 0 ? Localization.Text("teleport.noField") : Localization.Text("teleport.choose");
+            Lay(used);
+            // The choice follows its pad; when that is gone or blocked, it falls back to the station.
+            int at = 0;
+            for (int i = 0; i < used; i++) if (ids[i] == chosenId && rows[i].Button.interactable) at = i;
+            Mark(at);
+            bool none = targets.Count == 0;
+            window.SetStatus(Localization.Text(none ? "teleport.noField" : "teleport.choose"), none ? CasingKit.LampWarn : CasingKit.LampOk, false);
         }
 
         private void Fill(int index, int id, Sprite image, string name, float distance, float farthest, string reasonKey)

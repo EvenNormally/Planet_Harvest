@@ -11,53 +11,65 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// The one window of every building, beam chain and robot (FieldMenu.Building, ENTSCHEIDUNGEN.md #246, #332). Docked
-    /// to the right edge without dimming, always the same size, without tabs. From top to bottom: picture, name and level
-    /// pips; one sentence that says what the device does now with the button that helps; one row of actions (the main one
-    /// with its word and key, the others as symbols); the face of the device, one large part that shows what it does
-    /// (<see cref="SheetPart"/>); the key line. The line explains a symbol while it is under the pointer or selected: price
-    /// and gain of the next level, what dismantling gives back. "?" lays the guide over the face. E again runs the main
-    /// action, Esc/B closes. All commands go through <see cref="EarthMining"/> and the registry, so a guest asks the host.
-    /// Texts are rebuilt four times a second while it is open and at once after every click.
+    /// The one window of every building, beam chain and robot (FieldMenu.Building, ENTSCHEIDUNGEN.md #246, #594 ff.). Docked
+    /// to the right edge without dimming, without tabs, in the "Gehäuse" look. From top to bottom: the head on the paint
+    /// (picture and name, the lamp with one sentence that says what the device does now and the key that helps, the
+    /// level with "upgrade"); the face of the device, one large part that shows what it does (<see cref="SheetPart"/>)
+    /// and gives the window its size (#596); a line for what just happened; the actions as worded keys, the main one
+    /// yellow with its key (#597). What is rarely needed (move, dismantle, the guide) lies behind the three dots. A key
+    /// explains itself while it is under the pointer or selected: price and gain of the next level, what dismantling
+    /// gives back. E again runs the main action, Esc/B closes. All commands go through <see cref="EarthMining"/> and the
+    /// registry, so a guest asks the host. Texts are rebuilt four times a second while it is open and at once after
+    /// every click.
     /// </summary>
     public sealed class BuildingScreen : MonoBehaviour
     {
         public const string ObjectName = "Gebäudefenster";
         public const string MainButton = "Aktion:Haupt", SecondButton = "Aktion:Zweit", SwitchButton = "Aktion:Schalter", UpgradeButton = "Aktion:Ausbauen",
             MoveButton = "Aktion:Versetzen", DemolishButton = "Aktion:Abreissen", HelpButton = "Aktion:Hilfe", FixButton = "Aktion:Lösung",
-            CloseButton = "Fenster:Schließen";
+            CloseButton = CasingFrame.CloseName, MoreButton = CasingFrame.MoreName;
         /// <summary>Object that holds the faces and the guide; exactly one child of it is active.</summary>
         public const string FaceRoot = "Gesicht";
-        /// <summary>Plate that explains a symbol of the action row.</summary>
+        /// <summary>Plate that explains a key or an entry of the menu.</summary>
         public const string TipName = "Symbolerklärung";
+        /// <summary>The row of worded keys at the lower edge.</summary>
+        public const string ActionRow = "Aktionen";
 
-        /// <summary>Size of the window; <see cref="Column"/> × <see cref="PartHeight"/> is the size of every face.</summary>
-        public const float Width = 440, Height = 600, Column = 416, Pad = 12;
-        public const float BodyY = 162, PartHeight = 404;
-        private const float BarY = 130, BarHeight = 28, IconWidth = 32, BarGap = 4, SymbolSize = 16, TipPad = 10;
+        /// <summary>Size of a face that names none of its own (<see cref="DevicePart.Size"/>).</summary>
+        public const float Column = 416, PartHeight = 404;
+        /// <summary>The largest window a face may ask for (#596).</summary>
+        public const float MaxWidth = 640, MaxHeight = 660;
+        /// <summary>Head of the window, edge of the glass under a face that brings none, line for messages.</summary>
+        /// <summary>Height of the head with its row for the level, and without it (a device that has no levels).</summary>
+        public const float HeadHeight = 112, PlainHead = 84;
+        public const float GlassEdge = 8, NoteHeight = 30;
+        private const float NoteGap = 4, BarGap = 6, TipPad = 10, TextX = CasingKit.Pad + 6, FixWidth = 140, UpgradeWidth = 140, SmallKey = 28;
         private const float RefreshSeconds = .25f, ConfirmSeconds = 4, MessageSeconds = 7;
         private const int MaxPips = 6;
 
-        /// <summary>The tiles that are only a symbol, in their order in the row.</summary>
+        /// <summary>What explains itself: the keys beside the main one, the level key of the head, the entries of the menu.</summary>
         private enum Tile { Take, Switch, Move, Upgrade, Demolish, Help }
         private const int TileCount = 6, NoTile = -1;
 
-        private sealed class IconTile
+        private sealed class Act
         {
             public Button Button;
-            public TextMeshProUGUI Label;
-            public Image Symbol;
             public PointerWatch Watch;
+            public CasingKey Key;
+            public CasingMenuRow Row;
             public bool There;
         }
 
         private EarthMining mining;
-        private RectTransform veil, card, sentenceRect, mainKey, tip;
-        private Image picture, lamp, edge, mainSymbol;
-        private Image[] pips;
-        private TextMeshProUGUI title, level, status, fixLabel, footer, message, mainLabel, tipLabel;
-        private Button fix, main;
-        private readonly IconTile[] tiles = new IconTile[TileCount];
+        private CasingWindow frame;
+        private CasingMenu menu;
+        private CasingPick pick;
+        private RectTransform faceRoot, bar, tip;
+        private Image picture, glass, note;
+        private CasingShape pips;
+        private TextMeshProUGUI level, message, tipLabel;
+        private CasingKey fix, main;
+        private readonly Act[] tiles = new Act[TileCount];
         private readonly DevicePart[] specials = new DevicePart[Enum.GetValues(typeof(SheetPart)).Length];
         private readonly UpgradeFact[] steps = new UpgradeFact[6];
         private HelpPanel help;
@@ -68,7 +80,7 @@ namespace PlanetHarvest.UI
         private DemolishTarget dismantling;
         private bool open, near, upgradePossible;
         private string upgradeText;
-        private float refreshAt, confirmUntil, openedAt, explainedAt;
+        private float refreshAt, confirmUntil, openedAt, explainedAt, rowWidth, tipWidth;
         private int openedFrame, explained = NoTile;
         /// <summary>Selected object that explains nothing: the window chose it itself, or the pointer left it.</summary>
         private GameObject quiet;
@@ -76,56 +88,44 @@ namespace PlanetHarvest.UI
         /// <summary>A text field of the window has the keyboard.</summary>
         public bool Editing => open && route != null && route.Editing;
         /// <summary>Status sentence as shown (tests).</summary>
-        public string StatusText => status.text;
+        public string StatusText => frame.Status.text;
         public SheetStatus State => state;
         /// <summary>The large part of the device shown now.</summary>
         public DevicePart Face => face;
         /// <summary>The guide covers the face.</summary>
         public bool HelpShown { get; private set; }
+        /// <summary>The frame of the window: faces open their pages and lists in it.</summary>
+        public CasingWindow Frame => frame;
+        /// <summary>The one page of the window that picks from a list (materials, receivers, areas); every face uses it.</summary>
+        public CasingPick Pick => pick ??= new CasingPick(frame);
+
+        /// <summary>
+        /// Size of the window around a face: the head above, the line for messages and, where the device has actions,
+        /// their row below. <paramref name="glazed"/>: the window lays a glass under the face.
+        /// </summary>
+        public static Vector2 WindowSize(Vector2 face, bool glazed, bool actions, bool leveled = true)
+        {
+            float edge = glazed ? GlassEdge * 2 : 0;
+            return new Vector2(face.x + edge + CasingKit.Pad * 2,
+                (leveled ? HeadHeight : PlainHead) + CasingKit.Gap + face.y + edge + NoteGap + NoteHeight + (actions ? BarGap + CasingKit.KeyHeight : 0) + CasingKit.Pad);
+        }
 
         // ------------------------------------------------------------------ building the window
 
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
-            veil = ScreenKit.Dock(screen, ObjectName, out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            // Fully opaque: the window carries small text, and in linear colour space even a few percent of bright sky or
-            // sand show clearly through a dark plate.
-            Color32 plate = UiKit.Ink;
-            plate.a = 255;
-            background.color = plate;
-            background.raycastTarget = true;
-            UiKit.Round(background, 22);
-            // The light strip on the left edge takes the colour of the device's state.
-            edge = UiKit.Box(card, 0, 14, 3, Height - 28, UiKit.Cyan);
-            edge.name = "Zustandskante";
+            var size = WindowSize(new Vector2(Column, PartHeight), true, true);
+            frame = CasingFrame.Window(screen, ObjectName, size, WindowPlace.DockRight, () => mining.CloseMenu(), true, HeadHeight);
+            BuildHead();
 
-            picture = UiKit.Picture(card, "Bild", null, Pad, 10, 66, 66);
-            // Body role: a long name ("Sammeltrichter · <own chain name>") wraps to a second line and shrinks before it is cut.
-            title = Text(card, "Titel", 88, 4, Width - 88 - 50, 40, 20, UiKit.Paper, TextRole.Body, true);
-            pips = ScreenKit.Pips(card, 88, 46, MaxPips, 16);
-            level = Text(card, "Stufe", 88, 56, 220, 20, 12, UiKit.Selection, TextRole.Caption, true);
-            // A small cross: the word and its key stand in the footer.
-            var (close, closeLabel) = Pill(card, CloseButton, Width - Pad - 30, 10, 30, 26, 12, () => mining.CloseMenu(), ButtonVoice.Back);
-            closeLabel.gameObject.SetActive(false);
-            UiKit.Picture((RectTransform)close.transform, "Symbol", IconKit.Get(Icon.StateCross, UiKit.Paper), 7, 5, SymbolSize, SymbolSize);
-
-            var sentence = UiKit.Box(card, Pad, 84, Column, 40, UiKit.Deep);
-            sentence.name = "Zustand";
-            UiKit.Round(sentence, 12);
-            sentenceRect = sentence.rectTransform;
-            lamp = UiGauges.Lamp(sentenceRect, "Lampe", 12, 14);
-            status = Text(sentenceRect, "Satz", 32, 3, Column - 40, 34, 13, UiKit.Paper, TextRole.Body, true);
-            (fix, fixLabel) = Pill(sentenceRect, FixButton, Column - 146, 6, 140, 28, 12, () => Fix(state.Fix));
-
-            BuildBar();
-
-            var body = (RectTransform)new GameObject(FaceRoot, typeof(RectTransform)).transform;
-            body.SetParent(card, false);
-            body.anchorMin = body.anchorMax = body.pivot = Vector2.up;
-            body.anchoredPosition = new Vector2(Pad, -BodyY);
-            body.sizeDelta = new Vector2(Column, PartHeight);
+            var body = frame.Main;
+            glass = CasingKit.Pane(body, "Glas", 0, 0, Column + GlassEdge * 2, PartHeight + GlassEdge * 2, false);
+            faceRoot = (RectTransform)new GameObject(FaceRoot, typeof(RectTransform)).transform;
+            faceRoot.SetParent(body, false);
+            faceRoot.anchorMin = faceRoot.anchorMax = faceRoot.pivot = Vector2.up;
+            faceRoot.anchoredPosition = new Vector2(GlassEdge, -GlassEdge);
+            faceRoot.sizeDelta = new Vector2(Column, PartHeight);
 
             specials[(int)SheetPart.Vehicles] = new WorkshopScreen();
             specials[(int)SheetPart.Robots] = new DepotScreen();
@@ -147,82 +147,139 @@ namespace PlanetHarvest.UI
             specials[(int)SheetPart.Route] = route = new RoutePart();
             specials[(int)SheetPart.Plain] = new PlainFace();
             help = new HelpPanel();
-            foreach (var part in specials) part?.Initialize(mining, this, body, 0, 0, Column, PartHeight);
-            help.Initialize(mining, this, body, 0, 0, Column, PartHeight);
+            foreach (var part in specials) part?.Initialize(mining, this, faceRoot, 0, 0, part.Size.x, part.Size.y);
+            help.Initialize(mining, this, faceRoot, 0, 0, help.Size.x, help.Size.y);
 
-            footer = ScreenKit.KeyHint(card, Pad + 2, Height - 30, Column - 4, TextAlignmentOptions.MidlineLeft);
-            footer.name = "Fußzeile";
-            message = Text(card, "Meldung", Pad + 2, Height - 34, Column - 4, 30, 12, UiKit.Selection, TextRole.Body, true);
-            BuildTip();
+            // What just happened, or why the key does nothing: on a dark slot, so its colours read (#599).
+            note = CasingKit.Sunk(body, "Meldungsfeld", 0, 0, Column, NoteHeight);
+            message = CasingKit.Text(note.rectTransform, "Meldung", 10, 0, Column - 20, NoteHeight, 12, CasingKit.LampWarn, TextRole.Body, true);
+            CasingKit.Stretch(message.rectTransform, 10, 0, 10, 0);
+            note.gameObject.SetActive(false);
+            BuildBar(body);
+            BuildMenu();
+            BuildTip(body);
         }
 
-        /// <summary>The row of actions: the main one with its word, the others as symbols.</summary>
-        private void BuildBar()
+        /// <summary>
+        /// The head: picture and name, below them the lamp with the sentence and the key that helps, then the level
+        /// with the key that buys the next one.
+        /// </summary>
+        private void BuildHead()
         {
-            var bar = (RectTransform)new GameObject("Aktionen", typeof(RectTransform)).transform;
-            bar.SetParent(card, false);
+            var head = frame.Head;
+            const float keys = CasingKit.Pad + 34 + 6 + 34 + 8;
+            picture = CasingKit.Picture(head, "Bild", null, CasingKit.Pad + 2, 9, 36, 36, Color.white);
+            // Body role: a long name ("Sammeltrichter · <own chain name>") wraps to a second line and shrinks before it is cut.
+            UiText.Apply(frame.Title, TextRole.Body, 22);
+            CasingFrame.Span(frame.Title.rectTransform, CasingKit.Pad + 46, 7, keys, 38);
+            ((RectTransform)frame.Lamp.transform.parent).anchoredPosition = new Vector2(TextX + 2, -54);
+            UiText.Apply(frame.Status, TextRole.Body, 13);
+            CasingFrame.Span(frame.Status.rectTransform, TextX + 24, 45, CasingKit.Pad, 32);
+            fix = CasingControls.Key(head, FixButton, 0, 0, FixWidth, SmallKey, () => Fix(state.Fix), KeyLook.Plain, ButtonVoice.Click, 13);
+            CasingFrame.Corner(fix.Rect, CasingKit.Pad, 47);
+
+            pips = CasingGauges.Pips(head, "Stufen", TextX, 87, 66, 8, MaxPips);
+            level = CasingKit.Text(head, "Stufe", 0, 0, 10, 24, 13, CasingKit.Cream, TextRole.Caption, true);
+            var upgrade = CasingControls.Key(head, UpgradeButton, 0, 0, UpgradeWidth, SmallKey, Upgrade, KeyLook.Plain, ButtonVoice.None, 13);
+            CasingFrame.Corner(upgrade.Rect, CasingKit.Pad, 77);
+            tiles[(int)Tile.Upgrade] = new Act { Key = upgrade, Button = upgrade.Button, Watch = upgrade.Object.AddComponent<PointerWatch>() };
+        }
+
+        /// <summary>The row of actions: what the device takes and gives as worded keys, the main one last and yellow.</summary>
+        private void BuildBar(RectTransform body)
+        {
+            bar = (RectTransform)new GameObject(ActionRow, typeof(RectTransform)).transform;
+            bar.SetParent(body, false);
             bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.up;
-            bar.anchoredPosition = new Vector2(Pad, -BarY);
-            bar.sizeDelta = new Vector2(Column, BarHeight);
+            bar.sizeDelta = new Vector2(Column, CasingKit.KeyHeight);
 
-            (main, mainLabel) = Pill(bar, MainButton, 0, 0, Column, BarHeight, 13, () => Do(MainAction));
-            UiText.Apply(mainLabel, TextRole.Caption, 13);
-            mainLabel.alignment = TextAlignmentOptions.MidlineLeft;
-            mainLabel.rectTransform.anchoredPosition = new Vector2(32, -1);
-            mainSymbol = UiKit.Picture((RectTransform)main.transform, "Symbol", null, 10, (BarHeight - SymbolSize) * .5f, SymbolSize, SymbolSize);
-            mainKey = UiGauges.KeyCap((RectTransform)main.transform, "Taste", 0, 5, 18);
-
-            MakeTile(bar, Tile.Take, SecondButton, Icon.ActUnload, UiKit.Paper, () => Do(SecondAction));
-            MakeTile(bar, Tile.Switch, SwitchButton, Icon.ActPower, UiKit.Paper, Switch, ButtonVoice.None);
-            MakeTile(bar, Tile.Move, MoveButton, Icon.ActMove, UiKit.Paper, Move, ButtonVoice.None);
-            MakeTile(bar, Tile.Upgrade, UpgradeButton, Icon.ActUpgrade, UiKit.Selection, Upgrade, ButtonVoice.None);
-            // In the colour of a fault: the cross in the corner closes, this one takes the device down.
-            MakeTile(bar, Tile.Demolish, DemolishButton, Icon.StateCross, UiKit.Pink, Demolish, ButtonVoice.None);
-            MakeTile(bar, Tile.Help, HelpButton, Icon.StateQuestion, UiKit.Paper, () => ShowHelp(!HelpShown), ButtonVoice.Tab);
+            var take = CasingControls.Key(bar, SecondButton, 0, 0, 100, CasingKit.KeyHeight, () => Do(SecondAction), KeyLook.Plain, ButtonVoice.Click, 15);
+            tiles[(int)Tile.Take] = new Act { Key = take, Button = take.Button, Watch = take.Object.AddComponent<PointerWatch>() };
+            var power = CasingControls.Key(bar, SwitchButton, 0, 0, 100, CasingKit.KeyHeight, Switch, KeyLook.Plain, ButtonVoice.None, 15);
+            tiles[(int)Tile.Switch] = new Act { Key = power, Button = power.Button, Watch = power.Object.AddComponent<PointerWatch>() };
+            main = CasingControls.Key(bar, MainButton, 0, 0, 100, CasingKit.KeyHeight, () => Do(MainAction), KeyLook.Primary, ButtonVoice.Click, 15);
         }
 
-        private void MakeTile(RectTransform bar, Tile tile, string name, Icon icon, Color32 colour, UnityEngine.Events.UnityAction action,
-            ButtonVoice voice = ButtonVoice.Click)
+        /// <summary>Behind the three dots: moving, the guide, dismantling.</summary>
+        private void BuildMenu()
         {
-            var (button, label) = Pill(bar, name, 0, 0, IconWidth, BarHeight, 12, action, voice);
-            label.gameObject.SetActive(false);
-            tiles[(int)tile] = new IconTile
-            {
-                Button = button, Label = label, Watch = button.gameObject.AddComponent<PointerWatch>(),
-                Symbol = UiKit.Picture((RectTransform)button.transform, "Symbol", IconKit.Get(icon, colour), (IconWidth - SymbolSize) * .5f,
-                    (BarHeight - SymbolSize) * .5f, SymbolSize, SymbolSize)
-            };
+            menu = new CasingMenu(frame);
+            MakeRow(Tile.Move, MoveButton, Icon.ActMove, UiKit.Paper, Move, true, ButtonVoice.None);
+            MakeRow(Tile.Help, HelpButton, Icon.StateQuestion, UiKit.Paper, () => ShowHelp(!HelpShown), true, ButtonVoice.Tab);
+            // In the colour of a fault: the cross in the corner closes, this one takes the device down. It asks first,
+            // so the menu stays open for the second click.
+            MakeRow(Tile.Demolish, DemolishButton, Icon.StateCross, UiKit.Pink, Demolish, false, ButtonVoice.None);
         }
 
-        /// <summary>Plate over the key line that explains a symbol; it grows upwards with its text and lets no click through.</summary>
-        private void BuildTip()
+        private void MakeRow(Tile tile, string name, Icon icon, Color32 colour, UnityEngine.Events.UnityAction action, bool closes, ButtonVoice voice)
         {
-            var plate = UiKit.Box(card, 0, 0, Column, BarHeight, UiKit.Deep);
-            plate.name = TipName;
+            var row = menu.Add(name, IconKit.Get(icon, colour), action, closes, voice);
+            tiles[(int)tile] = new Act { Row = row, Button = row.Button, Watch = row.Watch };
+        }
+
+        /// <summary>Plate over the message line that explains a key; it grows upwards with its text and lets no click through.</summary>
+        private void BuildTip(RectTransform body)
+        {
+            var plate = CasingKit.Tile(body, TipName, 0, 0, Column, SmallKey);
             plate.raycastTarget = true;
-            UiKit.Round(plate, 14);
             tip = plate.rectTransform;
             tip.anchorMin = tip.anchorMax = tip.pivot = Vector2.zero;
-            tip.anchoredPosition = new Vector2(Pad, 4);
-            tipLabel = Text(tip, "Text", TipPad, 5, Column - TipPad * 2, 18, 12, UiKit.Paper, TextRole.Body);
+            tipLabel = CasingKit.Text(tip, "Text", TipPad, 5, Column - TipPad * 2, 18, 12, CasingKit.Cream, TextRole.Body);
             tip.gameObject.SetActive(false);
         }
 
-        private static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, int size, Color color,
-            TextRole role, bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
+        /// <summary>
+        /// Fits the window to the part it shows: the face gives the size, everything else follows (#596).
+        /// </summary>
+        private void Layout()
         {
-            var label = UiKit.Label(parent, UiKit.Font, x, y, w, h, size, color, role, bold, alignment);
-            label.name = name;
-            return label;
+            var part = Part;
+            Vector2 size = part.Size;
+            bool glazed = part.Glazed, actions = HasActions;
+            float edge = glazed ? GlassEdge : 0;
+            Vector2 area = size + Vector2.one * (edge * 2);
+            frame.SetHead(Leveled ? HeadHeight : PlainHead);
+            frame.Resize(WindowSize(size, glazed, actions, Leveled));
+            if (glass.gameObject.activeSelf != glazed) glass.gameObject.SetActive(glazed);
+            if (glazed && glass.rectTransform.sizeDelta != area)
+            {
+                glass.rectTransform.sizeDelta = area;
+                CasingKit.Slice(glass, CasingArt.Glass);
+            }
+            var at = new Vector2(edge, -edge);
+            if (faceRoot.anchoredPosition != at) faceRoot.anchoredPosition = at;
+            if (faceRoot.sizeDelta != size) faceRoot.sizeDelta = size;
+            part.Fit(size);
+            var noteAt = new Vector2(0, -(area.y + NoteGap));
+            if (note.rectTransform.anchoredPosition != noteAt) note.rectTransform.anchoredPosition = noteAt;
+            if (!Mathf.Approximately(rowWidth, area.x))
+            {
+                rowWidth = area.x;
+                note.rectTransform.sizeDelta = new Vector2(rowWidth, NoteHeight);
+                CasingKit.Slice(note, CasingArt.Slot);
+                bar.sizeDelta = new Vector2(rowWidth, CasingKit.KeyHeight);
+            }
+            var barAt = new Vector2(0, -(area.y + NoteGap + NoteHeight + BarGap));
+            if (bar.anchoredPosition != barAt) bar.anchoredPosition = barAt;
+            if (bar.gameObject.activeSelf != actions) bar.gameObject.SetActive(actions);
+            var tipAt = new Vector2(0, actions ? CasingKit.KeyHeight + BarGap : 0);
+            if (tip.anchoredPosition != tipAt) tip.anchoredPosition = tipAt;
         }
 
-        private static (Button button, TextMeshProUGUI label) Pill(RectTransform parent, string name, float x, float y, float w, float h,
-            float size, UnityEngine.Events.UnityAction action, ButtonVoice voice = ButtonVoice.Click)
+        /// <summary>The device has a key of its own in the row at the lower edge.</summary>
+        private bool HasActions
         {
-            var pill = ScreenKit.Pill(parent, x, y, w, h, size, action, voice);
-            pill.button.name = name;
-            return pill;
+            get
+            {
+                var building = Building;
+                return MainAction != SheetAction.None || SecondAction != SheetAction.None || building != null && BuildingSheet.Switchable(building.Kind);
+            }
         }
+
+        /// <summary>Share of the spare width of the action row that the main key takes, against 1 for each other key.</summary>
+        private const float MainShare = 2;
+
+        private static float Need(CasingKey key, bool withSymbol) => key == null ? 0 : key.Wanted(withSymbol);
 
         // ------------------------------------------------------------------ frame
 
@@ -233,10 +290,16 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                veil.gameObject.SetActive(open);
+                if (!open)
+                {
+                    // Lists, the menu and pages of a face close with the window.
+                    menu.Close();
+                    frame.Reset();
+                }
+                frame.Root.gameObject.SetActive(open);
                 if (open)
                 {
-                    veil.SetAsLastSibling();
+                    frame.Root.SetAsLastSibling();
                     openedFrame = Time.frameCount;
                     openedAt = Time.unscaledTime;
                     shown = default;
@@ -253,7 +316,7 @@ namespace PlanetHarvest.UI
                 explainedAt = Time.unscaledTime;
                 FillFooter();
             }
-            if (Time.frameCount > openedFrame && mining.MenuInteract && !Editing) Do(KeyAction);
+            if (Time.frameCount > openedFrame && mining.MenuInteract && !Editing && CasingBack.Count == 0) Do(KeyAction);
             if (events && (!events.currentSelectedGameObject || !events.currentSelectedGameObject.activeInHierarchy)) SelectFirst();
         }
 
@@ -264,6 +327,8 @@ namespace PlanetHarvest.UI
             confirmUntil = 0;
             HelpShown = false;
             explained = NoTile;
+            menu.Close();
+            frame.Reset();
             face = specials[(int)Special] ?? specials[(int)SheetPart.Plain];
             Refresh();
             SelectFirst();
@@ -288,8 +353,8 @@ namespace PlanetHarvest.UI
         {
             var events = EventSystem.current;
             if (!events) return;
-            var first = main.gameObject.activeInHierarchy ? main.gameObject : Part.First;
-            quiet = first && first.activeInHierarchy ? first : tiles[(int)Tile.Help].Button.gameObject;
+            var first = main.Object.activeInHierarchy ? main.Object : Part.First;
+            quiet = first && first.activeInHierarchy ? first : frame.Close.Object;
             events.SetSelectedGameObject(quiet);
         }
 
@@ -436,6 +501,9 @@ namespace PlanetHarvest.UI
 
         /// <summary>Level of the device from 0 and number of levels it has (1 = it has none).</summary>
         internal int LevelIndex => shown.Kind == DeviceKind.Building ? Building.Level : shown.Kind == DeviceKind.Node ? shown.Line.Tier(shown.Node) : 0;
+        /// <summary>The head shows the row with the level: the device has levels or says something in their place.</summary>
+        public bool Leveled { get; private set; } = true;
+
         internal int Tiers => shown.Kind == DeviceKind.Building ? Building.Entry.Tiers : shown.Kind == DeviceKind.Node ? BeamTiers.Highest + 1 : 1;
 
         private Building Building => shown.Kind == DeviceKind.Building ? mining.Buildings.Ledger.Find(shown.Id) : null;
@@ -447,27 +515,27 @@ namespace PlanetHarvest.UI
             refreshAt = Time.unscaledTime + RefreshSeconds;
             string id = DeviceText.EntryId(mining, shown);
             picture.sprite = GameIcons.Build(id);
-            title.text = DeviceText.Name(mining, shown);
-            level.text = DeviceText.Level(mining, shown);
+            frame.SetTitle(DeviceText.Name(mining, shown));
+            string levelText = DeviceText.Level(mining, shown);
+            if (level.text != levelText) level.text = levelText;
             int tiers = Tiers;
-            for (int i = 0; i < pips.Length; i++) pips[i].gameObject.SetActive(tiers > 1 && i < tiers);
-            ScreenKit.SetPips(pips, LevelIndex + 1);
-            level.rectTransform.anchoredPosition = new Vector2(88, tiers > 1 ? -58 : -44);
+            bool stepped = tiers > 1;
+            Leveled = stepped || levelText.Length > 0;
+            if (pips.gameObject.activeSelf != stepped) pips.gameObject.SetActive(stepped);
+            if (stepped) CasingGauges.SetPips(pips, LevelIndex + 1, Mathf.Min(tiers, MaxPips));
+            CasingFrame.Span(level.rectTransform, stepped ? TextX + 76 : TextX, 79, CasingKit.Pad + (stepped ? UpgradeWidth + 8 : 0), 24);
 
             state = mining.DeviceStatus(shown);
-            Color32 tone = DeviceText.Tone(state.Tone);
-            status.text = DeviceText.Status(state);
-            UiGauges.SetLamp(lamp, tone, state.Tone == SheetTone.Stopped);
-            edge.color = tone;
-            bool fixable = state.Fix != SheetFix.None;
-            fix.gameObject.SetActive(fixable);
-            if (fixable) fixLabel.text = Localization.Text("fix." + state.Fix);
-            ScreenKit.SetActive(fix, fixLabel, true);
-            status.rectTransform.sizeDelta = new Vector2(Column - 40 - (fixable ? 148 : 0), 34);
+            frame.SetStatus(DeviceText.Status(state), DeviceText.Tone(state.Tone), state.Tone == SheetTone.Stopped);
+            bool fixable = state.Fix != SheetFix.None && !face.Offers(state.Fix);
+            fix.Show(fixable);
+            if (fixable) fix.SetText(Localization.Text("fix." + state.Fix));
+            CasingFrame.Span(frame.Status.rectTransform, TextX + 24, 45, CasingKit.Pad + (fixable ? FixWidth + 8 : 0), 32);
 
             near = mining.AtDevice(shown);
             dismantling = mining.DescribeDemolish(shown);
             FillUpgrade(id, Building);
+            Layout();
             FillBar();
 
             foreach (var part in specials) part?.Show(part == face && !HelpShown);
@@ -484,68 +552,90 @@ namespace PlanetHarvest.UI
             return Localization.Text("action." + action);
         }
 
-        private static Icon Symbol(SheetAction action) => action switch
-        {
-            SheetAction.Take => Icon.ActUnload, SheetAction.Survey => Icon.ActScan, SheetAction.Teleport => Icon.ActWalk,
-            SheetAction.StartStop => Icon.ActPower, _ => Icon.ActLoad
-        };
-
-        /// <summary>Which tiles there are, where they stand and which of them can be used now.</summary>
+        /// <summary>Which keys and entries there are, where they stand and which of them can be used now.</summary>
         private void FillBar()
         {
             var building = Building;
             bool still = building?.Moving != true;
             var first = MainAction;
             var second = SecondAction;
-            Set(Tile.Take, second != SheetAction.None, Reachable(second), first != SheetAction.None && KeyAction == second);
-            Set(Tile.Switch, building != null && BuildingSheet.Switchable(building.Kind), still, false);
+            bool switchable = building != null && BuildingSheet.Switchable(building.Kind);
+            // E takes out when a store finds nothing to store: then that key is the yellow one.
+            bool takes = first != SheetAction.None && KeyAction == second;
+            Set(Tile.Take, second != SheetAction.None, Reachable(second), takes);
+            Set(Tile.Switch, switchable, still, false);
             Set(Tile.Move, true, near && still, false);
             Set(Tile.Upgrade, Tiers > 1, upgradePossible, false);
             Set(Tile.Demolish, true, near && dismantling.Allowed, false);
             Set(Tile.Help, true, true, HelpShown);
-            ScreenKit.Rim(tiles[(int)Tile.Demolish].Button.targetGraphic, Asking ? UiKit.Pink : default(Color32));
+            if (second != SheetAction.None) tiles[(int)Tile.Take].Key.SetText(ActionText(second));
+            if (switchable) tiles[(int)Tile.Switch].Key.SetText(Localization.Text(mining.ShownSwitchedOff(building) ? "device.switchOn" : "device.switchOff"));
+            tiles[(int)Tile.Upgrade].Key.SetText(Localization.Text("head.upgrade"));
+            tiles[(int)Tile.Move].Row.SetText(Localization.Text("menu.move"));
+            tiles[(int)Tile.Help].Row.SetText(Localization.Text(HelpShown ? "menu.helpBack" : "menu.help"));
+            tiles[(int)Tile.Demolish].Row.SetText(Asking ? UiKit.BadTag + Localization.Text("device.demolishSure") + UiKit.EndTag
+                : Localization.Text("menu.demolish"));
 
-            int count = 0;
-            for (int i = 0; i < TileCount; i++) if (tiles[i].There) count++;
-            float x = 0;
             bool shows = first != SheetAction.None;
-            if (main.gameObject.activeSelf != shows) main.gameObject.SetActive(shows);
+            main.Show(shows);
+            bool usable = shows && Reachable(first), keyed = usable && KeyAction == first;
             if (shows)
             {
-                float width = Column - count * (IconWidth + BarGap);
-                x = width + BarGap;
-                bool usable = Reachable(first), keyed = usable && KeyAction == first;
-                mainLabel.text = ActionText(first);
-                ScreenKit.SetActive(main, mainLabel, keyed);
-                mainLabel.alpha = usable ? 1 : .45f;
-                mainSymbol.sprite = IconKit.Get(Symbol(first), UiKit.Paper);
-                mainSymbol.color = new Color(1, 1, 1, usable ? 1 : .4f);
-                ((RectTransform)main.transform).sizeDelta = new Vector2(width, BarHeight);
-                if (mainKey.gameObject.activeSelf != keyed) mainKey.gameObject.SetActive(keyed);
-                float cap = 0;
-                if (keyed)
-                {
-                    cap = UiGauges.SetKeyCap(mainKey, InputHints.Key(DeviceText.InteractAction)) + 8;
-                    mainKey.anchoredPosition = new Vector2(width - cap, -5);
-                }
-                mainLabel.rectTransform.sizeDelta = new Vector2(width - 32 - cap - 6, BarHeight - 2);
+                main.SetText(ActionText(first));
+                main.SetLook(takes ? KeyLook.Plain : KeyLook.Primary);
+                main.SetKeyCap(keyed ? InputHints.Key(DeviceText.InteractAction) : string.Empty);
+                main.Label.alpha = usable ? 1 : .45f;
             }
-            for (int i = 0; i < TileCount; i++)
+            var take = tiles[(int)Tile.Take];
+            if (take.There) take.Key.SetKeyCap(takes && Reachable(second) ? InputHints.Key(DeviceText.InteractAction) : string.Empty);
+
+            // The keys share the row by what their words need; what is left over goes mostly to the main one. Where the
+            // row is too tight for that (three keys in a narrow window), the keys beside the main one drop their symbol.
+            var takeKey = take.There ? take.Key : null;
+            var switchKey = tiles[(int)Tile.Switch].There ? tiles[(int)Tile.Switch].Key : null;
+            var mainKey = shows ? main : null;
+            int count = (takeKey != null ? 1 : 0) + (switchKey != null ? 1 : 0) + (mainKey != null ? 1 : 0);
+            if (count == 0) return;
+            float room = rowWidth - (count - 1) * CasingKit.Gap;
+            bool tight = Need(takeKey, true) + Need(switchKey, true) + Need(mainKey, true) > room;
+            takeKey?.SetBare(tight);
+            switchKey?.SetBare(tight);
+            float takeNeed = Need(takeKey, !tight), switchNeed = Need(switchKey, !tight), mainNeed = Need(mainKey, true);
+            float need = takeNeed + switchNeed + mainNeed, spare = room - need;
+            float weight = (takeKey != null ? 1 : 0) + (switchKey != null ? 1 : 0) + (mainKey != null ? MainShare : 0), x = 0;
+            // Too tight even so: every key gives up the same share and its word shrinks.
+            float squeeze = spare < 0 ? room / need : 1;
+            if (spare < 0) spare = 0;
+            if (takeKey != null)
             {
-                if (!tiles[i].There) continue;
-                ((RectTransform)tiles[i].Button.transform).anchoredPosition = new Vector2(x, 0);
-                x += IconWidth + BarGap;
+                float w = Mathf.Floor(takeNeed * squeeze + spare / weight);
+                takeKey.Place(x, 0, mainKey == null && switchKey == null ? rowWidth : w);
+                x += w + CasingKit.Gap;
             }
+            if (switchKey != null)
+            {
+                float w = Mathf.Floor(switchNeed * squeeze + spare / weight);
+                switchKey.Place(x, 0, mainKey == null ? rowWidth - x : w);
+                x += w + CasingKit.Gap;
+            }
+            if (shows) main.Place(x, 0, rowWidth - x);
         }
 
         private void Set(Tile which, bool there, bool usable, bool lit)
         {
             var tile = tiles[(int)which];
             tile.There = there;
-            if (tile.Button.gameObject.activeSelf != there) tile.Button.gameObject.SetActive(there);
+            if (tile.Row != null)
+            {
+                tile.Row.There = there;
+                tile.Row.SetUsable(usable);
+                return;
+            }
+            tile.Key.Show(there);
             if (!there) return;
-            ScreenKit.SetActive(tile.Button, tile.Label, lit);
-            tile.Symbol.color = new Color(1, 1, 1, usable ? 1 : .4f);
+            tile.Key.SetLook(lit ? KeyLook.Primary : KeyLook.Plain);
+            float alpha = usable ? 1 : .45f;
+            if (!Mathf.Approximately(tile.Key.Label.alpha, alpha)) tile.Key.Label.alpha = alpha;
         }
 
         /// <summary>What the next level costs and brings, or why it cannot be bought.</summary>
@@ -612,7 +702,7 @@ namespace PlanetHarvest.UI
             // A resting pointer says nothing while the gamepad is in use.
             if (InputHints.Scheme != InputScheme.Gamepad)
                 for (int i = 0; i < TileCount; i++)
-                    if (tiles[i].There && tiles[i].Watch.Over)
+                    if (tiles[i].There && tiles[i].Button.gameObject.activeInHierarchy && tiles[i].Watch.Over)
                     {
                         quiet = selected;
                         return i;
@@ -644,31 +734,31 @@ namespace PlanetHarvest.UI
             return near ? text : text + "\n" + Warning(Localization.Text("device.tooFar"));
         }
 
-        /// <summary>The bottom line: an explanation, else for some seconds what just happened, else the keys. The newer one wins.</summary>
+        /// <summary>
+        /// Below the face: an explanation on its plate, else for some seconds what just happened, else why the key of the
+        /// main action does nothing. The newer one wins.
+        /// </summary>
         private void FillFooter()
         {
             bool recent = mining.MessageTime >= openedAt && Time.unscaledTime - mining.MessageTime < MessageSeconds;
             bool explains = explained != NoTile && tiles[explained].There && !(recent && mining.MessageTime >= explainedAt);
-            message.text = recent && !explains ? mining.BuildMessage : string.Empty;
-            footer.text = recent || explains ? string.Empty : KeyLine();
+            string said = recent && !explains ? mining.BuildMessage : !explains && KeyAction != SheetAction.None && !Reachable(KeyAction)
+                ? Localization.Text("device.tooFar") : string.Empty;
+            if (message.text != said) message.text = said;
+            bool says = said.Length > 0;
+            if (note.gameObject.activeSelf != says) note.gameObject.SetActive(says);
             if (tip.gameObject.activeSelf != explains) tip.gameObject.SetActive(explains);
             if (!explains) return;
+            tip.SetAsLastSibling();
             string text = Explanation((Tile)explained);
-            if (tipLabel.text == text) return;
+            if (tipLabel.text == text && Mathf.Approximately(tipWidth, rowWidth)) return;
             tipLabel.text = text;
-            const float width = Column - TipPad * 2;
+            tipWidth = rowWidth;
+            float width = rowWidth - TipPad * 2;
             float height = Mathf.Max(18, Mathf.Ceil(tipLabel.GetPreferredValues(text, width, 0).y) + 2);
             tipLabel.rectTransform.sizeDelta = new Vector2(width, height);
-            tip.sizeDelta = new Vector2(Column, height + 10);
-        }
-
-        private string KeyLine()
-        {
-            string close = MenuKeys.Of(GuideKey.Pause);
-            var key = KeyAction;
-            if (key == SheetAction.None) return UiText.Keys(Localization.Format("window.close", close));
-            if (!Reachable(key)) return Warning(Localization.Text("device.tooFar")) + "   " + UiText.Keys(Localization.Format("window.close", close));
-            return UiText.Keys(Localization.Format("window.keys", InputHints.Chip(DeviceText.InteractAction), ActionText(key), close));
+            tip.sizeDelta = new Vector2(rowWidth, height + 10);
+            CasingKit.Slice(tip.GetComponent<Image>(), CasingArt.Tile);
         }
     }
 

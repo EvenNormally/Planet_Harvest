@@ -214,7 +214,7 @@ namespace PlanetHarvest.UI
             // --- device parts: fleet (dock, collector, courier, workshop, depot)
             ["device.ports"] = ("Anschlüsse", "Ports"),
             ["teleport.name"] = ("Feldteleporter {0}", "Field teleporter {0}"),
-            ["teleport.keys"] = ("[{0}] Reisen   [{1}] Schließen", "[{0}] Travel   [{1}] Close"),
+            ["teleport.keys"] = ("[{0}] Ziel wählen   [{1}] Schließen", "[{0}] Pick a destination   [{1}] Close"),
             ["route.chain"] = ("Masten {0} · schwächste Stufe Mk {1}", "Masts {0} · weakest tier Mk {1}"),
             ["route.limitStart"] = ("Engpass: Start", "Bottleneck: start"),
             ["route.limitMast"] = ("Engpass: Mast {0}", "Bottleneck: mast {0}"),

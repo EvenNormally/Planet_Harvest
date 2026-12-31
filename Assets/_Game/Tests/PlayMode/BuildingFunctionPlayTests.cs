@@ -414,11 +414,13 @@ namespace PlanetHarvest.Tests
             var row = GameDriver.Require(UI.TeleportScreen.RowPrefix + second.Value);
             StringAssert.Contains(" m", row.GetComponentInChildren<TMPro.TextMeshProUGUI>().text, "the row names the distance");
 
-            // Choosing no. 2 lands at its arrival point.
+            // Choosing no. 2 and the yellow key lands at its arrival point.
             var pad = miner.Buildings.RootOf(second.Value);
             var arrival = Point(pad, BuildingModels.ArrivalName);
             Vector3 expected = arrival ? arrival.position : pad.position - pad.forward * 2;
             GameDriver.Click(UI.TeleportScreen.RowPrefix + second.Value);
+            Assert.AreEqual(FieldMenu.Teleport, miner.Menu, "a click on a row only chooses it");
+            GameDriver.Click(UI.TeleportScreen.TravelName);
             yield return new WaitForSeconds(.4f);
             Assert.AreEqual(FieldMenu.Closed, miner.Menu, "the list closed");
             Assert.AreEqual(Station.CrewLocation.Planet, miner.Location);
@@ -554,17 +556,25 @@ namespace PlanetHarvest.Tests
             var zone = robot.Zone;
             Assert.IsTrue(zone.Valid, "placed with a zone");
 
-            // E at the depot opens its screen; the size button changes the sweeper's zone while it works.
+            // E at the depot opens its list; the sweeper's row opens the sweeper, whose zone row changes its zone while it works.
             yield return Use(game, miner.Buildings.RootOf(depot.Value));
             yield return null;
-            var screen = GameDriver.Require(UI.DepotScreen.PartName);
-            var size = GameDriver.Require("DepotArea:0");
-            string shown = GameDriver.TextOf(size.transform.parent.gameObject, "Fläche");
-            GameDriver.Click("DepotArea:0");
+            GameDriver.Require(UI.DepotScreen.PartName);
+            GameDriver.Click(UI.DepotScreen.RowPrefix + 0);
             yield return null;
             yield return null;
-            string changed = GameDriver.TextOf(size.transform.parent.gameObject, "Fläche");
-            Assert.AreNotEqual(shown, changed, "the depot screen shows the new area");
+            Assert.AreEqual(DeviceKind.Robot, miner.Device.Kind, "the row opens the window of the robot");
+            var size = GameDriver.Require(UI.DepotScreen.AreaRow);
+            string shown = GameDriver.TextOf(size, "Wert");
+            var sides = robot.Spec.Sides;
+            Assert.Greater(sides.Count, 1, "a sweeper has a choice of zones");
+            GameDriver.Click(UI.DepotScreen.AreaRow);
+            yield return null;
+            GameDriver.Click(UI.CasingDropdown.OptionName + (sides[0] == zone.Side ? 1 : 0));
+            yield return null;
+            yield return null;
+            string changed = GameDriver.TextOf(size, "Wert");
+            Assert.AreNotEqual(shown, changed, "the window shows the new area");
             Assert.AreNotEqual(zone.Side, fleet.Robot(0).Zone.Side, $"the robot's zone changed ({zone} → {fleet.Robot(0).Zone})");
             yield return game.Press(Key.Escape);
             Assert.IsNull(GameDriver.Find(UI.BuildingScreen.ObjectName), "Esc closes the window");

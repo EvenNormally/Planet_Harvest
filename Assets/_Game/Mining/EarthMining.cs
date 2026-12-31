@@ -3239,7 +3239,11 @@ namespace PlanetHarvest.Mining
             {
                 if (hud && hud.EditingAddress && keys?.escapeKey.wasPressedThisFrame != true) return;
                 if (inventoryPressed || pausePressed || pad?.buttonEast.wasPressedThisFrame == true)
-                    CloseMenu();
+                {
+                    // Esc and B close an open list or a page inside the window before the window itself (#598).
+                    bool back = pausePressed || pad?.buttonEast.wasPressedThisFrame == true;
+                    if (!back || !UI.CasingBack.Handle()) CloseMenu();
+                }
                 else if (keys != null && Menu == FieldMenu.Inventory)
                 {
                     // Inventory: number keys pick hotbar tools (buildings start from the blueprints tab).

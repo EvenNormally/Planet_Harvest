@@ -15,13 +15,14 @@ using UnityEngine.UI;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// The one window of every building, chain part and robot (ENTSCHEIDUNGEN.md #246): it opens for each of them, narrow
-    /// and without tabs, says what is going on, shows exactly one face, explains its symbols, and no text is cut in either
-    /// language. Pictures of every window go to the evidence folder.
+    /// The one window of every building, chain part and robot (ENTSCHEIDUNGEN.md #246, #594 ff.): it opens for each of
+    /// them, as large as its face asks and without tabs, says what is going on, shows exactly one face, explains its keys
+    /// and the entries behind the three dots, and no text is cut in either language. Pictures of every window go to the
+    /// evidence folder.
     /// </summary>
     public class BuildingWindowPlayTests
     {
-        private static readonly BuildingKind[] Kinds =
+        internal static readonly BuildingKind[] Kinds =
         {
             BuildingKind.Workshop, BuildingKind.Survey, BuildingKind.Buffer, BuildingKind.Teleporter, BuildingKind.Depot, BuildingKind.PumpHub,
             BuildingKind.BallTank, BuildingKind.Sorter, BuildingKind.Merger, BuildingKind.DroneSender, BuildingKind.DroneReceiver, BuildingKind.Hangar,
@@ -56,10 +57,17 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 GameDriver.Require(BuildingScreen.ObjectName);
                 Assert.IsNotEmpty(hud.Building.StatusText, name + " says what it does");
-                foreach (string button in new[] { BuildingScreen.MoveButton, BuildingScreen.DemolishButton, BuildingScreen.HelpButton, BuildingScreen.CloseButton })
+                Assert.IsNotNull(GameDriver.Find(BuildingScreen.CloseButton), $"{name}: {BuildingScreen.CloseButton}");
+                // Moving, dismantling and the guide lie behind the three dots (#597).
+                OpenMore();
+                yield return null;
+                foreach (string button in new[] { BuildingScreen.MoveButton, BuildingScreen.DemolishButton, BuildingScreen.HelpButton })
                     Assert.IsNotNull(GameDriver.Find(button), $"{name}: {button}");
+                GameDriver.Click(BuildingScreen.MoreButton);
+                yield return null;
+                Assert.IsNull(GameDriver.Find(BuildingScreen.MoveButton), name + ": the menu closes again");
                 var window = (RectTransform)hud.CanvasRoot.Find(BuildingScreen.ObjectName);
-                CheckFrame(window, name);
+                CheckFrame(window, hud.Building, name);
 
                 Assert.IsFalse(hud.Building.HelpShown, name + " opens with its face");
                 string face = ActiveFace(window, name);
@@ -94,10 +102,13 @@ namespace PlanetHarvest.Tests
                     yield return null;
                 }
 
-                // Every symbol of the action row explains itself while the pointer is on it.
+                // Every key beside the main one and every entry of the menu explains itself while the pointer is on it.
                 foreach (string symbol in Symbols)
                 {
+                    if (Behind(symbol)) OpenMore();
+                    yield return null;
                     var button = GameDriver.Find(symbol);
+                    Assert.IsFalse(Behind(symbol) && button == null, $"{name}: {symbol} is in the menu");
                     if (button == null) continue;
                     var pointer = new PointerEventData(EventSystem.current);
                     ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerEnterHandler);
@@ -114,12 +125,18 @@ namespace PlanetHarvest.Tests
                     Assert.IsFalse(tip.activeInHierarchy, $"{name}: {symbol} is quiet without the pointer");
                 }
 
+                OpenMore();
+                yield return null;
                 GameDriver.Click(BuildingScreen.HelpButton);
                 yield return null;
                 Assert.IsTrue(hud.Building.HelpShown, name + " shows its guide");
+                Assert.IsNull(GameDriver.Find(BuildingScreen.HelpButton), name + ": a choice closes the menu");
                 Assert.AreEqual(HelpPanel.PartName, ActiveFace(window, name));
+                CheckFrame(window, hud.Building, name + " guide");
                 CheckTexts(hud, $"{language} {name} help", problems);
                 if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Hilfe", .1f);
+                OpenMore();
+                yield return null;
                 GameDriver.Click(BuildingScreen.HelpButton);
                 yield return null;
                 Assert.IsFalse(hud.Building.HelpShown);
@@ -135,28 +152,51 @@ namespace PlanetHarvest.Tests
             BuildingScreen.HelpButton
         };
 
-        /// <summary>Always the narrow window, never a tab, an overview or a list of connections.</summary>
-        private static void CheckFrame(RectTransform window, string name)
+        private static bool Behind(string button) =>
+            button == BuildingScreen.MoveButton || button == BuildingScreen.DemolishButton || button == BuildingScreen.HelpButton;
+
+        /// <summary>Opens the menu behind the three dots, unless it is open.</summary>
+        internal static void OpenMore()
+        {
+            if (GameDriver.Find(BuildingScreen.HelpButton) == null) GameDriver.Click(BuildingScreen.MoreButton);
+        }
+
+        /// <summary>
+        /// The window is as large as its face asks (#596) and never larger than the limit; never a tab, an overview or a
+        /// list of connections.
+        /// </summary>
+        private static void CheckFrame(RectTransform window, BuildingScreen screen, string name)
         {
             var card = (RectTransform)window.Find(BuildingScreen.ObjectName + " · Karte");
-            Assert.AreEqual(BuildingScreen.Width, card.rect.width, .1f, name + " is narrow");
-            Assert.AreEqual(BuildingScreen.Height, card.rect.height, .1f, name);
+            var part = GameDriver.Child(window.gameObject, BuildingScreen.FaceRoot).GetComponent<RectTransform>();
+            var row = GameDriver.Child(window.gameObject, BuildingScreen.ActionRow).GetComponent<RectTransform>();
+            bool help = screen.HelpShown;
+            DevicePart face = screen.Face;
+            // The guide lies over the face with a size of its own; the face that is shown gives the size.
+            Vector2 size = part.rect.size;
+            if (!help) Assert.AreEqual(face.Size, size, $"{name}: the face has the size it asks for");
+            float edge = card.rect.width - size.x - CasingKit.Pad * 2;
+            Assert.That(edge, Is.EqualTo(0).Within(.1f).Or.EqualTo(BuildingScreen.GlassEdge * 2).Within(.1f), name + ": the window is as wide as its face");
+            Vector2 wanted = BuildingScreen.WindowSize(size, edge > 1, row.gameObject.activeSelf, screen.Leveled);
+            Assert.AreEqual(wanted.x, card.rect.width, .1f, name + ": width follows the face");
+            Assert.AreEqual(wanted.y, card.rect.height, .1f, name + ": height follows the face");
+            Assert.LessOrEqual(card.rect.width, BuildingScreen.MaxWidth + .1f, name + " is not wider than the limit");
+            Assert.LessOrEqual(card.rect.height, BuildingScreen.MaxHeight + .1f, name + " is not higher than the limit");
             foreach (var child in window.GetComponentsInChildren<Transform>(true))
             {
                 Assert.IsFalse(child.name.StartsWith("Reiter:"), $"{name}: tab {child.name}");
                 Assert.AreNotEqual("Übersicht", child.name, name);
                 Assert.AreNotEqual("Verbindungen", child.name, name);
             }
-            // The action row: every tile inside the window and none over another.
+            // The action row: every key inside the window and none over another.
             float right = float.NegativeInfinity;
-            var row = (RectTransform)GameDriver.Require(BuildingScreen.HelpButton).transform.parent;
-            foreach (RectTransform tile in row)
+            foreach (RectTransform key in row)
             {
-                if (!tile.gameObject.activeSelf) continue;
-                Assert.GreaterOrEqual(tile.anchoredPosition.x, right - .01f, $"{name}: {tile.name} covers another tile");
-                right = tile.anchoredPosition.x + tile.sizeDelta.x;
+                if (!key.gameObject.activeSelf) continue;
+                Assert.GreaterOrEqual(key.anchoredPosition.x, right - .01f, $"{name}: {key.name} covers another key");
+                right = key.anchoredPosition.x + key.sizeDelta.x;
             }
-            Assert.LessOrEqual(right, BuildingScreen.Column + .01f, name + ": the action row fits");
+            if (row.gameObject.activeSelf) Assert.LessOrEqual(right, row.rect.width + .01f, name + ": the action row fits");
         }
 
         /// <summary>Name of the one part in the middle of the window.</summary>
@@ -174,6 +214,89 @@ namespace PlanetHarvest.Tests
             return found;
         }
 
+        /// <summary>Builds one of each of <see cref="Kinds"/> around the player and fills the store with every material but water.</summary>
+        internal static IEnumerator PlaceKinds(GameDriver game, Dictionary<BuildingKind, int> ids)
+        {
+            var miner = game.Miner;
+            Vector3 home = game.Player.transform.position;
+            const float ring = 10;
+            foreach (var kind in Kinds)
+            {
+                yield return PumpDriver.PlaceNear(game, kind, home, ring, ring + 25);
+                Assert.Greater(PumpDriver.Built, 0, $"{kind}: {PumpDriver.Refused}");
+                ids[kind] = PumpDriver.Built;
+            }
+            var program = miner.Elevator.Freight.Program;
+            miner.Inventory.Resize(500 * GameDriver.Unit);
+            foreach (var spec in program.Materials)
+                if (spec.Id != MaterialId.Water) miner.Buildings.Ledger.Find(ids[BuildingKind.Buffer]).Content.TryAdd(spec.Id, 12 * GameDriver.Unit);
+        }
+
+        /// <summary>A hopper beside a store with a mast eight metres from it; afterwards the only chain with two nodes.</summary>
+        internal static IEnumerator BuildChain(GameDriver game, int storeId)
+        {
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            Vector3 outlet = beams.Sources.First(x => x.SourceId == storeId).OutletPosition;
+            Vector3 up = (outlet - miner.Planet.transform.position).normalized;
+            string refused = null;
+            for (int i = 0; i < 16 && beams.Lines.All(l => l.NodeCount < 2); i++)
+            {
+                Vector3 side = Quaternion.AngleAxis(i * 45, up) * Vector3.ProjectOnPlane(miner.Planet.transform.forward, up).normalized;
+                // The hopper beside the store, the mast eight metres from the hopper.
+                Vector3 from = beams.Lines.Any(l => l.NodeCount == 1) ? beams.LastFoot + side * 8 : outlet + side * (4 + i / 8 * 3);
+                if (!miner.Placement.Surface(miner.Planet.transform.InverseTransformPoint(from).normalized, out var ground, out var normal)) continue;
+                beams.TryBuild(ground, miner.Elevator.Freight, out refused, 0, normal);
+                yield return null;
+            }
+            Assert.IsTrue(beams.Lines.Any(l => l.NodeCount > 1), $"a chain beside the store: {refused}");
+        }
+
+        /// <summary>A mast that names the store as its source; its chain is <c>Beams.LastBuilt</c> afterwards.</summary>
+        internal static IEnumerator DrawFrom(GameDriver game, int storeId)
+        {
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var store = beams.Sources.First(x => x.SourceId == storeId);
+            var link = Logistics.BeamNetwork.LinkOf(store);
+            Vector3 outlet = store.OutletPosition;
+            Vector3 up = (outlet - miner.Planet.transform.position).normalized;
+            string refused = null;
+            bool drawn = false;
+            for (int i = 0; i < 24 && !drawn; i++)
+            {
+                Vector3 side = Quaternion.AngleAxis(i * 45 + 22, up) * Vector3.ProjectOnPlane(miner.Planet.transform.forward, up).normalized;
+                Vector3 spot = outlet + side * (4 + i / 8 * 2);
+                if (!miner.Placement.Surface(miner.Planet.transform.InverseTransformPoint(spot).normalized, out var ground, out var normal)) continue;
+                drawn = beams.TryBuild(ground, miner.Elevator.Freight, out refused, 0, normal, part: Logistics.BeamPart.Mast, source: link);
+                yield return null;
+            }
+            Assert.IsTrue(drawn, $"a mast that draws from the store: {refused}");
+            Assert.IsTrue(beams.LastBuilt.Feeds(link), "the store is linked");
+        }
+
+        /// <summary>One more mast at the end of the open chain, about eight metres on.</summary>
+        internal static IEnumerator NextMast(GameDriver game)
+        {
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var line = beams.Active;
+            Assert.IsNotNull(line, "a chain is open");
+            int masts = line.MastCount;
+            Vector3 foot = beams.LastFoot;
+            Vector3 up = (foot - miner.Planet.transform.position).normalized;
+            string refused = null;
+            for (int i = 0; i < 24 && line.MastCount == masts; i++)
+            {
+                Vector3 side = Quaternion.AngleAxis(i * 45 + i / 8 * 15, up) * Vector3.ProjectOnPlane(miner.Planet.transform.forward, up).normalized;
+                Vector3 spot = foot + side * (8 + i / 8 * 2);
+                if (!miner.Placement.Surface(miner.Planet.transform.InverseTransformPoint(spot).normalized, out var ground, out var normal)) continue;
+                beams.TryBuild(ground, miner.Elevator.Freight, out refused, 0, normal);
+                yield return null;
+            }
+            Assert.Greater(line.MastCount, masts, $"one more mast: {refused}");
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryDeviceOpensTheSameCompleteWindow()
         {
@@ -188,55 +311,21 @@ namespace PlanetHarvest.Tests
             var problems = new List<string>();
             try
             {
-                Vector3 home = game.Player.transform.position;
-                float ring = 10;
                 var ids = new Dictionary<BuildingKind, int>();
-                foreach (var kind in Kinds)
-                {
-                    yield return PumpDriver.PlaceNear(game, kind, home, ring, ring + 25);
-                    Assert.Greater(PumpDriver.Built, 0, $"{kind}: {PumpDriver.Refused}");
-                    ids[kind] = PumpDriver.Built;
-                }
-                var program = miner.Elevator.Freight.Program;
-                miner.Inventory.Resize(500 * GameDriver.Unit);
-                foreach (var spec in program.Materials)
-                    if (spec.Id != MaterialId.Water) miner.Buildings.Ledger.Find(ids[BuildingKind.Buffer]).Content.TryAdd(spec.Id, 12 * GameDriver.Unit);
+                yield return PlaceKinds(game, ids);
                 foreach (var kind in Kinds)
                     yield return LookAt(game, DeviceTarget.Building(ids[kind]), kind.ToString(), problems);
 
                 // A hopper with a mast, next to the store.
                 var beams = miner.Beams;
-                var store = beams.Sources.First(x => x.SourceId == ids[BuildingKind.Buffer]);
-                Vector3 outlet = store.OutletPosition;
-                Vector3 up = (outlet - miner.Planet.transform.position).normalized;
-                string refused = null;
-                for (int i = 0; i < 16 && beams.Lines.All(l => l.NodeCount < 2); i++)
-                {
-                    Vector3 side = Quaternion.AngleAxis(i * 45, up) * Vector3.ProjectOnPlane(miner.Planet.transform.forward, up).normalized;
-                    // The hopper beside the store, the mast eight metres from the hopper.
-                    Vector3 from = beams.Lines.Any(l => l.NodeCount == 1) ? beams.LastFoot + side * 8 : outlet + side * (4 + i / 8 * 3);
-                    if (!miner.Placement.Surface(miner.Planet.transform.InverseTransformPoint(from).normalized, out var ground, out var normal)) continue;
-                    beams.TryBuild(ground, miner.Elevator.Freight, out refused, 0, normal);
-                    yield return null;
-                }
-                var line = beams.Lines.FirstOrDefault(l => l.NodeCount > 1);
-                Assert.IsNotNull(line, $"a chain beside the store: {refused}");
+                yield return BuildChain(game, ids[BuildingKind.Buffer]);
+                var line = beams.Lines.First(l => l.NodeCount > 1);
                 yield return LookAt(game, DeviceTarget.Of(line, 0), "Trichter", problems);
                 yield return LookAt(game, DeviceTarget.Of(line, 1), "Mast", problems);
                 // Nothing links by proximity: a mast that names the store as its source connects it.
-                var link = Logistics.BeamNetwork.LinkOf(store);
+                var link = Logistics.BeamNetwork.LinkOf(beams.Sources.First(x => x.SourceId == ids[BuildingKind.Buffer]));
                 Assert.IsFalse(beams.Lines.Any(l => l.Feeds(link)), "the chain beside the store took no source by itself");
-                bool drawn = false;
-                for (int i = 0; i < 24 && !drawn; i++)
-                {
-                    Vector3 side = Quaternion.AngleAxis(i * 45 + 22, up) * Vector3.ProjectOnPlane(miner.Planet.transform.forward, up).normalized;
-                    Vector3 spot = outlet + side * (4 + i / 8 * 2);
-                    if (!miner.Placement.Surface(miner.Planet.transform.InverseTransformPoint(spot).normalized, out var ground, out var normal)) continue;
-                    drawn = beams.TryBuild(ground, miner.Elevator.Freight, out refused, 0, normal, part: Logistics.BeamPart.Mast, source: link);
-                    yield return null;
-                }
-                Assert.IsTrue(drawn, $"a mast that draws from the store: {refused}");
-                Assert.IsTrue(beams.LastBuilt.Feeds(link), "the store is linked");
+                yield return DrawFrom(game, ids[BuildingKind.Buffer]);
                 yield return LookAt(game, DeviceTarget.Of(beams.LastBuilt, 0), "Mast_Quelle", problems);
                 yield return LookAt(game, DeviceTarget.Building(ids[BuildingKind.Buffer]), "Buffer_verbunden", problems);
 
@@ -277,12 +366,15 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.IsFalse(miner.Buildings.Ledger.Find(id).SwitchedOff, "the button beside the sentence fixed it");
 
+            OpenMore();
+            yield return null;
             GameDriver.Click(BuildingScreen.DemolishButton);
             yield return null;
             Assert.IsNotNull(miner.Buildings.Ledger.Find(id), "the first click only asks");
+            Assert.IsNotNull(GameDriver.Find(BuildingScreen.DemolishButton), "the menu stays open for the second click");
             Assert.AreEqual(credits, miner.Elevator.Freight.Credits);
             var tip = GameDriver.Require(BuildingScreen.TipName);
-            StringAssert.Contains(Localization.Text("device.demolishSure"), tip.GetComponentInChildren<TMP_Text>().text, "the question stands in the key line");
+            StringAssert.Contains(Localization.Text("device.demolishSure"), tip.GetComponentInChildren<TMP_Text>().text, "the question stands on the plate that explains");
             GameDriver.Click(BuildingScreen.DemolishButton);
             yield return null;
             yield return null;

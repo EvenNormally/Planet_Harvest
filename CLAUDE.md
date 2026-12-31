@@ -195,13 +195,23 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Gebäudefarben (#510):** Paletten in `Art/BuildingPalette` (nur hinten ergänzen), lokal in `settings.json`, nie im Spielstand
   oder Netz. Handwerkzeuge und gebackene Icons behalten die Werksfarben.
 - **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts`/`LocalizationField` (Deutsch ist
-  Autorensprache, dazu Englisch). Gestaltung „Feldgerät“ (ENTSCHEIDUNGEN #328–#361): Farben nur als Rollen aus `UiKit`,
-  Platten über `UiKit.Round`, Anzeigen über `UiGauges`/`UiShape`, Bewegung über `UiMotion`; absolute Anker, keine
-  Layoutgruppen. Tasten in Hinweisen immer über `InputHints`, nie fest im Text. Was man gerade tun kann, liefert die reine
-  Klasse `UI/ActionGuide` (Tastenliste, Blickkarte). Das HUD (`EarthHud` + `HudParts`) darf in Ruhe höchstens 9 % des
-  Bildes bedecken (`HudCoveragePlayTests`). Geräte öffnen das angedockte `BuildingScreen` (ohne Reiter, #350): Jedes Gerät
-  hat genau ein „Gesicht“ (`DevicePart`, 416×404, gewählt über `BuildingSheet.Part`), das seine Funktion als große Grafik
-  zeigt (Bausteine in `UI/UiFaces`); keine Übersichts- oder Verbindungslisten. Die Logistikübersicht ist die Weltkarte
+  Autorensprache, dazu Englisch); absolute Anker, keine Layoutgruppen. Tasten in Hinweisen immer über `InputHints`, nie fest
+  im Text. **Zwei Baukästen (#594–#601):** Das HUD und alles, was man im Spiel sieht (Schilder, Marken, Emote-Rad), ist
+  „Feldgerät“ (#328–#361) aus `UiKit`, `UiGauges`, `UiShape`, `UiMotion`; diese Klassen sind eingefroren
+  (`UiKitFrozenTests`, `HudFrozenPlayTests` gegen `Docs/QA/HUD-Abdruck.txt`) und werden für Menüs nicht geändert. Menüs und
+  Gerätefenster sind „Gehäuse“ (rote Lackplatte, Glasfeld, Gummitasten): Farben und Maße nur aus `CasingKit`, Fenster über
+  `CasingFrame.Window` (Kopf, Unterseiten, „⋯“-Menü), Bedienteile aus `CasingControls` (Taste, Dropdown, Auswahlseite
+  `CasingPick`, Schalter, Stepper, Schieber), Anzeigen aus `CasingGauges`/`CasingShape` (Zeiger, Digitalwert, Tank, Fluss);
+  Oberflächen malt `CasingArt` im Code, keine Bilddatei. Auf Lack steht nur Papierweiß, Signalfarben nur auf Glas und Gummi
+  (#599); je Fenster höchstens eine gelbe Haupttaste. Auswahl nie durch Durchklicken, sondern Dropdown oder Unterseite (#598);
+  Esc/B geht über `CasingBack` erst aus Liste und Unterseite, dann schließt das Fenster. Tastatur und Gamepad gehen zeilenweise
+  durch ein Fenster (`CasingNav`, #602): keine eigene Navigation je Fenster setzen. Kontrollblatt: **Planet Harvest →
+  UI → Kontrollblatt schreiben**. Was man gerade tun kann, liefert die reine Klasse `UI/ActionGuide` (Tastenliste,
+  Blickkarte). Das HUD (`EarthHud` + `HudParts`) darf in Ruhe höchstens 9 % des Bildes bedecken (`HudCoveragePlayTests`).
+  Geräte öffnen das angedockte `BuildingScreen` (ohne Reiter, #350): Jedes Gerät hat genau ein „Gesicht“ (`DevicePart`,
+  gewählt über `BuildingSheet.Part`), das seine Funktion als große Grafik zeigt und seine Größe selbst nennt
+  (`DevicePart.Size`; das Fenster wächst darum bis höchstens 640×660, #596); Aktionen stehen als Worttasten unten, Seltenes
+  unter „⋯“ (#597); keine Übersichts- oder Verbindungslisten. Die Logistikübersicht ist die Weltkarte
   (`UI/LogisticsScreen` + `WorldMap*`, Globus aus `Art/PlanetGlobe`, #359). Schilder in der Welt bekommen ihre Platte
   über `UI/WorldLabel`. Icons: Bilder aus `GameIcons` (gebacken von `Editor/IconBaker` mit dem Finish des Spiels), Symbole aus `IconKit`;
   Ding-Symbole kommen aus dem Umriss ihres Modells (`Glyph_*.png`), nie eine Form für mehrere Dinge (#482–#484).
