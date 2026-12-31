@@ -1,5 +1,5 @@
-"""Orbital station, cupola: six leaning panels round a flat one, each with a small round window towards the planet; rail and
-benches in front, pedestal for the hologram globe."""
+"""Orbital station, cupola: a glazed dome towards the planet, six leaning panes round a large flat one; rail and benches in
+front, pedestal for the hologram globe."""
 import math
 
 from mathutils import Vector
@@ -14,11 +14,35 @@ def hexagon(apothem, y=0.0):
     return [(k * math.cos(math.radians(60 * i)), y + k * math.sin(math.radians(60 * i))) for i in range(6)]
 
 
+def inset(poly, d):
+    """Convex outline (counter-clockwise) with every edge moved inwards by `d` (outwards below 0)."""
+    lines = []
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        ex, ey = x1 - x0, y1 - y0
+        n = math.hypot(ex, ey)
+        lines.append((x0 - ey / n * d, y0 + ex / n * d, ex, ey))
+    out = []
+    for (ax, ay, aex, aey), (bx, by, bex, bey) in zip(lines[-1:] + lines[:-1], lines):
+        t = ((bx - ax) * bey - (by - ay) * bex) / (aex * bey - aey * bex)
+        out.append((ax + aex * t, ay + aey * t))
+    return out
+
+
+def along(poly, gap, ends=0.5):
+    """Points on the edges of an outline about `gap` apart, none on a corner."""
+    out = []
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        count = max(1, round(math.hypot(x1 - x0, y1 - y0) / gap))
+        out += [(x0 + (x1 - x0) * (k + ends) / count, y0 + (y1 - y0) * (k + ends) / count) for k in range(count)]
+    return out
+
+
 def panels(q):
-    """[(frame, outline, clear radius, belongs to the ring)]; frame of the room pen `q`: origin = middle of the opening on the
-    inner face, z = outward normal, y = towards the middle of the dome (middle panel: up)."""
+    """[(frame, outline, outline of the glass, belongs to the ring)]; frame of the room pen `q`: origin = middle of the opening on
+    the inner face, z = outward normal, y = towards the middle of the dome (middle panel: up)."""
     room = L.CUPOLA
-    out = [(q.sub(trs((0, L.DOME_Y, room.b + L.DOME_DEPTH))), hexagon(L.DOME_IN), L.WINDOW_MID, False)]
+    middle = hexagon(L.DOME_IN)
+    out = [(q.sub(trs((0, L.DOME_Y, room.b + L.DOME_DEPTH))), middle, inset(middle, L.PANE_MID), False)]
     run, deep = L.DOME_OUT - L.DOME_IN, L.DOME_DEPTH
     long = math.hypot(run, deep)
     o, i = L.DOME_OUT / math.sqrt(3), L.DOME_IN / math.sqrt(3)
@@ -29,44 +53,31 @@ def panels(q):
         y = (radial * -run + Vector((0, 0, deep))) / long
         z = (radial * deep + Vector((0, 0, run))) / long
         c = radial * (L.DOME_OUT + L.DOME_IN) / 2 + Vector((0, L.DOME_Y, room.b + deep / 2))
-        out.append((q.sub(bone_frame(c, y.cross(z), y, z)), outline, L.WINDOW_RING, True))
+        out.append((q.sub(bone_frame(c, y.cross(z), y, z)), outline, inset(outline, L.PANE_RING), True))
     return out
 
 
-REVEAL = (0.018, 0.024)         # the inner sleeve of a window ends this far outside the clear radius, the outer frame starts here
+REVEAL = (0.018, 0.024)         # the inner sleeve of a pane ends this far outside the glass, the outer frame starts here
+HOLE = 0.030                    # the shell is cut this far outside the glass
 
 
 def dome_inside(q):
     """What is seen of the dome from inside: lining, sleeves through the openings, frames, joints. The outer shell stands on ST_Hull
     (sta_huelle.dome) and begins 2 mm behind the lining, so the light of the room falls on this part only."""
     room = L.CUPOLA
-    for i, (frame, outline, radius, ring) in enumerate(panels(q)):
-        frame.pierced(outline, (0, 0), radius + 0.03, 0.0, LINING, "st_shell", 36, lv=1)
-        frame.hoop((0, 0, 0), Z, radius, radius + REVEAL[1], -0.02, SHELL + 0.078, "st_dark", 36, 0.0, lv=1)
-        frame.hoop((0, 0, 0), (0, 0, -1), radius - 0.003, radius + 0.095, -0.02, 0.055, "st_shade", 36, 0.012, lv=1)
+    for i, (frame, outline, glass, ring) in enumerate(panels(q)):
+        frame.pierced(outline, (0, 0), inset(glass, -HOLE), 0.0, LINING, "st_shell", lv=1)
+        frame.pierced(inset(glass, -REVEAL[1]), (0, 0), glass, -0.02, SHELL + 0.078, "st_dark", lv=1)       # sleeve through the opening
+        frame.pierced(inset(glass, -0.058), (0, 0), inset(glass, 0.003), -0.045, 0.02, "st_shade", lv=1)   # padded frame on the room side
         if frame.lod:
             continue
         g = frame.sub(trs((0, 0, 0), (0, 180, 0)))              # z into the room, y towards the middle of the dome
-        g.hoop((0, 0, 0), Z, radius + 0.018, radius + 0.042, 0.04, 0.064, "st_seam", 36)            # seal
-        for k in range(12):
-            a = math.radians(30 * k + 15)
-            g.screw((math.cos(a) * (radius + 0.067), math.sin(a) * (radius + 0.067), 0.055), Z, 0.011, "st_seam")
-        if not ring:
-            for k in range(6):
-                a = math.radians(60 * k)
-                g.screw((math.cos(a) * 0.545, math.sin(a) * 0.545, 0.0), Z, 0.013, "st_seam")
-            continue
-        for x, y in ((-0.63, -0.445), (0.63, -0.445), (-0.25, 0.445), (0.25, 0.445)):
-            g.screw((x, y, 0.0), Z, 0.013, "st_seam")
-        s = -1 if i % 2 else 1                                  # crank of the shutter, placard, handhold
-        c = Vector((s * 0.50, -0.36, 0))
-        g.tube(c - Vector((0, 0, 0.004)), c + Vector((0, 0, 0.020)), 0.052, "st_shade", 12, chamfer=0)
-        g.tube(c, c + Vector((0, 0, 0.042)), 0.018, "st_dark", 8, chamfer=0)
-        h = g.sub(trs(tuple(c + Vector((0, 0, 0.045))), (0, 0, 35 * s)))
-        h.box((0, 0.045, 0), (0.024, 0.115, 0.014), "st_metal", bevel=0)
-        h.tube((0, 0.088, 0.0), (0, 0.088, 0.050), 0.013, "st_orange", 8, chamfer=0)
-        label(g, -s * 0.50, -0.38, 0.0, ("st_mint", "st_orange")[i % 2], 0.13, 0.05)
-        g.handle((-0.17, -0.45, 0.0), (0.17, -0.45, 0.0), (0, 0, 0.055), 0.013, "st_orange" if i % 3 == 0 else "st_metal")
+        for u, v in along(inset(glass, -0.036), 0.19):          # screws of the frame
+            g.screw((-u, v, 0.045), Z, 0.010, "st_seam")
+        if ring:
+            s = -1 if i % 2 else 1                              # placard on the frame towards the rim
+            low = min(v for _, v in outline)
+            label(g, s * 0.30, low + 0.042, 0.045, ("st_mint", "st_orange")[i % 2], 0.11, 0.030)
     if q.lod > 1:
         return
     k = 2 / math.sqrt(3)

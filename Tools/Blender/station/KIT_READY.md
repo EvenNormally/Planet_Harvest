@@ -117,6 +117,10 @@ halbe Strecke dorthin (alle Winkel × 0,5): Zwischen beiden Posen alle Gelenke g
   Lüfter, dazu wie bisher Flügel, Schüssel, Arme, Bügel, Strahlkopf. Neue bewegliche Teile bekommen dort ihre Posen.
 - Die gebackene Verdeckung schwächt `Station.lighten` ab (lange Flächen kaum, nie unter 0,72), sonst werden große Wände und LOD1 grau.
 - Fenster sind echte Öffnungen, geschlossen nur durch Kollider. Luken und Luftschleuse sind Attrappen.
+- Die Kuppel ist verglast: eine sechseckige Scheibe in der Mitte (Inkreis `DOME_IN` 0,80 m) und sechs geneigte Trapeze darum, zwischen
+  Scheibe und Feldkante nur der Rahmen (`PANE_MID`, `PANE_RING`). Innen (`sta_kuppel.py`) und außen (`sta_huelle.py`) lesen dieselben
+  Umrisse aus `panels()`; die Öffnung der Hülle ist um `HOLE` weiter als das Glas, damit Laibung und Außenrahmen nie in einer Ebene
+  liegen. Die Klappen außen richten sich nach der Scheibe und stehen offen, ihr Scharnier sitzt im Außenrahmen.
 - Der Vertrag prüft auch: freie Türen und Gänge, freie Pad-Fläche, Weg vom Pad in jeden Raum (Kapselradius 0,4 m), Kollider hinter jeder
   sichtbaren Wand auf Gehhöhe, höchstens 160 Boxen, Dreiecke 600.000 / 140.000 / 20.000 (ENTSCHEIDUNGEN #503).
 - Der Kleiderspind (`wardrobe` in `sta_quartier.py`, offene Nische und Spiegel) ist fester Teil von `ST_In_Quarters`; das Schild „AUSSEHEN“ hängt der Code darüber.

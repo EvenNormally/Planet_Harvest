@@ -1451,6 +1451,13 @@ Entscheidungen #487–#501.
   auch die EditMode-Tests rechnen. Die Station steht nicht in der Industrieliste (`IndustrialPalette`): schlichtes Finish, kein
   Verschleiß, kein Konturpass. `SpaceStationHub`: Bahn 900 m über dem Landeplatz, 600 s je Umlauf; an Bord hebt
   `EarthMining.Place` die Far-Clip-Ebene auf `SpaceStationHub.FarClip`.
+  **Fensterplanet (#603, #604):** Die Kuppel ist verglast (sieben Scheiben, `ST_Window_01…07`). An Bord zeigt
+  `Station/WindowPlanet` statt des Live-Planeten eine verkleinerte Kugel auf der Linie zum Planetenmittelpunkt; Ort, Größe,
+  „verdeckt den Live-Planeten“ und der Takt der Abzüge stehen rein in `WindowPlanetRules`. Die Kugel ist ein `Art/PlanetGlobe`
+  mit dem Shader `Resources/WindowPlanet` (Tag, Nacht, Lufthülle; eigene Tiefenpässe, damit die Geländekonturen des
+  Live-Planeten nicht darüber gezeichnet werden) und weichen Biomgrenzen (`PlanetGlobe.Blend`; die Weltkarte bleibt bei 0).
+  Ein neuer Abzug folgt aus `VoxelData.RemovedCount` und `WaterLevels.ShownRevision`. `SpaceStationHub.LateUpdate` schaltet
+  sie mit `Watched` ein und aus; in Zwischensequenzen bleibt sie aus. Nur Anzeige, nie gespeichert oder gesendet.
   `Station/ToolRoom` zeigt 14 Halter (zwölf Werkzeuge in der Reihenfolge von `MiningTool`, Restscanner, Sprengmittel) im Zustand
   gesperrt / zu kaufen / im Besitz; der Zustand ist der des lokalen Crewmitglieds und wird weder gespeichert noch gesendet.
   `Station/UpgradeBay` spielt die Montage nach `UpgradeBayRules` (rein: Dauer, Armwinkel, Drehteller, Probestrahl innerhalb der

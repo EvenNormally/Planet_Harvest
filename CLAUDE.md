@@ -130,6 +130,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Stand am passenden Pult (`StationDesk`), auch für Gäste. Die Station bekommt weder Verschleiß noch Konturen. Die Werkzeugwand
   hat kein Fenster (#524): Blick + E kauft oder rüstet aus; was ein Halter anbietet, sagt allein `Station/ToolOffer` (rein).
   Die Figur ändert man nur am Kleiderspind im Quartier (`ST_Wardrobe`, #561), nicht im Titel oder Inventar.
+  Aus der verglasten Kuppel sieht man nicht den Live-Planeten, sondern seinen Stellvertreter (`Station/WindowPlanet`, Regeln rein in
+  `WindowPlanetRules`, #603, #604): nur Anzeige, folgt Abbau und Wasserstand, nie gespeichert oder gesendet.
 - **Tutorial (#580–#584):** Kein eigener Modus. Jeder Schritt folgt aus dem Spielzustand (`Progression/Tutorial`, rein) oder aus
   einer Marke für Dinge ohne Spur (`TutorialSeen`, nur hinten ergänzen; lokal in `tutorial.json` je Spielstandplatz, nie im Spielstand
   oder Netz). Texte als `tip.*` in `UI/LocalizationTutorial` mit höchstens drei Argumenten, Tasten nur über `UI/TutorialText`
