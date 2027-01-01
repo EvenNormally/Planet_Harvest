@@ -707,6 +707,19 @@
    ],
    "parent": "ST_In_Cupola"
   },
+  "ST_Switch": {
+   "point": [
+    0.7,
+    1.0781,
+    -9.71
+   ],
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "parent": "ST_In_Cupola"
+  },
   "ST_Holo": {
    "point": [
     0.0,
@@ -1948,6 +1961,24 @@
    ],
    "range": null
   },
+  "ST_Switch_Lever": {
+   "parent": null,
+   "pivot": [
+    0.7,
+    1.0976,
+    -9.6763
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "range": [
+    0.0,
+    80.0
+   ]
+  },
   "ST_Fan_03": {
    "parent": null,
    "pivot": [
@@ -2065,6 +2096,7 @@
   "ST_SolarWing_06",
   "ST_SolarWing_07",
   "ST_SolarWing_08",
+  "ST_Switch_Lever",
   "ST_Truss",
   "ST_Turntable_Pinion",
   "ST_Turntable_Top"

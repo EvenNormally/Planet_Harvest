@@ -780,6 +780,14 @@
    ],
    "parent": null
   },
+  "ST_Switch_Lever": {
+   "pivot": [
+    0.7,
+    1.0976,
+    -9.6763
+   ],
+   "parent": null
+  },
   "ST_In_Quarters": {
    "pivot": [
     0,
@@ -1810,6 +1818,26 @@
    ],
    "yaw": -139.107
   },
+  "ST_Switch": {
+   "point": [
+    0.7,
+    1.0781,
+    -9.71
+   ],
+   "parent": "ST_In_Cupola",
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "yaw": 0.0
+  },
   "ST_Holo": {
    "point": [
     0.0,
@@ -1947,8 +1975,8 @@
   23.159
  ],
  "triangles": [
-  570339,
-  63202,
+  571311,
+  63338,
   8638
  ],
  "moving": [
@@ -3504,6 +3532,30 @@
    "animation": "ceiling fan, runs while there is somebody on board"
   },
   {
+   "name": "ST_Switch_Lever",
+   "parent": null,
+   "pivot": [
+    0.7,
+    1.0976,
+    -9.6763
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 80.0,
+   "unit": "deg",
+   "signal": "shutter",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    80.0
+   ],
+   "animation": "0 = up, cupola open; +80 about x = down, shut"
+  },
+  {
    "name": "ST_Fan_03",
    "parent": null,
    "pivot": [
@@ -4354,6 +4406,18 @@
     0.1
    ]
   },
+  "COL_Box_Switch": {
+   "centre": [
+    0.7,
+    1.02,
+    -9.745
+   ],
+   "size": [
+    0.28,
+    0.36,
+    0.27
+   ]
+  },
   "COL_Box_Holo": {
    "centre": [
     0.0,
@@ -4451,7 +4515,7 @@
    ]
   }
  },
- "collider_count": 77,
+ "collider_count": 78,
  "poses": {
   "arms_at_work": {
    "ST_ArmA_Base": 35.9421,
@@ -4528,5 +4592,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "8572674091ad79a0bd41b71703d3c61c4851044e7fdc246040378b2546ee6b9d"
+ "sha256": "367f2c9733480d2828f29c12b55758445c42d6afe1c3b1f3caa10abde3606bfa"
 }

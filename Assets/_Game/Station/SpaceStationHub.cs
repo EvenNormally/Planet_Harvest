@@ -198,7 +198,62 @@ namespace PlanetHarvest.Station
         /// <paramref name="open"/> grows (<see cref="StationShutterRules"/>). Only a picture and silent: whoever opens them plays
         /// the motor. Cheap to call every frame.
         /// </summary>
-        public void SetShutters(float open) => shutters?.Set(open);
+        public void SetShutters(float open)
+        {
+            shutterOpen = open;
+            shutters?.Set(open);
+        }
+
+        /// <summary>
+        /// What the crew set at the switch of the cupola (#636). The host decides and tells its guests with every state; it
+        /// is never saved: a loaded world begins with an open cupola.
+        /// </summary>
+        public bool ShuttersShut { get; private set; }
+        /// <summary>The switch does nothing right now: the shutters are on their way, or the first look at the planet holds them.</summary>
+        public bool ShuttersBusy => (Reveal && Reveal.HoldsShutters) || shutterOpen != ShutterGoal;
+        /// <summary>How far the cupola is open as seen here (0 shut … 1 open).</summary>
+        public float ShutterOpen => shutterOpen;
+        private float ShutterGoal => ShuttersShut ? 0 : 1;
+        private float shutterOpen = 1, shutterHeard = 1, leverDown;
+
+        /// <summary>True if a look from a world position meets the switch of the shutters.</summary>
+        public bool LooksAtSwitch(Vector3 eye, Vector3 along) =>
+            HasShutters && Layout.LooksAtSwitch(ToLocal(eye), transform.InverseTransformDirection(along));
+
+        /// <summary>Shuts or opens the cupola for the crew; <paramref name="now"/> = without the way and its sound (loaded, joined).</summary>
+        public void ShutCupola(bool shut, bool now = false)
+        {
+            ShuttersShut = shut && HasShutters;
+            if (now && !(Reveal && Reveal.HoldsShutters)) RestShutters();
+        }
+
+        /// <summary>The shutters stand where the crew wants them, at once and silent.</summary>
+        internal void RestShutters()
+        {
+            SetShutters(ShutterGoal);
+            shutterHeard = ShutterGoal;
+        }
+
+        /// <summary>One frame of the shutters towards what the crew set, and of the lever of their switch.</summary>
+        private void StepShutters(bool watched)
+        {
+            if (shutters == null) return;
+            bool held = Reveal && Reveal.HoldsShutters;
+            float down = ShuttersShut || (held && Reveal.Waiting) ? 1 : 0;
+            if (leverDown != down && layout.SwitchLever)
+            {
+                leverDown = watched ? Mathf.MoveTowards(leverDown, down, Time.deltaTime / StationShutterRules.LeverSeconds) : down;
+                layout.SwitchLever.localRotation = Quaternion.AngleAxis(StationShutterRules.LeverThrow * Mathf.SmoothStep(0, 1, leverDown), Vector3.right);
+            }
+            if (held || shutterOpen == ShutterGoal) return;
+            if (!watched) { RestShutters(); return; }
+            if (shutterHeard != ShutterGoal)
+            {
+                shutterHeard = ShutterGoal;
+                Audio.CarriedSound.Play(Audio.SoundId.StationShutter, ToWorld(layout.Windows[0].position));
+            }
+            SetShutters(UiMotion.Reduced ? ShutterGoal : Mathf.MoveTowards(shutterOpen, ShutterGoal, Time.deltaTime / StationShutterRules.Seconds));
+        }
 
         /// <summary>
         /// Shows the purchase at <paramref name="desk"/>; <paramref name="level"/> = the stage that was bought (0 = a new
@@ -611,6 +666,7 @@ namespace PlanetHarvest.Station
         {
             bool watched = Watched;
             roomLight?.Follow(transform, watched, RevealDim);
+            StepShutters(watched);
             if (!Window) return;
             bool seen = watched && !Window.Withheld;
             if (Window.enabled != seen) Window.enabled = seen;

@@ -72,6 +72,7 @@ Alle Böden liegen auf y = 0, ohne Stufen. Türen 1,8 × 2,5 m.
 | `ST_BeamFrom`, `ST_BeamTo` | Mündung (Kind von `ST_BeamEmitter`) und Zielscheibe |
 | `ST_Arcade_01`, `_02` | Bodenmitte der beiden Automaten, Stellplatz je 1,2 × 1,0 m; +z = Blickrichtung des Bildschirms |
 | `ST_Wardrobe` | Bodenmitte vor dem Kleiderspind im Quartier (w = 13,22), +z = in den Raum; hier öffnet E die Figurenanpassung (#561) |
+| `ST_Switch` | Mitte des Klappenschalters am Geländer der Kuppel, +z = in den Raum; hier öffnet und schließt E die Klappen (#636) |
 | `ST_Holo`, `ST_Status` | Oberkante Hologrammsockel, Mitte der Statustafel |
 | `ST_Window_01` … `_07` | Mitte jeder Fensteröffnung, +z nach außen; 01 ist das mittlere |
 | `ST_ShutterEdge_01` … `_07` | freie Kante jeder Kuppelklappe (Kind der Klappe); +z = Richtung der Klappe vom Scharnier aus, wenn sie zu ist. Achse und Winkel folgen daraus |
@@ -97,6 +98,7 @@ Alle Teile ruhen ohne eigene Drehung: Die lokale Achse ist die Modellachse, der 
 | `ST_Jaw_01` … `_04` | Schieben zur Tellerachse (Kinder von `ST_Turntable_Top`) | 0 … 0,41 m; 01/03 und 02/04 stehen sich gegenüber |
 | `ST_Turntable_Pinion` | y | −10 × Winkel des Drehtellers |
 | `ST_Shutter_01` … `_07` | Scharnierkante, Nummer wie `ST_Window_…` | 0 = offen (Ruhe) … Vertragswert = zu; 01 hängt an 03 und klappt mit ihr. Nur in der Folge von `station_motion.shutters` bewegen |
+| `ST_Switch_Lever` | x | 0 = oben, Kuppel offen (Ruhe) … +80° = unten, Kuppel zu |
 | `ST_Clamp_01` … `_14` | x | 0 = gesperrt (steht vor dem Werkzeug), +90° = offen; −3° … 93° geprüft (Riegel, Ausschwingen) |
 | `ST_BeamEmitter` | x | ±18° |
 | `ST_PadRing_01` … `_03` | y (drehen) und +y (heben) | Hub 0 … 1,9 / 1,3 / 0,7 m, Drehung frei; ruhen bündig versenkt im Bodengraben, 01 ist der innerste |

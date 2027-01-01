@@ -38,6 +38,9 @@ namespace PlanetHarvest.Station
             hud = null;
         }
 
+        /// <summary>The show moves the shutters: shut until somebody steps in, then open at least until the sun is up.</summary>
+        public bool HoldsShutters => Waiting || (Playing && Elapsed < PlanetRevealRules.SunUp);
+
         /// <summary>Plays the first look once more at the next step into the cupola (tests, pictures, developers).</summary>
         public void Rehearse()
         {
@@ -121,7 +124,7 @@ namespace PlanetHarvest.Station
                 CarriedSound.Play(SoundId.StationShutter, hub.ToWorld(hub.Layout.Windows[0].position));
             if (Passed(PlanetRevealRules.SunStart, before)) SoundBoard.Play(SoundId.PlanetReveal);
             if (Passed(PlanetRevealRules.SeenAfter, before)) Note();
-            hub.SetShutters(PlanetRevealRules.Shutters(Elapsed, UI.UiMotion.Reduced));
+            if (HoldsShutters) hub.SetShutters(PlanetRevealRules.Shutters(Elapsed, UI.UiMotion.Reduced));
             hub.RevealDim = PlanetRevealRules.Dim(Elapsed);
             if (hub.Hologram) hub.Hologram.SetSize(PlanetRevealRules.Hologram(Elapsed));
             if (Elapsed >= PlanetRevealRules.Settled) End();
@@ -135,9 +138,10 @@ namespace PlanetHarvest.Station
         private void End()
         {
             if (!Waiting && !Playing) return;
+            bool held = HoldsShutters;
             Waiting = Playing = false;
             Elapsed = 0;
-            hub.SetShutters(1);
+            if (held) hub.RestShutters();
             hub.RevealDim = 0;
             if (hub.Hologram) hub.Hologram.SetSize(1);
         }

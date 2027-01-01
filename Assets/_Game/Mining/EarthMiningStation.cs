@@ -56,6 +56,27 @@ namespace PlanetHarvest.Mining
             return done;
         }
 
+        /// <summary>The red switch of the cupola shutters is under the crosshair and within reach.</summary>
+        public bool AtShutterSwitch { get; private set; }
+
+        /// <summary>
+        /// The interaction key at the red switch on the rail of the cupola: shuts the shutters or opens them, for the whole
+        /// crew (#636). A guest asks the host. While they are on their way the switch does nothing.
+        /// </summary>
+        public bool UseShutterSwitch()
+        {
+            if (Location != CrewLocation.Station || !Hub || !Hub.HasShutters) return false;
+            if (Hub.ShuttersBusy)
+            {
+                SoundBoard.Play(SoundId.UiDenied);
+                return false;
+            }
+            bool shut = !Hub.ShuttersShut;
+            if (Crew.IsGuest) Crew.Request("cupola", shut ? 1 : 0);
+            else Hub.ShutCupola(shut);
+            return true;
+        }
+
         /// <summary>
         /// A crew member stands at <paramref name="desk"/>: the one rule for purchases of solo, host and guests. Position in
         /// save convention (<see cref="CrewPosition"/>: station-local aboard).

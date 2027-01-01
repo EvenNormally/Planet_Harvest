@@ -64,6 +64,8 @@ SHUTTER_HINGE, SHUTTER_SEAM = (1.53, 0.475), (0.815, 0.772)          # (apothem,
 SHUTTER_OPEN = 22.0                     # how steep an open leaf stands out from the collar (degrees)
 HOLO_W, HOLO_Y = 6.9, 0.95
 RAIL_W = 9.88
+SWITCH_X, SWITCH_Y, SWITCH_OUT = 0.70, 1.04, 0.14      # switch of the shutters on a post of the rail (model x: left of who looks out), out = in front of the rail
+SWITCH_LEAN, SWITCH_THROW, SWITCH_ARM = 30.0, 40.0, 0.15        # face leans back, lever stands this far above / below the normal of the face (degrees), length
 
 # quarters
 ARCADES = (6.15, 7.75)                  # w of the two places on the wall u = -half

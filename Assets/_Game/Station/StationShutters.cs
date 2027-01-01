@@ -12,6 +12,10 @@ namespace PlanetHarvest.Station
         private static readonly int[] Rank = { 0, 1, 0, 1, 2, 3, 2 };
         /// <summary>Share of the whole movement one shutter takes, and by how much each next pair starts later.</summary>
         public const float Way = .5f, Step = (1 - Way) / 3;
+        /// <summary>Seconds the whole dome takes to open or shut, and the lever of its switch to fall over.</summary>
+        public const float Seconds = 3.3f, LeverSeconds = .22f;
+        /// <summary>Turn of the lever (degrees about its local x): up = open, this far down = shut.</summary>
+        public const float LeverThrow = 80;
 
         /// <summary>How far shutter <paramref name="index"/> is open (0 shut … 1 open, eased) while the whole dome is at <paramref name="open"/>.</summary>
         public static float Share(int index, float open)

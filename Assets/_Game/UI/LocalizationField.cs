@@ -33,6 +33,8 @@ namespace PlanetHarvest.UI
             ["guide.terminal"] = ("Ladestand", "Loading station"),
             ["guide.binLoad"] = ("{0} einfüllen", "Fill in {0}"),
             ["guide.arcade"] = ("Spielen", "Play"),
+            ["guide.shuttersShut"] = ("Klappen schließen", "Shut the shutters"),
+            ["guide.shuttersOpen"] = ("Klappen öffnen", "Open the shutters"),
             ["guide.wardrobe"] = ("Aussehen ändern", "Change your look"),
             ["guide.mine"] = ("{0} abbauen", "Mine {0}"),
             ["guide.use"] = ("{0} benutzen", "Use {0}"),
@@ -68,6 +70,7 @@ namespace PlanetHarvest.UI
             ["guide.pause"] = ("Pause", "Pause"),
 
             // Why an action is greyed
+            ["guide.reason.shuttersMove"] = ("Klappen fahren gerade", "shutters are moving"),
             ["guide.reason.notNow"] = ("gerade nicht möglich", "not possible right now"),
             ["guide.reason.packFull"] = ("Rucksack voll", "backpack full"),
             ["guide.reason.packEmpty"] = ("Rucksack leer", "backpack empty"),
@@ -99,6 +102,8 @@ namespace PlanetHarvest.UI
             ["guide.spot.bin"] = ("Kapsel {0}", "{0} capsule"),
             ["guide.spot.arcade"] = ("Arcade-Automat", "Arcade cabinet"),
             ["guide.spot.arcadeInfo"] = ("Eine Runde Pause", "A round off duty"),
+            ["guide.spot.shutters"] = ("Kuppelklappen", "Cupola shutters"),
+            ["guide.spot.shuttersInfo"] = ("Schutz vor den Scheiben, für die ganze Crew", "Cover for the panes, for the whole crew"),
             ["guide.spot.wardrobe"] = ("Kleiderspind", "Wardrobe"),
             ["guide.spot.wardrobeInfo"] = ("Figur und Gesicht wählen", "Pick your figure and face"),
             ["guide.spot.plant"] = ("Pflanze", "Plant"),

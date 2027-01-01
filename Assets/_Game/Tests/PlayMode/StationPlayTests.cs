@@ -416,6 +416,96 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(window.Shown, "back on the ground it is gone");
         }
 
+        /// <summary>
+        /// The red switch on the rail of the cupola (#636): a look and E shuts the shutters and opens them again; while they
+        /// move it does nothing. A guest works the same switch through the host, only from beside it.
+        /// </summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheRedSwitchShutsAndOpensTheCupolaForTheCrew()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var mining = game.Miner;
+            var hub = mining.Hub;
+            Assert.IsTrue(hub.HasShutters && hub.Layout.HasSwitch, "the model has shutters and their switch");
+            var place = hub.Layout.Switch;
+            // Beside the line of the rail's middle, an arm's length away, looking down at the lever.
+            Vector3 stand = new Vector3(place.position.x - .25f, 1.1f, place.position.z + .95f), way = place.position - stand;
+            way.y = 0;
+            // The station flies on for a physics step before it carries the body: the second try makes up for that.
+            Vector3 aim = stand;
+            for (int i = 0; i < 2; i++)
+            {
+                mining.Place(CrewLocation.Station, hub.ToWorld(aim), hub.ToWorld(Quaternion.LookRotation(way.normalized, Vector3.up)));
+                yield return new WaitForSeconds(.3f);
+                Vector3 off = stand - hub.ToLocal(mining.transform.position);
+                off.y = 0;
+                aim += off;
+            }
+            Vector3 eye = hub.ToLocal(mining.GetComponentInChildren<Camera>().transform.position);
+            Vector3 down = place.position - eye;
+            game.Look(Mathf.Atan2(-down.y, new Vector2(down.x, down.z).magnitude) * Mathf.Rad2Deg);
+            yield return new WaitForSeconds(.3f);
+            Assert.IsTrue(mining.AtShutterSwitch, "the look reaches the switch: " + Seen(mining));
+            Assert.AreEqual(1, hub.ShutterOpen, "the cupola rests open");
+            var lever = hub.Layout.SwitchLever;
+            Quaternion up = lever.localRotation;
+            if (GameDriver.EvidenceOn) yield return GameDriver.Evidence("station_kuppelschalter_offen");
+
+            // The station flies, its colliders trail behind the picture: the look must hold in every frame, not in every other.
+            for (int i = 0; i < 20; i++)
+            {
+                yield return null;
+                Assert.IsTrue(mining.AtShutterSwitch, "frame " + i);
+            }
+            yield return game.Press(UnityEngine.InputSystem.Key.E);
+            Assert.IsTrue(hub.ShuttersShut, "E shuts it");
+            Assert.IsTrue(hub.ShuttersBusy, "the shutters are on their way");
+            Assert.IsFalse(mining.UseShutterSwitch(), "meanwhile the switch does nothing");
+            Assert.IsTrue(hub.ShuttersShut);
+            yield return Settle(hub);
+            Assert.AreEqual(0, hub.ShutterOpen, "the cupola is shut");
+            Assert.AreEqual(StationShutterRules.LeverThrow, Quaternion.Angle(up, lever.localRotation), .5f, "the lever is down");
+            if (GameDriver.EvidenceOn) yield return GameDriver.Evidence("station_kuppelschalter_zu");
+            yield return game.Press(UnityEngine.InputSystem.Key.E);
+            Assert.IsFalse(hub.ShuttersShut, "E opens it again");
+            yield return Settle(hub);
+            Assert.AreEqual(1, hub.ShutterOpen);
+
+            mining.Crew.Host(Port + 1);
+            using var guest = new TestWorld.GuestProbe(mining.Planet, "klappen-probe", mining.Beams.Settings);
+            guest.Join(Port + 1);
+            for (float end = Time.realtimeSinceStartup + 30; !guest.Ready && Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+            Assert.IsTrue(guest.Ready, "the guest is in the crew");
+            guest.SendAboard("cupola", 1, hub.Layout.Arrival);
+            for (float end = Time.realtimeSinceStartup + 1; Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+            Assert.IsFalse(hub.ShuttersShut, "too far from the switch");
+            guest.SendAboard("cupola", 1, stand);
+            for (float end = Time.realtimeSinceStartup + 10; !hub.ShuttersShut && Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+            Assert.IsTrue(hub.ShuttersShut, "the host shuts it for the guest");
+            yield return Settle(hub);
+
+            // The first look at the planet goes before the switch, then the cupola is as the crew set it.
+            hub.Reveal.Rehearse();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(hub.ShuttersBusy, "the first look holds the shutters");
+            hub.Reveal.Skip();
+            Assert.AreEqual(0, hub.ShutterOpen, "shut as before");
+            if (GameDriver.EvidenceOn)
+            {
+                yield return Picture(game, "station_kuppel_zu", new Vector3(0, 1.1f, -5.6f), Vector3.back, 0);
+                yield return Outside(game, "station_aussen_kuppel_zu", new Vector3(6, 4.5f, -19), new Vector3(0, 1.8f, -10));
+            }
+        }
+
+        private static IEnumerator Settle(SpaceStationHub hub)
+        {
+            for (float end = Time.realtimeSinceStartup + 12; hub.ShuttersBusy && Time.realtimeSinceStartup < end;) yield return null;
+            // The lever falls faster than the shutters, but not within the same frame.
+            yield return new WaitForSeconds(.3f);
+        }
+
         /// <summary>A second camera for a picture from outside; the player's own eyes belong to the player every frame.</summary>
         private static Camera Lens(Camera eyes, Transform parent)
         {

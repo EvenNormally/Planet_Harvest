@@ -1020,6 +1020,7 @@ namespace PlanetHarvest.UI
                 if (IsMount(spot)) hash = hash * 31 + MountOffer(spot).Signature();
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
                     hash = hash * 31 + mining.Hub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) * 2 + (mining.AtWardrobe ? 1 : 0);
+                if (mining.AtShutterSwitch) hash = hash * 31 + 1 + (mining.Hub.ShuttersShut ? 2 : 0) + (mining.Hub.ShuttersBusy ? 4 : 0);
                 return hash;
             }
         }
@@ -1155,6 +1156,12 @@ namespace PlanetHarvest.UI
                 context.SpotHold = global::PlanetHarvest.Vehicles.HoldAccess.Open(mining.NearVehicle.Value);
             }
             else if (mining.AtLift != 0) context.Spot = mining.AtLift == 1 ? GuideSpot.LiftToRim : GuideSpot.LiftToDeck;
+            else if (mining.AtShutterSwitch)
+            {
+                context.Spot = GuideSpot.Shutters;
+                context.SpotVerb = mining.Hub.ShuttersShut ? "guide.shuttersOpen" : "guide.shuttersShut";
+                if (mining.Hub.ShuttersBusy) { context.SpotBlocked = true; context.SpotReason = "guide.reason.shuttersMove"; }
+            }
             else if (mining.AtWorkshop && IsMount(mining.Spot))
             {
                 // A mount of the tool wall: the key buys or equips what hangs there (#524).
@@ -1395,6 +1402,10 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Wardrobe:
                     aim.Show(Localization.Text("guide.spot.wardrobe"), null, Localization.Text("guide.spot.wardrobeInfo"), UiKit.Muted, false, -1, key,
                         Localization.Text("guide.wardrobe"), true);
+                    return;
+                case GuideSpot.Shutters:
+                    aim.Show(Localization.Text("guide.spot.shutters"), null, Localization.Text(free ? "guide.spot.shuttersInfo" : context.SpotReason),
+                        free ? (Color32)UiKit.Muted : (Color32)UiKit.Selection, false, -1, key, Localization.Text(context.SpotVerb), free);
                     return;
             }
             if (context.AimsPlant)

@@ -73,6 +73,7 @@ K.PALETTE.update({
     "st_petrol": (hexc("#3F7774"), K.PAINTED),       # second colour of the company
     "st_hazard": (hexc("#D9A62E"), ST_HAZARD),       # warning stripes: the game's texture lays the black bars on it
     "st_orange": (hexc("#F2761B"), K.PAINTED),
+    "st_red": (hexc("#CF2A1E"), K.PAINTED),          # only the switch of the cupola shutters
     "st_mint": (hexc("#58AD9B"), K.PAINTED),          # small marks: between the light of the lamps and the petrol of the company
     "st_cloth": (hexc("#DADCD8"), ST_FABRIC),
     "st_cloth_dark": (hexc("#7D848C"), ST_FABRIC),
@@ -431,7 +432,7 @@ def record(r):
 
 
 NAMES = {                                                       # names the game looks up, whatever st_contract.json says
-    "anchors": ["ST_Pad", "ST_Turntable", "ST_BeamFrom", "ST_BeamTo", "ST_Holo", "ST_Status", "ST_Arcade_01", "ST_Arcade_02", "ST_Wardrobe", "ST_Crew_01", "ST_Crew_02",
+    "anchors": ["ST_Pad", "ST_Turntable", "ST_BeamFrom", "ST_BeamTo", "ST_Holo", "ST_Status", "ST_Arcade_01", "ST_Arcade_02", "ST_Wardrobe", "ST_Switch", "ST_Crew_01", "ST_Crew_02",
                 *[f"ST_Tool_{i:02d}" for i in range(1, 15)], *[f"ST_Window_{i:02d}" for i in range(1, 8)],
                 *["ST_Desk_" + n for n in ("Tools", "Pack", "Vehicles", "Machines", "Beam")],
                 *["ST_Sign_" + n for n in ("Arrival", "Tools", "Upgrades", "Cupola", "Quarters")],
@@ -440,7 +441,7 @@ NAMES = {                                                       # names the game
                *[f"ST_Arm{a}_{n}" for a in "AB" for n in ("Base", "Shoulder", "Elbow", "Wrist", "Head")],
                *[f"ST_Clamp_{i:02d}" for i in range(1, 15)],
                *[f"ST_ArmA_Finger_{i}" for i in range(1, 4)], *[f"ST_Jaw_{i:02d}" for i in range(1, 5)], "ST_Turntable_Pinion",
-               *[f"ST_Shutter_{i:02d}" for i in range(1, 8)]],
+               *[f"ST_Shutter_{i:02d}" for i in range(1, 8)], "ST_Switch_Lever"],
     "parts": [*[f"ST_Lamp_{i:02d}" for i in range(1, 15)], *["ST_DoorLamp_" + n for n in ("Tools", "Upgrades", "Cupola", "Quarters")],
               *["ST_DeskScreen_" + n for n in ("Tools", "Pack", "Vehicles", "Machines", "Beam")]],
 }

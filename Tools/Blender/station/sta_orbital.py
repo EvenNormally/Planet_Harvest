@@ -72,6 +72,7 @@ AUDIT_GROUPS = (
         *(dict(name=f"Backen {k}, {a} Grad, Arme bereit", slides=jaws(L.JAW_IN * k), turns={**ARMS_AT_WORK, **gears(a)}) for k, a in ((0.1, 0.0), (0.5, 45.5), (1.0, 200.0))))},
     {"name": "Riegel", "poses": tuple(dict(name=f"{a} Grad", turns={f"ST_Clamp_{i:02d}": a for i in range(1, 15)}) for a in (-3, 93))},   # latch and swing (ToolMountRules)
     {"name": "Klappen", "poses": tuple(lid(f"Kuppel {k} offen", k) for k in (0.0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9))},
+    {"name": "Kuppelschalter", "poses": tuple(dict(name=f"{a} Grad", turns={"ST_Switch_Lever": a}) for a in (20, 40, 60, 80))},
     {"name": "Teleporter", "poses": (
         *(dict(name=f"Anteil {k}", slides=lift(1.9 * k, 1.3 * k, 0.7 * k)) for k in (0, 0.02, 0.05, 0.5, 1)),
         *(dict(name=f"Anteil {k} gedreht", slides=lift(1.9 * k, 1.3 * k, 0.7 * k), turns=dict(zip(PAD_RINGS, (25, -52, 77)), ST_PadIris=60)) for k in (0, 0.02, 0.05, 0.5, 1)),
@@ -106,6 +107,7 @@ VIEWS = (
     ("innen_ausbau_pult", (-8.4, 1.65, 1.2), (-7.4, 1.25, 3.6), 70),
     ("innen_ausbau_strahl", (-12.6, 1.8, 2.9), (-14.6, 1.1, -2.6), 64),
     ("innen_kuppel", (-1.3, 1.8, -4.6), (0.25, 1.45, -10.2), 66),
+    ("innen_kuppel_schalter", (0.35, 1.66, -8.75), (0.68, 1.03, -9.75), 42),
     ("innen_kuppel_zu", (-0.7, 1.7, -7.2), (0.1, 1.6, -10.4), 70, (), lid("zu", 0.0)),
     ("aussen_kuppel_offen", (4.6, 3.6, -16.5), (0, 1.8, -10.6), 34),
     ("aussen_kuppel_halb", (4.6, 3.6, -16.5), (0, 1.8, -10.6), 34, (), lid("halb", 0.45)),
@@ -169,6 +171,7 @@ def colliders(r):
     box("Beam_Target", u, (L.BEAM_U - 0.32, L.BEAM_U + 0.36), (0, 1.92), (L.BEAM_W - 0.52, L.BEAM_W + 0.52))
     c = L.CUPOLA
     box("Rail", c, (-c.half, c.half), (0, 1.02), (L.RAIL_W - 0.05, L.RAIL_W + 0.05))
+    box("Switch", c, (-L.SWITCH_X - 0.14, -L.SWITCH_X + 0.14), (0.84, 1.20), (L.RAIL_W - 0.27, L.RAIL_W))      # u of the cupola = -x
     box("Holo", c, (-0.42, 0.42), (0, 0.95), (L.HOLO_W - 0.42, L.HOLO_W + 0.42))
     for k, s in (("L", -1), ("R", 1)):
         box(f"Bench_{k}", c, sorted((s * c.half, s * (c.half - 0.48))), (0, 0.52), (6.95, 9.65))

@@ -3118,6 +3118,7 @@ namespace PlanetHarvest.Mining
             // The mount looked at in the frame before: its tool comes forward on the wall of the station.
             if (Hub && Hub.Tools) Hub.Tools.Look(Spot ? Spot.Place : -1);
             Spot = null;
+            AtShutterSwitch = false;
             AtPad = false;
             AtLift = 0;
             AtHopper = false;
@@ -3532,6 +3533,13 @@ namespace PlanetHarvest.Mining
                     Equipment.Prepare();
             }
             else ContinuousState = continuous.State;
+            if (Location == Station.CrewLocation.Station && Hub && Hub.LooksAtSwitch(view.transform.position, view.transform.forward))
+            {
+                AtShutterSwitch = true;
+                if (player.InteractPressed && UseShutterSwitch()) Crew.ShowGesture(Characters.Gesture.Interact);
+                ResetUnload();
+                return;
+            }
             if (!hitSomething) { ResetUnload(); return; }
             if (hit.collider.TryGetComponent(out ElevatorIntake _))
             {

@@ -80,6 +80,10 @@ namespace PlanetHarvest.Station
         public const float ArcadeReach = 2.2f;
         /// <summary>Metres (in the floor plane) from the wardrobe of the quarters within which the look can be changed.</summary>
         public const float WardrobeReach = 2;
+        /// <summary>Metres from the switch of the cupola shutters within which the host lets a guest work it.</summary>
+        public const float SwitchReach = 4;
+        /// <summary>Metres the look reaches that switch from.</summary>
+        public const float SwitchLook = 3;
         /// <summary>Height of a standing crew member's centre above the floor.</summary>
         public const float StandHeight = 1.2f;
 
@@ -93,7 +97,7 @@ namespace PlanetHarvest.Station
 
         public const string PadName = "ST_Pad", TurntableName = "ST_Turntable", BeamFromName = "ST_BeamFrom", BeamToName = "ST_BeamTo",
             HoloName = "ST_Holo", StatusName = "ST_Status", WardrobeName = "ST_Wardrobe", TurntableTopName = "ST_Turntable_Top", BeamEmitterName = "ST_BeamEmitter",
-            TurntablePinionName = "ST_Turntable_Pinion", TurntableContactName = "ST_Turntable_Contact", DishName = "ST_Dish", PadIrisName = "ST_PadIris", PadLampName = "ST_PadLamp", PadTopName = "ST_PadTop";
+            TurntablePinionName = "ST_Turntable_Pinion", TurntableContactName = "ST_Turntable_Contact", SwitchName = "ST_Switch", SwitchLeverName = "ST_Switch_Lever", DishName = "ST_Dish", PadIrisName = "ST_PadIris", PadLampName = "ST_PadLamp", PadTopName = "ST_PadTop";
         /// <summary>Rooms with a sliding door to the arrival node.</summary>
         private static readonly string[] DoorRooms = { "Tools", "Upgrades", "Cupola", "Quarters" };
         /// <summary>Anchor of every desk, by <see cref="StationDesk"/>; the tool wall has none (its places are the mounts).</summary>
@@ -183,6 +187,8 @@ namespace PlanetHarvest.Station
             yield return TurntableContactName;
             for (int i = 0; i < WindowCount; i++) { yield return ShutterName(i); yield return ShutterEdgeName(i); }
             for (int i = 1; i < DeskNames.Length; i++) yield return DeskScreenName(i);
+            yield return SwitchName;
+            yield return SwitchLeverName;
         }
 
         /// <summary>True when the places come from the station model.</summary>
@@ -227,6 +233,11 @@ namespace PlanetHarvest.Station
         public Vector3 TurntableContact;
         /// <summary>Shutters of the cupola by the number of their window, and the anchors on their free edges; entries are null without them.</summary>
         public readonly Transform[] Shutters = new Transform[WindowCount], ShutterEdges = new Transform[WindowCount];
+        /// <summary>Lever of the red switch for the shutters (rests up = open), null without one; see <see cref="HasSwitch"/>.</summary>
+        public Transform SwitchLever;
+        /// <summary>Middle of the switch for the shutters, +z into the room; only with <see cref="HasSwitch"/>.</summary>
+        public Pose Switch;
+        public bool HasSwitch { get; private set; }
         /// <summary>Glowing content of the desk screens (all detail stages), by <see cref="StationDesk"/>; empty without them.</summary>
         public readonly Renderer[][] DeskScreens = NoScreens();
 
@@ -340,6 +351,9 @@ namespace PlanetHarvest.Station
                 layout.Shutters[i] = Part(ShutterName(i));
                 layout.ShutterEdges[i] = Part(ShutterEdgeName(i));
             }
+            layout.HasSwitch = found.ContainsKey(SwitchName);
+            if (layout.HasSwitch) layout.Switch = At(SwitchName);
+            layout.SwitchLever = Part(SwitchLeverName);
             for (int i = 1; i < DeskNames.Length; i++)
                 if (Part(DeskScreenName(i)) is { } screen) layout.DeskScreens[i] = screen.GetComponentsInChildren<Renderer>(true);
             return layout;
@@ -490,6 +504,22 @@ namespace PlanetHarvest.Station
         {
             Vector3 d = local - Wardrobe.position;
             return Mathf.Abs(d.y) <= 3 && d.x * d.x + d.z * d.z < WardrobeReach * WardrobeReach;
+        }
+
+        /// <summary>True if a station-local position is close enough to work the switch of the cupola shutters.</summary>
+        public bool NearSwitch(Vector3 local) => HasSwitch && (local - Switch.position).sqrMagnitude < SwitchReach * SwitchReach;
+
+        /// <summary>
+        /// True if a look (station-local eye and unit direction) meets the switch: housing and lever in both places, with a
+        /// little room. Reckoned in the frame of the station and not by a collider: those stand at the last physics step, up
+        /// to a quarter of a metre behind the picture of the flying station, as much as the switch is wide (#636).
+        /// </summary>
+        public bool LooksAtSwitch(Vector3 eye, Vector3 along)
+        {
+            if (!HasSwitch) return false;
+            Quaternion turn = Quaternion.Inverse(Switch.rotation);
+            var box = new Bounds(new Vector3(0, -.03f, .02f), new Vector3(.34f, .5f, .44f));
+            return box.IntersectRay(new Ray(turn * (eye - Switch.position), turn * along), out float metres) && metres <= SwitchLook;
         }
 
         /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>

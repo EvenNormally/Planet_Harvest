@@ -174,6 +174,17 @@ namespace PlanetHarvest.Tests
                     Assert.IsNotNull(layout.Shutters[i], "shutter " + (i + 1));
                     Assert.IsNotNull(layout.ShutterEdges[i], "edge of shutter " + (i + 1));
                 }
+                Assert.IsTrue(layout.HasSwitch, "red switch of the shutters");
+                Assert.IsNotNull(layout.SwitchLever, "its lever");
+                Assert.IsTrue(PlanetRevealRules.Inside(layout.Switch.position), "it stands in the cupola");
+                Assert.Greater(layout.Switch.forward.z, .99f, "and looks into the room");
+                Assert.IsTrue(layout.NearSwitch(layout.Switch.position + new Vector3(0, .1f, 1.2f)));
+                Assert.IsFalse(layout.NearSwitch(layout.Arrival), "not from the teleporter");
+                Vector3 eye = layout.Switch.position + new Vector3(-.3f, .8f, 1), look = (layout.Switch.position - eye).normalized;
+                Assert.IsTrue(layout.LooksAtSwitch(eye, look));
+                Assert.IsFalse(layout.LooksAtSwitch(eye, -look), "not with the back to it");
+                Assert.IsFalse(layout.LooksAtSwitch(eye - look * 3, look), "not from afar");
+                Assert.IsFalse(layout.LooksAtSwitch(eye, Vector3.back), "not when looking out of the window");
                 foreach (var door in layout.Doors) Assert.IsNotEmpty(door.Lamp, door.Room + ": lamp");
                 for (int i = 1; i < layout.DeskScreens.Length; i++) Assert.IsNotEmpty(layout.DeskScreens[i], "screens of desk " + i);
 
@@ -484,6 +495,7 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(layout.Doors);
             foreach (var jaw in layout.Jaws) Assert.IsTrue(jaw == null);
             foreach (var shutter in layout.Shutters) Assert.IsTrue(shutter == null);
+            Assert.IsFalse(layout.HasSwitch || layout.NearSwitch(Vector3.zero), "no switch without shutters");
             foreach (var screen in layout.DeskScreens) Assert.IsEmpty(screen);
             foreach (var tip in layout.ArmA.Tips) Assert.IsTrue(tip == null);
             Assert.AreEqual(0, layout.PinionRatio);

@@ -92,6 +92,40 @@ def dome_inside(q):
 LINING, SHELL = 0.050, 0.11     # thickness of the inner lining, outer face of the dome shell
 
 
+def shutter_switch(r, p):
+    """Red lever on the rail that shuts and opens the cupola: up = open (rest), down = shut."""
+    lean = math.radians(L.SWITCH_LEAN)
+    n, up = (0, math.sin(lean), math.cos(lean)), (0, math.cos(lean), -math.sin(lean))
+
+    def face(part):
+        f = end_pen(part, L.CUPOLA, L.RAIL_W, True)         # x = model x, z into the room
+        return f, f.sub(bone_frame((L.SWITCH_X, L.SWITCH_Y, L.SWITCH_OUT), X, up, n))
+    f, g = face(p)
+    f.box((L.SWITCH_X, 0.915, 0.062), (0.060, 0.044, 0.130), "st_frame", bevel=0.004, lv=1)                      # arm from the post of the rail
+    g.box((0, 0, 0), (0.24, 0.32, 0.09), "st_white", bevel=0.012, lv=1)
+    g.box((0, 0.018, 0.045), (0.205, 0.245, 0.016), "st_hazard", bevel=0, lv=0)
+    g.box((0, 0.018, 0.054), (0.165, 0.205, 0.014), "st_dark", bevel=0, lv=0)
+    joint = (0, 0.018, 0.084)
+    if g.lod == 0:
+        for s in (-1, 1):
+            g.box((s * 0.044, 0.018, 0.078), (0.014, 0.064, 0.044), "st_metal", bevel=0.003)                     # cheeks of the joint
+            for v in (-0.143, 0.147):
+                g.screw((s * 0.103, v, 0.045), Z, 0.009, "st_seam")
+        g.text("SHUTTERS", 0.022, "st_dark", 0.003, 0.003, (0, -0.131, 0.045))
+    throw = math.radians(L.SWITCH_THROW)
+    lever = r.moving("ST_Switch_Lever", tuple(g.at(joint)), None, "Turn", X, 2 * L.SWITCH_THROW, "shutter", "0 = up, cupola open; +80 about x = down, shut")
+    _, h = face(lever)
+    at = Vector(joint)
+    way = Vector((0, math.sin(throw), math.cos(throw)))
+    h.tube(at - Vector((0.066, 0, 0)), at + Vector((0.066, 0, 0)), 0.014, "st_black", 14, chamfer=0, lv=0)          # axle
+    for s in (-1, 1):
+        x = Vector((s * 0.061, 0, 0))
+        h.tube(at + x - way * 0.004, at + x + way * L.SWITCH_ARM, 0.0085, "st_metal", 10, chamfer=0, lv=0)
+    end = at + way * L.SWITCH_ARM
+    smooth(h, tuple(end), X, [(0, -0.090), (0.020, -0.090), (0.027, -0.082), (0.027, 0.082), (0.020, 0.090), (0, 0.090)], "st_red", 20, lv=1)
+    r.anchor("ST_Switch", tuple(g.at((0, 0.018, 0.045))), p, (0, 0, 1))
+
+
 def build(r):
     room = L.CUPOLA
     p = r.part("ST_In_Cupola")
@@ -128,6 +162,7 @@ def build(r):
             q.tube((u - 0.24, 0.98, w), (u + 0.24, 0.98, w), 0.039, "st_black", 12, chamfer=0)
             for e in (-1, 1):
                 q.tube((u + e * 0.24 - 0.012, 0.98, w), (u + e * 0.24 + 0.012, 0.98, w), 0.045, "st_metal", 12, chamfer=0)
+    shutter_switch(r, p)
     # racks and benches along the walls
     for s in (-1, 1):
         for i, kind in enumerate((("instruments", "bags"), ("locker", "vent"))[s > 0]):

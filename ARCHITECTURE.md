@@ -1676,6 +1676,9 @@ Weltkennung unverändert. Mengen, Zahl, Reihenfolge und IDs der zwölf Stufen si
 - **Zwei Seiten:** Dieselben Regeln stehen für die Prüfposen des Kits in `Tools/Blender/station/station_motion.py`; wer eine Seite ändert, ändert die andere.
 - **Werkzeugwand, Türen, Pulte:** `ToolMountRules` (Riegel, Ausschwingen) und `StationLifeRules` (Türsignal, Pultschirme, Ladelicht), beide rein.
 - **Klappen:** `StationShutters` öffnet und schließt die Kuppel (`SpaceStationHub.SetShutters`, 0…1). Fehlen sie im Modell, stehen einfache Platten davor.
+  Am roten Schalter (`ST_Switch`, #636; Blick über `StationLayout.LooksAtSwitch`, weil Kollider der fliegenden Station dem Bild nachhängen) stellt die Crew sie selbst: `ShutCupola` setzt den Wunsch, `StepShutters` fährt Klappen und
+  Hebel dorthin. Gäste senden `cupola`, der Host antwortet mit `CrewPacket.cupolaShut` in jedem Zustand; nie gespeichert. Der erste Blick
+  (`PlanetReveal.HoldsShutters`) hat Vorrang.
 
 ### Raumstation: Finish und Raumlicht
 
