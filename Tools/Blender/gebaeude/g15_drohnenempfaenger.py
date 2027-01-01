@@ -1,30 +1,29 @@
-"""g15 Drohnenempfaenger (Building_DroneReceiver): 6 x 6 m, 4.2 m tall. Courier drones deliver here; counterpart of g14.
+"""g15 Drohnenempfaenger (Building_DroneReceiver): 6 x 6 m, 4.2 m tall. Courier drones are emptied here, in plain view.
 
-Concept. An hourglass between four columns: the round pad is the lid of a funnel, the funnel feeds an unloading drum, the drum
-feeds the round store at the bottom, the store lets the goods out low on the left (Port_Out, 1.0 m). The middle is open, so one
-sees the goods go down. Where the sender is a closed tower with orange arrows up, the receiver is an open frame with green
-arrows down.
+Concept. The same open, low drone yard as the sender (g14) with the flow turned round, in green: the arm sucks the goods out of the
+crate, a blower on the ground pushes them up into a silo on stilts, and below the silo a dosing drum hands them out, portion by
+portion, through a gate into the beam chain. Drum and gate stand in the open, so one sees the goods leave. The silo is the
+silhouette of the receiver: it grows by one section per level, where the sender grows a perch.
 
-    silhouette   funnel and drum in an open frame · low round store with ribs · outlet snout with shutter low on the left
-    front        desk with hologram, fill column, dials, level marks on a cross girder, arrow board (into the tray)
-    right        two fans, ladder to the pad     back   store hatch with hand wheel, vent pipes, knockers on the funnel
-    pad          as at the sender, chevrons point inwards, suction hood instead of the beam projector
+    part                              purpose                                                     moved by
+    deck with steps (anchor Start)    the drone stands at eye level, one can walk up to it
+    Landeklammer0..3                  forks that hold the feet while unloading                    LogisticsRig, docked (90 degrees)
+    Ladearm (anchor Kupplung)         slews to the crate and sucks it empty                       LogisticsRig, docked (50 degrees)
+    Strom                             light in the bells of the coupling: goods are running       LogisticsRig, flow
+    blower, pipe, riser               makes the suction, lifts the goods into the silo
+    silo, Fuellstand                  store of 120 m3, strip of light = level                     LogisticsRig, fill
+    Stufe1..3                         size plate of the silo; Stufe2 and Stufe3 are the sections
+                                      that enlarge the store to 400 and 800 m3
+    filter caps                       let the air of the blower out of the silo
+    Trommel                           cell wheel below the silo: doses the goods to the outlet    LogisticsRig, works
+    Auslassschieber                   gate before the outlet, its stem shows from afar: open      Work
+    Linse0 (anchor Port_Out)          outlet lens, here the beam chain starts                     Work
+    mast: Warnleuchte                 warns while a drone is near or docked                       LogisticsRig
+          Statuslampe, approach light state of the station, where to fly to
+    Landelicht0..3                    edge lights of the deck, sunk without power                 Power
+    desk (anchor Bedienpult)          opens the device window
 
-    movement                                                        signal
-    Landeklammer0..3   docking arms rise and hold the drone         LogisticsRig, docked (55 degrees)
-    Ladearm            suction hood lowers over the rim             LogisticsRig, docked (28 degrees)
-    Warnleuchte        turns slowly, fast while a drone is docked   LogisticsRig
-    Trommel            unloading drum turns the goods down          LogisticsRig, works or docked
-    Fuellstand, Zeiger0  store level                                LogisticsRig, fill
-    Auslassschieber    shutter in front of the outlet lens rises    Work     content changes
-    Linse0, Hubstrahllinse   beam lenses turn                       Work
-    Klopfer0/1         knockers shake the funnel free               Work
-    Landelicht0..3     landing lights rise                          Power
-    Luefter0/1, Radar, Messzeiger0, Hologramm                       Power
-    Antenne, Antennenschuessel, Windsack                            Reach    sway while the station works
-    Landelichtring     ring of light round the well                 Always
-
-Shared geometry: g14_station; helpers: g05_formen.
+Yard, clamps, arm, mast, desk and the rig contract (arm pivot and angle, Kupplung): g14_station; helpers: g05_formen.
 """
 import math
 
@@ -32,206 +31,177 @@ from mathutils import Matrix, Vector
 
 import g05_formen as F
 import g14_station as S
-from g05_formen import Form, X, Y, Z, at, bone_frame, cut_rect, moving, radial, wall
+from g05_formen import X, Y, Z, at, bone_frame, moving, plan
+from g14_station import (AUDIT_GROUPS, CLEAR, FL, RIG, WORK, WORK_SECONDS, WORK_VIEWS)  # noqa: F401
 from g_hilfe_logistik import coded
-from g14_station import (AUDIT_GROUPS, RIG, UNCOVERED_OK, VIEWS, WORK, WORK_SECONDS, WORK_VIEWS)  # noqa: F401
 
 NAME = "Building_DroneReceiver"
-DESCRIPTION = ("Drohnenempfaenger 6 x 6 m: runder Landeplatz (Start) als Deckel eines Trichters, Entladetrommel (Trommel), runder Vorrat, "
-               "vier Andockarme (Landeklammer0..3), Saughaube (Ladearm), Auslasslinse mit Schieber auf -x (Port_Out), Klopfer, Warnleuchte, "
-               "Landelichter, Radar, Windsack, Antenne, Pult mit Hologramm. Bewegte Teile siehe moving, Code-Teile siehe logistics_rig.")
+DESCRIPTION = ("Drohnenempfaenger 6 x 6 m: offener, niedriger Drohnenhof. Landedeck mit Tritten (Start), vier Fussklammern (Landeklammer0..3), "
+               "Saugarm (Ladearm, Kupplung), Geblaese und Steigleitung, Silo auf Stelzen mit Schaurohr (Fuellstand) und zwei Aufsaetzen "
+               "(Stufe2/3), darunter Dosiertrommel (Trommel), Auslassschieber und Auslasslinse auf -x (Port_Out), Leitmast mit Warnleuchte und "
+               "Statuslampe, Pult. Code-Teile siehe logistics_rig, uebrige moving.")
 SIZE = 6.2
 FOOTPRINT = (6.0, 6.0)
 HEIGHT = 4.2
 LEVELS = 3
-PARTS = S.CODED + ("Trommel",)
-ANCHORS = ("Port_Out", "Start")
+PARTS = S.CODED + ("Trommel", "Auslassschieber", "Linse0")
+ANCHORS = ("Port_Out", "Start", "Kupplung")
 NO_PORT = True
 AO_REACH = 0.35
 BUDGET = (34000, 11900, 2720)
-CLEAR = S.CLEAR
-AUDIT_MOVES = S.AUDIT_MOVES + (("Trommel", "spin", (0, 1, 0), 0, 360),)
 AUDIT_ALLOW = ()
+AUDIT_MOVES = S.AUDIT_MOVES + (("Trommel", "spin", (0, 1, 0), 0, 360),)
+# The gate rises in front of the lens, and a section that is not built yet must not stop anybody.
+UNCOVERED_OK = S.UNCOVERED_OK + ("Auslassschieber",)
+# Sections are missing on the lower levels and must not leave their shade on the dome below; drum and gate leave their rest place.
+BAKE_APART = ("Stufe2", "Stufe3", "Trommel", "Auslassschieber")
+VIEWS = S.VIEWS + (("auslass", (-6.0, 1.7, 2.3), (-2.5, 1.35, -0.1), 40, None),)
 
-STORE_R, STORE_TOP = 1.95, 1.68
-DRUM = (1.752, 2.365)          # unloading drum: bottom, top
-NECK = 2.42                    # lower rim of the funnel
-OUT_Y = 1.0
-
-
-def store(r, b, s):
-    b.lathe((0, 0, 0), Y, [(STORE_R, S.FL - 0.02), (STORE_R, 1.28), (1.80, 1.45), (1.16, 1.60), (1.16, STORE_TOP), (0, STORE_TOP)], "steel", 40, lv=2)
-    b.ring((0, 0, 0), Y, STORE_R - 0.03, STORE_R + 0.055, S.FL - 0.015, 0.40, "graphite", 40, 0.0, lv=1)
-    b.ring((0, 0, 0), Y, STORE_R - 0.03, STORE_R + 0.05, 1.16, 1.27, s.main, 40, 0.0, lv=2)
-    b.ring((0, 0, 0), Y, 0.96, 1.10, STORE_TOP - 0.02, STORE_TOP + 0.045, "graphite", 36, lv=1)
-    for k in range(16):
-        a = 11.25 + 22.5 * k
-        c, e = math.cos(math.radians(a)), math.sin(math.radians(a))
-        if abs(e) < 0.25:
-            continue                                                                         # outlet and service wall
-        m = radial(b.p, (c, 0, e))
-        m.plate([(STORE_R - 0.03, 0.38), (STORE_R + 0.085, 0.38), (STORE_R + 0.085, 1.31), (1.84, 1.475), (1.40, 1.58), (1.40, 1.51), (1.78, 1.40)], -0.035, 0.035, "graphite", lv=1)
-    for k in range(32):
-        a = math.radians(5.625 + 11.25 * k)
-        b.screw(((STORE_R + 0.047) * math.cos(a), 1.215, (STORE_R + 0.047) * math.sin(a)), (math.cos(a), 0, math.sin(a)), 0.014)
-    # level lamps between the ribs of the front: the store is lit from inside
-    for a in (67.5, 90, 112.5, 247.5, 292.5):
-        m = radial(b.p, (math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
-        for k in range(4):
-            m.span((STORE_R - 0.05, STORE_R + 0.018), (0.52 + 0.15 * k, 0.60 + 0.15 * k), (-0.12, 0.12), s.glow if k < 3 else "graphite_dark", lv=0)
+SILO_X, SILO_R = -2.30, 0.47
+RACK = 0.40                                # half side of the two plates of the cradle
+# Posts of the cradle. None stands in the corner next to the arm: the end of the pipe passes there, 2.46 m round ARM_PIVOT.
+POSTS = ((-0.34, 0.34), (0.34, 0.34), (-0.34, -0.34), (0.0, -0.355))
+SHELF, NECK = (0.60, 0.66), (1.33, 1.39)   # plates below and above the drum: bottom, top
+DRUM_R, DRUM_Y = 0.27, (0.69, 1.30)
+SEAT = (1.68, 1.74)                        # plate the silo stands on
+SECTION = (2.50, 3.12, 3.74)               # top of the shell on level 1, 2, 3
+LEVEL_Y = (1.50, 2.44)
+OUT_Y = 1.0                                # Port_Out
+PIPE_X, RISER_Z, INLET_Y = -2.66, -0.58, 2.14
+BLOWER = (-2.46, -2.10)                    # x, z
+GATE_X, LIFT = -2.963, 0.66
 
 
-def funnel(r, b, s):
-    prof = [(0.60, NECK), (0.80, NECK), (0.80, 2.54), (2.02, 3.12), (2.02, 3.31), (1.90, 3.31), (0.60, 2.70), (0.60, NECK)]
-    b.lathe((0, 0, 0), Y, prof, "steel_dark", 40, lv=2)
-    b.ring((0, 0, 0), Y, 0.77, 0.87, NECK + 0.015, NECK + 0.095, s.main, 32, 0.0, lv=1)
-    b.ring((0, 0, 0), Y, 1.98, 2.075, 3.13, 3.20, s.main, 40, 0.0, lv=1)
-    for k in range(24):
-        a = math.radians(7.5 + 15 * k)
-        b.screw((2.068 * math.cos(a), 3.165, 2.068 * math.sin(a)), (math.cos(a), 0, math.sin(a)), 0.015)
-    for k in range(12):
-        a = math.radians(15 + 30 * k)
-        d = Vector((math.cos(a), 0, math.sin(a)))
-        m = radial(b.p, d)
-        m.plate([(0.78, 2.50), (0.845, 2.50), (2.05, 3.075), (2.05, 3.16), (1.98, 3.16)], -0.03, 0.03, "graphite", lv=0)
-        # chevrons on the cone run down to the drum
-        e = math.radians(30 * k)
-        d = Vector((math.cos(e), 0, math.sin(e)))
-        up = (d * 1.22 + Vector((0, 0.58, 0))).normalized()
-        side = Vector(Y).cross(d).normalized()
-        f = b.sub(bone_frame(tuple(d * 0.80 * math.cos(math.pi / 40) + Vector((0, 2.54, 0))), side, up, side.cross(up)))
-        for j, v in enumerate((0.36, 0.62, 0.88)):
-            h = 0.07 + 0.035 * j
-            f.plate([(-h, v + 0.14), (-h, v + 0.05), (0, v - 0.05), (h, v + 0.05), (h, v + 0.14), (0, v + 0.04)], -0.03, 0.017, s.main if j else s.glow, lv=1 if j == 2 and k % 2 == 0 else 0)
-    # struts that carry the neck
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        m = radial(b.p, (math.cos(a), 0, math.sin(a)))
-        m.span((1.045, 1.125), (STORE_TOP - 0.03, 2.72), (-0.045, 0.045), "graphite", lv=1)
-        m.span((1.03, 1.14), (STORE_TOP + 0.03, STORE_TOP + 0.14), (-0.06, 0.06), s.main, lv=0)
+def dome(g, s, top):
+    """Shoulder of a shell that ends at `top`, and the filter cap that lets the air of the blower out."""
+    g.drum((0, top + 0.18, 0), Y, [(0.10, 0), (0.10, 0.04), (0.155, 0.04), (0.155, 0.085), (0.07, 0.12), (0, 0.12)], "graphite", 16, lv=1)
+    g.ring((0, top + 0.18, 0), Y, 0.09, 0.112, 0.004, 0.030, s.main, 16)
+
+
+def size_plate(r, b, s, k, y):
+    """Plate with k + 1 bars on the shell, turned to the steps: size of the store."""
+    d = Vector((1, 0, 1)).normalized()
+    c = Vector((SILO_X, 0, 0))
+    p = r.part(f"Stufe{k + 1}", tuple(c + d * SILO_R + Vector((0, y, 0))), b.p)
+    m = F.Form(p, bone_frame(tuple(c), Vector(Y).cross(d), Y, d))
+    m.plate(F.cut_rect(-0.135, 0.135, y - 0.12, y + 0.12, 0.03), SILO_R - 0.05, SILO_R + 0.022, s.dark, lv=1)
+    for i in range(k + 1):
+        u = (i - k / 2) * 0.070
+        m.span((u - 0.020, u + 0.020), (y - 0.075, y + 0.075), (SILO_R, SILO_R + 0.034), s.glow, lv=1)
+    return p
+
+
+def silo(r, b, s):
+    """Cradle, hopper and the store of level 1; its sections of level 2 and 3 are drawn into Stufe2 and Stufe3."""
+    g = at(b.p, (SILO_X, 0, 0))
+    q = plan(b.p).sub(Matrix.Translation((SILO_X, 0, 0)))
+    for a, c in POSTS:
+        q.plate([(a + u, c + v) for u, v in F.square(0.035, 0)], FL - 0.03, SEAT[0] + 0.02, "graphite", lv=2)
+        q.plate([(a + u, c + v) for u, v in F.square(0.075, 0.02)], FL - 0.02, FL + 0.03, "graphite")
+    for (y0, y1), colour in ((SHELF, "graphite"), (NECK, "graphite"), (SEAT, s.main)):
+        q.plate(F.square(RACK, 0.05), y0, y1, colour, lv=1)
+    g.lathe((0, 0, 0), Y, [(0, NECK[1] - 0.02), (0.22, NECK[1] - 0.02), (0.22, NECK[1] + 0.03), (0.385, SEAT[0] + 0.03), (0, SEAT[0] + 0.03)], "steel_dark", 24, lv=1)
+    top = SECTION[0]
+    g.lathe((0, 0, 0), Y, [(0, SEAT[1] - 0.02), (SILO_R, SEAT[1] - 0.02), (SILO_R, top), (0.28, top + 0.18), (0, top + 0.20)], "steel", 28, lv=2)
+    g.ring((0, 1.80, 0), Y, SILO_R - 0.02, SILO_R + 0.022, 0, 0.08, s.main, 28, lv=1)
+    dome(g, s, top)
+    S.sight(r, b, s, SILO_X, SILO_R, *LEVEL_Y)
+    size_plate(r, b, s, 0, 2.14)
+    for k in (1, 2):
+        low, top = SECTION[k - 1], SECTION[k]
+        h = at(size_plate(r, b, s, k, (low + top) / 2 + 0.06), (SILO_X, 0, 0))
+        h.lathe((0, 0, 0), Y, [(0, low + 0.07), (SILO_R, low + 0.07), (SILO_R, top), (0.28, top + 0.18), (0, top + 0.20)], "steel", 28, lv=2)
+        h.ring((0, low - 0.05, 0), Y, SILO_R - 0.03, SILO_R + 0.034, 0, 0.15, s.main, 28, lv=1)         # flange over the joint
+        for i in range(8):
+            a = math.radians(11.25 + 45 * i)
+            h.screw((math.cos(a) * (SILO_R + 0.030), low + 0.025, math.sin(a) * (SILO_R + 0.030)), (math.cos(a), 0, math.sin(a)), 0.018)
+        dome(h, s, top)
 
 
 def drum(r, b, s):
-    """Trommel: cell wheel under the funnel neck, every cell takes a lump down into the store."""
-    y0, y1 = DRUM
-    p = coded(r, "Trommel", (0, y0, 0), b.p)
-    f = Form(p)
-    f.lathe((0, 0, 0), Y, [(0, y0), (0.90, y0), (0.94, y0 + 0.03), (0.94, y0 + 0.085), (0.88, y0 + 0.11), (0.36, y0 + 0.16), (0.36, y1 - 0.10), (0, y1 - 0.10)], "steel_dark", 36, lv=2)
-    f.ring((0, 0, 0), Y, 0.66, 0.92, y1 - 0.06, y1, s.main, 36, 0.0, lv=1)
-    f.ring((0, 0, 0), Y, 0.335, 0.385, y0 + 0.22, y0 + 0.30, s.glow, 24, lv=0)
-    for k in range(8):
-        a = math.radians(45 * k)
-        m = radial(p, (math.cos(a), 0, math.sin(a)))
-        m.plate([(0.33, y0 + 0.12), (0.87, y0 + 0.08), (0.90, y1 - 0.03), (0.68, y1 - 0.03), (0.33, y1 - 0.13)], -0.016, 0.016, "steel", lv=1)
-        m.span((0.878, 0.936), (y0 + 0.095, y1 - 0.02), (-0.03, 0.03), s.dark, lv=0)
-        c = math.radians(45 * k + 22.5)
-        S.lump(f, (0.62 * math.cos(c), y0 + 0.235, 0.62 * math.sin(c)), 0.14 + 0.02 * (k % 3), k, 0)
-        if k % 2:
-            S.lump(f, (0.75 * math.cos(c + 0.1), y0 + 0.17, 0.75 * math.sin(c + 0.1)), 0.075, k + 3, 0)
+    """Trommel: cell wheel on an upright axis in the open cradle; its drive stands below the shelf."""
+    g = at(b.p, (SILO_X, 0, 0))
+    g.drum((0, FL, 0), Y, [(0.25, 0), (0.25, 0.04), (0.19, 0.04), (0.19, 0.36), (0.11, 0.41), (0.11, SHELF[0] - FL + 0.02), (0, SHELF[0] - FL + 0.02)], "steel_dark", 18, lv=1)
+    g.ring((0, 0.34, 0), Y, 0.18, 0.205, 0, 0.05, s.main, 18)
+    y0, y1 = DRUM_Y
+    p = coded(r, "Trommel", (SILO_X, y0, 0), b.p)
+    f = at(p, (SILO_X, 0, 0))
+    f.tube((0, SHELF[1] - 0.015, 0), (0, NECK[0] + 0.015, 0), 0.075, "graphite", 14, lv=1)
+    f.ring((0, 0, 0), Y, 0.07, 0.088, y0 + 0.10, y1 - 0.10, s.glow, 14)                                  # lights the cells from inside
+    f.ring((0, 0, 0), Y, 0.065, DRUM_R, y0, y0 + 0.035, s.main, 24, lv=1)
+    f.ring((0, 0, 0), Y, 0.19, DRUM_R, y1 - 0.035, y1, s.main, 24, lv=1)                                 # open above: the goods fall in
+    for k in range(6):
+        a = math.radians(60 * k)
+        m = f.sub(bone_frame((0, 0, 0), (math.cos(a), 0, math.sin(a)), Y, Vector((math.cos(a), 0, math.sin(a))).cross(Vector(Y))))
+        m.span((0.05, DRUM_R - (0.012 if r.lod == 0 else 0.035)), (y0 + 0.02, y1 - 0.02), (-0.012, 0.012), s.light if k % 2 else "steel", lv=1)
 
 
 def outlet(r, b, s):
-    """Snout of the store on the left: beam lens behind a shutter that rises while goods leave."""
-    f = wall(b.p, "left", 0)
-    c = f.shift(0, OUT_Y, 0)
-    c.pierced(F.square(0.46, 0.13), 0.385, 1.86, 2.60, "graphite", 28, bevel=0.0, lv=2)
-    c.lathe((0, 0, 0), Z, [(0.42, 2.10), (0.42, 2.16), (0, 2.16)], "graphite_dark", 28, lv=2)
-    c.annulus(F.square(0.485, 0.14), F.square(0.44, 0.12), 2.42, 2.50, s.main, lv=2)
-    c.annulus(F.square(0.485, 0.14), F.square(0.44, 0.12), 2.16, 2.21, "steel", lv=0)
-    f.span((-0.34, 0.34), (S.FL - 0.02, 0.60), (1.75, 2.52), "graphite_dark", lv=1)
-    F.wave_lens(r, b.p, "Linse0", (-2.74, OUT_Y, 0), (-1, 0, 0), 0.30, s.main, 140, "outlet lens turns while goods leave", glow=s.glow, back=0.595)
+    """Chute from the drum to the beam lens, and the gate before it: a plate in two rails, lifted by its stem."""
+    q = plan(b.p)
+    arc = [(SILO_X + 0.30 * math.cos(math.radians(a)), 0.30 * math.sin(math.radians(a))) for a in range(130, 231, 20)]
+    q.plate([(-2.50, 0.34), *arc, (-2.50, -0.34), (-2.745, -0.34), (-2.745, 0.34)], SHELF[1] - 0.02, NECK[0] + 0.02, "steel_dark", lv=2)
+    S.port(r, b, s, "Port_Out", (-3.0, OUT_Y, 0), "Linse0", "outlet lens turns while goods leave into the chain")
+    f = F.wall(b.p, "left", 0)                                                                           # u = z, v = up, w = -x
+    w = -GATE_X
     for e in (-1, 1):
-        # guide rails of the shutter and their stays
-        f.plate([(e * 0.392, 0.585), (e * 0.455, 0.585), (e * 0.455, 2.03), (e * 0.392, 2.03)], 2.57, 2.785, "steel_dark", lv=2)
-        f.span(sorted((e * 0.30, e * 0.463)), (0.578, 2.036), (2.838, 2.868), "steel_dark", lv=1)
-        f.span(sorted((e * 0.400, e * 0.447)), (0.592, 2.024), (2.77, 2.85), "graphite", lv=1)
-        f.beam((e * 0.415, 1.90, 2.62), (e * 0.415, 1.90, 2.18), 0.05, 0.05, "graphite", Y, 1)
-        for v in (0.74, 1.30, 1.82):
-            f.screw((e * 0.41, v, 2.868), Z, 0.014)
-    f.span((-0.48, 0.48), (2.02, 2.10), (2.60, 2.88), "graphite", lv=1)
-    f.span((-0.24, 0.24), (2.045, 2.075), (2.86, 2.895), s.glow, lv=0)
-    f.tube((-2.06, 1.90, 2.20), (2.06, 1.90, 2.20), 0.035, "graphite", 10, lv=1)
-    p = moving(r, "Auslassschieber", (-2.81, 0.66, 0), b.p, "Slide", Y, 0.68, "working", "shutter before the outlet lens rises while goods leave", 3)
-    q = wall(p, "left", 0)
-    q.span((-0.355, 0.355), (0.655, 1.315), (2.797, 2.826), "steel", lv=2)
-    q.stripes((-0.28, 0.28), (0.68, 0.78), (2.81, 2.832), 4)
-    q.plate([(-0.17, 1.20), (-0.17, 1.08), (0, 0.92), (0.17, 1.08), (0.17, 1.20), (0, 1.04)], 2.81, 2.838, s.main, lv=2)
-    q.span((-0.28, 0.28), (1.25, 1.29), (2.81, 2.838), "graphite")
-    r.anchor("Port_Out", (-3.0, OUT_Y, 0), b.p)
+        f.span(sorted((e * 0.310, e * 0.352)), (0.60, 2.04), (w - 0.020, w + 0.022), "graphite", lv=1)
+        f.span(sorted((e * 0.278, e * 0.345)), (0.62, 2.02), (w + 0.020, w + 0.032), "steel_dark")       # lip that holds the plate
+        for v, end in ((0.628, 2.66), (2.025, 2.62)):                                                    # stays to shelf and shell
+            f.beam((e * 0.25, v, w), (e * 0.25, v, end), 0.045, 0.045, "graphite", lv=1)
+    f.span((-0.345, 0.345), (0.604, 0.652), (w - 0.016, w + 0.016), "graphite", lv=1)
+    f.span((-0.37, 0.37), (2.00, 2.056), (w - 0.026, w + 0.026), s.main, lv=1)
+    f.span((-0.075, 0.075), (2.04, 2.17), (w - 0.060, w + 0.060), "graphite", lv=1)                      # drive of the stem
+    p = moving(r, "Auslassschieber", (GATE_X, 0.67, 0), b.p, "Slide", Y, LIFT, "working", "gate before the outlet lens rises while goods leave", 3)
+    g = F.wall(p, "left", 0)
+    g.span((-0.30, 0.30), (0.67, 1.33), (w - 0.011, w + 0.011), "steel", lv=1)
+    g.stripes((-0.25, 0.25), (0.70, 0.80), (w + 0.004, w + 0.016), 4)
+    g.span((-0.25, 0.25), (1.24, 1.30), (w + 0.004, w + 0.016), s.main, lv=0)
+    g.tube((0, 1.30, w), (0, 2.24, w), 0.014, "chrome", 8, lv=1)
+    g.tube((0, 2.215, w), (0, 2.265, w), 0.034, s.main, 10, lv=1)
 
 
-def knocker(r, b, s, i):
-    """Klopfer{i}: ram on the back of the funnel that shakes the goods loose."""
-    a = math.radians(-90 + (-30 if i == 0 else 30))
-    d = Vector((math.cos(a), 0, math.sin(a)))
-    up = (d * 1.22 + Vector((0, 0.58, 0))).normalized()
-    side = Vector(Y).cross(d).normalized()
-    foot = d * 1.62 + Vector((0, 2.54 + (1.62 - 0.80) * 0.58 / 1.22, 0))
-    m = bone_frame(tuple(foot), side, up, side.cross(up))
-    f = Form(b.p, m)
-    f.span((-0.13, 0.13), (-0.13, 0.13), (-0.03, 0.03), "graphite", lv=1)
-    for e in (-1, 1):
-        f.tube((e * 0.095, 0, 0.02), (e * 0.095, 0, 0.27), 0.014, "chrome", 8)
-    f.span((-0.125, 0.125), (-0.05, 0.05), (0.255, 0.30), s.main, lv=0)
-    n = tuple(side.cross(up))
-    p = moving(r, f"Klopfer{i}", tuple(foot + Vector(n) * 0.14), b.p, "Bob", n, 0.03, "working", "knocker shakes the goods loose in the funnel", 3, rate=2.2, delay=0.5)
-    g = Form(p, m)
-    g.tube((0, 0, 0.075), (0, 0, 0.205), 0.062, "steel", 14, lv=1)
-    g.ring((0, 0, 0), Z, 0.055, 0.074, 0.12, 0.155, "hazard", 14)
-
-
-def frame(r, b, s):
-    """Cross girder with level marks and arrow board, braces, guard rails, back of the store."""
-    f = wall(b.p, "front", 0)
-    f.girder((-2.08, 2.20, 2.215), (2.08, 2.20, 2.215), Y, 0.17, 0.15, "graphite", lv=2)
-    f.span((-0.60, 0.40), (2.02, 2.38), (2.27, 2.425), "graphite", lv=1)
-    f.span((-0.62, 0.42), (2.365, 2.41), (2.26, 2.46), s.main, lv=0)
-    S.sign(b, s, 2.25)
-    for u in (-1.72, -0.98):
-        f.span((u - 0.03, u + 0.03), (2.85, 3.14), (2.215, 2.285), "graphite", lv=1)
-    # guard rail before the store
-    for v in (0.72, 1.10):
-        f.tube((-2.06, v, 2.22), (2.06, v, 2.22), 0.022, "chrome", 8, lv=1)
-    for u in (-0.45, 0.55, 1.45):
-        f.tube((u, S.FL - 0.02, 2.22), (u, 1.135, 2.22), 0.027, "chrome", 8, lv=1)
-        f.box((u, S.FL + 0.004, 2.22), (0.10, 0.03, 0.10), "graphite")
-    g = wall(b.p, "back", 0)
-    for side in ("front", "back", "left"):
-        w = wall(b.p, side, 0)
-        for e in (-1, 1):
-            w.beam((e * 2.12, 2.52, 2.20), (e * 1.42, 3.12, 2.20), 0.075, 0.09, "graphite", Z, 1)
-            w.span(sorted((e * 1.99, e * 2.06)), (2.44, 2.62), (2.10, 2.30), s.main, lv=0)
-    # store hatch with hand wheel
-    g.span((-0.52, 0.52), (0.44, 1.14), (1.70, 2.06), "steel_dark", 0.015, lv=1)
-    g.plate(cut_rect(-0.42, 0.42, 0.50, 1.08, 0.10), 2.04, 2.10, s.main, 0.0, lv=1)
-    g.plate(cut_rect(-0.36, 0.36, 0.56, 1.02, 0.08), 2.08, 2.115, "steel", 0.0, lv=0)
-    g.tube((0, 0.79, 2.10), (0, 0.79, 2.22), 0.03, "graphite", 10)
-    g.ring((0, 0.79, 2.19), Z, 0.135, 0.17, 0, 0.035, "hazard", 20)
+def feed(r, b, s):
+    """Column of the arm -> blower -> riser -> silo."""
+    x, z = BLOWER
+    y = S.PIPE_Y
+    b.drum((x, FL, z), Y, [(0.32, 0), (0.32, 0.03), (0.28, 0.03), (0.28, 0.32), (0.24, 0.35), (0, 0.35)], "steel_dark", 22, lv=1)
+    b.ring((x, FL + 0.24, z), Y, 0.27, 0.300, 0, 0.05, s.main, 22)
+    b.drum((x, FL + 0.35, z), Y, [(0.15, 0), (0.15, 0.22), (0.10, 0.27), (0, 0.27)], "graphite", 16, lv=1)        # motor
     for k in range(3):
-        a = math.radians(90 + 120 * k)
-        g.beam((0, 0.79, 2.2075), (0.15 * math.cos(a), 0.79 + 0.15 * math.sin(a), 2.2075), 0.026, 0.02, "graphite", Z)
-    for e in (-1, 1):
-        g.box((e * 0.40, 0.79, 2.115), (0.09, 0.14, 0.05), "iron")
-        # vent pipes from the store up to the pad beam
-        g.line([(e * 1.38, 1.35, 1.30), (e * 1.38, 1.98, 1.30), (e * 1.38, 2.10, 2.02), (e * 1.38, 2.36, 2.20), (e * 1.38, 3.10, 2.20)], 0.055, "steel", 0.14, 12, lv=1)
-        g.ring((e * 1.38, 2.62, 2.20), Y, 0.045, 0.075, 0, 0.07, s.main, 14)
-        g.ring((e * 1.38, 1.62, 1.30), Y, 0.045, 0.08, 0, 0.05, "graphite", 14)
-    for v in (0.72, 1.10):
-        g.tube((-2.06, v + 0.004, 2.30), (-0.64, v + 0.004, 2.30), 0.02, "chrome", 8, lv=1)
-        g.tube((0.64, v + 0.004, 2.30), (2.06, v + 0.004, 2.30), 0.02, "chrome", 8, lv=1)
-    for u in (-0.66, 0.66):
-        g.tube((u, S.FL - 0.02, 2.30), (u, 1.135, 2.30), 0.026, "chrome", 8, lv=1)
+        b.ring((x, FL + 0.39 + 0.06 * k, z), Y, 0.14, 0.168, 0, 0.022, "steel_dark", 16)                         # cooling fins
+    b.tube((S.ARM_PIVOT[0], y, z), (x, y, z), 0.072, "steel", 12, lv=1)
+    b.line([(PIPE_X, y, z + 0.10), (PIPE_X, y, RISER_Z), (PIPE_X, INLET_Y, RISER_Z), (SILO_X - 0.10, INLET_Y, -0.20)], 0.072, "steel", 0.20, 12, lv=1)
+    for c, way in (((-0.72, y, z), X), ((-1.95, y, z), X), ((PIPE_X, y, -1.62), Z), ((PIPE_X, y, -0.92), Z), ((PIPE_X, 0.62, RISER_Z), Y), ((PIPE_X, 1.86, RISER_Z), Y)):
+        b.ring(c, way, 0.06, 0.098, -0.03, 0.03, s.main, 14)
+    for c, size in (((PIPE_X, 0.15, -1.27), (0.20, 0.10, 0.10)), ((-1.35, 0.15, z), (0.10, 0.10, 0.20))):
+        b.box(c, size, "graphite")
+    b.beam((PIPE_X, 1.71, RISER_Z), (PIPE_X + 0.06, 1.71, -0.36), 0.05, 0.035, "graphite")                       # clip to the seat
 
 
 def build(r):
     s = S.RECEIVE
-    b = S.frame(r, s)
-    store(r, b, s)
-    funnel(r, b, s)
+    r.rig = RIG
+    b = F.Form(r.part("Rumpf"))
+    S.yard(r, b, s)
+    S.deck_lights(r, b, s)
+    for i in range(4):
+        S.clamp(r, b, s, i)
+    silo(r, b, s)
     drum(r, b, s)
     outlet(r, b, s)
-    for i in range(2):
-        knocker(r, b, s, i)
-    frame(r, b, s)
-    r.collider("Auslass", (-2.64, 1.0, 0.0), (0.5, 0.86, 0.9))
-    r.collider("Schieber", (-2.70, 1.77, 0.0), (0.42, 0.72, 1.0))
+    feed(r, b, s)
+    S.loading_arm(r, b, s)
+    S.mast(r, b, s, perches=False)
+    S.desk(r, b, s)
+    S.colliders(r, store=False)
+    box = r.collider
+    top = SECTION[0] + 0.20
+    box("Trommelgestell", (SILO_X, (FL + NECK[1]) / 2, 0), (2 * RACK, NECK[1] - FL, 2 * RACK))
+    box("Silo", (SILO_X, (NECK[1] + top) / 2, 0.03), (0.98, top - NECK[1], 1.04))
+    box("Auslass", (-2.84, 1.33, 0), (0.32, 1.46, 0.74))
+    box("Geblaese", (BLOWER[0], 0.43, BLOWER[1]), (0.60, 0.62, 0.60))
+    box("LeitungTank", (PIPE_X, 0.215, -1.22), (0.20, 0.19, 1.30))
+    box("LeitungArm", (-1.34, 0.215, BLOWER[1]), (1.68, 0.19, 0.20))
+    box("Steigleitung", (PIPE_X, 1.17, -0.55), (0.20, 2.10, 0.28))
+    S.install_pose(r, drums=("Trommel",))

@@ -21,12 +21,13 @@ namespace PlanetHarvest.Tests
             return entry;
         }
 
-        private static BuildingLedger Stations(FreightProgram program, BuildSites sites, long stone, long iron, int[] config)
+        private static BuildingLedger Stations(FreightProgram program, BuildSites sites, long stone, long iron, int[] config, int level = 0)
         {
             var sender = Entry(SenderId, BuildingKind.DroneSender, -8, 0);
             sender.content[(int)MaterialId.Stone] = stone;
             sender.content[(int)MaterialId.IronOre] = iron;
             sender.config = config;
+            sender.level = level;
             var ledger = new BuildingLedger();
             ledger.Restore(new BuildingsSnapshot { nextId = 3, buildings = new[] { sender, Entry(ReceiverId, BuildingKind.DroneReceiver, 4, 0) } },
                 sites.Capture(), program);
@@ -148,7 +149,8 @@ namespace PlanetHarvest.Tests
             var wallet = BuildingFixture.Wallet(0, 0, program);
             var ledger = Stations(program, sites, 20 * Unit, 0, Route());
             Assert.IsTrue(CourierRules.Step(ledger, program, Pad, .5f, 0));
-            Fly(ledger, program, 6);
+            // Loaded, and four seconds on its way.
+            Fly(ledger, program, CourierRules.DockSeconds + 4);
             Assert.AreEqual(CourierPhase.Out, ledger.Couriers[0].Phase);
             var catcher = new HarvestInventory(1000 * Unit);
             Assert.IsFalse(BuildRules.Remove(SenderId, ledger, sites, wallet, catcher, out _, out string reason));
@@ -207,6 +209,54 @@ namespace PlanetHarvest.Tests
             var twice = ledger.Capture();
             twice.couriers = new[] { twice.couriers[0], twice.couriers[0] };
             Assert.IsFalse(BuildingLedger.Validate(twice, sites.Capture(), program, out _), "one drone flies once");
+        }
+
+        [Test]
+        public void OneDroneLoadsAtATimeAndTheNextWaitsAboveABusyDeck()
+        {
+            var program = BuildingFixture.Program();
+            var sites = BuildingFixture.Sites();
+            var ledger = Stations(program, sites, 200 * Unit, 0, Route(), 2);
+            Assert.AreEqual(3, CourierRules.DronesOf(2));
+            CourierRules.Step(ledger, program, Pad, .5f, 0);
+            Assert.AreEqual(1, ledger.Couriers.Count, "three drones and three loads wait, but the deck takes one");
+            float time = .5f;
+            for (; time < CourierRules.DockSeconds + 1; time += .5f)
+            {
+                int loading = 0;
+                foreach (var c in ledger.Couriers) if (c.Phase == CourierPhase.Loading) loading++;
+                Assert.LessOrEqual(loading, 1, "at " + time);
+                CourierRules.Step(ledger, program, Pad, .5f, time);
+            }
+            Assert.AreEqual(2, ledger.Couriers.Count, "the second one took the deck when the first had left");
+            Assert.AreEqual(200 * Unit, Total(ledger, MaterialId.Stone));
+
+            // At the receiver: never two unloading, the later one holds above the deck and never sinks back.
+            bool waited = false;
+            float flight = CourierRules.FlightLength(Pad(SenderId).Value, Pad(ReceiverId).Value) / CourierRules.Speed;
+            var last = new float[3];
+            for (float until = time + flight + 6 * CourierRules.DockSeconds; time < until; time += .25f)
+            {
+                CourierRules.Step(ledger, program, Pad, .25f, time);
+                int unloading = 0;
+                for (int i = 0; i < ledger.Couriers.Count; i++)
+                {
+                    var c = ledger.Couriers[i];
+                    if (c.Phase == CourierPhase.Unloading) unloading++;
+                    if (c.Phase != CourierPhase.Out) { last[c.Drone] = 0; continue; }
+                    Assert.GreaterOrEqual(c.Progress, last[c.Drone], "a waiting drone never flies back");
+                    last[c.Drone] = c.Progress;
+                    if (CourierRules.Ahead(ledger.Couriers, i) > 0 && CourierRules.Remaining(c) <= CourierRules.HoldMetres * 3 + .5f)
+                    {
+                        waited = true;
+                        Assert.GreaterOrEqual(CourierRules.Remaining(c), CourierRules.HoldMetres - .01f, "it holds above the deck");
+                    }
+                }
+                Assert.LessOrEqual(unloading, 1, "one drone on the receiver's deck at " + time);
+                Assert.AreEqual(200 * Unit, Total(ledger, MaterialId.Stone), "nothing lost or doubled at " + time);
+            }
+            Assert.IsTrue(waited, "drones five seconds apart on a deck that takes five seconds: one had to wait");
+            Assert.Greater(ledger.Find(ReceiverId).Content.AmountOf(MaterialId.Stone), 2 * CourierRules.Capacity(2) - 1, "and still every load arrived");
         }
     }
 }

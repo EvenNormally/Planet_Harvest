@@ -1,8 +1,45 @@
-"""g14 / g15 · what the drone sender and the drone receiver share: plinth, four columns with device heads, the round landing pad
-with its hook well, docking arms, loading arm, warning light, radar, windsock, dish, service wall with fans and ladder, desk,
-fill column and dials. The two buildings differ in everything below the pad: g14_drohnensender, g15_drohnenempfaenger.
+"""g14 / g15 · what the drone sender and the drone receiver share: an open, low drone yard. Nothing encloses the drone.
 
-Names, pivots and ranges of the parts LogisticsRig moves (RIG, CODED) are a contract with the game.
+A courier (TowDrone) lands on a deck at knee height, four clamps hold its feet, and an arm with a coupling slews to the crate
+under its body. Every part has a job:
+
+    yard()          base slab, landing deck 0.5 m high with wear discs where the feet stand, keep-clear ring, heading mark (nose to
+                    +z), two steps on the operating side. Anchor `Start` = middle of the deck where the soles stand
+    deck_lights()   Landelicht0..3   edge lights rise out of the deck when the station has power, sunk they are out of the way
+    clamp()         Landeklammer0..3 forks that lie down on the feet of the docked drone
+    tank()          buffer tank on -x; its sight strip shows the store (`Fuellstand`)
+    port()          beam lens on the tank: the sender takes goods in high (Port_In), the receiver gives them out low (Port_Out)
+    feed()          pipe between tank and slewing column: shows where the goods go
+    loading_arm()   `Ladearm`        slews from its parking place behind the tank to the crate; child anchor `Kupplung` at its
+                    mouth; `Strom` lights up in it while goods run
+    mast()          guidance mast with warning beacon (`Warnleuchte`), status lamp, approach light, board Stufe1..3
+    perch()         waiting places of the second and the third drone, anchors `Warte1`, `Warte2`
+    desk()          operator desk (`Bedienpult`), a conduit ties it to the deck
+
+yard_station(r, s, port) draws all of it (the sender). The receiver puts the same yard, clamps, arm, mast and desk together with a
+store of its own, see g15. What differs per kind is the Style (SEND, RECEIVE: colours, `sends` turns the flow
+chevrons round and shapes the mouths of the coupling) and the port (name of the anchor, its point, name of the lens).
+
+------------------------------------------------------------------ RIG CONTRACT (LogisticsRig drives, the manifest's "rig" has the numbers)
+  Ladearm           one rigid part, origin = pivot ARM_PIVOT on the slewing column. localRotation = AngleAxis(arm x dock, up), arm = 50.
+                    Rest (identity) = parked behind the tank, clear of the landing envelope. At dock = 1 `Kupplung` lies at
+                    Start + (-0.42, 0.65, 0), 2 cm before the -x side of the crate, and looks along +x. The coupling is a fork: its two
+                    mouths pass left and right of the claw finger that holds the crate on this side, open or closed.
+  Strom             child of Ladearm, origin = Kupplung: light in the mouths and sleeves on their tubes. Hidden at rest, scaled 0 .. 1 while
+                    goods run.
+  Landeklammer0..3  0 front left, 1 front right, 2 rear left, 3 rear right, like the legs of the drone. Turn by clamp x dock about
+                    cross(up, horizontal part of the rest position): + tips what stands up outwards. The pivot lies on the inner side
+                    of the foot; at rest the fork stands upright (the feet come from outside and above), at 90 degrees its two
+                    prongs lie on the foot plate, left and right of the ankle.
+  Fuellstand        scaled along y from its foot, 0.02 .. 1.      Warnleuchte   spins about y.
+  Warte1, Warte2    middle of a perch where the soles stand, like Start; the drone stands aligned with the building there too.
+  Stufe1..3         shown up to the building's level (BuildingModels). Stufe2 and Stufe3 are more than a mark on the board: they
+                    carry the perch of the second and the third drone, so a station shows as many places as it has drones. At the
+                    receiver, which has no perches, they are the sections that enlarge its silo (g15).
+
+Drone (Tools/Blender/fahrzeuge/f08_mass.py, CourierViews.Place): centre 1.2 m over the soles, feet at (+-0.704, +-0.768) with
+plates of 0.072 m radius, crate 0.8 x 0.5 x 0.8 m at (0, -0.55, 0), body and rotors x +-1.14, y -1.2 .. 0.506, z +-1.04,
+radius 1.43 at any yaw.
 """
 import math
 
@@ -10,72 +47,87 @@ from mathutils import Matrix, Vector
 
 import g05_formen as F
 import g_hilfe_logistik as L
-from g05_formen import Form, X, Y, Z, at, bone_frame, cut_rect, moving, plan, polar, radial, wall
+from g05_formen import Form, X, Y, Z, at, bone_frame, moving, plan
 from g_hilfe_logistik import coded
 
-RIG = {"gate": 0.0, "clamp": 55.0, "arm": 28.0, "flap": 0.0}
-CODED = ("Landeklammer0", "Landeklammer1", "Landeklammer2", "Landeklammer3", "Ladearm", "Warnleuchte", "Fuellstand", "Zeiger0")
-FL, PAD = 0.24, 3.50           # plinth top and landing pad
-PAD_LOW, PAD_R = 3.27, 2.46
-WELL_R, WELL_LOW = 0.48, 2.93  # hook well in the middle of the pad
-COL = 2.2                      # columns: |x| = |z|
-HEAD_TOP = 3.60
-CLAMP_R, CLAMP_Y = 1.9, 3.54
-ARM_PIVOT = (2.2, 3.85, 2.2)
-ARM_AXIS = tuple(Vector((-1, 0, 1)).normalized())
-ARM_ELEV, ARM_LEN = 16.0, 1.08
-LEVELS_AT = (-0.4, 2.2, 2.47)
-SIGN = ((-1.90, -0.80), (1.62, 2.92))      # arrow board over the desk: x, y
+ARM_TURN, CLAMP_TURN = 50.0, 90.0
+RIG = {"gate": 0.0, "clamp": CLAMP_TURN, "arm": ARM_TURN, "flap": 0.0}
+CLAMPS = ("Landeklammer0", "Landeklammer1", "Landeklammer2", "Landeklammer3")
+CODED = CLAMPS + ("Ladearm", "Strom", "Warnleuchte", "Fuellstand")
+
+FL = 0.12                                  # top of the base slab
+PAD = 0.50                                 # where the soles stand
+SLAB = PAD - 0.012                         # top of the deck slab: plates, paint and wear discs lie on it
+DECK, DECK_CUT = 1.75, 0.55                # half side and cut corners of the deck
+STEPS = ((1.72, 2.20, 0.37), (2.18, 2.58, 0.245))     # z from, to, top
+STEP_U = (-0.45, 1.45)
+
+FEET = tuple(Vector((sx * 0.704, 0, sz * 0.768)) for sz in (1, -1) for sx in (-1, 1))
+CLAMP_R, CLAMP_Y = 0.90, PAD + 0.062
+CRATE = (-0.42, 0.65, 0.0)                 # coupling point of the docked drone, seen from Start
+ARM_PIVOT = (-0.40, PAD + CRATE[1], -2.10)
+ARM_X, FORK = -0.95, 0.18                  # docked: the pipe runs along z at x = ARM_X, the mouths stand at z = +-FORK
+
+TANK_X, TANK_R, TANK_TOP = -2.50, 0.40, 2.66
+LEVEL_Y = (0.66, 2.34)                     # sight strip: foot and top of the column of light
+PIPE_Y = 0.235
+MAST = (0.0, -2.72)                        # x, z
+MAST_TOP = 3.74
+PERCHES = (("Warte1", (2.20, 2.40, -2.15)), ("Warte2", (-2.20, 2.85, -2.15)))
 
 
 class Style:
-    def __init__(self, main, dark, light, glow, up):
-        self.main, self.dark, self.light, self.glow, self.up = main, dark, light, glow, up
+    def __init__(self, main, dark, light, glow, sends):
+        self.main, self.dark, self.light, self.glow, self.sends = main, dark, light, glow, sends
 
 
 SEND = Style("safety", "safety_dark", "send_light", "glow_cyan", True)
 RECEIVE = Style("receive", "receive_dark", "receive_light", "glow_green", False)
 
-CLAMPS = CODED[:4]
 CLEAR = (
-    # TowDrone (2.279 x 1.606 x 2.079 m, radius 1.43, soles 1.2 m below its centre at radius 0.97 .. 1.11) + 10 % at any yaw:
-    # feet and hook below, ducts (radius 1.57) from 1.0 m over the pad
-    ("hook in the well", (-0.2, 3.13, -0.2), (0.2, 3.6, 0.2), ()),
-    ("feet of the docked drone", (-1.16, PAD + 0.035, -1.16), (1.16, 4.5, 1.16), CLAMPS),
-    ("body of the docked drone, x band", (-1.57, 4.35, -1.2), (1.57, 5.8, 1.2), ()),
-    ("body of the docked drone, z band", (-1.2, 4.35, -1.57), (1.2, 5.8, 1.57), ()),
-    ("player at the desk", (-1.65, 0.02, 2.98), (-0.75, 1.9, 3.88), ()),
+    # the landing envelope: aligned with 0.25 m of air from the crate upwards, the circle of the rotors at any yaw above
+    ("drone on the deck", (-1.39, PAD + 0.40, -1.29), (1.39, 4.4, 1.29), ()),
+    ("rotors at any yaw, x band", (-1.68, PAD + 1.0, -1.2), (1.68, 4.4, 1.2), ()),
+    ("rotors at any yaw, z band", (-1.2, PAD + 1.0, -1.68), (1.2, 4.4, 1.68), ()),
+    ("way up the steps", (STEP_U[0], PAD + 0.02, 1.35), (STEP_U[1], 2.6, 3.4), ()),
+    ("player at the desk", (-1.65, 0.13, 2.98), (-0.75, 1.9, 3.88), ()),
 )
-UNCOVERED_OK = ("Hologramm",)
+# Forks and edge lights are ankle high and move, the arm swings, and nobody may trip over a perch that is not built yet.
+UNCOVERED_OK = CLAMPS + ("Landelicht0", "Landelicht1", "Landelicht2", "Landelicht3", "Ladearm", "Strom", "Stufe2", "Stufe3")
 VIEWS = (
-    ("vorne", (-7.0, 5.0, 9.4), (0.0, 2.0, 0.3), 36, (0.5, 0, 3.7, 200)),
-    ("hinten", (7.8, 5.4, -8.8), (0.0, 2.0, -0.2), 36, (-3.4, 0, -3.0, 30)),
-    ("oben", (-3.4, 12.5, 6.0), (0.0, 2.4, 0.0), 38, None),
-    ("seite", (-10.2, 2.6, 0.6), (0.0, 2.1, 0.0), 34, (-3.6, 0, 1.7, 100)),
-    ("pult", (0.4, 2.3, 6.6), (-0.1, 1.7, 2.0), 46, (-1.2, 0, 3.7, 180)),
+    ("vorne", (-5.6, 3.6, 9.6), (0.0, 1.55, -0.3), 36, (0.5, 0, 3.9, 200)),
+    ("hinten", (7.4, 4.6, -8.8), (0.0, 1.6, -0.2), 36, (-3.6, 0, 1.6, 30)),
+    ("oben", (-2.4, 12.5, 5.0), (0.0, 1.0, -0.2), 38, None),
+    ("seite", (-10.2, 2.4, 0.9), (0.0, 1.7, -0.2), 34, (-3.7, 0, 2.2, 100)),
+    ("auge", (1.9, 1.7, 6.6), (-0.3, 1.5, -0.4), 52, None),
 )
 WORK_VIEWS = (
-    ("vorne", (-6.2, 6.4, 8.6), (0.0, 2.4, 0.3), 37, (0.5, 0, 3.7, 200)),
-    ("feld", (-3.6, 6.0, 3.6), (0.2, 3.4, -0.1), 46, None),
+    ("vorne", (-5.6, 3.6, 9.6), (0.0, 1.55, -0.3), 36, (0.5, 0, 3.9, 200)),
+    ("feld", (1.2, 3.0, 3.6), (-0.6, 0.9, -0.3), 46, None),
 )
-WORK = {"power": 1, "working": 1, "swing": 0.7, "docked": 1, "fill": 0.6, "turn": 0.35, "always": 1}
+WORK = {"power": 1, "working": 1, "docked": 1, "fill": 0.6, "always": 1}
 WORK_SECONDS = 0.9
 
-AUDIT_MOVES = tuple((f"Landeklammer{i}", "turn", a, 0, RIG["clamp"]) for i, a in enumerate(((1, 0, 0), (0, 0, -1), (-1, 0, 0), (0, 0, 1)))) + (
-    ("Ladearm", "turn", ARM_AXIS, 0, RIG["arm"]), ("Warnleuchte", "spin", (0, 1, 0), 0, 360), ("Fuellstand", "stretch", (0, 1, 0), 0.02, 1.0),
-    ("Zeiger0", "turn", (0, 0, 1), -120, 120))
+
+def clamp_dir(i):
+    return FEET[i].normalized()
 
 
-def station_poses():
-    return tuple({"name": f"docked {d}, swing {s}", "signals": {"power": 1, "working": d, "docked": d, "swing": s, "turn": t, "fill": f, "always": 1}, "seconds": 0.3 + f}
-                 for d, s, t, f in ((0.25, -1, -1, 0.1), (0.5, -0.5, -0.5, 0.3), (0.75, 0.5, 0.25, 0.7), (1, 1, 0.6, 1.0), (1, -1, 1, 0.02), (1, 0, 0, 0.5)))
+def clamp_axis(i):
+    """LogisticsRig's hinge: cross(up, radial part of the rest position)."""
+    return tuple(Vector(Y).cross(clamp_dir(i)))
 
 
-AUDIT_GROUPS = ({"name": "station at work", "poses": station_poses()},)
+AUDIT_MOVES = tuple((CLAMPS[i], "turn", clamp_axis(i), 0, CLAMP_TURN) for i in range(4)) + (
+    ("Ladearm", "turn", (0, 1, 0), 0, ARM_TURN), ("Warnleuchte", "spin", (0, 1, 0), 0, 360), ("Fuellstand", "stretch", (0, 1, 0), 0.02, 1.0))
+AUDIT_GROUPS = ({"name": "station at work",
+                 "poses": tuple({"name": f"docked {d}", "signals": {"power": 1, "working": d, "docked": d, "fill": f, "always": 1}, "seconds": 0.3 + f}
+                                for d, f in ((0.25, 0.1), (0.5, 0.3), (0.75, 0.7), (1, 1.0), (1, 0.02)))},)
 
 
-def install_pose(r):
-    """b.signals(...) also shows what LogisticsRig moves: "docked" and "fill" next to the signals of the motion table."""
+def install_pose(r, drums=()):
+    """b.signals(...) also shows what LogisticsRig moves: "docked" and "fill" next to the signals of the motion table. `drums`: parts
+    it spins about y while the building works."""
     plain = type(r).signals
 
     def signals(values, seconds=1.0):
@@ -83,351 +135,278 @@ def install_pose(r):
             for p in r.parts:
                 p.obj.scale = (1, 1, 1)
             return plain(r, values, seconds)
-        dock, fill = values["docked"], values.get("fill", 1)
-        turns = {"Ladearm": (ARM_AXIS, RIG["arm"] * dock), "Warnleuchte": (Y, 220 * seconds), "Zeiger0": (Z, 120 - 240 * fill)}
-        for i in range(4):
-            turns[f"Landeklammer{i}"] = (L.hinge(r, f"Landeklammer{i}"), RIG["clamp"] * dock)
-        if any(p.name == "Trommel" for p in r.parts):
-            turns["Trommel"] = (Y, 140 * seconds)
-        L.coded_pose(r, turns, {}, {"Fuellstand": max(0.02, fill)}, values, seconds)
+        dock = values["docked"]
+        turns = {"Ladearm": (Y, ARM_TURN * dock), "Warnleuchte": (Y, 220 * seconds)}
+        for name in CLAMPS:
+            turns[name] = (L.hinge(r, name), CLAMP_TURN * dock)
+        for name in drums:
+            turns[name] = (Y, 140 * seconds * values.get("working", 0))
+        L.coded_pose(r, turns, {}, {"Fuellstand": max(0.02, values.get("fill", 1))}, values, seconds)
     r.signals = signals
 
 
-# ------------------------------------------------------------------ foot and columns
-def plinth(r, b, s):
+# ------------------------------------------------------------------ base and deck
+def chevron(q, u, v, half, way, w, colour, lv=0):
+    """Painted chevron that points along +-u (way) on a surface at w."""
+    t = half * 0.55
+    q.mark([(u + way * a, v + b) for a, b in ((-t, -half), (0, -half), (t, 0), (0, half), (-t, half), (0, 0))], w, colour, lv)
+
+
+def yard(r, b, s):
     q = plan(b.p)
-    q.plate(F.square(2.95, 0.12), -0.012, 0.14, "graphite", 0.025, lv=2)
-    q.plate(F.square(2.89, 0.09), 0.10, FL, "steel_dark", 0.018, lv=2)
-    for a in range(4):
-        g = q.sub(Matrix.Rotation(math.pi / 2 * a, 4, 'Z'))
-        for k in (-1, 1):
-            g.span((2.52, 2.785), sorted((k * 0.72, k * 1.80)), (FL - 0.01, FL + 0.006), "graphite")
-        for v in (-2.3, -1.5, -0.7, 0.7, 1.5, 2.3):
-            g.screw((2.89, v, 0.185), X, 0.018)
-    f = wall(b.p, "front", 0)
-    f.stripes((0.30, 1.86), (0.155, 0.215), (2.87, 2.898), 9)
-    F.bollard(b, -2.7, FL, 2.7, s.glow)
-
-
-def columns(r, b, s):
-    """Four box columns with recessed faces; every column ends in a head that carries one device beside the pad."""
+    q.plate(F.square(2.95, 0.30), -0.012, 0.07 if r.lod < 2 else FL, "graphite" if r.lod < 2 else "steel_dark", lv=2)
+    q.plate(F.square(2.90, 0.28), 0.05, FL, "steel_dark", lv=1)
+    # landing deck: dark skirt set back, slab with a coloured edge, four big plates
+    q.plate(F.square(DECK - 0.13, DECK_CUT - 0.05), FL - 0.02, SLAB - 0.09, "graphite_dark", lv=1)
+    q.plate(F.square(DECK, DECK_CUT), SLAB - 0.11 if r.lod < 2 else FL - 0.02, SLAB, "graphite", 0.014, lv=2)
+    q.annulus(F.square(DECK + 0.012, DECK_CUT), F.square(DECK - 0.05, DECK_CUT - 0.03), SLAB - 0.078, SLAB - 0.034, s.main, lv=1)
+    e, g, c = DECK - 0.07, 0.012, DECK_CUT - 0.03
     for sx in (-1, 1):
         for sz in (-1, 1):
-            g = plan(b.p).sub(Matrix.Translation((sx * COL, sz * COL, 0)))
-            c, i = 0.17, 0.045
-            poly = [(-c, -c), (-0.07, -c), (-0.07, -c + i), (0.07, -c + i), (0.07, -c), (c, -c), (c, -0.07), (c - i, -0.07), (c - i, 0.07), (c, 0.07), (c, c), (0.07, c),
-                    (0.07, c - i), (-0.07, c - i), (-0.07, c), (-c, c), (-c, 0.07), (-c + i, 0.07), (-c + i, -0.07), (-c, -0.07)]
-            g.plate(poly if r.lod == 0 else F.square(c, 0), FL - 0.02, 3.22, "graphite", lv=2)
-            g.plate(F.square(0.25, 0.06), FL - 0.011, 0.42, "graphite_dark", 0.015, lv=1)
-            g.plate(F.square(0.205, 0.04), 0.40, 0.52, s.main, lv=2 if s.up else 1)
-            g.plate(F.square(0.205, 0.04), 2.86, 2.98, s.main, lv=0)
-            for u in (-0.215, 0.215):
-                for v in (-0.12, 0.12):
-                    g.screw((u, v, 0.42), Z, 0.013)
-            # bracket and head
-            g.plate(F.square(0.33, 0.12), 3.06, 3.26, "graphite_dark", 0.02, lv=1)
-            g.plate(F.square(0.47, 0.17), 3.20, HEAD_TOP - (0.03 if r.lod == 0 else 0), "steel_dark", 0.02, lv=2)
-            g.plate(F.square(0.44, 0.16), HEAD_TOP - 0.06, HEAD_TOP, "graphite", lv=0)
-            g.plate(F.square(0.49, 0.175), 3.34, 3.41, s.main, lv=1)
-            for d in ((sx, 0), (0, sz)):
-                n = Vector((d[0], 0, d[1]))
-                q = b.sub(bone_frame((sx * COL, 0, sz * COL), Vector(Y).cross(n), Y, n))
-                q.box((0, 1.80, 0.13 if r.lod == 0 else 0.172), (0.035, 1.5, 0.02), s.glow, lv=2)
-                q.glow((-0.12, 0.12), (3.455, 3.49), (0.46, 0.485), s.glow)
-                for v in (0.70, 2.68):
-                    q.box((0, v, 0.135), (0.10, 0.12, 0.05), "steel_dark")
+            poly = [(g, g), (e, g), (e, e - c), (e - c, e), (g, e)]
+            q.plate([(sx * u, sz * v) for u, v in (poly if sx * sz > 0 else reversed(poly))], SLAB - 0.01, SLAB + 0.006, "steel_dark", lv=0)
+    for a in range(4):                     # consoles that carry the overhang of the slab
+        m = q.sub(Matrix.Rotation(math.pi / 2 * a, 4, 'Z'))
+        for v in (-0.85, 0.85):
+            m.sub(bone_frame((0, v, 0), X, Z, (0, -1, 0))).plate([(1.60, FL - 0.01), (1.66, FL - 0.01), (1.71, SLAB - 0.10), (1.60, SLAB - 0.10)], -0.05, 0.05, "graphite")
+    top = SLAB + 0.006
+    q.ring((0, 0, 0), Z, 1.50, 1.56, top - 0.006, top + 0.005, "hazard", 40, lv=0)          # keep clear: the rotors turn inside
+    for foot in FEET:
+        q.lathe((foot.x, foot.z, 0), Z, [(0.17, SLAB - 0.01), (0.17, PAD), (0, PAD)], "steel", 20, lv=1)
+        q.ring((foot.x, foot.z, 0), Z, 0.185, 0.225, top - 0.006, top + 0.005, s.main, 20)
+    q.mark([(-0.16, 1.14), (0.16, 1.14), (0.0, 1.36)], top, "hull")                          # the nose of the drone points here
+    for u in (-1.30, -1.10):                                                                 # goods run tank -> drone or drone -> tank
+        chevron(q, u, 0.0, 0.13, 1 if s.sends else -1, top, s.main)
+    # steps
+    for k, (z0, z1, y) in enumerate(STEPS):
+        q.span((STEP_U[0] + 0.02 * (1 - k), STEP_U[1] - 0.02 * (1 - k)), (z0, z1), (FL - 0.02, y), "graphite", lv=1)
+        q.span((STEP_U[0] + 0.03, STEP_U[1] - 0.03), ((1.78, 2.19)[k], z1 - 0.10), (y - 0.01, y + 0.006), "steel_dark")
+        q.span((STEP_U[0] + 0.03, STEP_U[1] - 0.03), (z1 - 0.075, z1 - 0.02), (y - 0.01, y + 0.006), "hazard", lv=1)
+    r.anchor("Start", (0, PAD, 0), b.p)
 
 
-# ------------------------------------------------------------------ pad
-def pad(r, b, s):
-    q = plan(b.p)
-    q.ring((0, 0, 0), Z, WELL_R, PAD_R, PAD_LOW if r.lod < 2 else 3.124, PAD, "steel_dark", 48, 0.0, lv=2)
-    q.ring((0, 0, 0), Z, PAD_R - 0.10, PAD_R + 0.045, PAD_LOW + 0.05, PAD - 0.045, s.main, 48, lv=2)
-    q.screws((0, 0, PAD), Z, 2.36, 24, 0.016, phase=math.radians(7.5))
-    # girders under the pad: two crossing pairs and the ring beam at the columns
-    for a in range(4):
-        g = b.sub(Matrix.Rotation(math.pi / 2 * a, 4, 'Y'))
-        g.girder((-2.13, 3.17, 2.2), (2.13, 3.17, 2.2), Y, 0.20, 0.13, "graphite", lv=1)
-        g.girder((0.62, 3.19, 0.62), (2.05, 3.19, 2.05), Y, 0.18, 0.11, "graphite", lv=0)
-    # hook well
-    b.lathe((0, 0, 0), Y, [(WELL_R + 0.03, PAD_LOW + 0.05), (WELL_R + 0.03, WELL_LOW - 0.03), (0, WELL_LOW - 0.03)], "graphite_dark", 28, lv=1)
-    b.lathe((0, 0, 0), Y, [(0, WELL_LOW), (WELL_R - 0.012, WELL_LOW), (WELL_R - 0.012, PAD_LOW + 0.045), (WELL_R + 0.02, PAD_LOW + 0.045)], "graphite", 28, lv=1)
-    b.ring((0, 0, 0), Y, WELL_R - 0.018, WELL_R + 0.07, PAD - 0.05, PAD + 0.014, s.main, 32, 0.006, lv=2)
-    b.lathe((0, WELL_LOW - 0.01, 0), Y, [(0.11, 0), (0.11, 0.03), (0.07, 0.05), (0, 0.05)], s.glow, 14, lv=1)
-    for k in range(3):
-        a = math.radians(30 + 120 * k)
-        m = radial(b.p, (math.cos(a), 0, math.sin(a)))
-        m.span((WELL_R - 0.04, WELL_R - 0.002), (3.02, 3.38), (-0.025, 0.025), s.glow, lv=0)
-    # pad marks: foot ring, direction arrows, rim lights
-    q.ring((0, 0, 0), Z, 0.90, 1.17, PAD - 0.008, PAD + 0.005, "graphite", 40, lv=1)
-    q.ring((0, 0, 0), Z, 1.205, 1.25, PAD - 0.008, PAD + 0.006, "hull", 40, lv=1)
-    for k in range(8):
-        g = q.sub(Matrix.Rotation(math.radians(22.5 + 45 * k), 4, 'Z'))
-        # chevrons point outwards at the sender (goods leave) and inwards at the receiver (goods arrive)
-        t = 1 if s.up else -1
-        for u in (1.42, 1.62):
-            g.plate([(u + t * x, v) for x, v in ((-0.07, -0.13), (0.0, -0.13), (0.09, 0), (0.0, 0.13), (-0.07, 0.13), (0.02, 0))], PAD - 0.008, PAD + 0.005, s.main if u < 1.5 else "hull", lv=1 if u < 1.5 else 0)
-    for k in range(4):
-        for e in (-1, 1):
-            q.sub(Matrix.Rotation(math.radians(90 * k + e * 17), 4, 'Z')).arc(2.24, 2.29, -9, 9, PAD - 0.008, PAD + 0.008, s.glow, 6, lv=1)
-    # seams of the deck plates
-    for k in range(8):
-        g = q.sub(Matrix.Rotation(math.radians(45 * k), 4, 'Z'))
-        g.span((1.28, 1.56) if k % 2 == 0 else (1.28, 1.70), (-0.008, 0.008), (PAD - 0.008, PAD + 0.003), "graphite_dark")
-
-
-def pad_lights(r, b, s):
-    p = moving(r, "Landelichtring", (0, 3.508, 0), b.p, "Spin", Y, 45, "always", "ring of light round the hook well turns: this pad is in service")
-    f = Form(p)
-    f.ring((0, 0, 0), Y, 0.60, 0.80, PAD + 0.009, PAD + 0.024, "graphite", 36, lv=1)
-    for k in range(6):
-        f.sub(PLAN_M).sub(Matrix.Rotation(math.radians(60 * k), 4, 'Z')).arc(0.655, 0.745, -17, 17, PAD + 0.018, PAD + 0.030, s.glow if k % 2 == 0 else "hull", 8.5, lv=1)
-    p = moving(r, "Hubstrahllinse", (0, WELL_LOW + 0.09, 0), b.p, "Spin", Y, 60 if s.up else -60, "working", "lift beam lens in the hook well turns while goods move")
-    f = Form(p)
-    y = WELL_LOW + 0.055
-    f.ring((0, 0, 0), Y, 0.33, 0.43, y, y + 0.045, "steel", 28, 0.0, lv=1)
-    f.ring((0, 0, 0), Y, 0.36, 0.395, y + 0.02, y + 0.055, s.glow, 28)
-    f.ring((0, 0, 0), Y, 0.135, 0.175, y, y + 0.04, "steel", 16)
-    for k in range(3):
-        a = math.radians(120 * k)
-        f.beam((0.16 * math.cos(a), y + 0.02, 0.16 * math.sin(a)), (0.35 * math.cos(a), y + 0.02, 0.35 * math.sin(a)), 0.05, 0.026, s.main, Y)
+def deck_lights(r, b, s):
     for i in range(4):
-        x, _, z = polar(2.13, 24 + 90 * i)
-        b.ring((x, PAD, z), Y, 0.058, 0.095, -0.02, 0.022, "graphite", 14, lv=0)
-        p = moving(r, f"Landelicht{i}", (x, 3.506, z), b.p, "Slide", Y, 0.12, "power", "landing light rises from its collar when the station gets power")
+        x, z = (1.30 * (1 if i % 2 else -1), 1.30 * (1 if i < 2 else -1))
+        b.ring((x, SLAB, z), Y, 0.062, 0.105, -0.02, 0.026, "graphite", 14)
+        p = moving(r, f"Landelicht{i}", (x, SLAB + 0.02, z), b.p, "Slide", Y, 0.12, "power", "edge light rises out of the deck when the station gets power")
         g = at(p, (x, 0, z))
-        g.tube((0, 3.345, 0), (0, 3.485, 0), 0.036, "chrome", 10)
-        g.lathe((0, 0, 0), Y, [(0, 3.47), (0.048, 3.47), (0.048, 3.505), (0.03, 3.522), (0, 3.522)], s.glow, 12, lv=1)
+        g.tube((0, SLAB - 0.20, 0), (0, SLAB + 0.008, 0), 0.040, "chrome", 10)
+        g.lathe((0, 0, 0), Y, [(0, SLAB - 0.012), (0.050, SLAB - 0.012), (0.050, SLAB + 0.024), (0.03, SLAB + 0.040), (0, SLAB + 0.040)], s.glow, 12, lv=1)
 
 
-PLAN_M = F.PLAN
-
-
-def docking_arm(r, b, s, i):
-    """Landeklammer{i}: lies flat over the pad, rises 55 degrees and holds the drone with a short beam."""
-    d = (Vector((0, 0, 1)), Vector((1, 0, 0)), Vector((0, 0, -1)), Vector((-1, 0, 0)))[i]
+def clamp(r, b, s, i):
+    """Landeklammer{i}: fork on the inner side of the foot, upright at rest, laid over the foot plate while a drone is docked."""
+    d = clamp_dir(i)
     pivot = tuple(d * CLAMP_R + Vector((0, CLAMP_Y, 0)))
-    m = bone_frame(pivot, -d, Y, (-d).cross(Vector(Y)))                  # u towards the drone, v up
+    side = d.cross(Vector(Y))
+    m = bone_frame(pivot, d, Y, side)                                     # u outwards to the foot, v up
+    low = SLAB - CLAMP_Y
     g = Form(b.p, m)
-    g.span((-0.17, 0.13), (-0.055, -0.026), (-0.17, 0.17), "graphite", lv=1)
+    g.span((-0.20, 0.05), (low - 0.016, low + 0.022), (-0.155, 0.155), "graphite", lv=1)
     for e in (-1, 1):
-        g.plate([(-0.12, -0.04), (0.08, -0.04), (0.045, 0.045), (-0.045, 0.045)], *sorted((e * 0.105, e * 0.14)), s.dark, lv=1)
-        g.tube((0, 0, e * 0.135), (0, 0, e * 0.158), 0.026, "chrome", 8)
-        g.screw((-0.145, -0.026, e * 0.14), Y, 0.012)
-    # ram housing behind the hinge
-    g.span((-0.33, -0.15), (-0.05, 0.05), (-0.07, 0.07), "steel_dark", lv=1)
-    g.box((-0.24, 0.052, 0), (0.10, 0.012, 0.08), "hazard")
-    p = coded(r, f"Landeklammer{i}", pivot, b.p)
-    f = Form(p, m)
-    f.tube((0, 0, -0.095), (0, 0, 0.095), 0.0165, "steel", 10, lv=0)
+        g.plate([(-0.07, low + 0.01), (0.045, low + 0.01), (0.034, 0.030), (-0.034, 0.030)], *sorted((e * 0.118, e * 0.146)), "graphite")
+    g.span((-0.185, -0.085), (low + 0.01, 0.028), (-0.075, 0.075), "steel_dark")           # drive that turns the fork
+    p = coded(r, CLAMPS[i], pivot, b.p)
+    f = Form(p, Matrix.Translation(pivot) @ Matrix.Rotation(-math.radians(CLAMP_TURN), 4, Vector(clamp_axis(i))) @ Matrix.Translation(-Vector(pivot)) @ m)
+    f.tube((0, 0, -0.130), (0, 0, 0.130), 0.015, "chrome", 10)
+    f.tube((0, 0, -0.106), (0, 0, 0.106), 0.032, s.dark, 10, lv=1)
     for e in (-1, 1):
-        f.plate([(-0.018, -0.012), (0.08, -0.012), (0.40, 0.0), (0.40, 0.052), (0.08, 0.062), (0, 0.02), (-0.018, 0.012)], *sorted((e * 0.05, e * 0.085)), s.main, lv=1)
-    f.span((0.10, 0.40), (0.008, 0.040), (-0.055, 0.055), "graphite", lv=1)
-    f.span((0.15, 0.34), (0.036, 0.050), (-0.022, 0.022), s.glow, lv=0)
-    f.span((0.385, 0.55), (-0.010, 0.075), (-0.095, 0.095), "graphite", lv=1)
-    f.lathe((0.53, 0.033, 0), X, [(0, 0), (0.036, 0), (0.05, 0.07), (0.042, 0.07), (0.03, 0.035), (0, 0.035)], "steel", 12, lv=0)
-    f.lathe((0.53, 0.033, 0), X, [(0, 0.03), (0.024, 0.03), (0.018, 0.055), (0, 0.06)], s.glow, 10)
-    for e in (-1, 1):
-        f.span((0.52, 0.60), (-0.004, 0.062), sorted((e * 0.066, e * 0.088)), "rubber")
+        f.plate([(-0.020, -0.020), (0.24, -0.020), (0.265, 0.0), (0.24, 0.018), (-0.020, 0.025)], *sorted((e * 0.045, e * 0.098)), s.main, lv=1)
 
 
-# ------------------------------------------------------------------ devices on the heads
+# ------------------------------------------------------------------ tank, port, pipe
+def tank(r, b, s):
+    """Buffer tank with the sight strip towards the operating side. Fuellstand: pivot at its foot (0.02 .. 1)."""
+    g = at(b.p, (TANK_X, 0, 0))
+    g.drum((0, FL, 0), Y, [(0.38, 0), (0.38, 0.05), (0.32, 0.05), (0.32, 0.28), (0, 0.28)], "graphite", 24, lv=1)
+    hull = [(0, 0.34), (0.30, 0.34), (TANK_R, 0.44), (TANK_R, TANK_TOP - 0.22), (0.24, TANK_TOP - 0.03), (0, TANK_TOP)]
+    g.lathe((0, 0, 0), Y, hull if r.lod < 2 else [(0, FL - 0.02), (TANK_R, FL - 0.02), hull[3], (0, TANK_TOP)], "steel", 28, lv=2)
+    for y in (0.50, 1.57):
+        g.ring((0, y, 0), Y, TANK_R - 0.02, TANK_R + 0.022, 0, 0.09, s.main, 28, lv=1)
+        for k in range(8):                                                                   # the joints of the three shells
+            a = math.radians(11.25 + 45 * k)
+            g.screw((math.cos(a) * (TANK_R + 0.018), y + 0.045, math.sin(a) * (TANK_R + 0.018)), (math.cos(a), 0, math.sin(a)), 0.016)
+    sight(r, b, s, TANK_X, TANK_R, *LEVEL_Y)
+
+
+def sight(r, b, s, x, radius, y0, y1):
+    """Sight strip on the +z side of an upright tank (axis at x, z = 0): Fuellstand between y0 and y1, holder, guards, quarter marks."""
+    g = at(b.p, (x, 0, 0))
+    z = radius + 0.065
+    g.span((-0.108, 0.108), (y0 - 0.08, y1 + 0.08), (radius - 0.10, radius + 0.008), "graphite_dark", lv=1)
+    for v0, v1 in ((y0 - 0.09, y0 - 0.008), (y1 + 0.008, y1 + 0.09)):
+        g.span((-0.115, 0.115), (v0, v1), (radius - 0.02, z + 0.065), "graphite", lv=1)
+    for e in (-1, 1):
+        g.tube((e * 0.090, y0 - 0.03, z + 0.02), (e * 0.090, y1 + 0.03, z + 0.02), 0.013, "chrome", 6)
+    for k in range(1, 4):
+        v = y0 + (y1 - y0) * k / 4
+        g.span((0.055, 0.105), (v - 0.010, v + 0.010), (radius, radius + 0.020), "hull")
+    p = coded(r, "Fuellstand", (x, y0, z), b.p)
+    at(p, (x, 0, z)).lathe((0, 0, 0), Y, [(0, y0), (0.048, y0), (0.048, y1), (0, y1)], s.glow, 12, lv=2)
+
+
+def port(r, b, s, anchor, point, lens, hint):
+    """Beam lens on the outer side of the tank at the height of `point`."""
+    F.wave_lens(r, b.p, lens, (-2.93, point[1], 0), (-1, 0, 0), 0.275, s.main, 90 if s.sends else -90, hint, glow=s.glow, back=0.30)
+    r.anchor(anchor, point, b.p)
+
+
+def feed(r, b, s):
+    """Pipe along the edge of the base: foot of the tank to the slewing column of the arm."""
+    x, z = ARM_PIVOT[0], ARM_PIVOT[2]
+    b.line([(TANK_X, PIPE_Y, -0.20), (TANK_X, PIPE_Y, z), (x, PIPE_Y, z)], 0.072, "steel", 0.22, 12, lv=1)
+    for c, way in (((TANK_X, PIPE_Y, -0.50), Z), ((TANK_X, PIPE_Y, -1.55), Z), ((-1.95, PIPE_Y, z), X), ((-0.72, PIPE_Y, z), X)):
+        b.ring(c, way, 0.06, 0.098, -0.03, 0.03, s.main, 14)
+    for c, size in (((TANK_X, 0.15, -1.05), (0.20, 0.10, 0.10)), ((-1.35, 0.15, z), (0.10, 0.10, 0.20))):
+        b.box(c, size, "graphite")
+
+
+# ------------------------------------------------------------------ loading arm
+def arm_frame():
+    """Takes points of the docked pose (model space) to the parked pose the part is modelled in."""
+    c = Vector(ARM_PIVOT)
+    return Matrix.Translation(c) @ Matrix.Rotation(-math.radians(ARM_TURN), 4, 'Y') @ Matrix.Translation(-c)
+
+
+def coupling(docked):
+    """Kupplung in model space, docked or parked."""
+    c = Vector((0, PAD, 0)) + Vector(CRATE)
+    return c if docked else arm_frame() @ c
+
+
 def loading_arm(r, b, s):
-    """Ladearm: beam projector (sender) or suction hood (receiver) that lowers over the rim of the pad while a drone is docked."""
+    """Ladearm: pipe from the swivel on its column round the rear left leg of the drone to the fork with two mouths."""
     x, y, z = ARM_PIVOT
-    g = at(b.p, (x, 0, z))
-    g.drum((0, HEAD_TOP, 0), Y, [(0.27, 0), (0.27, 0.04), (0.21, 0.065), (0, 0.065)], "graphite", 20, lv=1)
-    g.screws((0, HEAD_TOP + 0.04, 0), Y, 0.24, 8, 0.013)
-    d = radial(b.p, (-1, 0, -1)).shift(-math.hypot(x, z), 0, 0)            # u towards the pad, origin on the column axis
-    for e in (-1, 1):
-        d.plate([(-0.14, HEAD_TOP - 0.015), (0.12, HEAD_TOP - 0.015), (0.055, y + 0.05), (-0.055, y + 0.05)], *sorted((e * 0.105, e * 0.145)), s.main, lv=2)
-        d.tube((0, y, e * 0.14), (0, y, e * 0.17), 0.04, "chrome", 10)
+    t = y - FL - 0.135                                                                       # bearing under the swivel
+    b.drum((x, FL, z), Y, [(0.20, 0), (0.20, 0.03), (0.115, 0.03), (0.115, t - 0.065), (0.165, t - 0.035), (0.165, t), (0, t)] if r.lod < 2
+           else [(0.125, 0), (0.125, t), (0, t)], "graphite", 18, lv=2)
+    b.screws((x, FL + 0.03, z), Y, 0.165, 6, 0.014)
+    b.tube((x + 0.205, y - 0.40, z), (x + 0.205, y - 0.16, z), 0.055, "steel_dark", 12)     # slewing motor at the collar
+    b.span((x + 0.08, x + 0.20), (y - 0.335, y - 0.215), (z - 0.045, z + 0.045), "graphite")
     p = coded(r, "Ladearm", ARM_PIVOT, b.p)
-    a = math.radians(ARM_ELEV)
-    u = Vector((-math.cos(a) / math.sqrt(2), math.sin(a), -math.cos(a) / math.sqrt(2)))
-    side = Vector((-1, 0, -1)).normalized().cross(Vector(Y))
-    f = Form(p, bone_frame(ARM_PIVOT, u, side.cross(u), side))
-    f.tube((0, 0, -0.095), (0, 0, 0.095), 0.065, "graphite", 14, lv=1)
-    n = ARM_LEN
-    f.plate([(-0.03, -0.036), (0.10, -0.055), (n - 0.36, -0.035), (n - 0.36, 0.035), (0.10, 0.07), (-0.03, 0.036)], -0.06, 0.06, s.main, 0.0, lv=2)
-    f.plate([(0.14, -0.025), (n - 0.46, -0.012), (n - 0.46, 0.014), (0.14, 0.035)], -0.067, 0.067, "graphite", lv=0)
-    f.span((n - 0.40, n - 0.22), (-0.055, 0.055), (-0.075, 0.075), "graphite", lv=1)
-    if s.up:
-        # beam projector: three fins round a lens
-        f.lathe((n - 0.24, 0, 0), X, [(0, 0), (0.055, 0), (0.055, 0.06), (0.088, 0.17), (0.088, 0.21), (0.075, 0.21), (0.05, 0.13), (0, 0.13)], "steel", 18, lv=1)
-        f.lathe((n - 0.24, 0, 0), X, [(0, 0.12), (0.046, 0.12), (0.036, 0.165), (0, 0.18)], s.glow, 14, lv=1)
-        f.ring((n - 0.24, 0, 0), X, 0.06, 0.098, 0.165, 0.195, s.main, 18)
-    else:
-        # suction hood
-        f.lathe((n - 0.24, 0, 0), X, [(0, 0), (0.07, 0), (0.07, 0.05), (0.10, 0.20), (0.10, 0.24), (0.088, 0.24), (0.058, 0.07), (0, 0.07)], "steel_dark", 18, lv=1)
-        f.ring((n - 0.24, 0, 0), X, 0.094, 0.112, 0.205, 0.228, s.main, 18, lv=1)
-        f.lathe((n - 0.24, 0, 0), X, [(0, 0.06), (0.04, 0.06), (0.03, 0.09), (0, 0.10)], s.glow, 12)
-    # counterweight and supply hose
-    f.span((-0.27, -0.04), (-0.035, 0.035), (-0.045, 0.045), "graphite", lv=1)
-    f.span((-0.34, -0.17), (-0.065, 0.065), (-0.085, 0.085), "steel_dark", 0.0, lv=1)
-    f.line([(0.02, 0.055, 0.03), (0.14, 0.115, 0.03), (0.40, 0.085, 0.03), (n - 0.44, 0.07, 0.03), (n - 0.32, 0.045, 0.03)], 0.016, "hose", 0.08)
-    f.box((0.40, 0.066, 0.03), (0.035, 0.06, 0.055), "graphite")
+    f = Form(p, arm_frame())
+    f.lathe((x, y, z), Y, [(0, -0.125), (0.155, -0.125), (0.155, -0.085), (0.125, -0.07), (0.125, 0.10), (0.09, 0.13), (0, 0.13)], "graphite", 18, lv=1)
+    f.line([(x, y, z), (ARM_X, y, -1.50), (ARM_X, y, FORK + 0.07)], 0.078, s.main, 0.26, 12, lv=2)
+    f.ring((ARM_X, y, -1.02), Z, 0.06, 0.108, -0.032, 0.032, "graphite", 16, lv=0)
+    f.ring((ARM_X, y, -0.42), Z, 0.06, 0.108, -0.032, 0.032, "graphite", 16, lv=0)
+    f.ring((ARM_X, y, FORK + 0.055), Z, 0.05, 0.092, 0, 0.032, "graphite", 16, lv=0)         # blind flange
+    f.lathe((ARM_X, y, FORK + 0.05), Z, [(0, 0), (0.06, 0), (0.06, 0.03), (0, 0.03)], "graphite", 12, lv=0)
+    end = CRATE[0]
+    for e in (-1, 1):
+        c = (0, y, e * FORK)
+        f.tube((ARM_X, y, e * FORK), (end - 0.15, y, e * FORK), 0.043, "graphite", 12, lv=1)
+        f.ring(c, X, 0.036, 0.066, ARM_X + 0.085, ARM_X + 0.115, "graphite", 12)
+        if s.sends:                                                                          # filling mouth: narrows to the crate
+            f.lathe(c, X, [(0, end - 0.18), (0.066, end - 0.18), (0.066, end - 0.10), (0.050, end - 0.03), (0, end - 0.03)], "steel_dark", 14, lv=1)
+            f.lathe(c, X, [(0, end - 0.055), (0.060, end - 0.055), (0.060, end), (0.038, end), (0.038, end - 0.04), (0, end - 0.04)], "rubber", 14, lv=0)
+        else:                                                                                # suction bell: widens to the crate
+            f.lathe(c, X, [(0, end - 0.18), (0.050, end - 0.18), (0.066, end - 0.03), (0, end - 0.03)], "steel_dark", 14, lv=1)
+            f.lathe(c, X, [(0, end - 0.055), (0.072, end - 0.055), (0.072, end), (0.054, end), (0.042, end - 0.04), (0, end - 0.04)], "rubber", 14, lv=0)
+    r.anchor("Kupplung", tuple(coupling(False)), p, 90.0 - ARM_TURN)
+    # the flow: a core of light in both mouths and a sleeve on each tube behind them, only shown while goods run
+    g = Form(coded(r, "Strom", tuple(coupling(False)), p), arm_frame())
+    for e in (-1, 1):
+        c = (0, y, e * FORK)
+        g.lathe(c, X, [(0, end - 0.046), (0.030, end - 0.046), (0.030, end + 0.006), (0.018, end + 0.014), (0, end + 0.014)], s.glow, 10, lv=1)
+        g.ring(c, X, 0.036, 0.058, end - 0.245, end - 0.195, s.glow, 12, lv=1)
 
 
-def devices(r, b, s):
-    # warning light on its post: turns fast while a drone is near or docked
-    x = -COL
-    b.drum((x, HEAD_TOP, x), Y, [(0.18, 0), (0.18, 0.035), (0.148, 0.06), (0.148, 0.22), (0, 0.22)], "graphite", 16, lv=2)
-    b.ring((x, HEAD_TOP + 0.09, x), Y, 0.138, 0.16, 0, 0.06, "hazard", 16)
-    F.beacon(r, b.p, (x, HEAD_TOP + 0.22, x), "Warnleuchte")
-    b.drum((x, HEAD_TOP, COL), Y, [(0.18, 0), (0.18, 0.03), (0.13, 0.05), (0.13, 0.20), (0, 0.20)], "steel_dark", 16, lv=1)
-    F.radar(r, b.p, (x, HEAD_TOP + 0.20, COL), 50, "power", 0.31)
-    F.windsock(r, b.p, (COL, HEAD_TOP, -COL), 0.60)
-    b.drum((-1.1, PAD, -1.85), Y, [(0.17, 0), (0.17, 0.018), (0, 0.018)], "steel_dark", 16)
-    F.dish(r, b.p, (-1.1, PAD + 0.018, -1.85), 0.17)
-    # rails between the heads (the ladder side stays open)
-    for a, c in (((-0.62, PAD, -2.32), (0.98, PAD, -2.32)), ((-2.32, PAD, -0.98), (-2.32, PAD, 0.98)), ((-0.98, PAD, 2.32), (0.98, PAD, 2.32))):
-        F.railing(b, (a, c), 0.42, post=0.5)
+# ------------------------------------------------------------------ mast and perches
+def mast(r, b, s, perches=True):
+    """perches=False (receiver): no flanges for the waiting places and no board, its level marks sit on the store."""
+    x, z = MAST
+    q = plan(b.p).sub(Matrix.Translation((x, z, 0)))
+    q.plate(F.square(0.28, 0.06), FL - 0.02, FL + 0.05, "graphite", lv=1)
+    for a in (-0.22, 0.22):
+        for c in (-0.22, 0.22):
+            q.screw((a, c, FL + 0.05), Z, 0.022)
+    q.plate(F.square(0.13, 0.035), FL - 0.01 if r.lod < 2 else FL - 0.02, MAST_TOP, "graphite", lv=2)
+    for _, (px, h, _) in PERCHES if perches else ():                                         # flanges the perches are bolted to
+        q.plate(F.square(0.165, 0.045), h - 0.40, h - 0.09, "steel_dark", lv=1)
+        e = 1 if px > 0 else -1
+        for v in (h - 0.35, h - 0.14):
+            for w in (-0.11, 0.11):
+                b.screw((x + e * 0.165, v, z + w), (e, 0, 0), 0.014)
+    f = at(b.p, (x, 0, z))
+    f.glow((-0.035, 0.035), (0.85, 1.85), (0.11, 0.146), s.glow)                            # lights the deck from behind
+    # yoke: approach light on the left, status lamp on the right, beacon on top, board with one mark per drone below
+    f.span((-0.66, 0.66), (3.42, 3.52), (-0.065, 0.065), "graphite", lv=1)
+    f.lathe((-0.50, 3.52, 0), Y, [(0, 0.005), (0.115, 0.005), (0.115, 0.05), (0.095, 0.07), (0, 0.07)], "graphite", 14, lv=1)
+    f.lathe((-0.50, 3.52, 0), Y, [(0, 0.06), (0.080, 0.06), (0.080, 0.15), (0.05, 0.19), (0, 0.19)], s.glow, 14, lv=1)
+    F.beacon(r, b.p, (x, MAST_TOP, z), "Warnleuchte")
+    b.tube((0.50, 3.50, z), (0.50, 3.58, z), 0.045, "graphite", 10)
+    F.status_lamp(r, b.p, (0.50, 3.76, z))
+    if perches:
+        F.level_marks(r, b.p, (-0.3, 3.10, z + 0.155), 3, 0.3)
 
 
-# ------------------------------------------------------------------ service wall on the right
-def service_wall(r, b, s):
-    f = wall(b.p, "right", 0)
-    f.sheet((-2.10, 2.10), (FL - 0.02, 3.12), (2.16, 2.26), [], "steel_dark", lv=2)
-    f.span((-2.04, 2.04), (FL - 0.015, 0.66), (2.24, 2.36), "graphite", 0.015, lv=1)
-    for k, c in enumerate((-1.4, 1.4)):
-        f.pierced(cut_rect(c - 0.60, c + 0.60, 0.74, 2.42, 0.14), 0.445, 2.24, 2.44, "steel", 28, (c, 1.70), 0.012, lv=2)
-        F.fan(r, b.p, f"Luefter{k}", (2.54, 1.70, -c), X, 0.40, (360, 420)[k], "power", "wall fan of the station", s.main)
-        for u in (c - 0.50, c + 0.50):
-            for v in (0.84, 2.32):
-                f.screw((u, v, 2.44), Z, 0.018)
-        f.armour((c - 0.60, c + 0.60), (2.48, 2.96), (2.24, 2.31), "steel_dark", 0.05, bolts=False)
-        f.vent((c - 0.42, c + 0.42), (2.56, 2.88), (2.29, 2.34), 4)
-        f.span((c - 0.40, c + 0.40), (0.86, 0.94), (2.42, 2.452), s.main, lv=0)
-    f.span((-0.40, 0.40), (0.70, 3.04), (2.24, 2.32), "graphite", lv=1)
-    F.ladder(f, (0, FL - 0.02, 2.60), 3.72, 0.40, 0.29, 0.24, 0.0)
-    for v in (0.75, 1.55, 2.35, 3.0):
-        for e in (-1, 1):
-            f.beam((e * 0.20, v, 2.30), (e * 0.20, v, 2.606), 0.052, 0.034, "graphite")
-    for u in (-0.62, 0.62):
-        f.line([(u, 0.60, 2.345), (u, 0.76, 2.40), (u, 1.6, 2.40), (u, 2.90, 2.40), (u, 3.06, 2.24)], 0.024, "hose" if u < 0 else s.main, 0.06)
-
-
-# ------------------------------------------------------------------ front instruments
-def fill_column(r, b, s):
-    """Fuellstand: column of light behind three bars, scaled from its foot (LogisticsRig: 0.02 .. 1)."""
-    x, z = -2.15, 2.70
-    g = at(b.p, (x, 0, z))
-    g.drum((0, FL, 0), Y, [(0.15, 0), (0.15, 0.05), (0.12, 0.08), (0.12, 0.125), (0, 0.125)], "graphite", 16, lv=1)
-    g.lathe((0, 0, 0), Y, [(0, 1.815), (0.12, 1.815), (0.12, 1.86), (0.09, 1.90), (0, 1.90)], "graphite", 16, lv=1)
-    g.ring((0, 0, 0), Y, 0.112, 0.132, 1.825, 1.85, s.main, 16)
-    g.span((-0.085, 0.085), (FL + 0.02, 1.86), (-0.15, -0.095), "graphite_dark", lv=1)
-    for a in (35, 145):
-        c, e = math.cos(math.radians(a)) * 0.105, math.sin(math.radians(a)) * 0.105
-        g.tube((c, 0.34, e), (c, 1.84, e), 0.010, "chrome", 6)
-    for k in range(7):
-        g.box((0.10, 0.46 + 0.21 * k, -0.085), (0.05 if k % 3 else 0.075, 0.016, 0.03), "hull")
-    p = coded(r, "Fuellstand", (x, 0.38, z), b.p)
-    at(p, (x, 0, z)).lathe((0, 0, 0), Y, [(0, 0.38), (0.078, 0.38), (0.078, 1.80), (0, 1.80)], s.glow, 14, lv=2)
-
-
-def instruments(r, b, s):
-    f = at(b.p, (2.30, 0, 0))
-    f.span((-0.13, 0.13), (FL - 0.02, 0.80), (2.63, 2.73), "graphite", lv=2)
-    f.plate(cut_rect(-0.25, 0.25, 0.74, 1.76, 0.07), 2.62, 2.765, "steel_dark", 0.012, lv=2)
-    f.plate([(-0.27, 1.70), (0.27, 1.70), (0.27, 1.735), (0.20, 1.79), (-0.20, 1.79), (-0.27, 1.735)], 2.60, 2.845, s.main, lv=1)
-    F.dial(r, b.p, "Zeiger0", (2.30, 1.45, 2.81), Z, 0.165, scale=s.glow)
-    F.dial(r, b.p, "Messzeiger0", (2.30, 1.03, 2.81), Z, 0.12, "power", -150, "pressure of the lift beam builds up when the station gets power", s.glow)
-    for k in range(4):
-        f.box((-0.15 + 0.10 * k, 0.81, 2.768), (0.055, 0.035, 0.022), (s.glow, s.glow, "glow_amber", "graphite_dark")[k])
-    f.line([(0.06, 0.78, 2.70), (0.20, 0.72, 2.70), (0.32, 0.50, 2.70), (0.40, 0.27, 2.72), (0.45, 0.27, 2.75)], 0.018, "hose", 0.08)
-    # status lamp on its own post
-    x, z = 2.75, 2.75
-    F.foot(b, x, FL, z, 0.12)
-    b.tube((x, FL - 0.02, z), (x, 1.82, z), 0.034, "graphite", 10, lv=2)
-    b.ring((x, 1.52, z), Y, 0.028, 0.05, 0, 0.09, s.main, 10)
-    F.status_lamp(r, b.p, (x, 2.0, z))
-
-
-def sign(b, s, w):
-    """Direction board: an arrow up out of the tray (sender) or down into the tray (receiver); w = its back."""
-    (u0, u1), (v0, v1) = SIGN
-    f = wall(b.p, "front", 0)
-    f.plate(cut_rect(u0, u1, v0, v1, 0.16), w, w + 0.06, "graphite", 0.012, lv=2)
-    f.plate(cut_rect(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, 0.14), w + 0.03, w + 0.075, s.main, lv=2)
-    c = (u0 + u1) / 2
-    lo = v0 + 0.36
-    arrow = [(-0.10, 0), (0.10, 0), (0.10, 0.34), (0.27, 0.34), (0, 0.72), (-0.27, 0.34), (-0.10, 0.34)]
-    if not s.up:
-        arrow = [(u, 0.72 - v) for u, v in arrow]
-    f.plate([(c + u, lo + v) for u, v in arrow], w + 0.06, w + 0.088, "hull", lv=2)
-    tray = [(-0.36, 0.0), (0.36, 0.0), (0.36, 0.27), (0.27, 0.27), (0.27, 0.09), (-0.27, 0.09), (-0.27, 0.27), (-0.36, 0.27)]
-    f.plate([(c + u, v0 + 0.17 + v) for u, v in tray], w + 0.06, w + 0.088, "hull", lv=1)
-    for u in (u0 + 0.13, u1 - 0.13):
-        f.span((u - 0.02, u + 0.02), (v0 + 0.74, v1 - 0.22), (w + 0.06, w + 0.09), s.glow, lv=0)
+def perch(r, b, s, k):
+    """Waiting place k (0, 1): grid platform on a cantilever from the mast, drawn into the level mark Stufe{k + 2}."""
+    name, (px, h, pz) = PERCHES[k]
+    p = next(q for q in r.parts if q.name == f"Stufe{k + 2}")
+    e, (mx, mz) = (1 if px > 0 else -1), MAST
+    hx, hz = 0.84, 0.895
+    q = plan(p).sub(Matrix.Translation((px, pz, 0)))
+    cut = 0.12 if r.lod < 2 else 0
+    q.annulus(F.cut_rect(-hx, hx, -hz, hz, cut), F.cut_rect(-hx + 0.09, hx - 0.09, -hz + 0.09, hz - 0.09, cut * 0.67), h - 0.12, h - 0.004, "graphite", lv=2)
+    q.annulus(F.cut_rect(-hx - 0.01, hx + 0.01, -hz - 0.01, hz + 0.01, 0.125), F.cut_rect(-hx + 0.04, hx - 0.04, -hz + 0.04, hz - 0.04, 0.10), h - 0.085, h - 0.04, s.main, lv=1)
+    n = 13
+    for i in range(n):                                                                       # grating: one sees the drone from below
+        v = (i - (n - 1) / 2) * 0.122
+        q.span((-hx + 0.05, hx - 0.05), (v - 0.011, v + 0.011), (h - 0.055, h - 0.010), "steel_dark")
+    for foot in FEET:
+        u, v = foot.x, foot.z
+        q.plate([(u + a, v + c) for a, c in F.square(0.095, 0.03)], h - 0.035, h, "steel", lv=0)
+    # cantilever below the platform and the brace to its front corner
+    f = at(p, (mx, 0, mz))
+    f.plate([(e * a, v) for a, v in ((0.11, h - 0.37), (0.11, h - 0.11), (2.96, h - 0.11), (2.96, h - 0.17), (1.30, h - 0.23))][::e], -0.045, 0.045, s.main, lv=2)
+    f.beam((e * 0.10, h - 0.185, 0.02), (e * 1.72, h - 0.185, 1.36), 0.08, 0.13, "graphite", lv=1)
+    r.anchor(name, (px, h, pz), b.p)
 
 
 def desk(r, b, s):
-    F.desk(r, b.p, -1.2, 2.82, 0.98, FL, s.main, 0.96)
+    F.desk(r, b.p, -1.2, 2.82, 0.98, FL, s.main, 0.96, holo=False)
+    b.span((-1.27, -1.13), (FL - 0.02, FL + 0.045), (1.55, 2.56), "graphite")               # conduit to the deck
     r.anchor("Bedienpult", (-1.2, 1.05, 2.82), b.p)
 
 
-def colliders(r):
+def colliders(r, store=True):
+    """The room over the deck stays free: the drone lands there, and the player can walk up the steps. store=False: tank and pipe
+    belong to the caller."""
     box = r.collider
-    box("Sockel", (0, 0.12, 0), (5.9, 0.24, 5.9))
-    box("Halle", (0, 1.87, 0), (5.0, 3.26, 5.0))
-    box("Pult", (-1.2, 0.72, 2.66), (1.12, 0.96, 0.52))
-    box("Schauglas", (-2.15, 1.08, 2.66), (0.34, 1.7, 0.34))
-    box("Instrumente", (2.3, 1.02, 2.72), (0.52, 1.56, 0.26))
-    box("Lampe", (2.75, 1.2, 2.75), (0.34, 1.96, 0.34))
-    box("Poller", (-2.7, 0.37, 2.7), (0.26, 0.26, 0.26))
-    box("Leiter", (2.6, 1.9, 0.0), (0.42, 3.3, 0.56))
-    box("Luefter", (2.54, 1.7, 0.0), (0.28, 1.0, 3.7))
-    box("Ladearm", (1.9, 3.85, 1.9), (0.9, 0.6, 0.9))
-    box("Leuchtfeuer", (-2.2, 3.82, -2.2), (0.34, 0.64, 0.34))
-    box("Radar", (-2.2, 3.8, 2.2), (0.4, 0.6, 0.4))
-    box("Windsack", (2.2, 3.8, -2.2), (0.3, 0.64, 0.3))
-    box("Antenne", (-1.1, 3.8, -1.85), (0.8, 0.6, 0.5))
+    box("Sockel", (0, FL / 2, 0), (5.9, FL, 5.9))
+    box("Deck", (0, (FL + PAD) / 2, 0), (2 * DECK, PAD - FL, 2 * (DECK - DECK_CUT)))
+    box("DeckVorn", (0, (FL + PAD) / 2, DECK - DECK_CUT / 2), (2 * (DECK - DECK_CUT / 2), PAD - FL, DECK_CUT))
+    box("DeckHinten", (0, (FL + PAD) / 2, DECK_CUT / 2 - DECK), (2 * (DECK - DECK_CUT / 2), PAD - FL, DECK_CUT))
+    for k, (z0, z1, y) in enumerate(STEPS):
+        box(f"Tritt{k}", (sum(STEP_U) / 2, (FL + y) / 2, (z0 + z1) / 2), (STEP_U[1] - STEP_U[0], y - FL, z1 - z0))
+    if store:
+        box("Tank", (TANK_X, (FL + TANK_TOP) / 2, 0.03), (0.84, TANK_TOP - FL, 0.90))
+        box("LeitungTank", (TANK_X, 0.215, -1.28), (0.20, 0.19, 1.80))
+        box("LeitungArm", (-1.45, 0.215, ARM_PIVOT[2]), (1.90, 0.19, 0.20))
+    box("Armsaeule", (ARM_PIVOT[0], 0.70, ARM_PIVOT[2]), (0.34, 1.16, 0.34))
+    box("Mast", (MAST[0], 1.93, MAST[1]), (0.34, 3.62, 0.34))
+    box("Pult", (-1.2, 0.60, 2.66), (1.12, 0.96, 0.52))
 
 
-def frame(r, s):
-    """Everything both stations have. Returns the pen on Rumpf."""
+def yard_station(r, s, anchor, point, lens, hint):
+    """Everything a station has. `anchor`, `point`, `lens`, `hint`: see port(). Returns the pen on Rumpf."""
     r.rig = RIG
     p = r.part("Rumpf")
     b = Form(p)
-    plinth(r, b, s)
-    columns(r, b, s)
-    pad(r, b, s)
-    pad_lights(r, b, s)
+    yard(r, b, s)
+    deck_lights(r, b, s)
     for i in range(4):
-        docking_arm(r, b, s, i)
+        clamp(r, b, s, i)
+    tank(r, b, s)
+    port(r, b, s, anchor, point, lens, hint)
+    feed(r, b, s)
     loading_arm(r, b, s)
-    devices(r, b, s)
-    service_wall(r, b, s)
-    fill_column(r, b, s)
-    instruments(r, b, s)
+    mast(r, b, s)
+    for k in range(2):
+        perch(r, b, s, k)
     desk(r, b, s)
-    F.level_marks(r, p, LEVELS_AT, 3, 0.3)
-    r.anchor("Start", (0, PAD, 0), p)
     colliders(r)
     install_pose(r)
     return b
-
-
-# ------------------------------------------------------------------ goods
-ROCKS = ("iron", "steel_dark", "brass", "steel", "petrol", "rubber")
-
-
-def lump(f, c, radius, k, lv=1):
-    """Lump of rubble: a squashed, skewed crystal shape (closed, 5 to 6 sides)."""
-    ax = Vector((math.sin(k * 1.7), 1.2, math.cos(k * 2.3))).normalized()
-    f.lathe(tuple(c), tuple(ax), [(0, -radius * 0.85), (radius * 0.75, -radius * 0.5), (radius, radius * 0.12), (radius * 0.6, radius * 0.72), (0, radius * 0.9)],
-            ROCKS[k % len(ROCKS)], 6, lv=lv)
-
-
-def helix(r, b, name, centre, y0, y1, radius, count, turns, s, code, amount, signal, hint, size=0.085):
-    """Lumps on a helix round a rod of light. When it spins against its own winding, the goods seem to rise (or to sink)."""
-    x, z = centre
-    p = coded(r, name, (x, y0, z), b.p) if code else moving(r, name, (x, y0, z), b.p, "Spin", Y, amount, signal, hint)
-    f = at(p, (x, 0, z))
-    f.tube((0, y0, 0), (0, y1, 0), (radius - size * 0.72) * (1 if r.lod == 0 else 1.18), s.glow, 12, lv=1)
-    for k in range(count):
-        t = (k + 0.5) / count
-        a = 2 * math.pi * turns * t
-        lump(f, (radius * math.sin(a), y0 + size + (y1 - y0 - 2 * size) * t, radius * math.cos(a)), size * (0.85 + 0.3 * ((k * 7) % 5) / 4), k)
-    return p

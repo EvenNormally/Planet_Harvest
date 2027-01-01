@@ -124,20 +124,52 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(restA.y, gateA.localPosition.y, .001f, "gate A shut");
         }
 
-        [Test]
-        public void TheStationClampsAndArmCloseWhileACourierIsDocked()
+        /// <summary>
+        /// The deck of a drone station (#639): the clamps hold the drone, the arm slews until its coupling meets the side of the
+        /// crate in the drone's claw (0.42 m beside the middle of the deck, 0.65 m above it), its light shows only while
+        /// material runs, and at rest everything is clear of the deck again.
+        /// </summary>
+        [TestCase(BuildingKind.DroneSender)]
+        [TestCase(BuildingKind.DroneReceiver)]
+        public void TheStationHoldsTheDroneAndItsArmMeetsTheCrate(BuildingKind kind)
         {
-            var model = Spawn(BuildingKind.DroneSender, out _);
-            var rig = new LogisticsRig(BuildingKind.DroneSender, model);
+            var model = Spawn(kind, out var points);
+            var rig = new LogisticsRig(kind, model);
             var clamp = ModelLibrary.Find(model, "Landeklammer0");
             var arm = ModelLibrary.Find(model, "Ladearm");
-            for (int i = 0; i < 60; i++) rig.Step(1 / 30f, new LogisticsRigInput { Docked = true, Outlet = -1 });
+            var coupling = ModelLibrary.Find(model, "Kupplung");
+            var stream = ModelLibrary.Find(model, "Strom");
+            Assert.IsNotNull(clamp, "clamps");
+            Assert.IsNotNull(arm, "arm");
+            Assert.IsNotNull(coupling, "coupling at the mouth of the arm");
+            Assert.IsNotNull(stream, "light in the coupling");
+            Assert.IsTrue(coupling.IsChildOf(arm), "the coupling rides on the arm");
+            Assert.IsTrue(points.Launch, "deck");
+            var geometry = LogisticsRig.GeometryOf(kind);
+            Quaternion rest = arm.localRotation;
+            Vector3 deck = model.InverseTransformPoint(points.Launch.position);
+            Vector3 parked = model.InverseTransformPoint(coupling.position);
+            Assert.Greater(new Vector2(parked.x - deck.x, parked.z - deck.z).magnitude, 1.3f, "parked clear of the drone");
+            for (int i = 0; i < 60; i++)
+                rig.Step(1 / 30f, new LogisticsRigInput { Docked = true, Clamp = 1, Arm = 1, Flow = true, Outlet = -1 });
             Assert.AreEqual(1, rig.Dock, 1e-4f);
-            Assert.AreEqual(LogisticsRig.GeometryOf(BuildingKind.DroneSender).Clamp, Quaternion.Angle(Quaternion.identity, clamp.localRotation), .5f);
-            Assert.AreEqual(LogisticsRig.GeometryOf(BuildingKind.DroneSender).Arm, Quaternion.Angle(Quaternion.identity, arm.localRotation), .5f);
+            Assert.AreEqual(1, rig.Swing, 1e-4f);
+            Assert.AreEqual(geometry.Clamp, Quaternion.Angle(Quaternion.identity, clamp.localRotation), .5f);
+            Assert.AreEqual(Mathf.Abs(geometry.Arm), Quaternion.Angle(rest, arm.localRotation), .5f);
+            Vector3 at = model.InverseTransformPoint(coupling.position);
+            Assert.AreEqual(deck.x - .42f, at.x, .03f, "at the side of the crate");
+            Assert.AreEqual(deck.y + .65f, at.y, .03f, "at the height of the crate");
+            Assert.AreEqual(deck.z, at.z, .03f, "in the middle of the crate");
+            Assert.IsTrue(stream.gameObject.activeSelf, "material runs");
             for (int i = 0; i < 60; i++) rig.Step(1 / 30f, new LogisticsRigInput { Outlet = -1 });
             Assert.AreEqual(0, rig.Dock, 1e-4f, "open again after take-off");
+            Assert.AreEqual(0, rig.Swing, 1e-4f, "arm parked again");
             Assert.Less(Quaternion.Angle(Quaternion.identity, clamp.localRotation), .5f);
+            Assert.IsFalse(stream.gameObject.activeSelf, "no light without material");
+            if (kind != BuildingKind.DroneSender) return;
+            // Drones live at their sender.
+            Assert.IsNotNull(ModelLibrary.Find(model, "Warte1"), "perch of the second drone");
+            Assert.IsNotNull(ModelLibrary.Find(model, "Warte2"), "perch of the third drone");
         }
     }
 }

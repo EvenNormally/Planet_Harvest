@@ -15,15 +15,21 @@ namespace PlanetHarvest.Buildings
         public int Outlet;
         /// <summary>Merger: chains that deliver into it (flaps 0 … n-1 open while working).</summary>
         public int Inlets;
-        /// <summary>Drone station: a courier is docked on the pad (clamps closed, arm down).</summary>
+        /// <summary>Drone station: a courier stands on the deck.</summary>
         public bool Docked;
+        /// <summary>Drone station, 0 … 1 (<see cref="CourierDock"/>): the clamps hold the drone's feet; the arm has swung to its crate.</summary>
+        public float Clamp, Arm;
+        /// <summary>Drone station: material runs through the coupling (the light in it shows).</summary>
+        public bool Flow;
     }
 
     /// <summary>
     /// Moving parts of the logistics buildings (Tools/Blender/logistics, MOTION CONTRACT in logistics_kit.py): merger drum
     /// and inlet flaps, sorter head and gates, landing clamps and loading arm of the drone stations, beacon, fill column and
     /// gauge. No animator, no allocation per step; geometry numbers (<see cref="GeometryOf"/>) equal the manifests' "rig"
-    /// (LogisticsRigTests).
+    /// (LogisticsRigTests). Drone stations (Tools/Blender/gebaeude/g14_station.py, #639): the clamps swing onto the feet of
+    /// the drone, the arm slews about its own upright axis until its coupling (anchor <c>Kupplung</c>) meets the side of the
+    /// crate, and the part <c>Strom</c> in the coupling shows only while material runs.
     /// </summary>
     public sealed class LogisticsRig
     {
@@ -43,7 +49,7 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Merger: return new Geometry { Flap = 70 };
                 case BuildingKind.Sorter: return new Geometry { Gate = .32f };
                 case BuildingKind.DroneSender:
-                case BuildingKind.DroneReceiver: return new Geometry { Clamp = 55, Arm = 28 };
+                case BuildingKind.DroneReceiver: return new Geometry { Clamp = 90, Arm = 50 };
                 default: return default;
             }
         }
@@ -70,13 +76,14 @@ namespace PlanetHarvest.Buildings
         }
 
         private static readonly Part[] None = new Part[0];
-        private static readonly Vector3 ArmAxis = new Vector3(-1, 0, 1).normalized;
 
         private readonly Geometry geometry;
         private readonly Part[] flaps, gates, clamps, needles;
-        private readonly Transform drum, head, beacon, arm, level;
+        private readonly Transform drum, head, beacon, arm, level, stream;
+        private readonly Quaternion armRest;
+        private readonly Vector3 streamSize;
         private readonly float[] open;
-        private float spin, flare, yaw, targetYaw, dock, shownFill = -1, run;
+        private float spin, flare, yaw, targetYaw, dock, swing, flow, shownFill = -1, run;
 
         public bool Any { get; }
         /// <summary>Times the sorter's head set out for another outlet (sound).</summary>
@@ -85,8 +92,10 @@ namespace PlanetHarvest.Buildings
         public int FlapMoves { get; private set; }
         /// <summary>Head yaw now (tests).</summary>
         public float Yaw => yaw;
-        /// <summary>0 … 1: how far the clamps and the arm are closed/down (tests).</summary>
+        /// <summary>0 … 1: how far the clamps are closed (tests).</summary>
         public float Dock => dock;
+        /// <summary>0 … 1: how far the arm has swung to the crate (tests).</summary>
+        public float Swing => swing;
         /// <summary>Drum angle (tests).</summary>
         public float Spin => spin;
 
@@ -106,6 +115,9 @@ namespace PlanetHarvest.Buildings
             byName.TryGetValue("Warnleuchte", out beacon);
             byName.TryGetValue("Ladearm", out arm);
             byName.TryGetValue("Fuellstand", out level);
+            byName.TryGetValue("Strom", out stream);
+            armRest = arm ? arm.localRotation : Quaternion.identity;
+            streamSize = stream ? stream.localScale : Vector3.one;
             open = new float[Math.Max(flaps.Length, gates.Length)];
             Any = flaps.Length + gates.Length + clamps.Length + needles.Length > 0 || drum || head || beacon || arm || level;
             spin = model ? Mathf.Abs(model.GetInstanceID() % 360) : 0;
@@ -152,10 +164,20 @@ namespace PlanetHarvest.Buildings
                 open[i] = Mathf.MoveTowards(open[i], wanted ? 1 : 0, seconds * 2.5f);
                 flaps[i].Turn(geometry.Flap * open[i], flaps[i].Hinge);
             }
-            // Drone pad: clamps close inwards and the arm lowers while a courier is docked.
-            dock = Mathf.MoveTowards(dock, input.Docked ? 1 : 0, seconds * 2);
+            // Drone deck: the pose comes from the drone's progress and is eased in itself; the short chase only smooths the
+            // steps of a rig far away, which is not stepped every frame.
+            dock = Mathf.MoveTowards(dock, Mathf.Clamp01(input.Clamp), seconds * 6);
+            swing = Mathf.MoveTowards(swing, Mathf.Clamp01(input.Arm), seconds * 6);
+            flow = Mathf.MoveTowards(flow, input.Flow ? 1 : 0, seconds * 5);
             for (int i = 0; i < clamps.Length; i++) clamps[i].Turn(geometry.Clamp * dock, clamps[i].Hinge);
-            if (arm) arm.localRotation = Quaternion.AngleAxis(geometry.Arm * dock, ArmAxis);
+            if (arm) arm.localRotation = armRest * Quaternion.AngleAxis(geometry.Arm * swing, Vector3.up);
+            if (stream)
+            {
+                bool lit = flow > .01f;
+                if (stream.gameObject.activeSelf != lit) stream.gameObject.SetActive(lit);
+                // Nearly full size at once: the coupling has two mouths and the glow grows from between them.
+                if (lit) stream.localScale = streamSize * Mathf.Lerp(.7f, 1, flow);
+            }
 
             // Fill column and gauge, eased.
             float fill = Mathf.Clamp01(input.Fill);

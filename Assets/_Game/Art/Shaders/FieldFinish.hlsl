@@ -126,7 +126,7 @@ half3 WearBump(half3 normalWS, float3 positionWS, float height, float amount)
 TEXTURE2D_ARRAY(_StationTex); SAMPLER(sampler_StationTex);
 float _PH_StationDetail;     // 1 = on, 0 = plain colours (StationTextures.Detail)
 float4 _PH_StationLook;      // x = wear, y = soot, z = brightness of white paint outside, w = largest share of the haze
-float4 _PH_StationMore;      // x = share of the dot raster outside
+float4 _PH_StationMore;      // x = share of the dot raster outside, y = fine scratches in the paint, z = strength of panel joints and hull seams
 
 bool StationScreen(int cls) { return cls == 18 || cls >= 20; }
 
@@ -151,8 +151,8 @@ float StationLayer(int cls, half3 albedo, out half strength)
 // x = tile size in metres, y = change of brightness, z = strength of the lines, w = relief.
 float4 StationLook(float layer)
 {
-    if (layer < 0.5) return float4(1.5, 0.07, 0.80, 0.24);   // wall panel
-    if (layer < 1.5) return float4(2.0, 0.10, 0.78, 0.32);   // hull plate
+    if (layer < 0.5) return float4(3.0, 0.07, _PH_StationMore.z, 0.20);   // wall panel
+    if (layer < 1.5) return float4(2.0, 0.10, _PH_StationMore.z, 0.28);   // hull plate
     if (layer < 2.5) return float4(1.0, 0.16, 0.55, 0.44);   // floor
     if (layer < 3.5) return float4(0.5, 0.16, 0.36, 0.32);   // fabric
     if (layer < 4.5) return float4(1.0, 0.30, 0.55, 0.12);   // solar cells
@@ -256,24 +256,42 @@ half StationSurface(int cls, StationSpot s, half3 normalWS, inout PlanetMaterial
     return glow;
 }
 
-// Light wear of a station somebody works in: paint chipped off edges, grime in corners and hollows, scuffs on the deck,
-// soot round the stage. One sample of the wear texture (Art/WearTextures: r grunge, g scratches, b pits).
+// Light wear of a station somebody works in: paint chipped off edges, grime in corners and hollows, fine scratches in the
+// paint, scuffs on the deck, soot round the stage. One sample of the wear texture (Art/WearTextures: r grunge,
+// g scratches, b pits). The walls are large calm plates: this is what tells that people work here, not more parts.
 void StationWear(int cls, FieldOutput i, StationSpot s, half edge, inout PlanetMaterial m)
 {
     half wear = (half)_PH_StationLook.x * s.fade, soot = (half)_PH_StationLook.y * s.fade;
+    half scratch = (half)_PH_StationMore.y * s.fade;
     bool paint = cls == 2 || cls == 13 || cls == 19, deck = cls == 14;
     // The mask of the model marks corners, and a large flat panel has nothing but corners: a whole wall would count as
     // edge. Where the surface really bends tells its curvature (radians per metre; a bevel of 3 cm or tighter counts fully).
     float3 bent = fwidth(normalize((float3)i.normalWS));
     half bevel = (half)saturate(length(bent) / max(length(fwidth(i.positionWS)), 1e-4) / 30.0);
     UNITY_BRANCH
-    if ((paint || deck) && _Glow < 0.001h && wear + soot > 0.002h)
+    if ((paint || deck) && _Glow < 0.001h && wear + soot + scratch > 0.002h)
     {
         half4 t = SAMPLE_TEXTURE2D_GRAD(_PH_WearDetail, sampler_PH_WearDetail, s.uv * 1.1, s.gx * 1.1, s.gy * 1.1);
         half hollow = saturate((1 - i.color.a) * 1.5h);
         half grime = saturate(hollow * (1.25h - t.r) * 1.4h + smoothstep(0.52h, 0.80h, 1 - t.r) * 0.35h) * wear;
         m.albedo *= lerp(half3(1, 1, 1), half3(0.52h, 0.50h, 0.47h), grime);
         if (deck) m.albedo *= 1 - t.g * wear * 0.9h;
+        if (paint)
+        {
+            // Hairlines in patches: under white paint they show grey, on dark paint bright. Inside most of them lie where
+            // boots (to 30 cm) and hands (around a metre) reach; the deck of every room lies at height 0 of the station.
+            half reach = 0.55h;
+#if !defined(_PH_STATION)
+            if (_PH_RoomOn > 0.5)
+            {
+                float high = PlanetRoomPoint(i.positionWS).y;
+                reach = 0.35h + 0.65h * (half)max(1 - smoothstep(0.15, 0.45, high), smoothstep(0.65, 0.95, high) * (1 - smoothstep(1.35, 1.75, high)));
+            }
+#endif
+            half hair = saturate(t.g * (0.35h + 1.3h * t.r)) * scratch * reach;
+            half pale = saturate(dot(m.albedo, half3(0.3h, 0.5h, 0.2h)) * 4 - 0.4h);
+            m.albedo = lerp(m.albedo, lerp(half3(0.40h, 0.42h, 0.45h), m.albedo * 0.62h, pale), hair);
+        }
         // Only edges chip: under white paint lies dark primer, under dark paint bright steel.
         half chip = paint ? smoothstep(0.50h, 0.60h, bevel * edge * (0.15h + 0.80h * t.r) * (0.4h + 1.6h * wear)) : 0;
         half light = saturate(dot(m.albedo, half3(0.3h, 0.5h, 0.2h)) * 4 - 0.4h);
