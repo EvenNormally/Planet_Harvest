@@ -1,108 +1,47 @@
-"""Orbital station, tool room: seven places on each side wall. Every place has a lit niche with two cradle arms, a locking bar
-(ST_Clamp_nn, turns about x = the normal of the wall) and a lamp (ST_Lamp_nn)."""
-import math
-
+"""Orbital station, tool room: seven places on each side wall, large equal frames in a row. Every place is a plain alcove for ONE tool: dark
+back, a holder with two cradle arms, a locking bar (ST_Clamp_nn, turns about x = the normal of the wall), one lamp (ST_Lamp_nn) under the
+canopy and a closed white base."""
 from mathutils import Vector
 
 import station_layout as L
-from sta_innen import bundle, corners, hatch, label, latch, plinth, pull, quilt, rack, room_shell, sign_plate
-from station_kit import Pen, X, Y, Z, end_pen, wall_pen
+from sta_innen import hatch, plinth, rack, room_shell, sign_plate, smooth
+from station_kit import X, Z, end_pen, wall_pen
 
 HALF = L.TOOL_PITCH / 2
 
 
 def niche(r, p, number, s, w):
     f = wall_pen(p, L.TOOLS, s, w)
-    lod0 = f.lod == 0
-    accent = "st_orange" if number % 4 in (1, 2) else "st_mint"
-    # cabinet below
+    # base and shelf: one white body with a rounded front edge
     plinth(f, -HALF + 0.012, HALF - 0.012, 0.385)
-    f.span((-HALF + 0.006, HALF - 0.006), (0.10, 0.80), (-0.02, 0.42), "st_white", 0.015, lv=1)
-    f.span((-HALF + 0.004, HALF - 0.004), (0.795, 0.845), (-0.02, 0.47), "st_shade", 0.012, lv=1)
-    if lod0:
-        for k in (-1, 1):
-            f.span((k * 0.03, k * (HALF - 0.05)), (0.14, 0.44), (0.40, 0.438), "st_shell", 0.008)
-            f.span((k * 0.03, k * (HALF - 0.05)), (0.46, 0.76), (0.40, 0.438), "st_white", 0.008)
-            for y in (0.29, 0.61):
-                pull(f, (k * 0.26, y, 0.438), (k * 0.52, y, 0.438), (0, 0, 0.045), 0.012, "st_metal")
-            f.box((k * 0.66, 0.70, 0.438), (0.10, 0.035, 0.012), accent, bevel=0)
-            for y0, y1 in ((0.14, 0.44), (0.46, 0.76)):                  # lock and placard of the drawer
-                latch(f, k * 0.12, (y0 + y1) / 2, 0.438)
-            label(f, k * 0.39, 0.20, 0.438, accent, 0.16, 0.044)
-        f.box((0, 0.822, 0.471), (1.44, 0.020, 0.010), "st_seam", bevel=0)                              # edge of the worktop, mat, parts tray
-        f.span((-0.62, -0.10), (0.84, 0.851), (0.14, 0.40), "st_black", 0.0)
-        for k in range(4):
-            f.box((-0.36, 0.851, 0.18 + 0.06 * k), (0.48, 0.006, 0.012), "st_dark", bevel=0)
-        for u, v in (((0.14, 0.62), (0.12, 0.135)), ((0.14, 0.62), (0.385, 0.40)), ((0.14, 0.155), (0.135, 0.385)), ((0.605, 0.62), (0.135, 0.385)), ((0.375, 0.385), (0.135, 0.385))):
-            f.span(u, (0.838, 0.872), v, "st_seam", 0.0)
-        for i, (x, z, c) in enumerate(((0.20, 0.19, "st_orange"), (0.27, 0.19, "st_metal"), (0.34, 0.19, "st_metal"), (0.20, 0.27, "st_mint"), (0.27, 0.27, "st_metal"), (0.34, 0.27, "st_dark"))):
-            f.tube((x, 0.84, z), (x, 0.862 + 0.008 * (i % 3), z), 0.022, c, 6, chamfer=0)                # sockets in the tray
-        f.box((0.495, 0.853, 0.22), (0.16, 0.022, 0.035), "st_orange", bevel=0)
-        f.box((0.495, 0.850, 0.30), (0.17, 0.016, 0.022), "st_metal", bevel=0)
-    # niche
-    f.span((-HALF + 0.05, HALF - 0.05), (0.835, 2.07), (-0.02, 0.05), "st_shade", 0.0, lv=1)
-    if lod0:
-        f.plate([(-0.66, 0.94), (-0.58, 0.88), (0.58, 0.88), (0.66, 0.94), (0.66, 1.90), (0.58, 1.98), (-0.58, 1.98), (-0.66, 1.90)], 0.03, 0.085, "st_frame", 0.012)
-        quilt(f, (-0.60, 0.60), (0.955, 1.885), (0.07, 0.112), 5, 3, "st_cloth_dark", 0.012, 0.028)    # padding
-        for x, y in ((-0.625, 0.985), (-0.625, 1.855), (0.625, 0.985), (0.625, 1.855)):              # bolts of the frame round the padding
-            f.screw((x, y, 0.085), Z, 0.016, "st_seam")
-        for k in (-1, 1):
-            f.box((k * 0.695, 1.43, 0.056), (0.026, 0.98, 0.022), "glow_panel", bevel=0)
-            f.box((k * 0.695, 0.915, 0.058), (0.040, 0.050, 0.030), "st_dark", bevel=0)                 # sockets of the light tube
-            f.box((k * 0.695, 1.945, 0.058), (0.040, 0.050, 0.030), "st_dark", bevel=0)
-            f.box((k * (HALF - 0.0295), 1.45, 0.380), (0.020, 0.90, 0.010), "st_seam", bevel=0)          # rail with stops on the front edge
-            for y in (1.03, 1.45, 1.87):
-                f.box((k * (HALF - 0.0295), y, 0.387), (0.032, 0.05, 0.013), "st_dark", bevel=0)
-        # cable from the wall to the lamp, held by a clip
-        f.rail([(-0.56, 1.955, 0.075), (-0.56, 1.955, 0.14), (-0.56, 2.025, 0.18), (-0.56, 2.030, L.LAMP_OUT), (-0.47, L.LAMP_Y + 0.013, L.LAMP_OUT)], 0.010, "st_orange", 0.03, 5)
-        f.box((-0.56, 1.955, 0.088), (0.045, 0.030, 0.014), "st_seam", bevel=0)
-        f.box((-0.56, 2.040, 0.27), (0.040, 0.026, 0.030), "st_seam", bevel=0)
-    for k in (-1, 1):                                               # white sides, in front of them the steel post of the wall with a bolt at each end
+    f.plate_side([(-0.02, 0.10), (0.43, 0.10), (0.43, 0.755), (0.455, 0.785), (0.47, 0.815), (0.455, 0.845), (-0.02, 0.845)], -HALF + 0.004, HALF - 0.004, "st_white", 0.008, lv=1)
+    # alcove: white behind, one dark plate that the tool stands out against, white sides
+    f.span((-HALF + 0.05, HALF - 0.05), (0.835, 2.07), (-0.02, 0.05), "st_shell", 0.0, lv=1)
+    f.plate([(-0.64, 0.99), (-0.58, 0.93), (0.58, 0.93), (0.64, 0.99), (0.64, 1.89), (0.58, 1.95), (-0.58, 1.95), (-0.64, 1.89)], 0.03, 0.078, "st_cloth_dark", 0.012, lv=0)
+    for k in (-1, 1):
         f.span((k * (HALF - 0.052), k * (HALF - 0.004)), (0.84, 2.06), (-0.02, 0.33), "st_white", 0.0, lv=1)
-        f.span((k * (HALF - 0.058), k * (HALF - 0.007)), (0.836, 2.064), (0.322, 0.38), "st_frame", 0.010, lv=1)
-        for y in (0.905, 1.995):
-            f.screw((k * (HALF - 0.0295), y, 0.38), Z, 0.016, "st_seam")
-    # canopy
+    # canopy; its front stays plain: the game hangs its sign (1.25 x 0.42 m) there, 0.8 m above the tool
     f.plate_side([(-0.02, 2.05), (0.40, 2.05), (0.47, 2.12), (0.47, 2.25), (0.36, 2.34), (-0.02, 2.34)], -HALF + 0.004, HALF - 0.004, "st_white", 0.012, lv=1)
-    if lod0:
-        # the front of the canopy stays plain: the game hangs its sign (1.25 x 0.42 m) there, 0.8 m above the tool
-        f.box((0.39, 0.708, 0.438), (0.20, 0.078, 0.012), "st_shade", bevel=0)                          # number on the drawer below
-        f.text(f"{number:02d}", 0.052, "st_dark", 0.004, 0.003, (0.415, 0.708, 0.444))
-        f.box((0.322, 0.708, 0.444), (0.030, 0.050, 0.008), accent, bevel=0)
-        # cradle arms with soft pads
-        for k in (-1, 1):
+    if f.lod == 0:
+        for k in (-1, 1):                                           # cradle arms: round foot, bar, soft hook with an orange lip
             c = Vector((k * 0.27, L.TOOL_Y - 0.02, 0.0))
-            f.tube(c + Vector((0, 0, 0.09)), c + Vector((0, 0, 0.135)), 0.075, "st_metal", 16)
-            f.tube(c + Vector((0, 0, 0.185)), c + Vector((0, 0, 0.205)), 0.040, "st_orange", 10, chamfer=0)
-            f.tube(c + Vector((0, 0, 0.12)), c + Vector((0, 0, 0.30)), 0.028, "st_metal", 10, chamfer=0)
-            f.box(c + Vector((0, -0.035, 0.335)), (0.07, 0.035, 0.12), "st_black", bevel=0)
-            f.box(c + Vector((0, 0.005, 0.288)), (0.078, 0.10, 0.032), "st_black", bevel=0)
-            f.box(c + Vector((0, 0.0, 0.40)), (0.07, 0.09, 0.022), "st_orange", (18, 0, 0), bevel=0)
-    # bracket of the locking bar
+            smooth(f, c, Z, [(0, 0.06), (0.080, 0.06), (0.080, 0.118), (0.070, 0.130), (0, 0.130)], "st_metal", 24)
+            smooth(f, c, Z, [(0, 0.12), (0.030, 0.12), (0.030, 0.29), (0, 0.29)], "st_metal", 16)
+            f.plate_side([(0.270, c.y - 0.054), (0.392, c.y - 0.054), (0.392, c.y - 0.018), (0.304, c.y - 0.018), (0.304, c.y + 0.055), (0.270, c.y + 0.055)], c.x - 0.037, c.x + 0.037, "st_black", 0.006)
+            f.box(c + Vector((0, 0.0, 0.40)), (0.080, 0.092, 0.024), "st_orange", (18, 0, 0), bevel=0.006)
+    # bracket of the locking bar on the edge of the shelf
     y, z = L.CLAMP_Y, L.CLAMP_OUT
-    f.plate_side([(0.38, 0.838), (0.50, 0.838), (z - 0.045, y - 0.075), (z - 0.045, y + 0.06), (z - 0.12, y + 0.06), (0.42, 0.93)], -0.055, 0.055, "st_frame", 0.01, lv=0)
+    f.plate_side([(0.36, 0.838), (0.462, 0.838), (z - 0.045, y - 0.075), (z - 0.045, y + 0.06), (z - 0.12, y + 0.06), (0.40, 0.93)], -0.055, 0.055, "st_frame", 0.01, lv=0)
     f.tube((0, y, z - 0.10), (0, y, z - 0.012), 0.062, "st_dark", 16, lv=0)
-    if lod0:
-        f.box((0, 0.87, 0.545), (0.066, 0.035, 0.035), "st_orange", bevel=0)
-        for k in (-1, 1):                                           # bolts on the cheeks of the bracket, lead to the lock
-            for a, b in ((0.47, 0.872), (0.555, 0.955)):
-                f.screw((k * 0.055, b, a), (k, 0, 0), 0.012, "st_dark")
-        f.rail([(0.0, 0.838, 0.33), (0.0, 0.875, 0.33), (0.0, 0.90, 0.385), (0.0, 0.93, 0.44)], 0.010, "st_black", 0.02, 5)
     # moving bar: upright = shut, it stands in front of the tool
     n = Vector(L.turn(L.TOOLS, 1, 0, 0))
     joint = L.place(L.TOOLS, s * (L.TOOLS.half - z), y, w)
     c = r.moving(f"ST_Clamp_{number:02d}", joint, None, "Turn", X, 90.0, "unlock", "0 = shut in front of the tool, +90 about x = open")
     g = wall_pen(c, L.TOOLS, s, w)
-    g.tube((0, y, z), (0, y, z + 0.052), 0.082, "st_orange", 20, lv=1)
-    g.tube((0, y, z + 0.045), (0, y, z + 0.068), 0.040, "st_dark", 10, chamfer=0, lv=0)
+    smooth(g, (0, y, z), Z, [(0, 0), (0.082, 0), (0.082, 0.044), (0.074, 0.052), (0, 0.052)], "st_orange", 28, lv=1)
+    smooth(g, (0, y, z), Z, [(0, 0.045), (0.036, 0.045), (0.036, 0.066), (0, 0.066)], "st_dark", 16, lv=0)
     g.plate([(-0.045, y + 0.03), (0.045, y + 0.03), (0.036, y + 0.40), (0.020, y + 0.43), (-0.020, y + 0.43), (-0.036, y + 0.40)], z + 0.012, z + 0.042, "st_metal", 0.007, lv=1)
-    g.box((0, y + 0.355, z - 0.012), (0.060, 0.12, 0.055), "st_black", bevel=0, lv=0)
-    if g.lod == 0:
-        g.box((0, y + 0.225, z + 0.044), (0.028, 0.17, 0.010), "st_orange", bevel=0)
-        for q in (0.115, 0.375):
-            g.screw((0, y + q, z + 0.042), Z, 0.012, "st_dark")
-        for k in range(3):                                          # ribs of the pad
-            g.box((0, y + 0.320 + 0.035 * k, z - 0.040), (0.050, 0.014, 0.010), "st_dark", bevel=0)
+    g.box((0, y + 0.355, z - 0.014), (0.060, 0.12, 0.059), "st_black", bevel=0.008, lv=0)
     assert abs(abs(n.x) - 1) < 1e-9, "the axis of the clamps is the normal of the wall"
     # lamp under the canopy
     spot = L.place(L.TOOLS, s * (L.TOOLS.half - L.LAMP_OUT), L.LAMP_Y, w)
@@ -111,6 +50,16 @@ def niche(r, p, number, s, w):
     g.box((0, L.LAMP_Y + 0.013, L.LAMP_OUT), (0.96, 0.05, 0.10), "st_shade", bevel=0, lv=1)
     g.box((0, L.LAMP_Y - 0.012, L.LAMP_OUT), (0.90, 0.030, 0.062), "glow_lamp", bevel=0, lv=1)
     r.anchor(f"ST_Tool_{number:02d}", L.place(L.TOOLS, s * (L.TOOLS.half - L.TOOL_OUT), L.TOOL_Y, w), p, L.turn(L.TOOLS, -s, 0, 0))
+
+
+def posts(p, s, a):
+    """The steel posts between the places of one wall, one for both neighbours."""
+    for i in range(8):
+        f = wall_pen(p, L.TOOLS, s, a + i * L.TOOL_PITCH)
+        # x of a wall frame runs along +w on one side of the room and along -w on the other
+        inner = 1 if (f.turn @ Vector(X)).dot(Vector(L.TOOLS.out)) > 0 else -1
+        lo, hi = sorted((inner * (0.005 if i == 0 else -0.052), inner * (-0.005 if i == 7 else 0.052)))
+        f.span((lo, hi), (0.836, 2.064), (0.318, 0.38), "st_frame", 0.010, lv=1)
 
 
 def build(r):
@@ -125,20 +74,16 @@ def build(r):
     a = L.TOOL_FIRST - HALF
     b = a + 7 * L.TOOL_PITCH
     for s in (-1, 1):
+        posts(p, s, a)
         rack(wall_pen(p, room, s, a - 0.68), 1.30, 2.34, "instruments" if s > 0 else "drawers", f"tools-a{s}")
         rack(wall_pen(p, room, s, b + 0.68), 1.30, 2.34, "power" if s > 0 else "bags", f"tools-b{s}")
-    if q.lod == 0:                                          # guide lines on the floor along the places
-        for s in (-1, 1):
+        if q.lod == 0:                                      # guide line on the floor along the places
             q.span((s * 1.36, s * 1.40), (-0.02, 0.005), (a, b), "st_petrol", 0.0)
-            for number, side, w in L.tools():
-                if side == s:
-                    q.box((s * 1.29, 0, w), (0.06, 0.010, 0.5), "st_white", bevel=0)
     e = end_pen(p, room, room.b, True)
     hatch(e, 1.25)
-    if e.lod == 0:
+    if e.lod == 0:                                          # one large plate on a dark skirting left and right of the hatch
         for s in (-1, 1):
             lo, hi = sorted((s * 1.06, s * (room.half - 0.02)))
-            for y0, y1 in ((0.02, 0.9), (0.9, 1.75), (1.75, 2.34)):
-                e.panel((lo, hi), (y0, y1), (-0.01, 0.024), "st_white", bevel=0.008, rivets=True)
-            bundle(e, [(s * 1.62, 0.06, 0.05), (s * 1.62, 2.30, 0.05)], f"tools-end{s}")
+            e.span((lo + 0.006, hi - 0.006), (-0.02, 0.10), (-0.01, 0.030), "st_frame", 0.0)
+            e.panel((lo, hi), (0.10, 2.34), (-0.01, 0.024), "st_white", bevel=0.008)
         e.text("AIRLOCK", 0.11, "st_dark", 0.004, 0.004, (0, 2.62, 0.0))

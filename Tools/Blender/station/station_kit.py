@@ -7,7 +7,8 @@ with rest rotation identity and its origin on the joint. The FBX rules of Editor
 
 What is different here
   * Pen         detail limits for a 96 m model that is also walked through, room frames, wall frames, curved hull plates, plates
-                with a hole of any outline, lettering;
+                with a hole of any outline, lettering; quiet walls: no rivets, and indoors no bolts, grips and letters below the sizes
+                of LEAST (the game draws an ink line round every step);
   * anchors     carry a direction: +z of the empty looks along `forward` (into the room), +y is up. The manifest lists point,
                 forward and the Unity quaternion;
   * moving(...) any name for the signal; the axis is that of the part (= the model's, all rest rotations are identity);
@@ -94,6 +95,8 @@ K.PALETTE.update({
 # Smallest (largest extent, middle extent) that a shape without an explicit level keeps on level 1 and 2.
 KEEP = {1: (0.7, 0.10), 2: (2.4, 0.5)}
 KEEP_INSIDE = {1: (1.0, 0.30)}
+# Smallest detail inside the rooms: radius of a bolt, radius of a bar that stays a grab rail (thinner ones are flat grips), height of letters.
+LEAST = {"screw": 0.02, "handle": 0.015, "text": 0.10}
 
 
 class Pen(G.Pen):
@@ -143,20 +146,22 @@ class Pen(G.Pen):
         self.put(K.geo_lathe_z(prof, n if self.lod == 0 else n // 2, closed=True), self.m @ axis_frame(c, axis), color, lv=lv)
 
     def louvre(self, u, v, w, count, color="st_seam", frame="st_shade", back="st_black", lv=0):
-        """Framed vent; w = (foot, front). The dark back and the blades end inside the frame."""
-        t = min(0.045, (v[1] - v[0]) * 0.10)
-        deep = w[1] - w[0]
-        self.span((u[0] + t * 0.5, u[1] - t * 0.5), (v[0] + t * 0.5, v[1] - t * 0.5), (w[0] + max(0.004, deep * 0.05), w[0] + deep * 0.35), back, 0.0, lv=lv)
-        self.span(u, (v[1] - t, v[1]), w, frame, 0.0, lv=lv)
-        self.span(u, (v[0], v[0] + t), w, frame, 0.0, lv=lv)
-        for a, b in ((u[0] + 0.003, u[0] + t), (u[1] - t, u[1] - 0.003)):       # the uprights stand 3 mm back from the cross bars
-            self.span((a, b), (v[0] + t * 0.4, v[1] - t * 0.4), (w[0] + 0.0085, w[1] - 0.003), frame, 0.0, lv=lv)
-        step = (v[1] - v[0] - 2 * t) / count
-        for i in range(count):
-            y = v[0] + t + step * (i + 0.5)
-            self.box(((u[0] + u[1]) / 2, y, w[0] + deep * 0.56), (u[1] - u[0] - 1.4 * t, min(0.012, deep * 0.16), min(deep * 0.75, step * 1.1)), color, (32, 0, 0), 0.0, lv=lv)
+        """Vent: one plate with a few broad slots along its longer side, at most three whatever `count` says; w = (foot, front)."""
+        self.span(u, v, (w[0], w[1] - 0.004), frame, 0.0, lv=lv)
+        upright = v[1] - v[0] > u[1] - u[0]
+        long, short = (v, u) if upright else (u, v)
+        across = short[1] - short[0]
+        n = min(count, 3, max(1, round(across / 0.09)))
+        for i in range(n):
+            m, t = short[0] + across * (i + 1) / (n + 1), across * 0.18 / n
+            slot = (long[0] + 0.03, long[1] - 0.03), (m - t, m + t)
+            self.span(*(slot[::-1] if upright else slot), (w[1] - 0.010, w[1]), color, 0.0, lv=lv)
 
     # ---- plates
+    def panel(self, u, v, w, color, cut=0.0, corners="abcd", bevel=0.02, seg=1, lv=None, gap=0.008, rivets=False):
+        """Cladding panel with a fine joint around it. `rivets` draws nothing here: the game's material has them."""
+        super().panel(u, v, w, color, cut, corners, bevel, seg, lv, gap, False)
+
     def pierced(self, outer, centre, hole, w0, w1, color, n=24, lv=None, bevel=0.0):
         """Convex plate (outline u, v counter-clockwise) with a hole round `centre`: a radius or a convex outline. One closed body."""
         cu, cv = centre
@@ -215,6 +220,19 @@ class Pen(G.Pen):
         self.put(K.geo_prism(poly, y0, y1), self.m @ bone_frame((0, 0, 0), X, Z, Y), color, min(bevel, abs(y1 - y0) * 0.35), 33.0, 1, lv)
 
     # ---- small things
+    def screw(self, pos, axis, r=0.022, color="iron"):
+        """Bolt; indoors only the large ones."""
+        if not self.inside or r >= LEAST["screw"]:
+            super().screw(pos, axis, r, color)
+
+    def grip(self, a, b, out, color="st_metal", lv=0):
+        """Flat bar from a to b on a front that looks along `out`: 12 mm proud, 32 mm high."""
+        a, b = Vector(a), Vector(b)
+        x = (b - a).normalized()
+        z = Vector(out)
+        z = (z - x * z.dot(x)).normalized()
+        self.sub(bone_frame((a + b) / 2, x, z.cross(x), z)).box((0, 0, 0.003), ((b - a).length + 0.03, 0.032, 0.018), color, bevel=0, lv=lv)
+
     def rail(self, points, r=0.019, color="st_metal", bend=0.05, n=6, lv=0):
         """Hand rail, pipe or cable through the points with short round corners."""
         if self.lod > lv or self.inside and self.lod == 2:
@@ -223,14 +241,18 @@ class Pen(G.Pen):
         self.p.add(K.geo_sweep(path, K.circle(r, n if self.lod == 0 else 4)), None, color, keep=True)
 
     def handle(self, a, b, out=(0, 0, 0.07), r=0.016, color="st_metal"):
-        """Grab rail from a to b on a surface; `out` = how it stands off. Feet reach 1 cm into the surface."""
+        """Grab rail from a to b on a surface; `out` = how it stands off. Feet reach 1 cm into the surface. Indoors a thin one (handle of a
+        drawer or door) is a flat grip."""
+        if self.inside and r < LEAST["handle"]:
+            return self.grip(a, b, out, color)
         a, b, o = Vector(a), Vector(b), Vector(out)
         s = o.normalized() * 0.01
         self.rail([a - s, a + o, b + o, b - s], r, color, 0.04)
 
     def text(self, words, height, color, depth=0.012, sink=0.004, at=(0, 0, 0), wrap=None, lv=0):
-        """Lettering on a wall frame (seen from z the local x runs to the left), centred, `depth` proud; wrap = function (x, y, z) -> point of the pen frame."""
-        if self.lod > lv or self.inside and self.lod == 2:
+        """Lettering on a wall frame (seen from z the local x runs to the left), centred, `depth` proud; wrap = function (x, y, z) -> point of the pen frame.
+        Indoors small print is left out."""
+        if self.lod > lv or self.inside and (self.lod == 2 or height < LEAST["text"]):
             return
         verts, faces = letters(words)
         out = []

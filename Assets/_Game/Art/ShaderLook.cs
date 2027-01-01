@@ -174,7 +174,7 @@ namespace PlanetHarvest.Art
             Shader.SetGlobalTexture(TerrainDetailId, TerrainTextures.Detail);
             // The rooms of the station and its ink lines follow through Station/RoomLight, which knows the station.
             Shader.SetGlobalVector(StationLookId, new Vector4(s.stationWear, s.stationSoot, s.stationHull, s.stationHaze));
-            Shader.SetGlobalVector(StationMoreId, new Vector4(s.stationDots, 0, 0, 0));
+            Shader.SetGlobalVector(StationMoreId, new Vector4(s.stationDots, s.stationScratch, s.stationPanels, 0));
             Planets.PlanetAtmosphere.ApplyLook(s);
             PostEffects.ApplyLook(s);
             Revision++;

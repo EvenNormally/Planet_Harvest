@@ -124,7 +124,13 @@ drehendem Teller, Backe unter der Düse. Der Kopf wechselt das Werkzeug nur in R
 - Farben nur aus der Palette in `station_kit.py`; keine Bildtexturen. Was weiß ist, bleibt in Unity weiß; Material
   `Resources/FieldFinishStation.shader`: leichte Abnutzung, Tuschelinien. Mindestens etwa 60 % Weiß, dazu das dunkle Skelett `st_frame` (Spanten,
   Sockel, Tür- und Fensterrahmen, Hälse, Knoten des Gitterträgers), `st_band` nur als Kantenband und Modulring, `st_hazard` nur an Schwellen und
-  Beweglichem, `st_petrol` für Wohnliches. Schrauben ab 14 mm, kleinere zeichnet die Textur.
+  Beweglichem, `st_petrol` für Wohnliches. Keine Zierschrauben (#638).
+- **Ruhige Wände (#638):** wenige große, bündige Platten; an Wand und Decke nichts unter Faustgröße. Der Stift zeichnet Kleines gar
+  nicht erst (`LEAST` in `station_kit.Pen`: Schrauben unter r 0,02 m, Griffe unter r 0,015 m, Schrift unter 0,10 m; `latch` und
+  `panel(rivets=True)` zeichnen nichts). Stauraum ist eine glatte Front mit einer Griffmulde (`sta_innen.rack`, `_door`, `GRIP`), ein
+  Pult hat einen Schirm und eine dunkle Bedienfläche. Kratzer und Scheuerspuren legt der Shader aufs Material
+  (`Art/Shaders/FieldFinish.hlsl` `StationWear`, Regler „Kratzer“ und „Plattenfugen“), nie ein zusätzliches Teil. Jede Stufe im Modell
+  bekommt im Spiel eine Tuschelinie: Wer etwas aufsetzt, setzt einen Strich.
 - Jede Farbe der Palette nennt ihre Flächenklasse (zweiter UV-Satz, x = Klasse + 1). Die Klassen 13 Paneel, 14 Boden, 15 Stoff, 16 Solar,
   17 Folie, 18 Bildschirm, 19 Warnstreifen und 20–22 Bildschirmbilder (Plan, Kurven, Anzeigen: `glow_plan`, `glow_curves`, `glow_dials`) wählen in Unity die Lage der prozeduralen Flächentextur (`Art/StationTextures`, #502); das Kit selbst
   bleibt ohne Bilder und ohne zusätzliche Materialplätze.
@@ -144,7 +150,7 @@ drehendem Teller, Backe unter der Düse. Der Kopf wechselt das Werkzeug nur in R
   Scharniere sitzen auf dem Kragen um die Kuppel, geschlossen bilden sie einen flachen Deckel vor dem Glas.
 - Der Vertrag prüft auch: freie Türen und Gänge, freie Pad-Fläche, Weg vom Pad in jeden Raum (Kapselradius 0,4 m), Kollider hinter jeder
   sichtbaren Wand auf Gehhöhe, höchstens 160 Boxen, Dreiecke 600.000 / 140.000 / 20.000 (ENTSCHEIDUNGEN #503).
-- Der Kleiderspind (`wardrobe` in `sta_quartier.py`, offene Nische und Spiegel) ist fester Teil von `ST_In_Quarters`; das Schild „AUSSEHEN“ hängt der Code darüber.
+- Der Kleiderspind (`wardrobe` in `sta_quartier.py`, zwei raumhohe Türen, eine davon ein Spiegel) ist fester Teil von `ST_In_Quarters`; das Schild „AUSSEHEN“ hängt der Code darüber.
 - Die Spielautomaten (`cabinet` in `sta_quartier.py`: 01 Schrottball orange, 02 Frachtsortierer mint) sind fester Teil von `ST_In_Quarters`
   ohne Schrift; das Spiel ergänzt nur Kollider, Schild und Bedienung. Der Vertrag hält sie in 1,1 × 1,9 × 0,7 m um ihren Anker und verlangt
   dafür die Kollider `Arcade_01`, `_02` (1,1 × 1,6 × 0,7 m).

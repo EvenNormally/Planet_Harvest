@@ -380,7 +380,12 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(factory.stationSoot, paint.y, 1e-4f, "soot");
             Assert.AreEqual(factory.stationHull, paint.z, 1e-4f, "white of the hull");
             Assert.AreEqual(factory.stationHaze, paint.w, 1e-4f, "haze");
-            Assert.AreEqual(factory.stationDots, Shader.GetGlobalVector("_PH_StationMore").x, 1e-4f, "dots");
+            var more = Shader.GetGlobalVector("_PH_StationMore");
+            Assert.AreEqual(factory.stationDots, more.x, 1e-4f, "dots");
+            Assert.AreEqual(factory.stationScratch, more.y, 1e-4f, "scratches in the paint");
+            Assert.AreEqual(factory.stationPanels, more.z, 1e-4f, "joints of the panels");
+            Assert.Greater(factory.stationScratch, 0, "wear comes from the paint, not from parts");
+            Assert.Less(factory.stationPanels, .6f, "large calm plates: the joints stay faint");
             float worn = Shader.GetGlobalVector("_PH_Wear").y;
             ShaderLook.Current.stationWear = 0;
             ShaderLook.Current.stationDots = 0;

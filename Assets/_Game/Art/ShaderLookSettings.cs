@@ -127,6 +127,10 @@ namespace PlanetHarvest.Art
         public float stationWear = .25f;
         /// <summary>Soot on the deck round the stage of the upgrade room.</summary>
         public float stationSoot = .3f;
+        /// <summary>Fine scratches in the paint of walls, linings and hull: 0 = none.</summary>
+        public float stationScratch = .5f;
+        /// <summary>Strength of the joints between wall panels and of the seams between hull plates: 0 = one smooth surface.</summary>
+        public float stationPanels = .45f;
         /// <summary>Share of the dot raster on the station, inside and outside (1 = as on the ground).</summary>
         public float stationDots = .5f;
         /// <summary>Soft light in the rooms, from everywhere.</summary>
@@ -357,6 +361,8 @@ namespace PlanetHarvest.Art
             new LookParam("stationInk", LookGroup.Station, s => s.stationInk, (s, v) => s.stationInk = v),
             new LookParam("stationWear", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationWear, (s, v) => s.stationWear = v),
             new LookParam("stationSoot", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationSoot, (s, v) => s.stationSoot = v),
+            new LookParam("stationScratch", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationScratch, (s, v) => s.stationScratch = v),
+            new LookParam("stationPanels", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationPanels, (s, v) => s.stationPanels = v),
             new LookParam("stationDots", LookGroup.Station, 0, 1, .01f, 2, "", s => s.stationDots, (s, v) => s.stationDots = v),
             new LookParam("stationFill", LookGroup.Station, 0, 1.5f, .01f, 2, "", s => s.stationFill, (s, v) => s.stationFill = v),
             new LookParam("stationLamp", LookGroup.Station, 0, 2, .01f, 2, "", s => s.stationLamp, (s, v) => s.stationLamp = v),

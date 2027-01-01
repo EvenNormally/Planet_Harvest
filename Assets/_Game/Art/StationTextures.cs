@@ -10,7 +10,7 @@ namespace PlanetHarvest.Art
     /// the layers stand in <c>Art/Shaders/FieldFinish.hlsl</c> (StationLook). Channels:
     /// R = brightness around 0.5 (0.5 = unchanged), G = lines and print (joints, screws, stencils, bus bars, creases),
     /// B = light of a screen, A = height for the relief.
-    /// Drawn for ink lines and dots: few, wide joints and large bolts instead of fine detail that would flicker.
+    /// Drawn for ink lines and dots: few large plates with fine joints; what would flicker stays out.
     /// </summary>
     public static class StationTextures
     {
@@ -97,66 +97,54 @@ namespace PlanetHarvest.Art
         // ------------------------------------------------------------------------------------------- layers
 
         /// <summary>
-        /// Wall lining, 1.5 m: one tall panel and two square ones beside it, wide dark joints, one large bolt in each corner,
-        /// scuffs at hand height and a small stencil mark.
+        /// Wall lining, 3 m: three large panels (one from deck to ceiling, beside it a tall one under a transom), fine joints
+        /// and no bolts, one small stencil mark, a few scuffs where hands and boots reach. Calm on purpose: the walls are
+        /// large plates, what wears them shows in the paint (StationWear), not in more parts.
         /// </summary>
         private static Vector4 WallPanelAt(float u, float v)
         {
-            int panel = u < .5f ? 0 : v < .5f ? 1 : 2;
-            float x = u < .5f ? u : u - .5f, y = panel == 2 ? v - .5f : v;
-            float h = panel == 0 ? 1 : .5f;
-            float inside = Inside(x, y, .5f, h, .026f);      // to the edge of the panel, joint in the middle of the edge
-            float joint = 1 - Smooth(.0055f, .0100f, inside);
-            float height = .2f + .8f * Smooth(.005f, .018f, inside);
+            const float transom = .72f;
+            int panel = u < .5f ? 0 : v < transom ? 1 : 2;
+            float x = u < .5f ? u : u - .5f, y = panel == 2 ? v - transom : v;
+            float h = panel == 0 ? 1 : panel == 1 ? transom : 1 - transom;
+            float inside = Inside(x, y, .5f, h, .012f);      // to the edge of the panel, joint in the middle of the edge
+            float joint = 1 - Smooth(.0004f, .0020f, inside);
+            float height = .35f + .65f * Smooth(.0010f, .0080f, inside);
 
-            // Bolts, 7.5 cm from both edges and 2.7 cm wide: a raised head in a dark ring, a slot across it.
-            float r = Length(Mathf.Min(x, .5f - x) - .050f, Mathf.Min(y, h - y) - .050f);
-            float head = 1 - Smooth(.0085f, .0100f, r);
-            float ring = Band(r, .0112f, .0026f);
-            float slot = head * Band(Mathf.Min(x, .5f - x) - Mathf.Min(y, h - y), 0, .0022f);
-            height += .25f * head - .5f * ring - .3f * slot;
+            // One stencilled part number low on the tall panel, 21 cm wide.
+            float print = panel == 0 ? Lettering(x - .06f, y - .045f, .07f, .010f, 9, 71) : 0;
 
-            // A stencilled part number low on the tall panel, a label with an arrow on one of the square ones.
-            float print = 0;
-            if (panel == 0) print = Lettering(x - .09f, y - .10f, .18f, .026f, 9, 71);
-            else if (panel == 2) print = Mathf.Max(Lettering(x - .27f, y - .385f, .13f, .020f, 7, 97), Box(x - .235f, y - .395f, .013f, .010f));
-
-            float cloud = Noise(u, v, 3, 3, 17) * .6f + Noise(u, v, 7, 7, 19) * .4f;
-            float brushed = Noise(u, v, 5, 90, 11);
-            float scuff = Scuffs(u, v, 14, 151) * Smooth(.50f, .72f, Noise(u, v, 4, 4, 23));
-            float tone = .6f + (brushed - .5f) * .28f + (cloud - .5f) * .6f + (panel - 1) * .16f;
-            return new Vector4(tone, Mathf.Max(joint, Mathf.Max(ring * .85f, Mathf.Max(slot * .7f, Mathf.Max(print * .55f, scuff * .16f)))), 0, height);
+            float cloud = Noise(u, v, 6, 6, 17) * .6f + Noise(u, v, 14, 14, 19) * .4f;
+            float brushed = Noise(u, v, 10, 180, 11);
+            // Boots up to 30 cm, hands around one metre.
+            float reach = Mathf.Max(1 - Smooth(.04f, .12f, v), Band(v, .35f, .09f));
+            float scuff = Scuffs(u, v, 28, 151) * Smooth(.50f, .72f, Noise(u, v, 8, 8, 23)) * (.3f + .7f * reach);
+            float tone = .58f + (brushed - .5f) * .18f + (cloud - .5f) * .5f + (panel - 1) * .07f;
+            return new Vector4(tone, Mathf.Max(joint * .8f, Mathf.Max(print * .35f, scuff * .2f)), 0, height);
         }
 
-        /// <summary>Hull, 2 m: four staggered rows of plates 1 m × 0.5 m, wide seams, rows of large rivets, streaks.</summary>
+        /// <summary>Hull, 2 m: two staggered rows of plates 2 m × 1 m, fine seams, one large rivet in each corner, streaks.</summary>
         private static Vector4 HullPlateAt(float u, float v)
         {
-            int row = Mathf.Min((int)(v * 4), 3);
-            float shifted = Repeat(u + (row % 2) * .25f);
-            int column = Mathf.Min((int)(shifted * 2), 1);
-            float x = shifted - column * .5f, y = v - row * .25f;
-            float inside = Inside(x, y, .5f, .25f, .010f);
-            float seam = 1 - Smooth(.0038f, .0072f, inside);
+            int row = Mathf.Min((int)(v * 2), 1);
+            float x = Repeat(u + row * .5f), y = v - row * .5f;
+            float inside = Inside(x, y, 1, .5f, .010f);
+            float seam = 1 - Smooth(.0018f, .0046f, inside);
             float height = .15f + .5f * Smooth(.003f, .010f, inside);
 
-            // Rivets every 12.5 cm, 4.5 cm inside the seams, 2 cm wide.
-            const float pitch = 1 / 16f;
-            float ex = Mathf.Min(x, .5f - x), ey = Mathf.Min(y, .25f - y);
-            float along = Mathf.Abs(Repeat(x / pitch) - .5f) * pitch, up = Mathf.Abs(Repeat(y / pitch) - .5f) * pitch;
-            float rivet = 1;
-            if (ex > .020f) rivet = Mathf.Min(rivet, Length(along, ey - .0225f));
-            if (ey > .020f) rivet = Mathf.Min(rivet, Length(ex - .0225f, up));
+            // Four rivets to a plate, 6 cm inside its corners, 2 cm wide.
+            float rivet = Length(Mathf.Min(x, 1 - x) - .030f, Mathf.Min(y, .5f - y) - .030f);
             float head = 1 - Smooth(.0035f, .0060f, rivet);
             float rim = Band(rivet, .0068f, .0020f);
             height += .4f * head;
 
-            // Every plate a shade of its own; streaks run up and down the plate and fade out along it.
-            float plate = Hash(column, row, 2, 4, 23) - .5f;
+            // The two rows differ by a shade; streaks run up and down the plate and fade out along it.
+            float plate = row - .5f;
             float streak = Noise(u, v, 60, 3, 29) * .6f + Noise(u, v, 130, 5, 31) * .4f;
             float cloud = Noise(u, v, 4, 4, 37) * .6f + Noise(u, v, 9, 9, 41) * .4f;
-            float tone = .5f + plate * .75f + (streak - .5f) * .5f * cloud * 1.6f + (cloud - .5f) * .45f;
-            float print = row == 1 && column == 0 ? Lettering(x - .28f, y - .07f, .15f, .026f, 8, 59) : 0;
-            return new Vector4(tone, Mathf.Max(seam, Mathf.Max(rim * .7f, print * .5f)), 0, height);
+            float tone = .5f + plate * .18f + (streak - .5f) * .5f * cloud * 1.6f + (cloud - .5f) * .45f;
+            float print = row == 1 ? Lettering(x - .62f, y - .07f, .15f, .026f, 8, 59) : 0;
+            return new Vector4(tone, Mathf.Max(seam, Mathf.Max(rim * .7f, print * .4f)), 0, height);
         }
 
         /// <summary>Deck, 1 m: one plate with a raised tread of crossed bars, a flat rim, four large bolts and scuffs.</summary>
