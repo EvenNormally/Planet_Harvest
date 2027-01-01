@@ -13,7 +13,7 @@ namespace PlanetHarvest.Progression
     {
         Move, Mine, Gather, Unload, Fill, Arm, Fire, Shot,
         Sell, Stand,
-        Teleport, ToolStage, Backpack, Skills, Return,
+        Teleport, Cupola, ToolStage, Backpack, Skills, Return,
         Funnel, Masts, Port, Feed, Overview,
         Place, Remove, Window, Onward
     }
@@ -27,14 +27,16 @@ namespace PlanetHarvest.Progression
     public enum TutorialSeen
     {
         None = 0, Walked = 1, Sold = 2, Stand = 4, Station = 8, Skills = 16, Returned = 32, Fed = 64, Overview = 128,
-        Placed = 256, Removed = 512, Window = 1024, Onward = 2048
+        Placed = 256, Removed = 512, Window = 1024, Onward = 2048,
+        /// <summary>The planet was seen from the cupola of the station (Station/PlanetReveal).</summary>
+        Planet = 4096
     }
 
     /// <summary>Place the way mark of a step points at; where it lies comes from the models (UI/TutorialMarker).</summary>
-    public enum TutorialGoal { None, Intake, Console, Terminal, Teleporter, ToolDesk, PackDesk, StationPad }
+    public enum TutorialGoal { None, Intake, Console, Terminal, Teleporter, ToolDesk, PackDesk, StationPad, Cupola }
 
     /// <summary>What the next-step card shows; the order of the values is the order of precedence.</summary>
-    public enum CardTopic { None, Finale, FirstBuilding, Step, Prospect }
+    public enum CardTopic { None, Finale, FirstBuilding, Step, Prospect, Goal }
 
     /// <summary>What the tutorial reads of the game, filled by the HUD from live state (volumes in whole cubic metres).</summary>
     public struct TutorialState
@@ -123,6 +125,7 @@ namespace PlanetHarvest.Progression
                 case TutorialStep.Sell: return TutorialSeen.Sold;
                 case TutorialStep.Stand: return TutorialSeen.Stand;
                 case TutorialStep.Teleport: return TutorialSeen.Station;
+                case TutorialStep.Cupola: return TutorialSeen.Planet;
                 case TutorialStep.Skills: return TutorialSeen.Skills;
                 case TutorialStep.Return: return TutorialSeen.Returned;
                 case TutorialStep.Feed: return TutorialSeen.Fed;
@@ -175,7 +178,8 @@ namespace PlanetHarvest.Progression
             switch (step)
             {
                 case TutorialStep.Move: return Fact(TutorialStep.Mine, s);
-                case TutorialStep.Teleport: return bought;
+                case TutorialStep.Teleport:
+                case TutorialStep.Cupola: return bought;
                 case TutorialStep.Return: return bought && !s.OnStation;
                 default: return false;
             }
@@ -212,11 +216,12 @@ namespace PlanetHarvest.Progression
         /// second stage needs ore at once, and its hint would otherwise hide every step after the first shot. With the
         /// hints switched off the steps are skipped, the rest stays.
         /// </summary>
-        public static CardTopic Card(bool finale, bool firstBuilding, bool hasStep, bool tips, Mining.MaterialId prospect) =>
+        public static CardTopic Card(bool finale, bool firstBuilding, bool hasStep, bool tips, Mining.MaterialId prospect, bool goal = false) =>
             finale ? CardTopic.Finale
             : firstBuilding ? CardTopic.FirstBuilding
             : hasStep && tips ? CardTopic.Step
             : prospect != Mining.MaterialId.None ? CardTopic.Prospect
+            : goal ? CardTopic.Goal
             : CardTopic.None;
 
         /// <summary>Steps of a chapter that are done, and how many it has.</summary>
@@ -260,6 +265,7 @@ namespace PlanetHarvest.Progression
                 case TutorialStep.Fire: return TutorialGoal.Console;
                 case TutorialStep.Stand: return TutorialGoal.Terminal;
                 case TutorialStep.Teleport: return TutorialGoal.Teleporter;
+                case TutorialStep.Cupola: return s.OnStation ? TutorialGoal.Cupola : TutorialGoal.Teleporter;
                 // Short of credits the card sends the player to the hopper first.
                 case TutorialStep.ToolStage:
                     return Short(step, s) > 0 ? TutorialGoal.Intake : s.OnStation ? TutorialGoal.ToolDesk : TutorialGoal.Teleporter;

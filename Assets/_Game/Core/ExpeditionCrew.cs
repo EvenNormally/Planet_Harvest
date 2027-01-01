@@ -89,6 +89,8 @@ namespace PlanetHarvest.Core
         /// since the last update (<see cref="CrewSections"/>); the guest keeps its copy. 0 = everything is carried ("world").
         /// </summary>
         public int same;
+        /// <summary>Host → guest ("world", "update"): the crew shut the cupola of the station at its switch. Display only, never saved (#636).</summary>
+        public bool cupolaShut;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -725,7 +727,8 @@ namespace PlanetHarvest.Core
                 miner.Beams.ContentSent();
             }
             else sentBeams = -1; // The packed content builds on what was sent before, which this guest does not have.
-            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat, beamStamp = state.beamStamp, beamLayout = true };
+            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat, beamStamp = state.beamStamp, beamLayout = true,
+                cupolaShut = miner.Hub.ShuttersShut };
             AttachDrones(world, true, alone);
             // The next update carries every section again: whoever joined starts from this world, the others from the last update.
             sentSections.Forget();
@@ -935,7 +938,7 @@ namespace PlanetHarvest.Core
             if (guest) ApplyCrewView(state, full);
             else if (full) ApplyCrew(state);
             if (guest) { miner.Hub.Replica = true; miner.Hub.FollowPhase(state.stationPhase); if (full) miner.Hub.Snap(); }
-            else if (full) miner.Hub.SetPhase(state.stationPhase);
+            else if (full) { miner.Hub.SetPhase(state.stationPhase); miner.Hub.ShutCupola(false, true); }
             miner.Elevator.Freight.Restore(state.freight);
             if (full) miner.Elevator.SnapContainers();
             if (full || guest) miner.Elevator.RestorePlatform(state.platformDrop, full);
@@ -1839,7 +1842,8 @@ namespace PlanetHarvest.Core
             for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
                 if (members[seat].Ready) miner.Elevator.Freight.Unlocks.Discover(members[seat].Pack);
             var state = Capture(false);
-            var update = new CrewPacket { kind = "update", state = state, beamStamp = state.beamStamp, beamLayout = state.logistics != null, beamContent = state.beamContent };
+            var update = new CrewPacket { kind = "update", state = state, beamStamp = state.beamStamp, beamLayout = state.logistics != null, beamContent = state.beamContent,
+                cupolaShut = miner.Hub.ShuttersShut };
             AttachDrones(update, false);
             if (now >= nextStats)
             {
@@ -2051,6 +2055,7 @@ namespace PlanetHarvest.Core
                 for (int i = 0; i < packet.breaks.Length && i < GroundBreakQueue.MostNotes; i++)
                     miner.Planet.Breaks.Expect(packet.breaks[i], Time.time + BreakNoteSeconds);
             Apply(packet.state, full, true);
+            miner.Hub.ShutCupola(packet.cupolaShut, full);
             if (!full) miner.PlantsFell(packet.felled);
             // Logistics statistic of the host (#301), once a second; the guest's replica measures nothing itself.
             if (!string.IsNullOrEmpty(packet.logisticsStats)) miner.TakeHostLogistics(packet.logisticsStats);
@@ -2089,6 +2094,12 @@ namespace PlanetHarvest.Core
             if (p.kind == "pose") return;
             bool At(Station.StationDesk desk) => miner.NearDesk(desk, m.Location, p.position);
             if (HandleFunIntent(m, p)) return;
+            if (p.kind == "cupola")
+            {
+                // choice = what the guest wants (1 shut, 0 open): a repeated request changes nothing.
+                if (m.Location == Station.CrewLocation.Station && miner.Hub.Layout.NearSwitch(p.position)) miner.Hub.ShutCupola(p.choice != 0);
+                return;
+            }
             if (p.kind == "vehicle_buy")
             {
                 // No vehicle is sold aboard the station any more: the workshop on the planet builds them ("workshop_order").

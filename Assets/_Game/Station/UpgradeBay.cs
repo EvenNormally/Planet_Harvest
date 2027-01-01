@@ -17,10 +17,12 @@ namespace PlanetHarvest.Station
 {
     /// <summary>
     /// The upgrade room at work: after a purchase the very thing that was bought stands on the turntable, first as a
-    /// blueprint; the two ceiling arms weld it real in one burst per stage, a scan frame runs over it, one lamp per stage
-    /// lights up and the table turns it once more to show it. A beam licence fires a test beam across the room that is
+    /// blueprint; the jaws of the table close on it, one ceiling arm sets a part per stage and the other welds it while the
+    /// table turns the piece under the nozzle, a scanner runs over it, one lamp per stage lights up and the table turns on to
+    /// show it. A beam licence fires a test beam across the room that is
     /// wider for every stage (ENTSCHEIDUNGEN.md #499). Only a picture: what was bought is booked before it starts.
-    /// The motion is <see cref="UpgradeBayRules"/>, the joints and places come from <see cref="StationLayout"/>;
+    /// The times are <see cref="UpgradeBayRules"/>, the ways of the arms <see cref="UpgradeBayPlan"/> after the hull of the piece
+    /// (<see cref="StationHull"/>), the joints and places come from <see cref="StationLayout"/>;
     /// a thing is made on its first showing and kept, nothing is allocated while the room runs.
     /// </summary>
     public sealed class UpgradeBay : MonoBehaviour
@@ -35,6 +37,12 @@ namespace PlanetHarvest.Station
         private const float SignHeight = 2.42f, SignWidth = 2.3f, SignFont = 1.4f;
         /// <summary>Seconds in which the newest lamp turns from orange to mint.</summary>
         private const float LampFade = .4f;
+        /// <summary>How far a jaw of the turntable slides at most (metres), as the slots of the model allow.</summary>
+        private const float JawStroke = .41f;
+        /// <summary>The jaws grip the piece up to this height over the table.</summary>
+        private const float JawHeight = .16f;
+        /// <summary>Part in the gripper: thickness and length (metres).</summary>
+        private const float PartThick = .045f, PartLong = .1f;
         /// <summary>Strength of the blueprint.</summary>
         private const float Drawn = .36f;
         /// <summary>
@@ -60,6 +68,8 @@ namespace PlanetHarvest.Station
             public Vector3 Half;
             public float Middle;
             public bool Floats;
+            /// <summary>Boxes of the parts in the frame of the table, or one box of the whole thing.</summary>
+            public Bounds[] Boxes;
             /// <summary>Parts that exist at the shown stage; how many of them are real and drawn right now.</summary>
             public int Live, Solids, Ghosts;
 
@@ -79,6 +89,14 @@ namespace PlanetHarvest.Station
                 Solids = Ghosts = 0;
             }
 
+            /// <summary>The hull of what stands on the table at a stage.</summary>
+            public void Fill(StationHull hull, int level)
+            {
+                hull.Clear(Middle - Half.y, Middle + Half.y);
+                for (int i = 0; i < Boxes.Length; i++)
+                    if (Boxes.Length != Stage.Length || Stage[i] <= level) hull.Add(Boxes[i].min, Boxes[i].max);
+            }
+
             /// <summary>Makes the first <paramref name="solids"/> parts real and draws the first <paramref name="ghosts"/> ones.</summary>
             public void Show(int solids, int ghosts)
             {
@@ -92,6 +110,24 @@ namespace PlanetHarvest.Station
                 while (now > wanted) parts[Order[--now]].enabled = false;
             }
         }
+
+        /// <summary>A clamping jaw on the turntable: its rest, its way inwards (in the frame of its parent) and where its pad stands.</summary>
+        private struct Jaw
+        {
+            public Transform Part;
+            public Vector3 Rest, Way;
+            /// <summary>Direction from the axis (degrees) and distance of the pad from it at rest; how far it closes on the piece.</summary>
+            public float Bearing, Pad, Stroke;
+        }
+
+        private readonly Jaw[] jaws = new Jaw[StationLayout.JawCount];
+        private readonly StationHull hull = new StationHull();
+        private StationArmIk ikA, ikB;
+        private UpgradeBayPlan plan;
+        private StationArmPose poseA, poseB;
+        private float turned, pinion;
+        private Transform held;
+        private float heldSize = -1;
 
         private StationLayout layout;
         private Transform station;
@@ -123,6 +159,9 @@ namespace PlanetHarvest.Station
         /// <summary>Fittings shown so far (tests).</summary>
         public int Runs { get; private set; }
         public StationDesk LastDesk => desk;
+        /// <summary>Tip of the tool an arm works with right now, station-local (tests); without arms the middle of the turntable.</summary>
+        public Vector3 WorkingTip(bool armA) =>
+            armA ? ikA != null ? ikA.Tip(poseA, (int)plan.ToolAt(Progress)) : layout.Turntable.position : ikB != null ? ikB.Tip(poseB, 0) : layout.Turntable.position;
 
         // ------------------------------------------------------------------ what a desk sells
 
@@ -205,6 +244,19 @@ namespace PlanetHarvest.Station
                 Quaternion.LookRotation(door, Vector3.up), SignWidth, SignFont);
             WorldLabel.Write(sign, string.Empty);
 
+            // Measured while everything rests.
+            ikA = StationArmIk.Of(layout.ArmA, station, layout.Turntable.position);
+            ikB = StationArmIk.Of(layout.ArmB, station, layout.Turntable.position);
+            plan = new UpgradeBayPlan(ikA, ikB, layout.Turntable.position.y);
+            pinion = layout.PinionRatio;
+            for (int i = 0; i < jaws.Length; i++) jaws[i] = Measure(layout.Jaws[i]);
+            if (layout.ArmA.Tips[(int)StationTool.Gripper] is { } grip && grip)
+            {
+                held = FieldProps.Part(grip, "Bauteil", PrimitiveType.Cylinder, Vector3.down * (PartLong * .3f), new Vector3(PartThick, PartLong * .5f, PartThick),
+                    UiKit.Orange, finish).transform;
+                held.gameObject.SetActive(false);
+            }
+
             int count = layout.Levels != null ? layout.Levels.Length : 0;
             lamps = new Renderer[count][];
             lampColours = new Color[count];
@@ -212,6 +264,44 @@ namespace PlanetHarvest.Station
                 lamps[i] = layout.Levels[i] ? layout.Levels[i].GetComponentsInChildren<Renderer>(true) : new Renderer[0];
             Rest();
             Lamps(0, 0);
+        }
+
+        private Jaw Measure(Transform part)
+        {
+            if (!part) return default;
+            Vector3 axis = layout.Turntable.position, away = station.InverseTransformPoint(part.position) - axis;
+            away.y = 0;
+            if (away.sqrMagnitude < 1e-4f) return default;
+            away.Normalize();
+            float pad = float.MaxValue;
+            foreach (var renderer in part.GetComponentsInChildren<Renderer>(true))
+            {
+                var box = Inside(station, renderer);
+                // The jaws of the model look along the axes of the station: their box is as deep as they are.
+                pad = Mathf.Min(pad, Vector3.Dot(box.center - axis, away) - Mathf.Abs(away.x) * box.extents.x - Mathf.Abs(away.z) * box.extents.z);
+            }
+            return new Jaw
+            {
+                Part = part, Rest = part.localPosition, Way = part.parent.InverseTransformVector(station.TransformVector(-away)),
+                Bearing = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg, Pad = pad < float.MaxValue ? pad : 0
+            };
+        }
+
+        /// <summary>How far the jaws go for the piece on the table: opposite ones alike; a floating thing needs none.</summary>
+        private void Grip(bool floats)
+        {
+            for (int i = 0; i < jaws.Length; i++)
+            {
+                var jaw = jaws[i];
+                float reach = hull.Envelope(jaw.Bearing - 8, jaw.Bearing + 8, 0, JawHeight), across = hull.Envelope(jaw.Bearing + 172, jaw.Bearing + 188, 0, JawHeight);
+                jaws[i].Stroke = floats ? 0 : Mathf.Clamp(jaw.Pad - Mathf.Max(reach, across), 0, JawStroke);
+            }
+        }
+
+        private void Jaws(float closed)
+        {
+            foreach (var jaw in jaws)
+                if (jaw.Part) jaw.Part.localPosition = jaw.Rest + jaw.Way * (jaw.Stroke * closed);
         }
 
         /// <summary>The kept thing of a purchase, made on its first showing.</summary>
@@ -394,6 +484,10 @@ namespace PlanetHarvest.Station
             exhibit.Keys = new float[count];
             exhibit.Stage = new int[count];
             exhibit.Order = new int[count];
+            Bounds OnTable(Bounds box) => new Bounds(root.localPosition + box.center * scale, box.size * scale);
+            // A thing that is known as a whole has parts whose boxes tell nothing (the skinned figure round the backpack).
+            exhibit.Boxes = new Bounds[known.HasValue ? 1 : count];
+            for (int i = 0; i < exhibit.Boxes.Length; i++) exhibit.Boxes[i] = OnTable(known ?? boxes[i]);
             for (int i = 0; i < count; i++)
             {
                 exhibit.Height[i] = boxes[i].center.y * scale;
@@ -469,6 +563,9 @@ namespace PlanetHarvest.Station
             shown = Take(at, subject);
             shown.Root.gameObject.SetActive(true);
             shown.Prepare(level);
+            shown.Fill(hull, level);
+            plan.Prepare(hull, UpgradeBayRules.ToolFor(at), stage);
+            Grip(shown.Floats);
             string name = (at == StationDesk.Beam ? SubjectName(at, BeamTiers.Clamp(level)) : SubjectName(at, at == StationDesk.Pack ? 0 : subject)).ToUpperInvariant();
             WorldLabel.Write(sign, at == StationDesk.Beam || stage < 1 ? "<b>" + name + "</b>" : Localization.Format("station.fit.stage", name, stage));
             WorldLabel.Accent(sign, UiKit.Orange);
@@ -518,6 +615,7 @@ namespace PlanetHarvest.Station
         private void Rest()
         {
             Pose(0);
+            Jaws(0);
             Close();
             if (shown != null && shown.Root) shown.Root.gameObject.SetActive(false);
             shown = null;
@@ -539,31 +637,62 @@ namespace PlanetHarvest.Station
             if (joint) joint.localRotation = Quaternion.AngleAxis(degrees, axis);
         }
 
-        private static void Arm(StationArm arm, int side, float t)
+        private static void Arm(StationArm arm, in StationArmPose pose)
         {
-            UpgradeBayRules.Arm(side, t, out float turn, out float shoulder, out float elbow, out float wrist, out float head);
-            Turn(arm.Base, Vector3.up, turn);
-            Turn(arm.Shoulder, Vector3.right, shoulder);
-            Turn(arm.Elbow, Vector3.right, elbow);
-            Turn(arm.Wrist, Vector3.right, wrist);
-            Turn(arm.Head, Vector3.up, head);
+            Turn(arm.Base, Vector3.up, pose.Base);
+            Turn(arm.Shoulder, Vector3.right, pose.Shoulder);
+            Turn(arm.Elbow, Vector3.right, pose.Elbow);
+            Turn(arm.Wrist, Vector3.right, pose.Wrist);
+            Turn(arm.Head, Vector3.up, pose.Head);
         }
 
         /// <summary>Every joint of the model at a moment of the run.</summary>
         private void Pose(float t)
         {
-            Arm(layout.ArmA, 1, t);
-            Arm(layout.ArmB, -1, t);
-            float turned = UpgradeBayRules.Table(t, stage);
+            poseA = plan.PoseA(t, length);
+            poseB = plan.PoseB(t, length);
+            Arm(layout.ArmA, poseA);
+            Arm(layout.ArmB, poseB);
+            bool grips = plan.Tool == StationTool.Gripper && t > 0 && t < 1;
+            Fingers(grips ? UpgradeBayRules.Fingers(t, stage) : 0);
+            Held(grips ? UpgradeBayRules.Part(t, stage) : 0);
+            turned = UpgradeBayRules.Table(t, stage);
             Turn(layout.TurntableTop, Vector3.up, turned);
             if (!layout.TurntableTop) Turn(table, Vector3.up, turned);
+            Turn(layout.TurntablePinion, Vector3.up, Mathf.Repeat(-turned * pinion, 360));
+            Jaws(t < 1 ? UpgradeBayRules.Jaws(t) : 1);
             Turn(layout.BeamEmitter, Vector3.right, desk == StationDesk.Beam ? UpgradeBayRules.Emitter(t) : 0);
+        }
+
+        /// <summary>
+        /// Opens the gripper. Every finger swings away from the axis of the tool, about the line across it through its own hinge.
+        /// </summary>
+        private void Fingers(float degrees)
+        {
+            var tip = layout.ArmA.Tips[(int)StationTool.Gripper];
+            if (!tip) return;
+            foreach (var finger in layout.ArmA.Fingers)
+            {
+                if (!finger) continue;
+                Vector3 point = -tip.up, away = finger.position - tip.position;
+                away -= point * Vector3.Dot(away, point);
+                Turn(finger, finger.parent.InverseTransformDirection(Vector3.Cross(point, away.normalized)), degrees);
+            }
+        }
+
+        /// <summary>The part between the fingers, 0 = none.</summary>
+        private void Held(float size)
+        {
+            if (!held || size == heldSize) return;
+            heldSize = size;
+            held.gameObject.SetActive(size > 0);
+            held.localScale = new Vector3(PartThick, PartLong * .5f, PartThick) * size;
         }
 
         private void Run(float t)
         {
             Pose(t);
-            float power = UpgradeBayRules.Power(stage), solid = UpgradeBayRules.Solid(t), appear = UpgradeBayRules.Appear(t), flash = UpgradeBayRules.Flash(t);
+            float power = UpgradeBayRules.Power(stage), solid = UpgradeBayRules.Solid(t, stage), appear = UpgradeBayRules.Appear(t), flash = UpgradeBayRules.Flash(t);
             var eye = Camera.main;
             Vector3 up = station.up, foot = station.TransformPoint(layout.Turntable.position), centre = foot + up * shown.Middle;
 
@@ -571,18 +700,20 @@ namespace PlanetHarvest.Station
             AssemblyEffects.Strength(blueprint, Drawn * (1 - solid) + (burst >= 0 ? .12f : 0));
             shown.Show(solid >= 1 ? shown.Live : Mathf.FloorToInt(solid * shown.Live + .5f), solid < 1 ? Mathf.CeilToInt(appear * shown.Live) : 0);
 
-            if (burst >= 0)
-            {
-                // Every burst sits higher on the thing than the one before.
-                float height = Mathf.Lerp(-.6f, .6f, (burst + .5f) / UpgradeBayRules.Bursts(stage));
-                Weld(layout.ArmA, centre, up, height, power, eye);
-                Weld(layout.ArmB, centre, up, height, power, eye);
-            }
+            if (burst >= 0) Weld(up, power, eye);
+            else if (UpgradeBayRules.Welding(t) && plan.Tool != StationTool.Scanner) Tap(t, up, power);
             float at = UpgradeBayRules.Scan(t);
             if (at >= 0)
             {
                 float reach = new Vector2(shown.Half.x, shown.Half.z).magnitude + .08f;
-                AssemblyEffects.Frame(bars, Vector3.up * (shown.Middle + shown.Half.y * (at * 2 - 1)), new Vector2(reach, reach), .025f + .015f * power);
+                float above = shown.Middle + shown.Half.y * (at * 2 - 1);
+                AssemblyEffects.Frame(bars, Vector3.up * above, new Vector2(reach, reach), .025f + .015f * power);
+                // The scanner of arm A reads along the frame (at the beam desk that light is the test beam).
+                if (t > UpgradeBayRules.ScanStart && plan.ToolAt(t) == StationTool.Scanner && desk != StationDesk.Beam && ikA != null)
+                {
+                    Vector3 lens = ikA.Tip(poseA, (int)StationTool.Scanner);
+                    AssemblyEffects.Span(beams, station.TransformPoint(lens), station.TransformPoint(Surface(lens, above)), .02f);
+                }
             }
             Hold(foot, up, appear);
             if (flash > 0)
@@ -604,6 +735,8 @@ namespace PlanetHarvest.Station
             AssemblyEffects.Strength(blueprint, Drawn * (1 - gone));
             shown.Show(gone > 0 ? 0 : shown.Live, gone > 0 ? shown.Live : 0);
             Hold(station.TransformPoint(layout.Turntable.position), station.up, 1 - gone);
+            // The jaws let go before the thing dissolves.
+            Jaws(1 - Machines.RobotIk.Ease(.35f, .85f, share));
             Face(Camera.main);
             Close();
         }
@@ -616,21 +749,37 @@ namespace PlanetHarvest.Station
         }
 
         /// <summary>
-        /// One arm welds: from its tip to the surface of the thing, <paramref name="height"/> (-1 … 1) of its half height from
-        /// the middle. The surface is the oval inside its box, which turns with the table.
+        /// Point of the piece in front of a tip at a height over the table, station-local. Where the piece draws back behind its
+        /// hull the point stays within a hand's reach of the tip.
         /// </summary>
-        private void Weld(StationArm arm, Vector3 centre, Vector3 up, float height, float power, Camera eye)
+        private Vector3 Surface(Vector3 tip, float height)
         {
-            if (!arm.Head) return;
-            Vector3 tip = arm.Head.position, side = Vector3.ProjectOnPlane(tip - centre, up).normalized;
-            Vector3 local = table.InverseTransformDirection(side);
-            float along = local.x / Mathf.Max(shown.Half.x, .01f), across = local.z / Mathf.Max(shown.Half.z, .01f);
-            float reach = Mathf.Sqrt((1 - height * height) / Mathf.Max(along * along + across * across, 1e-4f)) * .9f;
-            Vector3 seam = centre + side * reach + up * (height * shown.Half.y);
-            Vector3 back = (tip - seam).normalized;
-            AssemblyEffects.Span(welds, tip, seam, .03f + .025f * power);
+            Vector3 axis = layout.Turntable.position, side = tip - axis;
+            side.y = 0;
+            float distance = side.magnitude, bearing = Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg - turned;
+            height = Mathf.Clamp(height, hull.Foot + .01f, hull.Top - .01f);
+            float reach = Mathf.Max(hull.Radius(bearing, height) - .02f, distance - .35f);
+            return axis + side / Mathf.Max(distance, .01f) * Mathf.Min(reach, distance) + Vector3.up * height;
+        }
+
+        /// <summary>Arm B welds: the arc bridges what is left between its nozzle and the piece that turns under it.</summary>
+        private void Weld(Vector3 up, float power, Camera eye)
+        {
+            if (ikB == null) return;
+            Vector3 nozzle = ikB.Tip(poseB, 0), tip = station.TransformPoint(nozzle);
+            Vector3 seam = station.TransformPoint(Surface(nozzle, nozzle.y - layout.Turntable.position.y - .03f)), back = (tip - seam).normalized;
+            AssemblyEffects.Span(welds, tip, seam, .02f + .015f * power);
             if (eye) AssemblyEffects.Flare(flashes, eye, seam, (.3f + .45f * power) * (.85f + .15f * Mathf.Sin(Time.time * 60)));
             effects.Sparks(seam, back, up, Time.deltaTime * (40 + 110 * power), .7f + .5f * power);
+        }
+
+        /// <summary>Arm A sets its part: a few sparks where it sits.</summary>
+        private void Tap(float t, Vector3 up, float power)
+        {
+            UpgradeBayRules.Step(t, stage, out float share);
+            if (ikA == null || Mathf.Abs(share - UpgradeBayRules.TapAt) > .05f) return;
+            Vector3 tool = ikA.Tip(poseA, (int)plan.Tool), at = station.TransformPoint(Surface(tool, tool.y - layout.Turntable.position.y - .02f));
+            effects.Sparks(at, (station.TransformPoint(tool) - at).normalized, up, Time.deltaTime * 50 * power, .5f);
         }
 
         /// <summary>The sign turns to the side of the room the viewer stands on, in quarter turns: never read from behind.</summary>

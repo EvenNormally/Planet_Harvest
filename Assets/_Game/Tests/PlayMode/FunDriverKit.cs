@@ -4,6 +4,7 @@ using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
 using PlanetHarvest.Core;
 using PlanetHarvest.Planets.Placement;
+using PlanetHarvest.Progression;
 using UnityEngine;
 
 namespace PlanetHarvest.Tests
@@ -18,6 +19,8 @@ namespace PlanetHarvest.Tests
         {
             var developer = game.Miner.GetComponent<DeveloperMode>();
             Assert.IsTrue(developer.ApplyPreset("mid"));
+            // Window wall and air hockey come after the middle of the campaign.
+            Assert.IsTrue(developer.SetCampaignStage(StageGate.OpenPit));
             Assert.IsTrue(developer.SetCredits(100000));
             yield return null;
         }

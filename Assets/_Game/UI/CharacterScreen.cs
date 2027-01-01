@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PlanetHarvest.Audio;
 using PlanetHarvest.Characters;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Progression;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -155,23 +156,48 @@ namespace PlanetHarvest.UI
 
         private void BuildTemplates()
         {
-            const float top = 382, wide = (MiddleWidth - 38) / 4;
+            // Twelve faces for everybody and the earned ones (Progression/Rewards) at the end of each row.
+            const int across = 5, free = across - 1;
+            const float top = 382, wide = (MiddleWidth - 20 - (across - 1) * 6) / across;
             var glass = CasingKit.Pane(window.Main, "Vorlagen", MiddleX, top, MiddleWidth, BodyHeight - top, false).rectTransform;
             templateHeading = Heading(glass, 16, 8, MiddleWidth - 32);
-            for (int i = 0; i < FaceTemplates.All.Length; i++)
+            int count = FaceTemplates.All.Length;
+            for (int i = 0; i < count + FaceTemplates.Earned.Length; i++)
             {
-                var template = FaceTemplates.All[i];
-                var tile = new StationTile(glass, "Vorlage " + template.Key, 10 + (i % 4) * (wide + 6), 36 + (i / 4) * 51, wide, 47, () => ApplyTemplate(template),
-                    null, ButtonVoice.Click);
+                int reward = i - count;
+                var template = reward < 0 ? FaceTemplates.All[i] : FaceTemplates.Earned[reward];
+                int column = reward < 0 ? i % free : free, line = reward < 0 ? i / free : reward;
+                var tile = new StationTile(glass, "Vorlage " + template.Key, 10 + column * (wide + 6), 36 + line * 51, wide, 47, () =>
+                {
+                    if (reward < 0 || Rewards.FaceUnlocked(reward)) ApplyTemplate(template);
+                    else Say(Localization.Format("face.locked", Localization.Text(Achievements.TitleKey(Rewards.FaceDeed(reward)))));
+                }, null, ButtonVoice.Click);
                 var texture = FaceTexture(template.Key);
                 Write(texture, template.Create());
                 templateTextures.Add(texture);
-                Raw(tile.Rect, "Vorlage", (wide - 38) * .5f, 5, 38, 24, texture);
+                var picture = Raw(tile.Rect, "Vorlage", (wide - 38) * .5f, 5, 38, 24, texture);
                 var label = CasingKit.Text(tile.Rect, "Name", 3, 30, wide - 6, 15, 11, CasingKit.Cream, TextRole.Caption, false, TextAlignmentOptions.Center);
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 9;
                 label.fontSizeMax = 11;
                 captions.Add((label, template.NameKey));
+                if (reward < 0) continue;
+                earnedPictures[reward] = picture;
+                earnedNames[reward] = label;
+            }
+        }
+
+        private readonly RawImage[] earnedPictures = new RawImage[FaceTemplates.Earned.Length];
+        private readonly TextMeshProUGUI[] earnedNames = new TextMeshProUGUI[FaceTemplates.Earned.Length];
+
+        /// <summary>Faces that are not earned yet stand there dimmed; a press says what brings them.</summary>
+        private void ShowEarned()
+        {
+            for (int i = 0; i < earnedPictures.Length; i++)
+            {
+                bool there = Rewards.FaceUnlocked(i);
+                earnedPictures[i].color = there ? Color.white : new Color(1, 1, 1, .25f);
+                earnedNames[i].color = there ? CasingKit.Cream : CasingKit.Dim;
             }
         }
 
@@ -343,6 +369,7 @@ namespace PlanetHarvest.UI
             SetTool(Tool.Brush);
             Say(string.Empty);
             RefreshPresets();
+            ShowEarned();
             language = -1;
         }
 

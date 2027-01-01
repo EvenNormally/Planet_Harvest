@@ -168,8 +168,8 @@ namespace PlanetHarvest.Machines
 
         /// <summary>
         /// Hardness the robot cuts at a depot level after <paramref name="completedContracts"/>: depot stage 2 raises it. No
-        /// robot goes beyond the floors per class (<see cref="ProgressionBalance.MinimumContracts"/>), so the giant robot of the
-        /// robot works stage digs H2 until the crystal resonator is up and H3 from then on.
+        /// robot goes beyond the floors per class (<see cref="ProgressionBalance.MinimumContracts"/>), so a robot with a
+        /// depot of stage 2 still digs H3 only from the crystal resonator on and H4 only from the open-pit works on.
         /// </summary>
         public int HardnessAt(int depotLevel, int completedContracts)
         {
@@ -236,7 +236,7 @@ namespace PlanetHarvest.Machines
 
         public static readonly RobotSpec Giant = new RobotSpec(RobotClass.Giant,
             new[] { "giant.name", "giant.started", "giant.halted", "giant.finished", "giant.removed", "giant.locked", "giant.fleetFull" },
-            16, 32, new[] { 8, 16 }, new[] { 16, 32, 64, RobotSpec.Unlimited }, new ZonePlan(4, 2), GiantRate, 600, 16, 3, 4, false, 3000, Gate.RobotWorks,
+            16, 32, new[] { 8, 16 }, new[] { 16, 32, 64, RobotSpec.Unlimited }, new ZonePlan(4, 2), GiantRate, 600, 16, 3, 4, false, 3000, Gate.Resonator,
             false, new[] { GiantLimit, GiantLimit, GiantLimit }, 200, GameModel.MiningMech, PlaceableKind.GiantRobot, new Vector3(8, 9, 8), 3,
             new Color(1f, .72f, .2f));
 

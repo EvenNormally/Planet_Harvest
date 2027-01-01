@@ -40,6 +40,10 @@ namespace PlanetHarvest.UI
             public Image Symbol, PriceSymbol;
             public CasingShape Pips;
             public TextMeshProUGUI Title, Level, Price;
+            /// <summary>Name in <see cref="UnlockMemory"/>, the word "new", and whether the opening was played on this visit.</summary>
+            public string News;
+            public CasingBadge New;
+            public bool Opened;
             public float LastClick = -10;
         }
 
@@ -61,14 +65,17 @@ namespace PlanetHarvest.UI
         private readonly RectTransform[] pages = new RectTransform[3];
         private readonly Tile[] chosen = new Tile[3];
         private CasingSwitch tabSwitch;
+        private readonly CasingBadge[] counters = new CasingBadge[3];
+        private readonly List<string> looked = new List<string>();
         private CasingReadout wallet;
         // The chosen node.
         private Image symbol, lamp;
         private TextMeshProUGUI nodeName, tabName, effectCaption, effect, requirement, footer;
         private CasingStat levelStat, priceStat;
         private CasingKey buy;
+        private SavingsGoalPin pin;
         private long shownCredits = -1;
-        private int shownRevision = -1, shownContracts = -1, language = -1, shownHints = -1, tab;
+        private int shownRevision = -1, shownContracts = -1, language = -1, shownHints = -1, shownNews = -1, tab;
         private bool open;
 
         /// <summary>The tab on show (0 movement, 1 carrying &amp; delivering, 2 sensing).</summary>
@@ -96,11 +103,13 @@ namespace PlanetHarvest.UI
                 tabSwitch.Buttons[t].name = "SkillTab:" + Tabs[t];
                 CasingKit.Picture((RectTransform)tabSwitch.Buttons[t].transform, "Reiter-Symbol", IconKit.Get(TabIcons[t], CasingKit.Cream), 14, 7, 22, 22,
                     Color.white);
+                counters[t] = CasingReveal.Counter((RectTransform)tabSwitch.Buttons[t].transform, "Neu", room.x / Tabs.Length - 32,
+                    (CasingKit.Row - 8 - CasingReveal.CounterSize) / 2);
             }
 
             var tree = CasingKit.Pane(window.Main, "Baum", 0, PaneY, TreeWidth, room.y - PaneY, false).rectTransform;
             for (int i = 0; i < SkillCatalog.Count; i++)
-                if (TabOf(i) >= 0) tiles[i] = new Tile { Index = i, Tab = TabOf(i) };
+                if (TabOf(i) >= 0) tiles[i] = new Tile { Index = i, Tab = TabOf(i), News = UnlockFeed.SkillKey(SkillCatalog.Nodes[i].Id) };
             for (int t = 0; t < Tabs.Length; t++)
             {
                 pages[t] = (RectTransform)new GameObject("Seite " + Tabs[t], typeof(RectTransform)).transform;
@@ -128,7 +137,10 @@ namespace PlanetHarvest.UI
             var glass = CasingKit.Pane(window.Main, DetailName, x, PaneY, DetailWidth, height, false).rectTransform;
             symbol = CasingGauges.Node(glass, "Bild", 16, 14, 62, IconKit.Get(Icon.Star));
             nodeName = CasingKit.Text(glass, "Name", 90, 16, DetailWidth - 106, 32, 21, CasingKit.Cream, TextRole.Heading, true);
-            tabName = CasingKit.Text(glass, "Bereich", 90, 48, DetailWidth - 106, 22, 14, CasingKit.Dim, TextRole.Caption);
+            // Beside the first row of the tree and under the last tab: both lead to it.
+            const float pinWidth = 118;
+            pin = SavingsGoalPin.Button(glass, mining, DetailWidth - 16 - pinWidth, 48, pinWidth, 34, 12);
+            tabName = CasingKit.Text(glass, "Bereich", 90, 48, DetailWidth - 110 - pinWidth, 22, 14, CasingKit.Dim, TextRole.Caption);
             levelStat = CasingGauges.Stat(glass, "Stufenwert", 16, 88, half, 60, null, true);
             priceStat = CasingGauges.Stat(glass, "Preiswert", 16 + half + CasingKit.Gap, 88, half, 60, IconKit.Get(Icon.Credits));
             priceStat.Value.enableAutoSizing = true;
@@ -150,7 +162,7 @@ namespace PlanetHarvest.UI
         private static readonly Icon[] TabIcons = { Icon.ActWalk, Icon.Backpack, Icon.ActScan };
 
         /// <summary>Symbol of a node: what it changes, read without the text.</summary>
-        private static Icon SymbolOf(int index) => index switch
+        internal static Icon SymbolOf(int index) => index switch
         {
             SkillCatalog.MoveSpeed => Icon.ActWalk, SkillCatalog.MoveSprint => Icon.Speed, SkillCatalog.MoveJump => Icon.ActJump,
             SkillCatalog.MoveAirJump => Icon.ActUpgrade, SkillCatalog.MoveDash => Icon.ActMove, SkillCatalog.MoveThrust => Icon.ActUnload,
@@ -222,6 +234,7 @@ namespace PlanetHarvest.UI
             CasingKit.Hair(box, 10, 62, Column - 20, 1);
             tile.PriceSymbol = CasingKit.Picture(box, "Preissymbol", IconKit.Get(Icon.Credits), 13, 73, 20, 20, Color.white);
             tile.Price = CasingKit.Text(box, "Preis", 42, 70, Column - 54, 26, 18, CasingKit.Readout, TextRole.Value, true);
+            tile.New = CasingReveal.Badge(box, "Neu", 5, 41);
         }
 
         /// <summary>
@@ -265,7 +278,9 @@ namespace PlanetHarvest.UI
         /// <summary>Shows one tab: only its tiles are active.</summary>
         public void ShowTab(int index)
         {
-            tab = Mathf.Clamp(index, 0, Tabs.Length - 1);
+            index = Mathf.Clamp(index, 0, Tabs.Length - 1);
+            if (index != tab) MarkSeen();
+            tab = index;
             for (int t = 0; t < pages.Length; t++) pages[t].gameObject.SetActive(t == tab);
             tabSwitch.Set(tab);
             shownRevision = -1;
@@ -286,7 +301,11 @@ namespace PlanetHarvest.UI
             if (wanted != open)
             {
                 open = wanted;
-                if (!open) window.Reset();
+                if (!open)
+                {
+                    window.Reset();
+                    MarkSeen();
+                }
                 window.Root.gameObject.SetActive(open);
                 shownRevision = -1;
                 if (open)
@@ -309,7 +328,7 @@ namespace PlanetHarvest.UI
             var skills = mining.Equipment.Upgrades.Skills;
             var freight = mining.Elevator.Freight;
             if (freight.Credits == shownCredits && skills.Revision == shownRevision && freight.CompletedContracts == shownContracts &&
-                language == Localization.Revision && shownHints == InputHints.Revision) return;
+                language == Localization.Revision && shownHints == InputHints.Revision && shownNews == UnlockMemory.Revision) return;
             Refresh();
             var events = EventSystem.current;
             if (events && !events.currentSelectedGameObject) Focus();
@@ -345,6 +364,46 @@ namespace PlanetHarvest.UI
                 if (tile == chosen[tab]) ShowNode(tile, skills, credits, completed);
             }
             foreach (var link in links) link.Line.color = skills.Level(link.Parent) > 0 ? CasingKit.Readout : CasingKit.Track;
+            ShowNews();
+        }
+
+        /// <summary>Marks the nodes with a level the last stages opened; those of the open tab light up once.</summary>
+        private void ShowNews()
+        {
+            var memory = UnlockMemory.Current;
+            shownNews = UnlockMemory.Revision;
+            int played = 0;
+            for (int t = 0; t < Tabs.Length; t++)
+            {
+                int count = 0;
+                foreach (var tile in tiles)
+                {
+                    if (tile == null || tile.Tab != t) continue;
+                    bool fresh = memory.HasNewStage(tile.News);
+                    tile.New.Show(fresh);
+                    if (!fresh) tile.Opened = false;
+                    if (!fresh) continue;
+                    count++;
+                    if (!open || t != tab || tile.Opened) continue;
+                    tile.Opened = true;
+                    CasingReveal.Play(tile.Plate.Rect, tile.PriceSymbol, .15f + played * .12f, played == 0);
+                    played++;
+                }
+                counters[t].Count(count);
+            }
+        }
+
+        /// <summary>The tab or the screen is left: the nodes that lit up have been seen.</summary>
+        private void MarkSeen()
+        {
+            looked.Clear();
+            foreach (var tile in tiles)
+            {
+                if (tile == null || !tile.Opened) continue;
+                tile.Opened = false;
+                looked.Add(tile.News);
+            }
+            if (looked.Count > 0) UnlockMemory.Current.MarkStagesSeen(looked);
         }
 
         /// <summary>The next level waits for its predecessor or for a stage of the cannon.</summary>
@@ -373,6 +432,7 @@ namespace PlanetHarvest.UI
             buy.SetText(maxed ? Localization.Text("skill.complete") : waits ? Localization.Text("bank.locked")
                 : !buyable ? Localization.Format("bank.missing", Localization.Number(price - credits))
                 : Localization.Text(level > 0 ? "head.upgrade" : "bank.buy"));
+            pin.Bind(new StageUnlock(UnlockKind.Skill, tile.Index, level + 1, node.Id));
         }
 
         /// <summary>Predecessor and contract threshold of the next level ("from contract N" while it waits).</summary>

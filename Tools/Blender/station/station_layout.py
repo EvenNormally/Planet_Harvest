@@ -43,7 +43,13 @@ TRAY_U = 1.31                           # cable trays under the ceiling
 CHANGERS = ((1, 7.95), (-1, 10.85))     # magazines for the arms: (side of the wall, w)
 ARM_U, ARM_SHOULDER_Y = 2.0, 3.0
 ARM_W = {"A": 7.95, "B": 10.85}          # between two desks each, A on the side u > 0
-ARM_ELBOW, ARM_WRIST, ARM_NECK_Y, ARM_TIP_Y = (3.20, 2.45), (1.98, 2.62), 2.36, 2.02      # (|u|, y)
+ARM_ELBOW, ARM_WRIST, ARM_NECK_Y = (3.20, 2.45), (1.98, 2.62), 2.36      # (|u|, y)
+TOOL_TILT, TOOL_FOOT, TOOL_STEP = 32.0, (0.045, 0.085), 120.0       # tools lean out of the axis of the head: angle, foot (out, below the neck), degrees between them
+TOOL_LONG, TOOL_SCAN = 0.30, 0.215      # foot to tip: gripper, screwdriver and nozzle; scanner
+FINGERS = 3
+JAW_IN = 0.41                           # way of the clamping jaws towards the middle of the table
+GEAR_TEETH, PINION_TEETH = 120, 12      # toothed rim of the turntable, its pinion
+GEAR_R, PINION_AT = 1.516, 45.0         # pitch radius of the rim, where the pinion stands (0 = u, 90 = to the door)
 DESKS = {                               # name: (side of the wall, w)
     "ST_Desk_Tools": (1, 6.5), "ST_Desk_Pack": (1, 9.4), "ST_Desk_Vehicles": (-1, 6.5), "ST_Desk_Machines": (-1, 9.4), "ST_Desk_Beam": (-1, 12.3)}
 DESK_Y, DESK_OUT = 1.06, 0.62           # upper edge of the desk top, in front of the wall line
@@ -53,8 +59,13 @@ BEAM_W, BEAM_Y, BEAM_U = 14.35, 1.40, 2.75
 # cupola: a glazed dome of seven panes, seen from inside: a large six sided one in the middle, six leaning ones round it
 DOME_Y, DOME_IN, DOME_OUT, DOME_DEPTH = 1.60, 0.80, 1.30, 0.50       # apothems of the inner and outer hexagon
 PANE_MID, PANE_RING = 0.075, 0.07       # width of the frame between the edge of a panel and its glass
+COLLAR_W = 0.42                         # front of the collar round the dome, from the end of the room
+SHUTTER_HINGE, SHUTTER_SEAM = (1.53, 0.475), (0.815, 0.772)          # (apothem, w) of the hinges and of the seam round the middle cover
+SHUTTER_OPEN = 22.0                     # how steep an open leaf stands out from the collar (degrees)
 HOLO_W, HOLO_Y = 6.9, 0.95
 RAIL_W = 9.88
+SWITCH_X, SWITCH_Y, SWITCH_OUT = 0.70, 1.04, 0.14      # switch of the shutters on a post of the rail (model x: left of who looks out), out = in front of the rail
+SWITCH_LEAN, SWITCH_THROW, SWITCH_ARM = 30.0, 40.0, 0.15        # face leans back, lever stands this far above / below the normal of the face (degrees), length
 
 # quarters
 ARCADES = (6.15, 7.75)                  # w of the two places on the wall u = -half

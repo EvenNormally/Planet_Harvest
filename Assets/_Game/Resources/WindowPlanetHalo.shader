@@ -1,20 +1,20 @@
 Shader "Planet Harvest/Window Planet Halo"
 {
-    // Thin glow of air just outside the limb of the planet in the station's windows (Station/WindowPlanet), additive. The
-    // shell only encloses it: how bright a pixel is follows from how close its line of sight passes to the planet's centre,
-    // so the edge is round whatever the mesh. Its back faces are drawn: the globe itself hides all that lies behind it.
-    //   _Radii  x radius of the planet, y radius where the glow has faded out (planet metres, like the mesh)
+    // The air of the planet in the station's windows where nothing solid lies behind it (Station/WindowPlanet): a blue rim that
+    // turns orange where the sun sets, bright round a sun that stands just behind the planet. The shell only encloses it: what
+    // a pixel shows is worked out along its line of sight, so the edge is round whatever the mesh. Its back faces are drawn:
+    // the globe itself hides all that lies behind it, and the ground has its share of the air already.
+    // The values come from the material of the planet (WindowPlanet.shader).
     Properties
     {
-        _Air ("Air", Color) = (.45,.76,1,1)
-        _Radii ("Planet, Outer edge", Vector) = (340,358.7,0,0)
-        _Glow ("Glow", Range(0, 2)) = .5
+        [HideInInspector] _Air ("Air", Color) = (.485,.71,1,1)
+        [HideInInspector] _Shell ("Planet, Edge, Strength, Scale", Vector) = (340,370.6,.6,.2)
     }
     SubShader
     {
-        // Before all other transparent things: glass and light aboard lie in front of it.
-        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-60" "IgnoreProjector"="True" }
-        Blend One One ZWrite Off ZTest LEqual Cull Front
+        // Before all other transparent things: clouds, glass and light aboard lie in front of it.
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-62" "IgnoreProjector"="True" }
+        Blend One OneMinusSrcAlpha ZWrite Off ZTest LEqual Cull Front
         Pass
         {
             Name "Halo"
@@ -23,11 +23,10 @@ Shader "Planet Harvest/Window Planet Halo"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
             CBUFFER_START(UnityPerMaterial)
-                float4 _Air, _Radii;
-                float _Glow;
+                float4 _Air, _Shell;
             CBUFFER_END
+            #include "Assets/_Game/Art/Shaders/WindowPlanetLight.hlsl"
 
             struct Input { float4 p : POSITION; };
             struct Output { float4 pos : SV_POSITION; float3 local : TEXCOORD0; };
@@ -43,16 +42,8 @@ Shader "Planet Harvest/Window Planet Halo"
             half4 Frag(Output i) : SV_Target
             {
                 float3 eye = TransformWorldToObject(GetCameraPositionWS());
-                float3 along = normalize(i.local - eye);
-                // The point of the line of sight nearest to the planet's centre.
-                float3 closest = eye - along * dot(eye, along);
-                float height = length(closest);
-                half thin = (half)saturate((height - _Radii.x) / max(_Radii.y - _Radii.x, 1e-3));
-                half glow = (1 - thin) * (1 - thin) * (1 - thin);
-                // Bright over the day side, a trace over the night side.
-                half sun = (half)dot(TransformObjectToWorldDir(closest / max(height, 1e-3)), _MainLightPosition.xyz);
-                glow *= lerp(0.25h, 1.0h, smoothstep(-0.35h, 0.35h, sun)) * (half)_Glow;
-                return half4(_Air.rgb * glow, 0);
+                float3 sun = TransformWorldToObjectDir(_MainLightPosition.xyz);
+                return half4(WpAir(eye, normalize(i.local - eye), -1.0, sun, _MainLightColor.rgb, _Shell, _Air.rgb));
             }
             ENDHLSL
         }

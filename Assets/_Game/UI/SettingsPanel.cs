@@ -136,9 +136,15 @@ namespace PlanetHarvest.UI
 
             // Colour palette of the buildings, only on this screen (Art/BuildingPalette.cs).
             buildings = Choice(glass, "Einstellung:Gebäudefarben", Row(glass, 2, top, "settings.buildingColours"),
-                () => Art.BuildingPalette.Count, i => Localization.Text(Art.BuildingPalette.NameKey((Art.BuildingColours)i)),
+                () => Art.BuildingPalette.Count, i => ColoursText((Art.BuildingColours)i),
                 () => (int)Settings.buildingColours,
-                i => { Settings.buildingColours = (Art.BuildingColours)i; Apply(true); });
+                i =>
+                {
+                    // Earned palettes (Progression/Rewards) stay locked until their achievement is there.
+                    if (!Progression.Rewards.Unlocked((Art.BuildingColours)i)) return;
+                    Settings.buildingColours = (Art.BuildingColours)i;
+                    Apply(true);
+                });
 
             bloom = OnOff(glass, "Einstellung:Leuchteffekte", Row(glass, 3, top, "settings.bloom"), ToggleBloom);
 
@@ -168,6 +174,13 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>Row that opens a list. Its name stands beside it, so it can change with the language.</summary>
+        /// <summary>Name of a palette; a locked one says what brings it.</summary>
+        private static string ColoursText(Art.BuildingColours colours)
+        {
+            string name = Localization.Text(Art.BuildingPalette.NameKey(colours));
+            return Progression.Rewards.Unlocked(colours) ? name : Localization.Format("settings.lock." + colours, name);
+        }
+
         private static CasingDropdown Choice(RectTransform glass, string name, float y, Func<int> count, Func<int, string> text, Func<int> chosen, Action<int> pick)
         {
             var dropdown = CasingControls.Dropdown(glass, name, ControlX, y, ControlW, CasingKit.Row, null);

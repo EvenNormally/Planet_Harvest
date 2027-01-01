@@ -314,6 +314,82 @@ def CrewLeave(v, rnd):
     return _call(rnd, ("D5", "A4", "F#4"))
 
 
+def UnlockCard(v, rnd):
+    """A card lands in the row of news: a soft tick (thick card on felt), out of it one small glass bell on A5 with its octave
+    and a felt bar below. Only octaves of one note, nothing above 8 kHz: the code raises it by up to five semitones (D6)."""
+    tick = mix(at(modal(0.03, [(1250, 0.0035, 1), (2300, 0.0022, 0.5)], strike=noise(0.0015, rnd)), -4), at(rubber(270, rnd, 0.007, 0.05), -5),
+               at(case(rnd, size=0.85, ring=0.007), -8))
+    layers = [at(tick, -1), at(glass("A5", rnd, 0.5, 1.0, 4), -1, 0.006), at(glass("A6", rnd, 0.4, 0.9, 4), -5, 0.010),
+              at(mallet("A4", rnd, 0.45, 0.45, 0.25), -10, 0.004)]
+    return close(room(mix(*layers), rnd, 0.45, 0.10), 0.42, 0.6, 8000)
+
+
+def LockOpen(v, rnd):
+    """A small padlock gives way: the pin lifts (thin click), the bolt snaps back and the shackle jumps up against its stop
+    (steel, short, a little lower than the pin), and three grains of glass, D6 F#6 A6, fly off it."""
+    pin = modal(0.03, [(2150, 0.003, 1), (3480, 0.002, 0.5), (1240, 0.004, 0.4)], strike=noise(0.0012, rnd))
+    bolt = modal(0.09, [(690, 0.008, 0.6), (1130, 0.011, 0.8), (1870, 0.010, 1), (2960, 0.007, 0.6), (4420, 0.005, 0.3)], strike=noise(0.0025, rnd))
+    shackle = modal(0.16, [(1480, 0.020, 1), (2370, 0.015, 0.55), (3900, 0.009, 0.25)], strike=noise(0.0018, rnd))
+    spring = slide(rnd, 0.035, 1500, 3200, 0.6, 0.5)
+    layers = [at(pin, -7), at(spring, -12, 0.028), at(bolt, 0, 0.055), at(rubber(215, rnd, 0.010, 0.07), -11, 0.055), at(case(rnd, size=0.8), -10, 0.055),
+              at(shackle, -5, 0.082)]
+    for i, note in enumerate(("D6", "F#6", "A6")):
+        layers.append(at(glass(note, rnd, 0.35, 0.40 + 0.12 * i), -8 - i, 0.115 + 0.042 * i))
+    return close(room(mix(*layers), rnd, 0.4, 0.09), 0.48, 0.5, 8500)
+
+
+def PlanetReveal(v, rnd):
+    """The planet in the window. Out of silence an open fifth on D swells for six seconds, its lid opening like the light on
+    the rim; a bowed glass on A5 joins halfway. At the crest the sun clears the edge: the high A6 stands clear above it, the
+    F#5 turns the open fifth warm for the first time, and grains of light drift off. Then everything sinks back. No drum, no
+    horn, no beat: wonder, not victory. Wide (stereo): the bed is two different choirs left and right."""
+    seconds, crest = 9.6, 6.0
+    t = times(seconds)
+
+    def bed(notes, points, dark, low, high):
+        opens = line(seconds, [(0, low), (crest, high), (seconds, low * 1.6)], curve=1.5)
+        return stereo(*(sweep(pad(notes, rnd, seconds, points, dark), "low", opens, q=0.7) for _ in range(2)))
+
+    def bowed(note, start, top, end, place):
+        """Rim of a glass: nearly a sine, two glasses a hair apart, slow breath in the level, no stroke."""
+        f = hz(note)
+        tone = sum(a * np.sin(2 * np.pi * f * r * 2 ** (c / 1200) * t + rnd.uniform(0, 6.28)) for r, a in ((1, 1.0), (2.003, 0.10), (3.01, 0.03))
+                   for c in (-2.2, 2.2))
+        tone *= smooth_line([(start, 0), (top, 1), (end, 0)]) * (1 + 0.07 * np.sin(2 * np.pi * 3.6 * t))
+        return pan(tone, place)
+
+    def smooth_line(points):
+        level = line(seconds, points)
+        return level * level * (3 - 2 * level)
+
+    deep = bed(("D2", "D3", "A3"), [(0, 0), (1.0, 0.24), (crest - 0.3, 1), (crest + 0.8, 0.85), (seconds, 0)], 1.5, 240, 1500)
+    wide_ = bed(("D4", "A4", "E5"), [(0, 0), (2.0, 0.06), (crest, 1), (crest + 0.7, 0.8), (seconds, 0)], 1.4, 400, 3600)
+    warm = bed(("F#4", "F#5", "D5"), [(0, 0), (crest - 1.0, 0), (crest + 0.3, 1), (crest + 1.2, 0.7), (seconds, 0)], 1.6, 700, 3000)
+    wind = stereo(*(air(rnd, seconds, 300, 2600, [(0, 0), (crest, 1), (seconds - 0.8, 0)], 0.7) for _ in range(2)))
+    light = pan(sparkle(rnd, 2.0, 11, ("A5", "D6", "E6", "F#6", "A6", "D7"), 0.9), np.linspace(-0.7, 0.7, n_of(2.4)))
+    layers = [at(deep, -7), at(wide_, 0), at(warm, -4), at(wind, -15),
+              at(bowed("A5", 2.4, crest - 0.4, seconds, -0.25), -5), at(bowed("A6", crest - 1.6, crest + 0.15, seconds - 0.4, 0.2), -3),
+              at(pan(glass("D6", rnd, 2.5, 3.5), 0.1), -13, crest), at(light, -18, crest + 0.1)]
+    x = lowpass(reverb(mix(*layers), rnd, 3.2, 0.30, 0.5, predelay=0.03, early=0.0, size=2.5), 9500)
+    return fade(fit(x, 10.8), 0.05, 2.4)
+
+
+def Achievement(v, rnd):
+    """An entry in the log book: two warm notes rising a fourth, A4 to D5 (felt bars, soft horn, a third under the second), then
+    the stamp comes down on it: rubber block, paper, desk, and a last small bell pressed out of the stroke."""
+    layers = []
+    for note, low, start, length, level in (("A4", "A3", 0.0, 0.26, -1.5), ("D5", "D4", 0.19, 0.85, 0)):
+        layers += [at(mallet(note, rnd, 1.0, 1.4 if start else 0.8, 0.4), level, start), at(mallet(low, rnd, 0.9, 1.1 if start else 0.6, 0.3), level - 5, start),
+                   at(brass(note, rnd, length, 0.05, length * 0.6, 0.8), level - 6, start), at(brass(low, rnd, length, 0.05, length * 0.6, 0.7), level - 8, start)]
+    layers.append(at(mallet("F#4", rnd, 0.9, 1.1, 0.3), -8, 0.19))
+    block = modal(0.12, [(118, 0.026, 1), (205, 0.020, 0.7), (372, 0.012, 0.45), (640, 0.007, 0.25)], strike=noise(0.005, rnd, "pink"))
+    paper = bandpass(noise(0.05, rnd, "pink"), 1700, q=0.8) * decay(0.05, 0.008)
+    stamp = mix(at(drive(normalize(block, 0), 1.6), -1), at(rubber(135, rnd, 0.020, 0.12), -3), at(paper, -6), at(case(rnd, 0.1, 1.4, 0.014), -6))
+    layers += [at(stamp, 1, 0.50), at(rubber(230, rnd, 0.008, 0.05), -13, 0.61),
+               at(glass("D6", rnd, 0.9, 1.3), -9, 0.505), at(glass("A5", rnd, 0.9, 1.1), -12, 0.505), at(mallet("D4", rnd, 0.8, 1.2, 0.3), -6, 0.505)]
+    return close(shelf(room(mix(*layers), rnd, 0.9, 0.17), 900, 5), 1.35, 0.5, 8500)
+
+
 # ------------------------------------------------------------------ title and lobby
 
 

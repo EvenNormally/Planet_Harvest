@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using PlanetHarvest.Audio;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using TMPro;
@@ -35,8 +36,8 @@ namespace PlanetHarvest.UI
 
         private EarthMining mining;
         private CasingWindow window;
-        private TextMeshProUGUI credits, hint;
-        private CasingKey keepMining, toTitle;
+        private TextMeshProUGUI credits;
+        private CasingKey keepMining, toTitle, toBoard;
         private CasingDial mined, orbit;
         private CasingStat balance, contracts, time;
         private ScrollRect materials;
@@ -61,10 +62,77 @@ namespace PlanetHarvest.UI
             credits = CasingKit.Text(crawl, "Text", 10, CrawlH, BodyW - Edge * 2 - 20, CreditsH, 16, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.Top);
 
             toTitle = CasingControls.Key(window.Main, "Zum Titel", 0, KeyY, KeyW, CasingKit.KeyHeight, () => mining.Crew.LeaveToTitle(true));
-            hint = CasingKit.Text(window.Main, "Hinweis", KeyW + 8, KeyY, BodyW - KeyW * 2 - 16, CasingKit.KeyHeight, 14, CasingKit.Cream, TextRole.Hint, false,
-                TextAlignmentOptions.Center);
+            toBoard = CasingControls.Key(window.Main, "Bilanz", KeyW + 8, KeyY, BodyW - KeyW * 2 - 16, CasingKit.KeyHeight, OpenBoard, KeyLook.Plain, ButtonVoice.Tab);
             keepMining = CasingControls.Key(window.Main, "Weiter abbauen", BodyW - KeyW, KeyY, KeyW, CasingKit.KeyHeight, () => mining.CloseMenu(), KeyLook.Primary);
+            BuildBoard();
         }
+
+        // ------------------------------------------------------------------ page "Bilanz"
+
+        private const int BoardStats = 6;
+        private const float BoardTop = MenuParts.HeadHeight + 8, BoardStatH = 56, BoardStep = 62, BoardW = (BodyW - Edge * 2 - 10) / 2,
+            StagesY = BoardTop + BoardStep * 3 + 30, StageH = 24;
+        private static readonly Icon[] BoardIcons = { Icon.Building, Icon.StateDrop, Icon.Star, Icon.HighFive, Icon.StateHourglass, Icon.Speed };
+        private static readonly string[] BoardKeys = { "board.sites", "board.finds", "board.deeds", "board.highFives", "board.finale", "board.best" };
+        private RectTransform board;
+        private TextMeshProUGUI boardTitle, stagesHeading;
+        private readonly CasingStat[] boardStats = new CasingStat[BoardStats];
+        private readonly TextMeshProUGUI[] stageNames = new TextMeshProUGUI[RecordMemory.Stages], stageTimes = new TextMeshProUGUI[RecordMemory.Stages];
+
+        /// <summary>What the crew achieved besides the planet: finds, achievements and times, on a page of its own.</summary>
+        private void BuildBoard()
+        {
+            board = window.AddPage("Bilanzseite");
+            var glass = CasingKit.Pane(board, "Glas", 0, 0, BodyW, KeyY + CasingKit.KeyHeight, false).rectTransform;
+            boardTitle = MenuParts.PageHead(glass, "Bilanz:Zurück", BodyW, CloseBoard);
+            for (int i = 0; i < BoardStats; i++)
+                boardStats[i] = CasingGauges.Stat(glass, BoardKeys[i], Edge + i % 2 * (BoardW + 10), BoardTop + i / 2 * BoardStep, BoardW, BoardStatH, IconKit.Get(BoardIcons[i]));
+            stagesHeading = CasingKit.Text(glass, "Stufenzeiten", Edge + 6, StagesY - 28, BodyW - Edge * 2 - 12, 24, 15, CasingKit.Dim, TextRole.Heading, true);
+            const int lines = RecordMemory.Stages / 2;
+            var tile = CasingKit.Tile(glass, "Zeiten", Edge, StagesY, BodyW - Edge * 2, lines * StageH + 12).rectTransform;
+            for (int i = 0; i < stageNames.Length; i++)
+            {
+                float x = 12 + i / lines * (BoardW + 5), y = 6 + i % lines * StageH;
+                stageNames[i] = CasingKit.Text(tile, "Stufe", x, y, BoardW - 110, StageH, 13, CasingKit.Cream, TextRole.Caption);
+                stageTimes[i] = CasingKit.Text(tile, "Dauer", x + BoardW - 104, y, 84, StageH, 14, CasingKit.Readout, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
+            }
+        }
+
+        private void CloseBoard() => window.Show(null);
+
+        private void OpenBoard()
+        {
+            FillBoard();
+            window.Show(board);
+        }
+
+        private void FillBoard()
+        {
+            var records = RecordMemory.Current;
+            var digs = mining.Digs;
+            var finds = mining.Finds;
+            int found = 0, all = finds != null ? finds.Count : 0;
+            for (int i = 0; i < all; i++) if (finds.IsDiscovered(i)) found++;
+            boardTitle.text = Localization.Text("board.title");
+            stagesHeading.text = Localization.Text("board.stages");
+            for (int i = 0; i < BoardStats; i++) boardStats[i].SetCaption(Localization.Text(BoardKeys[i]));
+            boardStats[0].Set(Localization.Format("log.count", digs != null ? digs.DoneCount : 0, digs != null ? digs.Count : 0));
+            boardStats[1].Set(Localization.Format("log.count", found, all));
+            boardStats[2].Set(Localization.Format("log.count", AchievementMemory.Current.EarnedCount, Achievements.Count));
+            boardStats[3].Set(Localization.Number(records.Page.highFives));
+            boardStats[4].Set(records.Page.finale > 0 ? LogbookScreen.Clock(records.Page.finale) : NoTime);
+            boardStats[5].Set(records.BestFinale > 0 ? LogbookScreen.Clock(records.BestFinale) : NoTime);
+            var contracts = mining.Elevator.Freight.Program.Contracts;
+            for (int i = 0; i < stageNames.Length; i++)
+            {
+                bool there = i < contracts.Count;
+                stageNames[i].text = there ? Localization.Format("log.stage", i + 1, contracts[i].Title) : string.Empty;
+                float took = there ? records.Page.Took(i) : -1;
+                stageTimes[i].text = !there ? string.Empty : took < 0 ? NoTime : LogbookScreen.Clock(took);
+            }
+        }
+
+        private const string NoTime = "–";
 
         /// <summary>One row per material of the program, in two columns: picture, name and what was delivered of it.</summary>
         private void BuildMaterials(FreightProgram program)
@@ -128,8 +196,10 @@ namespace PlanetHarvest.UI
             }
             credits.text = Localization.Text("ending.crew") + "\n\n" + Localization.Text("ending.title");
             keepMining.SetText(Localization.Text("finale.keepMining"));
+            string pause = InputHints.Raw(GuideKey.Pause);
+            keepMining.SetKeyCap(pause == InputHints.Unbound ? null : pause);
             toTitle.SetText(Localization.Text("finale.toTitle"));
-            hint.text = UiText.Keys(Localization.Format("frame.keepMining", InputHints.Raw(GuideKey.Pause)));
+            toBoard.SetText(Localization.Text("board.open"));
         }
 
         private void LateUpdate()
@@ -138,6 +208,7 @@ namespace PlanetHarvest.UI
             if (window.Root.gameObject.activeSelf != open)
             {
                 window.Root.gameObject.SetActive(open);
+                if (!open) window.Reset();
                 crawlOffset = 0;
                 if (open)
                 {

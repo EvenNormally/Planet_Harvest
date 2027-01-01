@@ -21,6 +21,7 @@ namespace PlanetHarvest.Progression
             public int version = Version;
             public bool tips = true;
             public int[] seen;
+            public bool guestPlanet;
         }
 
         private static TutorialMemory current;
@@ -52,6 +53,19 @@ namespace PlanetHarvest.Progression
         /// <summary>The next-step card shows the tutorial; off leaves only what the game cannot do without.</summary>
         public bool Tips { get; private set; } = true;
 
+        /// <summary>
+        /// This player saw the planet from the cupola as a guest. A guest has no slot of their own here and keeps every other
+        /// mark for the session only, but nobody needs that first look twice.
+        /// </summary>
+        public bool GuestPlanet { get; private set; }
+
+        public void RememberGuestPlanet()
+        {
+            if (GuestPlanet) return;
+            GuestPlanet = true;
+            Save();
+        }
+
         public TutorialSeen Seen(int slot) => (uint)slot < SaveSlots.Count ? (TutorialSeen)seen[slot] : TutorialSeen.None;
 
         public void SetTips(bool on)
@@ -78,6 +92,7 @@ namespace PlanetHarvest.Progression
                 var data = JsonUtility.FromJson<Data>(File.ReadAllText(path));
                 if (data == null) return memory;
                 memory.Tips = data.tips;
+                memory.GuestPlanet = data.guestPlanet;
                 for (int i = 0; data.seen != null && i < data.seen.Length && i < memory.seen.Length; i++) memory.seen[i] = data.seen[i];
             }
             catch (Exception e)
@@ -102,7 +117,7 @@ namespace PlanetHarvest.Progression
                 string path = FilePath;
                 Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
                 string temp = path + ".tmp";
-                File.WriteAllText(temp, JsonUtility.ToJson(new Data { tips = Tips, seen = (int[])seen.Clone() }, true));
+                File.WriteAllText(temp, JsonUtility.ToJson(new Data { tips = Tips, seen = (int[])seen.Clone(), guestPlanet = GuestPlanet }, true));
                 if (File.Exists(path)) File.Delete(path);
                 File.Move(temp, path);
             }

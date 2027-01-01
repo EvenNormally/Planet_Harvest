@@ -8,6 +8,7 @@ Status: **spielbar** = kaufbar und im Spiel nutzbar, **nur Modell** = FBX/Prefab
 > **Aktueller Stand 24.12.2026 (12 Kanonenstufen).** Preise, Schwellen und Stufen aller Geräte stehen in `PROGRESSION.md` (§2.2 was jede
 > Stufe freischaltet, §4 Stufentabellen) und für Gebäude in `LOGISTIK.md` §5. Kurzfassung in Abschnitt 0; ab Abschnitt 1 folgt der
 > Bestand vom 02.12.2026 zum Vergleich, „ab Auftrag“ zählt dort die alte Liste mit 18 Aufträgen.
+> Stand der Tabellen: 24.12.2026, Schwellen geändert am 31.12.2026 (hier: Großroboter 6 → 7).
 >
 > **Stand vor der Umstellung (Progression, 03.12.2026).** Die Tabellen unten beschreiben den Code vom 02.12.2026.
 > Mit der Umstellung gelten Einzelstufen je Werkzeug und je Fahrzeug, Härteklassen, ein Rucksack bis 2 000 m³ und der
@@ -41,10 +42,10 @@ Freischaltung heißt überall „nach N gefeuerten Stufen“ (`EarthFreight.Comp
 | Riesenbohrer / Schaufelradbagger | 8 | 900 / 6 000 | ab 5 / 8 |
 | Transporter | 9 | 420 | ab 10 |
 | Leviathan (+ 200 m³ Kernmaterial) | 12 | 60 000 | ab 16 |
-| Bohrroboter / Flächenräumer / Großroboter | 6 | 300 / 600 / 3 000 | 80 ab 3 / 600 ab 5 / 1 200 ab 6 |
+| Bohrroboter / Flächenräumer / Großroboter | 6 / 6 / 7 | 300 / 600 / 3 000 | 80 ab 3 / 600 ab 5 / 1 200 ab 6 |
 | Wasser (Verkauf) | – | 0,25 je m³ | 1 |
 
-Der Großroboter gräbt Härte 3 erst ab Stufe 7, vorher Härte 2.
+Der Großroboter gräbt von Anfang an Härte 3.
 
 ## 1. Handwerkzeuge (`Player/MiningTools.cs`, Enum `MiningTool`)
 

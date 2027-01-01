@@ -122,9 +122,16 @@ namespace PlanetHarvest.UI
                     if (!aboard || !mining.Hub || !mining.Hub.Pad) return false;
                     world = mining.Hub.Pad.transform.position;
                     return true;
+                case TutorialGoal.Cupola:
+                    if (!aboard || !mining.Hub) return false;
+                    // Right above the plate over its door: that can be seen from the other rooms.
+                    world = mining.Hub.ToWorld(mining.Hub.Layout.Signs[CupolaSign].position + Vector3.down * (SignHeight - .15f));
+                    return true;
                 default: return false;
             }
         }
+
+        private static readonly int CupolaSign = System.Array.FindIndex(StationLayout.SignNames, s => s.key == "station.room.cupola");
 
         private static string NameKey(TutorialGoal goal)
         {
@@ -135,6 +142,7 @@ namespace PlanetHarvest.UI
                 case TutorialGoal.Terminal: return "guide.spot.terminal";
                 case TutorialGoal.ToolDesk: return "bank.toolStages";
                 case TutorialGoal.PackDesk: return "bank.pack";
+                case TutorialGoal.Cupola: return "tutorial.mark.cupola";
                 default: return "tutorial.mark.teleporter";
             }
         }
@@ -146,6 +154,9 @@ namespace PlanetHarvest.UI
             var view = Camera.main;
             var goal = guide.HasStep && guide.Tips && !mining.FinaleWaitsForElevator && mining.Menu == FieldMenu.Closed
                 ? Tutorial.Goal(guide.Step, guide.State) : TutorialGoal.None;
+            // The cupola is still shut: worth the way also for somebody whose tutorial has no step for it any more.
+            if (goal == TutorialGoal.None && guide.Tips && mining.Menu == FieldMenu.Closed && mining.Hub && mining.Hub.Reveal && mining.Hub.Reveal.Waiting)
+                goal = TutorialGoal.Cupola;
             if (goal == TutorialGoal.None || !view || !TryPlace(goal, out Vector3 world)) { Hide(); return; }
             float metres = Vector3.Distance(mining.transform.position, world);
             if (metres < NearMetres) { Hide(); return; }

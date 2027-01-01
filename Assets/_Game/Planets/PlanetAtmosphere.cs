@@ -86,6 +86,16 @@ namespace PlanetHarvest.Planets
 
         private static Quaternion sceneSun;
         private static bool hasSceneSun;
+        private static Vector3 spaceSun;
+
+        /// <summary>
+        /// Direction towards the sun for a viewer in orbit (Station/WindowSunRules): the station has a sun that shows day and
+        /// night on the planet below. Only a picture, per machine; without one (<see cref="ClearSpaceSun"/>) the sun of the
+        /// scene shines there.
+        /// </summary>
+        public static void SetSpaceSun(Vector3 toSun) => spaceSun = toSun;
+
+        public static void ClearSpaceSun() => spaceSun = Vector3.zero;
         private static Vector3 lastView, smoothedSun;
 
         private static readonly int PlanetCenterId = Shader.PropertyToID("_PH_PlanetCenter"),
@@ -124,6 +134,7 @@ namespace PlanetHarvest.Planets
             lastView = new Vector3(float.MaxValue, 0, 0);
             fogThinning = 1;
             SetSpace(0);
+            ClearSpaceSun();
             // The player's look on top of the scene defaults (sun intensity, shadow tint, haze, shader values).
             Art.ShaderLook.Push();
         }
@@ -153,7 +164,8 @@ namespace PlanetHarvest.Planets
             if (!sun) return Vector3.up;
             if (!local)
             {
-                if (hasSceneSun) sun.transform.rotation = sceneSun;
+                if (spaceSun != Vector3.zero) sun.transform.rotation = Quaternion.LookRotation(-spaceSun);
+                else if (hasSceneSun) sun.transform.rotation = sceneSun;
                 lastView = new Vector3(float.MaxValue, 0, 0);
                 return -sun.transform.forward;
             }

@@ -102,10 +102,10 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 | Puffer | 48 m³ [Code] | 80 m³ [Code] | 600 m³ [Code] |
 | Weiterarbeiten ab freiem Platz | 12 m³ [Code] | 20 m³ [Code] | 200 m³ [Code] |
 | Entladereichweite (seitlich ab Zonenrand) | 7 m [Code] | 12 m [Code] | 16 m [Code] |
-| Härte ohne / mit Depot St. 2 | H2 / H4 [Code] | H2 / H4 [Code] | H3 / H4; Untergrenzen gelten für alle: H3 ab Stufe 7, H4 ab 8 (davor gräbt auch der Großroboter nur H2) [Code] |
+| Härte ohne / mit Depot St. 2 | H2 / H4 [Code] | H2 / H4 [Code] | H3 / H4; Untergrenzen gelten für alle: H3 ab Stufe 7 (dann kommt auch der Großroboter), H4 ab 8 [Code] |
 | Materialfilter | ja [Code] | nein [Code] | nein [Code] |
 | Preis | 300 Cr [Code] | 600 Cr [Code] | 3 000 Cr [Code] |
-| Freischaltung | Stufe 6 [Code] | Stufe 6, braucht Depot [Code] | Stufe 6 [Code] |
+| Freischaltung | Stufe 6 [Code] | Stufe 6, braucht Depot [Code] | Stufe 7 [Code] |
 | Limit ohne / Depot St. 1 / St. 2 | 1 / 3 / 5 (erster Präzisionsroboter mitgezählt) [Code] | 0 / 2 / 4 [Code] | 6 / 6 / 6 [Code] |
 
 - Der Puffer steht als Roboterkiste neben der Zone (#237). Er wird nur auf drei Wegen leer: verknüpfte Kette, deren erster Mast
@@ -114,7 +114,7 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 
 ## 5. Gebäudekatalog
 
-`BuildingCatalog.cs`. Rasterzelle 2 m (`SurfaceGrid.CellSize`). Preise und „ab“ (gefeuerte Kanonenstufen, Stand 24.12.2026) je
+`BuildingCatalog.cs`. Rasterzelle 2 m (`SurfaceGrid.CellSize`). Preise und „ab“ (gefeuerte Kanonenstufen; Stand der Tabellen: 24.12.2026, Schwellen geändert am 31.12.2026: Großroboter, Hangar, Möbel) je
 Ausbaustufe getrennt durch „/“. Alle Werte [Code]. Ausbaustufen brauchen dazu eine einmalige Lizenz an der Station (4-facher Stufenpreis).
 
 | Gebäude | Zellen (m) | Hang / Fundament / Freiraum | Preis je Stufe | ab | Limit | Speicher / Wirkung |
@@ -132,11 +132,11 @@ Ausbaustufe getrennt durch „/“. Alle Werte [Code]. Ausbaustufen brauchen daz
 | Kugeltank | 2 × 2 (4 × 4) | 22° / 1,6 m / 6 m | 200 / 1 500 | 3 / 5 | – | nur Wasser, 500 / 2 500 m³ (#239) |
 | Drohnensender | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 500 / 6 000 / 18 000 | 8 / 10 / 11 | 6 | 80 / 240 / 480 m³ (#240) |
 | Drohnenempfänger | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 000 / 4 000 / 12 000 | 8 / 10 / 11 | 6 | 120 / 400 / 800 m³ (#240) |
-| Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 9 / 11 / 12 | 2 | Abschnitt 7 |
+| Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 10 / 11 / 12 | 2 | Abschnitt 7 |
 
 Geräte (kein Raster): Trichter 1,8 × 1,8 m (30 / 120 / 480 Cr, ab 1 / 5 / 9), Mast 1 × 1 m (40 / 160 / 640 Cr,
 ab 1 / 5 / 9), Präzisionsroboter 1,4 × 1,6 m (300 Cr, ab 6), Flächenräumer 3 × 3 m (600 Cr, ab 6), Großroboter
-7 × 7 m (3 000 Cr, ab 6), Uferpumpe 2,2 × 2,2 m (60 Cr, ab 3; zweite ab 4, dritte ab 9). [Code]
+7 × 7 m (3 000 Cr, ab 7), Uferpumpe 2,2 × 2,2 m (60 Cr, ab 3; zweite ab 4, dritte ab 9). [Code] Möbel und Bauteile: `PROGRESSION.md` §4.6.
 
 - Pumptakt-Basis 1,5 s aus `WaterAndPump.asset pumpSeconds`; Pumpwerk-Stufen aus `PumpHubRules.Seconds`. [Code]
 - Höchstens 256 Gebäude im Spielstand (`BuildingLedger.MaxBuildings`). [Code]
@@ -157,7 +157,7 @@ Beispiele [Rechnung]: Schwebe-Bike 150 Cr → 0,79 s · 6 000 Cr → 2,25 s · a
 
 | Hangarstufe | Drohnen | Suchradius | Flug | Abbau je Drohne | Puffer | Härte | Preis | ab Stufe |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 2 | 200 m | 14 m/s | 90 m³/min | 30 m³ | H3 | 6 000 Cr | 9 |
+| 1 | 2 | 200 m | 14 m/s | 90 m³/min | 30 m³ | H3 | 6 000 Cr | 10 |
 | 2 | 4 | 400 m | 20 m/s | 240 m³/min | 80 m³ | H4 | 40 000 Cr | 11 |
 | 3 | 6 | planetweit | 28 m/s | 600 m³/min | 200 m³ | H5 | 150 000 Cr | 12 |
 

@@ -105,14 +105,10 @@ namespace PlanetHarvest.Art
         /// otherwise the biome. <paramref name="upright"/> is the cosine between ground normal and planet up,
         /// <paramref name="water"/> the metres of water above the ground (negative above the water line).
         /// </summary>
-        public static Color32 Land(SurfaceBiome biome, float tone, float upright, float mined, float water) =>
-            Land(Ground(biome, tone), tone, upright, mined, water);
-
-        /// <summary>The same for a ground colour that is already known (a mix of the biomes round a place).</summary>
-        public static Color32 Land(Color biome, float tone, float upright, float mined, float water)
+        public static Color32 Land(SurfaceBiome biome, float tone, float upright, float mined, float water)
         {
             if (mined > MinedFrom) return Rock(mined);
-            Color ground = water > -.9f ? Color.Lerp(SandLow, SandHigh, tone) : biome;
+            Color ground = water > -.9f ? Color.Lerp(SandLow, SandHigh, tone) : Ground(biome, tone);
             return Color.Lerp(Color.Lerp(CliffLow, CliffHigh, tone), ground, Mathf.InverseLerp(.5f, .72f, upright));
         }
 
@@ -187,21 +183,16 @@ namespace PlanetHarvest.Art
         private Color32[] colours;
         private Vector4[] waters;
         private ushort[] indices;
-        // Ground colour of a sample where biomes are mixed (Blend above 0), else unused.
-        private Color[] tints;
 
         /// <summary>
-        /// Metres over which neighbouring biomes run into one another, 0 = each vertex has the colour of its own biome
-        /// (the world map, where a border is a border). Seen from far away the steps of the biome grid would stand out.
-        /// Takes effect with the next snapshot.
+        /// Called with every finished face: its number, the metres dug at each sample (row by row, with a border of one
+        /// sample round the face; the array is used again for the next face) and the samples of a row. The planet in the
+        /// windows of the station colours its pits by it (<see cref="PlanetSurfaceMaps"/>).
         /// </summary>
-        public float Blend;
+        public System.Action<int, float[], int> Dug;
 
-        // Directions of the six samples round a place (a ring in its tangent plane).
-        private static readonly Vector2[] Ring =
-        {
-            new(1, 0), new(.5f, .8660254f), new(-.5f, .8660254f), new(-1, 0), new(-.5f, -.8660254f), new(.5f, -.8660254f),
-        };
+        /// <summary>The material of all six faces.</summary>
+        public Material Look => material;
 
         /// <summary>The last snapshot is complete.</summary>
         public bool Ready => face >= GlobeMath.Faces && Snapshots > 0;
@@ -248,7 +239,6 @@ namespace PlanetHarvest.Art
             colours = new Color32[count];
             waters = new Vector4[count];
             indices = new ushort[GlobeMath.IndicesPerFace(quads)];
-            tints = null;
             for (int i = 0; i < meshes.Length; i++) if (meshes[i]) { Discard(meshes[i]); meshes[i] = null; }
         }
 
@@ -275,8 +265,6 @@ namespace PlanetHarvest.Art
         private void Sample(int j)
         {
             int width = quads + 3;
-            bool mixed = Blend > 0 && field != null;
-            if (mixed && tints == null) tints = new Color[width * width];
             for (int i = 0; i < width; i++)
             {
                 int at = j * width + i;
@@ -292,19 +280,7 @@ namespace PlanetHarvest.Art
                 wet[at] = depth;
                 body[at] = lake;
                 relief[at] = n * (Radius + (now - Radius) * ShadedRelief);
-                if (mixed) tints[at] = Mixed(n, Mathf.Clamp01(.35f + (now - Radius) / 40));
             }
-        }
-
-        /// <summary>Ground colour at <paramref name="n"/> as the mean of its own biome (counted twice) and six places round it.</summary>
-        private Color Mixed(Vector3 n, float tone)
-        {
-            Vector3 side = Vector3.Cross(n, Mathf.Abs(n.y) < .9f ? Vector3.up : Vector3.right).normalized, along = Vector3.Cross(n, side);
-            float reach = Blend / Mathf.Max(1, Radius);
-            Color sum = GlobeMath.Ground(field.BiomeAt(n), tone) * 2;
-            for (int k = 0; k < Ring.Length; k++)
-                sum += GlobeMath.Ground(field.BiomeAt(n + (side * Ring[k].x + along * Ring[k].y) * reach), tone);
-            return sum / (Ring.Length + 2);
         }
 
         /// <summary>Radius of the ground now: the original surface, or the floor of what was dug there.</summary>
@@ -338,9 +314,7 @@ namespace PlanetHarvest.Art
                 // Water stands level on its body, the ground below it is not shown.
                 vertices[at] = n * (ground[s] + Mathf.Max(0, depth));
                 normals[at] = normal;
-                colours[at] = tints != null && Blend > 0
-                    ? GlobeMath.Land(tints[s], tone, Vector3.Dot(normal, n), mined[s], depth)
-                    : GlobeMath.Land(field != null ? field.BiomeAt(n) : SurfaceBiome.Meadow, tone, Vector3.Dot(normal, n), mined[s], depth);
+                colours[at] = GlobeMath.Land(field != null ? field.BiomeAt(n) : SurfaceBiome.Meadow, tone, Vector3.Dot(normal, n), mined[s], depth);
                 Color wave = GlobeMath.Water(field != null && body[s] == field.SeaIndex ? 0 : body[s] == 0 ? 1 : 2, depth);
                 waters[at] = new Vector4(wave.r, wave.g, wave.b, depth);
             }
@@ -370,6 +344,7 @@ namespace PlanetHarvest.Art
                 renderers[face] = made;
             }
             renderers[face].GetComponent<MeshFilter>().sharedMesh = mesh;
+            Dug?.Invoke(face, mined, width);
         }
 
         private static void Discard(Object thing)

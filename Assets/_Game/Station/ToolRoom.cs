@@ -25,15 +25,16 @@ namespace PlanetHarvest.Station
     /// mount and pressing the interaction key buys or equips exactly that tool, without a window
     /// (<see cref="ToolOffer"/>, <see cref="StationSpot"/>, #524).
     /// The state is the local crew member's own (tools are personal); nothing is saved or sent for the room.
+    /// What a finished stage has just put on sale (<see cref="UnlockMemory"/>) keeps its bar shut until the crew member sees the
+    /// mount, and its lamp breathes until they look at it or buy it.
     /// </summary>
     public sealed class ToolRoom : MonoBehaviour
     {
         public const int ScannerPlace = 12, ExplosivePlace = 13;
         /// <summary>Width a sign wraps at and its type size (world units × 10): the longest name fits one line.</summary>
         private const float SignWidth = 1.2f, SignFont = .8f, SignHeight = .99f;
-        private const float OpenAngle = 90, ClampSpeed = 140;
-        /// <summary>The tool looked at comes this far out of its niche (metres) and turns its side up by some degrees.</summary>
-        private const float LiftOut = .08f, LiftTilt = 6, LiftSpeed = 5;
+        /// <summary>The tool looked at comes out of its niche (<see cref="ToolMountRules.LookOut"/>) and turns its side up by some degrees.</summary>
+        private const float LiftTilt = 6, LiftSpeed = 5;
         /// <summary>Seconds the lamp of a mount flashes after a purchase.</summary>
         private const float FlashSeconds = .6f;
         private static readonly int TintId = Shader.PropertyToID("_Tint");
@@ -43,15 +44,23 @@ namespace PlanetHarvest.Station
         private readonly Renderer[][] lamps = new Renderer[StationLayout.ToolPlaces][];
         private readonly MountState[] shown = new MountState[StationLayout.ToolPlaces];
         private readonly int[] shownLevel = new int[StationLayout.ToolPlaces];
-        private readonly float[] angle = new float[StationLayout.ToolPlaces];
+        /// <summary>Angle of every bar, where it swings from and to, and the seconds since it set off.</summary>
+        private readonly float[] angle = new float[StationLayout.ToolPlaces], from = new float[StationLayout.ToolPlaces],
+            to = new float[StationLayout.ToolPlaces], since = new float[StationLayout.ToolPlaces];
         private MaterialPropertyBlock block;
         private int language = -1;
         private bool written;
         private readonly Transform[] items = new Transform[StationLayout.ToolPlaces];
         private readonly Quaternion[] itemRest = new Quaternion[StationLayout.ToolPlaces];
         private readonly float[] lift = new float[StationLayout.ToolPlaces];
-        private int looked = -1, preview = -1, flashing = -1;
-        private float flash;
+        /// <summary>What every place is called in <see cref="UnlockMemory"/>.</summary>
+        private static readonly string[] Keys = MarkKeys();
+        /// <summary>Marks of the memory; marked and on sale; the bar was seen since; the bar still waits for that.</summary>
+        private readonly bool[] marks = new bool[StationLayout.ToolPlaces], news = new bool[StationLayout.ToolPlaces],
+            met = new bool[StationLayout.ToolPlaces], held = new bool[StationLayout.ToolPlaces];
+        private int marksRead = -1, newsCount;
+        private int looked = -1, preview = -1, flashing = -1, boughtPlace = -1;
+        private float flash, boughtSince;
         // What the last refresh was asked with: a preview redraws the wall at once.
         private MiningTools seenTools;
         private EarthFreight seenWallet;
@@ -90,7 +99,16 @@ namespace PlanetHarvest.Station
             place == ScannerPlace ? Localization.Text("bank.scanner") : place == ExplosivePlace ? Localization.Text("bank.dynamite")
             : MiningTools.Spec((MiningTool)place).Name;
 
-        public MountState Shown(int place) => shown[place];
+        /// <summary>What the mount looks like: a thing on sale whose bar still waits for the crew member counts as locked.</summary>
+        public MountState Shown(int place) => held[place] ? MountState.Locked : shown[place];
+
+        private static string[] MarkKeys()
+        {
+            var keys = new string[StationLayout.ToolPlaces];
+            for (int i = 0; i < keys.Length; i++)
+                keys[i] = i == ScannerPlace ? UnlockFeed.ScannerKey : i == ExplosivePlace ? UnlockFeed.DynamiteKey : UnlockFeed.ToolKey((MiningTool)i);
+            return keys;
+        }
 
         public void Build(Transform station, StationLayout places, ModelLibrary models, Material finish)
         {
@@ -156,12 +174,24 @@ namespace PlanetHarvest.Station
             seenTools = tools;
             seenWallet = wallet;
             int bought = -1, changes = 0;
+            ReadMarks();
+            newsCount = 0;
+            bool viewed = Viewer(out var eye, out var gaze);
             for (int i = 0; i < StationLayout.ToolPlaces; i++)
             {
                 var state = State(i, tools, wallet, out int gate, out int level);
                 if (preview >= 0) state = (MountState)preview;
                 if (sameCrew && shown[i] == MountState.Offered && state == MountState.Owned) { bought = i; changes++; }
-                if (!retell && state == shown[i] && level == shownLevel[i]) continue;
+                bool fresh = preview < 0 && marks[i] && state == MountState.Offered, told = fresh == news[i];
+                news[i] = fresh;
+                if (fresh) newsCount++;
+                if (!marks[i]) met[i] = false;
+                else if (fresh && viewed && Sees(i, eye, gaze)) met[i] = true;
+                bool hold = ToolMountRules.Held(state, fresh, met[i]);
+                // Nobody sees this mount now: a bar that stood open already (the marks came after it) is simply shut again.
+                if (hold && !held[i]) ShutUnseen(i);
+                held[i] = hold;
+                if (!retell && told && state == shown[i] && level == shownLevel[i]) continue;
                 shown[i] = state;
                 shownLevel[i] = level;
                 Color accent = Accent(state);
@@ -170,11 +200,66 @@ namespace PlanetHarvest.Station
                 Light(i, accent);
                 enabled = true;
             }
+            if (newsCount > 0) enabled = true;
             if (changes != 1) return;
+            UnlockMemory.Current?.MarkSeen(Keys[bought]);
             if (flashing >= 0) Light(flashing, Accent(shown[flashing]));
             flashing = bought;
             flash = FlashSeconds;
+            boughtPlace = bought;
+            boughtSince = 0;
             enabled = true;
+        }
+
+        /// <summary>Takes the marks over whenever the memory changed. No allocation.</summary>
+        private void ReadMarks()
+        {
+            var memory = UnlockMemory.Current;
+            if (marksRead == UnlockMemory.Revision) return;
+            marksRead = UnlockMemory.Revision;
+            for (int i = 0; i < marks.Length; i++) marks[i] = memory != null && memory.IsNew(Keys[i]);
+        }
+
+        /// <summary>Eye and view direction of the player in the frame of the mounts.</summary>
+        private bool Viewer(out Vector3 eye, out Vector3 gaze)
+        {
+            var view = Camera.main;
+            eye = view ? transform.InverseTransformPoint(view.transform.position) : Vector3.zero;
+            gaze = view ? transform.InverseTransformDirection(view.transform.forward) : Vector3.forward;
+            return view;
+        }
+
+        private bool Sees(int place, Vector3 eye, Vector3 gaze) => place == looked || ToolMountRules.InSight(eye, gaze, layout.Tools[place]);
+
+        private void ShutUnseen(int place)
+        {
+            angle[place] = from[place] = to[place] = ToolMountRules.Shut;
+            since[place] = 0;
+            if (layout.Clamps[place]) layout.Clamps[place].localRotation = Quaternion.AngleAxis(ToolMountRules.Shut, Vector3.right);
+        }
+
+        /// <summary>
+        /// A new thing: its bar is let go once the crew member sees the mount, its lamp breathes while they are around, and the
+        /// first look at the thing takes the mark off. False when nobody is around.
+        /// </summary>
+        private bool Present(int place, Vector3 eye, Vector3 gaze)
+        {
+            if (!met[place] && Sees(place, eye, gaze))
+            {
+                met[place] = true;
+                held[place] = false;
+            }
+            if (place == looked)
+            {
+                news[place] = marks[place] = false;
+                newsCount--;
+                Light(place, Accent(shown[place]));
+                UnlockMemory.Current?.MarkSeen(Keys[place]);
+                return true;
+            }
+            if ((layout.Tools[place].position - eye).sqrMagnitude > ToolMountRules.BreathReach * ToolMountRules.BreathReach) return false;
+            Light(place, Accent(shown[place]) * ToolMountRules.Breath(Time.time, UiMotion.Reduced));
+            return true;
         }
 
         private static Color Accent(MountState state) =>
@@ -245,30 +330,50 @@ namespace PlanetHarvest.Station
         }
 
         /// <summary>
-        /// The bars swing to their place, the tool looked at comes forward, the lamp of a bought one flashes; the component
-        /// sleeps once all is still.
+        /// The bars swing to their place, the tool looked at comes forward, a bought one shows itself and its lamp flashes
+        /// (<see cref="ToolMountRules"/>), the lamp of a new thing breathes; the component sleeps once all is still.
         /// </summary>
         private void Update()
         {
             if (layout == null) { enabled = false; return; }
             float seconds = Time.deltaTime;
             bool moving = false;
+            int shows = boughtPlace;
+            if (boughtPlace >= 0)
+            {
+                boughtSince += seconds;
+                if (boughtSince >= ToolMountRules.BoughtSeconds) boughtPlace = -1;
+                moving = true;
+            }
+            Vector3 eye = default, gaze = default;
+            bool viewed = newsCount > 0 && Viewer(out eye, out gaze);
             for (int i = 0; i < StationLayout.ToolPlaces; i++)
             {
-                float target = shown[i] == MountState.Locked ? 0 : OpenAngle;
-                if (!Mathf.Approximately(angle[i], target))
+                if (viewed && news[i] && Present(i, eye, gaze)) moving = true;
+                float target = Shown(i) == MountState.Locked ? ToolMountRules.Shut : ToolMountRules.Open;
+                if (to[i] != target)
                 {
-                    angle[i] = Mathf.MoveTowards(angle[i], target, ClampSpeed * seconds);
+                    from[i] = angle[i];
+                    to[i] = target;
+                    since[i] = 0;
+                }
+                if (angle[i] != target || since[i] < ToolMountRules.BarSeconds && from[i] != target)
+                {
+                    since[i] += seconds;
+                    angle[i] = ToolMountRules.Bar(from[i], target, since[i]);
                     if (layout.Clamps[i]) layout.Clamps[i].localRotation = Quaternion.AngleAxis(angle[i], Vector3.right);
                     moving = true;
                 }
                 // A locked tool stays behind its bar; an opened one waits until the bar is out of the way.
-                float forward = i == looked && target > 0 && angle[i] >= OpenAngle ? 1 : 0;
-                if (lift[i] == forward) continue;
+                bool clear = target == ToolMountRules.Open && angle[i] > ToolMountRules.Open - ToolMountRules.Slack;
+                float forward = i == looked && clear ? 1 : 0;
+                if (lift[i] == forward && i != shows) continue;
                 lift[i] = Mathf.MoveTowards(lift[i], forward, LiftSpeed * seconds);
-                float eased = Mathf.SmoothStep(0, 1, lift[i]);
+                float eased = Mathf.SmoothStep(0, 1, lift[i]), shownOff = i == shows ? ToolMountRules.Bought(boughtSince) : 0;
+                float way = Mathf.Max(ToolMountRules.LookOut * eased, ToolMountRules.BoughtOut * shownOff);
+                eased = Mathf.Max(eased, shownOff);
                 if (items[i])
-                    items[i].SetLocalPositionAndRotation(Vector3.forward * (LiftOut * eased),
+                    items[i].SetLocalPositionAndRotation(Vector3.forward * way,
                         Quaternion.AngleAxis(-LiftTilt * eased, Vector3.right) * itemRest[i]);
                 moving = true;
             }

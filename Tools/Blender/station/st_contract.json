@@ -70,6 +70,97 @@
   }
  },
  "anchors": {
+  "ST_ShutterEdge_02": {
+   "point": [
+    -1.9467,
+    2.7239,
+    -10.915
+   ],
+   "forward": [
+    0.7998,
+    -0.4617,
+    -0.3836
+   ],
+   "parent": "ST_Shutter_02"
+  },
+  "ST_ShutterEdge_03": {
+   "point": [
+    0.0,
+    3.8479,
+    -10.915
+   ],
+   "forward": [
+    0.0,
+    -0.9235,
+    -0.3836
+   ],
+   "parent": "ST_Shutter_03"
+  },
+  "ST_ShutterEdge_04": {
+   "point": [
+    1.9467,
+    2.7239,
+    -10.915
+   ],
+   "forward": [
+    -0.7998,
+    -0.4617,
+    -0.3836
+   ],
+   "parent": "ST_Shutter_04"
+  },
+  "ST_ShutterEdge_05": {
+   "point": [
+    1.9467,
+    0.4761,
+    -10.915
+   ],
+   "forward": [
+    -0.7998,
+    0.4617,
+    -0.3836
+   ],
+   "parent": "ST_Shutter_05"
+  },
+  "ST_ShutterEdge_06": {
+   "point": [
+    0.0,
+    -0.6479,
+    -10.915
+   ],
+   "forward": [
+    0.0,
+    0.9235,
+    -0.3836
+   ],
+   "parent": "ST_Shutter_06"
+  },
+  "ST_ShutterEdge_07": {
+   "point": [
+    -1.9467,
+    0.4761,
+    -10.915
+   ],
+   "forward": [
+    0.7998,
+    0.4617,
+    -0.3836
+   ],
+   "parent": "ST_Shutter_07"
+  },
+  "ST_ShutterEdge_01": {
+   "point": [
+    0.0,
+    5.348,
+    -11.5211
+   ],
+   "forward": [
+    0.0,
+    0.7125,
+    -0.7016
+   ],
+   "parent": "ST_Shutter_01"
+  },
   "ST_PadTop": {
    "point": [
     0.0,
@@ -369,6 +460,71 @@
    ],
    "parent": "ST_Turntable_Top"
   },
+  "ST_Turntable_Contact": {
+   "point": [
+    -8.328,
+    0.17,
+    1.072
+   ],
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "parent": "ST_In_Upgrades"
+  },
+  "ST_ArmA_Tip_1": {
+   "point": [
+    -7.95,
+    2.0206,
+    1.776
+   ],
+   "forward": [
+    0.0,
+    0.5299,
+    -0.848
+   ],
+   "parent": "ST_ArmA_Head"
+  },
+  "ST_ArmA_Tip_2": {
+   "point": [
+    -7.7734,
+    2.0206,
+    2.082
+   ],
+   "forward": [
+    0.7344,
+    0.5299,
+    0.424
+   ],
+   "parent": "ST_ArmA_Head"
+  },
+  "ST_ArmA_Tip_3": {
+   "point": [
+    -8.0876,
+    2.0927,
+    2.0595
+   ],
+   "forward": [
+    -0.7344,
+    0.5299,
+    0.424
+   ],
+   "parent": "ST_ArmA_Head"
+  },
+  "ST_ArmB_Tip": {
+   "point": [
+    -10.85,
+    2.0206,
+    -1.776
+   ],
+   "forward": [
+    0.0,
+    0.5299,
+    0.848
+   ],
+   "parent": "ST_ArmB_Head"
+  },
   "ST_Desk_Tools": {
    "point": [
     -6.5,
@@ -551,6 +707,19 @@
    ],
    "parent": "ST_In_Cupola"
   },
+  "ST_Switch": {
+   "point": [
+    0.7,
+    1.0781,
+    -9.71
+   ],
+   "forward": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "parent": "ST_In_Cupola"
+  },
   "ST_Holo": {
    "point": [
     0.0,
@@ -631,6 +800,132 @@
   }
  },
  "moving": {
+  "ST_Shutter_02": {
+   "parent": null,
+   "pivot": [
+    -1.325,
+    2.365,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    -0.866025,
+    0.0
+   ],
+   "range": [
+    0.0,
+    135.44276052437957
+   ]
+  },
+  "ST_Shutter_03": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    3.13,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    135.44276052437957
+   ]
+  },
+  "ST_Shutter_04": {
+   "parent": null,
+   "pivot": [
+    1.325,
+    2.365,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    0.866025,
+    0.0
+   ],
+   "range": [
+    0.0,
+    135.44276052437957
+   ]
+  },
+  "ST_Shutter_05": {
+   "parent": null,
+   "pivot": [
+    1.325,
+    0.835,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    0.866025,
+    0.0
+   ],
+   "range": [
+    0.0,
+    135.44276052437957
+   ]
+  },
+  "ST_Shutter_06": {
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.07,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    135.44276052437957
+   ]
+  },
+  "ST_Shutter_07": {
+   "parent": null,
+   "pivot": [
+    -1.325,
+    0.835,
+    -10.625
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    -0.866025,
+    0.0
+   ],
+   "range": [
+    0.0,
+    135.44276052437957
+   ]
+  },
+  "ST_Shutter_01": {
+   "parent": "ST_Shutter_03",
+   "pivot": [
+    0.0,
+    3.8479,
+    -10.915
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    22.55724614910071
+   ]
+  },
   "ST_SolarWing_01": {
    "parent": null,
    "pivot": [
@@ -1309,6 +1604,96 @@
     360.0
    ]
   },
+  "ST_Jaw_01": {
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -9.4,
+    0.2,
+    1.185
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    0.41
+   ]
+  },
+  "ST_Jaw_02": {
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -8.215,
+    0.2,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.41
+   ]
+  },
+  "ST_Jaw_03": {
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -9.4,
+    0.2,
+    -1.185
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    0.41
+   ]
+  },
+  "ST_Jaw_04": {
+   "parent": "ST_Turntable_Top",
+   "pivot": [
+    -10.585,
+    0.2,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.41
+   ]
+  },
+  "ST_Turntable_Pinion": {
+   "parent": null,
+   "pivot": [
+    -8.2208,
+    0.17,
+    1.1792
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "range": [
+    -3600.0,
+    0.0
+   ]
+  },
   "ST_ArmA_Base": {
    "parent": null,
    "pivot": [
@@ -1342,7 +1727,7 @@
    ],
    "range": [
     0.0,
-    70.0
+    100.0
    ]
   },
   "ST_ArmA_Elbow": {
@@ -1359,7 +1744,7 @@
     0
    ],
    "range": [
-    -60.0,
+    -125.0,
     0.0
    ]
   },
@@ -1378,7 +1763,7 @@
    ],
    "range": [
     -12.0,
-    12.0
+    80.0
    ]
   },
   "ST_ArmA_Head": {
@@ -1397,6 +1782,60 @@
    "range": [
     -180.0,
     180.0
+   ]
+  },
+  "ST_ArmA_Finger_1": {
+   "parent": "ST_ArmA_Head",
+   "pivot": [
+    -7.95,
+    2.2012,
+    1.8417
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    26.0
+   ]
+  },
+  "ST_ArmA_Finger_2": {
+   "parent": "ST_ArmA_Head",
+   "pivot": [
+    -7.9154,
+    2.1694,
+    1.8926
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    -0.458924,
+    0.734431
+   ],
+   "range": [
+    0.0,
+    26.0
+   ]
+  },
+  "ST_ArmA_Finger_3": {
+   "parent": "ST_ArmA_Head",
+   "pivot": [
+    -7.9846,
+    2.1694,
+    1.8926
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    0.458924,
+    -0.734431
+   ],
+   "range": [
+    0.0,
+    26.0
    ]
   },
   "ST_ArmB_Base": {
@@ -1431,7 +1870,7 @@
     0
    ],
    "range": [
-    -70.0,
+    -100.0,
     0.0
    ]
   },
@@ -1450,7 +1889,7 @@
    ],
    "range": [
     0.0,
-    60.0
+    125.0
    ]
   },
   "ST_ArmB_Wrist": {
@@ -1467,7 +1906,7 @@
     0
    ],
    "range": [
-    -12.0,
+    -80.0,
     12.0
    ]
   },
@@ -1522,6 +1961,24 @@
    ],
    "range": null
   },
+  "ST_Switch_Lever": {
+   "parent": null,
+   "pivot": [
+    0.7,
+    1.0976,
+    -9.6763
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "range": [
+    0.0,
+    80.0
+   ]
+  },
   "ST_Fan_03": {
    "parent": null,
    "pivot": [
@@ -1541,6 +1998,9 @@
  "parts": [
   "ST_ArmA_Base",
   "ST_ArmA_Elbow",
+  "ST_ArmA_Finger_1",
+  "ST_ArmA_Finger_2",
+  "ST_ArmA_Finger_3",
   "ST_ArmA_Head",
   "ST_ArmA_Shoulder",
   "ST_ArmA_Wrist",
@@ -1564,7 +2024,16 @@
   "ST_Clamp_12",
   "ST_Clamp_13",
   "ST_Clamp_14",
+  "ST_DeskScreen_Beam",
+  "ST_DeskScreen_Machines",
+  "ST_DeskScreen_Pack",
+  "ST_DeskScreen_Tools",
+  "ST_DeskScreen_Vehicles",
   "ST_Dish",
+  "ST_DoorLamp_Cupola",
+  "ST_DoorLamp_Quarters",
+  "ST_DoorLamp_Tools",
+  "ST_DoorLamp_Upgrades",
   "ST_Door_Cupola_L",
   "ST_Door_Cupola_R",
   "ST_Door_Quarters_L",
@@ -1583,6 +2052,10 @@
   "ST_In_Quarters",
   "ST_In_Tools",
   "ST_In_Upgrades",
+  "ST_Jaw_01",
+  "ST_Jaw_02",
+  "ST_Jaw_03",
+  "ST_Jaw_04",
   "ST_Lamp_01",
   "ST_Lamp_02",
   "ST_Lamp_03",
@@ -1608,6 +2081,13 @@
   "ST_PadRing_02",
   "ST_PadRing_03",
   "ST_Radiators",
+  "ST_Shutter_01",
+  "ST_Shutter_02",
+  "ST_Shutter_03",
+  "ST_Shutter_04",
+  "ST_Shutter_05",
+  "ST_Shutter_06",
+  "ST_Shutter_07",
   "ST_SolarWing_01",
   "ST_SolarWing_02",
   "ST_SolarWing_03",
@@ -1616,7 +2096,9 @@
   "ST_SolarWing_06",
   "ST_SolarWing_07",
   "ST_SolarWing_08",
+  "ST_Switch_Lever",
   "ST_Truss",
+  "ST_Turntable_Pinion",
   "ST_Turntable_Top"
  ]
 }

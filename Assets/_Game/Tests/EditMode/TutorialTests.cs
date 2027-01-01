@@ -54,6 +54,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(TutorialStep.Teleport, Next(s));
             Mark(ref s, TutorialSeen.Station);
             s.OnStation = true;
+            Assert.AreEqual(TutorialStep.Cupola, Next(s), "the planet from above comes before the shop");
+            Assert.AreEqual(TutorialGoal.Cupola, Tutorial.Goal(TutorialStep.Cupola, s));
+            Mark(ref s, TutorialSeen.Planet);
             Assert.AreEqual(TutorialStep.ToolStage, Next(s));
             s.ToolStages = 1;
             Assert.AreEqual(TutorialStep.Backpack, Next(s));
@@ -147,7 +150,8 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ShortOfCreditsTheCardSendsToTheHopper()
         {
-            var s = new TutorialState { Contracts = 1, Credits = 5, ToolStagePrice = 15, Seen = TutorialSeen.Sold | TutorialSeen.Stand | TutorialSeen.Station };
+            var s = new TutorialState { Contracts = 1, Credits = 5, ToolStagePrice = 15,
+                Seen = TutorialSeen.Sold | TutorialSeen.Stand | TutorialSeen.Station | TutorialSeen.Planet };
             Assert.AreEqual(TutorialStep.ToolStage, Next(s));
             Assert.AreEqual(10, Tutorial.Short(TutorialStep.ToolStage, s));
             Assert.AreEqual(TutorialGoal.Intake, Tutorial.Goal(TutorialStep.ToolStage, s));

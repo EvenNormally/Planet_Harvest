@@ -204,6 +204,53 @@ namespace PlanetHarvest.Characters
             }),
         };
 
+        /// <summary>
+        /// Faces for the cities and ruins dug free (Progression/Rewards), locked until then. They only fill the face editor:
+        /// a face travels and is stored as pixels like every other one, so its format does not know them.
+        /// </summary>
+        public static readonly Template[] Earned =
+        {
+            new Template("lighthouse", White, new[]
+            {
+                ".......##.......",
+                ".yyy..####..yyy.",
+                "yyyy..#ww#..yyyy",
+                ".yyy..####..yyy.",
+                "......#..#......",
+                "......####......",
+                "......#..#......",
+                ".....######.....",
+                ".....######.....",
+                "................",
+            }, new Dictionary<char, Color32> { ['y'] = Yellow, ['w'] = Orange }),
+            new Template("crown", Yellow, new[]
+            {
+                "...#...##...#...",
+                "...##.####.##...",
+                "...##########...",
+                "................",
+                ".....c....c.....",
+                ".....c....c.....",
+                "................",
+                "....c......c....",
+                ".....cccccc.....",
+                "................",
+            }, new Dictionary<char, Color32> { ['c'] = Cyan }),
+            new Template("mask", Purple, new[]
+            {
+                "................",
+                "...##########...",
+                "..#..........#..",
+                "..#.ww....ww.#..",
+                "..#.ww....ww.#..",
+                "..#....##....#..",
+                "..#....##....#..",
+                "..#..wwwwww..#..",
+                "...#........#...",
+                "....########....",
+            }, new Dictionary<char, Color32> { ['w'] = White }),
+        };
+
         /// <summary>Template index of the default face of each miner (0 Orange, 1 Blue, 2 Yellow, 3 Green, 4 Red).</summary>
         private static readonly int[] Defaults = { 0, 2, 3, 1, 9 };
 

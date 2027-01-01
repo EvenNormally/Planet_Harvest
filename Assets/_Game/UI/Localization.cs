@@ -77,7 +77,6 @@ namespace PlanetHarvest.UI
             ["vehicle.mount"] = ("[E] {0} fahren", "[E] Ride {0}"),
             ["vehicle.riding"] = ("Fahren mit [WASD]  ·  [E] absteigen", "Drive with [WASD]  ·  [E] get off"),
             ["hud.contractDone"] = ("Auftrag erfüllt! +{0} Credits", "Contract fulfilled! +{0} credits"),
-            ["hud.logisticsTier"] = ("Logistikstufe {0}: {1} Ketten je Port", "Logistics tier {0}: {1} chains per port"),
             ["hud.keys"] = ("Tab  Inventar & Crew     R  Bohrform", "Tab  Inventory & crew     R  drill shape"),
             ["scanner.locked"] = ("Restscanner nach der Stufe Legierungsschmelze", "Residue scanner after the alloy smelter stage"),
             ["scanner.none"] = ("Restscanner: kein Material in Reichweite", "Residue scanner: no material in range"),
@@ -212,7 +211,9 @@ namespace PlanetHarvest.UI
             CasingFlowTexts.TryGetValue(key, out entry) ||
             CasingStoreTexts.TryGetValue(key, out entry) ||
             CasingWorkTexts.TryGetValue(key, out entry) ||
-            CasingSortTexts.TryGetValue(key, out entry);
+            CasingSortTexts.TryGetValue(key, out entry) ||
+            UnlockTexts.TryGetValue(key, out entry) ||
+            LogbookTexts.TryGetValue(key, out entry);
 
         /// <summary>For tests: every key has both languages.</summary>
         public static IEnumerable<KeyValuePair<string, (string de, string en)>> All
@@ -244,6 +245,8 @@ namespace PlanetHarvest.UI
                 foreach (var entry in CasingStoreTexts) yield return entry;
                 foreach (var entry in CasingWorkTexts) yield return entry;
                 foreach (var entry in CasingSortTexts) yield return entry;
+                foreach (var entry in UnlockTexts) yield return entry;
+                foreach (var entry in LogbookTexts) yield return entry;
             }
         }
     }

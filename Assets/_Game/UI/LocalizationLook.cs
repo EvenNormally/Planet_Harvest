@@ -19,6 +19,7 @@ namespace PlanetHarvest.UI
             ["look.tab.Ink"] = ("Technik", "Gear"),
             ["look.tab.Material"] = ("Metall", "Metal"),
             ["look.tab.Terrain"] = ("Boden", "Ground"),
+            ["look.tab.Station"] = ("Station", "Station"),
             ["look.group.Contours"] = ("Terrainkonturen", "Terrain contours"),
             ["look.group.Dots"] = ("Punktraster", "Dot raster"),
             ["look.group.Shadows"] = ("Schatten", "Shadows"),
@@ -27,6 +28,7 @@ namespace PlanetHarvest.UI
             ["look.group.Ink"] = ("Technikkonturen", "Equipment lines"),
             ["look.group.Material"] = ("Abgenutztes Metall", "Worn metal"),
             ["look.group.Terrain"] = ("Bodenstruktur", "Ground structure"),
+            ["look.group.Station"] = ("Raumstation", "Space station"),
             ["look.unit.px"] = ("px", "px"),
             ["look.unit.percent"] = ("%", "%"),
             ["look.unit.m"] = ("m", "m"),
@@ -149,7 +151,7 @@ namespace PlanetHarvest.UI
                 "Glow around crystals, displays and lights. Only works while glow effects are on in the settings."),
 
             ["look.ink"] = ("Technikkonturen", "Equipment lines"),
-            ["look.ink.help"] = ("Tuschelinien an Gebäuden, Orbitalkanone, Maschinen, Fahrzeugen, Robotern und Werkzeugen. Figuren, Pflanzen und Wasser bleiben ohne Linie.", "Ink lines on buildings, the orbital cannon, machines, vehicles, robots and tools. Figures, plants and water stay without lines."),
+            ["look.ink.help"] = ("Tuschelinien an Gebäuden, Orbitalkanone, Maschinen, Fahrzeugen, Robotern, Werkzeugen und der Raumstation. Figuren, Pflanzen und Wasser bleiben ohne Linie.", "Ink lines on buildings, the orbital cannon, machines, vehicles, robots, tools and the space station. Figures, plants and water stay without lines."),
             ["look.inkColor"] = ("Linienfarbe", "Line colour"),
             ["look.inkColor.help"] = ("Farbe der Tuschelinien. Fast Schwarz mit etwas Violett.", "Colour of the ink lines. Almost black with a little violet."),
             ["look.inkOpacity"] = ("Deckkraft", "Opacity"),
@@ -201,7 +203,31 @@ namespace PlanetHarvest.UI
                 "How strongly the grain catches the light. Only visible up close; the shape of the ground does not change."),
             ["look.terrainScale"] = ("Mustergröße", "Pattern size"),
             ["look.terrainScale.help"] = ("Größe des feinen Musters in Metern. Ein zweites, etwa sechsmal so großes Muster gliedert weite Flächen.",
-                "Size of the fine pattern in metres. A second one, about six times as large, structures wide areas.")
+                "Size of the fine pattern in metres. A second one, about six times as large, structures wide areas."),
+
+            ["look.stationInk"] = ("Tuschelinien", "Ink lines"),
+            ["look.stationInk.help"] = ("Zeichnet die Raumstation mit denselben Linien wie die Technik am Boden. Farbe und Breite stehen in der Gruppe Technik; sind die Linien dort aus, fehlen sie auch hier.",
+                "Draws the space station with the same lines as the equipment on the ground. Colour and width are in the group Gear; if the lines are off there, they are off here too."),
+            ["look.stationWear"] = ("Abnutzung", "Wear"),
+            ["look.stationWear.help"] = ("Abgeplatzter Lack an Kanten, Griffspuren in Ecken und Schrammen auf dem Boden. 0 zeigt die Station fabrikneu.",
+                "Chipped paint on edges, grime in corners and scuffs on the floor. 0 shows the station factory-new."),
+            ["look.stationSoot"] = ("Ruß", "Soot"),
+            ["look.stationSoot.help"] = ("Ruß auf dem Boden rund um die Drehbühne im Ausbauraum.", "Soot on the floor around the turntable of the upgrade room."),
+            ["look.stationDots"] = ("Punktraster", "Dot raster"),
+            ["look.stationDots.help"] = ("Anteil der Rasterpunkte auf der Station, innen und außen. 1 ist so kräftig wie am Boden, 0 schaltet sie dort ab.",
+                "Share of the raster dots on the station, inside and outside. 1 is as strong as on the ground, 0 switches them off there."),
+            ["look.stationFill"] = ("Grundlicht", "Fill light"),
+            ["look.stationFill.help"] = ("Weiches Licht in den Räumen, das von überall kommt. Weniger davon macht die Räume plastischer.",
+                "Soft light in the rooms that comes from everywhere. Less of it gives the rooms more depth."),
+            ["look.stationLamp"] = ("Lampenlicht", "Lamp light"),
+            ["look.stationLamp.help"] = ("Licht der Leuchtbänder unter der Decke, der Nischen im Werkzeugraum und des Kegels über der Drehbühne.",
+                "Light of the bands under the ceiling, the niches of the tool room and the cone over the turntable."),
+            ["look.stationHull"] = ("Hüllenweiß", "Hull white"),
+            ["look.stationHull.help"] = ("Helligkeit des weißen Lacks außen in der Sonne. Zu hell überstrahlt er seine Fugen.",
+                "Brightness of the white paint outside in the sun. Too bright, and it outshines its joints."),
+            ["look.stationHaze"] = ("Dunst vor der Station", "Haze before the station"),
+            ["look.stationHaze.help"] = ("Wie viel vom Dunst die Station höchstens abbekommt. Weniger lässt sie am Himmel klarer erscheinen.",
+                "How much of the haze the station takes at most. Less makes it look clearer in the sky.")
         };
     }
 }

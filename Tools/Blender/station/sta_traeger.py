@@ -36,7 +36,7 @@ def girder(p):
         if q.lod == 0:
             for sy in (-1, 1):
                 for sz in (-1, 1):
-                    q.box(at(x, sy * H, sz * H), (0.34, 0.25, 0.25), "st_shade", bevel=0.02)
+                    q.box(at(x, sy * H, sz * H), (0.34, 0.25, 0.25), "st_frame", bevel=0.02)
     if q.lod < 2:
         gussets(q, n)
     for i in range(n):
@@ -46,8 +46,8 @@ def girder(p):
         if q.lod == 2:
             continue
         for s in (-1, 1):
-            q.tube(at(x0, s * H, -H + 0.06), at(x1, s * H, H - 0.06), 0.042, "st_metal", 6, chamfer=0, lv=1)
-            q.tube(at(x0, -H + 0.06, s * H), at(x1, H - 0.06, s * H), 0.042, "st_metal", 6, chamfer=0, lv=1)
+            q.tube(at(x0, s * H, -H + 0.06), at(x1, s * H, H - 0.06), 0.042, "st_frame", 6, chamfer=0, lv=1)
+            q.tube(at(x0, -H + 0.06, s * H), at(x1, H - 0.06, s * H), 0.042, "st_frame", 6, chamfer=0, lv=1)
             if q.lod == 0 and abs(x0 + x1) < 60:        # thin wire across the other way, passes inside of the brace
                 w = s * (H - 0.07)
                 q.beam_box(at(x1, w, -H + 0.09), at(x0, w, H - 0.09), 0.020, "st_seam", 0)
@@ -97,7 +97,7 @@ def gussets(q, n):
                 side = q.sub(bone_frame(at(x, sy * H, sz * H), X, (0, -sy, 0), (0, 0, sz)))
                 for f, there in ((top, not (sy < 0 and abs(x) < 2) and not (sy > 0 and x == -9)), (side, True)):
                     if there:
-                        f.plate(shape, 0.075, 0.142, "st_white", 0, lv=1)
+                        f.plate(shape, 0.075, 0.142, "st_frame", 0, lv=1)
                         if f.lod == 0 and abs(x) < 16:
                             for u, v in ((-0.21, 0.0), (0.21, 0.0)):
                                 f.screw((u, v, 0.142), Z, 0.026, "st_seam")
@@ -163,7 +163,7 @@ def wing(r, p, index, x, s):
     o = -0.36 * s                           # the two collars of a station sit side by side
     f = q.sub(Matrix.Translation(Vector(at(x))) @ (Matrix.Identity(4) if s > 0 else trs((0, 0, 0), (180, 0, 0))))   # local y = away from the truss
     f.ring((o, 0, 0), X, COLLAR_IN, COLLAR_OUT, -0.27, 0.27, "st_white", 44, 0.03, lv=2)
-    f.ring((o, 0, 0), X, COLLAR_OUT - 0.02, COLLAR_OUT + 0.06, -0.08, 0.08, "st_metal", 44, 0.0, lv=0)
+    f.ring((o, 0, 0), X, COLLAR_OUT - 0.02, COLLAR_OUT + 0.06, -0.08, 0.08, "st_band", 44, 0.0, lv=1)
     if f.lod == 0:
         for k in range(20):
             a = math.radians(18 * k)
@@ -326,9 +326,9 @@ def struts(p):
         for sz in (-1, 1):
             foot = Vector((sx * 1.25, cy + math.sqrt(R * R - 1.25 ** 2) - 0.05, L.TRUSS_Z + sz * H))
             top = Vector(at(sx * 1.5, -H, sz * H))
-            q.tube(foot + Vector((0, 0.16, 0)), top, 0.12, "st_white", 12, lv=2)
+            q.tube(foot + Vector((0, 0.16, 0)), top, 0.12, "st_frame", 12, lv=2)
             cross = Vector((-sx * 1.25, foot.y, foot.z))                 # the two pass each other
-            q.tube(cross + Vector((0, 0.12, sx * 0.03)), top - Vector((0, 0.12, -sx * 0.03)), 0.05, "st_metal", 8, chamfer=0, lv=1)
+            q.tube(cross + Vector((0, 0.12, sx * 0.03)), top - Vector((0, 0.12, -sx * 0.03)), 0.05, "st_frame", 8, chamfer=0, lv=1)
             q.box(foot + Vector((0, 0.07, 0)), (0.6, 0.30, 0.6), "st_shade", (0, 0, -sx * 24), 0.03, lv=2)
             if q.lod == 0:
                 for ex in (-1, 1):
@@ -336,13 +336,13 @@ def struts(p):
                         f = q.sub(trs(foot + Vector((0, 0.07, 0)), (0, 0, -sx * 24)))
                         f.screw((ex * 0.22, 0.15, ez * 0.22), Y, 0.035, "st_seam")
         a, b = Vector((sx * 1.25, 4.45, L.TRUSS_Z - H)), Vector((sx * 1.5, L.TRUSS_Y - H, L.TRUSS_Z + H))
-        q.tube(a, b, 0.05, "st_metal", 8, chamfer=0, lv=1)
+        q.tube(a, b, 0.05, "st_frame", 8, chamfer=0, lv=1)
 
 
 def dish_foot(p):
     q = Pen(p)
     x, y, z = L.DISH
-    q.box((x, L.TRUSS_Y + H + 0.05, z), (1.1, 0.24, 2 * H + 0.2), "st_shade", bevel=0.03, lv=1)
+    q.box((x, L.TRUSS_Y + H + 0.05, z), (1.1, 0.24, 2 * H + 0.2), "st_frame", bevel=0.03, lv=1)
     q.tube((x, L.TRUSS_Y + H + 0.1, z), (x, y - 0.35, z), 0.13, "st_white", 14, lv=1)
     for s in (-1, 1):
         q.tube((x + s * 0.45, L.TRUSS_Y + H + 0.1, z), (x, y - 1.6, z), 0.04, "st_metal", 6, chamfer=0, lv=0)

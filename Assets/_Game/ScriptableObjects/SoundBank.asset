@@ -4643,3 +4643,58 @@ MonoBehaviour:
     Gap: 0.05
     Reach: 20
     Dry: 0
+  - Id: 383
+    Bus: 0
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 62675be80b2d54938a1874896c24f45e, type: 3}
+    Gains:
+    - 0.31332856
+    Pitch: 0
+    Gap: 0.03
+    Reach: 0
+    Dry: 0
+  - Id: 384
+    Bus: 0
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: aeb8f783fa9334204aa53395824b18cc, type: 3}
+    Gains:
+    - 0.35850894
+    Pitch: 0
+    Gap: 0.03
+    Reach: 0
+    Dry: 0
+  - Id: 385
+    Bus: 3
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: f59fbbb0591dd42a7b001d5b7e236c22, type: 3}
+    Gains:
+    - 0.46827394
+    Pitch: 0.03
+    Gap: 0.05
+    Reach: 25
+    Dry: 0
+  - Id: 386
+    Bus: 0
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 26959b3907db14ea59ac8198207c504f, type: 3}
+    Gains:
+    - 0.75422335
+    Pitch: 0
+    Gap: 0.2
+    Reach: 0
+    Dry: 0
+  - Id: 387
+    Bus: 0
+    Loop: 0
+    Clips:
+    - {fileID: 8300000, guid: 6dabc7e89070c49d485f808ef87ba1e3, type: 3}
+    Gains:
+    - 0.7103952
+    Pitch: 0
+    Gap: 0.2
+    Reach: 0
+    Dry: 0

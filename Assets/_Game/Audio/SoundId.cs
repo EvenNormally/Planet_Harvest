@@ -795,6 +795,19 @@ namespace PlanetHarvest.Audio
         TableGoal = 381,
         /// <summary>Game won at a games table: small cheerful fanfare, toy-like, not pompous</summary>
         TableWin = 382,
+        // Ui
+        /// <summary>Unlock card appears after a stage: bright soft tick with a short bell, pitch is raised per card by code</summary>
+        UnlockCard = 383,
+        /// <summary>Padlock of a new menu entry springs open: small metal latch click and a tiny sparkle</summary>
+        LockOpen = 384,
+        // Station
+        /// <summary>Cupola shutters of the station fold open: servo motor run with a soft mechanical stop at the end</summary>
+        StationShutter = 385,
+        // Ui
+        /// <summary>First view of the planet from the cupola: slow swelling pad with a high clear tone as the sun rises over the rim, awe not triumph</summary>
+        PlanetReveal = 386,
+        /// <summary>Achievement earned: two warm rising notes with a stamped ending</summary>
+        Achievement = 387,
     }
 
     /// <summary>Mix group of a sound. Numbers are the format of <see cref="SoundBank"/>: only append.</summary>
@@ -803,6 +816,6 @@ namespace PlanetHarvest.Audio
     public static class SoundIds
     {
         /// <summary>The highest number in use, for tables indexed by <see cref="SoundId"/>.</summary>
-        public const int Last = 382;
+        public const int Last = 387;
     }
 }

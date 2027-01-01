@@ -1539,6 +1539,9 @@ namespace PlanetHarvest.Buildings
                     if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
                     break;
                 case "hovernode":
+                    // Its own stage first: "after stage 1" was true and useless on a card of the dry sea, and the licence
+                    // it needs is not sold before that stage either.
+                    if (wallet.CompletedContracts < entry.UnlockContracts(0)) { argument = entry.UnlockContracts(0); return "place.lockedAfter"; }
                     if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
                     // The hover node needs the Mk IV licence (bought aboard the station).
                     if (miner.Beams && miner.Beams.License < Logistics.BeamTiers.MkIV)

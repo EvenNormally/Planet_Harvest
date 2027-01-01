@@ -73,7 +73,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual((true, false, false), (p.Filter, s.Filter, g.Filter));
             Assert.AreEqual((300, Gate.RobotWorks), (p.Price, p.UnlockAfterContracts));
             Assert.AreEqual((600, Gate.RobotWorks), (s.Price, s.UnlockAfterContracts));
-            Assert.AreEqual((3000, Gate.RobotWorks), (g.Price, g.UnlockAfterContracts));
+            Assert.AreEqual((3000, Gate.Resonator), (g.Price, g.UnlockAfterContracts));
             Assert.AreEqual((false, true, false), (p.NeedsDepot, s.NeedsDepot, g.NeedsDepot));
             Assert.AreEqual(60f / 900, s.SecondsPerCubicMetre, 1e-6f);
         }
@@ -139,7 +139,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 1, 20), "depot stage 1 gives no class");
             Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 2, Gate.Resonator));
             Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Giant, 2, Gate.OpenPit));
-            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Giant, 0, Gate.RobotWorks), "the giant robot digs H2 until the resonator is up");
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Giant, 0, Gate.RobotWorks), "no robot digs H3 before the resonator is up");
             Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 0, Gate.Resonator));
             for (int contracts = 0; contracts <= 16; contracts++)
             for (int depot = 0; depot <= 2; depot++)

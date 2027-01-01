@@ -36,6 +36,7 @@ Offene Befunde oder ein verletzter Vertrag verhindern den Export (Rückgabewert 
 | Datei | Inhalt |
 | --- | --- |
 | `station_layout.py` | alle Maße, reines Python; zuerst hier ändern |
+| `station_motion.py` | Posen, die das Spiel fährt (reines Python): Armrechnung, Zeitversatz der Gelenke, Klappenfolge. Gleiche Regeln wie `Station/StationArmIk.cs`, `UpgradeBayPlan.cs` und `StationShutters.cs`: immer beide Seiten ändern |
 | `station_kit.py` | Palette, Zeichenstift `Pen`, Klasse `Station`, Vertrag, Prüfung, Bilder |
 | `sta_huelle.py` | Hülle, Knoten, Andockstutzen, Luftschleuse, Kuppel außen, Tanks, Beschriftung |
 | `sta_traeger.py` | Gitterträger, Solarflügel, Radiatoren, Kran, Parabolschüssel |
@@ -71,8 +72,12 @@ Alle Böden liegen auf y = 0, ohne Stufen. Türen 1,8 × 2,5 m.
 | `ST_BeamFrom`, `ST_BeamTo` | Mündung (Kind von `ST_BeamEmitter`) und Zielscheibe |
 | `ST_Arcade_01`, `_02` | Bodenmitte der beiden Automaten, Stellplatz je 1,2 × 1,0 m; +z = Blickrichtung des Bildschirms |
 | `ST_Wardrobe` | Bodenmitte vor dem Kleiderspind im Quartier (w = 13,22), +z = in den Raum; hier öffnet E die Figurenanpassung (#561) |
+| `ST_Switch` | Mitte des Klappenschalters am Geländer der Kuppel, +z = in den Raum; hier öffnet und schließt E die Klappen (#636) |
 | `ST_Holo`, `ST_Status` | Oberkante Hologrammsockel, Mitte der Statustafel |
 | `ST_Window_01` … `_07` | Mitte jeder Fensteröffnung, +z nach außen; 01 ist das mittlere |
+| `ST_ShutterEdge_01` … `_07` | freie Kante jeder Kuppelklappe (Kind der Klappe); +z = Richtung der Klappe vom Scharnier aus, wenn sie zu ist. Achse und Winkel folgen daraus |
+| `ST_ArmA_Tip_1` … `_3`, `ST_ArmB_Tip` | Werkzeugspitzen, Kinder des Kopfs: Greifer, Schrauber, Scanner; Schweißdüse. **−y = Richtung, in die das Werkzeug zeigt** (32° aus der Kopfachse geneigt) |
+| `ST_Turntable_Contact` | Eingriffspunkt von Zahnkranz und Ritzel; das Spiel liest daraus die Übersetzung (120 : 12 Zähne) |
 | `ST_Crew_01`, `_02` | Stehplätze für zwei Figuren |
 | `ST_Sign_Tools`, `_Upgrades`, `_Cupola`, `_Quarters` | Schilder im Ankunftsknoten über den Türen |
 | `ST_Sign_Arrival` | Schild im Werkzeugraum über der Tür zurück zur Ankunft |
@@ -87,9 +92,14 @@ Alle Teile ruhen ohne eigene Drehung: Die lokale Achse ist die Modellachse, der 
 | `ST_SolarWing_01` … `_08` | x | ±60°; ungerade = oben, gerade = unten. Weiter nur, wenn alle Flügel denselben Winkel haben |
 | `ST_Dish` | y | ±150°; Nicken um x höchstens −5° bis +8° |
 | `ST_Turntable_Top` | y | frei |
-| `ST_ArmA_*` | Base, Head: y; Shoulder, Elbow, Wrist: x | Base ±100°, Shoulder 0…70°, Elbow −60…0°, Wrist ±12°, Head ±180° |
-| `ST_ArmB_*` | wie A | Base ±100°, Shoulder −70…0°, Elbow 0…60°, Wrist ±12°, Head ±180° |
-| `ST_Clamp_01` … `_14` | x | 0 = gesperrt (steht vor dem Werkzeug), +90° = offen |
+| `ST_ArmA_*` | Base, Head: y; Shoulder, Elbow, Wrist: x | Base ±100°, Shoulder 0…100°, Elbow −125…0° (allein nur bis −60°, darüber nur mit gesenkter Schulter), Wrist −12…80°, Head ±180° (Revolver: 0 / 120 / −120° = Greifer / Schrauber / Scanner zum Teller) |
+| `ST_ArmB_*` | wie A | Base ±100°, Shoulder −100…0°, Elbow 0…125°, Wrist −80…12°, Head ±180° |
+| `ST_ArmA_Finger_1` … `_3` | quer zum Werkzeug durch das eigene Scharnier | 0 = zu … 26° = offen |
+| `ST_Jaw_01` … `_04` | Schieben zur Tellerachse (Kinder von `ST_Turntable_Top`) | 0 … 0,41 m; 01/03 und 02/04 stehen sich gegenüber |
+| `ST_Turntable_Pinion` | y | −10 × Winkel des Drehtellers |
+| `ST_Shutter_01` … `_07` | Scharnierkante, Nummer wie `ST_Window_…` | 0 = offen (Ruhe) … Vertragswert = zu; 01 hängt an 03 und klappt mit ihr. Nur in der Folge von `station_motion.shutters` bewegen |
+| `ST_Switch_Lever` | x | 0 = oben, Kuppel offen (Ruhe) … +80° = unten, Kuppel zu |
+| `ST_Clamp_01` … `_14` | x | 0 = gesperrt (steht vor dem Werkzeug), +90° = offen; −3° … 93° geprüft (Riegel, Ausschwingen) |
 | `ST_BeamEmitter` | x | ±18° |
 | `ST_PadRing_01` … `_03` | y (drehen) und +y (heben) | Hub 0 … 1,9 / 1,3 / 0,7 m, Drehung frei; ruhen bündig versenkt im Bodengraben, 01 ist der innerste |
 | `ST_PadIris` | y | 0 = geschlossen, ±60° = offen (neun Lamellen) |
@@ -98,29 +108,40 @@ Alle Teile ruhen ohne eigene Drehung: Die lokale Achse ist die Modellachse, der 
 
 `ST_Lamp_01` … `_14`, `ST_PadLamp` (Statuslicht am Bedienpfosten des Teleporters) und `ST_Level_01` … `_05` (Stufenleuchten vor dem
 Drehteller, 1 links für den, der hereinkommt) sind eigene Teile mit `PH_glow_light` in Weiß (das Spiel färbt sie durch Multiplikation),
-bewegen sich aber nicht. Die Arme hängen als
-Kette Base → Shoulder → Elbow → Wrist → Head von der Decke. Die Bereiche gelten je Gelenk **aus der Ruhepose**, nicht in jeder Kombination.
-Auf Durchdringung geprüft sind außerdem die Arbeitspose über dem Drehteller (`poses.arms_at_work` im Manifest, Ellbogen dort 73°) und die
-halbe Strecke dorthin (alle Winkel × 0,5): Zwischen beiden Posen alle Gelenke gleichmäßig bewegen.
+bewegen sich aber nicht. Ebenso `ST_DoorLamp_<Raum>` (Signalleuchten beidseits jeder Tür, weiß) und `ST_DeskScreen_<Pult>` (nur das
+Leuchtende der Pultschirme: das Spiel dimmt es). Fest und ohne Bewegung sind `ST_Hull`, `ST_Truss`, `ST_Radiators` und die Räume
+`ST_In_<Arrival, Cupola, Tools, Upgrades, Quarters>`.
+
+Die Arme hängen als Kette Base → Shoulder → Elbow → Wrist → Head von der Decke. Die Bereiche gelten je Gelenk **aus der Ruhepose**, nicht
+in jeder Kombination. Der Arm fährt nie frei: Die Spitze steht in der Ebene durch Grundgelenk und Tellerachse, gegeben durch Abstand von der
+Achse, Höhe und Neigung (`station_motion.solve`). Geprüft sind (`AUDIT_GROUPS`): „bereit“ (`poses.arms_at_work`: 1,12 m neben der Achse, 1,45 m
+hoch, 50° geneigt), der Weg dorthin mit Zeitversatz der Gelenke und mit jedem Werkzeug, neun Plätze am Teil, Revolver, Finger, Backen bei
+drehendem Teller, Backe unter der Düse. Der Kopf wechselt das Werkzeug nur in Ruhe oder in „bereit“. Der Vertrag verlangt, dass in
+„bereit“ beide Spitzen höchstens 1,2 m neben der Tellerachse und über dem Teller stehen und nach innen unten zeigen.
 
 ## Regeln
 
-- Farben nur aus der Palette in `station_kit.py`; keine Bildtexturen. Was weiß ist, bleibt in Unity weiß (schlichtes Material ohne Verschleiß).
+- Farben nur aus der Palette in `station_kit.py`; keine Bildtexturen. Was weiß ist, bleibt in Unity weiß; Material
+  `Resources/FieldFinishStation.shader`: leichte Abnutzung, Tuschelinien. Mindestens etwa 60 % Weiß, dazu das dunkle Skelett `st_frame` (Spanten,
+  Sockel, Tür- und Fensterrahmen, Hälse, Knoten des Gitterträgers), `st_band` nur als Kantenband und Modulring, `st_hazard` nur an Schwellen und
+  Beweglichem, `st_petrol` für Wohnliches. Schrauben ab 14 mm, kleinere zeichnet die Textur.
 - Jede Farbe der Palette nennt ihre Flächenklasse (zweiter UV-Satz, x = Klasse + 1). Die Klassen 13 Paneel, 14 Boden, 15 Stoff, 16 Solar,
-  17 Folie und 18 Bildschirm wählen in Unity die Lage der prozeduralen Flächentextur (`Art/StationTextures`, #502); das Kit selbst
+  17 Folie, 18 Bildschirm, 19 Warnstreifen und 20–22 Bildschirmbilder (Plan, Kurven, Anzeigen: `glow_plan`, `glow_curves`, `glow_dials`) wählen in Unity die Lage der prozeduralen Flächentextur (`Art/StationTextures`, #502); das Kit selbst
   bleibt ohne Bilder und ohne zusätzliche Materialplätze.
 - Der Teleporter ist Teil von `ST_In_Arrival`: Graben Radius 1,605–1,790 m, 9–10 cm tief, drei Ringe mit rund 10 mm Luft; vier Säulen bei
   (±2,22 / ±2,22) mit Kollider, Bedienpfosten neben der Kuppeltür. Die Ringe sind rotationssymmetrisch und werden nie skaliert.
 - Auf dem Drehteller ist der Zylinder Radius 1,0 m von y 0,21 bis 1,80 leer, auch mit den Armen in Arbeitslage (Spannbacken ab
   Radius 1,033 m): Dort stellt das Spiel das gekaufte Ding aus.
 - Prüfposen (`AUDIT_GROUPS`): Teleporter (Ringe in mehreren Höhen und Drehungen, Blende 30° / 37° / ±60°), Türen (10 / 50 / 100 % zu),
-  Lüfter, dazu wie bisher Flügel, Schüssel, Arme, Bügel, Strahlkopf. Neue bewegliche Teile bekommen dort ihre Posen.
+  Lüfter, Klappen (sieben Zwischenstände der Folge und zu), Riegel (−3° / 93°), Drehteller mit Backen und Ritzel, Greifer, Revolver, dazu Flügel, Schüssel und Arme.
+  Jedes bewegliche Teil prüft der Bau außerdem einzeln über seinen Vertragsbereich. Neue bewegliche Teile bekommen ihre Posen in `AUDIT_GROUPS`.
 - Die gebackene Verdeckung schwächt `Station.lighten` ab (lange Flächen kaum, nie unter 0,72), sonst werden große Wände und LOD1 grau.
 - Fenster sind echte Öffnungen, geschlossen nur durch Kollider. Luken und Luftschleuse sind Attrappen.
 - Die Kuppel ist verglast: eine sechseckige Scheibe in der Mitte (Inkreis `DOME_IN` 0,80 m) und sechs geneigte Trapeze darum, zwischen
   Scheibe und Feldkante nur der Rahmen (`PANE_MID`, `PANE_RING`). Innen (`sta_kuppel.py`) und außen (`sta_huelle.py`) lesen dieselben
   Umrisse aus `panels()`; die Öffnung der Hülle ist um `HOLE` weiter als das Glas, damit Laibung und Außenrahmen nie in einer Ebene
-  liegen. Die Klappen außen richten sich nach der Scheibe und stehen offen, ihr Scharnier sitzt im Außenrahmen.
+  liegen. Die sieben Klappen (`shutters`) ruhen offen; ihre
+  Scharniere sitzen auf dem Kragen um die Kuppel, geschlossen bilden sie einen flachen Deckel vor dem Glas.
 - Der Vertrag prüft auch: freie Türen und Gänge, freie Pad-Fläche, Weg vom Pad in jeden Raum (Kapselradius 0,4 m), Kollider hinter jeder
   sichtbaren Wand auf Gehhöhe, höchstens 160 Boxen, Dreiecke 600.000 / 140.000 / 20.000 (ENTSCHEIDUNGEN #503).
 - Der Kleiderspind (`wardrobe` in `sta_quartier.py`, offene Nische und Spiegel) ist fester Teil von `ST_In_Quarters`; das Schild „AUSSEHEN“ hängt der Code darüber.

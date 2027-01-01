@@ -3,10 +3,20 @@ using UnityEngine;
 
 namespace PlanetHarvest.Station
 {
+    /// <summary>Tools on the revolver of arm A, in the order of their tips in the model.</summary>
+    public enum StationTool { Gripper = 0, Driver = 1, Scanner = 2 }
+
     /// <summary>The joints of one robot arm of the upgrade room, from the ceiling rail to the tool head.</summary>
     public sealed class StationArm
     {
         public Transform Base, Shoulder, Elbow, Wrist, Head;
+        /// <summary>
+        /// Points of the tools (children of the head): −y of a tip is the direction its tool points in. Arm A has one per
+        /// <see cref="StationTool"/>, arm B only the first; null in a model without them.
+        /// </summary>
+        public readonly Transform[] Tips = new Transform[StationLayout.TipCount];
+        /// <summary>Fingers of the gripper, hinged on the head; null without them.</summary>
+        public readonly Transform[] Fingers = new Transform[StationLayout.FingerCount];
         public bool Complete => Base && Shoulder && Elbow && Wrist && Head;
     }
 
@@ -22,6 +32,10 @@ namespace PlanetHarvest.Station
         public Vector3 LeftWay, RightWay;
         /// <summary>Middle of the doorway, station-local.</summary>
         public Vector3 Centre;
+        /// <summary>Room the door leads to (part of its names in the model).</summary>
+        public string Room = string.Empty;
+        /// <summary>Signal lamps over the doorway (all detail stages), empty without them.</summary>
+        public Renderer[] Lamp = System.Array.Empty<Renderer>();
 
         /// <summary>Puts both leaves at <paramref name="closed"/>: 0 = open, 1 = shut.</summary>
         public void Move(float closed)
@@ -66,18 +80,24 @@ namespace PlanetHarvest.Station
         public const float ArcadeReach = 2.2f;
         /// <summary>Metres (in the floor plane) from the wardrobe of the quarters within which the look can be changed.</summary>
         public const float WardrobeReach = 2;
+        /// <summary>Metres from the switch of the cupola shutters within which the host lets a guest work it.</summary>
+        public const float SwitchReach = 4;
+        /// <summary>Metres the look reaches that switch from.</summary>
+        public const float SwitchLook = 3;
         /// <summary>Height of a standing crew member's centre above the floor.</summary>
         public const float StandHeight = 1.2f;
 
         /// <summary>Lamps on the rim of the turntable, one per stage of a licence.</summary>
         public const int LevelCount = 5;
         public const int FanCount = 4;
+        /// <summary>Tools on the revolver of arm A (<see cref="StationTool"/>), fingers of its gripper, clamping jaws of the turntable.</summary>
+        public const int TipCount = 3, FingerCount = 3, JawCount = 4;
         /// <summary>Turn of the solar wings about their local x (degrees either way).</summary>
         public const float WingRange = 60;
 
         public const string PadName = "ST_Pad", TurntableName = "ST_Turntable", BeamFromName = "ST_BeamFrom", BeamToName = "ST_BeamTo",
             HoloName = "ST_Holo", StatusName = "ST_Status", WardrobeName = "ST_Wardrobe", TurntableTopName = "ST_Turntable_Top", BeamEmitterName = "ST_BeamEmitter",
-            DishName = "ST_Dish", PadIrisName = "ST_PadIris", PadLampName = "ST_PadLamp", PadTopName = "ST_PadTop";
+            TurntablePinionName = "ST_Turntable_Pinion", TurntableContactName = "ST_Turntable_Contact", SwitchName = "ST_Switch", SwitchLeverName = "ST_Switch_Lever", DishName = "ST_Dish", PadIrisName = "ST_PadIris", PadLampName = "ST_PadLamp", PadTopName = "ST_PadTop";
         /// <summary>Rooms with a sliding door to the arrival node.</summary>
         private static readonly string[] DoorRooms = { "Tools", "Upgrades", "Cupola", "Quarters" };
         /// <summary>Anchor of every desk, by <see cref="StationDesk"/>; the tool wall has none (its places are the mounts).</summary>
@@ -95,7 +115,7 @@ namespace PlanetHarvest.Station
         /// </summary>
         public static bool IsOutside(string part) =>
             part == "ST_Hull" || part == "ST_Truss" || part == "ST_Radiators" || part == "ST_Dish" ||
-            part.StartsWith("ST_SolarWing_", System.StringComparison.Ordinal);
+            part.StartsWith("ST_SolarWing_", System.StringComparison.Ordinal) || part.StartsWith("ST_Shutter_", System.StringComparison.Ordinal);
 
         public static int DeskCount => DeskNames.Length;
         private static string Numbered(string stem, int index) => stem + (index + 1).ToString("00");
@@ -106,7 +126,14 @@ namespace PlanetHarvest.Station
         public static string PadRingName(int index) => Numbered("ST_PadRing_", index);
         public static string LevelName(int index) => Numbered("ST_Level_", index);
         public static string FanName(int index) => Numbered("ST_Fan_", index);
+        public static string JawName(int index) => Numbered("ST_Jaw_", index);
+        public static string ShutterName(int index) => Numbered("ST_Shutter_", index);
+        public static string ShutterEdgeName(int index) => Numbered("ST_ShutterEdge_", index);
+        public static string DoorLampName(string room) => "ST_DoorLamp_" + room;
+        /// <summary>Glowing content of the screens of a desk, by <see cref="StationDesk"/>; null for the tool wall.</summary>
+        public static string DeskScreenName(int desk) => DeskNames[desk]?.Replace("ST_Desk_", "ST_DeskScreen_");
         private static string LeafName(string room, bool left) => "ST_Door_" + room + (left ? "_L" : "_R");
+        private const string TipStemA = "ST_ArmA_Tip_", TipNameB = "ST_ArmB_Tip", FingerStem = "ST_ArmA_Finger_";
 
         /// <summary>Every anchor the layout reads (the import refuses a model without one of them).</summary>
         public static IEnumerable<string> AnchorNames()
@@ -151,7 +178,17 @@ namespace PlanetHarvest.Station
             yield return PadTopName;
             for (int i = 0; i < LevelCount; i++) yield return LevelName(i);
             for (int i = 0; i < FanCount; i++) yield return FanName(i);
-            foreach (string room in DoorRooms) { yield return LeafName(room, true); yield return LeafName(room, false); }
+            foreach (string room in DoorRooms) { yield return LeafName(room, true); yield return LeafName(room, false); yield return DoorLampName(room); }
+            for (int i = 1; i <= TipCount; i++) yield return TipStemA + i;
+            yield return TipNameB;
+            for (int i = 1; i <= FingerCount; i++) yield return FingerStem + i;
+            for (int i = 0; i < JawCount; i++) yield return JawName(i);
+            yield return TurntablePinionName;
+            yield return TurntableContactName;
+            for (int i = 0; i < WindowCount; i++) { yield return ShutterName(i); yield return ShutterEdgeName(i); }
+            for (int i = 1; i < DeskNames.Length; i++) yield return DeskScreenName(i);
+            yield return SwitchName;
+            yield return SwitchLeverName;
         }
 
         /// <summary>True when the places come from the station model.</summary>
@@ -163,6 +200,10 @@ namespace PlanetHarvest.Station
         public readonly Pose[] Crew = new Pose[CrewPlaces];
         public readonly Pose[] Windows = new Pose[WindowCount];
         public readonly Pose[] Signs = new Pose[SignNames.Length];
+        /// <summary>Boxes of the rooms (station-local, floor to ceiling), by <see cref="StationRoom"/>; see <see cref="HasRooms"/>.</summary>
+        public readonly Bounds[] Rooms = new Bounds[RoomLightRules.RoomCount];
+        /// <summary>True when the model names floor and ceiling of every room: only then the rooms have lamps of their own.</summary>
+        public bool HasRooms { get; private set; }
         // Parts of the model (null in the stand-in).
         public readonly Transform[] Clamps = new Transform[ToolPlaces], Lamps = new Transform[ToolPlaces], Wings = new Transform[WingCount];
         public Transform TurntableTop, BeamEmitter, Dish;
@@ -185,6 +226,44 @@ namespace PlanetHarvest.Station
         public Transform[] Fans = System.Array.Empty<Transform>();
         /// <summary>The sliding doors that are there.</summary>
         public StationDoor[] Doors = System.Array.Empty<StationDoor>();
+        /// <summary>Clamping jaws of the turntable (they ride on its top); entries are null without them.</summary>
+        public readonly Transform[] Jaws = new Transform[JawCount];
+        /// <summary>Pinion that drives the toothed rim of the turntable, and the place where their teeth meet (station-local).</summary>
+        public Transform TurntablePinion;
+        public Vector3 TurntableContact;
+        /// <summary>Shutters of the cupola by the number of their window, and the anchors on their free edges; entries are null without them.</summary>
+        public readonly Transform[] Shutters = new Transform[WindowCount], ShutterEdges = new Transform[WindowCount];
+        /// <summary>Lever of the red switch for the shutters (rests up = open), null without one; see <see cref="HasSwitch"/>.</summary>
+        public Transform SwitchLever;
+        /// <summary>Middle of the switch for the shutters, +z into the room; only with <see cref="HasSwitch"/>.</summary>
+        public Pose Switch;
+        public bool HasSwitch { get; private set; }
+        /// <summary>Glowing content of the desk screens (all detail stages), by <see cref="StationDesk"/>; empty without them.</summary>
+        public readonly Renderer[][] DeskScreens = NoScreens();
+
+        private static Renderer[][] NoScreens()
+        {
+            var none = new Renderer[DeskNames.Length][];
+            for (int i = 0; i < none.Length; i++) none[i] = System.Array.Empty<Renderer>();
+            return none;
+        }
+
+        /// <summary>
+        /// Turns of the pinion for one turn of the turntable: the ratio of their pitch circles, which touch where the teeth
+        /// meet. 0 without the parts.
+        /// </summary>
+        public float PinionRatio
+        {
+            get
+            {
+                if (!TurntablePinion) return 0;
+                Vector3 pinion = PinionAt - TurntableContact, table = Turntable.position - TurntableContact;
+                float small = new Vector2(pinion.x, pinion.z).magnitude;
+                return small > .01f ? new Vector2(table.x, table.z).magnitude / small : 0;
+            }
+        }
+
+        private Vector3 PinionAt;
 
         /// <summary>True when all rings of the teleporter are part of the station model.</summary>
         public bool HasPadRings
@@ -239,6 +318,7 @@ namespace PlanetHarvest.Station
             layout.PadIris = Part(PadIrisName);
             var lamp = Part(PadLampName);
             if (lamp) layout.PadLamp = lamp.GetComponentsInChildren<Renderer>(true);
+            layout.HasRooms = ReadRooms(model, layout.Rooms);
             layout.HasPadTop = found.ContainsKey(PadTopName);
             layout.PadTop = layout.HasPadTop ? At(PadTopName) : layout.AbovePad();
             for (int i = 0; i < LevelCount; i++) layout.Levels[i] = Part(LevelName(i));
@@ -248,9 +328,67 @@ namespace PlanetHarvest.Station
             layout.Fans = fans.ToArray();
             var doors = new List<StationDoor>();
             foreach (string room in DoorRooms)
-                if (StationDoor.Read(model, Part(LeafName(room, true)), Part(LeafName(room, false))) is { } door) doors.Add(door);
+                if (StationDoor.Read(model, Part(LeafName(room, true)), Part(LeafName(room, false))) is { } door)
+                {
+                    door.Room = room;
+                    doors.Add(door);
+                }
             layout.Doors = doors.ToArray();
+            foreach (var door in layout.Doors)
+                if (Part(DoorLampName(door.Room)) is { } sign) door.Lamp = sign.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < TipCount; i++) layout.ArmA.Tips[i] = Part(TipStemA + (i + 1));
+            layout.ArmB.Tips[0] = Part(TipNameB);
+            for (int i = 0; i < FingerCount; i++) layout.ArmA.Fingers[i] = Part(FingerStem + (i + 1));
+            for (int i = 0; i < JawCount; i++) layout.Jaws[i] = Part(JawName(i));
+            if (found.ContainsKey(TurntablePinionName) && found.ContainsKey(TurntableContactName))
+            {
+                layout.TurntablePinion = found[TurntablePinionName];
+                layout.PinionAt = At(TurntablePinionName).position;
+                layout.TurntableContact = At(TurntableContactName).position;
+            }
+            for (int i = 0; i < WindowCount; i++)
+            {
+                layout.Shutters[i] = Part(ShutterName(i));
+                layout.ShutterEdges[i] = Part(ShutterEdgeName(i));
+            }
+            layout.HasSwitch = found.ContainsKey(SwitchName);
+            if (layout.HasSwitch) layout.Switch = At(SwitchName);
+            layout.SwitchLever = Part(SwitchLeverName);
+            for (int i = 1; i < DeskNames.Length; i++)
+                if (Part(DeskScreenName(i)) is { } screen) layout.DeskScreens[i] = screen.GetComponentsInChildren<Renderer>(true);
             return layout;
+        }
+
+        /// <summary>
+        /// Boxes of the rooms from the solid floors and ceilings of the model (<c>COL_Box_Tools_Floor</c>, <c>…_Ceiling</c>):
+        /// from the top of the floor to the underside of the ceiling. False when one of them is missing.
+        /// </summary>
+        private static bool ReadRooms(Transform model, Bounds[] rooms)
+        {
+            var solids = new Dictionary<string, BoxCollider>();
+            foreach (var box in model.GetComponentsInChildren<BoxCollider>(true)) solids[box.name] = box;
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                string stem = "COL_Box_" + (StationRoom)i;
+                if (!solids.TryGetValue(stem + "_Floor", out var floor) || !solids.TryGetValue(stem + "_Ceiling", out var ceiling)) return false;
+                Bounds below = Local(model, floor), above = Local(model, ceiling);
+                rooms[i].SetMinMax(new Vector3(below.min.x, below.max.y, below.min.z), new Vector3(below.max.x, above.min.y, below.max.z));
+            }
+            return true;
+        }
+
+        /// <summary>A box collider in the frame of the station, whatever axes the import left on its part.</summary>
+        private static Bounds Local(Transform model, BoxCollider box)
+        {
+            Vector3 centre = model.InverseTransformPoint(box.transform.TransformPoint(box.center)), half = Vector3.zero;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                Vector3 edge = Vector3.zero;
+                edge[axis] = box.size[axis] * .5f;
+                edge = model.InverseTransformVector(box.transform.TransformVector(edge));
+                half += new Vector3(Mathf.Abs(edge.x), Mathf.Abs(edge.y), Mathf.Abs(edge.z));
+            }
+            return new Bounds(centre, half * 2);
         }
 
         private static void ReadArm(StationArm arm, string stem, System.Func<string, Transform> part)
@@ -366,6 +504,22 @@ namespace PlanetHarvest.Station
         {
             Vector3 d = local - Wardrobe.position;
             return Mathf.Abs(d.y) <= 3 && d.x * d.x + d.z * d.z < WardrobeReach * WardrobeReach;
+        }
+
+        /// <summary>True if a station-local position is close enough to work the switch of the cupola shutters.</summary>
+        public bool NearSwitch(Vector3 local) => HasSwitch && (local - Switch.position).sqrMagnitude < SwitchReach * SwitchReach;
+
+        /// <summary>
+        /// True if a look (station-local eye and unit direction) meets the switch: housing and lever in both places, with a
+        /// little room. Reckoned in the frame of the station and not by a collider: those stand at the last physics step, up
+        /// to a quarter of a metre behind the picture of the flying station, as much as the switch is wide (#636).
+        /// </summary>
+        public bool LooksAtSwitch(Vector3 eye, Vector3 along)
+        {
+            if (!HasSwitch) return false;
+            Quaternion turn = Quaternion.Inverse(Switch.rotation);
+            var box = new Bounds(new Vector3(0, -.03f, .02f), new Vector3(.34f, .5f, .44f));
+            return box.IntersectRay(new Ray(turn * (eye - Switch.position), turn * along), out float metres) && metres <= SwitchLook;
         }
 
         /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>

@@ -193,6 +193,8 @@ namespace PlanetHarvest.Art
 
         public const string WornShaderName = "Planet Harvest/Field Finish Worn";
         public const string PlainShaderName = "Planet Harvest/Field Finish";
+        /// <summary>Paint of the orbital station (Station/SpaceStationHub): never the worn finish, which would turn its white into steel.</summary>
+        public const string StationShaderName = "Planet Harvest/Field Finish Station";
         private static readonly int TintId = Shader.PropertyToID("_Tint"), GlowId = Shader.PropertyToID("_Glow");
         private static readonly int WearTileId = Shader.PropertyToID("_WearTile"), WorksPaintId = Shader.PropertyToID("_WorksPaint");
         private static Material worn, wornSmall;

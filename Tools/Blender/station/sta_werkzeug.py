@@ -5,7 +5,7 @@ import math
 from mathutils import Vector
 
 import station_layout as L
-from sta_innen import bundle, corners, hatch, label, latch, pull, quilt, rack, room_shell, sign_plate
+from sta_innen import bundle, corners, hatch, label, latch, plinth, pull, quilt, rack, room_shell, sign_plate
 from station_kit import Pen, X, Y, Z, end_pen, wall_pen
 
 HALF = L.TOOL_PITCH / 2
@@ -16,7 +16,7 @@ def niche(r, p, number, s, w):
     lod0 = f.lod == 0
     accent = "st_orange" if number % 4 in (1, 2) else "st_mint"
     # cabinet below
-    f.span((-HALF + 0.05, HALF - 0.05), (-0.03, 0.10), (-0.02, 0.36), "st_dark", 0.0, lv=0)
+    plinth(f, -HALF + 0.012, HALF - 0.012, 0.385)
     f.span((-HALF + 0.006, HALF - 0.006), (0.10, 0.80), (-0.02, 0.42), "st_white", 0.015, lv=1)
     f.span((-HALF + 0.004, HALF - 0.004), (0.795, 0.845), (-0.02, 0.47), "st_shade", 0.012, lv=1)
     if lod0:
@@ -26,8 +26,7 @@ def niche(r, p, number, s, w):
             for y in (0.29, 0.61):
                 pull(f, (k * 0.26, y, 0.438), (k * 0.52, y, 0.438), (0, 0, 0.045), 0.012, "st_metal")
             f.box((k * 0.66, 0.70, 0.438), (0.10, 0.035, 0.012), accent, bevel=0)
-            for y0, y1 in ((0.14, 0.44), (0.46, 0.76)):                  # screws, lock and placard of the drawer
-                corners(f, tuple(sorted((k * 0.03, k * (HALF - 0.05)))), (y0, y1), 0.438, 0.008, inset=0.024)
+            for y0, y1 in ((0.14, 0.44), (0.46, 0.76)):                  # lock and placard of the drawer
                 latch(f, k * 0.12, (y0 + y1) / 2, 0.438)
             label(f, k * 0.39, 0.20, 0.438, accent, 0.16, 0.044)
         f.box((0, 0.822, 0.471), (1.44, 0.020, 0.010), "st_seam", bevel=0)                              # edge of the worktop, mat, parts tray
@@ -43,11 +42,10 @@ def niche(r, p, number, s, w):
     # niche
     f.span((-HALF + 0.05, HALF - 0.05), (0.835, 2.07), (-0.02, 0.05), "st_shade", 0.0, lv=1)
     if lod0:
-        f.plate([(-0.66, 0.94), (-0.58, 0.88), (0.58, 0.88), (0.66, 0.94), (0.66, 1.90), (0.58, 1.98), (-0.58, 1.98), (-0.66, 1.90)], 0.03, 0.085, "st_dark", 0.012)
+        f.plate([(-0.66, 0.94), (-0.58, 0.88), (0.58, 0.88), (0.66, 0.94), (0.66, 1.90), (0.58, 1.98), (-0.58, 1.98), (-0.66, 1.90)], 0.03, 0.085, "st_frame", 0.012)
         quilt(f, (-0.60, 0.60), (0.955, 1.885), (0.07, 0.112), 5, 3, "st_cloth_dark", 0.012, 0.028)    # padding
-        for a in range(8):                                          # bolts of the frame round the padding
-            x, y = ((-0.62, 0.99), (-0.62, 1.85), (0.62, 0.99), (0.62, 1.85), (-0.40, 0.915), (0.40, 0.915), (-0.40, 1.945), (0.40, 1.945))[a]
-            f.screw((x, y, 0.085), Z, 0.010, "st_seam")
+        for x, y in ((-0.625, 0.985), (-0.625, 1.855), (0.625, 0.985), (0.625, 1.855)):              # bolts of the frame round the padding
+            f.screw((x, y, 0.085), Z, 0.016, "st_seam")
         for k in (-1, 1):
             f.box((k * 0.695, 1.43, 0.056), (0.026, 0.98, 0.022), "glow_panel", bevel=0)
             f.box((k * 0.695, 0.915, 0.058), (0.040, 0.050, 0.030), "st_dark", bevel=0)                 # sockets of the light tube
@@ -59,8 +57,11 @@ def niche(r, p, number, s, w):
         f.rail([(-0.56, 1.955, 0.075), (-0.56, 1.955, 0.14), (-0.56, 2.025, 0.18), (-0.56, 2.030, L.LAMP_OUT), (-0.47, L.LAMP_Y + 0.013, L.LAMP_OUT)], 0.010, "st_orange", 0.03, 5)
         f.box((-0.56, 1.955, 0.088), (0.045, 0.030, 0.014), "st_seam", bevel=0)
         f.box((-0.56, 2.040, 0.27), (0.040, 0.026, 0.030), "st_seam", bevel=0)
-    for k in (-1, 1):                                               # upright sides
-        f.span((k * (HALF - 0.055), k * (HALF - 0.004)), (0.84, 2.06), (-0.02, 0.38), "st_white", 0.012, lv=1)
+    for k in (-1, 1):                                               # white sides, in front of them the steel post of the wall with a bolt at each end
+        f.span((k * (HALF - 0.052), k * (HALF - 0.004)), (0.84, 2.06), (-0.02, 0.33), "st_white", 0.0, lv=1)
+        f.span((k * (HALF - 0.058), k * (HALF - 0.007)), (0.836, 2.064), (0.322, 0.38), "st_frame", 0.010, lv=1)
+        for y in (0.905, 1.995):
+            f.screw((k * (HALF - 0.0295), y, 0.38), Z, 0.016, "st_seam")
     # canopy
     f.plate_side([(-0.02, 2.05), (0.40, 2.05), (0.47, 2.12), (0.47, 2.25), (0.36, 2.34), (-0.02, 2.34)], -HALF + 0.004, HALF - 0.004, "st_white", 0.012, lv=1)
     if lod0:
@@ -72,9 +73,6 @@ def niche(r, p, number, s, w):
         for k in (-1, 1):
             c = Vector((k * 0.27, L.TOOL_Y - 0.02, 0.0))
             f.tube(c + Vector((0, 0, 0.09)), c + Vector((0, 0, 0.135)), 0.075, "st_metal", 16)
-            for a in range(2):
-                b = math.radians(180 * a + 90)
-                f.screw(c + Vector((math.cos(b) * 0.053, math.sin(b) * 0.053, 0.135)), Z, 0.010, "st_dark")
             f.tube(c + Vector((0, 0, 0.185)), c + Vector((0, 0, 0.205)), 0.040, "st_orange", 10, chamfer=0)
             f.tube(c + Vector((0, 0, 0.12)), c + Vector((0, 0, 0.30)), 0.028, "st_metal", 10, chamfer=0)
             f.box(c + Vector((0, -0.035, 0.335)), (0.07, 0.035, 0.12), "st_black", bevel=0)
@@ -82,7 +80,7 @@ def niche(r, p, number, s, w):
             f.box(c + Vector((0, 0.0, 0.40)), (0.07, 0.09, 0.022), "st_orange", (18, 0, 0), bevel=0)
     # bracket of the locking bar
     y, z = L.CLAMP_Y, L.CLAMP_OUT
-    f.plate_side([(0.38, 0.838), (0.50, 0.838), (z - 0.045, y - 0.075), (z - 0.045, y + 0.06), (z - 0.12, y + 0.06), (0.42, 0.93)], -0.055, 0.055, "st_shade", 0.01, lv=0)
+    f.plate_side([(0.38, 0.838), (0.50, 0.838), (z - 0.045, y - 0.075), (z - 0.045, y + 0.06), (z - 0.12, y + 0.06), (0.42, 0.93)], -0.055, 0.055, "st_frame", 0.01, lv=0)
     f.tube((0, y, z - 0.10), (0, y, z - 0.012), 0.062, "st_dark", 16, lv=0)
     if lod0:
         f.box((0, 0.87, 0.545), (0.066, 0.035, 0.035), "st_orange", bevel=0)
@@ -103,9 +101,6 @@ def niche(r, p, number, s, w):
         g.box((0, y + 0.225, z + 0.044), (0.028, 0.17, 0.010), "st_orange", bevel=0)
         for q in (0.115, 0.375):
             g.screw((0, y + q, z + 0.042), Z, 0.012, "st_dark")
-        for k in range(3):
-            a = math.radians(120 * k + 30)
-            g.screw((math.cos(a) * 0.060, y + math.sin(a) * 0.060, z + 0.052), Z, 0.008, "st_dark")
         for k in range(3):                                          # ribs of the pad
             g.box((0, y + 0.320 + 0.035 * k, z - 0.040), (0.050, 0.014, 0.010), "st_dark", bevel=0)
     assert abs(abs(n.x) - 1) < 1e-9, "the axis of the clamps is the normal of the wall"
@@ -134,7 +129,7 @@ def build(r):
         rack(wall_pen(p, room, s, b + 0.68), 1.30, 2.34, "power" if s > 0 else "bags", f"tools-b{s}")
     if q.lod == 0:                                          # guide lines on the floor along the places
         for s in (-1, 1):
-            q.span((s * 1.36, s * 1.40), (-0.02, 0.005), (a, b), "st_mint", 0.0)
+            q.span((s * 1.36, s * 1.40), (-0.02, 0.005), (a, b), "st_petrol", 0.0)
             for number, side, w in L.tools():
                 if side == s:
                     q.box((s * 1.29, 0, w), (0.06, 0.010, 0.5), "st_white", bevel=0)

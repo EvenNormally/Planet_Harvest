@@ -34,8 +34,9 @@ def smooth(f, c, axis, profile, color, n=36, lv=None):
 
 
 def corners(f, u, v, w, r=0.012, color="st_seam", inset=0.03):
-    """A screw in every corner of a field."""
-    if f.lod == 0:
+    """A bolt in every corner of a field. Few and large: what was drawn below 12 mm is left to the texture (rivets of the panels)."""
+    r = r * 1.3 if r > 0.0115 else 0
+    if f.lod == 0 and r:
         for a in (u[0] + inset, u[1] - inset):
             for b in (v[0] + inset, v[1] - inset):
                 f.screw((a, b, w), Z, r, color)
@@ -167,7 +168,7 @@ def slope_pen(q, hw, h, ch, s):
     return q.sub(bone_frame((s * (hw - ch / 2), h - ch / 2, 0), up.cross(out), up, out))
 
 
-def light_bands(q, hw, h, ch, a, b, step=1.45, gaps=()):
+def light_bands(q, hw, h, ch, a, b, step=1.45, glow="glow_panel"):
     """Glowing strips in white troughs along both sloped edges, hand rails below them."""
     n = max(1, round((b - a) / step))
     d = (b - a) / n
@@ -178,17 +179,31 @@ def light_bands(q, hw, h, ch, a, b, step=1.45, gaps=()):
             m = along * (a + d * (i + 0.5))
             half = d / 2 - 0.05
             f.box((m, 0.03, 0.02), (2 * half, 0.34, 0.07), "st_white", bevel=0.012, lv=1)
-            f.box((m, 0.03, 0.058), (2 * half - 0.12, 0.17, 0.022), "glow_panel", bevel=0.0, lv=1)
+            f.box((m, 0.03, 0.058), (2 * half - 0.12, 0.17, 0.022), glow, bevel=0.0, lv=1)
             for e in (-1, 1):
                 f.box((m, 0.03 + e * 0.105, 0.065), (2 * half - 0.08, 0.02, 0.05), "st_shade", bevel=0.0, lv=0)
                 f.box((m + e * (half - 0.03), 0.03, 0.068), (0.03, 0.24, 0.045), "st_shade", bevel=0.0, lv=0)
                 f.box((m + e * half * 0.36, 0.03, 0.074), (0.014, 0.21, 0.024), "st_shade", bevel=0.0, lv=0)     # lamellae over the light
-                f.screw((m + e * (half - 0.05), 0.03 + e * 0.145, 0.055), Z, 0.012, "st_seam")
-            f.box((m + half + 0.05, 0.03, 0.02), (0.05, 0.40, 0.09), "st_seam", bevel=0.0, lv=0)
-            for e in (-0.16, 0.16):
-                f.screw((m + half + 0.05, 0.03 + e, 0.065), Z, 0.012, "st_dark")
             if i % 2 == 0:
                 f.handle((m - half + 0.2, -0.27, 0.0), (m + half - 0.2, -0.27, 0.0), (0, -0.02, 0.075), 0.017, "st_orange" if i % 4 == 2 else "st_metal")
+
+
+def ribs(q, hw, h, ch, a, b, step=1.45, keep=()):
+    """The dark steel skeleton in sight: a frame over both sloped edges at every joint of the lining, with knees at wall and ceiling,
+    and a beam under the ceiling between them; keep = (w0, w1) stretches without the beam."""
+    vw, half = h - ch, hw - ch
+    for w, _ in bays(a, b, step)[1:]:
+        for s in (-1, 1):
+            inner = [(half - 0.22, h - 0.050), (half - 0.16, h - 0.092), (half + 0.05, h - 0.190), (hw - 0.170, vw + 0.030), (hw - 0.090, vw - 0.025)]
+            outer = [(hw + 0.02, vw - 0.025), (hw + 0.02, vw + 0.005), (half + 0.01, h + 0.02), (half - 0.22, h + 0.02)]
+            q.plate([(s * u, v) for u, v in inner + outer], w - 0.036, w + 0.036, "st_frame", 0.007, lv=1)
+            if q.lod == 0:
+                f = slope_pen(q, hw, h, ch, s)
+                x = w if (f.turn @ Vector(X)).dot(q.turn @ Vector(Z)) > 0 else -w
+                for y in (-0.19, 0.19):
+                    f.screw((x, y, 0.100), Z, 0.018, "st_seam")
+        if not any(k0 - 0.1 < w < k1 + 0.1 for k0, k1 in keep):
+            q.span((-(half - 0.21), half - 0.21), (h - 0.085, h + 0.015), (w - 0.033, w + 0.033), "st_frame", 0.006, lv=1)
 
 
 def ceiling(q, hw, h, ch, a, b, key, step=1.45, keep=()):
@@ -257,11 +272,18 @@ def bundle(f, points, key, count=5, r=0.017, clamp=0.9):
 
 
 # ------------------------------------------------------------------ racks: frame x along the wall, y up, z into the room
+def plinth(f, a, b, deep):
+    """Foot of everything that stands along a wall: dark steel with a rust orange band, as on the ground equipment."""
+    f.span((a, b), (-0.03, 0.10), (-0.02, deep), "st_frame", 0.0, lv=0)
+    if f.lod == 0:
+        f.span((a + 0.004, b - 0.004), (0.058, 0.084), (deep - 0.01, deep + 0.006), "st_band", 0.0)
+
+
 def rack(f, wide, high, kind, key, deep=L.RACK):
     """One wall rack of the given kind, standing on the floor."""
     rnd = dice("rack", key)
     hw = wide / 2 - 0.012
-    f.span((-hw + 0.03, hw - 0.03), (-0.03, 0.10), (-0.02, deep - 0.09), "st_dark", 0.0, lv=0)
+    plinth(f, -hw + 0.012, hw - 0.012, deep - 0.055)
     f.span((-hw, hw), (0.10, high), (-0.02, deep - 0.03), "st_white", 0.012, lv=1)
     if f.lod:
         return
@@ -270,8 +292,8 @@ def rack(f, wide, high, kind, key, deep=L.RACK):
         f.span((s * (hw - 0.045), s * hw), (0.105, high - 0.006), (z - 0.02, deep), "st_shade", 0.0)
         for k in range(4):
             f.box((s * (hw - 0.022), 0.3 + k * (high - 0.5) / 3, deep), (0.018, 0.05, 0.012), "st_dark", bevel=0)
-        for y in (0.16, 0.42 + (high - 0.5) / 3, high - 0.06):
-            f.screw((s * (hw - 0.0225), y, deep), Z, 0.010, "st_seam")
+        for y in (0.16, high - 0.06):
+            f.screw((s * (hw - 0.0225), y, deep), Z, 0.015, "st_dark")
     iw = hw - 0.055
     lo, hi = 0.13, high - 0.03
     {"drawers": _drawers, "bags": _bags, "instruments": _instruments, "locker": _locker, "vent": _vent, "power": _power, "plants": _plants}[kind](f, rnd, iw, lo, hi, z)
@@ -293,8 +315,6 @@ def _drawers(f, rnd, iw, lo, hi, z):
             f.box((a + 0.09, y + h - 0.05, z + 0.022), (0.10, 0.035, 0.012), rnd.choice(("st_mint", "st_orange", "st_shade", "st_shade")), bevel=0)
             f.box((b - 0.05, y + h * 0.5, z + 0.022), (0.035, 0.06, 0.018), "st_dark", bevel=0)
             f.box((b - 0.05, y + h * 0.5 + 0.012, z + 0.032), (0.014, 0.026, 0.012), "st_metal", bevel=0)
-            for c in (a + 0.028, b - 0.028):
-                f.screw((c, y + 0.030, z + 0.022), Z, 0.008, "st_seam")
         y += h
 
 
@@ -317,32 +337,19 @@ def _bags(f, rnd, iw, lo, hi, z):
         f.box((-0.045, y + h * 0.62, z + out + 0.031), (0.07, 0.05, 0.008), rnd.choice(("st_orange", "st_mint")), bevel=0)
 
 
-def screen(f, x, y, w, h, z, key, glow="glow_screen", tilt=0):
-    """Display: dark glass in a frame, bars and lines of light."""
-    rnd = dice("screen", key)
+PICTURES = ("glow_plan", "glow_curves", "glow_dials", "glow_curves")
+
+
+def screen(f, x, y, w, h, z, key, glow=None, tilt=0):
+    """Display: dark glass in a steel frame, on it one lit field. The game's texture draws the picture: plan, curves or dials."""
+    glow = glow or dice("screen", key).choice(PICTURES)
     g = f.sub(trs((x, y, z), (tilt, 0, 0)))
-    g.box((0, 0, 0.0), (w, h, 0.05), "st_dark", bevel=0.01, lv=1)
+    g.box((0, 0, 0.0), (w, h, 0.05), "st_frame", bevel=0.01, lv=1)
     g.box((0, 0, 0.024), (w - 0.05, h - 0.05, 0.012), "st_screen", bevel=0, lv=1)
     if f.lod:
         return
-    for s in (-1, 1):                                       # screws and a small lamp in the frame
-        for e in (-1, 1):
-            g.screw((s * (w / 2 - 0.0135), e * (h / 2 - 0.0135), 0.025), Z, 0.006, "st_seam")
     g.box((w * 0.3, -h / 2 + 0.0125, 0.025), (0.03, 0.008, 0.008), "glow_mint", bevel=0)
-    a, b, t = -w / 2 + 0.05, w / 2 - 0.05, h / 2 - 0.05
-    g.box(((a + b) / 2, t - 0.012, 0.0325), (b - a, 0.016, 0.006), glow, bevel=0)
-    rows = max(2, int((h - 0.14) / 0.045))
-    mid = a + (b - a) * rnd.uniform(0.42, 0.6)
-    for i in range(rows):
-        y0 = t - 0.055 - i * 0.045
-        e = a + (mid - a - 0.03) * rnd.uniform(0.35, 1.0)
-        g.box(((a + e) / 2, y0, 0.0325), (e - a, 0.014, 0.006), "glow_orange" if rnd.random() < 0.12 else glow, bevel=0)
-    bars = max(3, int((b - mid) / 0.05))
-    foot = -h / 2 + 0.05
-    for i in range(bars):
-        k = foot + (t - 0.05 - foot) * rnd.uniform(0.2, 0.95)
-        u = mid + (b - mid) * (i + 0.5) / bars
-        g.box((u, (foot + k) / 2, 0.0325), (0.026, k - foot, 0.006), "glow_mint", bevel=0)
+    g.box((0, 0, 0.0325), (w - 0.074, h - 0.074, 0.008), glow, bevel=0)
 
 
 def _keys(f, rnd, x, y, z, cols, rows, step=0.045):
@@ -388,10 +395,8 @@ def _locker(f, rnd, iw, lo, hi, z):
             z + 0.02, z + 0.044, "st_shell", 0.008)
     m = (lo + hi) / 2
     f.box((iw - 0.12, m, z + 0.036), (0.10, 0.30, 0.03), "st_shade", bevel=0)
-    for e in (-1, 1):
-        f.screw((iw - 0.12, m + e * 0.128, z + 0.051), Z, 0.009, "st_dark")
     for x, y in ((-iw * 0.55, lo + 0.70), (iw * 0.55, lo + 0.70), (-iw * 0.55, lo + 0.19), (iw * 0.55, lo + 0.19)):
-        f.screw((x, y, z + 0.044), Z, 0.010, "st_seam")
+        f.screw((x, y, z + 0.044), Z, 0.016, "st_seam")
     for k in range(3):                                      # air slots
         f.box((iw * 0.40, hi - 0.40 - 0.035 * k, z + 0.034), (iw * 0.40, 0.012, 0.010), "st_dark", bevel=0)
     for y in (lo + 0.60, hi - 0.60):
@@ -399,7 +404,7 @@ def _locker(f, rnd, iw, lo, hi, z):
     f.handle((iw - 0.12, m - 0.10, z + 0.05), (iw - 0.12, m + 0.10, z + 0.05), (0, 0, 0.04), 0.013, "st_orange")
     for y in (lo + 0.25, m, hi - 0.25):
         f.tube((-iw + 0.03, y - 0.06, z + 0.03), (-iw + 0.03, y + 0.06, z + 0.03), 0.018, "st_seam", 8, chamfer=0)
-    f.hazard((0, hi - 0.24, z + 0.040), (0.44, 0.08, 0.02), 5, (0, 0, 0), "st_dark", "st_orange", 0)
+    f.box((0, hi - 0.24, z + 0.040), (0.44, 0.09, 0.02), "st_hazard", bevel=0)
     f.text(f"{rnd.randrange(10, 99)}", 0.13, "st_seam", 0.004, 0.004, (-iw * 0.45, hi - 0.45, z + 0.034))
 
 
@@ -419,9 +424,9 @@ def _vent(f, rnd, iw, lo, hi, z):
         f.ring((c[0], c[1], c[2] + 0.032), Z, r * q, r * q + 0.018, -0.009, 0.009, "st_metal", 20, 0.0)
     f.box((0, m + 0.10, z + 0.018), (0.36, 0.07, 0.014), "st_mint", bevel=0)
     corners(f, (-iw + 0.006, iw - 0.006), (m, hi), z + 0.018, 0.011, inset=0.04)
-    for k in range(8):
-        a = math.radians(45 * k + 22.5)
-        f.screw((c[0] + math.cos(a) * (r + 0.03), c[1] + math.sin(a) * (r + 0.03), c[2] + 0.055), Z, 0.010, "st_seam")
+    for k in range(4):
+        a = math.radians(90 * k + 45)
+        f.screw((c[0] + math.cos(a) * (r + 0.03), c[1] + math.sin(a) * (r + 0.03), c[2] + 0.055), Z, 0.017, "st_dark")
 
 
 def _power(f, rnd, iw, lo, hi, z):
@@ -477,21 +482,19 @@ def door_frame(f, glow="glow_mint", accent="st_mint"):
     a, out = DW + 0.006, DW + 0.13
     top = DH + 0.006
     for s in (-1, 1):
-        f.span((s * a, s * out), (0.0, top), (-0.03, 0.065), "st_shade", 0.012, lv=1)
-        f.plate([(s * (out - 0.004), 0.004), (s * (out + 0.055), 0.004), (s * (out + 0.055), DH - 0.05), (s * (out - 0.004), DH + 0.006)], -0.02, 0.035, "st_dark", 0.0, lv=0)
+        f.span((s * a, s * out), (0.0, top), (-0.03, 0.065), "st_frame", 0.012, lv=1)
+        f.plate([(s * (out - 0.004), 0.004), (s * (out + 0.055), 0.004), (s * (out + 0.055), DH - 0.05), (s * (out - 0.004), DH + 0.006)], -0.02, 0.035, "st_band", 0.0, lv=0)
         f.box((s * (a + 0.055), 1.25, 0.066), (0.022, 1.9, 0.012), glow, bevel=0, lv=0)
         f.box((s * (a + 0.062), 0.16, 0.070), (0.085, 0.22, 0.018), accent, bevel=0, lv=0)
-        for k in range(6):                                  # bolts of the frame, foot of the accent plate
-            f.screw((s * (a + 0.100), 0.42 + 0.38 * k, 0.065), Z, 0.010, "st_dark")
-        for x, y in ((0.032, 0.075), (0.092, 0.075), (0.032, 0.245), (0.092, 0.245)):
-            f.screw((s * (a + x), y, 0.079), Z, 0.007, "st_dark")
+        for k in range(4):                                  # bolts of the frame
+            f.screw((s * (a + 0.094), 0.46 + 0.62 * k, 0.065), Z, 0.018, "st_seam")
         for y in (0.72, 1.60):                              # hinge blocks on the dark side strip
-            f.box((s * (out + 0.026), y, 0.036), (0.034, 0.16, 0.022), "st_seam", bevel=0, lv=0)
-    f.span((-out, out), (top - 0.001, DH + 0.10), (-0.03, 0.07), "st_shade", 0.012, lv=1)
+            f.box((s * (out + 0.026), y, 0.036), (0.034, 0.16, 0.022), "st_dark", bevel=0, lv=0)
+    f.span((-out, out), (top - 0.001, DH + 0.10), (-0.03, 0.07), "st_frame", 0.012, lv=1)
     f.box((0, DH + 0.05, 0.070), (1.5, 0.022, 0.014), glow, bevel=0, lv=0)
     for s in (-1, 1):
-        for x in (0.80, 0.98):
-            f.screw((s * x, DH + 0.053, 0.070), Z, 0.012, "st_dark")
+        for x in (0.82, 0.98):
+            f.screw((s * x, DH + 0.053, 0.070), Z, 0.018, "st_seam")
 
 
 def tunnel(q, a, b):
@@ -518,15 +521,15 @@ def tunnel(q, a, b):
 def sign_plate(f, wide=1.75, accent="st_mint"):
     """Dark plate the game writes the name of the room on; its middle = the sign anchor."""
     y = L.SIGN_Y
-    f.box((0, y, 0.012), (wide, 0.27, 0.05), "st_shade", bevel=0.01, lv=1)
+    f.box((0, y, 0.012), (wide, 0.27, 0.05), "st_frame", bevel=0.01, lv=1)
     f.box((0, y, 0.033), (wide - 0.05, 0.22, 0.02), "st_screen", bevel=0, lv=1)
     for s in (-1, 1):
         f.box((s * (wide / 2 + 0.035), y, 0.015), (0.05, 0.27, 0.05), accent, bevel=0, lv=0)
         for e in (-0.09, 0.09):
-            f.screw((s * (wide / 2 + 0.035), y + e, 0.040), Z, 0.009, "st_dark")
+            f.screw((s * (wide / 2 + 0.035), y + e, 0.040), Z, 0.014, "st_dark")
 
 
-def room_shell(r, p, room, key, end="wall", keep=(), cols=4):
+def room_shell(r, p, room, key, end="wall", keep=(), cols=4, glow="glow_panel"):
     """Everything of a room that is the same everywhere. end = wall | open (the caller builds the far wall)."""
     q = room_pen(p, room)
     a, b = room.a, room.b
@@ -536,7 +539,8 @@ def room_shell(r, p, room, key, end="wall", keep=(), cols=4):
     cross_wall(q, room.half, room.high, room.chamfer, a, True, -1)
     if end == "wall":
         cross_wall(q, room.half, room.high, room.chamfer, b, False, 1)
-    light_bands(q, room.half, room.high, room.chamfer, a + 0.03, b - 0.03)
+    light_bands(q, room.half, room.high, room.chamfer, a + 0.02, b - 0.02, glow=glow)
+    ribs(q, room.half, room.high, room.chamfer, a + 0.02, b - 0.02, keep=keep)
     ceiling(q, room.half, room.high, room.chamfer, a + 0.02, b - 0.02, key, keep=keep)
     f = end_pen(p, room, a, False)
     door_frame(f)
@@ -562,13 +566,13 @@ def room_shell(r, p, room, key, end="wall", keep=(), cols=4):
 def hatch(f, y=1.25, r=0.78, accent="st_orange"):
     """Shut round hatch on a wall: collar, ribbed lid, hand wheel, dark porthole, warning stripes."""
     c = (0, y, 0)
-    f.ring(c, Z, r, r + 0.15, -0.02, 0.09, "st_shade", 40, 0.015, lv=1)
+    f.ring(c, Z, r, r + 0.15, -0.02, 0.09, "st_frame", 40, 0.015, lv=1)
     f.lathe(c, Z, [(r + 0.02, -0.01), (r + 0.02, 0.035), (r - 0.06, 0.055), (r * 0.5, 0.095), (0, 0.105)], "st_white", 40, lv=1)
     if f.lod:
         return
-    for k in range(16):
-        a = math.radians(22.5 * k)
-        f.screw((math.cos(a) * (r + 0.075), y + math.sin(a) * (r + 0.075), 0.09), Z, 0.018, "st_seam")
+    for k in range(12):
+        a = math.radians(30 * k + 15)
+        f.screw((math.cos(a) * (r + 0.085), y + math.sin(a) * (r + 0.085), 0.09), Z, 0.026, "st_seam")
     for k in range(6):
         a = math.radians(60 * k)
         d = Vector((math.cos(a), math.sin(a), 0))
@@ -587,4 +591,4 @@ def hatch(f, y=1.25, r=0.78, accent="st_orange"):
         f.rail([(0, y, 0.17), (math.cos(a) * 0.23, y + math.sin(a) * 0.23, 0.17)], 0.016, accent, 0, 6)
     f.ring((0, y + 0.44, 0.06), Z, 0.085, 0.13, 0.0, 0.065, "st_seam", 18, 0.0)
     f.tube((0, y + 0.44, 0.06), (0, y + 0.44, 0.108), 0.088, "st_screen", 16, chamfer=0)
-    f.hazard((0, y + r + 0.27, 0.012), (1.1, 0.12, 0.03), 9, (0, 0, 0), "st_dark", "st_orange", 0)
+    f.box((0, y + r + 0.27, 0.012), (1.1, 0.12, 0.03), "st_hazard", bevel=0)
