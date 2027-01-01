@@ -696,13 +696,37 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(8 * Unit, stone);
             // Into the sender's store as a chain would bring it (backpack → building is a booked move).
             Assert.AreEqual(stone, miner.Inventory.TransferTo(ledger.Find(sender.Value).Content, MaterialId.Stone, stone));
-            bool seen = false;
+            Assert.AreEqual(1, registry.CouriersAtHome, "the sender's drone stands on its open deck (#639)");
+            Assert.IsNotNull(GameObject.Find("Heimdrohne:0"));
+            bool seen = false, loaded = false, unloaded = false, held = false;
             for (float end = Time.time + 60; Time.time < end && ledger.Find(receiver.Value).Content.AmountOf(MaterialId.Stone) < stone;)
             {
                 seen |= registry.CouriersShown > 0 && GameObject.Find("Kurier:0") != null;
-                yield return new WaitForSeconds(.25f);
+                if (ledger.Couriers.Count > 0)
+                {
+                    // Loading and unloading happen before one's eyes: arm at the crate, material running, drone held.
+                    var courier = ledger.Couriers[0];
+                    var pose = CourierDock.At(courier.Phase, courier.Progress);
+                    bool loading = courier.Phase == CourierPhase.Loading;
+                    if (pose.Flow && (loading ? !loaded : courier.Phase == CourierPhase.Unloading && !unloaded))
+                    {
+                        int at = loading ? sender.Value : receiver.Value;
+                        var stream = Art.ModelLibrary.Find(registry.RootOf(at), "Strom");
+                        Assert.IsNotNull(stream, "the coupling of the arm");
+                        yield return null;
+                        yield return null;
+                        held |= stream.gameObject.activeInHierarchy;
+                        if (loading) loaded = true;
+                        else unloaded = true;
+                        yield return game.EvidenceOfBuilding(loading ? "drohne_laden" : "drohne_entladen", registry.RootOf(at), .62f);
+                    }
+                }
+                yield return new WaitForSeconds(.1f);
             }
             Assert.IsTrue(seen, "a courier drone was shown under way");
+            Assert.IsTrue(loaded, "the crate was filled on the sender's deck");
+            Assert.IsTrue(unloaded, "and emptied on the receiver's deck");
+            Assert.IsTrue(held, "material ran through the coupling");
             Assert.AreEqual(stone, ledger.Find(receiver.Value).Content.AmountOf(MaterialId.Stone), "the load arrived");
             for (float end = Time.time + 30; Time.time < end && ledger.Couriers.Count > 0;) yield return new WaitForSeconds(.25f);
             Assert.AreEqual(0, ledger.Couriers.Count, "the drone flew home");

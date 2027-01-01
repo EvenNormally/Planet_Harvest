@@ -74,6 +74,9 @@ namespace PlanetHarvest.Buildings
     /// start rule, threshold, on/off. A flight books its load out of the sender at the start, carries it as its own
     /// balance line and books it into the receiver on arrival; room there is reserved at the start, so a load always fits.
     /// A receiver taken down sends its drones home with their load; a sender with drones under way cannot be taken down.
+    /// One drone stands on a deck at a time, so that one can watch it being loaded and unloaded (#639): a sender loads its
+    /// drones one after the other, and drones that arrive over a busy deck wait above it in a column
+    /// (<see cref="Ceiling"/>). Which drone waits follows from the drones alone, so host and guests reckon the same.
     /// </summary>
     public static class CourierRules
     {
@@ -87,7 +90,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>Drones and load per drone (m³) per sender level.</summary>
         private static readonly int[] Drones = { 1, 2, 3 }, Loads = { 20, 30, 40 };
         /// <summary>Cruise speed (m/s), height of the cruise above both pads (m), loading and unloading time (s).</summary>
-        public const float Speed = 22, CruiseHeight = 18, DockSeconds = 2;
+        public const float Speed = 22, CruiseHeight = 18, DockSeconds = 5;
+        /// <summary>Height above a busy deck at which the next drone waits (m); the one after it waits as much higher again.</summary>
+        public const float HoldMetres = 6;
 
         public static int DronesOf(int level) => Drones[Mathf.Clamp(level, 0, Drones.Length - 1)];
         public static int LoadOf(int level) => Loads[Mathf.Clamp(level, 0, Loads.Length - 1)];
@@ -255,7 +260,7 @@ namespace PlanetHarvest.Buildings
                         break;
                     case CourierPhase.Out:
                         if (courier.Distance <= 0) break; // the pads are not standing yet
-                        courier.Progress += seconds * Speed / Mathf.Max(courier.Distance, 1);
+                        courier.Progress = Advance(couriers, i, seconds);
                         if (courier.Progress < 1) break;
                         courier.Phase = CourierPhase.Unloading;
                         courier.Progress = 0;
@@ -277,7 +282,7 @@ namespace PlanetHarvest.Buildings
                         break;
                     case CourierPhase.Back:
                         if (courier.Distance <= 0) break;
-                        courier.Progress += seconds * Speed / Mathf.Max(courier.Distance, 1);
+                        courier.Progress = Advance(couriers, i, seconds);
                         if (courier.Progress < 1) break;
                         courier.Progress = 1;
                         // A load that came back goes into the sender's store (waits while it is full).
@@ -298,7 +303,7 @@ namespace PlanetHarvest.Buildings
                 bool due = now >= sender.CourierTimer;
                 if (Start(sender.Config) != CourierStart.Interval) sender.CourierTimer = 0;
                 int drone = FreeDrone(couriers, sender);
-                if (drone < 0) continue;
+                if (drone < 0 || !DeckFree(couriers, sender.Id, drone)) continue;
                 var receiver = ledger.Find(Target(sender.Config));
                 if (!padOf(sender.Id).HasValue || !padOf(receiver.Id).HasValue) continue;
                 long capacity = Capacity(sender.Level);
@@ -329,10 +334,80 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < couriers.Count; i++)
             {
                 var courier = couriers[i];
-                float rate = courier.Phase == CourierPhase.Out || courier.Phase == CourierPhase.Back
-                    ? Speed / Mathf.Max(courier.Distance, 1) : 1 / DockSeconds;
-                courier.Progress = Mathf.Min(1, courier.Progress + seconds * rate);
+                bool flying = courier.Phase == CourierPhase.Out || courier.Phase == CourierPhase.Back;
+                courier.Progress = flying ? Advance(couriers, i, seconds) : Mathf.Min(1, courier.Progress + seconds / DockSeconds);
             }
+        }
+
+        /// <summary>Metres a flying courier still has to its pad.</summary>
+        public static float Remaining(Courier courier) => (1 - Mathf.Clamp01(courier.Progress)) * Mathf.Max(courier.Distance, 0);
+
+        /// <summary>A drone of this sender stands on its deck and takes its load.</summary>
+        public static bool Loading(IReadOnlyList<Courier> couriers, int sender)
+        {
+            for (int i = 0; i < couriers.Count; i++)
+                if (couriers[i].Sender == sender && couriers[i].Phase == CourierPhase.Loading) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Whether drone <paramref name="drone"/> of a sender may go onto the deck to load now: no other one loads there, and
+        /// the first drone, whose place at home is the deck itself, is not just coming down onto it.
+        /// </summary>
+        public static bool DeckFree(IReadOnlyList<Courier> couriers, int sender, int drone)
+        {
+            for (int i = 0; i < couriers.Count; i++)
+            {
+                var other = couriers[i];
+                if (other.Sender != sender) continue;
+                if (other.Phase == CourierPhase.Loading) return false;
+                if (drone > 0 && other.Drone == 0 && other.Phase == CourierPhase.Back && other.Distance > 0 && Remaining(other) < HoldMetres) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Drones that come before courier <paramref name="index"/> at the deck it flies to. Out: every drone that unloads at
+        /// its receiver or is closer to it (of two equally close the earlier in the list). Back: only the first drone of a
+        /// sender comes home to the deck, the others to their perches; it waits while another one loads there.
+        /// </summary>
+        public static int Ahead(IReadOnlyList<Courier> couriers, int index)
+        {
+            var courier = couriers[index];
+            int ahead = 0;
+            if (courier.Phase == CourierPhase.Back) return courier.Drone == 0 && Loading(couriers, courier.Sender) ? 1 : 0;
+            if (courier.Phase != CourierPhase.Out || courier.Receiver <= 0) return 0;
+            float remaining = Remaining(courier);
+            for (int i = 0; i < couriers.Count; i++)
+            {
+                var other = couriers[i];
+                if (i == index || other.Receiver != courier.Receiver) continue;
+                if (other.Phase == CourierPhase.Unloading) ahead++;
+                else if (other.Phase == CourierPhase.Out && other.Distance > 0)
+                {
+                    float theirs = Remaining(other);
+                    if (theirs < remaining || (theirs == remaining && i < index)) ahead++;
+                }
+            }
+            return ahead;
+        }
+
+        /// <summary>
+        /// The furthest a flying courier may be on its way now (progress 0 … 1): 1 with a free deck, else the place in the
+        /// column above it, <see cref="HoldMetres"/> for every drone that comes first.
+        /// </summary>
+        public static float Ceiling(IReadOnlyList<Courier> couriers, int index)
+        {
+            int ahead = Ahead(couriers, index);
+            return ahead == 0 ? 1 : Mathf.Clamp01(1 - ahead * HoldMetres / Mathf.Max(couriers[index].Distance, 1));
+        }
+
+        /// <summary>Progress of a flying courier after <paramref name="seconds"/>: on at cruise speed up to its ceiling, never back.</summary>
+        private static float Advance(IReadOnlyList<Courier> couriers, int index, float seconds)
+        {
+            var courier = couriers[index];
+            float next = Mathf.Min(1, courier.Progress + seconds * Speed / Mathf.Max(courier.Distance, 1));
+            return Mathf.Max(courier.Progress, Mathf.Min(next, Ceiling(couriers, index)));
         }
 
         /// <summary>Computes the flight lengths a restored state does not carry.</summary>

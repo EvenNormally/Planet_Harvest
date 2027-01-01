@@ -127,6 +127,8 @@ namespace PlanetHarvest.Buildings
             public MaterialId LumpMaterial;
             /// <summary>Cargo dock: the emitter head at the tip of its boom (null: the intake port stands in).</summary>
             public Transform Head;
+            /// <summary>Drone sender: the perches of its second and third drone (looked up once; entries may be null).</summary>
+            public Transform[] Perches;
         }
 
         private sealed class SurveySlot
@@ -204,6 +206,7 @@ namespace PlanetHarvest.Buildings
         /// <summary>Robot boxes for the collection drones, filled again every step (reused, no allocation).</summary>
         private readonly List<Crate> crates = new List<Crate>(64);
         private Func<int, Vector3?> padOf;
+        private CourierSpot spotOf;
 
         /// <summary>The window of the first drone sender (button in the elevator's shipping terminal); its routes part lists them all.</summary>
         public bool OpenCourierRoutes()
@@ -227,6 +230,38 @@ namespace PlanetHarvest.Buildings
             return planet.transform.InverseTransformPoint(PointOrTop(view, view.Points.Launch));
         }
 
+        /// <summary>Anchors of the perches on which the second and third drone of a sender wait (Tools/Blender/gebaeude/g14).</summary>
+        private static readonly string[] PerchNames = { "Warte1", "Warte2" };
+
+        /// <summary>
+        /// Where a drone stands at a drone station (planet-local) and the way the deck faces: place 0 is the deck itself
+        /// (<see cref="PadOf"/>), 1 and 2 the perches of a sender. False without a view or without that anchor in the model.
+        /// </summary>
+        private bool SpotOf(int id, int place, out Vector3 local, out Vector3 forward)
+        {
+            local = forward = default;
+            var view = ViewOf(id);
+            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver)) return false;
+            Transform point = view.Points.Launch;
+            if (place > 0)
+            {
+                if (place > PerchNames.Length || !view.Model) return false;
+                if (view.Perches == null)
+                {
+                    view.Perches = new Transform[PerchNames.Length];
+                    for (int i = 0; i < PerchNames.Length; i++) view.Perches[i] = Art.ModelLibrary.Find(view.Model, PerchNames[i]);
+                }
+                point = view.Perches[place - 1];
+                if (!point) return false;
+            }
+            local = planet.transform.InverseTransformPoint(PointOrTop(view, point));
+            forward = planet.transform.InverseTransformDirection(view.Root.forward);
+            return true;
+        }
+
+        /// <summary>Courier drones standing at home at their senders now (tests).</summary>
+        public int CouriersAtHome => courierViews?.AtHome ?? 0;
+
         /// <summary>Highest working pump hub level (-1 = none): every pump's rate factor (<see cref="PumpHubRules.Factor"/>).</summary>
         public int HubLevel => hubLevel;
         private WaterWorks Works => miner.Water;
@@ -247,6 +282,7 @@ namespace PlanetHarvest.Buildings
             finish = Art.FieldProps.Finish();
             lampBlock = new MaterialPropertyBlock();
             padOf = PadOf;
+            spotOf = SpotOf;
             courierViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
             collectorViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
             voxelGround = new VoxelGround(planet);
@@ -604,15 +640,13 @@ namespace PlanetHarvest.Buildings
                     break;
                 case BuildingKind.DroneSender:
                 case BuildingKind.DroneReceiver:
-                    var couriers = Ledger.Couriers;
-                    for (int i = 0; i < couriers.Count; i++)
-                    {
-                        var c = couriers[i];
-                        if (building.Kind == BuildingKind.DroneSender ? c.Sender == building.Id && c.Phase == CourierPhase.Loading
-                                : c.Receiver == building.Id && c.Phase == CourierPhase.Unloading)
-                            input.Docked = true;
-                    }
-                    input.Working |= input.Docked;
+                    // Clamps, arm and the light in the coupling follow the drone on the deck (CourierDock): the receiver's
+                    // drum and gate run while the crate empties, not only once the load is booked.
+                    var pose = CourierDock.Of(Ledger.Couriers, building.Id, building.Kind == BuildingKind.DroneSender, out input.Docked);
+                    input.Clamp = pose.Clamp;
+                    input.Arm = pose.Arm;
+                    input.Flow = pose.Flow;
+                    input.Working |= pose.Flow;
                     break;
             }
             return input;
@@ -994,8 +1028,10 @@ namespace PlanetHarvest.Buildings
             // are children of this root, so aiming, using and removing find the BuildingMarker through the parent.
             view.Box.enabled = !view.Points.OwnColliders;
             // The open machines of the water buildings have gaps between pipes and frames: a low solid core keeps them
-            // easy to aim at (E, removing) from every side.
-            if (view.Points.OwnColliders && (PumpRig.Has(building.Kind) || LogisticsRig.Has(building.Kind)))
+            // easy to aim at (E, removing) from every side. Not the drone stations (#639): their deck is open, the drone
+            // lands on it and the player walks across it; deck, tank, mast and desk bring their own colliders.
+            bool openDeck = building.Kind == BuildingKind.DroneSender || building.Kind == BuildingKind.DroneReceiver;
+            if (view.Points.OwnColliders && !openDeck && (PumpRig.Has(building.Kind) || LogisticsRig.Has(building.Kind)))
             {
                 float core = Mathf.Min(height, 2f);
                 view.Box.size = new Vector3(Mathf.Max(.2f, size.x - .6f), core, Mathf.Max(.2f, size.y - .6f));
@@ -1005,6 +1041,7 @@ namespace PlanetHarvest.Buildings
             view.Lamp = (BuildingLamp)(-1);
             view.Rig = null;
             view.Logistics = null;
+            view.Perches = null;
             view.Moving = BuildingRig.Create(building.Kind, view.Model);
             view.SeenContent = -1;
             view.RigTime = 0;
@@ -1151,13 +1188,13 @@ namespace PlanetHarvest.Buildings
             var couriers = Ledger.Couriers;
             if (couriers.Count == 0 && Ledger.CountOf(BuildingKind.DroneSender) == 0)
             {
-                if (courierViews.Visible > 0) courierViews.Show(couriers, padOf, planet.transform, seconds);
+                if (courierViews.Visible + courierViews.AtHome > 0) courierViews.Show(Ledger, spotOf, padOf, planet.transform, seconds);
                 return;
             }
             CourierRules.Measure(Ledger, padOf);
             if (Guest) CourierRules.Animate(Ledger, seconds);
             else CourierRules.Step(Ledger, Wallet.Program, padOf, seconds, Time.time);
-            courierViews.Show(couriers, padOf, planet.transform, seconds);
+            courierViews.Show(Ledger, spotOf, padOf, planet.transform, seconds);
         }
 
         private float nextDock;

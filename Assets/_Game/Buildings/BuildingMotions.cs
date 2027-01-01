@@ -288,40 +288,16 @@ namespace PlanetHarvest.Buildings
         /// <summary>Drone sender (extras on top of LogisticsRig, which moves clamps and charging arm).</summary>
         private static readonly MoveSpec[] DroneSender =
         {
-            new MoveSpec("Landelichtring", Move.Spin, Y, 45, R.Always),
-            new MoveSpec("Hubstrahllinse", Move.Spin, Y, 60, R.Work),
             new MoveSpec("Landelicht*", Move.Slide, Y, 0.12f, R.Power),
-            new MoveSpec("Radar", Move.Spin, Y, 50, R.Power),
-            new MoveSpec("Windsack", Move.Turn, Y, 70, R.Reach),
-            new MoveSpec("Antenne", Move.Turn, Y, 60, R.Reach),
-            new MoveSpec("Antennenschuessel", Move.Turn, X, 12, R.Reach),
-            new MoveSpec("Einlasslinse", Move.Spin, -X, 90, R.Work),
-            new MoveSpec("Luefter0", Move.Spin, X, 360, R.Power),
-            new MoveSpec("Luefter1", Move.Spin, X, 420, R.Power),
-            new MoveSpec("Hologramm", Move.Spin, Y, 30, R.Power),
-            new MoveSpec("Messzeiger0", Move.Turn, Z, -150, R.Power),
-            new MoveSpec("Ladehelix", Move.Spin, Y, -70, R.Work),
-            new MoveSpec("Zielweiser", Move.Turn, Y, 180, R.Turn, 2)
+            new MoveSpec("Einlasslinse", Move.Spin, -X, 90, R.Work)
         };
 
         /// <summary>Drone receiver (extras on top of LogisticsRig).</summary>
         private static readonly MoveSpec[] DroneReceiver =
         {
-            new MoveSpec("Landelichtring", Move.Spin, Y, 45, R.Always),
-            new MoveSpec("Hubstrahllinse", Move.Spin, Y, -60, R.Work),
             new MoveSpec("Landelicht*", Move.Slide, Y, 0.12f, R.Power),
-            new MoveSpec("Radar", Move.Spin, Y, 50, R.Power),
-            new MoveSpec("Windsack", Move.Turn, Y, 70, R.Reach),
-            new MoveSpec("Antenne", Move.Turn, Y, 60, R.Reach),
-            new MoveSpec("Antennenschuessel", Move.Turn, X, 12, R.Reach),
-            new MoveSpec("Linse0", Move.Spin, -X, 140, R.Work),
-            new MoveSpec("Luefter0", Move.Spin, X, 360, R.Power),
-            new MoveSpec("Luefter1", Move.Spin, X, 420, R.Power),
-            new MoveSpec("Hologramm", Move.Spin, Y, 30, R.Power),
-            new MoveSpec("Messzeiger0", Move.Turn, Z, -150, R.Power),
-            new MoveSpec("Auslassschieber", Move.Slide, Y, 0.68f, R.Work, 3),
-            new MoveSpec("Klopfer0", Move.Bob, new Vector3(-0.2147f, -0.9031f, -0.3718f), 0.03f, R.Work, 3, rate: 2.2f, delay: 0.5f),
-            new MoveSpec("Klopfer1", Move.Bob, new Vector3(0.2147f, -0.9031f, -0.3718f), 0.03f, R.Work, 3, rate: 2.2f, delay: 0.5f)
+            new MoveSpec("Linse0", Move.Spin, -X, -90, R.Work),
+            new MoveSpec("Auslassschieber", Move.Slide, Y, 0.66f, R.Work, 3)
         };
 
         /// <summary>Pump hub (extras on top of PumpRig, which drives pistons, flywheel and governor).</summary>

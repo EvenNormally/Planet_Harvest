@@ -278,10 +278,24 @@ Werte aus dem Code (`MergerRules`, `SorterRules`, `CourierRules`, `BuildingCatal
 | Roboterkiste | Größe = bisheriger Robotertrichter, Reichweite zur Kette 12 m, höchstens 24 m neben der Zone | Kein neuer Speicher, also keine neue Bilanzzeile; 12 m wie Pufferlager. |
 | Zusammenführer | 2 × 2 Zellen, Lager 40 / 160 m³, 300 / 1 800 Credits, ab Stufe 6 / 8, Limit 12, bis 4 Eingänge | Kleiner Puffer: er soll vereinen, nicht lagern. 4 Eingänge = eine Seite je Richtung. |
 | Sortierer | 1 Eingang, 3 Auslässe A/B/C, Anteile in 2-m³-Schritten, Wartemenge 200 m³ | Drei Auslässe decken „Filter / Rest / Überlauf“ und 50/50-Teilungen ab; ein Auslass, der 1,5 s nicht fragt, zählt nicht mit, damit ein voller Ausgang nicht alles stoppt (Voreinstellung, umstellbar auf „andere warten“, #299). |
-| Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Stufe 8 / 10 / 11, Limit 6 | Bei 22 m/s und 2 s Andocken braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
+| Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Stufe 8 / 10 / 11, Limit 6 | Bei 22 m/s und 5 s am Deck (seit #639, vorher 2 s) braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
 | Drohnenempfänger | 3 × 3 Zellen, Lager 120 / 400 / 800 m³, 1 000 / 4 000 / 12 000 Credits, ab Stufe 8 / 10 / 11, Limit 6 | Größer als der Sender, damit Ankünfte bei kurzem Rückstau der abgehenden Kette nicht warten. |
 | Wasserstrahl | Stufen, Preise und Lizenz der Traktorstrahlen; Pumpe/Tank → Saugmast 12 m, Schwimmpumpe 64 m | Keine zweite Lizenzleiter; 64 m wie die frühere Schwimmpumpen-Übergabe. |
 | Wasseranschluss | 1 je Kanone; Wasser füllt die Kapsel einer Wasserstufe, sonst wird es sofort verkauft (#366, vorher „kein Container“ #239) | Nutzerwunsch („geht sofort weg“) gilt weiter für alles, was die Stufe nicht braucht. |
+
+**Ein Deck, 5 s (01.01.2027, #639).** Laden und Entladen dauern je 5 s statt 2 s, damit man sie sieht, und auf einem Deck
+steht nur eine Drohne. Gerechnet aus `CourierRules` (Runde = 2 × Flug + 10 s, Flug = Strecke + 2 × 18 m Steigen bei 22 m/s):
+
+| Strecke | Runde je Drohne | Stufe 1 (1 × 20 m³) | Stufe 2 (2 × 30 m³) | Stufe 3 (3 × 40 m³) | vorher Stufe 3 |
+| --- | --- | --- | --- | --- | --- |
+| 100 m | 22 s | 54 m³/min | 161 m³/min | 322 m³/min | 440 m³/min |
+| 300 m | 41 s | 30 m³/min | 89 m³/min | 178 m³/min | 208 m³/min |
+| 1 000 m | 104 s | 12 m³/min | 35 m³/min | 69 m³/min | 73 m³/min |
+
+Das eine Deck begrenzt erst unter rund 50 m Strecke (drei Drohnen brauchen 15 s Ladezeit je Runde); ein Empfänger, den
+mehrere Sender anfliegen, nimmt höchstens eine Ladung je 5 s an (bei 40 m³ also 480 m³/min), die übrigen warten in der
+Säule über dem Deck. Auf kurzen Strecken trägt die Drohne damit rund ein Viertel weniger als vorher; dort ist die Kette
+ohnehin das Mittel der Wahl. Preise, Lager und Freischaltung bleiben.
 
 Nicht gemessen: echter Durchsatz der Kurierdrohnen im Spiel und Bildrate mit vielen Drohnen (Industriehof-Sonde).
 

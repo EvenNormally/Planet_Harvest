@@ -75,3 +75,10 @@ bzw. `Logistics/BeamDeviceMotions.cs`. Teile, die `PumpRig` oder `LogisticsRig` 
 - Möbel g20–g27 (Bank, Sessel, Tisch, Farn, Baum, Leuchtblumen, Lampe, Trampolin): `FURNITURE = True`, eine Zelle von 2 × 2 m, Formen in
   `g20_formen.py`. Anker `Sitz1..n` (+z = Blickrichtung), `Licht` an der Lampe; `Sprungtuch` bewegt der Spielcode entlang y. Polster, Holz und Laub
   tragen Klassen, die der abgenutzte Metallshader nicht umfärbt.
+- Drohnenstationen (g14 Sender, g15 Empfänger, gemeinsam `g14_station.py`, #639): offener Hof ohne Gehäuse, jedes Teil hat eine Aufgabe.
+  Vertrag mit `Buildings/CourierViews`, `CourierDock` und `LogisticsRig`: Anker `Start` in der Deckmitte (Drohne blickt nach +z),
+  `Landeklammer0..3` legen sich um `rig.clamp` Grad über die Fußteller, `Ladearm` dreht um sein +y um `rig.arm` Grad, bis der Anker
+  `Kupplung` (Kind des Arms) 0,42 m links und 0,65 m über `Start` an der Kiste steht; `Strom` (Kind des Arms, Ursprung an der Kupplung)
+  zeigt das Spiel nur, solange Material läuft. Sender: Anker `Warte1`, `Warte2` auf den Wartepodesten, die zugleich `Stufe2` und
+  `Stufe3` sind. Empfänger: `Trommel` und `Auslassschieber` vor `Port_Out`, die Stufen sind Siloringe. Freiräume gegen die echte
+  Drohne prüft `check.py` des jeweiligen Entwurfs (Arm im ganzen Schwenk, Klammern, Steigflug). Keine Zierteile ergänzen.
