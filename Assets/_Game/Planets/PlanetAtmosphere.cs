@@ -7,9 +7,10 @@ namespace PlanetHarvest.Planets
     /// Light, ambient and haze of the planet (Docs/Art/ART_BIBLE.md, visual overhaul 2026-12). Applied at runtime so the
     /// scene file stays untouched.
     /// <list type="bullet">
-    /// <item>Local sun: on the surface the sun stands at a fixed afternoon elevation and azimuth in the frame of the
-    /// viewer's own radial (north = planet axis projected), so every place looks like the references and no side of the
-    /// planet lies in permanent shade. Purely visual, per client. In orbit and aboard the station the scene sun stays.</item>
+    /// <item>Local sun: on the surface the sun stands at a fixed afternoon elevation over the viewer's own horizon, so every
+    /// place looks like the references, no side of the planet lies in permanent shade and it is always day. It begins at a
+    /// fixed azimuth from local north, is carried along with the viewer and goes round the horizon at a steady pace
+    /// (<see cref="SunCourse"/>). Purely visual, per client. In orbit and aboard the station the scene sun stays.</item>
     /// <item>Radial hemisphere ambient: the toon shaders light normals that face the local sky with a periwinkle fill
     /// and normals facing the ground with a warm bounce (globals below, read by PlanetToon.hlsl).</item>
     /// </list>
@@ -96,7 +97,9 @@ namespace PlanetHarvest.Planets
         public static void SetSpaceSun(Vector3 toSun) => spaceSun = toSun;
 
         public static void ClearSpaceSun() => spaceSun = Vector3.zero;
-        private static Vector3 lastView, smoothedSun;
+        private static Vector3 lastView, lastUp, carriedSun;
+        /// <summary>Degrees the sun has gone round the horizon since the scene began (<see cref="SunCourse.Turn"/>).</summary>
+        private static float sunTurn;
 
         private static readonly int PlanetCenterId = Shader.PropertyToID("_PH_PlanetCenter"),
             SkyAmbientId = Shader.PropertyToID("_PH_SkyAmbient"), GroundAmbientId = Shader.PropertyToID("_PH_GroundAmbient"),
@@ -132,6 +135,7 @@ namespace PlanetHarvest.Planets
             Shader.SetGlobalVector(ShadowTintId, (Vector4)ShadowTint.linear + new Vector4(0, 0, 0, 1));
             Shader.SetGlobalVector(PlanetCenterId, Vector4.zero);
             lastView = new Vector3(float.MaxValue, 0, 0);
+            sunTurn = 0;
             fogThinning = 1;
             SetSpace(0);
             ClearSpaceSun();
@@ -152,7 +156,8 @@ namespace PlanetHarvest.Planets
 
         /// <summary>
         /// Every frame: places the sun for the viewer and writes the planet globals. Returns the direction towards the
-        /// sun (for the sky). Snaps after teleports, follows walking smoothly.
+        /// sun (for the sky). On the ground the sun is carried along with the viewer and goes its steady round
+        /// (<see cref="SunCourse"/>); after a teleport and back from orbit it begins at its place by local north again.
         /// </summary>
         public static Vector3 UpdateView(Light sun, Transform planet, Vector3 view, float radius)
         {
@@ -162,6 +167,9 @@ namespace PlanetHarvest.Planets
             bool local = altitude < LocalSunAltitude;
             Shader.SetGlobalVector(PlanetCenterId, new Vector4(centre.x, centre.y, centre.z, local ? 1 : 0));
             if (!sun) return Vector3.up;
+            // The day goes on in play only and stands while the game is paused: pictures taken by the editor tools stay the same.
+            float step = Application.isPlaying ? Time.deltaTime * SunCourse.DegreesPerSecond : 0;
+            sunTurn = Mathf.Repeat(sunTurn + step, 360);
             if (!local)
             {
                 if (spaceSun != Vector3.zero) sun.transform.rotation = Quaternion.LookRotation(-spaceSun);
@@ -169,12 +177,21 @@ namespace PlanetHarvest.Planets
                 lastView = new Vector3(float.MaxValue, 0, 0);
                 return -sun.transform.forward;
             }
-            Vector3 target = LocalSunDirection(offset.normalized, planet.up, planet.forward);
+            Vector3 up = offset.normalized;
             bool jumped = (view - lastView).sqrMagnitude > 400;
-            smoothedSun = jumped ? target : Vector3.Slerp(smoothedSun, target, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 1.5f));
             lastView = view;
-            sun.transform.rotation = Quaternion.LookRotation(-smoothedSun, offset.normalized);
-            return smoothedSun;
+            if (jumped)
+            {
+                carriedSun = SunCourse.Turn(LocalSunDirection(up, planet.up, planet.forward), up, sunTurn);
+                lastUp = up;
+            }
+            else if (offset.sqrMagnitude > SunCourse.HoldRadius * SunCourse.HoldRadius)
+            {
+                carriedSun = SunCourse.Turn(SunCourse.Carry(carriedSun, lastUp, up, SunElevation), up, step);
+                lastUp = up;
+            }
+            sun.transform.rotation = Quaternion.LookRotation(-carriedSun, up);
+            return carriedSun;
         }
     }
 }
