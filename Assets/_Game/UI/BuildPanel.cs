@@ -21,9 +21,11 @@ namespace PlanetHarvest.UI
     /// the selected card in detail, below it the keys "Hotbar zuweisen" and the yellow "Platzieren".
     /// <para>Cards: every <see cref="BuildingCatalog"/> entry and every <see cref="ConstructionCatalog"/> part; the
     /// licences of beams and building stages are sold aboard the station (<see cref="Progression.UpgradeLicenses"/>). A card shows the baked model picture (<see cref="GameIcons.Build"/>),
-    /// built / limit or the one reason it cannot be built, the name, two key numbers of <see cref="BuildCardFacts"/> with a
-    /// comparison bar, price and unlock. The detail view adds purpose, cost, unlock, footprint, every number, the limit
-    /// and the upgrade as "now → next · price · [Ausbauen]" (<see cref="BuildCardFacts.Upgrade"/>).</para>
+    /// built / limit or the one reason it cannot be built, the name, two key numbers of <see cref="BuildCardFacts"/>,
+    /// price and unlock. The detail view adds the purpose, the cost and the four things one needs to decide as large tiles
+    /// (<see cref="DetailTiles"/>: the two key numbers, footprint, unlock), then the upgrade as "now → next · price ·
+    /// [Ausbauen]" (<see cref="BuildCardFacts.Upgrade"/>). No comparison bars (#640): a number says it, and the limit
+    /// already stands beside the name as "built / limit".</para>
     /// <para>Flow: a click selects, "Platzieren", Enter, a double click (<see cref="DoubleClickSeconds"/>) or pad A
     /// place (<see cref="EarthMining.ChooseEntry"/>; it closes the panel and starts the preview, nothing is charged
     /// here). Tab / LB / RB switch the category, arrows / stick / d-pad move the focus (the selection follows it), the
@@ -63,8 +65,9 @@ namespace PlanetHarvest.UI
         // Layout in reference pixels: the window, then places in its body (CasingFrame scales the window to the screen).
         private const float Width = 1180, Height = 688, SwitchH = 44, BodyY = 52, BodyH = 526, GridW = 792, DetailX = 800, DetailW = 348,
             PaneH = 472, KeyY = 480, FooterY = 583, CardW = 246, CardH = 196, GapX = 11, GapY = 12, Inset = 6, ViewportH = BodyH - 8,
-            BarW = 66, PriceY = 200, RowY = 236, RowStep = 20;
-        private const int Columns = 3, CardFacts = 2, Rows = 6, FactRowStart = 3, BarSegments = 8;
+            PriceY = 200, TileY = 240, TileH = 54, TileGap = 6;
+        /// <summary>Tiles of the detail view: two key numbers, the footprint and the unlock, two in a row.</summary>
+        private const int Columns = 3, CardFacts = 2, DetailTiles = 4, DetailFacts = 2, SizeTile = 2, UnlockTile = 3;
         private const string CancelAction = "Build/Cancel", RemoveAction = "Build/Remove", MoveAction = "Build/Move",
             UpgradeAction = "Build/Upgrade", GoalAction = "Build/Snap";
 
@@ -86,8 +89,15 @@ namespace PlanetHarvest.UI
         {
             public RectTransform Rect;
             public Image Icon;
-            public CasingGlide Bar;
             public TextMeshProUGUI Text;
+        }
+
+        /// <summary>One large tile of the detail view: symbol, what it is, and the value.</summary>
+        private sealed class TileView
+        {
+            public RectTransform Rect;
+            public Image Icon;
+            public TextMeshProUGUI Caption, Value;
         }
 
         private sealed class Card
@@ -157,9 +167,8 @@ namespace PlanetHarvest.UI
         private Image priceCoin, upgradeCoin;
         private TextMeshProUGUI priceCaption;
         private CasingReadout price;
-        private readonly CasingGlide[] rowBars = new CasingGlide[Rows];
+        private readonly TileView[] tiles = new TileView[DetailTiles];
         private CasingGlide upgradeSteps;
-        private readonly TextMeshProUGUI[] rowKeys = new TextMeshProUGUI[Rows], rowValues = new TextMeshProUGUI[Rows];
         private TextMeshProUGUI upgradeTitle, upgradePrice, upgradeFactsText, upgradeStatus;
         private string[] upgradeNames;
         private float[] upgradeClicks;
@@ -351,14 +360,13 @@ namespace PlanetHarvest.UI
             view.Rect.sizeDelta = new Vector2(w, 20);
             view.Icon = CasingKit.Picture(view.Rect, "Symbol", null, 0, 1, 18, 18, Color.white);
             view.Icon.preserveAspect = true;
-            view.Text = CasingKit.Text(view.Rect, "Zahl", 22, 0, w - 22 - BarW - 8, 20, 14, CasingKit.Cream, TextRole.Value, true);
-            view.Bar = CasingGauges.Bar(view.Rect, "Vergleich", w - BarW, 6, BarW, 8, BarSegments, CasingKit.Readout);
+            view.Text = CasingKit.Text(view.Rect, "Zahl", 22, 0, w - 22, 20, 14, CasingKit.Cream, TextRole.Value, true);
             return view;
         }
 
         /// <summary>Key "Anheften" in the picture field of the detail view; the picture makes room for it.</summary>
         private const float GoalW = 154, GoalH = 32, PictureX = 8, PictureW = DetailW - Edge * 2 - PictureX * 2;
-        private const float Edge = 14, RowValueX = 154, RowValueW = DetailW - Edge - RowValueX, RowBarX = 262;
+        private const float Edge = 14;
 
         private void BuildDetail()
         {
@@ -386,15 +394,9 @@ namespace PlanetHarvest.UI
             priceCoin = CasingKit.Picture(tile, "Credits", IconKit.Get(Icon.Credits), 104, 8, 16, 16, Color.white);
             price = CasingGauges.Readout(tile, "Preis", 124, 4, inner - 136, 19, TextAlignmentOptions.MidlineRight, false);
             price.Value.name = "Kosten";
-            string[] names = { "Freischaltung", "Stellfläche", "Limit", "Wert", "Wert", "Wert" };
-            for (int i = 0; i < Rows; i++)
-            {
-                float y = RowY + i * RowStep;
-                rowKeys[i] = CasingKit.Text(pane, "Bezeichnung", Edge, y, 136, 20, 13, CasingKit.Dim, TextRole.Caption);
-                rowValues[i] = CasingKit.Text(pane, names[i], RowValueX, y, RowValueW, 20, 13, CasingKit.Cream, TextRole.Value, true);
-                if (i >= FactRowStart)
-                    rowBars[i] = CasingGauges.Bar(pane, "Vergleich", RowBarX, y + 7, DetailW - Edge - RowBarX, 7, BarSegments, CasingKit.Readout);
-            }
+            // Names of the value texts are part of the test contract ("Stellfläche", "Freischaltung").
+            for (int i = 0; i < DetailTiles; i++)
+                tiles[i] = MakeTile(pane, i == SizeTile ? "Stellfläche" : i == UnlockTile ? "Freischaltung" : "Wert", (inner - TileGap) / 2);
 
             upgradeGroup = Group(pane, "Ausbau", 0, 360, DetailW, 104);
             CasingKit.Hair(upgradeGroup, Edge, 0, inner, 1.5f);
@@ -425,6 +427,23 @@ namespace PlanetHarvest.UI
             NoFocus(pinKey.Button);
             placeKey = CasingControls.Key(detail, PlaceName, pinW + 8, KeyY, DetailW - pinW - 8, CasingKit.KeyHeight, PlaceSelected, KeyLook.Primary);
             NoFocus(placeKey.Button);
+        }
+
+        /// <summary>Tile with a symbol on the left, a small caption and the value in large type below it.</summary>
+        private static TileView MakeTile(RectTransform pane, string valueName, float w)
+        {
+            const float textX = 42;
+            var view = new TileView { Rect = CasingKit.Tile(pane, "Kachel", 0, 0, w, TileH).rectTransform };
+            view.Icon = CasingKit.Picture(view.Rect, "Symbol", null, 10, (TileH - 24) / 2, 24, 24, Color.white);
+            view.Icon.preserveAspect = true;
+            view.Caption = CasingKit.Text(view.Rect, "Bezeichnung", textX, 7, w - textX - 8, 16, 11, CasingKit.Dim, TextRole.Caption);
+            view.Value = CasingKit.Text(view.Rect, valueName, textX, 23, w - textX - 8, 24, 16, CasingKit.Cream, TextRole.Value, true);
+            // A long value ("4800 m³/min") gets smaller instead of running out of its tile.
+            view.Value.enableAutoSizing = true;
+            view.Value.fontSizeMax = 16;
+            view.Value.fontSizeMin = 11;
+            view.Value.textWrappingMode = TextWrappingModes.NoWrap;
+            return view;
         }
 
         /// <summary>Empty part that holds others, placed like everything from the top left.</summary>
@@ -1116,8 +1135,6 @@ namespace PlanetHarvest.UI
             view.Rect.gameObject.SetActive(true);
             view.Icon.sprite = IconKit.Get(KindIcon(fact.Kind));
             view.Text.text = FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey);
-            view.Bar.gameObject.SetActive(fact.HasBar);
-            if (fact.HasBar) view.Bar.Snap(fact.Share);
         }
 
         private static Icon KindIcon(FactKind kind) => kind switch
@@ -1144,26 +1161,23 @@ namespace PlanetHarvest.UI
             priceCaption.text = Localization.Text("panel.rowCost");
             price.Set(CostText(c, true));
             priceCoin.enabled = HasPrice(c);
-            string unlock = UnlockText(c, completed, out bool unlocked);
-            SetRow(0, "panel.rowUnlock", unlock, unlocked ? CasingKit.LampOk : CasingKit.LampWarn);
-            SetRow(1, "panel.rowSize", SizeText(c), CasingKit.Cream);
-            SetRow(2, "panel.rowLimit", LimitText(c, completed), CasingKit.Cream);
+            // The two numbers that tell this thing from its neighbours come first, then where it fits and when it opens.
             int count = FactsOf(c);
-            int row = FactRowStart;
-            for (int i = 0; i < count && row < Rows; i++)
+            int shown = 0;
+            for (int i = 0; i < count && shown < DetailFacts; i++)
             {
                 var fact = facts[i];
-                // Footprint and limit have their own rows.
+                // The footprint has a tile of its own; the limit stands beside the name as "built / limit".
                 if (fact.Kind == FactKind.Size || fact.LabelKey == BuildCardFacts.LabelLimit || !Shows(fact)) continue;
-                SetRow(row, fact.LabelKey, FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), CasingKit.Cream);
-                ShowBar(row, fact.HasBar, fact.Share);
-                row++;
+                SetTile(shown, shown, IconKit.Get(KindIcon(fact.Kind)), fact.LabelKey,
+                    FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), CasingKit.Cream);
+                shown++;
             }
-            for (; row < Rows; row++)
-            {
-                SetRow(row, null, null, CasingKit.Cream);
-                ShowBar(row, false, 0);
-            }
+            for (int i = shown; i < DetailFacts; i++) SetTile(i, -1, null, null, null, CasingKit.Cream);
+            SetTile(SizeTile, shown++, IconKit.Get(Icon.Measure), "panel.rowSize", SizeText(c), CasingKit.Cream);
+            string unlock = UnlockText(c, completed, out bool unlocked);
+            Color32 lamp = unlocked ? CasingKit.LampOk : CasingKit.LampWarn;
+            SetTile(UnlockTile, shown, IconKit.Get(unlocked ? Icon.StateTick : Icon.Lock, lamp), "panel.rowUnlock", unlock, lamp);
             FillUpgrade(c);
             placeKey.SetText(Localization.Text("panel.place"));
             placeKey.SetKeyCap(InputHints.Short(InputHints.Scheme == InputScheme.Gamepad ? "<Gamepad>/buttonSouth" : "<Keyboard>/enter"));
@@ -1199,35 +1213,19 @@ namespace PlanetHarvest.UI
             detailPicture.rectTransform.sizeDelta = new Vector2(goalPin.Shown ? PictureW - GoalW - 8 : PictureW, 92);
         }
 
-        private void PlaceValue(int row, float x, float w)
+        /// <summary>Fills one tile of the detail view and puts it at its place (two in a row); place -1 hides it.</summary>
+        private void SetTile(int tile, int place, Sprite icon, string key, string value, Color color)
         {
-            var rect = rowValues[row].rectTransform;
-            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
-            rect.sizeDelta = new Vector2(w, rect.sizeDelta.y);
-        }
-
-        /// <summary>Comparison bar of a number row (share of the largest value in the category); without one the text gets the room.</summary>
-        private void ShowBar(int row, bool on, float share)
-        {
-            var bar = rowBars[row];
-            if (bar.gameObject.activeSelf != on) bar.gameObject.SetActive(on);
-            if (on) bar.Set(share);
-            PlaceValue(row, RowValueX, on ? RowBarX - RowValueX - 6 : RowValueW);
-        }
-
-        /// <summary>One label/value row of the detail view; a null value hides the row.</summary>
-        private void SetRow(int row, string key, string value, Color color)
-        {
-            bool on = value != null;
-            if (rowKeys[row].gameObject.activeSelf != on)
-            {
-                rowKeys[row].gameObject.SetActive(on);
-                rowValues[row].gameObject.SetActive(on);
-            }
+            var view = tiles[tile];
+            bool on = place >= 0;
+            if (view.Rect.gameObject.activeSelf != on) view.Rect.gameObject.SetActive(on);
             if (!on) return;
-            rowKeys[row].text = Localization.Text(key);
-            rowValues[row].text = value;
-            rowValues[row].color = color;
+            float step = view.Rect.sizeDelta.x + TileGap;
+            view.Rect.anchoredPosition = new Vector2(Edge + place % 2 * step, -(TileY + place / 2 * (TileH + TileGap)));
+            view.Icon.sprite = icon;
+            view.Caption.text = Localization.Text(key);
+            view.Value.text = value;
+            view.Value.color = color;
         }
 
         private string SizeText(Card c)
@@ -1239,17 +1237,7 @@ namespace PlanetHarvest.UI
                 float d = m.Slot == ModuleSlot.Floor ? m.Cells.y * Planets.Placement.SurfaceGrid.CellSize : ConstructionCatalog.WallThickness;
                 return Localization.Format("panel.size", FactText.Number(w), FactText.Number(d));
             }
-            var e = c.Entry;
-            return e.IsGrid
-                ? Localization.Format("panel.sizeGrid", FactText.Number(e.Size.x), FactText.Number(e.Size.y), e.Cells.x, e.Cells.y)
-                : Localization.Format("panel.size", FactText.Number(e.Size.x), FactText.Number(e.Size.y));
-        }
-
-        private string LimitText(Card c, int completed)
-        {
-            if (c.Module != null) return Localization.Format("module.limit", ConstructionCatalog.MaxModules);
-            int limit = mining.Buildings ? mining.Buildings.LimitOf(c.Entry) : BuildingCatalog.Limit(c.Entry, completed, -1);
-            return limit >= BuildingCatalog.Unlimited ? Localization.Text("panel.unlimited") : limit.ToString();
+            return Localization.Format("panel.size", FactText.Number(c.Entry.Size.x), FactText.Number(c.Entry.Size.y));
         }
 
         private void FillUpgrade(Card c)
