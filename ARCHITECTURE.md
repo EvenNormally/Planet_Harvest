@@ -811,7 +811,9 @@ Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Kons
   die einzige Quelle der Kartenwerte und Sperrgründe und liest die Laufzeitkataloge (`BuildingCatalog`, `BeamTiers`,
   `RobotCatalog`, `BufferRules`, `HangarTiers`, `DepotRules`, `PumpHubRules`, `ConstructionCatalog`). Bilder backt
   `Editor/IconBaker` aus demselben Modellaufbau wie Vorschau und Szene (`BuildingModels.Build`, `ModuleModels.Build`)
-  in `IconLibrary`; zur Laufzeit rendert keine Kamera.
+  in `IconLibrary`; zur Laufzeit rendert keine Kamera. Die Detailansicht zeigt nur das, was man zum Entscheiden braucht
+  (#640): Preis und vier Kacheln (zwei Kennwerte, Stellfläche, Freischaltung). Vergleichsbalken gibt es im Bauplan nicht
+  mehr; `CardFact.Share` bleibt als reiner Wert bestehen, wird aber nicht gezeichnet.
 - **Modelle:** `Tools/Blender/buildings/*.py` erzeugen die Gebäude und den Bausatz, `Editor/BuildingModelImport` übernimmt
   sie (`COL_*` → Collider, benannte Punkte → `BuildingModels`-Punkte wie `Bedienpult`, `Bucht`, `Port_In`, `Port_Out`,
   `Ankunft`). Szenenaufbau eines Gebäudes: Wurzel `Gebäude:<id>` an der Mitte der Vorderkante (trägt den
@@ -869,8 +871,13 @@ Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Kons
 Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert (Entscheidungen #109–#113).
 
 - **Licht:** `PlanetAtmosphere.UpdateView` (aus `EarthLandscape.RefreshView`, jedes Frame) stellt die Sonne für die Kamera
-  auf 42° Höhe im lokalen Rahmen und schreibt die Globals `_PH_PlanetCenter`, `_PH_SkyAmbient`, `_PH_GroundAmbient`,
-  `_PH_ShadowTint`. `Art/Shaders/PlanetToon.hlsl` liefert `PlanetToonLightFull` (Hemisphären-Ambient entlang der Radiale,
+  auf 42° Höhe über dem eigenen Horizont und schreibt die Globals `_PH_PlanetCenter`, `_PH_SkyAmbient`, `_PH_GroundAmbient`,
+  `_PH_ShadowTint`. Seit #637 wird die Sonne **mitgeführt** statt je Bild nach Norden gestellt (`Planets/SunCourse`, rein):
+  `Carry` dreht sie mit dem „oben“ des Betrachters, `Turn` lässt sie gleichmäßig um den Horizont wandern (eine Runde in
+  24 min, nur im Spiel, steht bei Pause). Es ist immer Tag. Start, Teleport (> 20 m) und Rückkehr aus dem Orbit beginnen
+  bei `LocalSunDirection` (Azimut 125° zum lokalen Norden) plus bisherigem Lauf; näher als 25 m am Planetenzentrum steht
+  sie. Rein visuell, je Client; die Editor-Werkzeuge (`TrailerKit`, `ShaderLookShots`, `VisualCompareRunner`) bleiben
+  reproduzierbar, weil der Lauf außerhalb des Spiels ruht. `Art/Shaders/PlanetToon.hlsl` liefert `PlanetToonLightFull` (Hemisphären-Ambient entlang der Radiale,
   SSAO, Specular für Metall/Messing/Glas) für Gelände, Modelle und Gras. `PlanetDepth.hlsl` ergänzt DepthOnly/DepthNormals
   (Tiefentextur für Wasser, Normalen für SSAO). Post-Processing (`Art/PostEffects`) zur Laufzeit.
 - **Modelle:** `Field Finish` liest Vertex-Alpha (AO) und UV1 (Materialklasse + 1, Kantenmaske); beides backt
@@ -1220,7 +1227,13 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   des Wassers); dort füllt es die Kapsel einer Wasserstufe, sonst wird es sofort verkauft (#366).
 - **Drohnenstationen:** `Buildings/CourierRules` (rein: Einstellungen, Flugbahn, Phasen Laden/Hin/Entladen/Zurück,
   Platzreservierung beim Empfänger) und `CourierViews` (Darstellung, gepoolt). Kurierladungen sind eine eigene
-  Bilanzzeile (`BuildingsSnapshot.couriers`). Fensterteil `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
+  Bilanzzeile (`BuildingsSnapshot.couriers`). Seit #639 sind beide Stationen offene Landedecks ohne Gehäuse: **eine
+  Drohne je Deck** (`DeckFree`; wer ankommt, wartet in einer Säule über dem Deck, `HoldMetres` je Drohne davor), Laden und
+  Entladen dauern 5 s (`DockSeconds`). Was am Deck geschieht, folgt allein aus Phase und Fortschritt
+  (`Buildings/CourierDock`, rein: Klammern zu → Arm kuppelt → Kiste füllt bzw. leert sich → Arm ab → Klammern auf), also
+  ohne neues Feld in Spielstand oder Netz. `CourierViews` zeigt die Kiste die ganze Runde in der Klaue mit Füllstand im
+  Schauglas, setzt weich auf (`CourierDock.Settle`) und stellt die Drohnen, die zu Hause sind, auf Deck und Wartepodeste
+  (`Warte1`, `Warte2`; Plätze über `BuildingRegistry.SpotOf`). Sammeldrohnen sind davon unberührt. Fensterteil `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
   Ladestand, Absicht `building_courier`.
 - **Modelle und Bewegung:** Blender-Bausatz `Tools/Blender/logistics` (`build_logistics.py -- l01_zusammenfuehrer …`,
   Manifeste in `logistics/manifest`, Import über `RobotModelImport`/`BuildingModelImport`). `Buildings/LogisticsRig`
@@ -1485,6 +1498,10 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
   Wandpaneel, Hüllenplatte, Boden, Stoff, Solarzellen, Folie, Bildschirm, Warnstreifen, drei Bildschirmbilder; R Helligkeit, G Linien, B Bildschirmlicht, A Höhe).
   `FieldFinish.hlsl` legt es im Objektraum in Metern auf (`StationSurface`, Kastenprojektion, unabhängig von den UVs), wählt die
   Lage aus der Materialklasse im zweiten UV-Satz (Klassen 13–22 des Stations-Kits) und blendet zwischen 40 und 120 m aus.
+  Seit #638 ist die Station ruhig: Wand = drei große Platten je 3-m-Kachel mit feiner Fuge, ohne Schrauben; Hülle = Platten
+  2 × 1 m mit Nieten nur an den Ecken; die Stärke der Fugen regelt `stationPanels`. Abnutzung kommt aus dem Material statt
+  aus Kleinteilen: `StationWear` legt feine Kratzer (`_PH_WearDetail` G, Regler `stationScratch`) auf Lack, innen dichter in
+  Tritt- und Griffhöhe (`PlanetRoomPoint`). Beide Werte reisen in `_PH_StationMore` (y, z).
   Schalter `_PH_STATION` (Hülle, Sonnenlicht) im selben Satz wie `_PH_ROOM` (innen), beide nur in `FieldFinishStation.shader`. `SpaceStationHub.LightRooms` verteilt drei
   eigene Materialien: Raumfinish, Hüllenfinish und eine Glühkopie für innen, deren Bildschirme laufen; das geteilte Finish und
   `ModelLibrary.Glow` bleiben unberührt. `StationTextures.Detail` (global `_PH_StationDetail`) schaltet die Struktur ab.

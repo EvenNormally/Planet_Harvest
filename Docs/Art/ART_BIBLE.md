@@ -53,14 +53,20 @@ Konzeptbild, kein Gameplay-Beleg.
    Raumstation `… Station`); alle nutzen denselben Lichtkern und werfen/empfangen Schatten.
 8. **UI:** Platten mit abgeschrägten Ecken statt Pillen, keine weißen Ränder oder Schlagschatten. Cyan heißt aktiv, Ocker Hauptaktion oder Warnung, Orange Fortschritt. Zahlen fett; was sich als Ring, Balken oder Symbol zeigen lässt, steht nicht als Textzeile. Das HUD bedeckt in Ruhe höchstens 9 % des Bildes und belegt drei Ecken plus die Mitte unten. Bewegung ohne Überschwingen.
 
-## Raumstation (Stand 31.12.2026)
+## Raumstation (Stand 01.01.2027)
 
-Menschliche Technik wie am Boden, aber gepflegt und weiß.
+Menschliche Technik wie am Boden, aber gepflegt und weiß. **Ruhig (#638):** wenige große, bündige Flächen; was an der Wand kleiner als
+eine Faust wäre, gibt es nicht.
 
 - **Weiß auf dunklem Skelett:** Verkleidung und Platten weiß; Spanten, Sockel, Tür- und Fensterrahmen dunkel. Rostorange nur als
   Kantenband und Modulring, Warnstreifen nur an Schwellen und Beweglichem, Petrol für Wohnliches.
-- **Sparsame Abnutzung:** Abplatzer an Kanten, Griffspuren in Ecken, Ruß um den Drehteller. Kein Rost: Weiß bleibt weiß.
-- **Tuschelinien** wie an der Technik am Boden, das Punktraster schwächer. Wenige breite Fugen und große Schrauben statt feiner Details.
+- **Große Platten:** Wände, Decken und Hülle bestehen aus wenigen großen Platten mit feiner Fuge. Stauraum ist eine glatte Front mit einer
+  Griffmulde, kein Stapel aus Schubfächern; Pulte haben einen Schirm und eine ruhige Bedienfläche, keine Tastenreihen. Keine Kästen,
+  Kabelbündel, Schilder, Riegel oder Schrauben als Zierde.
+- **Abnutzung aus dem Material:** feine Kratzer und Scheuerspuren im Lack, dichter in Tritt- und Griffhöhe, dazu Abplatzer an Kanten und
+  Ruß um den Drehteller. Nie als zusätzliches 3D-Teil. Kein Rost: Weiß bleibt weiß.
+- **Tuschelinien** wie an der Technik am Boden, das Punktraster schwächer. Weil jede Stufe im Modell eine Linie bekommt, ist jede Stufe
+  eine Entscheidung.
 - **Licht je Raum:** Ankunft neutral, Werkzeugraum mit hellen Nischen, Lichtkegel über dem Drehteller, Kuppel dunkel, Quartier warm.
 - **Funktion zeigen:** Arme, Backen, Ritzel, Riegel und Klappen bewegen sich nur, wenn sie etwas tun, und berühren, was sie bearbeiten.
 
