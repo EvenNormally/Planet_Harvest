@@ -33,6 +33,14 @@ MonoBehaviour:
     Image: {fileID: 21300000, guid: 1e27d7e0a745eed46874f4994385097d, type: 3}
   - Path: Lager/WarehouseCabinet
     Image: {fileID: 21300000, guid: 50f33bb959df4424e90b5f03cab1a8cd, type: 3}
+  - Path: Pumpen/IntakeFoot
+    Image: {fileID: 21300000, guid: a5da68e166feeb5458fc80f85f82b306, type: 3}
+  - Path: Pumpen/PumpDrive
+    Image: {fileID: 21300000, guid: c4a5cf70967f64546bdfea5a2ef3102d, type: 3}
+  - Path: Pumpen/PumpFloat
+    Image: {fileID: 21300000, guid: aef021405c904a64fb753c943dae59a6, type: 3}
+  - Path: Pumpen/WaterCell
+    Image: {fileID: 21300000, guid: f892400b579997643b970aee230f220f, type: 3}
   - Path: Sortierer/Hopper
     Image: {fileID: 21300000, guid: a3a964d1cf00c974ea6a2cd1b5b71d40, type: 3}
   - Path: Sortierer/Manifold

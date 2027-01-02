@@ -509,7 +509,7 @@ Freischaltungen (`UnlockShow`) und das Schussbanner sind eigene Canvas und zähl
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
 zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
 
-**Gerätefenster (#350–#352, #596, #597, #650, #655)** liegen rechts auf `CasingFrame`. `DevicePart.Size` nennt die Fläche
+**Gerätefenster (#350–#352, #596, #597, #650, #655–#657)** liegen rechts auf `CasingFrame`. `DevicePart.Size` nennt die Fläche
 des Gesichts. `BuildingScreen.WindowSize` ergänzt Kopf, Meldungszeile und bei Bedarf die Aktionszeile. Die Obergrenze ist
 640 × 660. Der Kopf zeigt Bild und Name, Zustand mit Lampe und die Stufen mit „Aufwerten“. Versetzen, Anleitung und
 Abbauen liegen hinter „⋯“ (`CasingMenu`). Die Anleitung (`HelpPanel`) liegt über dem Gesicht.
@@ -518,8 +518,10 @@ Roboter verwenden `JunctionPart`, `FunnelFace`, `RoutePart` und `DepotScreen`. `
 Ein Gesicht mit `Glazed => false` bringt sein Glas mit. Es setzt die Grafik aus gemalten Teilen und Anzeigen zusammen.
 `UiFaces` liefert Behälter und Wasser, `FlowFace` Rohre und Stationen und `FaceParts` die Anzeigen für Roboter.
 Seiten und Auswahl öffnen sich im Fenster (`Casing.AddPage`, `window.Pick`).
-`DevicePart.MainOnGlass` gibt der gemalten Hauptaktion den bisherigen Tastennamen, ihren Text und den Hinweis für **E**.
-`BuildingScreen` prüft die Reichweite und führt den Befehl für beide Eingabewege aus. Unten teilen sich nur die
+`MainOnGlass`, `SecondOnGlass` und `SwitchOnGlass` in `DevicePart` übernehmen Hauptaktion, Zweitaktion und Betriebsschalter.
+`BuildingScreen` behält ihre Namen, prüft die Reichweite und führt den Befehl für Maus und Tasten aus. Die aktuelle Belegung
+folgt der Hauptaktion, beim Kugeltank also mit leerem Rucksack dem rechten Handrad. Die Erklärungen bei Fokus und
+Mauskontakt stammen weiterhin aus dem Rahmen. Unten teilen sich nur die
 verbleibenden Worttasten den Platz. Eine leere Aktionszeile entfällt. Eine Buchse mit eigener Lösung meldet diese über
 `Offers` an. Sonst bleibt die Lösungstaste neben dem Zustandssatz. Sie startet zum Beispiel das Mastwerkzeug
 (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).

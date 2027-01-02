@@ -84,7 +84,7 @@ namespace PlanetHarvest.UI
             {
                 if (label.text != text) label.text = text;
                 label.color = !usable ? CasingKit.Dim : primary ? CasingKit.Primary : CasingKit.Cream;
-                if (key == binding) return;
+                if (!cap || key == binding) return;
                 binding = key;
                 bool keyed = !string.IsNullOrEmpty(key);
                 cap.gameObject.SetActive(keyed);
@@ -94,6 +94,7 @@ namespace PlanetHarvest.UI
 
         internal ActionKey Main { get; private set; }
         internal ActionKey Second { get; private set; }
+        internal ActionKey Power { get; private set; }
         internal bool HasMain => Main != null;
 
         protected void MainOnGlass(Image hit, Image part, TextMeshProUGUI text, RectTransform keyCap, Image focus = null)
@@ -106,6 +107,12 @@ namespace PlanetHarvest.UI
         {
             hit.name = BuildingScreen.SecondButton;
             Second = new ActionKey(CasingControls.DiagramKey(part, () => window.ActivateSecond(), focus, hit: hit), text, keyCap, true);
+        }
+
+        protected void SwitchOnGlass(Image hit, Image part, TextMeshProUGUI text, Image focus = null)
+        {
+            hit.name = BuildingScreen.SwitchButton;
+            Power = new ActionKey(CasingControls.DiagramKey(part, () => window.Switch(), focus, ButtonVoice.None, hit), text, null, true);
         }
 
         /// <summary>First control for keyboard and gamepad (null = none).</summary>

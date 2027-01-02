@@ -273,7 +273,7 @@ namespace PlanetHarvest.UI
             {
                 var building = Building;
                 return (MainAction != SheetAction.None && !Part.HasMain) || (SecondAction != SheetAction.None && Part.Second == null) ||
-                    building != null && BuildingSheet.Switchable(building.Kind);
+                    building != null && BuildingSheet.Switchable(building.Kind) && Part.Power == null;
             }
         }
 
@@ -434,7 +434,7 @@ namespace PlanetHarvest.UI
             Redraw();
         }
 
-        private void Switch()
+        internal void Switch()
         {
             if (Building?.Moving == true) { Insist(Tile.Switch); return; }
             mining.SwitchDevice(shown);
@@ -568,7 +568,7 @@ namespace PlanetHarvest.UI
             // E takes out when a store finds nothing to store: then that key is the yellow one.
             bool takes = first != SheetAction.None && KeyAction == second;
             Set(Tile.Take, second != SheetAction.None && Part.Second == null, Reachable(second), takes);
-            Set(Tile.Switch, switchable, still, false);
+            Set(Tile.Switch, switchable && Part.Power == null, still, false);
             Set(Tile.Move, true, near && still, false);
             Set(Tile.Upgrade, Tiers > 1, upgradePossible, false);
             Set(Tile.Demolish, true, near && dismantling.Allowed, false);
@@ -579,7 +579,12 @@ namespace PlanetHarvest.UI
                     Part.Second.Write(ActionText(second), Reachable(second), takes, takes && Reachable(second) ? InputHints.Key(DeviceText.InteractAction) : string.Empty);
                 else tiles[(int)Tile.Take].Key.SetText(ActionText(second));
             }
-            if (switchable) tiles[(int)Tile.Switch].Key.SetText(Localization.Text(mining.ShownSwitchedOff(building) ? "device.switchOn" : "device.switchOff"));
+            if (switchable)
+            {
+                string word = Localization.Text(mining.ShownSwitchedOff(building) ? "device.switchOn" : "device.switchOff");
+                if (Part.Power != null) Part.Power.Write(word, still, false, null);
+                else tiles[(int)Tile.Switch].Key.SetText(word);
+            }
             tiles[(int)Tile.Upgrade].Key.SetText(Localization.Text("head.upgrade"));
             tiles[(int)Tile.Move].Row.SetText(Localization.Text("menu.move"));
             tiles[(int)Tile.Help].Row.SetText(Localization.Text(HelpShown ? "menu.helpBack" : "menu.help"));
@@ -708,30 +713,33 @@ namespace PlanetHarvest.UI
 
         // ------------------------------------------------------------------ key line and explanations
 
+        private DevicePart.ActionKey OnGlass(int index) =>
+            index == (int)Tile.Take ? Part.Second : index == (int)Tile.Switch ? Part.Power : null;
+
         /// <summary>The symbol to explain: under the pointer, waiting for the second click, or selected with keys or stick.</summary>
         private int TileToExplain(GameObject selected)
         {
             // A resting pointer says nothing while the gamepad is in use.
-            var second = Part.Second;
             if (InputHints.Scheme != InputScheme.Gamepad)
             {
-                if (second != null && second.Watch.Over)
-                {
-                    quiet = selected;
-                    return (int)Tile.Take;
-                }
                 for (int i = 0; i < TileCount; i++)
-                    if (tiles[i].There && tiles[i].Button.gameObject.activeInHierarchy && tiles[i].Watch.Over)
+                {
+                    var action = OnGlass(i);
+                    if (action != null ? action.Watch.Over : tiles[i].There && tiles[i].Button.gameObject.activeInHierarchy && tiles[i].Watch.Over)
                     {
                         quiet = selected;
                         return i;
                     }
+                }
             }
             if (Asking) return (int)Tile.Demolish;
             if (selected == quiet) return NoTile;
             quiet = null;
-            if (second != null && second.Button.gameObject == selected) return (int)Tile.Take;
-            for (int i = 0; i < TileCount; i++) if (tiles[i].There && tiles[i].Button.gameObject == selected) return i;
+            for (int i = 0; i < TileCount; i++)
+            {
+                var action = OnGlass(i);
+                if (action != null ? action.Button.gameObject == selected : tiles[i].There && tiles[i].Button.gameObject == selected) return i;
+            }
             return NoTile;
         }
 
@@ -762,7 +770,7 @@ namespace PlanetHarvest.UI
         private void FillFooter()
         {
             bool recent = mining.MessageTime >= openedAt && Time.unscaledTime - mining.MessageTime < MessageSeconds;
-            bool present = explained != NoTile && (tiles[explained].There || (explained == (int)Tile.Take && Part.Second != null));
+            bool present = explained != NoTile && (tiles[explained].There || OnGlass(explained) != null);
             bool explains = present && !(recent && mining.MessageTime >= explainedAt);
             string said = recent && !explains ? mining.BuildMessage : !explains && KeyAction != SheetAction.None && !Reachable(KeyAction)
                 ? Localization.Text("device.tooFar") : string.Empty;

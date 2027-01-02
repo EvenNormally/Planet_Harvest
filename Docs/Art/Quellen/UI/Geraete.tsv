@@ -16,3 +16,7 @@ Trichter/Intake	208	158	axes
 Trichter/PackShell	54	54	fit
 Kugeltank/WaterSphere	252	252	fit
 Kugeltank/WaterWheel	78	78	fit
+Pumpen/PumpDrive	148	130	axes
+Pumpen/WaterCell	188	108	axes
+Pumpen/PumpFloat	90	26	axes
+Pumpen/IntakeFoot	40	18	axes
