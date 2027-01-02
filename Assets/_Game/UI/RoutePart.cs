@@ -12,8 +12,8 @@ namespace PlanetHarvest.UI
     /// Face of a mast or hover node ("Gehäuse" look, ENTSCHEIDUNGEN.md #294, #594): the route it belongs to. On top its
     /// name; on the glass start and target as the two ends of a pipe, on it one point per node (larger with its tier, the
     /// weakest ones and the bottleneck in ochre) with dashes that run while material moves, and below what it carries and
-    /// how much. On the paint the keys: one per end (take the link off, or start the mast tool at this open end), then
-    /// turning the route around and taking it down from this mast on or as a whole. A route with several sources opens
+    /// how much. Each end connects or takes off its link. The keys on the paint turn the route around or take it down
+    /// from this mast on or as a whole. A route with several sources opens
     /// them on a page. Every change goes through <see cref="EarthMining"/> (a guest asks the host).
     /// </summary>
     public sealed class RoutePart : DevicePart
@@ -36,13 +36,20 @@ namespace PlanetHarvest.UI
         private const float PipeX = NodeX + NodeSize * .5f, PipeWidth = Width - PipeX * 2, PointsX = PipeX + 20, PointsWidth = Width - PointsX * 2;
         private const float SmallPoint = 17, PointGrowth = 4;
         private const float SourcesY = 54, SourceStep = 44;
+        private const float RailWidth = 278, RailHeight = 32, RailX = (Width - RailWidth) * .5f, Channel = 16;
+        private const float GateX = 94, GateY = 66, GateWidth = 120, GateHeight = 110, Device = 74, FocusRing = 84;
+        private const float GateHit = 172, GateHitHeight = 172, GateLabel = 114, GateNameHeight = 31, GateVerb = 146;
+        private const float RailInset = 28, UnderRail = 100, DirectionTop = 147, DirectionSize = 22;
+        private const float BoardHeight = GlassHeight + CasingKit.Row + Gap, BoardFreight = BoardHeight - 12 - FreightHeight;
 
-        /// <summary>One end of the route: picture and name on the glass, below it the key that fits (one of the two is shown).</summary>
+        /// <summary>One end of the route. A painted socket or, without the art, one of two keys below it.</summary>
         private sealed class End
         {
             public Image Picture;
-            public TextMeshProUGUI Name, More;
+            public TextMeshProUGUI Name, More, Verb;
             public CasingKey Cut, Link;
+            public Button Control;
+            public bool Links;
         }
 
         private sealed class SourceRow
@@ -58,6 +65,8 @@ namespace PlanetHarvest.UI
         private readonly Image[] points = new Image[MaxPoints], materials = new Image[MaxMaterials];
         private readonly SourceRow[] sources = new SourceRow[BeamLinks.MaxFeeders];
         private End start, goal;
+        private Sprite gate;
+        private float Axis => gate ? GateY : PathY;
         private RectTransform page;
         private TMP_InputField field;
         private CasingKey rename;
@@ -77,7 +86,8 @@ namespace PlanetHarvest.UI
         /// <summary>The keys that link source and target stand in the face itself, the missing one in yellow.</summary>
         public override bool Offers(Buildings.SheetFix fix) => fix == Buildings.SheetFix.LinkIn || fix == Buildings.SheetFix.LinkOut;
         /// <summary>The key of the target; a route always shows one of the two.</summary>
-        public override GameObject First => ListOpen ? sources[0].Cut.Object : goal.Cut.Object.activeSelf ? goal.Cut.Object : goal.Link.Object;
+        public override GameObject First => ListOpen ? sources[0].Cut.Object : goal.Control ? goal.Control.gameObject
+            : goal.Cut.Object.activeSelf ? goal.Cut.Object : goal.Link.Object;
         /// <summary>The name is being typed: keys belong to the field.</summary>
         public bool Editing => field && field.isFocused;
         /// <summary>The page with the sources covers the face.</summary>
@@ -89,35 +99,92 @@ namespace PlanetHarvest.UI
             field.onSubmit.AddListener(_ => Rename());
             rename = CasingControls.Key(root, RenameButton, w - RenameWidth, 0, RenameWidth, NameHeight, Rename, size: 15);
 
-            var glass = CasingKit.Pane(root, "Streckenbild", 0, GlassY, w, GlassHeight).rectTransform;
-            BuildChain(glass, w);
-            BuildFreight(glass, w);
-            start.Cut = EndKey(CutStartButton, 0, CutStart, Icon.StateCross);
-            start.Link = EndKey(LinkStartButton, 0, () => Connect(true), Icon.ActLink);
-            goal.Cut = EndKey(CutTargetButton, Half + Gap, CutTarget, Icon.StateCross);
-            goal.Link = EndKey(LinkTargetButton, Half + Gap, () => Connect(false), Icon.ActLink);
+            var rail = DeviceArtLibrary.Get("Strecke/RelayRail");
+            if (rail) gate = DeviceArtLibrary.Get("Strecke/BeamGate");
+            var glass = CasingKit.Pane(root, "Streckenbild", 0, GlassY, w, gate ? BoardHeight : GlassHeight, !gate).rectTransform;
+            BuildChain(glass, w, rail);
+            BuildFreight(glass, w, gate ? BoardFreight : FreightY);
+            if (!gate)
+            {
+                start.Cut = EndKey(CutStartButton, 0, CutStart, Icon.StateCross);
+                start.Link = EndKey(LinkStartButton, 0, () => Connect(true), Icon.ActLink);
+                goal.Cut = EndKey(CutTargetButton, Half + Gap, CutTarget, Icon.StateCross);
+                goal.Link = EndKey(LinkTargetButton, Half + Gap, () => Connect(false), Icon.ActLink);
+            }
             BuildFunctions(w);
-            BuildSources(w);
         }
 
         /// <summary>Start and target with a pipe between them, whose dashes run while material moves; on it the points.</summary>
-        private void BuildChain(RectTransform glass, float w)
+        private void BuildChain(RectTransform glass, float w, Sprite rail)
         {
-            var pipe = CasingGauges.Path(glass, "Rohr", PipeX, PathY - 8, PipeWidth, 16, CasingKit.Track, false, 10);
-            pipe.Shape.SetPoint(0, 0, .5f);
-            pipe.Shape.SetPoint(1, 1, .5f);
-            dashes = CasingGauges.Path(glass, "Fluss", PipeX, PathY - 8, PipeWidth, 16, CasingKit.GlassLine, true, 4);
+            if (gate)
+            {
+                CasingKit.Picture(glass, "Schiene", rail, RailX, GateY - RailHeight * .5f, RailWidth, RailHeight, Color.white);
+                CasingKit.Picture(glass, "Richtung", CasingArt.Glyph(CasingGlyph.ChevronRight), (w - DirectionSize) * .5f,
+                    DirectionTop, DirectionSize, DirectionSize, CasingKit.Cream);
+            }
+            else
+            {
+                var pipe = CasingGauges.Path(glass, "Rohr", PipeX, PathY - 8, PipeWidth, 16, CasingKit.Track, false, 10);
+                pipe.Shape.SetPoint(0, 0, .5f);
+                pipe.Shape.SetPoint(1, 1, .5f);
+            }
+            float x = gate ? RailX + Channel : PipeX;
+            dashes = CasingGauges.Path(glass, "Fluss", x, Axis - 8, w - x * 2, 16, CasingKit.GlassLine, true, 4);
             dashes.Shape.SetPoint(0, 0, .5f);
             dashes.Shape.SetPoint(1, 1, .5f);
-            start = MakeEnd(glass, "Start", NodeX);
-            goal = MakeEnd(glass, "Ziel", w - NodeX);
+            start = gate ? MakeGate(glass, "Start", GateX, true) : MakeEnd(glass, "Start", NodeX);
+            goal = gate ? MakeGate(glass, "Ziel", w - GateX, false) : MakeEnd(glass, "Ziel", w - NodeX);
             // Light ring behind the point of the node this window belongs to.
             here = MakePoint(glass, "Hier").rectTransform;
             for (int i = 0; i < MaxPoints; i++) points[i] = MakePoint(glass, "Punkt");
             marker = CasingKit.Picture(glass, "Engpass", IconKit.Get(Icon.StateTriangle, CasingKit.LampWarn), 0, 0, 14, 14, Color.white).rectTransform;
-            limit = CasingKit.Text(glass, "Engpass:Text", PipeX + 8, 4, PipeWidth - 16, 18, 13, CasingKit.LampWarn, TextRole.Caption, true, TextAlignmentOptions.Center);
-            const float middle = NodeX + TextWidth * .5f + 8;
-            facts = CasingKit.Text(glass, "Kennzahlen", middle, TextY, w - middle * 2, TextHeight, 13, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.Center);
+            float middle = gate ? GateX + GateHit * .5f + 6 : NodeX + TextWidth * .5f + 8;
+            float header = gate ? middle : PipeX + 8;
+            limit = CasingKit.Text(glass, "Engpass:Text", header, gate ? 8 : 4, w - header * 2, 18, 13, CasingKit.LampWarn,
+                TextRole.Caption, true, TextAlignmentOptions.Center);
+            facts = CasingKit.Text(glass, "Kennzahlen", middle, gate ? UnderRail : TextY, w - middle * 2, TextHeight, 13, CasingKit.Dim,
+                TextRole.Body, false, TextAlignmentOptions.Center);
+        }
+
+        /// <summary>A single hit area covers the socket, its device and the action written below.</summary>
+        private End MakeGate(RectTransform glass, string name, float middle, bool incoming)
+        {
+            const float edge = 8, centre = GateHit * .5f, top = GateY - edge;
+            var hit = CasingKit.Box(glass, middle - centre, edge, GateHit, GateHitHeight, Color.clear);
+            var zone = hit.rectTransform;
+            var frame = CasingKit.Picture(zone, "Fassung", gate, centre - GateWidth * .5f, top - GateHeight * .5f, GateWidth, GateHeight, Color.white);
+            var focus = CasingKit.Picture(zone, "Fokus", UiKit.Ring, centre - FocusRing * .5f, top - FocusRing * .5f,
+                FocusRing, FocusRing, CasingKit.Readout);
+            var end = new End
+            {
+                Picture = CasingKit.Picture(zone, name + ":Bild", null, centre - Device * .5f, top - Device * .5f, Device, Device, Color.white),
+                Name = CasingKit.Text(zone, name, 2, GateLabel, GateHit - 4, GateNameHeight, 15, CasingKit.Cream, TextRole.Body, true, TextAlignmentOptions.Center),
+                More = CasingKit.Text(zone, name + ":Weitere", 0, 0, 36, 24, 15, CasingKit.Readout, TextRole.Caption, true, TextAlignmentOptions.Center),
+                Verb = CasingKit.Text(zone, "Befehl", 0, GateVerb, GateHit, 24, 15, CasingKit.Readout, TextRole.Value, true, TextAlignmentOptions.Center)
+            };
+            end.Control = CasingControls.DiagramKey(frame, () =>
+            {
+                if (end.Links) Connect(incoming);
+                else if (incoming) CutStart();
+                else CutTarget();
+            }, focus, hit: hit);
+            // A junction or a funnel is a fixed source, not a faded or missing device.
+            var colours = end.Control.colors;
+            colours.disabledColor = Color.white;
+            end.Control.colors = colours;
+            return end;
+        }
+
+        private static void GateAction(End end, bool incoming, bool cuts, bool links, bool primary, string word)
+        {
+            end.Links = links;
+            end.Control.interactable = cuts || links;
+            end.Control.gameObject.name = incoming
+                ? cuts ? CutStartButton : links ? LinkStartButton : "Ursprung"
+                : cuts ? CutTargetButton : LinkTargetButton;
+            Put(end.Verb, cuts || links ? word : string.Empty);
+            Tint(end.Verb, primary ? CasingKit.Primary : CasingKit.Readout);
         }
 
         private static End MakeEnd(RectTransform glass, string name, float middle) => new End
@@ -137,14 +204,14 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>Left the throughput, right what is on the way and how much of it waits.</summary>
-        private void BuildFreight(RectTransform glass, float w)
+        private void BuildFreight(RectTransform glass, float w, float y)
         {
             const float edge = 12, left = 256, pad = 12, barY = FreightHeight - 20;
             float right = w - edge * 2 - left - Gap;
-            var rate = CasingKit.Tile(glass, "Durchsatz", edge, FreightY, left, FreightHeight).rectTransform;
+            var rate = CasingKit.Tile(glass, "Durchsatz", edge, y, left, FreightHeight).rectTransform;
             amount = CasingGauges.Readout(rate, "Menge", pad, 6, left - pad * 2, 26);
             flow = CasingGauges.Bar(rate, "Durchsatz:Balken", pad, barY, left - pad * 2, 9, 12, CasingKit.Readout);
-            var freight = CasingKit.Tile(glass, "Fracht", edge + left + Gap, FreightY, right, FreightHeight).rectTransform;
+            var freight = CasingKit.Tile(glass, "Fracht", edge + left + Gap, y, right, FreightHeight).rectTransform;
             for (int i = 0; i < MaxMaterials; i++)
             {
                 materials[i] = CasingKit.Picture(freight, "Material", null, pad + i * 34, 7, 28, 28, Color.white);
@@ -228,6 +295,7 @@ namespace PlanetHarvest.UI
 
         private void ShowSources(bool open)
         {
+            if (open && !page) BuildSources(Width);
             Casing.Show(open ? page : null);
             window.Redraw(true);
         }
@@ -378,7 +446,14 @@ namespace PlanetHarvest.UI
             Write(goal, TargetPicture(line, beams), LinkHud.TargetName(mining, line), line.HasTarget);
 
             // The open end is what the route needs next: its key is the yellow one, the target before the start.
-            Offer(start.Cut, cuts, count > 1 ? Localization.Format("mast.sourcesOpen", count) : Localization.Text("mast.cutStart"));
+            string source = count > 1 ? Localization.Format("mast.sourcesOpen", count) : Localization.Text("mast.cutStart");
+            if (gate)
+            {
+                GateAction(start, true, cuts, links, links && line.HasTarget, cuts ? source : Localization.Text("mast.linkStart"));
+                GateAction(goal, false, line.HasTarget, !line.HasTarget, !line.HasTarget, Localization.Text(line.HasTarget ? "mast.cutTarget" : "mast.linkTarget"));
+                return;
+            }
+            Offer(start.Cut, cuts, source);
             Offer(start.Link, links, Localization.Text("mast.linkStart"));
             Paint(start.Link, line.HasTarget);
             // Without a key for the start the one for the target takes the whole row.
@@ -431,7 +506,12 @@ namespace PlanetHarvest.UI
             end.Name.color = there ? CasingKit.Cream : CasingKit.LampWarn;
         }
 
-        private Sprite SourcePicture(in BeamLinkRef link) => link.Device == BeamDevice.RobotBox ? GameIcons.Build("robot") : BuildingPicture(link.id);
+        private Sprite SourcePicture(in BeamLinkRef link)
+        {
+            if (link.Device != BeamDevice.RobotBox) return BuildingPicture(link.id);
+            Machines.RobotBox.TryParse(link.id, out var type, out _);
+            return GameIcons.Build(type == Machines.RobotClass.Giant ? "giant" : type == Machines.RobotClass.Sweeper ? "sweeper" : "robot");
+        }
 
         private Sprite TargetPicture(BeamLine line, BeamNetwork beams)
         {
@@ -456,7 +536,7 @@ namespace PlanetHarvest.UI
         {
             int nodes = line.NodeCount, count = Mathf.Min(nodes, MaxPoints);
             // In a long chain the points stay apart.
-            float most = count > 1 ? PointsWidth / (count - 1) - 3 : float.MaxValue;
+            float most = count > 1 ? Span / (count - 1) - 3 : float.MaxValue;
             for (int i = 0; i < MaxPoints; i++)
             {
                 bool there = i < count;
@@ -478,12 +558,13 @@ namespace PlanetHarvest.UI
                 status.Bottleneck == BeamBottleneck.Interrupted;
             jam &= jammed >= 0 && jammed < nodes;
             if (marker.gameObject.activeSelf != jam) marker.gameObject.SetActive(jam);
-            if (jam) marker.anchoredPosition = new Vector2(X(PointOf(jammed, nodes, count), count) - 7, -(PathY - 28));
+            if (jam) marker.anchoredPosition = new Vector2(X(PointOf(jammed, nodes, count), count) - 7, -(Axis - (gate ? 36 : 28)));
             Put(limit, !jam ? string.Empty : status.Bottleneck == BeamBottleneck.Target ? Localization.Text("route.limitTarget")
                 : status.BottleneckNode == 0 ? Localization.Text("route.limitStart") : Localization.Format("route.limitMast", status.BottleneckNode));
             Put(facts, Localization.Format("route.chain", line.Masts, BeamTiers.Numeral(weakest)));
 
-            bool runs = Moving(line, status.CubicMetresPerMinute);
+            // The displayed rate averages several seconds. A full destination or broken link stops the dashes immediately.
+            bool runs = status.Connected && status.BreakNode < 0 && !line.Chain.Blocked && Moving(line, status.CubicMetresPerMinute);
             dashes.Rate = runs ? 1.5f : 0;
             Tint(dashes.Shape, status.Bottleneck == BeamBottleneck.Interrupted ? CasingKit.LampWarn : runs ? CasingKit.Readout : CasingKit.GlassLine);
         }
@@ -495,12 +576,14 @@ namespace PlanetHarvest.UI
         private static int PointOf(int node, int nodes, int count) => nodes <= count ? node : node * (count - 1) / (nodes - 1);
 
         /// <summary>A single mast stands in the middle, between its two ends.</summary>
-        private float X(int point, int count) => PointsX + (count > 1 ? PointsWidth * point / (count - 1) : PointsWidth * .5f);
+        private float X(int point, int count) => (gate ? RailX + RailInset : PointsX) + (count > 1 ? Span * point / (count - 1) : Span * .5f);
+
+        private float Span => gate ? RailWidth - 2 * RailInset : PointsWidth;
 
         /// <summary>Puts a point onto the pipe, its middle at <paramref name="x"/>.</summary>
-        private static void Lay(RectTransform rect, float x, float size)
+        private void Lay(RectTransform rect, float x, float size)
         {
-            rect.anchoredPosition = new Vector2(x - size * .5f, -(PathY - size * .5f));
+            rect.anchoredPosition = new Vector2(x - size * .5f, -(Axis - size * .5f));
             if (!Mathf.Approximately(rect.sizeDelta.x, size)) rect.sizeDelta = new Vector2(size, size);
         }
 
