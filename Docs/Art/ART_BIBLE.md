@@ -63,6 +63,10 @@ eine Faust wäre, gibt es nicht.
 - **Große Platten:** Wände, Decken und Hülle bestehen aus wenigen großen Platten mit feiner Fuge. Stauraum ist eine glatte Front mit einer
   Griffmulde, kein Stapel aus Schubfächern; Pulte haben einen Schirm und eine ruhige Bedienfläche, keine Tastenreihen. Keine Kästen,
   Kabelbündel, Schilder, Riegel oder Schrauben als Zierde.
+- **Aus einem Guss (#642):** Ein Bauteil ist eine geschlossene Haut, kein Stapel aus Kästen. Übergänge sind modelliert (Stufe, Schräge, Mulde),
+  nichts steckt ineinander. Schrauben, Zierlinien und Schablonen sind Textur.
+- **Türen sind das Detail (#641):** Sie dürfen reicher sein als die Wand: gestufte Fuge, Schlossscheiben, Riegel, Lichtlinie im Rahmen in der
+  Farbe des Raums. Erst entriegeln, dann gleiten.
 - **Abnutzung aus dem Material:** feine Kratzer und Scheuerspuren im Lack, dichter in Tritt- und Griffhöhe, dazu Abplatzer an Kanten und
   Ruß um den Drehteller. Nie als zusätzliches 3D-Teil. Kein Rost: Weiß bleibt weiß.
 - **Tuschelinien** wie an der Technik am Boden, das Punktraster schwächer. Weil jede Stufe im Modell eine Linie bekommt, ist jede Stufe
