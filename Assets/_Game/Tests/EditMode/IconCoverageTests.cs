@@ -88,6 +88,28 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        [Test]
+        public void ScannerAndPlanArePaintedButToolsAndDynamiteKeepBothModelOutputs()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            var painted = new PaintedIcons();
+            Assert.IsFalse(painted.BakeOutputs(IconBaker.ScannerName, true, null).picture);
+            Assert.IsFalse(painted.BakeOutputs(IconBaker.BlueprintName, true, Icon.Blueprint).picture);
+            Assert.AreEqual("Assets/_Game/Art/Icons/Scanner.png", AssetDatabase.GetAssetPath(library.Scanner));
+            Assert.AreEqual("Assets/_Game/Art/Icons/Tool_Blueprint.png", AssetDatabase.GetAssetPath(library.Blueprint));
+            foreach (var sprite in new[] { library.Scanner, library.Blueprint })
+            {
+                Assert.AreEqual(256, sprite.texture.width, sprite.name);
+                Assert.AreEqual(256, sprite.texture.height, sprite.name);
+            }
+            for (int i = 0; i < Player.MiningTools.Count; i++)
+            {
+                var tool = (Player.MiningTool)i;
+                Assert.AreEqual((true, true), painted.BakeOutputs("Tool_" + tool, true, GameIcons.Symbol(tool)), tool.ToString());
+            }
+            Assert.AreEqual((true, true), painted.BakeOutputs(IconBaker.DynamiteName, true, Icon.Dynamite));
+        }
+
         private static List<string> BuildIds()
         {
             var ids = new List<string>();
