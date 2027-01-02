@@ -45,3 +45,5 @@ Hangar/RockIsland	170	60	axes
 Hangar/CargoCapsule	44	60	fit
 Werkstatt/ServiceLift	110	24	axes
 Werkstatt/StopSwitch	34	34	fit
+Teleporter/TransitArch	178	148	fit
+Teleporter/ArrivalPortal	124	124	fit

@@ -430,8 +430,15 @@ namespace PlanetHarvest.Tests
             // E at the field teleporter opens its window, E again goes back to the base.
             yield return Use(game, pad);
             Assert.AreEqual(FieldMenu.Building, miner.Menu);
-            GameDriver.Require(UI.TeleportPanel.RowPrefix + "basis");
-            GameDriver.Require(UI.TeleportPanel.RowPrefix + first.Value);
+            var socket = GameDriver.Require(UI.TeleportPanel.RowPrefix + "basis");
+            var primary = GameDriver.Require(UI.BuildingScreen.MainButton);
+            Assert.AreSame(primary, socket.GetComponentInParent<UnityEngine.UI.Button>().gameObject, "the base socket and E are one control");
+            var other = GameDriver.Require(UI.TeleportPanel.RowPrefix + first.Value);
+            Assert.IsNotNull(GameDriver.Child(other, "Fassung"));
+            Assert.IsNotNull(GameDriver.Child(other, "Bild"));
+            Assert.IsNotNull(other.GetComponent<UnityEngine.UI.Button>());
+            var arch = GameDriver.Child(GameDriver.Require(UI.TeleportPanel.PartName), "Tor");
+            Assert.IsTrue(arch.GetComponent<UnityEngine.UI.Image>().sprite);
             yield return game.Press(Key.E);
             yield return new WaitForSeconds(.4f);
             Assert.Less(Vector3.Distance(game.Player.transform.position, miner.BasePad.transform.position), 4f, "back at the base teleporter");

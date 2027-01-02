@@ -149,6 +149,10 @@ namespace PlanetHarvest.UI
             ["device.dronesAway"] = ("{0} Drohnen unterwegs", "{0} drones under way"),
             ["device.noReceiver"] = ("erst einen Drohnenempfänger bauen", "build a drone receiver first"),
             ["device.toBase"] = ("Basis an der Kanone", "Base at the cannon"),
+            ["teleport.departure"] = ("Abreise von\nFeldteleporter {0}", "Departing from\nfield teleporter {0}"),
+            ["teleport.preview"] = ("Zielvorschau", "Destination preview"),
+            ["teleport.retry"] = ("Erneut versuchen", "Try again"),
+            ["teleport.onlyBase"] = ("Kein weiterer Feldteleporter gebaut", "No other field teleporter built"),
 
             // Tip at the first building
             ["tip.building"] = ("Gehe an ein Gebäude und drücke [E]: Das Fenster sagt dir, was es gerade tut und was fehlt.",
@@ -169,7 +173,8 @@ namespace PlanetHarvest.UI
                 "1.  Choose the one material here in the window.\n2.  Lead a beam chain in. To draw from it, click the silo with the mast.\n3.  Empty the silo completely before changing its material."),
             ["help.greatstore"] = ("1.  Bis zu vier Strahlketten hineinführen.\n2.  Abholen: mit dem Mast auf das Lager klicken, bis zu vier Ketten.\n3.  Mindest- und Höchstbestand je Material hier im Fenster festlegen.",
                 "1.  Lead up to four beam chains in.\n2.  To draw from it: click the store with the mast, up to four chains.\n3.  Set minimum and maximum stock per material here in the window."),
-            ["help.teleporter"] = ("1.  Ziel in der Liste anklicken, du reist sofort.\n2.  Vom Basis-Teleporter an der Kanone kommst du hierher zurück.\n3.  Material im Rucksack reist mit.", "1.  Click a destination in the list, you travel at once.\n2.  The base teleporter at the cannon brings you back.\n3.  Material in your backpack travels along."),
+            ["help.teleporter"] = ("1.  Reise mit einem Druck auf das Ziel.\n2.  Vom Basis-Teleporter an der Kanone kommst du hierher zurück.\n3.  Material im Rucksack reist mit.",
+                "1.  Press a destination to travel there immediately.\n2.  The base teleporter at the cannon brings you back.\n3.  Material in your backpack travels along."),
             ["help.depot"] = ("1.  Das Depot erhöht, wie viele Roboter du aufstellen darfst.\n2.  Roboter baust du im Bauplan unter „Roboter“.\n3.  Ein Klick auf einen Roboter in der Liste öffnet ihn: Zone, Tiefe und Filter änderst du dort aus der Ferne.",
                 "1.  The depot raises how many robots you may place.\n2.  Build robots in the build plan under “Robots”.\n3.  Click a robot in the list to open it: change its zone, depth and filter there from afar."),
             ["help.pump"] = ("1.  Am Ufer aufstellen, die Pumpe füllt ihren Tank.\n2.  Mit dem Mast auf die Pumpe klicken und den ersten Mast setzen.\n3.  Masten bis zum Wasserport der Kanone setzen und ihn anklicken.", "1.  Place it on the shore, the pump fills its tank.\n2.  Click the pump with the mast and place the first mast.\n3.  Place masts up to the cannon's water port and click it."),
