@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
+using PlanetHarvest.Editor;
 using PlanetHarvest.UI;
 using UnityEditor;
 
@@ -15,6 +16,32 @@ namespace PlanetHarvest.Tests
     public class IconCoverageTests
     {
         private const string LibraryPath = "Assets/_Game/ScriptableObjects/IconLibrary.asset";
+
+        [Test]
+        public void BakingKeepsEveryPaintedMaterialAndStillAllowsNewModels()
+        {
+            var painted = new PaintedIcons();
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            var materials = new[]
+            {
+                Mining.MaterialId.Soil, Mining.MaterialId.Stone, Mining.MaterialId.IronOre, Mining.MaterialId.CopperOre,
+                Mining.MaterialId.Quartz, Mining.MaterialId.Water, Mining.MaterialId.Biomass, Mining.MaterialId.Crystal,
+                Mining.MaterialId.Gold, Mining.MaterialId.Titanium, Mining.MaterialId.AlienAlloy, Mining.MaterialId.CoreMaterial
+            };
+            foreach (var material in materials)
+            {
+                string entry = "Material_" + material;
+                Assert.IsFalse(painted.BakeOutputs(entry, true, null).picture, entry);
+                var sprite = library.Material(material);
+                Assert.IsNotNull(sprite, entry);
+                Assert.AreEqual(256, sprite.texture.width, entry);
+                Assert.AreEqual(256, sprite.texture.height, entry);
+                Assert.IsTrue(System.IO.File.Exists($"Docs/Art/Quellen/UI/Icons/{entry}.png"), entry);
+            }
+            Assert.IsTrue(painted.BakeOutputs("Build_future", true, null).picture);
+            Assert.AreEqual((true, true), painted.BakeOutputs("Tool_Drill", true, Icon.Drill));
+            Assert.AreEqual((false, true), painted.BakeOutputs("Material_Soil", true, Icon.Drill));
+        }
 
         private static List<string> BuildIds()
         {

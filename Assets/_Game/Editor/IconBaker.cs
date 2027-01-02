@@ -22,7 +22,7 @@ namespace PlanetHarvest.Editor
     /// with the worn metal of <see cref="IndustrialPalette"/> and the factory look, #482), a dark outline and no drop
     /// shadow (#328). Every picture is fitted to what was actually drawn: the whole model lies in the frame and fills
     /// <see cref="Fill"/> of its longer side. Writes Art/Icons/*.png (sprites) and fills the IconLibrary asset, which the
-    /// ModelLibrary references. Menu: Planet Harvest/Icons backen.
+    /// ModelLibrary references. Painted outputs in Icons.tsv are never overwritten. Menu: Planet Harvest/Icons backen.
     /// <para>Pictures: materials (Material_*), all hand tools in the pose the player holds them (Tool_*), the scanner, the
     /// dynamite stick as it is thrown, the build plan (Tool_Blueprint, a sheet with a pen), vehicles (Vehicle_*) and one
     /// three-quarter view per build plan entry (Build_&lt;id&gt;: building catalogue, beam licence, construction kit),
@@ -333,6 +333,7 @@ namespace PlanetHarvest.Editor
         /// <summary>Renders the jobs and returns the asset paths that were written (pictures and silhouettes).</summary>
         private static List<string> Render(List<Job> jobs)
         {
+            var painted = new PaintedIcons();
             var scene = EditorSceneManager.NewPreviewScene();
             finishMaterial = new Material(Resources.Load<Shader>("FieldFinish")) { hideFlags = HideFlags.HideAndDontSave };
             // The pictures show the look the game ships with, not the one this machine happens to have chosen.
@@ -377,6 +378,8 @@ namespace PlanetHarvest.Editor
             {
                 foreach (var job in jobs)
                 {
+                    var outputs = painted.BakeOutputs(job.Name, job.Picture, job.Glyph);
+                    if (!outputs.picture && !outputs.glyph) continue;
                     var root = new GameObject("Icon-Modell");
                     root.hideFlags = HideFlags.HideAndDontSave;
                     SceneManager.MoveGameObjectToScene(root, scene);
@@ -404,13 +407,13 @@ namespace PlanetHarvest.Editor
                             pixels = Read(target);
                         }
                         if (!Drawn(pixels)) { Debug.LogWarning($"IconBaker: {job.Name} blieb leer."); continue; }
-                        if (job.Picture)
+                        if (outputs.picture)
                         {
                             string path = $"{Folder}/{job.Name}.png";
                             Write(path, Picture(pixels, target.width), Size);
                             written.Add(path);
                         }
-                        if (job.Glyph is Icon glyph)
+                        if (outputs.glyph && job.Glyph is Icon glyph)
                         {
                             string path = $"{Folder}/{GlyphPrefix}{glyph}.png";
                             Write(path, Silhouette(pixels, target.width), IconKit.Size);

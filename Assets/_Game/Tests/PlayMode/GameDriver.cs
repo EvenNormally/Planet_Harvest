@@ -30,6 +30,7 @@ namespace PlanetHarvest.Tests
         private readonly bool background;
 #if UNITY_EDITOR
         private readonly InputSettings.EditorInputBehaviorInPlayMode routing;
+        private readonly InputSettings.BackgroundBehavior focus;
 #endif
 
         private static GameDriver current;
@@ -47,6 +48,9 @@ namespace PlanetHarvest.Tests
             Application.runInBackground = true;
 #if UNITY_EDITOR
             routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            // A hidden batch editor has no focused Game view. Keep synthetic key and pad events alive.
+            focus = InputSystem.settings.backgroundBehavior;
+            if (Application.isBatchMode) InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
 #endif
             Keys = InputSystem.AddDevice<Keyboard>();
@@ -63,6 +67,7 @@ namespace PlanetHarvest.Tests
             Application.runInBackground = background;
 #if UNITY_EDITOR
             InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+            if (Application.isBatchMode) InputSystem.settings.backgroundBehavior = focus;
 #endif
             Time.timeScale = 1;
         }

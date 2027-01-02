@@ -454,7 +454,7 @@ exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
 Zwei Gestaltungen, zwei Baukästen (#594, #595): Das **HUD** und alles, was man im Spiel sieht (Hotbar, Meldungen, Schilder in
 der Welt, Marken, Emote-Rad), ist „Feldgerät“ aus `UiKit`; **Menüs und Gerätefenster** sind „Gehäuse“ aus `Casing*`. `UiKit`,
-`UiGauges`, `UiShape`, `UiMotion` und `IconKit` sind eingefroren: `UiKitFrozenTests` hält Farbrollen, Maße und Platten fest,
+`UiGauges`, `UiShape` und `UiMotion` sind eingefroren. Bei `IconKit` bleiben die Farbrollen und der HUD-Aufbau fest (#643). `UiKitFrozenTests` hält Farbrollen, Maße und Platten fest,
 `HudFrozenPlayTests` vergleicht den ganzen HUD-Baum mit `Docs/QA/HUD-Abdruck.txt`. Wer das HUD absichtlich ändert, schreibt den
 Abdruck neu (Datei löschen, Test einmal laufen lassen) und nennt das in `ENTSCHEIDUNGEN.md`.
 
@@ -522,9 +522,11 @@ ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`Asked
 `InventoryPreview` und eigener Kamera; der zweite Reiter öffnet die Weltkarte, #561; die Hotbar darin bleibt `HotbarView`),
 `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu` und `TeleportScreen` (wählen, dann die gelbe Taste),
 `LogisticsScreen` (die Weltkarte, #359), `CharacterScreen`, `TutorialScreen`, `LogbookScreen` (aus dem Pausenmenü), `MinigameView`, `EndingScreen`, `ShaderPanel`.
-Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Modellen mit dem Finish des Spiels, #482); `IconKit` zeichnet die
-Ding-Symbole aus dem gebackenen Umriss ihres Modells und dazu Rückfall-,
-Aktions-, Zustands- und Maussymbole aus Code.
+Die `IconLibrary` hält die Bilder für HUD und Menüs. Für gemalte Motive nennt `Docs/Art/Quellen/UI/Icons.tsv` Ziel und Original
+ohne Endung. **Planet Harvest → Icons → Gemalte Icons übernehmen** übernimmt die Quellen aus `Docs/Art/Quellen/UI/Icons`.
+`Editor/UiImageSource` mittelt die Farben nach Alphadeckung und setzt das Motiv mittig auf 86 % der längeren Kante.
+`Editor/IconBaker` prüft Bild und Umriss getrennt gegen die Liste, bevor er ein Modell aufbaut. Ohne gültige Liste bricht der
+Backlauf ab. `IconKit` liest Umrisse über `IconLibrary.Glyph` und kann sie bei fehlendem Bild weiterhin im Code zeichnen.
 
 **Schilder in der Welt** (Stufenkapseln, Trichterfilter, Ports an der Orbitalkanone, Verbindungs- und Logistikanzeige) bekommen
 ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel` (`Create`, `Dress`, `Write`, `Accent`; in

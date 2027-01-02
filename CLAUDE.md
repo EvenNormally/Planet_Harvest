@@ -41,7 +41,7 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Bauteile der Spieler (k01–k15, darunter Türblätter als „Einsatz“ ohne Fugenprüfung): `… --python Tools/Blender/konstruktion/build_konstruktion.py -- all --out DIR [--house DIR]`, danach
   `python3 … -- all --out DIR --install` (kopiert nur) und **Planet Harvest → Modelle → Gebäudemodelle importieren**. Immer `all`: Die
   Fugenprüfung stellt jedes Paar aneinander und sperrt Export und `--install`. Maße und Achsen sind Vertrag (#480).
-- Icons: **Planet Harvest → Icons backen** (alles), danach **Icons → Kontrollblatt schreiben** (`Logs/icon-sheet-N.png`) durchsehen.
+- Icons: **Planet Harvest → Icons backen** (Modellbilder) oder **Icons → Gemalte Icons übernehmen** (Liste in `Docs/Art/Quellen/UI/Icons.tsv`), danach **Icons → Kontrollblatt schreiben** (`Logs/icon-sheet-N.png`) durchsehen.
 - **Netzprüfung (#441):** In den Kits Gebäude, Fahrzeuge und Werkzeuge sperren offene Befunde Export und `--install`; Ausnahmen nur als
   `AUDIT_ALLOW` mit Grund im Modul. Fertige FBX: `… --python Tools/Blender/common/mesh_audit.py -- --fbx DATEI --report DIR`
   (`Tools/Blender/common/README.md`).
@@ -229,7 +229,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`DevicePart.Size`; das Fenster wächst darum bis höchstens 640×660, #596); Aktionen stehen als Worttasten unten, Seltenes
   unter „⋯“ (#597); keine Übersichts- oder Verbindungslisten. Die Logistikübersicht ist die Weltkarte
   (`UI/LogisticsScreen` + `WorldMap*`, Globus aus `Art/PlanetGlobe`, #359). Schilder in der Welt bekommen ihre Platte
-  über `UI/WorldLabel`. Icons: Bilder aus `GameIcons` (gebacken von `Editor/IconBaker` mit dem Finish des Spiels), Symbole aus `IconKit`;
+  über `UI/WorldLabel`. Bilder kommen aus `GameIcons`, Symbole aus `IconKit`. Gemalte Bilder und Umrisse schützt die Liste
+  `Docs/Art/Quellen/UI/Icons.tsv` beim Backen (#643). Originale mit C2PA aufbewahren.
   Ding-Symbole kommen aus dem Umriss ihres Modells (`Glyph_*.png`), nie eine Form für mehrere Dinge (#482–#484).
 - **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Technikkonturen, Punktraster, abgenutztes Metall,
   Schatten, Licht, Farben) stehen in `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an.

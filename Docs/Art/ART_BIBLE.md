@@ -124,3 +124,16 @@ Der Grav-Lift stammt noch aus `Tools/Blender/alien/models_alien_tech.py` und fol
 
 **Abgrenzung:** Menschliche Technik (klassische Werkzeuge, HoverBike, HoverHauler, Riesenbohrer, Schaufelradbagger, Transportdrohne,
 Gebäude, Strahlgeräte) folgt weiter den Regeln oben.
+
+## UI-Grafiken vom 02.01.2027
+
+Das [Stilblatt](Referenzen/UI/Stilblatt_Grafik.png) zeigt die Strichstärke an Materialien, Gebäuden, Fahrzeugen, sechs
+Zeichen und dem Sortierer. Für jedes Motiv ist die bisherige Datei die Formvorlage. Ausrichtung, Proportionen,
+Material und Anbauteile müssen zum Modell in der Spielwelt passen. Licht fällt von links oben. Die dunkle Tuschekante
+bleibt geschlossen, Gebrauchsspuren sitzen an Kanten. Kein Schlagschatten. Die längere Seite des Motivs füllt 86 %
+des transparenten Quadrats. Zuerst das 38-Pixel-Bild auf dem Kontrollblatt prüfen.
+
+Die Kennfarben der Rohstoffe folgen `IconKit.MaterialColor`. So lässt sich zum Beispiel Kupfer an seinen türkisen
+Einschlüssen von Eisen mit silbernen Einschlüssen auf orangefarbenem Gestein unterscheiden. Die Werkzeugbilder,
+Dynamit und ihre Umrisse bleiben wie bisher. Die Bildquelle und die ausgelieferte Datei sind getrennt erfasst
+(siehe [KI-Nutzung](../KI_NUTZUNG.md)). Im HUD bleiben die Maße, die Farbrollen und die Oberflächen gleich.

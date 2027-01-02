@@ -1,7 +1,7 @@
 {
   "name": "PlanetHarvest.EditModeTests",
   "rootNamespace": "PlanetHarvest.Tests",
-  "references": ["PlanetHarvest.Runtime", "Unity.InputSystem"],
+  "references": ["PlanetHarvest.Runtime", "PlanetHarvest.Editor", "Unity.InputSystem"],
   "includePlatforms": [
     "Editor"
   ],
