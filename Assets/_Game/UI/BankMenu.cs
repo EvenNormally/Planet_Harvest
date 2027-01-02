@@ -73,7 +73,8 @@ namespace PlanetHarvest.UI
             { "bank.tools", "bank.toolStages", "bank.pack", "bank.vehicles", "bank.machines", "bank.beam" };
         private EarthMining mining;
         private CasingWindow window;
-        private CountUp wallet;
+        private CasingReadout wallet;
+        private long shownCredits = long.MinValue;
         private readonly CasingKey[] tabs = new CasingKey[StationDesks.Count];
         private readonly Image[] tabLights = new Image[StationDesks.Count];
         private readonly CasingBadge[] counters = new CasingBadge[StationDesks.Count];
@@ -95,6 +96,10 @@ namespace PlanetHarvest.UI
         private CasingShape pips;
         private CasingReadout price;
         private CasingKey buy;
+        private Button purchase;
+        private TextMeshProUGUI command;
+        private RectTransform cap;
+        private Image complete;
         private SavingsGoalPin pin;
         private StationDesk tab, listed = (StationDesk)(-1);
         /// <summary>Bit per desk that has a key now.</summary>
@@ -110,7 +115,7 @@ namespace PlanetHarvest.UI
             mining = owner;
             window = CasingFrame.Window(screen, "Upgrade-Bank", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
             window.Card.name = "Bankkarte";
-            wallet = StationPurse.Add(window, 170).Value.gameObject.AddComponent<CountUp>();
+            wallet = StationPurse.Add(window, 170);
             for (int i = 0; i < tabs.Length; i++)
             {
                 var desk = (StationDesk)i;
@@ -124,7 +129,74 @@ namespace PlanetHarvest.UI
             var glass = CasingKit.Pane(window.Main, "Angebote", 0, Top, ListWidth, height, false).rectTransform;
             list = CasingControls.Scroll(glass, "Liste", 8, 8, ListWidth - 16, height - 16 - FooterHeight);
             footer = CasingKit.Text(glass, "Tasten", 16, height - FooterHeight - 4, ListWidth - 32, FooterHeight, 13, CasingKit.Dim, TextRole.Hint);
-            BuildDetail(ListWidth + CasingKit.Gap, height);
+            var arms = DeviceArtLibrary.Get("Bank/UpgradeBay");
+            var port = DeviceArtLibrary.Get("Bank/CreditPort");
+            if (arms && port) BuildBench(ListWidth + CasingKit.Gap, height, arms, port);
+            else BuildDetail(ListWidth + CasingKit.Gap, height);
+        }
+
+        // The purchase and its price share the lower part of the glass. Only the bench is a key.
+        private const float Edge = CasingKit.Pad, BenchTop = 266, BenchWidth = 248, BenchHeight = 184;
+        private const float ArmWidth = 224, ArmHeight = 112, BenchLabel = 138, Model = 98;
+        private const float CreditSize = 72, CoinSize = 40, CapSize = 22;
+        private const float PriceWidth = Inner - BenchWidth - CasingKit.Gap;
+
+        private void BuildBench(float x, float height, Sprite arms, Sprite port)
+        {
+            const float header = 76, pipsWidth = 220, pinY = 126, levelWidth = Inner - pipsWidth - CasingKit.Gap;
+            const float portX = 12, portY = 8, valueX = portX + CreditSize + 12, inset = (CreditSize - CoinSize) * .5f;
+            var glass = CasingKit.Pane(window.Main, "Auswahl", x, Top, DetailWidth, height, false).rectTransform;
+            offerName = CasingKit.Text(glass, "Name", Edge, 10, Inner, 34, 24, CasingKit.Cream, TextRole.Heading, true);
+            offerLevel = CasingKit.Text(glass, "Stufe", Edge, 44, levelWidth, 24, 15, CasingKit.Cream, TextRole.Value, true);
+            pips = CasingGauges.Pips(glass, "Stufen", DetailWidth - Edge - pipsWidth, 50, pipsWidth, 12, 1);
+            pips.Track = CasingKit.Track;
+            pips.color = CasingKit.Primary;
+            nowField = Field(glass, "Jetzt", Edge, out nowCaption, out nowText, header);
+            nextField = Field(glass, "Danach", Edge + Half + CasingKit.Gap, out nextCaption, out nextText, header);
+            note = CasingKit.Text(glass, "Hinweis", Edge + 2, 218, Inner - 4, 40, 14, CasingKit.Dim, TextRole.Body);
+
+            var hit = CasingKit.Tile(glass, BuyName, Edge, BenchTop, BenchWidth, BenchHeight);
+            var bench = hit.rectTransform;
+            var frame = CasingKit.Box(bench, (BenchWidth - ArmWidth) * .5f, 16, ArmWidth, ArmHeight, Color.clear);
+            frame.name = "Bildfeld";
+            punch = frame.gameObject.AddComponent<Punch>();
+            var table = CasingKit.Picture(frame.rectTransform, "Drehtisch", arms, 0, 0, ArmWidth, ArmHeight, Color.white);
+            picture = CasingKit.Picture(frame.rectTransform, "Bild", null, (ArmWidth - Model) * .5f, -5, Model, Model, Color.white);
+            command = CasingKit.Text(bench, "Befehl", 8, BenchLabel, BenchWidth - 16, 30, 17, CasingKit.Primary, TextRole.Value, true,
+                TextAlignmentOptions.Center);
+            cap = UiGauges.KeyCap(bench, "Taste", BenchWidth - CapSize - 12, BenchLabel + 4, CapSize);
+            complete = CasingKit.Picture(bench, "Erledigt", IconKit.Get(Icon.StateTick, CasingKit.LampOk),
+                (BenchWidth - 26) * .5f, BenchLabel + 2, 26, 26, Color.white);
+            purchase = CasingControls.DiagramKey(table, Purchase, voice: ButtonVoice.Punch, hit: hit);
+
+            var slot = CasingKit.Sunk(glass, "Preisfeld", Edge + BenchWidth + CasingKit.Gap, BenchTop, PriceWidth, BenchHeight).rectTransform;
+            CasingKit.Picture(slot, "Fassung", port, portX, portY, CreditSize, CreditSize, Color.white);
+            CasingKit.Picture(slot, "Credits-Symbol", IconKit.Get(Icon.Credits), portX + inset, portY + inset, CoinSize, CoinSize, Color.white);
+            price = CasingGauges.Readout(slot, "Preis", valueX, 18, PriceWidth - valueX - Edge, 30);
+            CasingKit.Hair(slot, Edge, 84, PriceWidth - Edge * 2, 1.5f);
+            stateLamp = CasingKit.Lamp(slot, "Lampe", Edge, 96, 16);
+            state = CasingKit.Text(slot, "Zustand", Edge + 28, 85, PriceWidth - Edge * 2 - 28, 38, 15, CasingKit.Cream, TextRole.Body);
+            // Right from the bench reaches the pin even while the scrollbar occupies the edge of the offer list.
+            pin = SavingsGoalPin.Button(slot, mining, (PriceWidth - SavingsGoalPin.Width) * .5f, pinY, SavingsGoalPin.Width, 38);
+        }
+
+        private void WriteBench(Offer offer)
+        {
+            bool shortcut = !string.IsNullOrEmpty(offer.Key);
+            cap.gameObject.SetActive(shortcut);
+            float width = BenchWidth - 16;
+            if (shortcut)
+            {
+                float size = UiGauges.SetKeyCap(cap, offer.Key);
+                cap.anchoredPosition = new Vector2(BenchWidth - 12 - size, -(BenchLabel + 4));
+                width -= size + 8;
+            }
+            // The sentence in the price field already names the final state.
+            bool done = !offer.Enabled && offer.Action == offer.State;
+            complete.enabled = done;
+            command.rectTransform.sizeDelta = new Vector2(width, 30);
+            command.text = done ? string.Empty : offer.Action;
+            command.color = offer.Enabled ? CasingKit.Primary : CasingKit.Dim;
         }
 
         private void BuildDetail(float x, float height)
@@ -151,13 +223,14 @@ namespace PlanetHarvest.UI
             state = CasingKit.Text(slot, "Zustand", 296, 10, Inner - 310, 54, 15, CasingKit.Cream, TextRole.Body);
             buy = CasingControls.Key(window.Main, BuyName, x, Top + height - CasingKit.KeyHeight, DetailWidth, CasingKit.KeyHeight, Purchase, KeyLook.Primary,
                 ButtonVoice.Punch, 18);
+            purchase = buy.Button;
         }
 
         /// <summary>A tile with a caption and room for a few lines.</summary>
-        private static RectTransform Field(RectTransform glass, string name, float x, out TextMeshProUGUI caption, out TextMeshProUGUI text)
+        private static RectTransform Field(RectTransform glass, string name, float x, out TextMeshProUGUI caption, out TextMeshProUGUI text, float top = 130)
         {
             const float height = 136;
-            var rect = CasingKit.Tile(glass, name, x, 130, Half, height).rectTransform;
+            var rect = CasingKit.Tile(glass, name, x, top, Half, height).rectTransform;
             caption = CasingKit.Text(rect, "Titel", 14, 8, Half - 28, 20, 13, CasingKit.Dim, TextRole.Caption);
             text = CasingKit.Text(rect, "Text", 14, 32, Half - 28, height - 40, 15, CasingKit.Cream, TextRole.Body, false, TextAlignmentOptions.TopLeft);
             // A late tool stage brings several abilities at once.
@@ -196,10 +269,10 @@ namespace PlanetHarvest.UI
             chosen[(int)tab] = offers[index].Id;
             Paint();
             var events = EventSystem.current;
-            if (events && InputHints.Scheme == InputScheme.Gamepad && buy.Button.interactable) events.SetSelectedGameObject(buy.Object);
+            if (events && InputHints.Scheme == InputScheme.Gamepad && purchase.interactable) events.SetSelectedGameObject(purchase.gameObject);
         }
 
-        /// <summary>The yellow key.</summary>
+        /// <summary>One purchase from the turntable or the original yellow key.</summary>
         private void Purchase()
         {
             if (offers.Count == 0) return;
@@ -237,7 +310,7 @@ namespace PlanetHarvest.UI
             Refresh(true);
             // Keys measure their words only while they are shown.
             foreach (var key in tabs) key.Refit();
-            buy.Refit();
+            buy?.Refit();
             pin.Key.Refit();
         }
 
@@ -392,7 +465,12 @@ namespace PlanetHarvest.UI
                 LevelSignature(mining.Equipment.Tools) * 7 ^ mining.Equipment.Tools.Revision * 389 ^
                 mining.Equipment.Tools.ScannerLevel * 50021 ^ desks * 92821 ^ InputHints.Revision * 15485863 ^
                 (mining.Licenses.Revision * 31 + mining.Licenses.Level(UpgradeLicenses.BeamLine)) * 6151 ^ UnlockMemory.Revision * 24593;
-            wallet.Set(freight.Credits, "{0}");
+            // The displayed balance and the purchase decision must refer to the same amount.
+            if (shownCredits != freight.Credits)
+            {
+                shownCredits = freight.Credits;
+                wallet.Set(Localization.Number(shownCredits));
+            }
             if (signature == lastSignature) return;
             lastSignature = signature;
             window.SetTitle(Localization.Text("bank.upgradeRoom"));
@@ -447,7 +525,8 @@ namespace PlanetHarvest.UI
             picture.sprite = offer.Picture;
             picture.color = offer.Locked ? new Color(1, 1, 1, .45f) : Color.white;
             offerName.text = offer.Name;
-            string level = stages ? Localization.Format("bank.level", offer.Level, offer.Max) : offer.Status;
+            string level = stages ? Localization.Format("bank.level", offer.Level, offer.Max)
+                : command && offer.Status == offer.State ? Localization.Text(TabKeys[(int)tab]) : offer.Status;
             offerLevel.text = offer.InHand ? level + " · " + Localization.Text("bank.equipped") : level;
             pips.gameObject.SetActive(stages);
             if (stages) CasingGauges.SetPips(pips, offer.Level, offer.Max);
@@ -471,11 +550,20 @@ namespace PlanetHarvest.UI
             price.Colour = offer.Price < 0 ? CasingKit.Dim : offer.Enabled ? CasingKit.Readout : CasingKit.LampFault;
             CasingKit.SetLamp(stateLamp, offer.Lamp, false);
             state.text = offer.State;
-            buy.SetText(offer.Action);
-            buy.SetKeyCap(offer.Key);
-            buy.Button.interactable = offer.Enabled;
+            if (command) WriteBench(offer);
+            else
+            {
+                buy.SetText(offer.Action);
+                buy.SetKeyCap(offer.Key);
+            }
+            var events = EventSystem.current;
+            var focus = events ? events.currentSelectedGameObject : null;
+            purchase.interactable = offer.Enabled;
             if (offer.Goal.HasValue) pin.Bind(offer.Goal.Value);
             else pin.Hide();
+            // Buying the last stage can take away both controls. Keep the corresponding list row in reach.
+            if (events && ((!offer.Enabled && focus == purchase.gameObject) || (!pin.Shown && focus == pin.Key.Object)))
+                events.SetSelectedGameObject(rows[Chosen()].Plate.Button.gameObject);
         }
 
         // ------------------------------------------------------------------ offers
@@ -508,7 +596,8 @@ namespace PlanetHarvest.UI
             offer.Price = cost;
             offer.Enabled = credits >= cost;
             offer.Lamp = offer.Enabled ? CasingKit.LampOk : CasingKit.LampFault;
-            offer.State = offer.Enabled ? Localization.Text("bank.available") : Localization.Format("bank.missing", Localization.Number(cost - credits));
+            offer.State = offer.Enabled ? Localization.Text("bank.available") : cost - credits == 1
+                ? Localization.Text("bank.oneMissing") : Localization.Format("bank.missing", Localization.Number(cost - credits));
         }
 
         /// <summary>Nothing left to buy: the key says so, the lamp is lit.</summary>

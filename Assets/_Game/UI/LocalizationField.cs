@@ -233,6 +233,7 @@ namespace PlanetHarvest.UI
             ["bank.ordered"] = ("Bestellt", "Ordered"),
             ["bank.available"] = ("Erhältlich", "Available"),
             ["bank.missing"] = ("Es fehlen {0} Credits", "{0} credits short"),
+            ["bank.oneMissing"] = ("Es fehlt 1 Credit", "1 credit short"),
             ["bank.onlyYours"] = ("Gilt nur für deinen {0}", "Applies only to your {0}"),
             ["bank.dynamiteInfo"] = ("Krater {0} m · werfen mit {1}. Überschuss geht direkt in den Orbit.",
                 "{0} m crater · throw with {1}. Overflow goes straight to orbit."),

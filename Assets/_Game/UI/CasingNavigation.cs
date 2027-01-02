@@ -80,9 +80,15 @@ namespace PlanetHarvest.UI
             float bestScore = Score(row, self);
             for (int i = 0; i < count; i++)
             {
-                if (i == nearest || !Beyond(rects[i], self, i == from, up) || !SameRow(rects[i], row)) continue;
-                float score = Score(rects[i], self);
-                if (score > bestScore)
+                var other = rects[i];
+                if (i == nearest || !Beyond(other, self, i == from, up)) continue;
+                // Keep adjacent entries in a column together when a small key beside them straddles the gap.
+                bool adjacent = Mathf.Abs(other.xMin - self.xMin) < .5f && Mathf.Abs(other.xMax - self.xMax) < .5f
+                    && Gap(other, self, up) <= CasingKit.Gap;
+                if (!adjacent && !SameRow(other, row)) continue;
+                float score = Score(other, self);
+                // A tall neighbour can span more than one equally aligned row. Take the nearest, in either array order.
+                if (score > bestScore || (score == bestScore && Gap(other, self, up) < Gap(rects[best], self, up)))
                 {
                     best = i;
                     bestScore = score;

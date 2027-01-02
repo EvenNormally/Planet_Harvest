@@ -5,9 +5,11 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Station;
+using PlanetHarvest.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace PlanetHarvest.Tests
 {
@@ -63,6 +65,109 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(1);
             Assert.IsTrue(mining.GetComponent<RadialPlayer>().IsGrounded, "Back on the planet pad");
             Assert.Greater(Vector3.Dot(mining.transform.up, (mining.transform.position - mining.Planet.transform.position).normalized), .99f);
+        }
+
+        [UnityTest]
+        public IEnumerator BankBenchFollowsTheOfferAndDebitsOneStage()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var dev = miner.GetComponent<Core.DeveloperMode>();
+            var freight = miner.Elevator.Freight;
+            var tools = miner.Equipment.Tools;
+            const MiningTool drill = MiningTool.Pick;
+            int price = tools.UpgradePrice(drill);
+            Assert.IsTrue(dev.SetCampaignStage(tools.NextRequiredContracts(drill)));
+            Assert.IsTrue(dev.SetCredits(price - 1));
+            yield return EarthEquipmentTests.TeleportToBank(miner, StationDesk.ToolStages);
+            miner.OpenDesk(StationDesk.ToolStages);
+            yield return new WaitForSecondsRealtime(.25f);
+
+            var order = GameDriver.Require(BankMenu.BuyName).GetComponent<Button>();
+            var table = GameDriver.Child(order.gameObject, "Drehtisch").GetComponent<Image>();
+            var port = GameDriver.Child(GameDriver.Require("Bankkarte"), "Preisfeld");
+            Assert.AreSame(table, order.targetGraphic);
+            Assert.AreSame(DeviceArtLibrary.Get("Bank/UpgradeBay"), table.sprite);
+            Assert.AreSame(DeviceArtLibrary.Get("Bank/CreditPort"), GameDriver.Child(port, "Fassung").GetComponent<Image>().sprite);
+            Assert.AreSame(GameIcons.Tool(drill), GameDriver.Child(order.gameObject, "Bild").GetComponent<Image>().sprite);
+            var wallet = GameDriver.Child(GameDriver.Require("Bankkarte"), "Guthaben");
+            Assert.AreEqual(Localization.Number(price - 1), GameDriver.TextOf(wallet, "Zahl"));
+            Assert.AreEqual(Localization.Text("bank.oneMissing"), GameDriver.TextOf(port, "Zustand"));
+            Assert.IsFalse(order.IsInteractable());
+            GameDriver.Click(BankMenu.BuyName);
+            Assert.AreEqual(price - 1, freight.Credits);
+
+            Assert.IsTrue(dev.SetCredits(price));
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.IsTrue(order.IsInteractable());
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            events.SetSelectedGameObject(order.gameObject);
+            yield return game.Press(UnityEngine.InputSystem.Key.Enter);
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.AreEqual(0, freight.Credits);
+            Assert.AreEqual(Localization.Number(0), GameDriver.TextOf(wallet, "Zahl"));
+            Assert.AreEqual(1, tools.Level(drill));
+            Assert.IsFalse(order.IsInteractable());
+            Assert.AreSame(GameDriver.Require(BankMenu.RowPrefix + 0), events.currentSelectedGameObject);
+            yield return game.Press(UnityEngine.InputSystem.Key.Escape);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
+        }
+
+        [UnityTest]
+        public IEnumerator BankScrollBarLeavesTheSavingsGoalReachable()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var dev = miner.GetComponent<Core.DeveloperMode>();
+            Assert.IsTrue(dev.ApplyPreset("end"));
+            yield return EarthEquipmentTests.TeleportToBank(miner, StationDesk.ToolStages);
+            miner.OpenDesk(StationDesk.ToolStages);
+            yield return new WaitForSecondsRealtime(.32f);
+
+            var root = (RectTransform)GameDriver.Require("Bankkarte").transform;
+            var list = root.GetComponentInChildren<ScrollRect>();
+            Assert.IsTrue(list.verticalScrollbar.isActiveAndEnabled);
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            var order = GameDriver.Require(BankMenu.BuyName);
+            var pin = GameDriver.Require(SavingsGoalPin.ObjectName);
+            var issues = new System.Collections.Generic.List<string>();
+            GamepadMenuPlayTests.Unreached(root, "Bank", issues);
+            Assert.IsEmpty(issues, string.Join(" | ", issues));
+            events.SetSelectedGameObject(order);
+            yield return null;
+            yield return game.Press(UnityEngine.InputSystem.Key.RightArrow);
+            Assert.AreSame(pin, events.currentSelectedGameObject);
+            yield return game.Press(UnityEngine.InputSystem.Key.LeftArrow);
+            Assert.AreSame(order, events.currentSelectedGameObject);
+            yield return game.Press(UnityEngine.InputSystem.Key.Escape);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
+        }
+
+        [UnityTest]
+        public IEnumerator BankWithoutPaintedPartsHasTheOriginalPurchaseKey()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var before = GameIcons.Library;
+            var fallback = new GameObject("Test", typeof(RectTransform));
+            try
+            {
+                GameIcons.Library = null;
+                var panel = fallback.AddComponent<BankMenu>();
+                panel.Initialize(game.Miner, (RectTransform)fallback.transform);
+                Assert.IsNull(GameDriver.Child(fallback, "Drehtisch"));
+                Assert.IsNotNull(GameDriver.Child(fallback, "Bildfeld"));
+                var key = GameDriver.Child(fallback, BankMenu.BuyName).GetComponent<Button>();
+                Assert.AreSame(key.GetComponent<Image>(), key.targetGraphic);
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                Object.Destroy(fallback);
+            }
+            yield return null;
         }
 
         [UnityTest]

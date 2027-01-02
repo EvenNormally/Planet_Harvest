@@ -307,6 +307,30 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(-1, CasingNav.Next(PauseRows, PauseRows.Length, 5, CasingNav.Left));
         }
 
+        // The tall bank bench can overlap several rows of offers. Unity reports the controls in no fixed order.
+        [Test]
+        public void ScrollingAnOfferListPastTheBenchCannotSkipARow()
+        {
+            const int count = 10;
+            var rects = new Rect[count + 3];
+            rects[count] = At(361, 16, 6, 400);
+            rects[count + 1] = At(404, 266, 248, 184);
+            rects[count + 2] = At(727, 392, 138, 38);
+            Assert.AreEqual(count + 2, CasingNav.Next(rects, rects.Length, count + 1, CasingNav.Right));
+            Assert.AreEqual(count + 1, CasingNav.Next(rects, rects.Length, count + 2, CasingNav.Left));
+            for (int step = -1; step <= 1; step += 2)
+            for (int offset = 0; offset < 70; offset++)
+            {
+                for (int row = 0; row < count; row++)
+                    rects[row] = At(12, 12 + (step > 0 ? row : count - row - 1) * 70 - offset, 344, 64);
+                for (int row = 1; row < count - 1; row++)
+                {
+                    Assert.AreEqual(row + step, CasingNav.Next(rects, rects.Length, row, CasingNav.Down), $"down at {row}, scroll {offset}");
+                    Assert.AreEqual(row - step, CasingNav.Next(rects, rects.Length, row, CasingNav.Up), $"up at {row}, scroll {offset}");
+                }
+            }
+        }
+
         [Test]
         public void DownTakesTheControlBelowTheMiddle()
         {

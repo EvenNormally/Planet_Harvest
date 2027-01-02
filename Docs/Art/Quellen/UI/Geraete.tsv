@@ -52,3 +52,5 @@ Bauplan/QuickSocket	46	46	fit
 Inventar/SampleBay	112	42	axes
 Inventar/SuitRig	258	158	axes
 Inventar/FreightBay	244	96	axes
+Bank/UpgradeBay	224	112	axes
+Bank/CreditPort	72	72	fit
