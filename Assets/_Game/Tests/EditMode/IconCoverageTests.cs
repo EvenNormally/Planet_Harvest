@@ -9,7 +9,7 @@ using UnityEditor;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Every build plan card has a baked three-quarter picture ("Planet Harvest/Icons backen" or "Bauplan-Bilder backen"):
+    /// Every build plan card has a three-quarter picture painted from the model or baked for a new addition:
     /// all <see cref="BuildingCatalog"/> entries (display-only ones too), the beam licence of the station menu and all
     /// <see cref="ConstructionCatalog"/> parts.
     /// </summary>
@@ -41,6 +41,28 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(painted.BakeOutputs("Build_future", true, null).picture);
             Assert.AreEqual((true, true), painted.BakeOutputs("Tool_Drill", true, Icon.Drill));
             Assert.AreEqual((false, true), painted.BakeOutputs("Material_Soil", true, Icon.Drill));
+        }
+
+        [Test]
+        public void BuildBakesKeepThePaintedCardsIncludingTheLicenceAndWaterHopper()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            var painted = new PaintedIcons();
+            int protectedCards = 0;
+            foreach (var id in BuildIds())
+            {
+                string entry = IconBaker.BuildPrefix + id;
+                if (painted.BakeOutputs(entry, true, null).picture) continue; // new models still use the bake
+                var sprite = library.Build(id);
+                Assert.IsNotNull(sprite, id);
+                Assert.AreEqual("Assets/_Game/Art/Icons/" + entry + ".png", AssetDatabase.GetAssetPath(sprite));
+                Assert.AreEqual(256, sprite.texture.width, id);
+                Assert.AreEqual(256, sprite.texture.height, id);
+                protectedCards++;
+            }
+            Assert.GreaterOrEqual(protectedCards, 51);
+            Assert.IsFalse(painted.BakeOutputs("Build_beam", true, null).picture);
+            Assert.IsFalse(painted.BakeOutputs("Build_waterbeam", true, null).picture);
         }
 
         private static List<string> BuildIds()
