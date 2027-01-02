@@ -13,6 +13,10 @@ MonoBehaviour:
   m_Name: DeviceArtLibrary
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.UI.DeviceArtLibrary
   parts:
+  - Path: Knoten/Coupling
+    Image: {fileID: 21300000, guid: d97fd9d6917d447478624d9b6d70bd54, type: 3}
+  - Path: Knoten/LoopHead
+    Image: {fileID: 21300000, guid: 25010be707e0db847a8c03354fe06e55, type: 3}
   - Path: Sortierer/Hopper
     Image: {fileID: 21300000, guid: a3a964d1cf00c974ea6a2cd1b5b71d40, type: 3}
   - Path: Sortierer/Manifold

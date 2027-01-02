@@ -836,18 +836,19 @@ namespace PlanetHarvest.UI
             return button;
         }
 
-        /// <summary>The picture itself is a button. The diagram can supply a focus mask matching the part.</summary>
-        public static Button DiagramKey(Image part, UnityAction action, Image marker = null, ButtonVoice voice = ButtonVoice.Click)
+        /// <summary>One button for a picture and its optional caption, with a focus mask matching the part.</summary>
+        public static Button DiagramKey(Image part, UnityAction action, Image marker = null, ButtonVoice voice = ButtonVoice.Click, Image hit = null)
         {
-            part.raycastTarget = true;
-            var button = SurfaceButton(part, part, voice);
+            if (!hit) hit = part;
+            hit.raycastTarget = true;
+            var button = SurfaceButton(hit, part, voice);
             button.onClick.AddListener(action);
             if (marker)
             {
                 marker.enabled = false;
-                part.gameObject.AddComponent<CasingFocus>().Frame = marker;
+                hit.gameObject.AddComponent<CasingFocus>().Frame = marker;
             }
-            else Focus(part, null);
+            else Focus(hit, null);
             return button;
         }
 

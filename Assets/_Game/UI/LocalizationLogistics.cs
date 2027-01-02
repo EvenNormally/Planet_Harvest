@@ -301,7 +301,11 @@ namespace PlanetHarvest.UI
             ["junction.rate"] = ("{0} m³/min", "{0} m³/min"),
             ["junction.raise"] = ("Nach oben", "Move up"),
             ["junction.cut"] = ("Lösen", "Unlink"),
-            ["junction.arrivals"] = ("{0} Zuläufe · {1} Abgänge · höchstens {2} Anschlüsse", "{0} ways in · {1} ways out · at most {2} connections"),
+            ["junction.inlet"] = ("{0} Zulauf", "{0} way in"),
+            ["junction.inlets"] = ("{0} Zuläufe", "{0} ways in"),
+            ["junction.outlet"] = ("{0} Abgang", "{0} way out"),
+            ["junction.outlets"] = ("{0} Abgänge", "{0} ways out"),
+            ["junction.arrivals"] = ("{0} · {1} · höchstens {2} Anschlüsse", "{0} · {1} · at most {2} connections"),
             // Logistics mode and overview (#301).
             ["logistics.worldOn"] = ("Logistikmodus einschalten", "Switch on logistics mode"),
             ["logistics.worldOff"] = ("Logistikmodus ausschalten", "Switch off logistics mode"),

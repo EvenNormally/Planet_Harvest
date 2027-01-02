@@ -4,9 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 32 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 44 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
-[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger)
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten)
 
 ## Symbole und Bilder
 
@@ -74,3 +74,22 @@ Die beiden Verzeichnisse enthalten 32 Spielaufnahmen je Stand und elf Kontrollbl
 | Zusammenführer · Vier Eingänge · EN | [![Zusammenführer · Vier Eingänge · EN vorher](vorher/Merger_Vier_en.jpg)](vorher/Merger_Vier_en.jpg) | [![Zusammenführer · Vier Eingänge · EN nachher](nachher/Merger_Vier_en.jpg)](nachher/Merger_Vier_en.jpg) |
 | Zusammenführer · Voll · DE | [![Zusammenführer · Voll · DE vorher](vorher/Merger_Voll_de.jpg)](vorher/Merger_Voll_de.jpg) | [![Zusammenführer · Voll · DE nachher](nachher/Merger_Voll_de.jpg)](nachher/Merger_Voll_de.jpg) |
 | Zusammenführer · Voll · EN | [![Zusammenführer · Voll · EN vorher](vorher/Merger_Voll_en.jpg)](vorher/Merger_Voll_en.jpg) | [![Zusammenführer · Voll · EN nachher](nachher/Merger_Voll_en.jpg)](nachher/Merger_Voll_en.jpg) |
+
+<a id="ui-knoten"></a>
+
+## Knoten
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Knoten · Übersicht · DE | [![Knoten · Übersicht · DE vorher](vorher/Knoten_de.jpg)](vorher/Knoten_de.jpg) | [![Knoten · Übersicht · DE nachher](nachher/Knoten_de.jpg)](nachher/Knoten_de.jpg) |
+| Knoten · Übersicht · EN | [![Knoten · Übersicht · EN vorher](vorher/Knoten_en.jpg)](vorher/Knoten_en.jpg) | [![Knoten · Übersicht · EN nachher](nachher/Knoten_en.jpg)](nachher/Knoten_en.jpg) |
+| Knoten · Drei · DE | [![Knoten · Drei · DE vorher](vorher/Knoten_Drei_de.jpg)](vorher/Knoten_Drei_de.jpg) | [![Knoten · Drei · DE nachher](nachher/Knoten_Drei_de.jpg)](nachher/Knoten_Drei_de.jpg) |
+| Knoten · Drei · EN | [![Knoten · Drei · EN vorher](vorher/Knoten_Drei_en.jpg)](vorher/Knoten_Drei_en.jpg) | [![Knoten · Drei · EN nachher](nachher/Knoten_Drei_en.jpg)](nachher/Knoten_Drei_en.jpg) |
+| Knoten · Fluss · DE | [![Knoten · Fluss · DE vorher](vorher/Knoten_Fluss_de.jpg)](vorher/Knoten_Fluss_de.jpg) | [![Knoten · Fluss · DE nachher](nachher/Knoten_Fluss_de.jpg)](nachher/Knoten_Fluss_de.jpg) |
+| Knoten · Fluss · EN | [![Knoten · Fluss · EN vorher](vorher/Knoten_Fluss_en.jpg)](vorher/Knoten_Fluss_en.jpg) | [![Knoten · Fluss · EN nachher](nachher/Knoten_Fluss_en.jpg)](nachher/Knoten_Fluss_en.jpg) |
+| Knoten · Priorität · DE | [![Knoten · Priorität · DE vorher](vorher/Knoten_Prioritaet_de.jpg)](vorher/Knoten_Prioritaet_de.jpg) | [![Knoten · Priorität · DE nachher](nachher/Knoten_Prioritaet_de.jpg)](nachher/Knoten_Prioritaet_de.jpg) |
+| Knoten · Priorität · EN | [![Knoten · Priorität · EN vorher](vorher/Knoten_Prioritaet_en.jpg)](vorher/Knoten_Prioritaet_en.jpg) | [![Knoten · Priorität · EN nachher](nachher/Knoten_Prioritaet_en.jpg)](nachher/Knoten_Prioritaet_en.jpg) |
+| Knoten · Rang · DE | [![Knoten · Rang · DE vorher](vorher/Knoten_Rang_de.jpg)](vorher/Knoten_Rang_de.jpg) | [![Knoten · Rang · DE nachher](nachher/Knoten_Rang_de.jpg)](nachher/Knoten_Rang_de.jpg) |
+| Knoten · Rang · EN | [![Knoten · Rang · EN vorher](vorher/Knoten_Rang_en.jpg)](vorher/Knoten_Rang_en.jpg) | [![Knoten · Rang · EN nachher](nachher/Knoten_Rang_en.jpg)](nachher/Knoten_Rang_en.jpg) |
+| Knoten · Überlauf · DE | [![Knoten · Überlauf · DE vorher](vorher/Knoten_Ueberlauf_de.jpg)](vorher/Knoten_Ueberlauf_de.jpg) | [![Knoten · Überlauf · DE nachher](nachher/Knoten_Ueberlauf_de.jpg)](nachher/Knoten_Ueberlauf_de.jpg) |
+| Knoten · Überlauf · EN | [![Knoten · Überlauf · EN vorher](vorher/Knoten_Ueberlauf_en.jpg)](vorher/Knoten_Ueberlauf_en.jpg) | [![Knoten · Überlauf · EN nachher](nachher/Knoten_Ueberlauf_en.jpg)](nachher/Knoten_Ueberlauf_en.jpg) |
