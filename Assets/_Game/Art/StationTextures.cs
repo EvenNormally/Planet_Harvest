@@ -52,7 +52,8 @@ namespace PlanetHarvest.Art
         /// </summary>
         public static void Apply(Material material)
         {
-            if (!material) return;
+            // A player started with -nographics has no texture arrays, but still loads the station.
+            if (!material || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
             material.SetTexture(ArrayId, Surfaces);
             Shader.SetGlobalFloat(DetailId, detail ? 1 : 0);
         }

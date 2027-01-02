@@ -38,6 +38,7 @@ namespace PlanetHarvest.Mining
         private readonly float[] heardAt = new float[GroundBreak.Styles];
         private MaterialPropertyBlock block;
         private Material material;
+        private bool canDraw;
         private readonly GroundBreakMarks marks = new GroundBreakMarks();
         private EarthMining miner;
         private VoxelPlanet planet;
@@ -61,6 +62,8 @@ namespace PlanetHarvest.Mining
             material = asset ? new Material(asset) : new Material(Resources.Load<Shader>("GroundBreak"));
             material.name = "Bodenbrocken";
             material.enableInstancing = true;
+            // Keep the lifetime and sound of a break running even when the player has no graphics device.
+            canDraw = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null && SystemInfo.supportsInstancing;
             for (int i = 0; i < Shapes; i++)
             {
                 lumps[i] = Lump(i);
@@ -156,7 +159,7 @@ namespace PlanetHarvest.Mining
             if (!planet || !material) return;
             bool seen = Watch();
             // Runs after the planet's own LateUpdate: lumps taken in this frame are drawn at age 0, in their holes.
-            if (seen && count > 0) Draw();
+            if (seen && count > 0 && canDraw) Draw();
             else Drawn = 0;
             clock += Time.deltaTime;
             while (count > 0 && clock - born[first] >= pieces[first].Life)
