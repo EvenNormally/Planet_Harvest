@@ -377,6 +377,19 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(SorterRules.Splits(sorter.Config), "a new sorter sorts");
             Assert.IsNull(GameDriver.Find(PlanetHarvest.UI.SorterScreen.RatioName), "no slider while it sorts");
 
+            // The centre of every painted socket must be inside its actual trigger on the glass.
+            var port = PlanetHarvest.UI.DeviceArtLibrary.Get("Sortierer/Outlet");
+            Assert.IsNotNull(port);
+            for (int i = 0; i < SorterRules.Outlets; i++)
+            {
+                var control = GameDriver.Require(PlanetHarvest.UI.SorterScreen.MaterialPrefix + i).GetComponent<PlanetHarvest.UI.CasingDropdown>();
+                Assert.AreSame(port, control.Symbol.sprite);
+                Assert.AreSame(control.Symbol, control.Button.targetGraphic);
+                var socket = control.Symbol.rectTransform;
+                var area = (RectTransform)control.transform;
+                Assert.IsTrue(area.rect.Contains(area.InverseTransformPoint(socket.TransformPoint(socket.rect.center))), control.name);
+            }
+
             // Sorting: B names the first material on the page of the window, then takes the rest from A.
             yield return Choose(PlanetHarvest.UI.SorterScreen.MaterialsOption);
             GameDriver.Click(PlanetHarvest.UI.CasingPick.RowName + 0);

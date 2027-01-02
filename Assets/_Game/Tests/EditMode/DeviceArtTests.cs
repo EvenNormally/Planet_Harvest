@@ -1,0 +1,85 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using PlanetHarvest.Editor;
+using PlanetHarvest.UI;
+using UnityEditor;
+using UnityEngine;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>All device pictures are individual layers, available through the existing scene reference.</summary>
+    public sealed class DeviceArtTests
+    {
+        private const string Icons = "Assets/_Game/ScriptableObjects/IconLibrary.asset";
+
+        [Test]
+        public void EveryDeclaredLayerHasItsSourceAndItsUncompressedDoubleResolutionSprite()
+        {
+            var icons = AssetDatabase.LoadAssetAtPath<IconLibrary>(Icons);
+            var art = AssetDatabase.LoadAssetAtPath<DeviceArtLibrary>(DeviceGraphics.LibraryPath);
+            Assert.IsNotNull(art);
+            Assert.AreSame(art, icons.Devices);
+            Assert.IsNull(art.Find(null));
+            Assert.IsNull(art.Find("Unknown/Part"));
+            var paths = new HashSet<string>();
+            foreach (string line in File.ReadAllLines(DeviceGraphics.Manifest))
+            {
+                if (line.Length == 0 || line[0] == '#') continue;
+                var cells = line.Split('\t');
+                string key = cells[0];
+                Assert.IsTrue(paths.Add(key), key);
+                Assert.IsTrue(File.Exists("Docs/Art/Quellen/UI/" + key + ".png"), key);
+                var sprite = art.Find(key);
+                Assert.IsNotNull(sprite, key);
+                string path = DeviceGraphics.Folder + "/" + key + ".png";
+                Assert.AreEqual(path, AssetDatabase.GetAssetPath(sprite));
+                Assert.AreEqual(int.Parse(cells[1]) * CasingArt.Scale, sprite.texture.width, key);
+                Assert.AreEqual(int.Parse(cells[2]) * CasingArt.Scale, sprite.texture.height, key);
+                var settings = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.AreEqual(TextureImporterType.Sprite, settings.textureType, key);
+                Assert.AreEqual(SpriteImportMode.Single, settings.spriteImportMode, key);
+                Assert.AreEqual(TextureImporterCompression.Uncompressed, settings.textureCompression, key);
+                Assert.IsFalse(settings.mipmapEnabled || settings.isReadable, key);
+                Assert.IsTrue(settings.alphaIsTransparency && settings.sRGBTexture, key);
+            }
+            CollectionAssert.IsSubsetOf(new[] { "Sortierer/Hopper", "Sortierer/Manifold", "Sortierer/Outlet" }, paths);
+        }
+
+        [Test]
+        public void AnIncompleteSorterUsesTheOriginalRowsAndPipesTogether()
+        {
+            var before = GameIcons.Library;
+            var icons = ScriptableObject.CreateInstance<IconLibrary>();
+            var art = ScriptableObject.CreateInstance<DeviceArtLibrary>();
+            var root = new GameObject("Test", typeof(RectTransform));
+            try
+            {
+                var complete = AssetDatabase.LoadAssetAtPath<IconLibrary>(Icons).Devices;
+                art.Assign(new[]
+                {
+                    new DeviceArtLibrary.Part { Path = "Sortierer/Outlet", Image = complete.Find("Sortierer/Outlet") },
+                    new DeviceArtLibrary.Part { Path = "Sortierer/Hopper", Image = complete.Find("Sortierer/Hopper") }
+                });
+                icons.AssignDevices(art);
+                GameIcons.Library = icons;
+                var sorter = new SorterScreen();
+                sorter.Initialize(null, null, (RectTransform)root.transform, 0, 0, sorter.Size.x, sorter.Size.y);
+                Assert.IsNotNull(root.transform.Find(SorterScreen.PartName + "/Glas/Rohr"));
+                for (int i = 0; i < 3; i++)
+                {
+                    var trigger = root.transform.Find(SorterScreen.PartName + "/Seite:Sortieren/" + SorterScreen.MaterialPrefix + i);
+                    Assert.IsNotNull(trigger.GetComponent<CasingDropdown>());
+                    Assert.AreSame(CasingArt.Key, trigger.GetComponent<UnityEngine.UI.Image>().sprite);
+                }
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(icons);
+                Object.DestroyImmediate(art);
+            }
+        }
+    }
+}

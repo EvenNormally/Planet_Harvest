@@ -459,7 +459,13 @@ der Welt, Marken, Emote-Rad), ist „Feldgerät“ aus `UiKit`; **Menüs und Ger
 Abdruck neu (Datei löschen, Test einmal laufen lassen) und nennt das in `ENTSCHEIDUNGEN.md`.
 
 **Gehäuse (#594–#601), Menüs und Gerätefenster.** Rot lackierte Platte mit Gummipuffern, dunkles Glas für die Funktionsgrafik,
-Gummitasten, genau eine gelbe Haupttaste je Fenster. Alle Oberflächen sind prozedural (`CasingArt`, keine Bilddatei).
+Gummitasten, höchstens eine gelbe Haupttaste je Fenster. Lack, Glas, Tasten und Puffer bleiben prozedural (`CasingArt`).
+Ruhende Gerätebauteile dürfen auf dem Glas als eigene Bildschichten liegen (#643, #650). Das Menü
+**Planet Harvest → UI → Grafiken übernehmen** verarbeitet die Originale aus `Docs/Art/Quellen/UI/Geraete.tsv` mit
+`CasingArt.Scale` und indexiert die PNGs aus `Assets/_Game/Art/UI/<Fenster>`. Die Szene erreicht die
+`DeviceArtLibrary` über `IconLibrary.Devices`. Beim Aufbau lädt das Gesicht die Teile mit `DeviceArtLibrary.Get`.
+Fehlt ein benötigtes Teil, bleibt die bisherige Codegrafik bedienbar. Texte, Füllstände, Lampen, Fokus und Bewegung
+kommen zur Laufzeit hinzu. Beim Sortierer öffnet jede Buchse über `DiagramDropdown` ihre Liste direkt auf dem Glas.
 
 | Datei | Inhalt |
 | --- | --- |
@@ -469,6 +475,7 @@ Gummitasten, genau eine gelbe Haupttaste je Fenster. Alle Oberflächen sind proz
 | `UI/CasingControls` | `Key` (`KeyLook.Plain`/`Primary`, Symbol, Tastenkappe, `SetUsable`), `Dropdown` (bis 9 Einträge, `SetCaption`), `Switch`, `Stepper`, `Slider`, `Toggle`, `Check`, `Field`, `Scroll` + `ListRow` (sichtbare Laufleiste, folgt der Auswahl), `CasingMenu` (hinter „⋯“), `CasingBack` |
 | `UI/CasingGauges`, `UI/CasingShape` | `Dial` (Zeiger), `Readout` (Digitalwert), `Stat` (Kennwert-Kachel), `Bar`, `Scale`, `Path` (Rohr oder Strichlinie, `CasingFlow` lässt sie laufen), `Node`, `Pips`; Netze nur bei Wertänderung, Zeiger und Füllstände gleiten über `CasingGlide` (ohne Überschwingen, „Bewegung reduzieren“ schnappt) |
 | `UI/LocalizationCasing*` | Neue Texte, je Bereich eine Tabelle |
+| `Editor/DeviceGraphics`, `UI/DeviceArtLibrary` | Import und Zugriff auf gemalte Einzelteile über Pfade ohne Endung. Keine zweite Szene, keine Laufzeit-Dateizugriffe. |
 | `Editor/CasingSheet` | **Planet Harvest → UI → Kontrollblatt schreiben** → `Logs/ui-casing-N.png` |
 
 Regeln: Auf Lack steht nur `Cream`, Signalfarben nur auf Glas, Kachel, Mulde oder Gummi (#599, `CasingKitTests`). Auswahl nie durch

@@ -62,7 +62,7 @@ namespace PlanetHarvest.UI
         /// <summary>The dashes are seen only while something flows; a pipe that is linked is lighter than one that ends nowhere.</summary>
         internal static void Run(CasingFlow pipe, CasingFlow flow, bool linked, bool moving)
         {
-            pipe.Shape.color = linked ? CasingKit.GlassLine : CasingKit.Track;
+            if (pipe) pipe.Shape.color = linked ? CasingKit.GlassLine : CasingKit.Track;
             flow.Rate = moving ? 1.5f : 0;
             StoragePart.Show((RectTransform)flow.transform, moving);
         }
@@ -70,6 +70,8 @@ namespace PlanetHarvest.UI
         /// <summary>Lamp of a lane: dark = off, ochre = nothing can move here, green = runs, cyan = ready.</summary>
         internal static void Signal(Image lamp, bool on, bool warning, bool moving) =>
             CasingKit.SetLamp(lamp, !on ? CasingKit.Track : warning ? CasingKit.LampWarn : moving ? CasingKit.LampOk : CasingKit.Readout, false);
+
+        internal static string Letter(int index) => Localization.Text(index == 0 ? "flow.a" : index == 1 ? "flow.b" : index == 2 ? "flow.c" : "flow.d");
 
         /// <summary>Station of a flow that carries a letter or number instead of a picture.</summary>
         internal static void Station(RectTransform glass, string name, float x, float y, float size, string sign, Color colour)
@@ -95,10 +97,9 @@ namespace PlanetHarvest.UI
     /// Face of a sorter (part of the building window, ENTSCHEIDUNGEN.md #238, #594 ff.). On its glass the hopper with what
     /// waits inside, a bin per material (each has its own buffer in a sorter, a full bin turns its frame ochre), and pipes
     /// down to the outlets A/B/C, each with its lamp, its target, what it measures and what leaves there: the materials
-    /// when it sorts, the percent when it splits. Below the mode of the device and the priority, then a column of settings
-    /// under every outlet: its materials or "rest" (a list; the materials themselves are ticked on the page of the window
-    /// and sent once), its limit per minute, whether the others wait while it is blocked. When the device splits, the
-    /// ratio stands there as a bar with two handles (<see cref="RatioBar"/>). Modes of single outlets from older saves are
+    /// when it sorts, the percent when it splits. A socket opens its own list. Materials are ticked on the page of the
+    /// window and sent once. The limit per minute and the wait switch stay under each outlet. When the device splits,
+    /// the ratio bar with two handles (<see cref="RatioBar"/>) replaces the choices. Modes of single outlets from older saves are
     /// only named; the next choice replaces them. Every change goes through
     /// <see cref="EarthMining.ConfigureSorter(int, int[])"/> (a guest asks the host).
     /// </summary>
@@ -108,7 +109,7 @@ namespace PlanetHarvest.UI
         /// <summary>The two positions of the mode switch.</summary>
         public const string SortButton = "Sortierer:Sortieren", SplitButton = "Sortierer:Splitten";
         public const string HalvesButton = "Sortierer:5050", ThirdsButton = "Sortierer:Drittel", RatioName = "Sortierer:Verhältnis";
-        /// <summary>Row of an outlet that opens its choice: the rest, named materials, nothing.</summary>
+        /// <summary>Outlet control: the socket or the original row if the artwork is missing.</summary>
         public const string MaterialPrefix = "SorterMaterial:";
         public const int RestOption = 0, MaterialsOption = 1, OffOption = 2;
         public const string PriorityRow = "Sortierer:Auftrag", RatePrefix = "SorterRate:", WaitPrefix = "SorterWait:";
@@ -122,6 +123,15 @@ namespace PlanetHarvest.UI
         private const float HopperY = 8, HopperWidth = 384, HopperHeight = 46, BusY = 65, StationY = 76, StationSize = 40;
         private const float NameY = 119, StateY = 137, ServedY = 157, ServedIcon = 18, ServedInset = 12;
         private const float BinWidth = 25, BinIcon = 18, BinColumn = 5, BinsWidth = 300;
+        // The extra height on glass replaces the material row. Both modes keep the same window and control sizes.
+        private const float FaceHeight = ChoiceY - CasingKit.Gap, IntakeWidth = 310, IntakeHeight = 74, IntakeY = 4;
+        private const float WindowY = 24, WindowWidth = 232, WindowHeight = 24, CellWidth = 21, CellIcon = 16;
+        private const float ForkWidth = 422, ForkY = 69, ForkHeight = 36, FlowY = ForkY + 16;
+        private const float PortY = 96, PortSize = 56, PortMiddle = PortY + 31, FocusSize = 44;
+        private const float ValueY = 152, ValueHeight = 21, TargetY = 173, OutputY = 208, BarY = 183;
+        private const float SplitTargetY = 150, TargetHeight = 17;
+        private bool painted;
+        private Sprite intake, manifold, port;
 
         /// <summary>What waits inside of one material: its symbol and a column that is full at the buffer of a material.</summary>
         private sealed class Bin
@@ -135,8 +145,8 @@ namespace PlanetHarvest.UI
         private sealed class Outlet
         {
             // On the glass
-            public TextMeshProUGUI Name, State, Percent;
-            public Image Lamp;
+            public TextMeshProUGUI Name, State, Percent, Letter;
+            public Image Lamp, Socket;
             public CasingFlow Pipe, Flow;
             public readonly Image[] Served = new Image[Slots];
             // On the paint
@@ -175,15 +185,20 @@ namespace PlanetHarvest.UI
 
         protected override void Build(float w, float h)
         {
-            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, GlassHeight).rectTransform;
+            intake = DeviceArtLibrary.Get("Sortierer/Hopper");
+            manifold = DeviceArtLibrary.Get("Sortierer/Manifold");
+            port = DeviceArtLibrary.Get("Sortierer/Outlet");
+            painted = intake && manifold && port;
+            var glass = CasingKit.Pane(root, "Glas", 0, 0, w, painted ? FaceHeight : GlassHeight).rectTransform;
             sortPage = Page("Seite:Sortieren");
             splitPage = Page("Seite:Splitten");
             BuildGlass(glass);
 
-            mode = CasingControls.Switch(root, "Sortierer:Art", 0, ModeY, ModeWidth, CasingKit.Row, 2, at => Apply(SorterRules.WithDevice(Config, at == 1)));
+            float y = painted ? ChoiceY : ModeY;
+            mode = CasingControls.Switch(root, "Sortierer:Art", 0, y, ModeWidth, CasingKit.Row, 2, at => Apply(SorterRules.WithDevice(Config, at == 1)));
             mode.Buttons[0].name = SortButton;
             mode.Buttons[1].name = SplitButton;
-            priority = CasingControls.Dropdown(root, PriorityRow, ModeWidth + CasingKit.Gap, ModeY, w - ModeWidth - CasingKit.Gap, CasingKit.Row,
+            priority = CasingControls.Dropdown(root, PriorityRow, ModeWidth + CasingKit.Gap, y, w - ModeWidth - CasingKit.Gap, CasingKit.Row,
                 Localization.Text("sorter.precedence"));
             priority.Bind(() => 2, i => Localization.Text(i == 0 ? "sorter.equal" : "sorter.contractFirst"),
                 () => target.Id > 0 && SorterRules.ContractFirst(Config) ? 1 : 0, i => PickPriority(i == 1));
@@ -207,30 +222,55 @@ namespace PlanetHarvest.UI
 
         private void BuildGlass(RectTransform glass)
         {
-            const float middle = Width * .5f, spout = HopperY + HopperHeight - 2, into = StationY + 6;
-            Vector2 top = new Vector2(middle, spout), fork = new Vector2(middle, BusY);
-            trunkPipe = FlowFace.Route(glass, "Rohr", CasingKit.Track, false, 10, top, fork);
+            const float middle = Width * .5f;
+            float spout = painted ? IntakeY + IntakeHeight - 3 : HopperY + HopperHeight - 2;
+            float into = painted ? PortY + 5 : StationY + 6;
+            float bus = painted ? FlowY : BusY;
+            Vector2 top = new Vector2(middle, spout), fork = new Vector2(middle, bus);
+            if (painted)
+                CasingKit.Picture(glass, "Verteiler", manifold, (Width - ForkWidth) * .5f, ForkY, ForkWidth, ForkHeight, Color.white);
+            else trunkPipe = FlowFace.Route(glass, "Rohr", CasingKit.Track, false, 10, top, fork);
             for (int o = 0; o < outlets.Length; o++)
-                outlets[o] = new Outlet { Pipe = FlowFace.Route(glass, "Rohr", CasingKit.Track, false, 10, fork, new Vector2(Centre(o), BusY), new Vector2(Centre(o), into)) };
+            {
+                outlets[o] = new Outlet();
+                if (!painted)
+                    outlets[o].Pipe = FlowFace.Route(glass, "Rohr", CasingKit.Track, false, 10, fork, new Vector2(Centre(o), bus), new Vector2(Centre(o), into));
+            }
             // All dashes lie over all pipes.
             trunkFlow = FlowFace.Route(glass, "Fluss", CasingKit.Readout, true, 4, top, fork);
             for (int o = 0; o < outlets.Length; o++)
-                outlets[o].Flow = FlowFace.Route(glass, "Fluss", CasingKit.Readout, true, 4, fork, new Vector2(Centre(o), BusY), new Vector2(Centre(o), into));
+                outlets[o].Flow = FlowFace.Route(glass, "Fluss", CasingKit.Readout, true, 4, fork, new Vector2(Centre(o), bus), new Vector2(Centre(o), into));
 
-            var hopper = UiFaces.Container(glass, "Eingang", middle - HopperWidth * .5f, HopperY, HopperWidth, HopperHeight, false, .1f);
-            // The bins inside say what is full, not the hopper around them.
-            hopper.Full = 1;
+            if (painted)
+                CasingKit.Picture(glass, "Eingang", intake, middle - IntakeWidth * .5f, IntakeY, IntakeWidth, IntakeHeight, Color.white);
+            else
+            {
+                var hopper = UiFaces.Container(glass, "Eingang", middle - HopperWidth * .5f, HopperY, HopperWidth, HopperHeight, false, .1f);
+                hopper.Full = 1;
+            }
             BuildBins(glass);
 
             for (int o = 0; o < outlets.Length; o++)
             {
                 var row = outlets[o];
                 float x = Left(o), centre = Centre(o);
-                FlowFace.Station(glass, "Ausgang", centre - StationSize * .5f, StationY, StationSize, ((char)('A' + o)).ToString(), BuildingModels.OutletColor(o));
-                row.Lamp = CasingKit.Lamp(glass, "Lampe", centre + StationSize * .5f + 8, StationY + 13, 14);
+                if (painted)
+                {
+                    row.Socket = CasingKit.Picture(glass, "Ausgang", port, centre - PortSize * .5f, PortY, PortSize, PortSize, Color.white);
+                    row.Letter = CasingKit.Text(row.Socket.rectTransform, "Zeichen", 0, 6, PortSize, PortSize - 6, 24,
+                        CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+                    row.Letter.text = FlowFace.Letter(o);
+                    row.Lamp = CasingKit.Lamp(glass, "Lampe", centre - PortSize * .5f - 26, PortMiddle - 8, 16);
+                }
+                else
+                {
+                    FlowFace.Station(glass, "Ausgang", centre - StationSize * .5f, StationY, StationSize, FlowFace.Letter(o), BuildingModels.OutletColor(o));
+                    row.Lamp = CasingKit.Lamp(glass, "Lampe", centre + StationSize * .5f + 8, StationY + 13, 14);
+                }
                 row.Name = CasingKit.Text(glass, "Ziel", x + 6, NameY, Column - 12, 18, 14, CasingKit.Cream, TextRole.Caption, true, TextAlignmentOptions.Center);
                 row.State = CasingKit.Text(glass, "Zustand", x + 6, StateY, Column - 12, 17, 12, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
-                row.Percent = CasingKit.Text(splitPage, "Prozent", x + 6, StateY + 17, Column - 12, 26, 20, CasingKit.Readout, TextRole.Value, true,
+                row.Percent = CasingKit.Text(splitPage, "Prozent", painted ? centre + 30 : x + 6, painted ? PortMiddle - 13 : StateY + 17,
+                    painted ? 60 : Column - 12, 26, painted ? 17 : 20, CasingKit.Readout, TextRole.Value, true,
                     TextAlignmentOptions.Center);
                 for (int i = 0; i < Slots; i++)
                 {
@@ -242,25 +282,41 @@ namespace PlanetHarvest.UI
 
         private void BuildBins(RectTransform glass)
         {
-            var field = CasingKit.Box(glass, (Width - BinsWidth) * .5f, HopperY, BinsWidth, HopperHeight, Color.clear).rectTransform;
+            float width = painted ? WindowWidth : BinsWidth, height = painted ? WindowHeight : HopperHeight;
+            float size = painted ? CellIcon : BinIcon, column = painted ? 3 : BinColumn, meter = painted ? 18 : 32;
+            var field = CasingKit.Box(glass, (Width - width) * .5f, painted ? WindowY : HopperY, width, height, Color.clear).rectTransform;
             field.name = BinsName;
             for (int i = 0; i < bins.Length; i++)
             {
-                var bin = bins[i] = new Bin { Box = CasingKit.Box(field, 0, 0, BinWidth, HopperHeight, Color.clear).rectTransform };
+                var bin = bins[i] = new Bin { Box = CasingKit.Box(field, 0, 0, painted ? CellWidth : BinWidth, height, Color.clear).rectTransform };
                 bin.Box.name = "Fach";
-                bin.Symbol = CasingKit.Picture(bin.Box, "Material", null, 0, 11, BinIcon, BinIcon, Color.white);
-                bin.Full = CasingKit.Box(bin.Box, BinIcon, 4, BinColumn + 2, 34, CasingKit.LampWarn);
+                bin.Symbol = CasingKit.Picture(bin.Box, "Material", null, 0, painted ? 4 : 11, size, size, Color.white);
+                bin.Full = CasingKit.Box(bin.Box, size, painted ? 2 : 4, column + 2, meter + 2, CasingKit.LampWarn);
                 bin.Full.name = "Fach voll";
-                bin.Column = UiGauges.Column(bin.Box, "Füllung", BinIcon + 1, 5, BinColumn, 32, CasingKit.Readout);
+                bin.Column = UiGauges.Column(bin.Box, "Füllung", size + 1, painted ? 3 : 5, column, meter, CasingKit.Readout);
                 bin.Box.gameObject.SetActive(false);
             }
+        }
+
+        private CasingDropdown PortChoice(Outlet row, int outlet)
+        {
+            var hit = CasingKit.Box(sortPage, Left(outlet), PortY, Column, ValueY + ValueHeight - PortY, Color.clear);
+            hit.name = MaterialPrefix + outlet;
+            var frame = CasingKit.Picture(hit.rectTransform, "Fokus", UiKit.Ring, (Column - FocusSize) * .5f,
+                PortMiddle - PortY - FocusSize * .5f, FocusSize, FocusSize, CasingKit.Readout);
+            CasingKit.Picture(hit.rectTransform, "Pfeil", CasingArt.Glyph(CasingGlyph.ChevronDown),
+                Column * .5f + PortSize * .5f + 10, PortMiddle - PortY - 7, 14, 14, CasingKit.Cream);
+            var text = CasingKit.Text(hit.rectTransform, "Wert", 6, ValueY - PortY, Column - 12, ValueHeight, 16,
+                CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+            return CasingControls.DiagramDropdown(hit, row.Socket, frame, row.Letter, text);
         }
 
         /// <summary>The settings under an outlet.</summary>
         private void BuildSettings(Outlet row, int outlet)
         {
             float x = Left(outlet);
-            row.Choice = CasingControls.Dropdown(sortPage, MaterialPrefix + outlet, x, ChoiceY, Column, CasingKit.Row, ((char)('A' + outlet)).ToString());
+            row.Choice = painted ? PortChoice(row, outlet) :
+                CasingControls.Dropdown(sortPage, MaterialPrefix + outlet, x, ChoiceY, Column, CasingKit.Row, FlowFace.Letter(outlet));
             row.Choice.Bind(() => Options, OptionText, () => Chosen(outlet), option => Choose(outlet, option), OptionIcon);
             row.Rate = CasingControls.Stepper(root, RatePrefix + outlet, x, RateY, Column, RateHeight, () => Rate(outlet, -1), () => Rate(outlet, 1));
 
@@ -274,13 +330,14 @@ namespace PlanetHarvest.UI
         private void BuildRatio()
         {
             const float key = 84, slider = Width - 2 * (key + CasingKit.Gap), inset = 20;
-            var field = CasingKit.Sunk(splitPage, "Verhältnis", 0, ChoiceY, slider, CasingKit.Row).rectTransform;
+            float y = painted ? BarY : ChoiceY;
+            var field = CasingKit.Sunk(splitPage, "Verhältnis", 0, y, slider, CasingKit.Row).rectTransform;
             ratio = RatioBar.Make(field, RatioName, inset, 2, slider - 2 * inset, CasingKit.Row - 4);
             ratio.Moved += ShowRatio;
             ratio.Changed += () => Apply(SorterRules.WithSplit(Config, ratio.Share(0), ratio.Share(1), ratio.Share(2)));
-            halves = CasingControls.Key(splitPage, HalvesButton, slider + CasingKit.Gap, ChoiceY, key, CasingKit.Row, () => Preset(1, 1, 0), size: 14);
+            halves = CasingControls.Key(splitPage, HalvesButton, slider + CasingKit.Gap, y, key, CasingKit.Row, () => Preset(1, 1, 0), size: 14);
             // Exact thirds; the slider itself only knows steps of 5 %.
-            thirds = CasingControls.Key(splitPage, ThirdsButton, slider + key + 2 * CasingKit.Gap, ChoiceY, key, CasingKit.Row, () => Preset(1, 1, 1), size: 14);
+            thirds = CasingControls.Key(splitPage, ThirdsButton, slider + key + 2 * CasingKit.Gap, y, key, CasingKit.Row, () => Preset(1, 1, 1), size: 14);
         }
 
         // ------------------------------------------------------------------ changes
@@ -340,7 +397,7 @@ namespace PlanetHarvest.UI
             // The rest outlet still knows what it named before.
             int mask = now == SorterMode.Filter || now == SorterMode.Rest ? SorterRules.Mask(config, outlet) : 0;
             System.Array.Copy(listed, offered, listedCount);
-            window.Pick.Open(Localization.Format("sorter.pick", (char)('A' + outlet)), listedCount, i => offered[i].Name(), i => GameIcons.Material(offered[i]),
+            window.Pick.Open(Localization.Format("sorter.pick", FlowFace.Letter(outlet)), listedCount, i => offered[i].Name(), i => GameIcons.Material(offered[i]),
                 i => (mask & SorterRules.Bit(offered[i])) != 0, (states, count) => TakeMaterials(outlet, states, count));
         }
 
@@ -411,6 +468,18 @@ namespace PlanetHarvest.UI
             FillBins(building.Content);
             StoragePart.Show(sortPage, !splits);
             StoragePart.Show(splitPage, splits);
+            if (choicesNamed.Changed(splits ? 1 : 0))
+            {
+                for (int o = 0; o < outlets.Length; o++)
+                {
+                    var row = outlets[o];
+                    if (!splits || painted) FlowFace.Name(row.Choice, FlowFace.Letter(o));
+                    if (!painted) continue;
+                    float targetY = splits ? SplitTargetY : TargetY;
+                    row.Name.rectTransform.anchoredPosition = new Vector2(Left(o) + 6, -targetY);
+                    row.State.rectTransform.anchoredPosition = new Vector2(Left(o) + 6, -targetY - TargetHeight);
+                }
+            }
             if (splits) FillSplit(config);
             else FillSort(config, program);
             bool flows = false;
@@ -450,7 +519,8 @@ namespace PlanetHarvest.UI
             }
             if (binsPlaced == listedCount) return;
             binsPlaced = listedCount;
-            float step = Mathf.Min(34, BinsWidth / Mathf.Max(1, listedCount)), start = (BinsWidth - listedCount * step + step - BinWidth) * .5f;
+            float width = painted ? WindowWidth : BinsWidth, cell = painted ? CellWidth : BinWidth;
+            float step = Mathf.Min(34, width / Mathf.Max(1, listedCount)), start = (width - listedCount * step + step - cell) * .5f;
             for (int i = 0; i < bins.Length; i++)
             {
                 StoragePart.Show(bins[i].Box, i < listedCount);
@@ -481,11 +551,9 @@ namespace PlanetHarvest.UI
 
         private void FillSort(int[] config, FreightProgram program)
         {
-            bool name = choicesNamed.Changed(0);
             for (int o = 0; o < outlets.Length; o++)
             {
                 var row = outlets[o];
-                if (name) FlowFace.Name(row.Choice, row.Choice.Caption.text);
                 if (row.ChoiceSeen.Changed((long)SorterRules.Mode(config, o) << 32 | (uint)SorterRules.Mask(config, o), SorterRules.Weight(config, o)))
                     row.ChoiceText = ChoiceText(config, o, program);
                 row.Choice.Write(row.ChoiceText);
@@ -528,7 +596,7 @@ namespace PlanetHarvest.UI
                 if ((served & SorterRules.Bit(listed[i])) == 0) continue;
                 var picture = row.Served[used];
                 picture.sprite = GameIcons.Material(listed[i]);
-                picture.rectTransform.anchoredPosition = new Vector2(x + used * step, -ServedY);
+                picture.rectTransform.anchoredPosition = new Vector2(x + used * step, painted ? -OutputY : -ServedY);
                 StoragePart.Show(picture.rectTransform, true);
                 used++;
             }

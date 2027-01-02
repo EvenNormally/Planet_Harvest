@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 767b5fe2394c4834a9852612145cb3ca, type: 3}
+  m_Name: DeviceArtLibrary
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.UI.DeviceArtLibrary
+  parts:
+  - Path: Sortierer/Hopper
+    Image: {fileID: 21300000, guid: a3a964d1cf00c974ea6a2cd1b5b71d40, type: 3}
+  - Path: Sortierer/Manifold
+    Image: {fileID: 21300000, guid: ae2b1f1c1cd8ded41af2ea8b1fd79001, type: 3}
+  - Path: Sortierer/Outlet
+    Image: {fileID: 21300000, guid: 992cd25ced3e36549a03df0fa1081a50, type: 3}

@@ -1,0 +1,4 @@
+# Bildpfad ohne Endung, Breite, Höhe in Layoutpixeln, Einpassung (fit = proportional, axes = Kanten an die Anschlüsse legen).
+Sortierer/Hopper	310	74	axes
+Sortierer/Outlet	56	56	fit
+Sortierer/Manifold	422	36	axes

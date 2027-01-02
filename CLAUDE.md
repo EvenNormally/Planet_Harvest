@@ -218,7 +218,10 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Gerätefenster sind „Gehäuse“ (rote Lackplatte, Glasfeld, Gummitasten): Farben und Maße nur aus `CasingKit`, Fenster über
   `CasingFrame.Window` (Kopf, Unterseiten, „⋯“-Menü), Bedienteile aus `CasingControls` (Taste, Dropdown, Auswahlseite
   `CasingPick`, Schalter, Stepper, Schieber), Anzeigen aus `CasingGauges`/`CasingShape` (Zeiger, Digitalwert, Tank, Fluss);
-  Oberflächen malt `CasingArt` im Code, keine Bilddatei. Auf Lack steht nur Papierweiß, Signalfarben nur auf Glas und Gummi
+  Lack, Tasten, Glas und Puffer zeichnet `CasingArt`. Ruhende Gerätebauteile dürfen gemalt sein (#650). Originale unter
+  `Docs/Art/Quellen/UI` in `Geraete.tsv` eintragen und **Planet Harvest → UI → Grafiken übernehmen** ausführen.
+  Über `DeviceArtLibrary.Get` beim Aufbau lesen, fehlende Ebenen durch die Codegrafik ersetzen. Bewegungen und Zustände
+  zeichnet weiterhin das Gesicht. Auf Lack steht nur Papierweiß, Signalfarben nur auf Glas und Gummi
   (#599); je Fenster höchstens eine gelbe Haupttaste. Auswahl nie durch Durchklicken, sondern Dropdown oder Unterseite (#598);
   Esc/B geht über `CasingBack` erst aus Liste und Unterseite, dann schließt das Fenster. Tastatur und Gamepad gehen zeilenweise
   durch ein Fenster (`CasingNav`, #602): keine eigene Navigation je Fenster setzen. Kontrollblatt: **Planet Harvest →

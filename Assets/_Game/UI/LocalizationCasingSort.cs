@@ -10,6 +10,10 @@ namespace PlanetHarvest.UI
         /// </summary>
         private static readonly Dictionary<string, (string de, string en)> CasingSortTexts = new Dictionary<string, (string, string)>
         {
+            ["flow.a"] = ("A", "A"),
+            ["flow.b"] = ("B", "B"),
+            ["flow.c"] = ("C", "C"),
+            ["flow.d"] = ("D", "D"),
             ["sorter.precedence"] = ("Priorität", "Priority"),
             ["sorter.equal"] = ("Alles gleich", "All equal"),
             ["sorter.materials"] = ("{0} Materialien", "{0} materials"),

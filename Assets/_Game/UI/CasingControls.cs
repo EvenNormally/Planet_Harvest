@@ -277,6 +277,7 @@ namespace PlanetHarvest.UI
         private readonly List<Option> options = new List<Option>();
         private float width;
         private RectTransform seam;
+        private Image marker;
         private bool measured;
 
         private sealed class Option
@@ -320,7 +321,11 @@ namespace PlanetHarvest.UI
             if (Value.text != shown) Value.text = shown;
         }
 
-        internal void Initialize(float w) => width = w;
+        internal void Initialize(float w, Image indicator = null)
+        {
+            width = w;
+            marker = indicator;
+        }
 
         /// <summary>
         /// The name of the row, left of its value. The row measures it: a row that was built while its window was hidden,
@@ -331,6 +336,8 @@ namespace PlanetHarvest.UI
             caption ??= string.Empty;
             if (measured && Caption.text == caption) return;
             if (Caption.text != caption) Caption.text = caption;
+            // A diagram sets its own label positions instead of laying out a row around a seam.
+            if (marker) { measured = true; return; }
             // A text that never was visible measures wrong: such a measure does not count.
             measured = Caption.gameObject.activeInHierarchy;
             bool named = caption.Length > 0;
@@ -402,6 +409,7 @@ namespace PlanetHarvest.UI
             CasingBack.Enter(this, () => Close(true), () => this && list && list.gameObject.activeInHierarchy);
             var events = EventSystem.current;
             if (events) events.SetSelectedGameObject(options[Mathf.Clamp(now, 0, total - 1)].Button.gameObject);
+            if (marker) marker.enabled = true;
         }
 
         public void Close(bool reselect)
@@ -410,6 +418,7 @@ namespace PlanetHarvest.UI
             list.gameObject.SetActive(false);
             catcher.gameObject.SetActive(false);
             CasingBack.Leave(this);
+            if (marker) marker.enabled = false;
             if (reselect && EventSystem.current && Button && Button.gameObject.activeInHierarchy) EventSystem.current.SetSelectedGameObject(Button.gameObject);
         }
 
@@ -790,17 +799,7 @@ namespace PlanetHarvest.UI
             plate.name = name;
             plate.raycastTarget = true;
             CasingKit.Slice(plate, CasingArt.Key);
-            var button = plate.gameObject.AddComponent<Button>();
-            button.targetGraphic = plate;
-            var colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = colors.selectedColor = CasingKit.KeyHover;
-            colors.pressedColor = CasingKit.KeyDown;
-            colors.disabledColor = CasingKit.KeyOff;
-            colors.colorMultiplier = 1;
-            colors.fadeDuration = .07f;
-            button.colors = colors;
-            ButtonSound.Give(button, ButtonVoice.Tab);
+            var button = DropdownButton(plate, plate);
             var content = (RectTransform)new GameObject("Inhalt", typeof(RectTransform)).transform;
             content.SetParent(plate.rectTransform, false);
             CasingKit.Stretch(content, 0, 0, 0, 0);
@@ -818,6 +817,42 @@ namespace PlanetHarvest.UI
             dropdown.SetCaption(caption);
             button.onClick.AddListener(dropdown.Toggle);
             Focus(plate, content);
+            return dropdown;
+        }
+
+        private static Button DropdownButton(Image plate, Image graphic)
+        {
+            var button = plate.gameObject.AddComponent<Button>();
+            button.targetGraphic = graphic;
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = colors.selectedColor = CasingKit.KeyHover;
+            colors.pressedColor = CasingKit.KeyDown;
+            colors.disabledColor = CasingKit.KeyOff;
+            colors.colorMultiplier = 1;
+            colors.fadeDuration = .07f;
+            button.colors = colors;
+            ButtonSound.Give(button, ButtonVoice.Tab);
+            return button;
+        }
+
+        /// <summary>
+        /// The painted part and its label open the same list as a setting row. The face supplies a white focus mask
+        /// and places the labels. The hit area also sets the width and origin of the pop-up.
+        /// </summary>
+        public static CasingDropdown DiagramDropdown(Image hit, Image part, Image marker, TextMeshProUGUI caption, TextMeshProUGUI value)
+        {
+            hit.raycastTarget = true;
+            var button = DropdownButton(hit, part);
+            var dropdown = hit.gameObject.AddComponent<CasingDropdown>();
+            dropdown.Button = button;
+            dropdown.Initialize(hit.rectTransform.sizeDelta.x, marker);
+            dropdown.Symbol = part;
+            dropdown.Caption = caption;
+            dropdown.Value = value;
+            marker.enabled = false;
+            hit.gameObject.AddComponent<CasingFocus>().Frame = marker;
+            button.onClick.AddListener(dropdown.Toggle);
             return dropdown;
         }
 

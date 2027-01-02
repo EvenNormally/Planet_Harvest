@@ -11,10 +11,10 @@ namespace PlanetHarvest.Editor
         internal const string Root = "Docs/Art/Quellen/UI";
 
         /// <summary>
-        /// Fits the visible bounds into the target without changing the aspect ratio. Integrates pixel areas with
+        /// Fits the visible bounds proportionally unless each axis has fixed mount points. Integrates pixel areas with
         /// premultiplied alpha, so transparent RGB cannot bleed into a bright or dark edge.
         /// </summary>
-        internal static Color32[] Read(string path, int width, int height, float fill, bool stencil = false)
+        internal static Color32[] Read(string path, int width, int height, float fill, bool stencil = false, bool fitAxes = false)
         {
             var image = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
@@ -41,15 +41,18 @@ namespace PlanetHarvest.Editor
                     top = Math.Max(y, top);
                 }
                 if (right < left || top < bottom) throw new InvalidDataException("Empty image: " + path);
-                float step = Mathf.Max((right + 1 - left) / (float)width, (top + 1 - bottom) / (float)height) / fill;
-                float originX = (right + 1 + left - width * step) * .5f;
-                float originY = (top + 1 + bottom - height * step) * .5f;
+                float dx = (right + 1 - left) / (float)width, dyStep = (top + 1 - bottom) / (float)height;
+                if (!fitAxes) dx = dyStep = Mathf.Max(dx, dyStep);
+                dx /= fill;
+                dyStep /= fill;
+                float originX = (right + 1 + left - width * dx) * .5f;
+                float originY = (top + 1 + bottom - height * dyStep) * .5f;
                 var result = new Color32[width * height];
                 for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                 {
-                    float x0 = originX + x * step, y0 = originY + y * step;
-                    float x1 = x0 + step, y1 = y0 + step;
+                    float x0 = originX + x * dx, y0 = originY + y * dyStep;
+                    float x1 = x0 + dx, y1 = y0 + dyStep;
                     float alpha = 0, red = 0, green = 0, blue = 0;
                     for (int sy = Math.Max(0, Mathf.FloorToInt(y0)); sy < y1 && sy < h; sy++)
                     {
@@ -64,8 +67,8 @@ namespace PlanetHarvest.Editor
                             blue += pixel.b * weight;
                         }
                     }
-                    if (alpha < step * step * 2) continue;
-                    result[y * width + x] = new Color32(Byte(red / alpha), Byte(green / alpha), Byte(blue / alpha), Byte(alpha / (step * step)));
+                    if (alpha < dx * dyStep * 2) continue;
+                    result[y * width + x] = new Color32(Byte(red / alpha), Byte(green / alpha), Byte(blue / alpha), Byte(alpha / (dx * dyStep)));
                 }
                 return result;
             }

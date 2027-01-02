@@ -4,7 +4,7 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 0 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 16 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
 ## Symbole und Bilder
 
@@ -26,3 +26,24 @@ Die beiden Verzeichnisse enthalten 0 Spielaufnahmen je Stand und elf Kontrollbl�
 | Gehäuse · Blatt 1 | [![Gehäuse · Blatt 1 vorher](vorher/ui-casing-1.png)](vorher/ui-casing-1.png) | [![Gehäuse · Blatt 1 nachher](nachher/ui-casing-1.png)](nachher/ui-casing-1.png) |
 | Gehäuse · Blatt 2 | [![Gehäuse · Blatt 2 vorher](vorher/ui-casing-2.png)](vorher/ui-casing-2.png) | [![Gehäuse · Blatt 2 nachher](nachher/ui-casing-2.png)](nachher/ui-casing-2.png) |
 | Gehäuse · Blatt 3 | [![Gehäuse · Blatt 3 vorher](vorher/ui-casing-3.png)](vorher/ui-casing-3.png) | [![Gehäuse · Blatt 3 nachher](nachher/ui-casing-3.png)](nachher/ui-casing-3.png) |
+
+## Sortierer
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Sortierer · Übersicht · DE | [![Sortierer · Übersicht · DE vorher](vorher/Sorter_de.jpg)](vorher/Sorter_de.jpg) | [![Sortierer · Übersicht · DE nachher](nachher/Sorter_de.jpg)](nachher/Sorter_de.jpg) |
+| Sortierer · Übersicht · EN | [![Sortierer · Übersicht · EN vorher](vorher/Sorter_en.jpg)](vorher/Sorter_en.jpg) | [![Sortierer · Übersicht · EN nachher](nachher/Sorter_en.jpg)](nachher/Sorter_en.jpg) |
+| Sortierer · Auswahl · DE | [![Sortierer · Auswahl · DE vorher](vorher/Sorter_Auswahl_de.jpg)](vorher/Sorter_Auswahl_de.jpg) | [![Sortierer · Auswahl · DE nachher](nachher/Sorter_Auswahl_de.jpg)](nachher/Sorter_Auswahl_de.jpg) |
+| Sortierer · Auswahl · EN | [![Sortierer · Auswahl · EN vorher](vorher/Sorter_Auswahl_en.jpg)](vorher/Sorter_Auswahl_en.jpg) | [![Sortierer · Auswahl · EN nachher](nachher/Sorter_Auswahl_en.jpg)](nachher/Sorter_Auswahl_en.jpg) |
+| Sortierer · Blockiert · DE | [![Sortierer · Blockiert · DE vorher](vorher/Sorter_Blockiert_de.jpg)](vorher/Sorter_Blockiert_de.jpg) | [![Sortierer · Blockiert · DE nachher](nachher/Sorter_Blockiert_de.jpg)](nachher/Sorter_Blockiert_de.jpg) |
+| Sortierer · Blockiert · EN | [![Sortierer · Blockiert · EN vorher](vorher/Sorter_Blockiert_en.jpg)](vorher/Sorter_Blockiert_en.jpg) | [![Sortierer · Blockiert · EN nachher](nachher/Sorter_Blockiert_en.jpg)](nachher/Sorter_Blockiert_en.jpg) |
+| Sortierer · Fluss · DE | [![Sortierer · Fluss · DE vorher](vorher/Sorter_Fluss_de.jpg)](vorher/Sorter_Fluss_de.jpg) | [![Sortierer · Fluss · DE nachher](nachher/Sorter_Fluss_de.jpg)](nachher/Sorter_Fluss_de.jpg) |
+| Sortierer · Fluss · EN | [![Sortierer · Fluss · EN vorher](vorher/Sorter_Fluss_en.jpg)](vorher/Sorter_Fluss_en.jpg) | [![Sortierer · Fluss · EN nachher](nachher/Sorter_Fluss_en.jpg)](nachher/Sorter_Fluss_en.jpg) |
+| Sortierer · Ausgang gewählt · DE | [![Sortierer · Ausgang gewählt · DE vorher](vorher/Sorter_Gewaehlt_de.jpg)](vorher/Sorter_Gewaehlt_de.jpg) | [![Sortierer · Ausgang gewählt · DE nachher](nachher/Sorter_Gewaehlt_de.jpg)](nachher/Sorter_Gewaehlt_de.jpg) |
+| Sortierer · Ausgang gewählt · EN | [![Sortierer · Ausgang gewählt · EN vorher](vorher/Sorter_Gewaehlt_en.jpg)](vorher/Sorter_Gewaehlt_en.jpg) | [![Sortierer · Ausgang gewählt · EN nachher](nachher/Sorter_Gewaehlt_en.jpg)](nachher/Sorter_Gewaehlt_en.jpg) |
+| Sortierer · Material · DE | [![Sortierer · Material · DE vorher](vorher/Sorter_Material_de.jpg)](vorher/Sorter_Material_de.jpg) | [![Sortierer · Material · DE nachher](nachher/Sorter_Material_de.jpg)](nachher/Sorter_Material_de.jpg) |
+| Sortierer · Material · EN | [![Sortierer · Material · EN vorher](vorher/Sorter_Material_en.jpg)](vorher/Sorter_Material_en.jpg) | [![Sortierer · Material · EN nachher](nachher/Sorter_Material_en.jpg)](nachher/Sorter_Material_en.jpg) |
+| Sortierer · Splitten · DE | [![Sortierer · Splitten · DE vorher](vorher/Sorter_Splitten_de.jpg)](vorher/Sorter_Splitten_de.jpg) | [![Sortierer · Splitten · DE nachher](nachher/Sorter_Splitten_de.jpg)](nachher/Sorter_Splitten_de.jpg) |
+| Sortierer · Splitten · EN | [![Sortierer · Splitten · EN vorher](vorher/Sorter_Splitten_en.jpg)](vorher/Sorter_Splitten_en.jpg) | [![Sortierer · Splitten · EN nachher](nachher/Sorter_Splitten_en.jpg)](nachher/Sorter_Splitten_en.jpg) |
+| Sortierer · Verbunden · DE | [![Sortierer · Verbunden · DE vorher](vorher/Sorter_Verbunden_de.jpg)](vorher/Sorter_Verbunden_de.jpg) | [![Sortierer · Verbunden · DE nachher](nachher/Sorter_Verbunden_de.jpg)](nachher/Sorter_Verbunden_de.jpg) |
+| Sortierer · Verbunden · EN | [![Sortierer · Verbunden · EN vorher](vorher/Sorter_Verbunden_en.jpg)](vorher/Sorter_Verbunden_en.jpg) | [![Sortierer · Verbunden · EN nachher](nachher/Sorter_Verbunden_en.jpg)](nachher/Sorter_Verbunden_en.jpg) |

@@ -145,3 +145,15 @@ Rand in Grün und das Licht in Rot. Bei den emaillierten Zeichen soll die größ
 behalten. Licht sitzt an der linken oberen Kante. Aktionen, Maus und Gesten brauchen einen gleichmäßigen Strich
 und freie Zwischenräume. Hier sind Grün und Alpha gleich und Rot ist 128. Die sieben Zustandsformen auf dem
 Kontrollblatt stets in derselben Farbe und bei 38 Pixeln vergleichen.
+
+### Gemalte Funktionsgrafiken
+
+Ein Gerät hat einen ruhenden Körper und getrennte Bedien- und Anzeigeebenen. Die Teile folgen dem
+[Sortierer](Referenzen/UI/Sortierer.png) in Frontalansicht. Die obere linke Kante fängt das Licht, dunkle Fugen
+trennen die Baugruppen. Orange markiert die Fassungen der Technik. Kein Schriftzug, Zahlenwert, Leuchten oder
+Ladungszustand gehört ins Grundbild. Verbindungen überlagert der laufende Strich von `CasingFlow`, das Licht der
+Lampen kommt aus `CasingKit`. Eine weiße Maske zeigt den Fokus in der Signalfarbe auf Glas oder Gummi.
+
+Die Maße in `Docs/Art/Quellen/UI/Geraete.tsv` sind Layoutpixel. Der Import schreibt zwei Bildpunkte pro Achse und
+Layoutpixel. `fit` erhält die Proportionen. Bei festen Anschlusspunkten wie am Verteiler passt `axes` die sichtbaren
+Grenzen an das vorgegebene Rechteck an. Die transparenten Ränder fließen mit ihrer Deckung ins Flächenmittel ein.

@@ -21,6 +21,8 @@ namespace PlanetHarvest.UI
         [Tooltip("Indiziert mit MiningTool.")]
         [SerializeField] private Sprite[] tools = new Sprite[MiningTools.Count];
         [SerializeField] private Sprite scanner, blueprint, dynamite;
+        [SerializeField] private DeviceArtLibrary devices;
+        public DeviceArtLibrary Devices => devices;
         [Tooltip("Einträge des Bauplans (Gebäudekatalog, Lizenz, Bausatz): Kennung je Bild, parallel zu buildSprites.")]
         [SerializeField] private string[] buildIds = Array.Empty<string>();
         [SerializeField] private Sprite[] buildSprites = Array.Empty<Sprite>();
@@ -72,6 +74,8 @@ namespace PlanetHarvest.UI
         }
 
 #if UNITY_EDITOR
+        public void AssignDevices(DeviceArtLibrary library) => devices = library;
+
         /// <summary>Editor: assigns the material and equipment sprites.</summary>
         public void Assign(Sprite[] materialSprites, Sprite[] toolSprites, Sprite scannerSprite, Sprite blueprintSprite, Sprite dynamiteSprite)
         {

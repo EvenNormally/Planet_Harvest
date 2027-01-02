@@ -258,8 +258,8 @@ namespace PlanetHarvest.UI
                     float inset = Mathf.Min(HandleWidth * .5f, length * .25f);
                     label.rectTransform.anchoredPosition = new Vector2(from + inset, -BarInset);
                     label.rectTransform.sizeDelta = new Vector2(length - 2 * inset, label.rectTransform.sizeDelta.y);
-                    char letter = (char)('A' + o);
-                    label.text = share >= NumberFrom ? Localization.Format("sorter.part", letter, share) : letter.ToString();
+                    string letter = FlowFace.Letter(o);
+                    label.text = share >= NumberFrom ? Localization.Format("sorter.part", letter, share) : letter;
                 }
                 from += length;
             }
