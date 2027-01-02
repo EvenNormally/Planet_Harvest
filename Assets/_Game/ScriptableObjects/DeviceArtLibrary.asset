@@ -97,6 +97,10 @@ MonoBehaviour:
     Image: {fileID: 21300000, guid: 1e415954521408648b5df13b1b63a64e, type: 3}
   - Path: Vermessung/SurveyScope
     Image: {fileID: 21300000, guid: 47018e16a3559f447b1037bd488e8b25, type: 3}
+  - Path: Werkstatt/ServiceLift
+    Image: {fileID: 21300000, guid: d85b49fc6ae575343a73159dd0cebda9, type: 3}
+  - Path: Werkstatt/StopSwitch
+    Image: {fileID: 21300000, guid: a0739a4eea681de4eabefd15f8aec17a, type: 3}
   - Path: Zusammenfuehrer/Combiner
     Image: {fileID: 21300000, guid: 55930847224b5524b80133aff3b3f467, type: 3}
   - Path: Zusammenfuehrer/FeedTube

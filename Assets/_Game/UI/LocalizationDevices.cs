@@ -97,7 +97,8 @@ namespace PlanetHarvest.UI
             ["sheet.sender.away"] = ("{0} Drohnen unterwegs · {1} m³ bereit", "{0} drones in flight · {1} m³ ready"),
             ["sheet.sender.loading"] = ("Sammelt die nächste Ladung: {0} m³", "Collecting the next load: {0} m³"),
             ["sheet.workshop.free"] = ("Bereit für den nächsten Auftrag", "Ready for the next order"),
-            ["sheet.workshop.busy"] = ("Arbeitet an {0} Auftrag/Aufträgen", "Working on {0} order(s)"),
+            ["sheet.workshop.one"] = ("{0} Auftrag offen", "{0} open order"),
+            ["sheet.workshop.busy"] = ("{0} Aufträge offen", "{0} open orders"),
             ["sheet.depot.none"] = ("Noch keine Roboter aufgestellt", "No robots placed yet"),
             ["sheet.depot.robots"] = ("Roboter im Einsatz · {0} / {1}", "Robots working · {0} / {1}"),
             ["sheet.hub.none"] = ("Noch keine Pumpe gebaut", "No pump built yet"),
@@ -154,8 +155,8 @@ namespace PlanetHarvest.UI
                 "Walk up to a building and press [E]: its window tells you what it does and what is missing."),
 
             // Guide (tab "So geht's")
-            ["help.workshop"] = ("1.  Fahrzeug wählen und auf „Bauen“ klicken.\n2.  Kleine Fahrzeuge entstehen in der Bucht, große vor dem Tor.\n3.  Fertige Fahrzeuge hier weiter ausbauen.",
-                "1.  Choose a vehicle and click “Build”.\n2.  Small vehicles are built in the bay, large ones in front of the gate.\n3.  Upgrade finished vehicles here."),
+            ["help.workshop"] = ("1.  „Bestellen“ am Fahrzeug drücken. Der Stern setzt das Sparziel.\n2.  Kleine Fahrzeuge entstehen in der Bucht, große vor dem Tor.\n3.  Fahrzeuge im Ausbauraum der Station verbessern.",
+                "1.  Select “Order” on the vehicle. The star sets a savings goal.\n2.  Small vehicles are built in the bay, large ones in front of the gate.\n3.  Upgrade vehicles in the upgrade room on the station."),
             ["help.survey"] = ("1.  „Nächsten Fund zeigen“ drücken.\n2.  Lichtsäule und Kompass führen dich hin.\n3.  Stufe 2 sucht weiter und merkt sich mehr Funde.",
                 "1.  Press “Show nearest find”.\n2.  The light column and the compass lead you there.\n3.  Level 2 searches farther and remembers more finds."),
             ["help.buffer"] = ("1.  Eine Strahlkette hineinführen oder den Rucksack einlagern.\n2.  Abholen: mit dem Mast auf das Lager klicken, Masten bis zum Ziel setzen.\n3.  Das Lager fängt auf, was das Ziel gerade nicht schafft.",

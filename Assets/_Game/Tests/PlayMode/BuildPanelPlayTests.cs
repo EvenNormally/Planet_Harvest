@@ -638,14 +638,24 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.AreEqual(FieldMenu.Building, game.Miner.Menu, "the workshop opens from outside, too");
             GameDriver.Require(UI.WorkshopScreen.PartName);
+            var order = GameDriver.Require("Vehicle:HoverBike");
+            Assert.IsNotNull(GameDriver.Child(order, "Bild"), "the bike is part of the order key");
+            Assert.IsNotNull(GameDriver.Child(order, "Hebebühne"));
+            Assert.IsFalse(GameDriver.Child(order, "Montage").activeSelf, "no build progress before the order");
             yield return game.Press(Key.Escape);
 
             yield return OpenWorkshop(game);
             long credits = game.Miner.Elevator.Freight.Credits;
             int price = VehicleBay.Spec(kind).Price;
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            events.SetSelectedGameObject(order);
             GameDriver.Click("Vehicle:HoverBike");
             GameDriver.Click("Vehicle:HoverBike");
             yield return null;
+            Assert.IsTrue(GameDriver.Child(order, "Montage").activeSelf, "the lift shows the open order");
+            var cancel = GameDriver.Require("VehicleCancel:HoverBike");
+            Assert.IsNotNull(GameDriver.Child(cancel, "Stopptaste"));
+            Assert.AreSame(cancel, events.currentSelectedGameObject, "focus stays on this lift when the order is accepted");
             Assert.AreEqual(credits - price, game.Miner.Elevator.Freight.Credits, "charged once, with the order");
             yield return game.Press(Key.Escape);
 

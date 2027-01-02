@@ -342,7 +342,7 @@ namespace PlanetHarvest.UI
             ["building.mast.purpose"] = ("Trägt Material von einer Quelle zum Ziel: beide im Baumodus anklicken", "Carries material from a source to a target: click both in build mode"),
             ["building.hovernode.purpose"] = ("Schwebender Mk-IV-Knoten: sinkt nie, bis 12 m über dem Boden",
                 "Hovering Mk IV node: never sinks, up to 12 m above the ground"),
-            ["building.workshop.purpose"] = ("Baut und verbessert Fahrzeuge", "Builds and upgrades vehicles"),
+            ["building.workshop.purpose"] = ("Baut bestellte Fahrzeuge", "Builds vehicles to order"),
             ["building.robot.purpose"] = ("Baut kleine Felder gezielt ab, mit Materialfilter", "Mines small fields precisely, with a material filter"),
             ["building.survey.purpose"] = ("Zeigt das nächste Vorkommen", "Shows the nearest deposit"),
             ["building.buffer.purpose"] = ("Lagert gemischtes Material, mit Mindest- und Höchstbestand", "Stores mixed material, with minimum and maximum stock"),

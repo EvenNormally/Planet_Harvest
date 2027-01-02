@@ -253,6 +253,7 @@ namespace PlanetHarvest.UI
             {
                 if (key == "sheet.sender.away") key = "sheet.sender.one";
                 else if (key == "sheet.collector.flying") key = "sheet.collector.one";
+                else if (key == "sheet.workshop.busy") key = "sheet.workshop.one";
             }
             return Localization.Format(key, status.A, status.B, status.C);
         }

@@ -61,6 +61,7 @@ namespace PlanetHarvest.Tests
         [TestCase(typeof(CollectorPart), CollectorPart.PartName + "/Umgebung/Radar", "Sammler/ScannerDish", CollectorPart.PartName + "/" + CollectorPart.MaterialButton)]
         [TestCase(typeof(SurveyFace), SurveyFace.PartName + "/Umgebung/Radarfassung", "Vermessung/SurveyScope", SurveyFace.PartName + "/Umgebung/Radar/Strahl")]
         [TestCase(typeof(HangarFace), HangarFace.PartName + "/Auftrag/Gestein", "Hangar/RockIsland", HangarFace.PartName + "/Auftrag/Insel")]
+        [TestCase(typeof(WorkshopScreen), WorkshopScreen.PartName + "/Fahrzeuge/Liste/Ausschnitt/Zeilen/Fahrzeugkarte:HoverBike/Vehicle:HoverBike/Hebebühne", "Werkstatt/ServiceLift", WorkshopScreen.PartName + "/Fahrzeuge/Liste/Ausschnitt/Zeilen/Fahrzeugkarte:HoverBike/Vehicle:HoverBike")]
         public void DeviceBuildsWithItsPaintedPartAndWithoutTheLibrary(System.Type face, string paintedPath, string image, string originalPath)
         {
             var before = GameIcons.Library;
