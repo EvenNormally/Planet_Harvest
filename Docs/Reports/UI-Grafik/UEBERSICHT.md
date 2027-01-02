@@ -4,9 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 64 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 110 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
-[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock)
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore)
 
 ## Symbole und Bilder
 
@@ -120,3 +120,70 @@ Die beiden Verzeichnisse enthalten 64 Spielaufnahmen je Stand und elf Kontrollbl
 | Frachtdock · Pause · EN | [![Frachtdock · Pause · EN vorher](vorher/CargoDock_Pause_en.jpg)](vorher/CargoDock_Pause_en.jpg) | [![Frachtdock · Pause · EN nachher](nachher/CargoDock_Pause_en.jpg)](nachher/CargoDock_Pause_en.jpg) |
 | Frachtdock · Voll · DE | [![Frachtdock · Voll · DE vorher](vorher/CargoDock_Voll_de.jpg)](vorher/CargoDock_Voll_de.jpg) | [![Frachtdock · Voll · DE nachher](nachher/CargoDock_Voll_de.jpg)](nachher/CargoDock_Voll_de.jpg) |
 | Frachtdock · Voll · EN | [![Frachtdock · Voll · EN vorher](vorher/CargoDock_Voll_en.jpg)](vorher/CargoDock_Voll_en.jpg) | [![Frachtdock · Voll · EN nachher](nachher/CargoDock_Voll_en.jpg)](nachher/CargoDock_Voll_en.jpg) |
+
+<a id="ui-buffer"></a>
+
+## Pufferlager
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Pufferlager · Übersicht · DE | [![Pufferlager · Übersicht · DE vorher](vorher/Buffer_de.jpg)](vorher/Buffer_de.jpg) | [![Pufferlager · Übersicht · DE nachher](nachher/Buffer_de.jpg)](nachher/Buffer_de.jpg) |
+| Pufferlager · Übersicht · EN | [![Pufferlager · Übersicht · EN vorher](vorher/Buffer_en.jpg)](vorher/Buffer_en.jpg) | [![Pufferlager · Übersicht · EN nachher](nachher/Buffer_en.jpg)](nachher/Buffer_en.jpg) |
+| Pufferlager · Anschlüsse · DE | [![Pufferlager · Anschlüsse · DE vorher](vorher/Buffer_Anschluesse_de.jpg)](vorher/Buffer_Anschluesse_de.jpg) | [![Pufferlager · Anschlüsse · DE nachher](nachher/Buffer_Anschluesse_de.jpg)](nachher/Buffer_Anschluesse_de.jpg) |
+| Pufferlager · Anschlüsse · EN | [![Pufferlager · Anschlüsse · EN vorher](vorher/Buffer_Anschluesse_en.jpg)](vorher/Buffer_Anschluesse_en.jpg) | [![Pufferlager · Anschlüsse · EN nachher](nachher/Buffer_Anschluesse_en.jpg)](nachher/Buffer_Anschluesse_en.jpg) |
+| Pufferlager · Ausgang geschlossen · DE | [![Pufferlager · Ausgang geschlossen · DE vorher](vorher/Buffer_Aus_de.jpg)](vorher/Buffer_Aus_de.jpg) | [![Pufferlager · Ausgang geschlossen · DE nachher](nachher/Buffer_Aus_de.jpg)](nachher/Buffer_Aus_de.jpg) |
+| Pufferlager · Ausgang geschlossen · EN | [![Pufferlager · Ausgang geschlossen · EN vorher](vorher/Buffer_Aus_en.jpg)](vorher/Buffer_Aus_en.jpg) | [![Pufferlager · Ausgang geschlossen · EN nachher](nachher/Buffer_Aus_en.jpg)](nachher/Buffer_Aus_en.jpg) |
+| Pufferlager · Fluss · DE | [![Pufferlager · Fluss · DE vorher](vorher/Buffer_Fluss_de.jpg)](vorher/Buffer_Fluss_de.jpg) | [![Pufferlager · Fluss · DE nachher](nachher/Buffer_Fluss_de.jpg)](nachher/Buffer_Fluss_de.jpg) |
+| Pufferlager · Fluss · EN | [![Pufferlager · Fluss · EN vorher](vorher/Buffer_Fluss_en.jpg)](vorher/Buffer_Fluss_en.jpg) | [![Pufferlager · Fluss · EN nachher](nachher/Buffer_Fluss_en.jpg)](nachher/Buffer_Fluss_en.jpg) |
+| Pufferlager · Gesperrt · DE | [![Pufferlager · Gesperrt · DE vorher](vorher/Buffer_Gesperrt_de.jpg)](vorher/Buffer_Gesperrt_de.jpg) | [![Pufferlager · Gesperrt · DE nachher](nachher/Buffer_Gesperrt_de.jpg)](nachher/Buffer_Gesperrt_de.jpg) |
+| Pufferlager · Gesperrt · EN | [![Pufferlager · Gesperrt · EN vorher](vorher/Buffer_Gesperrt_en.jpg)](vorher/Buffer_Gesperrt_en.jpg) | [![Pufferlager · Gesperrt · EN nachher](nachher/Buffer_Gesperrt_en.jpg)](nachher/Buffer_Gesperrt_en.jpg) |
+| Pufferlager · Materialien · DE | [![Pufferlager · Materialien · DE vorher](vorher/Buffer_Materialien_de.jpg)](vorher/Buffer_Materialien_de.jpg) | [![Pufferlager · Materialien · DE nachher](nachher/Buffer_Materialien_de.jpg)](nachher/Buffer_Materialien_de.jpg) |
+| Pufferlager · Materialien · EN | [![Pufferlager · Materialien · EN vorher](vorher/Buffer_Materialien_en.jpg)](vorher/Buffer_Materialien_en.jpg) | [![Pufferlager · Materialien · EN nachher](nachher/Buffer_Materialien_en.jpg)](nachher/Buffer_Materialien_en.jpg) |
+| Pufferlager · Schichten · DE | [![Pufferlager · Schichten · DE vorher](vorher/Buffer_Schichten_de.jpg)](vorher/Buffer_Schichten_de.jpg) | [![Pufferlager · Schichten · DE nachher](nachher/Buffer_Schichten_de.jpg)](nachher/Buffer_Schichten_de.jpg) |
+| Pufferlager · Schichten · EN | [![Pufferlager · Schichten · EN vorher](vorher/Buffer_Schichten_en.jpg)](vorher/Buffer_Schichten_en.jpg) | [![Pufferlager · Schichten · EN nachher](nachher/Buffer_Schichten_en.jpg)](nachher/Buffer_Schichten_en.jpg) |
+| Pufferlager · Eisenerz gesperrt · DE | [![Pufferlager · Eisenerz gesperrt · DE vorher](vorher/Buffer_Sperre_de.jpg)](vorher/Buffer_Sperre_de.jpg) | [![Pufferlager · Eisenerz gesperrt · DE nachher](nachher/Buffer_Sperre_de.jpg)](nachher/Buffer_Sperre_de.jpg) |
+| Pufferlager · Eisenerz gesperrt · EN | [![Pufferlager · Eisenerz gesperrt · EN vorher](vorher/Buffer_Sperre_en.jpg)](vorher/Buffer_Sperre_en.jpg) | [![Pufferlager · Eisenerz gesperrt · EN nachher](nachher/Buffer_Sperre_en.jpg)](nachher/Buffer_Sperre_en.jpg) |
+| Pufferlager · Voll · DE | [![Pufferlager · Voll · DE vorher](vorher/Buffer_Voll_de.jpg)](vorher/Buffer_Voll_de.jpg) | [![Pufferlager · Voll · DE nachher](nachher/Buffer_Voll_de.jpg)](nachher/Buffer_Voll_de.jpg) |
+| Pufferlager · Voll · EN | [![Pufferlager · Voll · EN vorher](vorher/Buffer_Voll_en.jpg)](vorher/Buffer_Voll_en.jpg) | [![Pufferlager · Voll · EN nachher](nachher/Buffer_Voll_en.jpg)](nachher/Buffer_Voll_en.jpg) |
+
+<a id="ui-silo"></a>
+
+## Materialsilo
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Materialsilo · Übersicht · DE | [![Materialsilo · Übersicht · DE vorher](vorher/Silo_de.jpg)](vorher/Silo_de.jpg) | [![Materialsilo · Übersicht · DE nachher](nachher/Silo_de.jpg)](nachher/Silo_de.jpg) |
+| Materialsilo · Übersicht · EN | [![Materialsilo · Übersicht · EN vorher](vorher/Silo_en.jpg)](vorher/Silo_en.jpg) | [![Materialsilo · Übersicht · EN nachher](nachher/Silo_en.jpg)](nachher/Silo_en.jpg) |
+| Materialsilo · Anschlüsse · DE | [![Materialsilo · Anschlüsse · DE vorher](vorher/Silo_Anschluesse_de.jpg)](vorher/Silo_Anschluesse_de.jpg) | [![Materialsilo · Anschlüsse · DE nachher](nachher/Silo_Anschluesse_de.jpg)](nachher/Silo_Anschluesse_de.jpg) |
+| Materialsilo · Anschlüsse · EN | [![Materialsilo · Anschlüsse · EN vorher](vorher/Silo_Anschluesse_en.jpg)](vorher/Silo_Anschluesse_en.jpg) | [![Materialsilo · Anschlüsse · EN nachher](nachher/Silo_Anschluesse_en.jpg)](nachher/Silo_Anschluesse_en.jpg) |
+| Materialsilo · Auswahl · DE | [![Materialsilo · Auswahl · DE vorher](vorher/Silo_Auswahl_de.jpg)](vorher/Silo_Auswahl_de.jpg) | [![Materialsilo · Auswahl · DE nachher](nachher/Silo_Auswahl_de.jpg)](nachher/Silo_Auswahl_de.jpg) |
+| Materialsilo · Auswahl · EN | [![Materialsilo · Auswahl · EN vorher](vorher/Silo_Auswahl_en.jpg)](vorher/Silo_Auswahl_en.jpg) | [![Materialsilo · Auswahl · EN nachher](nachher/Silo_Auswahl_en.jpg)](nachher/Silo_Auswahl_en.jpg) |
+| Materialsilo · Material gewählt · DE | [![Materialsilo · Material gewählt · DE vorher](vorher/Silo_Gewaehlt_de.jpg)](vorher/Silo_Gewaehlt_de.jpg) | [![Materialsilo · Material gewählt · DE nachher](nachher/Silo_Gewaehlt_de.jpg)](nachher/Silo_Gewaehlt_de.jpg) |
+| Materialsilo · Material gewählt · EN | [![Materialsilo · Material gewählt · EN vorher](vorher/Silo_Gewaehlt_en.jpg)](vorher/Silo_Gewaehlt_en.jpg) | [![Materialsilo · Material gewählt · EN nachher](nachher/Silo_Gewaehlt_en.jpg)](nachher/Silo_Gewaehlt_en.jpg) |
+| Materialsilo · Mindest- und Höchstmenge · DE | [![Materialsilo · Mindest- und Höchstmenge · DE vorher](vorher/Silo_Grenzen_de.jpg)](vorher/Silo_Grenzen_de.jpg) | [![Materialsilo · Mindest- und Höchstmenge · DE nachher](nachher/Silo_Grenzen_de.jpg)](nachher/Silo_Grenzen_de.jpg) |
+| Materialsilo · Mindest- und Höchstmenge · EN | [![Materialsilo · Mindest- und Höchstmenge · EN vorher](vorher/Silo_Grenzen_en.jpg)](vorher/Silo_Grenzen_en.jpg) | [![Materialsilo · Mindest- und Höchstmenge · EN nachher](nachher/Silo_Grenzen_en.jpg)](nachher/Silo_Grenzen_en.jpg) |
+| Materialsilo · Materialien · DE | [![Materialsilo · Materialien · DE vorher](vorher/Silo_Materialien_de.jpg)](vorher/Silo_Materialien_de.jpg) | [![Materialsilo · Materialien · DE nachher](nachher/Silo_Materialien_de.jpg)](nachher/Silo_Materialien_de.jpg) |
+| Materialsilo · Materialien · EN | [![Materialsilo · Materialien · EN vorher](vorher/Silo_Materialien_en.jpg)](vorher/Silo_Materialien_en.jpg) | [![Materialsilo · Materialien · EN nachher](nachher/Silo_Materialien_en.jpg)](nachher/Silo_Materialien_en.jpg) |
+
+<a id="ui-greatstore"></a>
+
+## Industrie-Großlager
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Industrie-Großlager · Übersicht · DE | [![Industrie-Großlager · Übersicht · DE vorher](vorher/GreatStore_de.jpg)](vorher/GreatStore_de.jpg) | [![Industrie-Großlager · Übersicht · DE nachher](nachher/GreatStore_de.jpg)](nachher/GreatStore_de.jpg) |
+| Industrie-Großlager · Übersicht · EN | [![Industrie-Großlager · Übersicht · EN vorher](vorher/GreatStore_en.jpg)](vorher/GreatStore_en.jpg) | [![Industrie-Großlager · Übersicht · EN nachher](nachher/GreatStore_en.jpg)](nachher/GreatStore_en.jpg) |
+| Industrie-Großlager · Anschlüsse · DE | [![Industrie-Großlager · Anschlüsse · DE vorher](vorher/GreatStore_Anschluesse_de.jpg)](vorher/GreatStore_Anschluesse_de.jpg) | [![Industrie-Großlager · Anschlüsse · DE nachher](nachher/GreatStore_Anschluesse_de.jpg)](nachher/GreatStore_Anschluesse_de.jpg) |
+| Industrie-Großlager · Anschlüsse · EN | [![Industrie-Großlager · Anschlüsse · EN vorher](vorher/GreatStore_Anschluesse_en.jpg)](vorher/GreatStore_Anschluesse_en.jpg) | [![Industrie-Großlager · Anschlüsse · EN nachher](nachher/GreatStore_Anschluesse_en.jpg)](nachher/GreatStore_Anschluesse_en.jpg) |
+| Industrie-Großlager · Ausgang · DE | [![Industrie-Großlager · Ausgang · DE vorher](vorher/GreatStore_Ausgang_de.jpg)](vorher/GreatStore_Ausgang_de.jpg) | [![Industrie-Großlager · Ausgang · DE nachher](nachher/GreatStore_Ausgang_de.jpg)](nachher/GreatStore_Ausgang_de.jpg) |
+| Industrie-Großlager · Ausgang · EN | [![Industrie-Großlager · Ausgang · EN vorher](vorher/GreatStore_Ausgang_en.jpg)](vorher/GreatStore_Ausgang_en.jpg) | [![Industrie-Großlager · Ausgang · EN nachher](nachher/GreatStore_Ausgang_en.jpg)](nachher/GreatStore_Ausgang_en.jpg) |
+| Industrie-Großlager · Bestand · DE | [![Industrie-Großlager · Bestand · DE vorher](vorher/GreatStore_Bestand_de.jpg)](vorher/GreatStore_Bestand_de.jpg) | [![Industrie-Großlager · Bestand · DE nachher](nachher/GreatStore_Bestand_de.jpg)](nachher/GreatStore_Bestand_de.jpg) |
+| Industrie-Großlager · Bestand · EN | [![Industrie-Großlager · Bestand · EN vorher](vorher/GreatStore_Bestand_en.jpg)](vorher/GreatStore_Bestand_en.jpg) | [![Industrie-Großlager · Bestand · EN nachher](nachher/GreatStore_Bestand_en.jpg)](nachher/GreatStore_Bestand_en.jpg) |
+| Industrie-Großlager · Grenzwerte für Kernmaterial · DE | [![Industrie-Großlager · Grenzwerte für Kernmaterial · DE vorher](vorher/GreatStore_Kernmaterial_de.jpg)](vorher/GreatStore_Kernmaterial_de.jpg) | [![Industrie-Großlager · Grenzwerte für Kernmaterial · DE nachher](nachher/GreatStore_Kernmaterial_de.jpg)](nachher/GreatStore_Kernmaterial_de.jpg) |
+| Industrie-Großlager · Grenzwerte für Kernmaterial · EN | [![Industrie-Großlager · Grenzwerte für Kernmaterial · EN vorher](vorher/GreatStore_Kernmaterial_en.jpg)](vorher/GreatStore_Kernmaterial_en.jpg) | [![Industrie-Großlager · Grenzwerte für Kernmaterial · EN nachher](nachher/GreatStore_Kernmaterial_en.jpg)](nachher/GreatStore_Kernmaterial_en.jpg) |
+| Industrie-Großlager · Materialien · DE | [![Industrie-Großlager · Materialien · DE vorher](vorher/GreatStore_Materialien_de.jpg)](vorher/GreatStore_Materialien_de.jpg) | [![Industrie-Großlager · Materialien · DE nachher](nachher/GreatStore_Materialien_de.jpg)](nachher/GreatStore_Materialien_de.jpg) |
+| Industrie-Großlager · Materialien · EN | [![Industrie-Großlager · Materialien · EN vorher](vorher/GreatStore_Materialien_en.jpg)](vorher/GreatStore_Materialien_en.jpg) | [![Industrie-Großlager · Materialien · EN nachher](nachher/GreatStore_Materialien_en.jpg)](nachher/GreatStore_Materialien_en.jpg) |
+| Industrie-Großlager · Überlauf · DE | [![Industrie-Großlager · Überlauf · DE vorher](vorher/GreatStore_Ueberlauf_de.jpg)](vorher/GreatStore_Ueberlauf_de.jpg) | [![Industrie-Großlager · Überlauf · DE nachher](nachher/GreatStore_Ueberlauf_de.jpg)](nachher/GreatStore_Ueberlauf_de.jpg) |
+| Industrie-Großlager · Überlauf · EN | [![Industrie-Großlager · Überlauf · EN vorher](vorher/GreatStore_Ueberlauf_en.jpg)](vorher/GreatStore_Ueberlauf_en.jpg) | [![Industrie-Großlager · Überlauf · EN nachher](nachher/GreatStore_Ueberlauf_en.jpg)](nachher/GreatStore_Ueberlauf_en.jpg) |
+| Industrie-Großlager · Vierter Ausgang geschlossen · DE | [![Industrie-Großlager · Vierter Ausgang geschlossen · DE vorher](vorher/GreatStore_VierterAusgang_de.jpg)](vorher/GreatStore_VierterAusgang_de.jpg) | [![Industrie-Großlager · Vierter Ausgang geschlossen · DE nachher](nachher/GreatStore_VierterAusgang_de.jpg)](nachher/GreatStore_VierterAusgang_de.jpg) |
+| Industrie-Großlager · Vierter Ausgang geschlossen · EN | [![Industrie-Großlager · Vierter Ausgang geschlossen · EN vorher](vorher/GreatStore_VierterAusgang_en.jpg)](vorher/GreatStore_VierterAusgang_en.jpg) | [![Industrie-Großlager · Vierter Ausgang geschlossen · EN nachher](nachher/GreatStore_VierterAusgang_en.jpg)](nachher/GreatStore_VierterAusgang_en.jpg) |

@@ -35,6 +35,12 @@ namespace PlanetHarvest.UI
         // The glass, the switch below it.
         private const float Width = 520, GlassHeight = 360, Height = GlassHeight + CasingKit.Gap + CasingKit.Row;
         private const float Edge = 16, VesselWidth = 216, SideX = 250;
+        // Inspection windows in the three painted bodies, relative to the stock key.
+        private const float BodyHeight = 294, CaptionY = 298;
+        private static readonly Rect BufferWindow = new Rect(38, 79, 140, 171);
+        private static readonly Rect SiloWindow = new Rect(50, 74, 97, 183);
+        private static readonly Rect WarehouseWindow = new Rect(33, 59, 150, 195);
+        private const float Socket = 36, Ring = 30, SocketValueX = 44, ArrowSize = 14;
         // Both lists: headings above, the explanation below. The rows start ListX + 4 from the edge of the glass.
         private const float ListX = 8, ListY = 28, ListHeight = 286, HintY = ListY + ListHeight + 5, HintHeight = 34;
         private const float ListWidth = Width - ListX * 2, RowWidth = ListWidth - CasingControls.ScrollInset, HeadX = ListX + 4;
@@ -60,7 +66,7 @@ namespace PlanetHarvest.UI
         {
             public RectTransform Box;
             public int Line;
-            public Image Lamp;
+            public Image Lamp, Shutter;
             public TextMeshProUGUI Title, State, OnLabel;
             public string Named;
             public CasingDropdown Mode, Rank, Fill;
@@ -85,6 +91,10 @@ namespace PlanetHarvest.UI
         private Vessel vessel;
         private StockView stock;
         private CasingKey choose;
+        private Sprite buffer, siloBody, warehouse, socket, tube;
+        private Image body;
+        private Button stockKey;
+        private TextMeshProUGUI bodyCaption;
         private bool toTop;
         private int page = StockPage, shownStore;
 
@@ -95,7 +105,8 @@ namespace PlanetHarvest.UI
         protected override string ObjectName => PartName;
         public override Vector2 Size => new Vector2(Width, Height);
         public override bool Glazed => false;
-        public override GameObject First => choose.Object.activeInHierarchy ? choose.Object : pages.Buttons[PlaceOf(page)].gameObject;
+        public override GameObject First => stockKey && page == StockPage ? stockKey.gameObject
+            : choose != null && choose.Object.activeInHierarchy ? choose.Object : pages.Buttons[PlaceOf(page)].gameObject;
 
         private static int PlaceOf(int which) => System.Array.IndexOf(Order, which);
 
@@ -134,10 +145,50 @@ namespace PlanetHarvest.UI
         private void BuildStock(float w)
         {
             const float height = GlassHeight - Edge * 2;
-            vessel = UiFaces.Container(stockPage, VesselName, Edge, Edge, VesselWidth, height);
             stock = new StockView(stockPage, SideX, Edge, w - SideX - Edge, height, 40);
-            choose = CasingControls.Key(stockPage, ChooseButton, SideX, GlassHeight - Edge - CasingKit.KeyHeight, w - SideX - Edge, CasingKit.KeyHeight,
-                () => Page(MaterialPage), KeyLook.Plain, ButtonVoice.Tab);
+            buffer = DeviceArtLibrary.Get("Lager/BufferCabinet");
+            siloBody = DeviceArtLibrary.Get("Lager/SiloCabinet");
+            warehouse = DeviceArtLibrary.Get("Lager/WarehouseCabinet");
+            socket = DeviceArtLibrary.Get("Sortierer/Outlet");
+            tube = DeviceArtLibrary.Get("Zusammenfuehrer/FeedTube");
+            if (!buffer || !siloBody || !warehouse || !socket || !tube)
+            {
+                vessel = UiFaces.Container(stockPage, VesselName, Edge, Edge, VesselWidth, height);
+                choose = CasingControls.Key(stockPage, ChooseButton, SideX, GlassHeight - Edge - CasingKit.KeyHeight, w - SideX - Edge, CasingKit.KeyHeight,
+                    () => Page(MaterialPage), KeyLook.Plain, ButtonVoice.Tab);
+                return;
+            }
+
+            var hit = CasingKit.Box(stockPage, Edge, Edge, VesselWidth, height, Color.clear);
+            hit.name = ChooseButton;
+            body = CasingKit.Picture(hit.rectTransform, "Behälter", buffer, 0, 0, VesselWidth, BodyHeight, Color.white);
+            vessel = UiFaces.Container(hit.rectTransform, VesselName, BufferWindow.x, BufferWindow.y, BufferWindow.width, BufferWindow.height);
+            vessel.Wall = 0;
+            vessel.Chamfer = 10;
+            bodyCaption = CasingKit.Text(hit.rectTransform, "Beschriftung", 0, CaptionY, VesselWidth, height - CaptionY, 15,
+                CasingKit.Readout, TextRole.Value, true, TextAlignmentOptions.Center);
+            stockKey = CasingControls.DiagramKey(body, FocusMaterial, voice: ButtonVoice.Tab, hit: hit);
+        }
+
+        // Open the existing page on the silo's material or the first stored resource. An empty store starts at the top.
+        private void FocusMaterial()
+        {
+            var store = Store;
+            if (store == null) return;
+            var only = StorageRules.Only(Config);
+            Page(MaterialPage);
+            var events = EventSystem.current;
+            if (!events) return;
+            var first = materials[0];
+            for (int i = 0; i < materials.Length; i++)
+            {
+                var row = materials[i];
+                if (row.Material == MaterialId.None) break;
+                if (only != MaterialId.None ? row.Material != only : store.Content.AmountOf(row.Material) == 0) continue;
+                first = row;
+                break;
+            }
+            if (first.Material != MaterialId.None) events.SetSelectedGameObject(first.Allowed.gameObject);
         }
 
         private void BuildMaterials()
@@ -204,9 +255,10 @@ namespace PlanetHarvest.UI
             CasingKit.Picture(row.Box, "Richtung", IconKit.Get(outlet ? Icon.ActUnload : Icon.ActLoad), 33, 6, 16, 16, CasingKit.Dim);
             row.Title = CasingKit.Text(row.Box, "Name", 56, 4, 244, 20, 15, CasingKit.Cream, TextRole.Value, true);
             row.State = CasingKit.Text(row.Box, "Zustand", 304, 4, RowWidth - 312, 20, 13, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+            if (body) BuildValve(row, name + ":Art", index, outlet);
             if (outlet)
             {
-                row.Mode = Choice(row.Box, name + ":Art", ModeX, ModeWidth);
+                if (!body) row.Mode = Choice(row.Box, name + ":Art", ModeX, ModeWidth);
                 row.Mode.Bind(() => ModeKeys.Length, m => Localization.Text(ModeKeys[m]), () => (int)StorageRules.Mode(Known, index), m => SetMode(index, (OutletMode)m));
                 row.Fill = Choice(row.Box, name + ":Füllstand", FillX, FillWidth);
                 row.Fill.Bind(() => StorageRules.FillSteps.Length, s => Localization.Format("unit.percent", StorageRules.FillSteps[s]),
@@ -214,9 +266,13 @@ namespace PlanetHarvest.UI
             }
             else
             {
-                row.On = CasingControls.Toggle(row.Box, name + ":Art", ModeX + 6, ControlY + 6, () => SwitchInlet(index));
-                row.OnLabel = CasingKit.Text(row.Box, "An", ModeX + 62, ControlY, ModeWidth - 62, ControlHeight, 15, CasingKit.Cream, TextRole.Value, true);
-                Line(row.Box, "Rohr", CasingKit.Track, false, 8);
+                if (body) FlowFace.Tube(row.Box, tube, FillX + FillWidth * .5f, ControlY + ControlHeight * .5f, FillWidth - 12);
+                else
+                {
+                    row.On = CasingControls.Toggle(row.Box, name + ":Art", ModeX + 6, ControlY + 6, () => SwitchInlet(index));
+                    row.OnLabel = CasingKit.Text(row.Box, "An", ModeX + 62, ControlY, ModeWidth - 62, ControlHeight, 15, CasingKit.Cream, TextRole.Value, true);
+                    Line(row.Box, "Rohr", CasingKit.Track, false, 8);
+                }
                 row.Flow = Line(row.Box, "Fluss", CasingKit.Readout, true, 3);
             }
             row.Rank = Choice(row.Box, name + ":Vorrang", RankX, RankWidth);
@@ -227,6 +283,35 @@ namespace PlanetHarvest.UI
             CasingKit.Hair(row.Box, 6, LaneStep - 1, RowWidth - 12, 1);
             RowInView.Follow(portList, row.Box);
             return row;
+        }
+
+        private void BuildValve(PortRow row, string name, int index, bool outlet)
+        {
+            var hit = CasingKit.Box(row.Box, ModeX, ControlY, ModeWidth, ControlHeight, Color.clear);
+            hit.name = name;
+            var area = hit.rectTransform;
+            var valve = CasingKit.Picture(area, "Anschluss", socket, 0, 0, Socket, Socket, Color.white);
+            var focus = CasingKit.Picture(area, "Fokus", UiKit.Ring, 2, 4, Ring, Ring, CasingKit.Readout);
+            row.Shutter = CasingKit.Picture(area, "Ventil", null, 10, 12, 14, 14, CasingKit.Cream);
+            var label = CasingKit.Text(area, "Wert", SocketValueX, 0, ModeWidth - SocketValueX - ArrowSize - 8,
+                ControlHeight, 15, CasingKit.Cream, TextRole.Value, true);
+            if (outlet)
+            {
+                CasingKit.Picture(area, "Pfeil", CasingArt.Glyph(CasingGlyph.ChevronDown),
+                    ModeWidth - ArrowSize - 4, (ControlHeight - ArrowSize) * .5f, ArrowSize, ArrowSize, CasingKit.Cream);
+                row.Mode = CasingControls.DiagramDropdown(hit, valve, focus, row.Title, label);
+            }
+            else
+            {
+                row.OnLabel = label;
+                CasingControls.DiagramKey(valve, () => SwitchInlet(index), focus, hit: hit);
+            }
+        }
+
+        private static void SetValve(PortRow row, bool on)
+        {
+            row.Shutter.sprite = CasingArt.Glyph(on ? CasingGlyph.Check : CasingGlyph.Cross);
+            row.Shutter.color = on ? CasingKit.Readout : CasingKit.Cream;
         }
 
         private static CasingDropdown Choice(RectTransform box, string name, float x, float w) =>
@@ -440,8 +525,21 @@ namespace PlanetHarvest.UI
             vessel.SetMark(1, max > 0 ? Mathf.Min(1, max / whole) : -1);
 
             bool unset = silo && only == MaterialId.None;
-            choose.Show(unset);
-            if (unset) choose.SetText(Localization.Text("storage.head.choose"));
+            if (!body)
+            {
+                choose.Show(unset);
+                if (unset) choose.SetText(Localization.Text("storage.head.choose"));
+                return;
+            }
+            var image = silo ? siloBody : store.Kind == BuildingKind.GreatStore ? warehouse : buffer;
+            if (body.sprite != image)
+            {
+                body.sprite = image;
+                var pane = silo ? SiloWindow : store.Kind == BuildingKind.GreatStore ? WarehouseWindow : BufferWindow;
+                vessel.rectTransform.anchoredPosition = new Vector2(pane.x, -pane.y);
+                vessel.rectTransform.sizeDelta = pane.size;
+            }
+            Write(bodyCaption, Localization.Text(unset ? "storage.head.choose" : "storage.editLimits"));
         }
 
         private static bool Listed(MaterialId material) => HarvestInventory.IsResource(material) && material != MaterialId.Water;
@@ -547,7 +645,11 @@ namespace PlanetHarvest.UI
                 WriteState(row, chain != null ? StateMeasured : StateNoChain, rate);
                 row.State.color = chain == null && on ? CasingKit.LampWarn : CasingKit.Dim;
                 Light(row.Lamp, on, chain == null, Moving(mining, chain, rate));
-                if (row.ModeSeen.Changed((int)mode)) row.Mode.Refresh();
+                if (row.ModeSeen.Changed((int)mode))
+                {
+                    row.Mode.Refresh();
+                    if (body) SetValve(row, on);
+                }
                 FillLimits(row, StorageRules.OutletPriority(config, o), StorageRules.OutletRate(config, o));
                 int fill = StorageRules.OutletFill(config, o);
                 if (!row.FillSeen.Changed(fill)) continue;
@@ -584,9 +686,17 @@ namespace PlanetHarvest.UI
                 }
                 WriteState(row, on ? StateMeasured : StateClosed, rate);
                 Light(row.Lamp, on, false, moving);
-                row.Flow.Rate = moving ? 1.6f : 0;
-                row.Flow.Shape.color = moving ? CasingKit.Readout : CasingKit.Track;
-                row.On.Set(on);
+                if (body)
+                {
+                    FlowFace.Run(null, row.Flow, on, moving);
+                    SetValve(row, on);
+                }
+                else
+                {
+                    row.Flow.Rate = moving ? 1.6f : 0;
+                    row.Flow.Shape.color = moving ? CasingKit.Readout : CasingKit.Track;
+                    row.On.Set(on);
+                }
                 Write(row.OnLabel, Localization.Text(on ? "storage.on" : "storage.off"));
                 FillLimits(row, StorageRules.InletPriority(config, line), StorageRules.InletRate(config, line));
             }

@@ -9,3 +9,6 @@ Knoten/Coupling	62	26	axes
 Frachtdock/HaulBin	172	72	axes
 Frachtdock/DockBin	172	72	axes
 Frachtdock/FilterValve	84	84	fit
+Lager/BufferCabinet	216	294	fit
+Lager/SiloCabinet	216	294	fit
+Lager/WarehouseCabinet	216	294	fit

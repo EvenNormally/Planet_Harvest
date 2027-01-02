@@ -7,6 +7,7 @@ using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 
 namespace PlanetHarvest.Tests
@@ -53,6 +54,14 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(content.TryAdd(MaterialId.Stone, 60 * GameDriver.Unit));
             window.Redraw();
             Assert.AreEqual(1, face.Layers);
+            GameDriver.Click(StoragePart.ChooseButton);
+            yield return null;
+            Assert.AreEqual(StoragePart.MaterialPage, face.ShownPage);
+            var focus = EventSystem.current.currentSelectedGameObject;
+            Assert.IsTrue(focus && focus.name.StartsWith(StoragePart.MaterialPrefix));
+            Assert.AreEqual(MaterialId.Stone.Name(), GameDriver.TextOf(focus, "Name"), "the painted store leads to the stored resource");
+            GameDriver.Click(StoragePart.PagePrefix + StoragePart.StockPage);
+            yield return null;
             Assert.IsTrue(content.TryAdd(MaterialId.IronOre, 30 * GameDriver.Unit));
             Assert.IsTrue(content.TryAdd(MaterialId.CopperOre, 15 * GameDriver.Unit));
             window.Redraw();

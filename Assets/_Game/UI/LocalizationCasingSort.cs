@@ -6,7 +6,7 @@ namespace PlanetHarvest.UI
     {
         /// <summary>
         /// New texts of the "Gehäuse" look (ENTSCHEIDUNGEN.md #594 ff.) for the device faces: sorter, merger, junction
-        /// mast, cargo dock. German is the authoring language.
+        /// mast, cargo dock and stores. German is the authoring language.
         /// </summary>
         private static readonly Dictionary<string, (string de, string en)> CasingSortTexts = new Dictionary<string, (string, string)>
         {
@@ -21,6 +21,7 @@ namespace PlanetHarvest.UI
             ["sorter.halves"] = ("50 : 50", "50 : 50"),
             ["sorter.thirds"] = ("1 : 1 : 1", "1 : 1 : 1"),
             ["merger.free"] = ("Eingang frei", "Inlet free"),
+            ["storage.editLimits"] = ("Grenzwerte einstellen", "Set limits"),
             ["dock.cargo"] = ("Material", "Material"),
             ["dock.all"] = ("Alle Materialien", "All materials"),
         };
