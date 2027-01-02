@@ -48,6 +48,7 @@ namespace PlanetHarvest.Tests
 
         [TestCase(typeof(MergerPart), MergerPart.PartName + "/Glas/" + MergerPart.RowPrefix + "0", "Sortierer/Outlet", MergerPart.PartName + "/Einstellungen/" + MergerPart.RowPrefix + "0")]
         [TestCase(typeof(JunctionPart), JunctionPart.PartName + "/Glas/Mastkopf", "Knoten/LoopHead", JunctionPart.PartName + "/Glas/Warteschleife")]
+        [TestCase(typeof(DockPart), DockPart.PartName + "/Glas/" + DockPart.MaterialButton + "/Filter", "Frachtdock/FilterValve", DockPart.PartName + "/" + DockPart.MaterialButton)]
         public void DeviceBuildsWithItsPaintedPartAndWithoutTheLibrary(System.Type face, string paintedPath, string image, string originalPath)
         {
             var before = GameIcons.Library;

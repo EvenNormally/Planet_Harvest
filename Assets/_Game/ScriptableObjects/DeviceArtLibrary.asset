@@ -13,6 +13,12 @@ MonoBehaviour:
   m_Name: DeviceArtLibrary
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.UI.DeviceArtLibrary
   parts:
+  - Path: Frachtdock/DockBin
+    Image: {fileID: 21300000, guid: 84ffedf1ce927064288fcef65551a8d5, type: 3}
+  - Path: Frachtdock/FilterValve
+    Image: {fileID: 21300000, guid: 93d24044e9ee82844b170bb71da38cde, type: 3}
+  - Path: Frachtdock/HaulBin
+    Image: {fileID: 21300000, guid: 249b8c391bebf2b47b6a6390152438f0, type: 3}
   - Path: Knoten/Coupling
     Image: {fileID: 21300000, guid: d97fd9d6917d447478624d9b6d70bd54, type: 3}
   - Path: Knoten/LoopHead

@@ -4,9 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 44 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 64 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
-[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten)
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock)
 
 ## Symbole und Bilder
 
@@ -83,13 +83,40 @@ Die beiden Verzeichnisse enthalten 44 Spielaufnahmen je Stand und elf Kontrollbl
 | --- | --- | --- |
 | Knoten · Übersicht · DE | [![Knoten · Übersicht · DE vorher](vorher/Knoten_de.jpg)](vorher/Knoten_de.jpg) | [![Knoten · Übersicht · DE nachher](nachher/Knoten_de.jpg)](nachher/Knoten_de.jpg) |
 | Knoten · Übersicht · EN | [![Knoten · Übersicht · EN vorher](vorher/Knoten_en.jpg)](vorher/Knoten_en.jpg) | [![Knoten · Übersicht · EN nachher](nachher/Knoten_en.jpg)](nachher/Knoten_en.jpg) |
-| Knoten · Drei · DE | [![Knoten · Drei · DE vorher](vorher/Knoten_Drei_de.jpg)](vorher/Knoten_Drei_de.jpg) | [![Knoten · Drei · DE nachher](nachher/Knoten_Drei_de.jpg)](nachher/Knoten_Drei_de.jpg) |
-| Knoten · Drei · EN | [![Knoten · Drei · EN vorher](vorher/Knoten_Drei_en.jpg)](vorher/Knoten_Drei_en.jpg) | [![Knoten · Drei · EN nachher](nachher/Knoten_Drei_en.jpg)](nachher/Knoten_Drei_en.jpg) |
+| Knoten · Drei Abgänge · DE | [![Knoten · Drei Abgänge · DE vorher](vorher/Knoten_Drei_de.jpg)](vorher/Knoten_Drei_de.jpg) | [![Knoten · Drei Abgänge · DE nachher](nachher/Knoten_Drei_de.jpg)](nachher/Knoten_Drei_de.jpg) |
+| Knoten · Drei Abgänge · EN | [![Knoten · Drei Abgänge · EN vorher](vorher/Knoten_Drei_en.jpg)](vorher/Knoten_Drei_en.jpg) | [![Knoten · Drei Abgänge · EN nachher](nachher/Knoten_Drei_en.jpg)](nachher/Knoten_Drei_en.jpg) |
 | Knoten · Fluss · DE | [![Knoten · Fluss · DE vorher](vorher/Knoten_Fluss_de.jpg)](vorher/Knoten_Fluss_de.jpg) | [![Knoten · Fluss · DE nachher](nachher/Knoten_Fluss_de.jpg)](nachher/Knoten_Fluss_de.jpg) |
 | Knoten · Fluss · EN | [![Knoten · Fluss · EN vorher](vorher/Knoten_Fluss_en.jpg)](vorher/Knoten_Fluss_en.jpg) | [![Knoten · Fluss · EN nachher](nachher/Knoten_Fluss_en.jpg)](nachher/Knoten_Fluss_en.jpg) |
 | Knoten · Priorität · DE | [![Knoten · Priorität · DE vorher](vorher/Knoten_Prioritaet_de.jpg)](vorher/Knoten_Prioritaet_de.jpg) | [![Knoten · Priorität · DE nachher](nachher/Knoten_Prioritaet_de.jpg)](nachher/Knoten_Prioritaet_de.jpg) |
 | Knoten · Priorität · EN | [![Knoten · Priorität · EN vorher](vorher/Knoten_Prioritaet_en.jpg)](vorher/Knoten_Prioritaet_en.jpg) | [![Knoten · Priorität · EN nachher](nachher/Knoten_Prioritaet_en.jpg)](nachher/Knoten_Prioritaet_en.jpg) |
-| Knoten · Rang · DE | [![Knoten · Rang · DE vorher](vorher/Knoten_Rang_de.jpg)](vorher/Knoten_Rang_de.jpg) | [![Knoten · Rang · DE nachher](nachher/Knoten_Rang_de.jpg)](nachher/Knoten_Rang_de.jpg) |
-| Knoten · Rang · EN | [![Knoten · Rang · EN vorher](vorher/Knoten_Rang_en.jpg)](vorher/Knoten_Rang_en.jpg) | [![Knoten · Rang · EN nachher](nachher/Knoten_Rang_en.jpg)](nachher/Knoten_Rang_en.jpg) |
+| Knoten · Geänderte Reihenfolge · DE | [![Knoten · Geänderte Reihenfolge · DE vorher](vorher/Knoten_Rang_de.jpg)](vorher/Knoten_Rang_de.jpg) | [![Knoten · Geänderte Reihenfolge · DE nachher](nachher/Knoten_Rang_de.jpg)](nachher/Knoten_Rang_de.jpg) |
+| Knoten · Geänderte Reihenfolge · EN | [![Knoten · Geänderte Reihenfolge · EN vorher](vorher/Knoten_Rang_en.jpg)](vorher/Knoten_Rang_en.jpg) | [![Knoten · Geänderte Reihenfolge · EN nachher](nachher/Knoten_Rang_en.jpg)](nachher/Knoten_Rang_en.jpg) |
 | Knoten · Überlauf · DE | [![Knoten · Überlauf · DE vorher](vorher/Knoten_Ueberlauf_de.jpg)](vorher/Knoten_Ueberlauf_de.jpg) | [![Knoten · Überlauf · DE nachher](nachher/Knoten_Ueberlauf_de.jpg)](nachher/Knoten_Ueberlauf_de.jpg) |
 | Knoten · Überlauf · EN | [![Knoten · Überlauf · EN vorher](vorher/Knoten_Ueberlauf_en.jpg)](vorher/Knoten_Ueberlauf_en.jpg) | [![Knoten · Überlauf · EN nachher](nachher/Knoten_Ueberlauf_en.jpg)](nachher/Knoten_Ueberlauf_en.jpg) |
+
+<a id="ui-cargodock"></a>
+
+## Frachtdock
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Frachtdock · Übersicht · DE | [![Frachtdock · Übersicht · DE vorher](vorher/CargoDock_de.jpg)](vorher/CargoDock_de.jpg) | [![Frachtdock · Übersicht · DE nachher](nachher/CargoDock_de.jpg)](nachher/CargoDock_de.jpg) |
+| Frachtdock · Übersicht · EN | [![Frachtdock · Übersicht · EN vorher](vorher/CargoDock_en.jpg)](vorher/CargoDock_en.jpg) | [![Frachtdock · Übersicht · EN nachher](nachher/CargoDock_en.jpg)](nachher/CargoDock_en.jpg) |
+| Frachtdock · Bestand · DE | [![Frachtdock · Bestand · DE vorher](vorher/CargoDock_Bestand_de.jpg)](vorher/CargoDock_Bestand_de.jpg) | [![Frachtdock · Bestand · DE nachher](nachher/CargoDock_Bestand_de.jpg)](nachher/CargoDock_Bestand_de.jpg) |
+| Frachtdock · Bestand · EN | [![Frachtdock · Bestand · EN vorher](vorher/CargoDock_Bestand_en.jpg)](vorher/CargoDock_Bestand_en.jpg) | [![Frachtdock · Bestand · EN nachher](nachher/CargoDock_Bestand_en.jpg)](nachher/CargoDock_Bestand_en.jpg) |
+| Frachtdock · Blockiert · DE | [![Frachtdock · Blockiert · DE vorher](vorher/CargoDock_Blockiert_de.jpg)](vorher/CargoDock_Blockiert_de.jpg) | [![Frachtdock · Blockiert · DE nachher](nachher/CargoDock_Blockiert_de.jpg)](nachher/CargoDock_Blockiert_de.jpg) |
+| Frachtdock · Blockiert · EN | [![Frachtdock · Blockiert · EN vorher](vorher/CargoDock_Blockiert_en.jpg)](vorher/CargoDock_Blockiert_en.jpg) | [![Frachtdock · Blockiert · EN nachher](nachher/CargoDock_Blockiert_en.jpg)](nachher/CargoDock_Blockiert_en.jpg) |
+| Frachtdock · Entladen · DE | [![Frachtdock · Entladen · DE vorher](vorher/CargoDock_Entlaedt_de.jpg)](vorher/CargoDock_Entlaedt_de.jpg) | [![Frachtdock · Entladen · DE nachher](nachher/CargoDock_Entlaedt_de.jpg)](nachher/CargoDock_Entlaedt_de.jpg) |
+| Frachtdock · Entladen · EN | [![Frachtdock · Entladen · EN vorher](vorher/CargoDock_Entlaedt_en.jpg)](vorher/CargoDock_Entlaedt_en.jpg) | [![Frachtdock · Entladen · EN nachher](nachher/CargoDock_Entlaedt_en.jpg)](nachher/CargoDock_Entlaedt_en.jpg) |
+| Frachtdock · Filter · DE | [![Frachtdock · Filter · DE vorher](vorher/CargoDock_Filter_de.jpg)](vorher/CargoDock_Filter_de.jpg) | [![Frachtdock · Filter · DE nachher](nachher/CargoDock_Filter_de.jpg)](nachher/CargoDock_Filter_de.jpg) |
+| Frachtdock · Filter · EN | [![Frachtdock · Filter · EN vorher](vorher/CargoDock_Filter_en.jpg)](vorher/CargoDock_Filter_en.jpg) | [![Frachtdock · Filter · EN nachher](nachher/CargoDock_Filter_en.jpg)](nachher/CargoDock_Filter_en.jpg) |
+| Frachtdock · Stellplatz frei · DE | [![Frachtdock · Stellplatz frei · DE vorher](vorher/CargoDock_KeinFahrzeug_de.jpg)](vorher/CargoDock_KeinFahrzeug_de.jpg) | [![Frachtdock · Stellplatz frei · DE nachher](nachher/CargoDock_KeinFahrzeug_de.jpg)](nachher/CargoDock_KeinFahrzeug_de.jpg) |
+| Frachtdock · Stellplatz frei · EN | [![Frachtdock · Stellplatz frei · EN vorher](vorher/CargoDock_KeinFahrzeug_en.jpg)](vorher/CargoDock_KeinFahrzeug_en.jpg) | [![Frachtdock · Stellplatz frei · EN nachher](nachher/CargoDock_KeinFahrzeug_en.jpg)](nachher/CargoDock_KeinFahrzeug_en.jpg) |
+| Frachtdock · Laden · DE | [![Frachtdock · Laden · DE vorher](vorher/CargoDock_Laden_de.jpg)](vorher/CargoDock_Laden_de.jpg) | [![Frachtdock · Laden · DE nachher](nachher/CargoDock_Laden_de.jpg)](nachher/CargoDock_Laden_de.jpg) |
+| Frachtdock · Laden · EN | [![Frachtdock · Laden · EN vorher](vorher/CargoDock_Laden_en.jpg)](vorher/CargoDock_Laden_en.jpg) | [![Frachtdock · Laden · EN nachher](nachher/CargoDock_Laden_en.jpg)](nachher/CargoDock_Laden_en.jpg) |
+| Frachtdock · Material · DE | [![Frachtdock · Material · DE vorher](vorher/CargoDock_Material_de.jpg)](vorher/CargoDock_Material_de.jpg) | [![Frachtdock · Material · DE nachher](nachher/CargoDock_Material_de.jpg)](nachher/CargoDock_Material_de.jpg) |
+| Frachtdock · Material · EN | [![Frachtdock · Material · EN vorher](vorher/CargoDock_Material_en.jpg)](vorher/CargoDock_Material_en.jpg) | [![Frachtdock · Material · EN nachher](nachher/CargoDock_Material_en.jpg)](nachher/CargoDock_Material_en.jpg) |
+| Frachtdock · Pause · DE | [![Frachtdock · Pause · DE vorher](vorher/CargoDock_Pause_de.jpg)](vorher/CargoDock_Pause_de.jpg) | [![Frachtdock · Pause · DE nachher](nachher/CargoDock_Pause_de.jpg)](nachher/CargoDock_Pause_de.jpg) |
+| Frachtdock · Pause · EN | [![Frachtdock · Pause · EN vorher](vorher/CargoDock_Pause_en.jpg)](vorher/CargoDock_Pause_en.jpg) | [![Frachtdock · Pause · EN nachher](nachher/CargoDock_Pause_en.jpg)](nachher/CargoDock_Pause_en.jpg) |
+| Frachtdock · Voll · DE | [![Frachtdock · Voll · DE vorher](vorher/CargoDock_Voll_de.jpg)](vorher/CargoDock_Voll_de.jpg) | [![Frachtdock · Voll · DE nachher](nachher/CargoDock_Voll_de.jpg)](nachher/CargoDock_Voll_de.jpg) |
+| Frachtdock · Voll · EN | [![Frachtdock · Voll · EN vorher](vorher/CargoDock_Voll_en.jpg)](vorher/CargoDock_Voll_en.jpg) | [![Frachtdock · Voll · EN nachher](nachher/CargoDock_Voll_en.jpg)](nachher/CargoDock_Voll_en.jpg) |

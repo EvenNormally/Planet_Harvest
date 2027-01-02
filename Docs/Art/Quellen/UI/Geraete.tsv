@@ -6,3 +6,6 @@ Zusammenfuehrer/Combiner	136	146	axes
 Zusammenfuehrer/FeedTube	96	14	axes
 Knoten/LoopHead	148	142	axes
 Knoten/Coupling	62	26	axes
+Frachtdock/HaulBin	172	72	axes
+Frachtdock/DockBin	172	72	axes
+Frachtdock/FilterValve	84	84	fit
