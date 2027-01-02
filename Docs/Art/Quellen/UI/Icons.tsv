@@ -62,3 +62,10 @@ Build_wall	Build_wall
 Build_waterbeam	Build_hopper
 Build_window	Build_window
 Build_workshop	Build_workshop
+Vehicle_HoverBike	Vehicle_HoverBike
+Vehicle_HoverHauler	Vehicle_HoverHauler
+Vehicle_GiantDrill	Vehicle_GiantDrill
+Vehicle_BucketWheel	Vehicle_BucketWheel
+Vehicle_DriftCollector	Vehicle_DriftCollector
+Vehicle_CrystalCrawler	Vehicle_CrystalCrawler
+Vehicle_Leviathan	Vehicle_Leviathan

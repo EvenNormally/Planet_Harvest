@@ -6,8 +6,8 @@ using UnityEngine;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Pictures rendered from the game's own models (Editor/IconBaker: same camera, light, finish and outline for all,
-    /// the finish of the game, #482): one per material, hand tool (the alien ones too), vehicle and build plan entry
+    /// Pictures based on the game's own models. PaintedIcons imports the artwork listed in Icons.tsv (#643),
+    /// IconBaker renders the other sprites (#482). One per material, hand tool, vehicle and build plan entry
     /// (building catalogue, beam licence, construction kit), the scanner, the dynamite stick and the build plan itself
     /// (a sheet with a pen). Next to them one silhouette per thing symbol of <see cref="Icon"/>, from which
     /// <see cref="IconKit"/> draws its one-colour symbols. HUD, hotbar, inventory, shop and build panel use the same
@@ -24,7 +24,7 @@ namespace PlanetHarvest.UI
         [Tooltip("Einträge des Bauplans (Gebäudekatalog, Lizenz, Bausatz): Kennung je Bild, parallel zu buildSprites.")]
         [SerializeField] private string[] buildIds = Array.Empty<string>();
         [SerializeField] private Sprite[] buildSprites = Array.Empty<Sprite>();
-        [Tooltip("Indiziert mit VehicleKind (Planet Harvest/Fahrzeug-Bilder backen).")]
+        [Tooltip("Indiziert mit VehicleKind. Das Menü „Gemalte Icons übernehmen“ aktualisiert die Bilder.")]
         [SerializeField] private Sprite[] vehicles = Array.Empty<Sprite>();
         [Tooltip("Umrisse der Ding-Symbole: Name des Icon-Werts je Bild, parallel zu glyphSprites.")]
         [SerializeField] private string[] glyphNames = Array.Empty<string>();
@@ -38,10 +38,10 @@ namespace PlanetHarvest.UI
         public Sprite Blueprint => blueprint;
         public Sprite Dynamite => dynamite;
 
-        /// <summary>Baked three-quarter view of a vehicle (workshop cards), or null when none was baked.</summary>
+        /// <summary>Three-quarter view of a vehicle for the workshop cards, or null when missing.</summary>
         public Sprite Vehicle(Vehicles.VehicleKind kind) => vehicles != null && (uint)kind < (uint)vehicles.Length ? vehicles[(int)kind] : null;
 
-        /// <summary>Baked picture of a build plan entry (catalogue id, "beam", construction part id), or null. No allocation.</summary>
+        /// <summary>Picture of a build plan entry (catalogue id, "beam", construction part id), or null. No allocation.</summary>
         public Sprite Build(string id)
         {
             if (string.IsNullOrEmpty(id) || buildIds == null || buildSprites == null) return null;
@@ -72,7 +72,7 @@ namespace PlanetHarvest.UI
         }
 
 #if UNITY_EDITOR
-        /// <summary>Editor: assigns baked sprites (IconBaker).</summary>
+        /// <summary>Editor: assigns the material and equipment sprites.</summary>
         public void Assign(Sprite[] materialSprites, Sprite[] toolSprites, Sprite scannerSprite, Sprite blueprintSprite, Sprite dynamiteSprite)
         {
             materials = materialSprites;
@@ -82,7 +82,7 @@ namespace PlanetHarvest.UI
             dynamite = dynamiteSprite;
         }
 
-        /// <summary>Editor: assigns the baked build plan pictures (IconBaker); both arrays have the same length.</summary>
+        /// <summary>Editor: assigns the build plan pictures; both arrays have the same length.</summary>
         public void AssignBuild(string[] ids, Sprite[] sprites)
         {
             if (ids == null || sprites == null || ids.Length != sprites.Length)
@@ -91,7 +91,7 @@ namespace PlanetHarvest.UI
             buildSprites = sprites;
         }
 
-        /// <summary>Editor: assigns the baked vehicle pictures (IconBaker), indexed by VehicleKind.</summary>
+        /// <summary>Editor: assigns the vehicle pictures, indexed by VehicleKind.</summary>
         public void AssignVehicles(Sprite[] sprites) => vehicles = sprites ?? Array.Empty<Sprite>();
 
         /// <summary>Editor: assigns the baked silhouettes (IconBaker); both arrays have the same length.</summary>
@@ -175,7 +175,7 @@ namespace PlanetHarvest.UI
             Build(choice == BuildChoice.Robot ? "robot" : hopperBuilt ? "mast" : "hopper");
 
         /// <summary>
-        /// Picture of a build plan entry (build panel cards, hotbar pins): the baked three-quarter view; without one a flat
+        /// Picture of a build plan entry (build panel cards, hotbar pins): the three-quarter view; without one a flat
         /// symbol of its kind. Never null.
         /// </summary>
         public static Sprite Build(string id)

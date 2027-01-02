@@ -65,6 +65,29 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(painted.BakeOutputs("Build_waterbeam", true, null).picture);
         }
 
+        [Test]
+        public void VehicleBakesKeepAllSevenPaintedSprites()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            var painted = new PaintedIcons();
+            var kinds = new[]
+            {
+                Vehicles.VehicleKind.HoverBike, Vehicles.VehicleKind.HoverHauler, Vehicles.VehicleKind.GiantDrill,
+                Vehicles.VehicleKind.BucketWheel, Vehicles.VehicleKind.DriftCollector, Vehicles.VehicleKind.CrystalCrawler,
+                Vehicles.VehicleKind.Leviathan
+            };
+            foreach (var kind in kinds)
+            {
+                string name = IconBaker.VehiclePrefix + kind;
+                Assert.IsFalse(painted.BakeOutputs(name, true, GameIcons.Symbol(kind)).picture, name);
+                var sprite = library.Vehicle(kind);
+                Assert.IsNotNull(sprite, name);
+                Assert.AreEqual("Assets/_Game/Art/Icons/" + name + ".png", AssetDatabase.GetAssetPath(sprite));
+                Assert.AreEqual(256, sprite.texture.width, name);
+                Assert.AreEqual(256, sprite.texture.height, name);
+            }
+        }
+
         private static List<string> BuildIds()
         {
             var ids = new List<string>();
