@@ -90,6 +90,41 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void BuildPlanKeepsBothActionsWithAndWithoutThePaintedDesk(bool painted)
+        {
+            var before = GameIcons.Library;
+            var root = new GameObject("Test", typeof(RectTransform));
+            try
+            {
+                GameIcons.Library = painted ? AssetDatabase.LoadAssetAtPath<IconLibrary>(Icons) : null;
+                var panel = root.AddComponent<BuildPanel>();
+                panel.Initialize(null, (RectTransform)root.transform);
+                var buttons = root.GetComponentsInChildren<UnityEngine.UI.Button>(true);
+                var place = System.Array.Find(buttons, b => b.name == BuildPanel.PlaceName);
+                var pin = System.Array.Find(buttons, b => b.name == BuildPanel.PinName);
+                Assert.IsNotNull(place);
+                Assert.IsNotNull(pin);
+                var bed = place.transform.Find("Bautisch");
+                var socket = pin.transform.Find("Fassung");
+                Assert.AreEqual(painted, bed != null);
+                Assert.AreEqual(painted, socket != null);
+                if (painted)
+                {
+                    Assert.AreSame(DeviceArtLibrary.Get("Bauplan/PlanBed"), bed.GetComponent<UnityEngine.UI.Image>().sprite);
+                    Assert.AreSame(DeviceArtLibrary.Get("Bauplan/QuickSocket"), socket.GetComponent<UnityEngine.UI.Image>().sprite);
+                    Assert.AreSame(bed.GetComponent<UnityEngine.UI.Image>(), place.targetGraphic);
+                    Assert.AreSame(socket.GetComponent<UnityEngine.UI.Image>(), pin.targetGraphic);
+                }
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                Object.DestroyImmediate(root);
+            }
+        }
+
         [Test]
         public void AnIncompleteSorterUsesTheOriginalRowsAndPipesTogether()
         {

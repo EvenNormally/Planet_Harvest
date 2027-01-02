@@ -47,3 +47,5 @@ Werkstatt/ServiceLift	110	24	axes
 Werkstatt/StopSwitch	34	34	fit
 Teleporter/TransitArch	178	148	fit
 Teleporter/ArrivalPortal	124	124	fit
+Bauplan/PlanBed	144	31	axes
+Bauplan/QuickSocket	46	46	fit

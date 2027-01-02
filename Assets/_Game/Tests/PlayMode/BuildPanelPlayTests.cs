@@ -102,6 +102,9 @@ namespace PlanetHarvest.Tests
             yield return OpenPanel(game);
             var panel = GameDriver.Require("Baupanel");
             Assert.IsNotEmpty(GameDriver.TextOf(panel, "Guthaben"));
+            var place = GameDriver.Require(UI.BuildPanel.PlaceName);
+            Assert.IsNotNull(GameDriver.Child(place, "Bautisch"));
+            Assert.IsNotNull(GameDriver.Child(place, "Bild"));
             GameDriver.Require("Abbauen");
             foreach (var category in CategoryIds) GameDriver.Require("BuildCategory:" + category);
             // No card for water lines: a chain takes its medium from its source, the mast card builds both.
@@ -242,11 +245,16 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Player.HotbarKind.Pin, entry.Kind);
             Assert.AreEqual("buffer", entry.Pin);
             string caption = UI.HotbarView.PinCaption("buffer");
-            Assert.AreEqual(caption, GameDriver.TextOf(GameDriver.Require("HotbarSlot:" + slot), "Inhalt"));
+            var filledSlot = GameDriver.Require(UI.BuildPanel.SlotPrefix + slot);
+            Assert.AreEqual(caption, GameDriver.TextOf(filledSlot, "Inhalt"));
+            var thumbnail = GameDriver.Child(filledSlot, "Bild").GetComponent<Image>();
+            Assert.IsTrue(thumbnail.enabled);
+            Assert.AreSame(UI.HotbarView.PinIcon("buffer"), thumbnail.sprite);
             // Esc only leaves the overlay (EarthMining asks BuildPanel.Modal), a second Esc closes the panel.
             yield return game.Press(Key.Escape);
             Assert.IsNotNull(GameDriver.Find("Baupanel"), "Esc in the overlay keeps the build plan open");
             Assert.IsTrue(Details(panel).activeInHierarchy, "back to the detail view");
+            Assert.AreEqual("9", GameDriver.TextOf(GameDriver.Require(UI.BuildPanel.PinName), "Belegung"));
             Assert.IsFalse(GameDriver.BuildPanel.HotbarOverlayOpen);
             yield return game.Press(Key.Escape);
             Assert.IsNull(GameDriver.Find("Baupanel"));
@@ -286,6 +294,59 @@ namespace PlanetHarvest.Tests
             GameDriver.Click("HotbarZuweisen");
             yield return null;
             Assert.IsNull(GameDriver.Find("HotbarZuweisung"));
+        }
+
+        [UnityTest]
+        public IEnumerator Pnl06_ReturningFromAShortcutNeverStartsAPreviewAndThePadReachesRemove()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            yield return OpenPanel(game);
+            GameDriver.SelectBuild("buffer");
+            yield return null;
+            yield return game.Press(Key.M);
+            yield return game.Press(Key.Digit9);
+            Assert.AreEqual("buffer", game.Miner.Pins.Get(8));
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            events.SetSelectedGameObject(GameDriver.Require("HotbarZurück"));
+            yield return game.Press(Key.Enter);
+            Assert.IsFalse(GameDriver.BuildPanel.HotbarOverlayOpen);
+            Assert.AreEqual(FieldMenu.Build, game.Miner.Menu);
+            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active);
+
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                IEnumerator Tap(GamepadButton button)
+                {
+                    InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(button));
+                    yield return null;
+                    yield return null;
+                    InputSystem.QueueStateEvent(pad, new GamepadState());
+                    yield return null;
+                    yield return null;
+                }
+                yield return Tap(GamepadButton.West);
+                Assert.IsTrue(GameDriver.BuildPanel.HotbarOverlayOpen);
+                Assert.AreEqual(UI.BuildPanel.SlotPrefix + "8", events.currentSelectedGameObject.name);
+                yield return Tap(GamepadButton.DpadDown);
+                Assert.AreEqual(UI.BuildPanel.UnpinName, events.currentSelectedGameObject.name);
+                yield return Tap(GamepadButton.South);
+                Assert.IsNull(game.Miner.Pins.Get(8));
+                yield return Tap(GamepadButton.East);
+                Assert.IsFalse(GameDriver.BuildPanel.HotbarOverlayOpen);
+                Assert.AreEqual(FieldMenu.Build, game.Miner.Menu);
+                Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active);
+                yield return Tap(GamepadButton.South);
+                Assert.AreEqual(BuildChoice.Buffer, game.Miner.Planner.Active);
+                yield return Tap(GamepadButton.East);
+                Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(pad);
+            }
         }
 
         [UnityTest]

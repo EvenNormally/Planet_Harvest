@@ -18,9 +18,9 @@ namespace PlanetHarvest.UI
     /// Build plan (FieldMenu.Build; V / d-pad up anywhere on foot, key 7, R3 during a preview, plan §2): a visual
     /// catalogue in a window of the "Gehäuse" look (<see cref="CasingFrame"/>). Seven categories in one switch on top (only the
     /// active category's cards are shown), a glass with a three-column card grid that scrolls, and on the right the glass with
-    /// the selected card in detail, below it the keys "Hotbar zuweisen" and the yellow "Platzieren".
+    /// the selected card in detail. Its model on the drafting table starts placement. The socket assigns a hotbar slot.
     /// <para>Cards: every <see cref="BuildingCatalog"/> entry and every <see cref="ConstructionCatalog"/> part; the
-    /// licences of beams and building stages are sold aboard the station (<see cref="Progression.UpgradeLicenses"/>). A card shows the baked model picture (<see cref="GameIcons.Build"/>),
+    /// licences of beams and building stages are sold aboard the station (<see cref="Progression.UpgradeLicenses"/>). A card shows the painted model picture (<see cref="GameIcons.Build"/>),
     /// built / limit or the one reason it cannot be built, the name, two key numbers of <see cref="BuildCardFacts"/>,
     /// price and unlock. The detail view adds the purpose, the cost and the four things one needs to decide as large tiles
     /// (<see cref="DetailTiles"/>: the two key numbers, footprint, unlock), then the upgrade as "now → next · price ·
@@ -110,7 +110,7 @@ namespace PlanetHarvest.UI
             public ModuleEntry Module;
             public RectTransform Rect;
             public Button Button;
-            public Image Frame, Picture, Lock, Ring, Light, Coin;
+            public Image Frame, Picture, Lock, Ring, Light, Coin, Bed;
             public TextMeshProUGUI Name, Cost, Unlock, Status;
             /// <summary>Key of its unlock (<see cref="UnlockFeed.BuildKey"/>) and the word "new" on the picture.</summary>
             public string Key;
@@ -129,7 +129,7 @@ namespace PlanetHarvest.UI
         private sealed class SlotView
         {
             public Button Button;
-            public Image Lock, Light;
+            public Image Lock, Light, Icon;
             public RectTransform Key;
             public TextMeshProUGUI Caption;
         }
@@ -162,7 +162,12 @@ namespace PlanetHarvest.UI
         /// <summary>Pins the chosen building as the savings goal; not to be confused with <see cref="pinKey"/> (the hotbar).</summary>
         private SavingsGoalPin goalPin;
         private TextMeshProUGUI wallet, footer;
-        private Image detailPicture, detailLock, detailLamp;
+        private Sprite planBed, socket;
+        private bool painted;
+        private Button placeButton, pinButton;
+        private RectTransform placeCap;
+        private TextMeshProUGUI placeLabel, pinLabel, slotNumber;
+        private Image detailPicture, detailLock, detailLamp, socketPlus;
         private TextMeshProUGUI detailName, detailCount, detailPurpose, detailHint;
         private Image priceCoin, upgradeCoin;
         private TextMeshProUGUI priceCaption;
@@ -178,7 +183,7 @@ namespace PlanetHarvest.UI
         private TextMeshProUGUI overlayTitle, overlayHint, overlayKeys;
         private string overlayMessage;
         private bool overlayMessageGood, overlayOpen;
-        private int overlayOpenedFrame = -1, overlayClosedFrame = -1;
+        private int categoryFrame = -1, overlayOpenedFrame = -1, overlayClosedFrame = -1;
         private readonly CardFact[] facts = new CardFact[BuildCardFacts.MaxFacts];
         private readonly UpgradeFact[] upgradeFacts = new UpgradeFact[BuildCardFacts.MaxUpgradeFacts];
         private CardContext context;
@@ -236,7 +241,9 @@ namespace PlanetHarvest.UI
             window = CasingFrame.Window(screen, ObjectName, new Vector2(Width, Height), WindowPlace.Centre, Close);
             veil = window.Root;
             sheet = window.Main;
-            NoFocus(window.Close.Button);
+            planBed = DeviceArtLibrary.Get("Bauplan/PlanBed");
+            socket = DeviceArtLibrary.Get("Bauplan/QuickSocket");
+            painted = planBed && socket;
             BuildHeader();
             BuildGrid();
             BuildDetail();
@@ -253,9 +260,6 @@ namespace PlanetHarvest.UI
             if (mining && mining.Menu == FieldMenu.Build) mining.CloseBuildPanel(true);
         }
 
-        /// <summary>Keyboard and pad focus stays on the cards; this control is reached with the pointer or its own key.</summary>
-        private static void NoFocus(Selectable control) => control.navigation = new Navigation { mode = Navigation.Mode.None };
-
         private void BuildHeader()
         {
             // From the right: cross, demolish, link, balance. The title keeps what is left.
@@ -264,11 +268,9 @@ namespace PlanetHarvest.UI
             demolishKey = CasingControls.Key(window.Head, DemolishName, 0, 0, demolishW, h, Demolish, KeyLook.Plain, ButtonVoice.None, 15);
             CasingFrame.Corner(demolishKey.Rect, demolishX, y);
             demolishKey.SetSymbol(IconKit.Get(Icon.StateCross, CasingKit.Cream));
-            NoFocus(demolishKey.Button);
             linkKey = CasingControls.Key(window.Head, LinkName, 0, 0, linkW, h, Link, KeyLook.Plain, ButtonVoice.Click, 15);
             CasingFrame.Corner(linkKey.Rect, linkX, y);
             linkKey.SetSymbol(IconKit.Get(Icon.ActLink, CasingKit.Cream));
-            NoFocus(linkKey.Button);
             var purse = CasingKit.Sunk(window.Head, "Kontostand", 0, 0, purseW, h).rectTransform;
             CasingFrame.Corner(purse, purseX, y);
             CasingKit.Picture(purse, "Credits", IconKit.Get(Icon.Credits), 12, 7, 22, 22, Color.white);
@@ -280,7 +282,6 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < Categories; i++)
             {
                 pills.Buttons[i].name = CategoryPrefix + CategoryIds[i];
-                NoFocus(pills.Buttons[i]);
                 // Symbol at the left end of the position; the word keeps the rest.
                 CasingKit.Picture((RectTransform)pills.Buttons[i].transform, "Symbol", IconKit.Get(CategoryIcons[i], CasingKit.Cream), 12, 8, 20, 20,
                     Color.white);
@@ -297,7 +298,6 @@ namespace PlanetHarvest.UI
             // The list is the glass itself: the cards are the tiles on it.
             scroll = CasingControls.Scroll(sheet, "Karten", 0, BodyY, GridW, BodyH);
             CasingKit.Slice(scroll.GetComponent<Image>(), CasingArt.Glass);
-            NoFocus(scroll.verticalScrollbar);
             content = scroll.content;
 
             var entries = BuildingCatalog.Entries;
@@ -333,14 +333,30 @@ namespace PlanetHarvest.UI
             c.Frame.gameObject.AddComponent<ButtonJuice>();
             c.Ring = CasingControls.Focus(c.Frame, null).Frame;
 
-            var ground = CasingKit.Sunk(c.Rect, "Bildfeld", 10, 10, 96, 84).rectTransform;
-            c.Picture = CasingKit.Picture(ground, "Bild", null, 4, 4, 88, 76, Color.white);
+            RectTransform ground;
+            if (painted)
+            {
+                const float artW = 116, artH = 88, artX = 7, artY = 6, model = 91, deckY = 65, deckH = 23;
+                ground = Group(c.Rect, "Bildfeld", artX, artY, artW, artH);
+                c.Bed = CasingKit.Picture(ground, "Bautisch", planBed, 4, deckY, artW - 8, deckH, Color.white);
+                c.Picture = CasingKit.Picture(ground, "Bild", null, (artW - model) * .5f, -5, model, model, Color.white);
+                c.Lock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), artW - 20, 2, 20, 20, Color.white);
+                c.New = CasingReveal.Badge(ground, "Neu", 0, artH - CasingReveal.BadgeHeight);
+                float left = artX + artW + 4;
+                c.Status = CasingKit.Text(c.Rect, "Status", left, 9, CardW - left - 12, artH - 4, 12, CasingKit.LampOk, TextRole.Body,
+                    false, TextAlignmentOptions.TopRight);
+            }
+            else
+            {
+                ground = CasingKit.Sunk(c.Rect, "Bildfeld", 10, 10, 96, 84).rectTransform;
+                c.Picture = CasingKit.Picture(ground, "Bild", null, 4, 4, 88, 76, Color.white);
+                c.Lock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), 67, 5, 24, 24, Color.white);
+                c.New = CasingReveal.Badge(ground, "Neu", 5, 84 - CasingReveal.BadgeHeight - 5);
+                c.Status = CasingKit.Text(c.Rect, "Status", 112, 9, CardW - 124, 48, 12, CasingKit.LampOk, TextRole.Body, false,
+                    TextAlignmentOptions.TopRight);
+            }
             c.Picture.preserveAspect = true;
-            c.Lock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), 67, 5, 24, 24, Color.white);
             c.Lock.enabled = false;
-            c.New = CasingReveal.Badge(ground, "Neu", 5, 84 - CasingReveal.BadgeHeight - 5);
-            c.Status = CasingKit.Text(c.Rect, "Status", 112, 9, CardW - 124, 48, 12, CasingKit.LampOk, TextRole.Body, false,
-                TextAlignmentOptions.TopRight);
             c.Name = CasingKit.Text(c.Rect, "Name", 12, 98, CardW - 24, 22, 16, CasingKit.Cream, TextRole.Heading, true);
             for (int k = 0; k < CardFacts; k++) c.Facts[k] = MakeFact(c.Rect, 12, 122 + k * 22, CardW - 24);
             c.Coin = CasingKit.Picture(c.Rect, "Credits", IconKit.Get(Icon.Credits), 12, CostY + 2, 16, 16, Color.white);
@@ -366,30 +382,27 @@ namespace PlanetHarvest.UI
 
         /// <summary>Key "Anheften" in the picture field of the detail view; the picture makes room for it.</summary>
         private const float GoalW = 154, GoalH = 32, PictureX = 8, PictureW = DetailW - Edge * 2 - PictureX * 2;
-        private const float Edge = 14;
+        private const float Edge = 14, Extra = BodyH - PaneH, CommandY = 119, Socket = 46;
+        private float DetailOffset => painted ? Extra : 0;
 
         private void BuildDetail()
         {
             const float inner = DetailW - Edge * 2;
             // One group for the glass and the keys below it: the hotbar overlay takes its place as a whole.
             detail = Group(sheet, DetailName, DetailX, BodyY, DetailW, BodyH);
-            var pane = CasingKit.Pane(detail, "Detailglas", 0, 0, DetailW, PaneH, false).rectTransform;
-            var ground = CasingKit.Sunk(pane, "Bildfeld", Edge, 10, inner, 100).rectTransform;
-            detailPicture = CasingKit.Picture(ground, "Bild", null, PictureX, 4, PictureW, 92, Color.white);
-            detailPicture.preserveAspect = true;
-            detailLock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), inner - 40, 8, 30, 30, Color.white);
-            detailLock.enabled = false;
-            goalPin = SavingsGoalPin.Button(ground, mining, inner - GoalW - 8, 100 - GoalH - 8, GoalW, GoalH, 13);
-            NoFocus(goalPin.Key.Button);
-            detailName = CasingKit.Text(pane, "Name", Edge, 114, 212, 24, 18, CasingKit.Cream, TextRole.Heading, true);
-            detailCount = CasingKit.Text(pane, "Anzahl", Edge + 216, 114, inner - 216, 24, 14, CasingKit.LampOk, TextRole.Value, true,
+            float offset = DetailOffset;
+            var pane = CasingKit.Pane(detail, "Detailglas", 0, 0, DetailW, PaneH + offset, false).rectTransform;
+            if (painted) BuildDesk(pane);
+            else BuildPicture(pane);
+            detailName = CasingKit.Text(pane, "Name", Edge, 114 + offset, 212, 24, 18, CasingKit.Cream, TextRole.Heading, true);
+            detailCount = CasingKit.Text(pane, "Anzahl", Edge + 216, 114 + offset, inner - 216, 24, 14, CasingKit.LampOk, TextRole.Value, true,
                 TextAlignmentOptions.MidlineRight);
-            detailPurpose = CasingKit.Text(pane, "Zweck", Edge, 138, inner, 34, 13, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            detailPurpose = CasingKit.Text(pane, "Zweck", Edge, 138 + offset, inner, 34, 13, CasingKit.Dim, TextRole.Body, false, TextAlignmentOptions.TopLeft);
             // Can it be placed now? The lamp and the one reason.
-            detailLamp = CasingKit.Lamp(pane, "Zustand", Edge + 2, 178, 14);
-            detailHint = CasingKit.Text(pane, "Hinweis", Edge + 26, 174, inner - 26, 22, 13, CasingKit.Dim, TextRole.Value, true);
+            detailLamp = CasingKit.Lamp(pane, "Zustand", Edge + 2, 178 + offset, 14);
+            detailHint = CasingKit.Text(pane, "Hinweis", Edge + 26, 174 + offset, inner - 26, 22, 13, CasingKit.Dim, TextRole.Value, true);
 
-            var tile = CasingKit.Tile(pane, "Preiskachel", Edge, PriceY, inner, 32).rectTransform;
+            var tile = CasingKit.Tile(pane, "Preiskachel", Edge, PriceY + offset, inner, 32).rectTransform;
             priceCaption = CasingKit.Text(tile, "Bezeichnung", 12, 0, 88, 32, 13, CasingKit.Dim, TextRole.Caption);
             priceCoin = CasingKit.Picture(tile, "Credits", IconKit.Get(Icon.Credits), 104, 8, 16, 16, Color.white);
             price = CasingGauges.Readout(tile, "Preis", 124, 4, inner - 136, 19, TextAlignmentOptions.MidlineRight, false);
@@ -398,7 +411,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < DetailTiles; i++)
                 tiles[i] = MakeTile(pane, i == SizeTile ? "Stellfläche" : i == UnlockTile ? "Freischaltung" : "Wert", (inner - TileGap) / 2);
 
-            upgradeGroup = Group(pane, "Ausbau", 0, 360, DetailW, 104);
+            upgradeGroup = Group(pane, "Ausbau", 0, 360 + offset, DetailW, 104);
             CasingKit.Hair(upgradeGroup, Edge, 0, inner, 1.5f);
             upgradeTitle = CasingKit.Text(upgradeGroup, "Ausbaustufe", Edge, 4, 204, 20, 14, CasingKit.Cream, TextRole.Value, true);
             upgradeCoin = CasingKit.Picture(upgradeGroup, "Credits", IconKit.Get(Icon.Credits), 222, 6, 16, 16, Color.white);
@@ -412,7 +425,6 @@ namespace PlanetHarvest.UI
             upgradeStatus = CasingKit.Text(upgradeGroup, "Ausbaustatus", Edge, 70, 186, 34, 12, CasingKit.Dim, TextRole.Body);
             upgradeKey = CasingControls.Key(upgradeGroup, UpgradePrefix, 214, 70, DetailW - Edge - 214, 33, UpgradeSelected, KeyLook.Plain,
                 ButtonVoice.Click, 14);
-            NoFocus(upgradeKey.Button);
             var lines = BuildingCatalog.UpgradeLines;
             upgradeNames = new string[lines.Count];
             upgradeClicks = new float[lines.Count];
@@ -421,22 +433,81 @@ namespace PlanetHarvest.UI
                 upgradeNames[i] = UpgradePrefix + lines[i];
                 upgradeClicks[i] = -10;
             }
+        }
 
+        private void BuildPicture(RectTransform pane)
+        {
+            const float inner = DetailW - Edge * 2;
+            var ground = CasingKit.Sunk(pane, "Bildfeld", Edge, 10, inner, 100).rectTransform;
+            detailPicture = CasingKit.Picture(ground, "Bild", null, PictureX, 4, PictureW, 92, Color.white);
+            detailPicture.preserveAspect = true;
+            detailLock = CasingKit.Picture(ground, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), inner - 40, 8, 30, 30, Color.white);
+            detailLock.enabled = false;
+            goalPin = SavingsGoalPin.Button(ground, mining, inner - GoalW - 8, 100 - GoalH - 8, GoalW, GoalH, 13);
             const float pinW = 158;
             pinKey = CasingControls.Key(detail, PinName, 0, KeyY, pinW, CasingKit.KeyHeight, () => OpenHotbarOverlay(), KeyLook.Plain, ButtonVoice.Click, 14);
-            NoFocus(pinKey.Button);
+            pinButton = pinKey.Button;
             placeKey = CasingControls.Key(detail, PlaceName, pinW + 8, KeyY, DetailW - pinW - 8, CasingKit.KeyHeight, PlaceSelected, KeyLook.Primary);
-            NoFocus(placeKey.Button);
+            placeButton = placeKey.Button;
+        }
+
+        /// <summary>The whole model starts the preview. The socket beside it assigns a shortcut and shows its number.</summary>
+        private void BuildDesk(RectTransform pane)
+        {
+            const float top = 10, tableW = 156, model = 122, padW = 144, padH = 31, padY = 83, key = 20;
+            const float slotY = 62, slotH = 92, symbol = 22, tileY = 9;
+            float right = DetailW - Edge - GoalW;
+            var ground = Group(pane, "Bildfeld", Edge, top, tableW, 100 + Extra);
+            var hit = CasingKit.Box(ground, 0, 0, tableW, 100 + Extra, Color.clear);
+            hit.name = PlaceName;
+            var face = hit.rectTransform;
+            var bed = CasingKit.Picture(face, "Bautisch", planBed, (tableW - padW) * .5f, padY, padW, padH, Color.white);
+            detailPicture = CasingKit.Picture(face, "Bild", null, (tableW - model) * .5f, -9, model, model, Color.white);
+            detailLock = CasingKit.Picture(face, "Schloss", IconKit.Get(Icon.Lock, CasingKit.LampWarn), tableW - 31, 4, 27, 27, Color.white);
+            placeLabel = CasingKit.Text(face, "Befehl", 4, CommandY, tableW - 8, 28, 16, CasingKit.Primary, TextRole.Value, true, TextAlignmentOptions.Center);
+            placeCap = UiGauges.KeyCap(face, "Taste", 0, CommandY + 4, key);
+            placeButton = CasingControls.DiagramKey(bed, PlaceSelected, hit: hit);
+
+            goalPin = SavingsGoalPin.Button(pane, mining, right, top + 3, GoalW, 38, 13);
+            var assign = CasingKit.Box(pane, right, slotY, GoalW, slotH, Color.clear);
+            assign.name = PinName;
+            var slot = assign.rectTransform;
+            float socketX = (GoalW - Socket) * .5f;
+            var frame = CasingKit.Picture(slot, "Fassung", socket, socketX, tileY, Socket, Socket, Color.white);
+            float inset = (Socket - symbol) * .5f;
+            socketPlus = CasingKit.Picture(slot, "Frei", CasingArt.Glyph(CasingGlyph.Plus), socketX + inset, tileY + inset,
+                symbol, symbol, CasingKit.Cream);
+            slotNumber = CasingKit.Text(slot, "Belegung", socketX, tileY, Socket, Socket, 21, CasingKit.Readout, TextRole.Value, true,
+                TextAlignmentOptions.Center);
+            pinLabel = CasingKit.Text(slot, "Befehl", 3, slotH - 31, GoalW - 6, 27, 14, CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+            pinButton = CasingControls.DiagramKey(frame, () => OpenHotbarOverlay(), hit: assign);
+        }
+
+        private void WriteDesk(Card c, string key)
+        {
+            float width = UiGauges.SetKeyCap(placeCap, key);
+            float room = ((RectTransform)placeButton.transform).rect.width - 8;
+            placeCap.anchoredPosition = new Vector2(room + 4 - width, -(CommandY + 4));
+            placeLabel.rectTransform.sizeDelta = new Vector2(room - width - 4, 28);
+            placeLabel.text = Localization.Text("panel.place");
+            placeLabel.color = c.Placeable ? CasingKit.Primary : CasingKit.Dim;
+            placeCap.gameObject.SetActive(c.Placeable);
+            int slot = mining.Pins?.SlotOf(c.Id) ?? -1;
+            bool assigned = slot >= 0 && slot < SlotKeys.Length;
+            socketPlus.enabled = !assigned && c.Placeable;
+            slotNumber.text = assigned ? SlotKeys[slot] : string.Empty;
+            pinLabel.text = Localization.Text("panel.pin");
+            pinLabel.color = !c.Placeable ? CasingKit.Dim : assigned ? CasingKit.Readout : CasingKit.Cream;
         }
 
         /// <summary>Tile with a symbol on the left, a small caption and the value in large type below it.</summary>
         private static TileView MakeTile(RectTransform pane, string valueName, float w)
         {
-            const float textX = 42;
+            const float textX = 34;
             var view = new TileView { Rect = CasingKit.Tile(pane, "Kachel", 0, 0, w, TileH).rectTransform };
-            view.Icon = CasingKit.Picture(view.Rect, "Symbol", null, 10, (TileH - 24) / 2, 24, 24, Color.white);
+            view.Icon = CasingKit.Picture(view.Rect, "Symbol", null, 7, (TileH - 22) / 2, 22, 22, Color.white);
             view.Icon.preserveAspect = true;
-            view.Caption = CasingKit.Text(view.Rect, "Bezeichnung", textX, 7, w - textX - 8, 16, 11, CasingKit.Dim, TextRole.Caption);
+            view.Caption = CasingKit.Text(view.Rect, "Bezeichnung", textX, 7, w - textX - 5, 16, 11, CasingKit.Dim, TextRole.Caption);
             view.Value = CasingKit.Text(view.Rect, valueName, textX, 23, w - textX - 8, 24, 16, CasingKit.Cream, TextRole.Value, true);
             // A long value ("4800 m³/min") gets smaller instead of running out of its tile.
             view.Value.enableAutoSizing = true;
@@ -459,38 +530,36 @@ namespace PlanetHarvest.UI
 
         private void BuildOverlay()
         {
-            const float inner = DetailW - Edge * 2, slotW = (inner - 8) / 2, slotH = 56, slotStep = 62;
+            const float inner = DetailW - Edge * 2, slotW = (inner - 8) / 2, top = 44, frameW = 42, iconW = 34, capY = 13;
+            float slotH = painted ? 70 : 56, slotStep = slotH + 6, buttonY = painted ? 424 : 364;
             overlay = CasingKit.Pane(sheet, OverlayName, DetailX, BodyY, DetailW, BodyH, false).rectTransform;
             overlayTitle = CasingKit.Text(overlay, "Titel", Edge, 12, inner, 26, 17, CasingKit.Cream, TextRole.Heading, true);
             for (int i = 0; i < Hotbar.MaxSlots; i++)
             {
                 int index = i;
                 var view = new SlotView();
-                view.Button = CatalogTile.Make(overlay, SlotPrefix + i, Edge + i % 2 * (slotW + 8), 46 + i / 2 * slotStep, slotW, slotH, () => Assign(index),
+                view.Button = CatalogTile.Make(overlay, SlotPrefix + i, Edge + i % 2 * (slotW + 8), top + i / 2 * slotStep, slotW, slotH, () => Assign(index),
                     ButtonVoice.None, out view.Light);
                 var box = (RectTransform)view.Button.transform;
                 CasingControls.Focus((Image)view.Button.targetGraphic, null);
-                view.Key = UiGauges.KeyCap(box, "Taste", 10, 6);
-                view.Caption = CasingKit.Text(box, "Inhalt", 10, 28, slotW - 20, 22, 13, CasingKit.Cream, TextRole.Value);
-                view.Lock = CasingKit.Picture(box, "Schloss", IconKit.Get(Icon.Lock, CasingKit.Dim), slotW - 30, 6, 20, 20, Color.white);
+                // The full line below the socket fits even "Sammeldrohnenstation" in both languages.
+                if (painted)
+                {
+                    CasingKit.Picture(box, "Fassung", socket, (slotW - frameW) * .5f, 3, frameW, frameW, Color.white);
+                    view.Icon = CasingKit.Picture(box, "Bild", null, (slotW - iconW) * .5f, 3 + (frameW - iconW) * .5f, iconW, iconW, Color.white);
+                }
+                float keyY = painted ? capY : 6;
+                view.Key = UiGauges.KeyCap(box, "Taste", 10, keyY);
+                view.Caption = CasingKit.Text(box, "Inhalt", 6, painted ? 45 : 28, slotW - 12, 18, 13, CasingKit.Cream, TextRole.Value,
+                    false, painted ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft);
+                view.Lock = CasingKit.Picture(box, "Schloss", IconKit.Get(Icon.Lock, CasingKit.Dim), slotW - 30, keyY, 20, 20, Color.white);
                 slots[i] = view;
             }
-            for (int i = 0; i < Hotbar.MaxSlots; i++)
-            {
-                var nav = new Navigation { mode = Navigation.Mode.Explicit };
-                if (i % 2 == 1) nav.selectOnLeft = slots[i - 1].Button;
-                if (i % 2 == 0 && i + 1 < Hotbar.MaxSlots) nav.selectOnRight = slots[i + 1].Button;
-                if (i >= 2) nav.selectOnUp = slots[i - 2].Button;
-                if (i + 2 < Hotbar.MaxSlots) nav.selectOnDown = slots[i + 2].Button;
-                slots[i].Button.navigation = nav;
-            }
-            unpinKey = CasingControls.Key(overlay, UnpinName, Edge, 364, slotW, 40, Unpin, KeyLook.Plain, ButtonVoice.Click, 15);
-            NoFocus(unpinKey.Button);
-            backKey = CasingControls.Key(overlay, "HotbarZurück", Edge + slotW + 8, 364, slotW, 40, CloseHotbarOverlay, KeyLook.Plain, ButtonVoice.Back, 15);
+            unpinKey = CasingControls.Key(overlay, UnpinName, Edge, buttonY, slotW, 40, Unpin, KeyLook.Plain, ButtonVoice.Click, 15);
+            backKey = CasingControls.Key(overlay, "HotbarZurück", Edge + slotW + 8, buttonY, slotW, 40, CloseHotbarOverlay, KeyLook.Plain, ButtonVoice.Back, 15);
             backKey.SetGlyph(CasingGlyph.Back);
-            NoFocus(backKey.Button);
-            overlayHint = CasingKit.Text(overlay, "Hinweis", Edge, 414, inner, 50, 13, CasingKit.LampOk, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            overlayKeys = CasingKit.Text(overlay, "Tasten", Edge, 474, inner, 40, 14, CasingKit.Cream, TextRole.Hint, true);
+            overlayHint = CasingKit.Text(overlay, "Hinweis", Edge, buttonY + 45, inner, painted ? 26 : 50, 13, CasingKit.LampOk, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            overlayKeys = CasingKit.Text(overlay, "Tasten", Edge, painted ? 495 : 474, inner, painted ? 24 : 40, 14, CasingKit.Cream, TextRole.Hint, true);
             overlay.gameObject.SetActive(false);
         }
 
@@ -504,6 +573,7 @@ namespace PlanetHarvest.UI
             if (cards == null) return;
             if (overlayOpen) CloseHotbarOverlay();
             if (Wrap(index) != category) LeaveCategory();
+            categoryFrame = Time.frameCount;
             category = Wrap(index);
             if (open) lastCategory = category;
             pills.Set(category);
@@ -518,13 +588,6 @@ namespace PlanetHarvest.UI
             {
                 var c = visible[k];
                 c.Rect.anchoredPosition = new Vector2(Inset + k % Columns * (CardW + GapX), -(Inset + k / Columns * (CardH + GapY)));
-                var nav = new Navigation { mode = Navigation.Mode.Explicit };
-                if (k % Columns > 0) nav.selectOnLeft = visible[k - 1].Button;
-                if (k % Columns < Columns - 1 && k + 1 < visibleCount) nav.selectOnRight = visible[k + 1].Button;
-                if (k >= Columns) nav.selectOnUp = visible[k - Columns].Button;
-                if (k + Columns < visibleCount) nav.selectOnDown = visible[k + Columns].Button;
-                else if (k / Columns < (visibleCount - 1) / Columns) nav.selectOnDown = visible[visibleCount - 1].Button;
-                c.Button.navigation = nav;
             }
             int rows = (visibleCount + Columns - 1) / Columns;
             CasingControls.SetScrollHeight(scroll, Mathf.Max(ViewportH, 2 * Inset + rows * (CardH + GapY) - GapY), true);
@@ -547,6 +610,8 @@ namespace PlanetHarvest.UI
             upgradeIndex = IndexOfLine(upgradeLine);
             upgradeKey.Object.name = upgradeIndex >= 0 ? upgradeNames[upgradeIndex] : UpgradePrefix;
             detailPicture.sprite = c.Picture.sprite;
+            placeButton.interactable = c.Placeable;
+            pinButton.interactable = c.Placeable;
             Reveal(c);
             if (focus) Focus(c.Button.gameObject);
             dirty = true;
@@ -678,6 +743,7 @@ namespace PlanetHarvest.UI
             overlayMessage = null;
             detail.gameObject.SetActive(false);
             overlay.gameObject.SetActive(true);
+            CasingBack.Enter(this, CloseHotbarOverlay, () => this && overlay && overlay.gameObject.activeInHierarchy);
             Focus(slots[OverlayFocusSlot()].Button.gameObject);
             dirty = true;
             return true;
@@ -687,6 +753,7 @@ namespace PlanetHarvest.UI
         public void CloseHotbarOverlay()
         {
             if (!overlayOpen) return;
+            CasingBack.Leave(this);
             overlayOpen = false;
             overlayClosedFrame = Time.frameCount;
             overlay.gameObject.SetActive(false);
@@ -839,6 +906,7 @@ namespace PlanetHarvest.UI
         {
             if (overlayOpen)
             {
+                CasingBack.Leave(this);
                 overlayOpen = false;
                 overlayClosedFrame = Time.frameCount;
             }
@@ -867,8 +935,7 @@ namespace PlanetHarvest.UI
                     Mouse.current?.rightButton.wasPressedThisFrame == true || (input != null && input.Move);
                 if (back)
                 {
-                    UiSound.Press(ButtonVoice.Back);
-                    CloseHotbarOverlay();
+                    if (!CasingBack.Handle()) CloseHotbarOverlay();
                     return;
                 }
                 if (keys != null)
@@ -892,7 +959,8 @@ namespace PlanetHarvest.UI
             if (!fresh) return;
             bool submit = keys?.enterKey.wasPressedThisFrame == true || keys?.numpadEnterKey.wasPressedThisFrame == true ||
                 pad?.buttonSouth.wasPressedThisFrame == true;
-            if (submit)
+            // A category change or leaving the overlay may have just returned focus to a card.
+            if (submit && Time.frameCount != categoryFrame && Time.frameCount != overlayClosedFrame)
             {
                 var events = EventSystem.current;
                 var focused = events ? events.currentSelectedGameObject : null;
@@ -1109,6 +1177,7 @@ namespace PlanetHarvest.UI
             }
             c.Lock.enabled = locked;
             c.Picture.color = locked ? (Color)LockedTint : Color.white;
+            if (c.Bed) c.Bed.color = locked ? (Color)CasingKit.KeyOff : Color.white;
             c.Cost.text = CostText(c, false);
             bool priced = HasPrice(c);
             c.Coin.enabled = priced;
@@ -1179,11 +1248,14 @@ namespace PlanetHarvest.UI
             Color32 lamp = unlocked ? CasingKit.LampOk : CasingKit.LampWarn;
             SetTile(UnlockTile, shown, IconKit.Get(unlocked ? Icon.StateTick : Icon.Lock, lamp), "panel.rowUnlock", unlock, lamp);
             FillUpgrade(c);
-            placeKey.SetText(Localization.Text("panel.place"));
-            placeKey.SetKeyCap(InputHints.Short(InputHints.Scheme == InputScheme.Gamepad ? "<Gamepad>/buttonSouth" : "<Keyboard>/enter"));
-            pinKey.SetText(Localization.Text("panel.pin"));
-            placeKey.Button.interactable = c.Placeable;
-            pinKey.Button.interactable = c.Placeable;
+            string key = InputHints.Short(InputHints.Scheme == InputScheme.Gamepad ? "<Gamepad>/buttonSouth" : "<Keyboard>/enter");
+            if (painted) WriteDesk(c, key);
+            else
+            {
+                placeKey.SetText(Localization.Text("panel.place"));
+                placeKey.SetKeyCap(key);
+                pinKey.SetText(Localization.Text("panel.pin"));
+            }
             string problem = Problem(c, out object argument, out bool info);
             bool locked = UnlockOf(c) > completed;
             detailHint.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
@@ -1210,7 +1282,7 @@ namespace PlanetHarvest.UI
                 else goalPin.Bind(goal);
             }
             goalPin.Key.SetKeyCap(InputHints.Key(GoalAction, InputHints.Scheme));
-            detailPicture.rectTransform.sizeDelta = new Vector2(goalPin.Shown ? PictureW - GoalW - 8 : PictureW, 92);
+            if (!painted) detailPicture.rectTransform.sizeDelta = new Vector2(goalPin.Shown ? PictureW - GoalW - 8 : PictureW, 92);
         }
 
         /// <summary>Fills one tile of the detail view and puts it at its place (two in a row); place -1 hides it.</summary>
@@ -1221,7 +1293,7 @@ namespace PlanetHarvest.UI
             if (view.Rect.gameObject.activeSelf != on) view.Rect.gameObject.SetActive(on);
             if (!on) return;
             float step = view.Rect.sizeDelta.x + TileGap;
-            view.Rect.anchoredPosition = new Vector2(Edge + place % 2 * step, -(TileY + place / 2 * (TileH + TileGap)));
+            view.Rect.anchoredPosition = new Vector2(Edge + place % 2 * step, -(TileY + DetailOffset + place / 2 * (TileH + TileGap)));
             view.Icon.sprite = icon;
             view.Caption.text = Localization.Text(key);
             view.Value.text = value;
@@ -1293,6 +1365,15 @@ namespace PlanetHarvest.UI
                 view.Caption.text = caption;
                 view.Caption.color = i == mine ? CasingKit.Readout : CasingKit.Cream;
                 view.Lock.enabled = locked;
+                if (view.Icon)
+                {
+                    view.Icon.enabled = entries != null && i < entries.Count && entries[i].Kind != HotbarKind.Empty;
+                    if (view.Icon.enabled)
+                    {
+                        var item = entries[i];
+                        view.Icon.sprite = item.Kind == HotbarKind.Pin ? HotbarView.PinIcon(item.Pin) : GameIcons.Entry(item, true);
+                    }
+                }
             }
             unpinKey.SetText(Localization.Text("panel.unpin"));
             backKey.SetText(Localization.Text("panel.back"));
