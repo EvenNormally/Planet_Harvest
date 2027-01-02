@@ -1510,7 +1510,7 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
   Stationsmodells (`ST_PadRing_NN`, `ST_PadIris`, `ST_PadLamp`, Anker `ST_PadTop`), an der Kanone bleibt deren Modell; beide
   bekommen dieselbe Lichtsäule (`Resources/ShotVeil.shader` über `ShotParts`). Ohne die Ringe im Modell steht das alte Pad.
 - **Wahlfreie Namen:** `StationLayout.OptionalPartNames` (Ringe, Blende, Lampe, `ST_Level_NN`, `ST_Fan_NN`,
-  `ST_Door_<Raum>_L/_R`; seit 31.12.2026 auch `ST_ArmA_Tip_N`, `ST_ArmB_Tip`, `ST_ArmA_Finger_N`, `ST_Jaw_NN`,
+  `ST_Door_<Raum>_L/_R`, `ST_DoorLock_<Raum>_L/_R`, `ST_DoorBolt_<Raum>_L/_R`; seit 31.12.2026 auch `ST_ArmA_Tip_N`, `ST_ArmB_Tip`, `ST_ArmA_Finger_N`, `ST_Jaw_NN`,
   `ST_Turntable_Pinion`, `ST_Turntable_Contact`, `ST_Shutter_NN`, `ST_ShutterEdge_NN`, `ST_DoorLamp_<Raum>`, `ST_DeskScreen_<Pult>`). Fehlt eines, bewegt oder leuchtet es nicht; der Import meldet, wie viele gefunden wurden. Pflicht bleiben
   die 41 Anker und 35 beweglichen Teile aus Stand c.
 - **Ausbauraum:** `UpgradeBay.Play(pult, stufe, ding)` stellt das gekaufte Ding auf den Drehteller (`UpgradeBay.Subjects`,
@@ -1518,7 +1518,7 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
   Armköpfen. Den Ablauf nennt `UpgradeBayRules` (rein, siehe Stand 31.12.2026). Schild über dem Teller; Pultschilder zeigen den Besitz
   (`SpaceStationHub.CountDesk`). Gäste sehen die Montage aus dem Zustandswechsel (`FollowPurchases`), ohne Netzfeld.
 - **Leben an Bord** (`SpaceStationHub.Idle`, nur solange jemand in 140 m ist): Flügel folgen der Sonne
-  (`StationLayout.WingAngle`), Lüfter drehen, Türen schließen hinter der eigenen Kamera (reines Bild, kein Kollider).
+  (`StationLayout.WingAngle`), Lüfter drehen, Türen öffnen für die eigene Kamera und Mitspieler an Bord (reines Bild, kein Kollider, #641).
   `ToolRoom.Look` hebt das angesehene Werkzeug an, `ToolRoom.Preview` übersteuert die Wand für das Entwicklermenü.
 - **Wasser aus der Höhe:** `LakeWater.shader` nimmt „oben“ immer aus `_PH_WorldToPlanet`, nie aus `_PH_PlanetCenter.w` (das ist
   nur der Schalter des Umgebungslichts und über 120 m Kamerahöhe 0). Schaum und Uferlinien blenden zwischen 250 und 600 m aus.
@@ -1692,6 +1692,9 @@ Weltkennung unverändert. Mengen, Zahl, Reihenfolge und IDs der zwölf Stufen si
   unter der Düse dreht, dann Abtasten, Rückfahrt, Ehrenrunde. Das Werkzeug an Arm A (Greifer, Schrauber, Scanner) richtet sich nach dem Pult.
 - **Zwei Seiten:** Dieselben Regeln stehen für die Prüfposen des Kits in `Tools/Blender/station/station_motion.py`; wer eine Seite ändert, ändert die andere.
 - **Werkzeugwand, Türen, Pulte:** `ToolMountRules` (Riegel, Ausschwingen) und `StationLifeRules` (Türsignal, Pultschirme, Ladelicht), beide rein.
+- **Türen (#641):** `StationDoorRules` (rein) macht aus einer Zahl je Tür (0 verriegelt … 1 offen) die Stellung von Schloss, Riegel und Blatt und
+  entscheidet aus Abstand und Annäherung, wann sie öffnet. `StationDoor.Pose` stellt die Teile, `SpaceStationHub.SlideDoors` fragt Kamera und
+  Mitspieler ab. Schloss und Riegel sind wahlfreie Teile des Modells. Nie gespeichert oder gesendet.
 - **Klappen:** `StationShutters` öffnet und schließt die Kuppel (`SpaceStationHub.SetShutters`, 0…1). Fehlen sie im Modell, stehen einfache Platten davor.
   Am roten Schalter (`ST_Switch`, #636; Blick über `StationLayout.LooksAtSwitch`, weil Kollider der fliegenden Station dem Bild nachhängen) stellt die Crew sie selbst: `ShutCupola` setzt den Wunsch, `StepShutters` fährt Klappen und
   Hebel dorthin. Gäste senden `cupola`, der Host antwortet mit `CrewPacket.cupolaShut` in jedem Zustand; nie gespeichert. Der erste Blick

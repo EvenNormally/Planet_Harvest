@@ -1175,7 +1175,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Cupola_L": {
+   "parent": "ST_Door_Cupola_L",
+   "pivot": [
+    1.235,
+    1.19,
+    -2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Cupola_L": {
+   "parent": "ST_Door_Cupola_L",
+   "pivot": [
+    1.35,
+    0.96,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Cupola_R": {
@@ -1193,7 +1229,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Cupola_R": {
+   "parent": "ST_Door_Cupola_R",
+   "pivot": [
+    -1.235,
+    1.19,
+    -2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Cupola_R": {
+   "parent": "ST_Door_Cupola_R",
+   "pivot": [
+    -1.35,
+    1.42,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Tools_L": {
@@ -1211,7 +1283,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Tools_L": {
+   "parent": "ST_Door_Tools_L",
+   "pivot": [
+    -1.235,
+    1.19,
+    2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Tools_L": {
+   "parent": "ST_Door_Tools_L",
+   "pivot": [
+    -1.35,
+    0.96,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Tools_R": {
@@ -1229,7 +1337,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Tools_R": {
+   "parent": "ST_Door_Tools_R",
+   "pivot": [
+    1.235,
+    1.19,
+    2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Tools_R": {
+   "parent": "ST_Door_Tools_R",
+   "pivot": [
+    1.35,
+    1.42,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Upgrades_L": {
@@ -1247,7 +1391,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Upgrades_L": {
+   "parent": "ST_Door_Upgrades_L",
+   "pivot": [
+    -2.75,
+    1.19,
+    -1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Upgrades_L": {
+   "parent": "ST_Door_Upgrades_L",
+   "pivot": [
+    -2.75,
+    0.96,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Upgrades_R": {
@@ -1265,7 +1445,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Upgrades_R": {
+   "parent": "ST_Door_Upgrades_R",
+   "pivot": [
+    -2.75,
+    1.19,
+    1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Upgrades_R": {
+   "parent": "ST_Door_Upgrades_R",
+   "pivot": [
+    -2.75,
+    1.42,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Quarters_L": {
@@ -1283,7 +1499,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Quarters_L": {
+   "parent": "ST_Door_Quarters_L",
+   "pivot": [
+    2.75,
+    1.19,
+    1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Quarters_L": {
+   "parent": "ST_Door_Quarters_L",
+   "pivot": [
+    2.75,
+    0.96,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Door_Quarters_R": {
@@ -1301,7 +1553,43 @@
    ],
    "range": [
     0.0,
-    0.9
+    0.95
+   ]
+  },
+  "ST_DoorLock_Quarters_R": {
+   "parent": "ST_Door_Quarters_R",
+   "pivot": [
+    2.75,
+    1.19,
+    -1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    120.0
+   ]
+  },
+  "ST_DoorBolt_Quarters_R": {
+   "parent": "ST_Door_Quarters_R",
+   "pivot": [
+    2.75,
+    1.42,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    0.11
    ]
   },
   "ST_Fan_01": {
@@ -2030,10 +2318,26 @@
   "ST_DeskScreen_Tools",
   "ST_DeskScreen_Vehicles",
   "ST_Dish",
+  "ST_DoorBolt_Cupola_L",
+  "ST_DoorBolt_Cupola_R",
+  "ST_DoorBolt_Quarters_L",
+  "ST_DoorBolt_Quarters_R",
+  "ST_DoorBolt_Tools_L",
+  "ST_DoorBolt_Tools_R",
+  "ST_DoorBolt_Upgrades_L",
+  "ST_DoorBolt_Upgrades_R",
   "ST_DoorLamp_Cupola",
   "ST_DoorLamp_Quarters",
   "ST_DoorLamp_Tools",
   "ST_DoorLamp_Upgrades",
+  "ST_DoorLock_Cupola_L",
+  "ST_DoorLock_Cupola_R",
+  "ST_DoorLock_Quarters_L",
+  "ST_DoorLock_Quarters_R",
+  "ST_DoorLock_Tools_L",
+  "ST_DoorLock_Tools_R",
+  "ST_DoorLock_Upgrades_L",
+  "ST_DoorLock_Upgrades_R",
   "ST_Door_Cupola_L",
   "ST_Door_Cupola_R",
   "ST_Door_Quarters_L",

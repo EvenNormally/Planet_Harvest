@@ -11,6 +11,9 @@ What is different here
                 of LEAST (the game draws an ink line round every step);
   * anchors     carry a direction: +z of the empty looks along `forward` (into the room), +y is up. The manifest lists point,
                 forward and the Unity quaternion;
+  * one skin    every part is fused before it is painted (../common/mesh_fuse.py): shapes that are sunk into each other become one
+                closed surface without hidden halves. Doors, frames and passages are drawn as single bodies from the start
+                (Pen.relief, Pen.portal);
   * moving(...) any name for the signal; the axis is that of the part (= the model's, all rest rotations are identity);
   * check()     station contract: st_contract.json, free floor, door openings, a walk over the colliders from the arrival node to
                 every anchor, no way out;
@@ -28,12 +31,16 @@ KITS = os.path.dirname(HERE)
 for folder in ("common", "pumpen", "gebaeude"):
     sys.path.insert(0, os.path.join(KITS, folder))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Quaternion, Vector  # noqa: E402
+from mathutils.geometry import delaunay_2d_cdt  # noqa: E402
 
 import gebaeude_audit  # noqa: E402
 import gebaeude_kit as G  # noqa: E402
 import mesh_audit as A  # noqa: E402
+import mesh_clean  # noqa: E402
+import mesh_fuse  # noqa: E402
 import station_layout as L  # noqa: E402
 
 K, P, X, Y, Z = G.K, G.P, G.X, G.Y, G.Z
@@ -47,9 +54,9 @@ G.SRC.helpers = re.compile(r"^station_kit\.py$")
 
 # Surface classes of the station (UV set "Surface", x = class + 1): they choose the tiling detail texture in the game's shader.
 # 0-6 and 10 belong to werkzeug_kit. Whether a face lights up does not depend on the class but on the key: glow_* -> PH_glow_light.
-ST_PANEL, ST_FLOOR, ST_FABRIC, ST_SOLAR, ST_FOIL, ST_SCREEN, ST_HAZARD, ST_PLAN, ST_CURVES, ST_DIALS = range(13, 23)
+ST_PANEL, ST_FLOOR, ST_FABRIC, ST_SOLAR, ST_FOIL, ST_SCREEN, ST_HAZARD, ST_PLAN, ST_CURVES, ST_DIALS, ST_DOOR = range(13, 24)
 PREVIEW = {ST_PANEL: K.PAINTED, ST_FLOOR: K.PAINTED, ST_FABRIC: K.PAINTED, ST_SOLAR: K.PAINTED, ST_FOIL: K.METAL, ST_SCREEN: K.PAINTED, ST_HAZARD: K.PAINTED,
-           ST_PLAN: K.PAINTED, ST_CURVES: K.PAINTED, ST_DIALS: K.PAINTED}    # class the pictures treat them as
+           ST_PLAN: K.PAINTED, ST_CURVES: K.PAINTED, ST_DIALS: K.PAINTED, ST_DOOR: K.PAINTED}    # class the pictures treat them as
 
 # The station's own colours. In the game they are the plain vertex colour under the station finish (Resources/FieldFinishStation):
 # white stays white, with ink lines, a quarter of the wear of the ground equipment and the dark steel skeleton (st_frame) in sight.
@@ -58,6 +65,8 @@ K.PALETTE.update({
     "st_shell": (hexc("#E4E7E8"), ST_PANEL),
     "st_shade": (hexc("#C4C9CD"), ST_PANEL),
     "st_seam": (hexc("#8E959C"), K.PAINTED),
+    "st_door": (hexc("#F1F3F2"), ST_DOOR),           # leaves of the sliding doors: a drawing of their own (rubbed paint, flush bolts, stencils)
+    "st_door_rim": (hexc("#C9CED2"), ST_DOOR),
     "st_floor": (hexc("#9AA0A6"), ST_FLOOR),
     "st_floor_light": (hexc("#AEB4B9"), ST_FLOOR),
     "st_floor_dark": (hexc("#6C737A"), ST_FLOOR),
@@ -219,6 +228,93 @@ class Pen(G.Pen):
         """Outline (x, z) stretched along y: table tops, floor marks."""
         self.put(K.geo_prism(poly, y0, y1), self.m @ bone_frame((0, 0, 0), X, Z, Y), color, min(bevel, abs(y1 - y0) * 0.35), 33.0, 1, lv)
 
+    # ---- single bodies with several colours
+    def solid(self, verts, faces, colors):
+        """One closed body whose faces may differ in colour: faces[i] in colors[i]."""
+        if self.inside and self.lod == 2:
+            return
+        m = self.m
+        with mesh_clean.Scratch(self.p, G.SRC):
+            bm = self.p.bm
+            new = [bm.verts.new(K.B(m @ Vector(v))) for v in verts]
+            made = []
+            for f, color in zip(faces, colors):
+                g = bm.faces.new([new[i] for i in f])
+                g.material_index, g.smooth = self.p._slot(color), True
+                made.append(g)
+            bmesh.ops.recalc_face_normals(bm, faces=made)
+
+    def relief(self, outline, half, rim, fields, color, back=None):
+        """Plate modelled from both sides as ONE body. outline = (x, y) counter-clockwise; half = half its thickness; rim = (width, drop) of
+        the soft outer edge. fields = [(loop, z, color or None = a hole through the plate), ...]: inside `loop` the surface lies at height z
+        over the middle plane and has that colour, until the next loop inside it. Between two loops of different height the surface slopes,
+        so a step is drawn as two loops (see `dish`). back = fields of the far side (default: the same)."""
+        w, drop = rim
+        inner = inset(outline, w)
+        sides = []
+        for s, mine in ((1, fields), (-1, fields if back is None else back)):
+            loops = [(outline, half - drop, color), (inner, half, color), *mine]
+            pts, edges, high = [], [], []
+            for loop, z, _ in loops:
+                n = len(pts)
+                pts += [Vector(q) for q in loop]
+                edges += [(n + k, n + (k + 1) % len(loop)) for k in range(len(loop))]
+                high += [half - drop if z is None else z] * len(loop)
+            out, _, tris, origin, _, _ = delaunay_2d_cdt(pts, edges, [], 0, 1e-7)
+            if len(out) != len(pts) or any(len(o) != 1 for o in origin):
+                raise ValueError("loops of a relief touch or cross each other")
+            z_of = [high[o[0]] for o in origin]
+            at = {o[0]: k for k, o in enumerate(origin)}
+            keep, colors = [], []
+            for t in tris:
+                c = sum((out[i] for i in t), Vector((0, 0))) / 3
+                hit = [k for k, (loop, _, _) in enumerate(loops) if inside(loop, c)]
+                if not hit:
+                    continue
+                shade = loops[hit[-1]][2]
+                if shade is not None:
+                    keep.append(t)
+                    colors.append(shade)
+            sides.append((out, z_of, at, keep, colors, loops))
+        verts, faces, colors = [], [], []
+        for s, (out, z_of, at, keep, cols, loops) in zip((1, -1), sides):
+            n = len(verts)
+            verts += [(q.x, q.y, s * z) for q, z in zip(out, z_of)]
+            faces += [tuple(n + i for i in t) for t in keep]
+            colors += cols
+        (a, _, at0, *_), (_, _, at1, *_) = sides
+        shift, loops0, loops1 = len(a), sides[0][5], sides[1][5]
+        first0, first1 = starts(loops0), starts(loops1)
+        rings = [(0, 0)] + list(zip([k for k, l in enumerate(loops0) if l[2] is None], [k for k, l in enumerate(loops1) if l[2] is None]))
+        for i, j in rings:                                   # the outer edge and the walls of the holes
+            c = len(loops0[i][0])
+            shade = color if i == 0 else loops0[i - 1][2] or color
+            for k in range(c):
+                q = (k + 1) % c
+                faces.append((at0[first0[i] + k], at0[first0[i] + q], shift + at1[first1[j] + q], shift + at1[first1[j] + k]))
+                colors.append(shade)
+        used = sorted({i for f in faces for i in f})
+        place = {i: k for k, i in enumerate(used)}
+        self.solid([verts[i] for i in used], [tuple(place[i] for i in f) for f in faces], colors)
+
+    def portal(self, half, high, profile, colors, foot=0.0, top=1.0):
+        """Frame round an opening `half` to each side and `high`, drawn as ONE body with mitred corners: profile = closed outline of
+        (out, w), out = away from the opening, w = along the pen's z; colors[i] = colour of the strip from point i to i + 1; top = share of its
+        width the profile keeps above the opening."""
+        n = len(profile)
+        verts = []
+        for side, above in ((-1, False), (-1, True), (1, True), (1, False)):
+            verts += [(side * (half + o), high + o * top if above else foot, w) for o, w in profile]
+        faces, cols = [], []
+        for r in range(3):
+            for k in range(n):
+                j = (k + 1) % n
+                faces.append((r * n + k, r * n + j, (r + 1) * n + j, (r + 1) * n + k))
+                cols.append(colors[k])
+        faces += [tuple(range(n)), tuple(range(3 * n, 4 * n))]
+        cols += [colors[0], colors[0]]
+        self.solid(verts, faces, cols)
+
     # ---- small things
     def screw(self, pos, axis, r=0.022, color="iron"):
         """Bolt; indoors only the large ones."""
@@ -260,6 +356,66 @@ class Pen(G.Pen):
             q = (at[0] + (x if wrap else -x) * height, at[1] + y * height, at[2] + (depth if z > 0 else -sink))
             out.append(tuple(self.at(wrap(*q) if wrap else q)))
         self.p.add((out, faces), None, color, keep=True)
+
+
+# ------------------------------------------------------------------ outlines
+def inset(loop, d):
+    """The outline moved inwards by d (counter-clockwise; d < 0: outwards), corner by corner."""
+    out, n = [], len(loop)
+    for i in range(n):
+        p, a, b = Vector(loop[i]), Vector(loop[i - 1]), Vector(loop[(i + 1) % n])
+        e0, e1 = (p - a).normalized(), (b - p).normalized()
+        n0, n1 = Vector((-e0.y, e0.x)), Vector((-e1.y, e1.x))
+        out.append(tuple(p + (n0 + n1) * (d / max(0.2, 1 + n0.dot(n1)))))
+    return out
+
+
+def inside(loop, p):
+    hit = False
+    for i in range(len(loop)):
+        (x0, y0), (x1, y1) = loop[i - 1], loop[i]
+        if (y0 > p[1]) != (y1 > p[1]) and p[0] < (x1 - x0) * (p[1] - y0) / (y1 - y0) + x0:
+            hit = not hit
+    return hit
+
+
+def starts(loops):
+    out, n = [], 0
+    for loop, *_ in loops:
+        out.append(n)
+        n += len(loop)
+    return out
+
+
+def arc(c, r, a0, a1, n):
+    return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+
+
+def soft(loop, r, n=3, least=20.0):
+    """The outline with every corner sharper than `least` degrees rounded to about the radius r."""
+    out, c = [], len(loop)
+    for i in range(c):
+        p, a, b = Vector(loop[i]), Vector(loop[i - 1]), Vector(loop[(i + 1) % c])
+        u, v = (a - p), (b - p)
+        bend = math.pi - u.angle(v)
+        if math.degrees(bend) < least:
+            out.append(tuple(p))
+            continue
+        t = min(r * math.tan(bend / 2), u.length * 0.45, v.length * 0.45)
+        s, e = p + u.normalized() * t, p + v.normalized() * t
+        out += [tuple((1 - k / n) ** 2 * s + 2 * (1 - k / n) * (k / n) * p + (k / n) ** 2 * e) for k in range(n + 1)]
+    return out
+
+
+def dish(loop, z0, z1, width, color, edge, n=2):
+    """Fields of one modelled step from height z0 down (or up) to z1: a rounded slope of `width` in the colour `edge`, `color` inside."""
+    if width <= 0 or n < 1:
+        return [(loop, z0, edge), (inset(loop, 0.002), z1, color)]
+    out = []
+    for k in range(n + 1):
+        t = k / n
+        out.append((inset(loop, width * t), z0 + (z1 - z0) * (1 - math.cos(math.pi * t)) / 2 if n > 1 else z0 + (z1 - z0) * t, color if k == n else edge))
+    return out
 
 
 _TEXT = {}
@@ -326,6 +482,17 @@ def end_pen(part, room, w, back, inside=True):
 
 
 # ------------------------------------------------------------------ the station
+class StationPart(G.BuildingPart):
+    """Part whose shapes become one skin before it is painted."""
+    left_open = pierced = 0
+
+    def finish(self):
+        if not self.name.startswith("COL_") and len(self.bm.faces):
+            self.left_open = mesh_fuse.fuse(self.bm)
+            self.pierced = len(mesh_fuse.pierced(self.bm))
+        return super().finish()
+
+
 class Station(G.Building):
     def __init__(self, mod):
         mod.FOOTPRINT, mod.HEIGHT = (0, 0), 0      # the building class wants these, this kit has no footprint
@@ -343,6 +510,13 @@ class Station(G.Building):
             bsdf.inputs["Roughness"].default_value = 0.32 if like == K.METAL else 0.5
             bsdf.inputs["Metallic"].default_value = 0.85 if like == K.METAL else 0.0
         return mat
+
+    def part(self, name, pivot=(0, 0, 0), parent=None):
+        if isinstance(parent, str):
+            parent = next(p for p in self.parts if p.name == parent)
+        p = StationPart(self, name, pivot, parent)
+        self.parts.append(p)
+        return p
 
     def anchor(self, name, point, parent, forward=(0, 0, 1)):
         """+z of the empty looks along `forward`, +y as far up as possible."""
@@ -525,6 +699,12 @@ def check(r, mod):
             bad.append(f"part {n} missing")
         elif not any(m.name.startswith("PH_glow") for m in r.obj(n).data.materials):
             bad.append(f"{n} has no glow slot")
+    for level, parts in enumerate(r.levels):                 # one skin per part: nothing is left open or sunk into a neighbour
+        for p in parts:
+            if p.left_open:
+                bad.append(f"L{level} {p.name}: {p.left_open} bodies are open and could not be joined")
+            if p.pierced:
+                bad.append(f"L{level} {p.name}: {p.pierced} pairs of bodies still reach into each other")
     for p in r.parts:
         if p.obj.rotation_quaternion.angle > 1e-6 or tuple(p.obj.scale) != (1, 1, 1):
             bad.append(f"{p.name} does not rest with identity rotation and scale")

@@ -105,6 +105,16 @@ namespace PlanetHarvest.Station
             Build(models);
         }
 
+        /// <summary>Everybody this machine shows: the doors open for them too.</summary>
+        public void BindMates(Core.ExpeditionCrew everybody) => mates = everybody;
+
+        /// <summary>How far the door to a room is in its run (0 shut and locked … 1 open), -1 without such a door (tests).</summary>
+        public float DoorRun(string room)
+        {
+            for (int i = 0; i < doorRun.Length; i++) if (layout.Doors[i].Room == room) return doorRun[i];
+            return -1;
+        }
+
         /// <summary>The crew member of this machine: the tool wall shows what they own.</summary>
         public void BindCrew(FieldEquipment own)
         {
@@ -295,9 +305,12 @@ namespace PlanetHarvest.Station
             Pad = padRoot.gameObject.AddComponent<TeleportPad>();
             Pad.Assemble(CrewLocation.Station, layout, models, finish);
             shutters = StationShutters.Create(layout, transform, finish);
-            doorShut = new float[layout.Doors.Length];
+            doorRun = new float[layout.Doors.Length];
             doorWanted = new float[layout.Doors.Length];
-            doorWait = new float[layout.Doors.Length];
+            doorComing = new float[layout.Doors.Length];
+            doorLast = new float[layout.Doors.Length];
+            doorPace = new float[layout.Doors.Length];
+            doorSounds = new bool[layout.Doors.Length];
             doorSign = new int[layout.Doors.Length];
             for (int i = 0; i < doorWanted.Length; i++) doorWanted[i] = doorSign[i] = -1;
             CargoArrived += _ => cargoAt = Time.time;
@@ -699,12 +712,11 @@ namespace PlanetHarvest.Station
 
         /// <summary>Seconds the wings take to come round, and their highest speed (degrees per second).</summary>
         private const float WingEase = 3, WingSpeed = 8;
-        /// <summary>Metres (in the floor plane) from a doorway within which its door stands open, and seconds it takes to slide.</summary>
-        private const float DoorReach = 3.5f, DoorSeconds = .45f;
         private float wingTurn, wingSpeed;
         private bool sunSet;
-        private float[] doorShut = System.Array.Empty<float>();
-        /// <summary>Where every door slides to (0 open, 1 shut), -1 before the first look: standing doors make no sound.</summary>
+        /// <summary>Where every door is in its run (0 shut and locked … 1 open).</summary>
+        private float[] doorRun = System.Array.Empty<float>();
+        /// <summary>Where every door runs to (1 open, 0 shut), -1 before the first look: a door seen for the first time stands and is silent.</summary>
         private float[] doorWanted = System.Array.Empty<float>();
 
         /// <summary>One angle for all wings, as the model asks for: towards the sun, without one a slow sway.</summary>
@@ -714,42 +726,68 @@ namespace PlanetHarvest.Station
             return sun ? StationLayout.WingAngle(transform.InverseTransformDirection(-sun.transform.forward)) : Mathf.Sin(time * .05f) * 25;
         }
 
-        /// <summary>The doors shut behind the viewer and open before them. Only a picture: nothing of a door is solid.</summary>
+        /// <summary>
+        /// The doors open for whoever comes near, the viewer or a crew mate aboard, and lock behind them
+        /// (<see cref="StationDoorRules"/>). Only a picture: nothing of a door is solid, every machine derives it from the bodies it shows.
+        /// </summary>
         private void SlideDoors()
         {
             var view = Camera.main;
             if (!view || layout.Doors.Length == 0) return;
             Vector3 eye = ToLocal(view.transform.position);
-            float step = Time.deltaTime / DoorSeconds;
+            float seconds = Time.deltaTime;
             for (int i = 0; i < layout.Doors.Length; i++)
             {
                 var door = layout.Doors[i];
-                float x = eye.x - door.Centre.x, z = eye.z - door.Centre.z;
-                float target = x * x + z * z < DoorReach * DoorReach ? 0 : 1;
+                float distance = Flat(eye, door.Centre);
+                for (int seat = 0; mates && seat < Core.CrewRoster.MaxPlayers; seat++)
+                {
+                    var mate = mates.MemberAt(seat);
+                    if (mate != null && mate.Avatar && mate.Location == CrewLocation.Station)
+                        distance = Mathf.Min(distance, Flat(ToLocal(mate.Avatar.position), door.Centre));
+                }
+                bool first = doorWanted[i] < 0;
+                doorComing[i] = first ? 0 : StationDoorRules.Approach(doorComing[i], doorLast[i], distance, seconds);
+                doorLast[i] = distance;
+                bool wanted = StationDoorRules.Wanted(distance, doorComing[i], doorWanted[i] > 0);
+                float target = wanted ? 1 : 0;
+                // Once it opens in a hurry it keeps the pace until it stands open.
+                if (wanted) doorPace[i] = doorWanted[i] > 0 ? Mathf.Min(doorPace[i], StationDoorRules.SecondsFor(distance, doorComing[i])) : StationDoorRules.SecondsFor(distance, doorComing[i]);
                 if (doorWanted[i] != target)
                 {
-                    if (doorWanted[i] >= 0)
-                    {
-                        Audio.CarriedSound.Play(target > 0 ? Audio.SoundId.StationDoorClose : Audio.SoundId.StationDoorOpen, ToWorld(door.Centre));
-                        doorWait[i] = StationLifeRules.DoorUnlock;
-                    }
                     doorWanted[i] = target;
+                    doorSounds[i] = !first;
+                    if (first)
+                    {
+                        doorRun[i] = target;
+                        door.Pose(target);
+                    }
                 }
-                // The lamp changes first, then the lock lets go, then the leaves slide.
-                int sign = (int)StationLifeRules.Sign(doorShut[i], target);
+                int sign = (int)StationLifeRules.Sign(1 - doorRun[i], 1 - target);
                 if (doorSign[i] != sign)
                 {
                     doorSign[i] = sign;
                     Tint(door.Lamp, sign == (int)DoorSign.Moving ? (Color)UiKit.Orange : sign == (int)DoorSign.Open ? (Color)UiKit.Mint : (Color)UiKit.Paper * .35f);
                 }
-                if (doorShut[i] == target) continue;
-                if (doorWait[i] > 0) { doorWait[i] -= Time.deltaTime; continue; }
-                doorShut[i] = Mathf.MoveTowards(doorShut[i], target, step);
-                door.Move(Mathf.SmoothStep(0, 1, doorShut[i]));
+                if (doorRun[i] == target) continue;
+                doorRun[i] = StationDoorRules.Step(doorRun[i], wanted, seconds, doorPace[i]);
+                door.Pose(doorRun[i]);
+                // One sound to a run, with the leaves: they start to part once the bolts are out.
+                if (doorSounds[i] && (!wanted || doorRun[i] >= StationDoorRules.Unlocked))
+                {
+                    doorSounds[i] = false;
+                    Audio.CarriedSound.Play(wanted ? Audio.SoundId.StationDoorOpen : Audio.SoundId.StationDoorClose, ToWorld(door.Centre));
+                }
             }
         }
 
-        private float[] doorWait = System.Array.Empty<float>();
+        private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>Speed somebody comes at each door, how far away they were the frame before, seconds of the run that opens it.</summary>
+        private float[] doorComing = System.Array.Empty<float>(), doorLast = System.Array.Empty<float>(), doorPace = System.Array.Empty<float>();
+        /// <summary>A run whose sound is still to come.</summary>
+        private bool[] doorSounds = System.Array.Empty<bool>();
+        private Core.ExpeditionCrew mates;
         private int[] doorSign = System.Array.Empty<int>();
         private readonly float[] deskGlow = new float[StationDesks.Count];
         private int deskAwake = -1;

@@ -204,6 +204,22 @@
    ],
    "parent": null
   },
+  "ST_DoorLock_Cupola_L": {
+   "pivot": [
+    1.235,
+    1.19,
+    -2.75
+   ],
+   "parent": "ST_Door_Cupola_L"
+  },
+  "ST_DoorBolt_Cupola_L": {
+   "pivot": [
+    1.35,
+    0.96,
+    -2.75
+   ],
+   "parent": "ST_Door_Cupola_L"
+  },
   "ST_Door_Cupola_R": {
    "pivot": [
     -1.35,
@@ -211,6 +227,22 @@
     -2.75
    ],
    "parent": null
+  },
+  "ST_DoorLock_Cupola_R": {
+   "pivot": [
+    -1.235,
+    1.19,
+    -2.75
+   ],
+   "parent": "ST_Door_Cupola_R"
+  },
+  "ST_DoorBolt_Cupola_R": {
+   "pivot": [
+    -1.35,
+    1.42,
+    -2.75
+   ],
+   "parent": "ST_Door_Cupola_R"
   },
   "ST_PadLamp": {
    "pivot": [
@@ -228,6 +260,22 @@
    ],
    "parent": null
   },
+  "ST_DoorLock_Tools_L": {
+   "pivot": [
+    -1.235,
+    1.19,
+    2.75
+   ],
+   "parent": "ST_Door_Tools_L"
+  },
+  "ST_DoorBolt_Tools_L": {
+   "pivot": [
+    -1.35,
+    0.96,
+    2.75
+   ],
+   "parent": "ST_Door_Tools_L"
+  },
   "ST_Door_Tools_R": {
    "pivot": [
     1.35,
@@ -235,6 +283,22 @@
     2.75
    ],
    "parent": null
+  },
+  "ST_DoorLock_Tools_R": {
+   "pivot": [
+    1.235,
+    1.19,
+    2.75
+   ],
+   "parent": "ST_Door_Tools_R"
+  },
+  "ST_DoorBolt_Tools_R": {
+   "pivot": [
+    1.35,
+    1.42,
+    2.75
+   ],
+   "parent": "ST_Door_Tools_R"
   },
   "ST_Door_Upgrades_L": {
    "pivot": [
@@ -244,6 +308,22 @@
    ],
    "parent": null
   },
+  "ST_DoorLock_Upgrades_L": {
+   "pivot": [
+    -2.75,
+    1.19,
+    -1.235
+   ],
+   "parent": "ST_Door_Upgrades_L"
+  },
+  "ST_DoorBolt_Upgrades_L": {
+   "pivot": [
+    -2.75,
+    0.96,
+    -1.35
+   ],
+   "parent": "ST_Door_Upgrades_L"
+  },
   "ST_Door_Upgrades_R": {
    "pivot": [
     -2.75,
@@ -251,6 +331,22 @@
     1.35
    ],
    "parent": null
+  },
+  "ST_DoorLock_Upgrades_R": {
+   "pivot": [
+    -2.75,
+    1.19,
+    1.235
+   ],
+   "parent": "ST_Door_Upgrades_R"
+  },
+  "ST_DoorBolt_Upgrades_R": {
+   "pivot": [
+    -2.75,
+    1.42,
+    1.35
+   ],
+   "parent": "ST_Door_Upgrades_R"
   },
   "ST_Door_Quarters_L": {
    "pivot": [
@@ -260,6 +356,22 @@
    ],
    "parent": null
   },
+  "ST_DoorLock_Quarters_L": {
+   "pivot": [
+    2.75,
+    1.19,
+    1.235
+   ],
+   "parent": "ST_Door_Quarters_L"
+  },
+  "ST_DoorBolt_Quarters_L": {
+   "pivot": [
+    2.75,
+    0.96,
+    1.35
+   ],
+   "parent": "ST_Door_Quarters_L"
+  },
   "ST_Door_Quarters_R": {
    "pivot": [
     2.75,
@@ -267,6 +379,22 @@
     -1.35
    ],
    "parent": null
+  },
+  "ST_DoorLock_Quarters_R": {
+   "pivot": [
+    2.75,
+    1.19,
+    -1.235
+   ],
+   "parent": "ST_Door_Quarters_R"
+  },
+  "ST_DoorBolt_Quarters_R": {
+   "pivot": [
+    2.75,
+    1.42,
+    -1.35
+   ],
+   "parent": "ST_Door_Quarters_R"
   },
   "ST_In_Tools": {
    "pivot": [
@@ -1975,9 +2103,9 @@
   23.159
  ],
  "triangles": [
-  264204,
-  66284,
-  9214
+  334088,
+  92844,
+  12476
  ],
  "moving": [
   {
@@ -2474,15 +2602,63 @@
     0.0,
     0.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_cupola",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Cupola_L",
+   "parent": "ST_Door_Cupola_L",
+   "pivot": [
+    1.235,
+    1.19,
+    -2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_cupola",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Cupola_L",
+   "parent": "ST_Door_Cupola_L",
+   "pivot": [
+    1.35,
+    0.96,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_cupola",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Cupola_R",
@@ -2498,15 +2674,63 @@
     0.0,
     0.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_cupola",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Cupola_R",
+   "parent": "ST_Door_Cupola_R",
+   "pivot": [
+    -1.235,
+    1.19,
+    -2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_cupola",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Cupola_R",
+   "parent": "ST_Door_Cupola_R",
+   "pivot": [
+    -1.35,
+    1.42,
+    -2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_cupola",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Tools_L",
@@ -2522,15 +2746,63 @@
     0.0,
     0.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_tools",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Tools_L",
+   "parent": "ST_Door_Tools_L",
+   "pivot": [
+    -1.235,
+    1.19,
+    2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_tools",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Tools_L",
+   "parent": "ST_Door_Tools_L",
+   "pivot": [
+    -1.35,
+    0.96,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_tools",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Tools_R",
@@ -2546,15 +2818,63 @@
     0.0,
     0.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_tools",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Tools_R",
+   "parent": "ST_Door_Tools_R",
+   "pivot": [
+    1.235,
+    1.19,
+    2.75
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_tools",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Tools_R",
+   "parent": "ST_Door_Tools_R",
+   "pivot": [
+    1.35,
+    1.42,
+    2.75
+   ],
+   "move": "Slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_tools",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Upgrades_L",
@@ -2570,15 +2890,63 @@
     0.0,
     1.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_upgrades",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Upgrades_L",
+   "parent": "ST_Door_Upgrades_L",
+   "pivot": [
+    -2.75,
+    1.19,
+    -1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_upgrades",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Upgrades_L",
+   "parent": "ST_Door_Upgrades_L",
+   "pivot": [
+    -2.75,
+    0.96,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_upgrades",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Upgrades_R",
@@ -2594,15 +2962,63 @@
     0.0,
     -1.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_upgrades",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Upgrades_R",
+   "parent": "ST_Door_Upgrades_R",
+   "pivot": [
+    -2.75,
+    1.19,
+    1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_upgrades",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Upgrades_R",
+   "parent": "ST_Door_Upgrades_R",
+   "pivot": [
+    -2.75,
+    1.42,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_upgrades",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Quarters_L",
@@ -2618,15 +3034,63 @@
     0.0,
     -1.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_quarters",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Quarters_L",
+   "parent": "ST_Door_Quarters_L",
+   "pivot": [
+    2.75,
+    1.19,
+    1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_quarters",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Quarters_L",
+   "parent": "ST_Door_Quarters_L",
+   "pivot": [
+    2.75,
+    0.96,
+    1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_quarters",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Door_Quarters_R",
@@ -2642,15 +3106,63 @@
     0.0,
     1.0
    ],
-   "amount": 0.9,
+   "amount": 0.95,
    "unit": "m",
    "signal": "door_quarters",
    "rest": 0.0,
    "range": [
     0.0,
-    0.9
+    0.95
    ],
    "animation": "rest = open; closes towards the middle of the passage"
+  },
+  {
+   "name": "ST_DoorLock_Quarters_R",
+   "parent": "ST_Door_Quarters_R",
+   "pivot": [
+    2.75,
+    1.19,
+    -1.235
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 120.0,
+   "unit": "deg",
+   "signal": "door_quarters",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    120.0
+   ],
+   "animation": "0 = unlocked; turns while the bolts run"
+  },
+  {
+   "name": "ST_DoorBolt_Quarters_R",
+   "parent": "ST_Door_Quarters_R",
+   "pivot": [
+    2.75,
+    1.42,
+    -1.35
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 0.11,
+   "unit": "m",
+   "signal": "door_quarters",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.11
+   ],
+   "animation": "0 = drawn back into its leaf; shoots across the seam of the shut door"
   },
   {
    "name": "ST_Fan_01",
@@ -4592,5 +5104,5 @@
  },
  "contract": "ok",
  "audit": "ok",
- "sha256": "bf27aeb3b7552545dff180defac2c3f88f5b36c186aa64379718fd578de5a90f"
+ "sha256": "f2d8cbd36d85492c4045ea08465f4773fa3b67573c0a23bb6cde2bf6f75363d6"
 }

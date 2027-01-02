@@ -24,8 +24,16 @@ namespace PlanetHarvest.Station
     public sealed class StationDoor
     {
         /// <summary>How far a leaf slides (metres) at most.</summary>
-        public const float Slide = .9f;
+        public const float Slide = ModelSlide + .0017f;
+        /// <summary>Way of a leaf in the model (Tools/Blender/station, 0.95 m): 4 mm stay open there. The seals press together, no light falls through.</summary>
+        private const float ModelSlide = .95f;
+        /// <summary>Degrees the discs of the locks turn, and metres a bolt shoots across the seam of the shut door.</summary>
+        public const float LockTurn = 120, BoltSlide = .11f;
         public Transform Left, Right;
+        /// <summary>The lock and the bolt on each leaf (children of the leaves); null in a model without them.</summary>
+        public Transform LeftLock, RightLock, LeftBolt, RightBolt;
+        private Quaternion leftTurned, rightTurned;
+        private Vector3 leftBack, rightBack, leftShoots, rightShoots, leftAxis, rightAxis;
         /// <summary>Where the leaves rest (open), in the frame of their parent.</summary>
         public Vector3 LeftOpen, RightOpen;
         /// <summary>The way of each leaf from open to closed, in the frame of its parent.</summary>
@@ -43,6 +51,30 @@ namespace PlanetHarvest.Station
             closed = Mathf.Clamp01(closed);
             if (Left) Left.localPosition = LeftOpen + LeftWay * closed;
             if (Right) Right.localPosition = RightOpen + RightWay * closed;
+        }
+
+        /// <summary>The whole door at a point of its run (<see cref="StationDoorRules"/>): 0 = shut and locked, 1 = open.</summary>
+        public void Pose(float run)
+        {
+            Move(1 - StationDoorRules.Leaf(run));
+            float turn = StationDoorRules.Lock(run) * LockTurn, shot = StationDoorRules.Bolt(run);
+            if (LeftLock) LeftLock.localRotation = Quaternion.AngleAxis(turn, leftAxis) * leftTurned;
+            if (RightLock) RightLock.localRotation = Quaternion.AngleAxis(turn, rightAxis) * rightTurned;
+            if (LeftBolt) LeftBolt.localPosition = leftBack + leftShoots * shot;
+            if (RightBolt) RightBolt.localPosition = rightBack + rightShoots * shot;
+        }
+
+        /// <summary>Takes up the locks and bolts of the leaves as they rest in the model (free, drawn back); each may be missing.</summary>
+        public void Fit(Transform model, Transform leftLock, Transform rightLock, Transform leftBolt, Transform rightBolt)
+        {
+            Vector3 way = Left.parent.TransformVector(LeftWay).normalized, normal = Vector3.Cross(way, model.up).normalized;
+            LeftLock = leftLock; RightLock = rightLock; LeftBolt = leftBolt; RightBolt = rightBolt;
+            // Seen from one side both discs turn towards the seam.
+            if (leftLock) { leftTurned = leftLock.localRotation; leftAxis = leftLock.parent.InverseTransformDirection(normal); }
+            if (rightLock) { rightTurned = rightLock.localRotation; rightAxis = rightLock.parent.InverseTransformDirection(-normal); }
+            float scale = model.lossyScale.x;
+            if (leftBolt) { leftBack = leftBolt.localPosition; leftShoots = leftBolt.parent.InverseTransformVector(way * (BoltSlide * scale)); }
+            if (rightBolt) { rightBack = rightBolt.localPosition; rightShoots = rightBolt.parent.InverseTransformVector(-way * (BoltSlide * scale)); }
         }
 
         /// <summary>The door of two leaves as they rest in the model; null when one is missing or both stand in one place.</summary>
@@ -133,6 +165,8 @@ namespace PlanetHarvest.Station
         /// <summary>Glowing content of the screens of a desk, by <see cref="StationDesk"/>; null for the tool wall.</summary>
         public static string DeskScreenName(int desk) => DeskNames[desk]?.Replace("ST_Desk_", "ST_DeskScreen_");
         private static string LeafName(string room, bool left) => "ST_Door_" + room + (left ? "_L" : "_R");
+        private static string LockName(string room, bool left) => "ST_DoorLock_" + room + (left ? "_L" : "_R");
+        private static string BoltName(string room, bool left) => "ST_DoorBolt_" + room + (left ? "_L" : "_R");
         private const string TipStemA = "ST_ArmA_Tip_", TipNameB = "ST_ArmB_Tip", FingerStem = "ST_ArmA_Finger_";
 
         /// <summary>Every anchor the layout reads (the import refuses a model without one of them).</summary>
@@ -178,7 +212,11 @@ namespace PlanetHarvest.Station
             yield return PadTopName;
             for (int i = 0; i < LevelCount; i++) yield return LevelName(i);
             for (int i = 0; i < FanCount; i++) yield return FanName(i);
-            foreach (string room in DoorRooms) { yield return LeafName(room, true); yield return LeafName(room, false); yield return DoorLampName(room); }
+            foreach (string room in DoorRooms)
+            {
+                yield return DoorLampName(room);
+                foreach (bool left in new[] { true, false }) { yield return LeafName(room, left); yield return LockName(room, left); yield return BoltName(room, left); }
+            }
             for (int i = 1; i <= TipCount; i++) yield return TipStemA + i;
             yield return TipNameB;
             for (int i = 1; i <= FingerCount; i++) yield return FingerStem + i;
@@ -331,6 +369,7 @@ namespace PlanetHarvest.Station
                 if (StationDoor.Read(model, Part(LeafName(room, true)), Part(LeafName(room, false))) is { } door)
                 {
                     door.Room = room;
+                    door.Fit(model, Part(LockName(room, true)), Part(LockName(room, false)), Part(BoltName(room, true)), Part(BoltName(room, false)));
                     doors.Add(door);
                 }
             layout.Doors = doors.ToArray();

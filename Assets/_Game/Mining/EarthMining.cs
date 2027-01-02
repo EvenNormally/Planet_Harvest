@@ -912,6 +912,7 @@ namespace PlanetHarvest.Mining
             gameObject.AddComponent<UI.ShotShow>().Initialize(this);
             gameObject.AddComponent<UI.UnlockShow>().Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
+            Hub.BindMates(Crew);
             Fun = gameObject.AddComponent<global::PlanetHarvest.Fun.FunDriver>();
             Fun.Initialize(this);
             Crew.Initialize(this);

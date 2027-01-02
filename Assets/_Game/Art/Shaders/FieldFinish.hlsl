@@ -8,7 +8,7 @@
 // Classes (0-based as below): 0 matte stone, 1 layered rock, 2 painted metal, 3 joint/rubber, 4 bare metal,
 // 5 glass (opaque fallback), 6 crystal, 7 wood, 8 foliage, 9 wet stone, 10 alien shell, 11 worn satin paint,
 // 12 anti-slip walking surface (uv1.y = walkway wear). Surfaces of the station: 13 panel, 14 floor, 15 fabric, 16 solar
-// cells, 17 foil, 18 screen, 19 hazard stripes, 20-22 more screens; in the other finishes they look like 2 (foil: like 4).
+// cells, 17 foil, 18 screen, 19 hazard stripes, 20-22 more screens, 23 leaves of the station doors; in the other finishes they look like 2 (foil: like 4).
 // Station (PH_STATION_FINISH; keyword _PH_ROOM inside, _PH_STATION outside): joints, treads, weave, stripes and data rows
 // from the texture array of Art/StationTextures, projected in object space in metres (StationSurface), and light wear:
 // chips on edges, grime in corners, soot round the stage (StationWear). White stays white, there is no rust.
@@ -128,7 +128,7 @@ float _PH_StationDetail;     // 1 = on, 0 = plain colours (StationTextures.Detai
 float4 _PH_StationLook;      // x = wear, y = soot, z = brightness of white paint outside, w = largest share of the haze
 float4 _PH_StationMore;      // x = share of the dot raster outside, y = fine scratches in the paint, z = strength of panel joints and hull seams
 
-bool StationScreen(int cls) { return cls == 18 || cls >= 20; }
+bool StationScreen(int cls) { return cls == 18 || (cls >= 20 && cls <= 22); }
 
 // Layer of the array for a class (order: StationTextures) and how much of it shows; -1 = none. Models from before the
 // station classes: only their white and light grey paint takes the panels, accents and dark parts stay flat.
@@ -141,7 +141,7 @@ float StationLayer(int cls, half3 albedo, out half strength)
 #endif
     strength = 1;
     if (cls == 13) return panel;
-    if (cls >= 14 && cls <= 22) return cls - 12;
+    if (cls >= 14 && cls <= 23) return cls - 12;
     if (cls != 2 || _Glow > 0.001h) return -1;
     half high = max(albedo.r, max(albedo.g, albedo.b)), low = min(albedo.r, min(albedo.g, albedo.b));
     strength = 0.6h * smoothstep(0.42h, 0.62h, low) * (1 - smoothstep(0.12h, 0.25h, high - low));
@@ -159,6 +159,7 @@ float4 StationLook(float layer)
     if (layer < 5.5) return float4(1.2, 0.55, 0.45, 0.90);   // foil
     if (layer < 6.5) return float4(0.8, 0.0, 0.0, 0.0);      // screen
     if (layer < 7.5) return float4(0.6, 0.12, 0.93, 0.10);   // hazard stripes
+    if (layer > 10.5) return float4(2.6, 0.08, 0.60, 0.16);  // door leaf: one tile is as high as the leaf
     return float4(0.5, 0.0, 0.0, 0.0);                       // plan, curves, dials
 }
 
@@ -263,7 +264,7 @@ void StationWear(int cls, FieldOutput i, StationSpot s, half edge, inout PlanetM
 {
     half wear = (half)_PH_StationLook.x * s.fade, soot = (half)_PH_StationLook.y * s.fade;
     half scratch = (half)_PH_StationMore.y * s.fade;
-    bool paint = cls == 2 || cls == 13 || cls == 19, deck = cls == 14;
+    bool paint = cls == 2 || cls == 13 || cls == 19 || cls == 23, deck = cls == 14;
     // The mask of the model marks corners, and a large flat panel has nothing but corners: a whole wall would count as
     // edge. Where the surface really bends tells its curvature (radians per metre; a bevel of 3 cm or tighter counts fully).
     float3 bent = fwidth(normalize((float3)i.normalWS));

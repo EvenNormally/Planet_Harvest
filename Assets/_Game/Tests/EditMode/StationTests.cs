@@ -522,11 +522,93 @@ namespace PlanetHarvest.Tests
                 var door = StationDoor.Read(model, left, right);
                 Assert.That(door.Centre, Is.EqualTo(new Vector3(0, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
                 door.Move(1);
-                Assert.That(left.localPosition, Is.EqualTo(new Vector3(-.45f, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
-                Assert.That(right.localPosition, Is.EqualTo(new Vector3(.45f, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
+                Assert.That(left.localPosition, Is.EqualTo(new Vector3(-1.35f + StationDoor.Slide, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
+                Assert.That(right.localPosition, Is.EqualTo(new Vector3(1.35f - StationDoor.Slide, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
                 door.Move(0);
                 Assert.That(left.localPosition, Is.EqualTo(new Vector3(-1.35f, 0, 3.4f)).Using(new Vector3EqualityComparer(1e-3f)));
                 Assert.IsNull(StationDoor.Read(model, left, null), "a single leaf is no door");
+            }
+            finally { Object.DestroyImmediate(model.gameObject); }
+        }
+
+        [Test]
+        public void ADoorUnlocksBeforeItsLeavesPartAndLocksAfterTheyMeet()
+        {
+            Assert.AreEqual(1, StationDoorRules.Lock(0), 1e-4f);
+            Assert.AreEqual(1, StationDoorRules.Bolt(0), 1e-4f);
+            Assert.AreEqual(0, StationDoorRules.Leaf(0), 1e-4f);
+            Assert.AreEqual(1, StationDoorRules.Leaf(1), 1e-4f);
+            float before = 0;
+            for (int i = 1; i <= 200; i++)
+            {
+                float run = i / 200f, leaf = StationDoorRules.Leaf(run);
+                Assert.GreaterOrEqual(leaf, before - 1e-5f, "a leaf never goes back");
+                Assert.Less(leaf - before, .03f, "nor jumps");
+                if (leaf > 1e-4f) Assert.AreEqual(0, StationDoorRules.Bolt(run), 1e-4f, "no leaf moves while a bolt stands across the seam, run " + run);
+                before = leaf;
+            }
+            Assert.AreEqual(StationDoorRules.Crack, StationDoorRules.Leaf(.44f), 1e-3f, "they spring apart and hold");
+            Assert.AreEqual(0, StationDoorRules.Leaf(float.NaN));
+        }
+
+        [Test]
+        public void DoorsOpenInTimeForWhoeverComesAndStayShutForWhoeverStandsOnTheTeleporter()
+        {
+            const float pad = 2.75f;
+            Assert.IsFalse(StationDoorRules.Wanted(pad, 0, false), "nobody moves on the teleporter: shut");
+            Assert.IsFalse(StationDoorRules.Wanted(pad, 0, true), "and a door left open shuts");
+            Assert.IsTrue(StationDoorRules.Wanted(StationDoorRules.Reach - .1f, 0, false));
+            Assert.IsTrue(StationDoorRules.Wanted(StationDoorRules.Reach + .1f, 0, true), "no flutter at the edge");
+            Assert.IsFalse(StationDoorRules.Wanted(20, 12, false), "not through the whole station");
+            foreach (float speed in new[] { 2f, 4f, 6f, 8f })
+            {
+                float distance = 6, last = distance, approach = 0, run = 0, pace = StationDoorRules.OpenSeconds;
+                bool open = false;
+                while (distance > .15f)
+                {
+                    distance -= speed / 60;
+                    approach = StationDoorRules.Approach(approach, last, distance, 1 / 60f);
+                    last = distance;
+                    bool wanted = StationDoorRules.Wanted(distance, approach, open);
+                    float needed = StationDoorRules.SecondsFor(distance, approach);
+                    if (wanted) pace = open ? Mathf.Min(pace, needed) : needed;
+                    open = wanted;
+                    run = StationDoorRules.Step(run, wanted, 1 / 60f, pace);
+                }
+                Assert.Greater(StationDoorRules.Leaf(run), .85f, $"out of the way at {speed} m/s");
+            }
+            Assert.AreEqual(0, StationDoorRules.Approach(3, 20, 2, 1 / 60f), "a jump is no run");
+        }
+
+        [Test]
+        public void LocksAndBoltsOfADoorFollowItsRun()
+        {
+            var model = new GameObject("Station").transform;
+            try
+            {
+                model.SetPositionAndRotation(new Vector3(30, 5, -8), Quaternion.Euler(20, 70, 0));
+                Transform Part(Transform parent, Vector3 at)
+                {
+                    var part = new GameObject("Part").transform;
+                    part.SetParent(parent, false);
+                    part.localPosition = at;
+                    return part;
+                }
+                Transform left = Part(model, new Vector3(-1.35f, 0, 2.75f)), right = Part(model, new Vector3(1.35f, 0, 2.75f));
+                Transform lockL = Part(left, new Vector3(.1f, 1.2f, 0)), lockR = Part(right, new Vector3(-.1f, 1.2f, 0)), boltL = Part(left, Vector3.up), boltR = Part(right, Vector3.up);
+                var door = StationDoor.Read(model, left, right);
+                door.Fit(model, lockL, lockR, boltL, boltR);
+                var near = new Vector3EqualityComparer(1e-3f);
+                door.Pose(0);
+                Assert.That(boltL.localPosition, Is.EqualTo(new Vector3(StationDoor.BoltSlide, 1, 0)).Using(near), "the left bolt shoots to the right");
+                Assert.That(boltR.localPosition, Is.EqualTo(new Vector3(-StationDoor.BoltSlide, 1, 0)).Using(near), "the right one to the left");
+                Assert.AreEqual(StationDoor.LockTurn, Quaternion.Angle(Quaternion.identity, lockL.localRotation), .1f);
+                Assert.AreEqual(0, Vector3.Angle(Vector3.forward, lockL.localRotation * Vector3.forward), .1f, "a disc turns in the plane of its leaf");
+                Assert.AreEqual(0, Quaternion.Angle(lockL.localRotation, Quaternion.Inverse(lockR.localRotation)), .1f, "the discs turn against each other");
+                door.Pose(1);
+                Assert.That(boltL.localPosition, Is.EqualTo(Vector3.up).Using(near));
+                Assert.AreEqual(0, Quaternion.Angle(Quaternion.identity, lockR.localRotation), .1f);
+                Assert.That(right.localPosition, Is.EqualTo(new Vector3(1.35f, 0, 2.75f)).Using(near));
             }
             finally { Object.DestroyImmediate(model.gameObject); }
         }

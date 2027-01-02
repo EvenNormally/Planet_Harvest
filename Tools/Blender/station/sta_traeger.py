@@ -24,15 +24,15 @@ def girder(p):
     for sy in (-1, 1):
         for sz in (-1, 1):
             q.box(at(0, sy * H, sz * H), (2 * ends, 0.17, 0.17), "st_white", bevel=0.02, lv=2)
-    n = int(round(2 * ends / BAY))
+    n, r = int(round(2 * ends / BAY)), 0.045 if q.lod == 2 else 0.055
     for i in range(n + 1):
         x = -ends + BAY * i
         if q.lod == 2 and i % 4:
             continue
         x = min(max(x, -ends + 0.14), ends - 0.14)
         for s in (-1, 1):
-            q.tube(at(x, s * H, -H + 0.05), at(x, s * H, H - 0.05), 0.055, "st_shell", 8, chamfer=0, lv=2)
-            q.tube(at(x, -H + 0.05, s * H), at(x, H - 0.05, s * H), 0.055, "st_shell", 8, chamfer=0, lv=2)
+            q.tube(at(x, s * H, -H + 0.05), at(x, s * H, H - 0.05), r, "st_shell", 8, chamfer=0, lv=2)
+            q.tube(at(x, -H + 0.05, s * H), at(x, H - 0.05, s * H), r, "st_shell", 8, chamfer=0, lv=2)
         for sy in (-1, 1) if q.lod < 2 else ():
             for sz in (-1, 1):
                 q.box(at(x, sy * H, sz * H), (0.40, 0.27, 0.27), "st_frame", bevel=0.02, lv=1)
@@ -48,7 +48,7 @@ def girder(p):
             q.tube(at(x0, s * H, -H + 0.06), at(x1, s * H, H - 0.06), 0.042, "st_frame", 6, chamfer=0, lv=1)
             q.tube(at(x0, -H + 0.06, s * H), at(x1, H - 0.06, s * H), 0.042, "st_frame", 6, chamfer=0, lv=1)
     for s in (-1, 1):                           # end plates
-        q.box(at(s * (ends + 0.02), 0, 0), (0.12, 2 * H + 0.3, 2 * H + 0.3), "st_shell", bevel=0.03, lv=2)
+        q.box(at(s * (ends + 0.02), 0, 0), (0.12, 2 * H + 0.33, 2 * H + 0.33), "st_shell", bevel=0.03, lv=2)
         q.box(at(s * (ends + 0.10), 0, 0), (0.10, 1.3, 1.3), "st_foil", bevel=0.03, lv=1)
         f = q.sub(bone_frame(at(s * (ends + 0.08), 0, 0), (0, 0, -s), Y, (s, 0, 0)))            # z away from the end
         for e in (-1, 1):
@@ -121,15 +121,15 @@ def wing(r, p, index, x, s):
     y0, y1, wide = L.WING_IN, L.WING_OUT, L.WING_WIDE
     inner = 0.42
     # deployment boxes at both ends
-    f.box((0, y0 + 0.05, 0), (2 * wide + 0.1, 0.30, 0.42), "st_white", bevel=0.03, lv=2)
-    f.box((0, y1 + 0.02, 0), (2 * wide + 0.1, 0.22, 0.30), "st_white", bevel=0.03, lv=2)
+    f.box((0, y0 + 0.05, 0), (2 * wide + 0.15, 0.30, 0.42), "st_white", bevel=0.03, lv=2)
+    f.box((0, y1 + 0.02, 0), (2 * wide + 0.15, 0.22, 0.30), "st_white", bevel=0.03, lv=2)
     for e in (-1, 1):
         f.beam_box((e * 0.3, 3.3, 0), (e * (wide - 0.6), y0 - 0.06, 0), 0.10, "st_metal", 0)
     # mast
     if f.lod < 2:
         for k in range(3):
             a = math.radians(120 * k)
-            f.tube((math.cos(a) * 0.19, y0, math.sin(a) * 0.19), (math.cos(a) * 0.19, y1, math.sin(a) * 0.19), 0.028, "st_metal", 6, chamfer=0, lv=1)
+            f.tube((math.cos(a) * 0.19, y0, math.sin(a) * 0.19), (math.cos(a) * 0.19, y1, math.sin(a) * 0.19), 0.032, "st_metal", 6, chamfer=0, lv=1)
         if f.lod == 0:
             n = 12
             for i in range(1, n):

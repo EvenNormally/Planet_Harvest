@@ -10,10 +10,10 @@ import math
 from mathutils import Matrix, Vector
 
 import station_layout as L
-from sta_innen import DH, DW, WALL, cross_wall, door_frame, plinth, rack, screen, sign_plate
+from sta_innen import DH, DW, WALL, cross_wall, plinth, rack, screen
+from sta_tuer import ACCENT, GLOW, door_frame, doors, passage, sign_plate
 from station_kit import Pen, X, Y, Z, bone_frame, end_pen, room_pen
 
-ACCENT = {"Cupola": "st_mint", "Tools": "st_orange", "Upgrades": "st_mint", "Quarters": "st_orange"}
 KINDS = ("vent", None, "locker", "bags", "drawers", "power", "vent", "locker")      # None = control post
 FLOOR = bone_frame((0, 0, 0), X, (0, 0, -1), Y)            # x, y in the floor, z up
 SLAB, BED = -0.100, -0.045                                 # floor of the trench, bed of the lens
@@ -53,7 +53,7 @@ def floor(q):
     square = [(-s, -s), (s, -s), (s, s), (-s, s)]
     f.pierced(square, (0, 0), T1 + 0.045, SLAB - 0.02, -0.035, "st_floor_dark", 64, lv=1)
     if q.lod:
-        f.pierced([(-e, -e), (e, -e), (e, e), (-e, e)], (0, 0), HOLE, -0.06, 0.0, "st_floor_light", 64, lv=1)
+        f.pierced([(-e, -e), (e, -e), (e, e), (-e, e)], (0, 0), HOLE - 0.022, -0.06, 0.0, "st_floor_light", 64, lv=1)
         return
     n = 8
     for i in range(4):
@@ -145,7 +145,7 @@ def iris(r):
         f.hoop((0, 0, 0), Z, 0.642, 1.128, -0.040, 0.001, "st_dark", 64, lv=1)
         return
     for k in range(BLADES):                                                     # the blades lean like a fan of sheets
-        swirl(f, 360 / BLADES * k, lambda rad: math.radians(12.5) + 0.004 / rad, ((-1, -0.026), (-1, -0.015), (-0.42, -0.002), (1, -0.009), (1, -0.026)), "st_dark")
+        swirl(f, 360 / BLADES * k, lambda rad: math.radians(12.3) + 0.004 / rad, ((-1, -0.026), (-1, -0.015), (-0.42, -0.002), (1, -0.009), (1, -0.026)), "st_dark", r1=1.128)
 
 
 CLAMP = 9.0                                                # half the length of a clamp on the rings, degrees
@@ -240,52 +240,6 @@ def control_post(r, p, f):
     g.hoop((0, y0, 0.0), Z, 0.092, 0.132, 0.170, 0.194, "glow_lamp", 32, lv=0)
 
 
-# ------------------------------------------------------------------ passages and sliding doors
-def passage(q, a, b):
-    """Passage to a room (frame of the room behind it), plain white lining with a slot in both sides for the leaves of the door."""
-    a, b = a - 0.012, b + 0.012
-    s0, s1 = L.DOOR_AT - 0.048, L.DOOR_AT + 0.048
-    q.span((-DW - 0.10, DW + 0.10), (-0.165, -0.032), (a, b), "st_floor_dark", 0.0, lv=1)
-    for w0, w1 in ((a + 0.005, s0 - 0.004), (s1 + 0.004, b - 0.005)):
-        q.span((-DW, DW), (-0.055, 0.0), (w0, w1), "st_floor", 0.006, lv=1)
-    q.span((-DW, DW), (-0.050, 0.003), (s0, s1), "st_dark", 0.0, lv=1)          # threshold
-    if q.lod == 0:                                                              # warning stripes at both ends
-        for w0 in (a + 0.030, b - 0.130):
-            q.span((-DW + 0.02, DW - 0.02), (-0.02, 0.005), (w0, w0 + 0.10), "st_hazard", 0.0)
-    for s in (-1, 1):
-        q.span((s * DW, s * (DW + 0.09)), (-0.12, DH + 0.05), (a, s0), "st_white", 0.0, lv=1)
-        q.span((s * DW, s * (DW + 0.09)), (-0.12, DH + 0.05), (s1, b), "st_white", 0.0, lv=1)
-        # cassette the open leaf stands in
-        u0, u1 = DW + 0.082, DW + 1.00
-        for w0, w1 in ((s0 - 0.030, s0 - 0.004), (s1 + 0.004, s1 + 0.030)):
-            q.span((s * u0, s * u1), (-0.09, DH + 0.040), (w0, w1), "st_black", 0.0, lv=0)
-        q.span((s * (u1 - 0.030), s * (u1 + 0.004)), (-0.08, DH + 0.030), (s0 - 0.020, s1 + 0.020), "st_black", 0.0, lv=0)
-        q.span((s * (DW + 0.006), s * (u1 - 0.010)), (-0.075, -0.012), (s0 - 0.016, s1 + 0.016), "st_black", 0.0, lv=0)
-        q.span((s * (DW + 0.006), s * (u1 - 0.010)), (DH + 0.006, DH + 0.024), (s0 - 0.016, s1 + 0.016), "st_black", 0.0, lv=0)
-    q.span((-DW, DW), (DH, DH + 0.09), (a, b), "st_white", 0.0, lv=1)
-    q.box((0, DH - 0.004, 3.47), (0.5, 0.02, 1.0), "glow_panel", bevel=0, lv=0)
-
-
-def doors(r, room):
-    """Two leaves per passage, each one large plate with a band in the colour of the room; at rest they stand open in their cassettes, the game slides them L.DOOR_SLIDE towards the middle."""
-    accent = ACCENT[room.name]
-    lo, hi, u0, u1 = 0.009, DH - 0.010, DW + 0.002, DW + 0.892
-    for name, s in (("L", -1), ("R", 1)):
-        way = tuple(c + 0.0 for c in L.turn(room, -s, 0, 0))
-        t = r.moving(f"ST_Door_{room.name}_{name}", L.place(room, s * L.DOOR_PIVOT, 0, L.DOOR_AT), None, "Slide", way, L.DOOR_SLIDE,
-                     f"door_{room.name.lower()}", "rest = open; closes towards the middle of the passage")
-        q = room_pen(t, room).move(0, 0, L.DOOR_AT)
-        q.span((s * (u0 + 0.012), s * u1), (lo, hi), (-0.022, 0.022), "st_shell", 0.0, lv=1)
-        if q.lod:
-            continue
-        q.span((s * u0, s * (u0 + 0.040)), (lo + 0.004, hi - 0.004), (-0.026, 0.026), "st_black", 0.0)
-        for e in (-1, 1):
-            f = q.sub(bone_frame((0, 0, 0), (e, 0, 0), Y, (0, 0, e)))           # z away from the leaf
-            lo_x, hi_x = sorted((s * e * (u0 + 0.060), s * e * (u1 - 0.030)))
-            f.span((lo_x, hi_x), (0.06, hi - 0.05), (0.018, 0.029), "st_white", 0.0, lv=0)
-            f.span((lo_x + 0.006, hi_x - 0.006), (1.10, 1.28), (0.024, 0.033), accent, 0.0, lv=0)
-
-
 # ------------------------------------------------------------------ the room
 def build(r):
     p = r.part("ST_In_Arrival")
@@ -312,10 +266,10 @@ def build(r):
     for i, room in enumerate(L.ROOMS):
         f = room_pen(p, room)
         cross_wall(f, e, h, 0, e, True, 1)
-        passage(f, e, room.a)
+        passage(f, e, room.a, ACCENT[room.name])
         doors(r, room)
         g = end_pen(p, room, e, True)
-        door_frame(g, accent=ACCENT[room.name], glow="glow_orange" if ACCENT[room.name] == "st_orange" else "glow_mint")
+        door_frame(g, GLOW[ACCENT[room.name]], ACCENT[room.name])
         sign_plate(g, accent=ACCENT[room.name])
         for s in (-1, 1):
             kind = KINDS[i * 2 + (s > 0)]
