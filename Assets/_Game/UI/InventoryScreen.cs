@@ -94,11 +94,35 @@ namespace PlanetHarvest.UI
         private const int Columns = 4, MinimumTiles = 12;
         private const float TileW = 160, TileH = 108, TileGap = 8;
 
+        // The three transfer actions are the backpack, the chosen sample and the vehicle next to the hold.
+        private const string StowAllName = "Laderaum:Einlagern", StowOneName = "Laderaum:Auswahl", TakeAllName = "Laderaum:Entnehmen";
+        private const float SampleW = 112, SampleH = 42, SampleY = 34, SampleSize = 74;
+        private const float RigW = 258, RigH = 158, HoldY = 261, HoldW = 244, HoldH = 96, HoldX = (RightWidth - HoldW) * .5f;
+        private const float ActionW = HoldX - Edge - 5, ActionH = HoldH, CargoSize = 38;
+        private Sprite sampleBay, suitRig, freightBay, packShell;
+        private bool painted;
+        private Image detailBay;
+        private TransferControl packKey, sampleKey, vehicleKey;
+
+        private sealed class TransferControl
+        {
+            public Button Button;
+            public Image Picture;
+            public TextMeshProUGUI Label;
+
+            public void Write(string key, bool ready, bool primary = false)
+            {
+                Button.interactable = ready;
+                Label.text = Localization.Text(key);
+                Label.color = !ready ? CasingKit.Dim : primary ? CasingKit.Primary : CasingKit.Cream;
+            }
+        }
+
         private sealed class Tile
         {
             public MaterialId Material;
             public Button Button;
-            public Image Frame, Icon, Light, Colour, Plus;
+            public Image Frame, Icon, Light, Colour, Plus, Bay;
             public TextMeshProUGUI Badge;
         }
 
@@ -110,6 +134,7 @@ namespace PlanetHarvest.UI
         private readonly List<Tile> tiles = new List<Tile>();
         private TextMeshProUGUI wallet, resourcesHeading, packPercent, equipmentHeading, upgradesHeading, detailName, detailText, footer;
         private CasingReadout packLoad;
+        private TextMeshProUGUI reserve;
         private readonly TextMeshProUGUI[] slotCaptions = new TextMeshProUGUI[3];
         private readonly Image[] slotIcons = new Image[3];
         private readonly Image[] upgradeIcons = new Image[UpgradeCatalog.AxisCount];
@@ -135,9 +160,9 @@ namespace PlanetHarvest.UI
         private HotbarView hotbar;
         private bool open;
         private float nextRefresh;
-        private int language = -1, footerShown = -1;
+        private int language = -1, footerShown = -1, shownSignature;
         private MaterialId selected = MaterialId.None;
-        private readonly List<MaterialId> visible = new List<MaterialId>();
+        private readonly List<MaterialId> visible = new List<MaterialId>(MinimumTiles);
 
         public ResourceFilter Filter { get; private set; }
         /// <summary>Resource tiles with content in the current filter (tests).</summary>
@@ -151,6 +176,11 @@ namespace PlanetHarvest.UI
             window = CasingFrame.Window(screen, "Inventar", new Vector2(Width, Height), WindowPlace.Centre, () => mining.CloseMenu());
             veil = window.Root;
             body = window.Main;
+            sampleBay = DeviceArtLibrary.Get("Inventar/SampleBay");
+            suitRig = DeviceArtLibrary.Get("Inventar/SuitRig");
+            freightBay = DeviceArtLibrary.Get("Inventar/FreightBay");
+            packShell = DeviceArtLibrary.Get("Trichter/PackShell");
+            painted = sampleBay && suitRig && freightBay && packShell;
             BuildHeader();
             BuildBackpack();
             // The hotbar is the one of the HUD, on a glass of its own. Smaller than there, so all ten tiles (with dynamite) fit.
@@ -226,12 +256,15 @@ namespace PlanetHarvest.UI
             // One part per material, in the colour of the mark on its tile.
             packBar = UiGauges.Stack(left, "Füllung", 292, 437, 316, 16);
             packBar.Track = CasingKit.Track;
+            reserve = CasingKit.Text(left, "Erzfach", 292, 455, 316, 19, 13, CasingKit.Cream, TextRole.Caption,
+                false, TextAlignmentOptions.MidlineRight);
             packPercent = CasingKit.Text(left, "Anteil", 614, 429, LeftWidth - 614 - Edge, 32, 17, CasingKit.Cream, TextRole.Value, true,
                 TextAlignmentOptions.MidlineRight);
 
             var right = CasingKit.Pane(body, "Ausrüstung", RightX, 0, RightWidth, PaneH, false).rectTransform;
             equipmentHeading = Heading(right, Icon.Star, Edge, 12, 260);
             var stage = CasingKit.Sunk(right, "Vorschau", Edge, 46, 268, 176);
+            if (painted) CasingKit.Picture(stage.rectTransform, "Anzughalter", suitRig, 5, 6, RigW, RigH, Color.white);
             figure = new GameObject("Figur", typeof(RectTransform)).AddComponent<RawImage>();
             figure.rectTransform.SetParent(stage.rectTransform, false);
             figure.rectTransform.anchorMin = figure.rectTransform.anchorMax = figure.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -260,7 +293,8 @@ namespace PlanetHarvest.UI
             }
             BuildHold(right);
             detailFrame = CasingKit.Tile(right, "Detailkarte", Edge, 364, RightWidth - Edge * 2, 108);
-            detailIcon = CasingKit.Picture(detailFrame.rectTransform, "Symbol", null, 12, 14, 80, 80, Color.white);
+            if (painted) BuildSample(detailFrame.rectTransform);
+            else detailIcon = CasingKit.Picture(detailFrame.rectTransform, "Symbol", null, 12, 14, 80, 80, Color.white);
             detailIcon.preserveAspect = true;
             // The divider carries the material colour (the same as in the backpack bar).
             detailColour = CasingKit.Box(detailFrame.rectTransform, 102, 14, 3, 80, CasingKit.GlassLine);
@@ -268,6 +302,33 @@ namespace PlanetHarvest.UI
             detailName = CasingKit.Text(detailFrame.rectTransform, "Name", 116, 9, 324, 26, 18, CasingKit.Cream, TextRole.Heading, true);
             detailText = CasingKit.Text(detailFrame.rectTransform, "Beschreibung", 116, 38, 324, 62, 13, CasingKit.Dim, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
+        }
+
+        private void BuildSample(RectTransform parent)
+        {
+            const float size = 86, width = 100, height = 100;
+            detailBay = CasingKit.Picture(parent, "Probenhalter", sampleBay, 6, 54, 96, 36, Color.white);
+            detailIcon = CasingKit.Picture(parent, "Symbol", null, 11, 5, size, size, Color.white);
+            // Without a reachable hold this remains just the large view of the selected sample.
+            var hit = CasingKit.Box(parent, 2, 4, width, height, Color.clear);
+            hit.name = StowOneName;
+            sampleKey = new TransferControl
+            {
+                Button = CasingControls.DiagramKey(detailBay, () => MoveHold(selected, true), voice: ButtonVoice.Move, hit: hit),
+                Label = CasingKit.Text(hit.rectTransform, "Befehl", 3, 63, width - 6, 34, 13, CasingKit.Cream, TextRole.Body, true,
+                    TextAlignmentOptions.Center)
+            };
+            hit.gameObject.SetActive(false);
+        }
+
+        private void ShowSample(bool hasHold, bool filled)
+        {
+            detailBay.enabled = filled;
+            sampleKey.Button.gameObject.SetActive(hasHold);
+            float size = hasHold ? 64 : 86;
+            detailIcon.rectTransform.sizeDelta = new Vector2(size, size);
+            detailIcon.rectTransform.anchoredPosition = new Vector2(54 - size * .5f, hasHold ? -1 : -5);
+            detailBay.rectTransform.anchoredPosition = new Vector2(6, hasHold ? -30 : -54);
         }
 
         /// <summary>Level pips on glass: reached pieces are lit.</summary>
@@ -301,6 +362,12 @@ namespace PlanetHarvest.UI
             holdHeading = Heading(holdGroup, Icon.Hauler, Edge, 230, 300);
             holdLoad = CasingKit.Text(holdGroup, "Laderaum-Stand", 320, 230, RightWidth - 320 - Edge, 26, 15, CasingKit.Cream, TextRole.Value, true,
                 TextAlignmentOptions.MidlineRight);
+            holdGroup.gameObject.SetActive(false);
+            if (painted)
+            {
+                BuildTransferRack();
+                return;
+            }
             holdBar = UiGauges.Stack(holdGroup, "Laderaum-Füllung", Edge, 262, RightWidth - Edge * 2, 12);
             holdBar.Track = CasingKit.Track;
             const float chipW = 86, chipGap = 5.5f;
@@ -318,19 +385,63 @@ namespace PlanetHarvest.UI
             }
             // "Stow all" is the main action while a hold is in reach, so it is the yellow key of the window then.
             const float keyW = 146, keyGap = 7, keyY = 321, keyH = 36;
-            stowAll = CasingControls.Key(holdGroup, "Laderaum:Einlagern", Edge, keyY, keyW, keyH, () => MoveHold(MaterialId.None, true), KeyLook.Primary,
+            stowAll = CasingControls.Key(holdGroup, StowAllName, Edge, keyY, keyW, keyH, () => MoveHold(MaterialId.None, true), KeyLook.Primary,
                 ButtonVoice.Move, 13);
-            stowOne = CasingControls.Key(holdGroup, "Laderaum:Auswahl", Edge + keyW + keyGap, keyY, keyW, keyH, () => MoveHold(selected, true), KeyLook.Plain,
+            stowOne = CasingControls.Key(holdGroup, StowOneName, Edge + keyW + keyGap, keyY, keyW, keyH, () => MoveHold(selected, true), KeyLook.Plain,
                 ButtonVoice.Move, 13);
-            takeAll = CasingControls.Key(holdGroup, "Laderaum:Entnehmen", Edge + 2 * (keyW + keyGap), keyY, keyW, keyH, () => MoveHold(MaterialId.None, false),
+            takeAll = CasingControls.Key(holdGroup, TakeAllName, Edge + 2 * (keyW + keyGap), keyY, keyW, keyH, () => MoveHold(MaterialId.None, false),
                 KeyLook.Plain, ButtonVoice.Move, 13);
-            holdGroup.gameObject.SetActive(false);
+        }
+
+        private void BuildTransferRack()
+        {
+            const float inside = 12, top = 17, gaugeH = 9, chipY = 29, chipH = 46, step = (HoldW - 2 * inside) / HoldChips;
+            var bay = CasingKit.Picture(holdGroup, "Ladebucht", freightBay, HoldX, HoldY, HoldW, HoldH, Color.white).rectTransform;
+            holdBar = UiGauges.Stack(bay, "Laderaum-Füllung", inside, top, HoldW - 2 * inside, gaugeH);
+            holdBar.Track = CasingKit.Track;
+            // Each occupied position takes its own material out. The unit is in the load heading.
+            for (int i = 0; i < HoldChips; i++)
+            {
+                int index = i;
+                var hit = CasingKit.Box(bay, inside + i * step, chipY, step - 1, chipH, Color.clear);
+                hit.name = "Laderaum-Material";
+                var item = CasingKit.Picture(hit.rectTransform, "Symbol", null, (step - 1 - CargoSize) * .5f, -3,
+                    CargoSize, CargoSize, Color.white);
+                item.preserveAspect = true;
+                holdChips[i] = CasingControls.DiagramKey(item, () => MoveHold(holdChipMaterials[index], false), voice: ButtonVoice.Move, hit: hit);
+                holdChipIcons[i] = item;
+                holdChipLabels[i] = CasingKit.Text(hit.rectTransform, "Menge", 0, 30, step - 1, 17, 13, CasingKit.Cream, TextRole.Value, true,
+                    TextAlignmentOptions.Center);
+            }
+            packKey = Transfer(StowAllName, Edge, "Rucksack", packShell, 54, () => MoveHold(MaterialId.None, true));
+            vehicleKey = Transfer(TakeAllName, RightWidth - Edge - ActionW, "Fahrzeug", null, 68, () => MoveHold(MaterialId.None, false));
+        }
+
+        private TransferControl Transfer(string name, float x, string part, Sprite picture, float size, UnityAction press)
+        {
+            const float middle = 32, labelY = 61;
+            var hit = CasingKit.Box(holdGroup, x, HoldY, ActionW, ActionH, Color.clear);
+            hit.name = name;
+            var image = CasingKit.Picture(hit.rectTransform, part, picture, (ActionW - size) * .5f, middle - size * .5f, size, size, Color.white);
+            image.preserveAspect = true;
+            return new TransferControl
+            {
+                Picture = image,
+                Button = CasingControls.DiagramKey(image, press, voice: ButtonVoice.Move, hit: hit),
+                Label = CasingKit.Text(hit.rectTransform, "Befehl", 2, labelY, ActionW - 4, ActionH - labelY, 13, CasingKit.Cream, TextRole.Body,
+                    true, TextAlignmentOptions.Center)
+            };
         }
 
         private void MoveHold(MaterialId material, bool stow)
         {
             mining.MoveHold(material, stow);
             Refresh();
+            // The chosen chip may have disappeared or the transfer just filled the destination.
+            var events = EventSystem.current;
+            if (!events) return;
+            var target = events.currentSelectedGameObject;
+            if (!target || !target.activeInHierarchy || (target.TryGetComponent(out Button key) && !key.IsInteractable())) Focus();
         }
 
         /// <summary>Shows the hold of the vehicle in reach in place of the upgrade list; without one the list is back.</summary>
@@ -342,6 +453,7 @@ namespace PlanetHarvest.UI
             bool shown = hold != null;
             if (holdGroup.gameObject.activeSelf != shown) holdGroup.gameObject.SetActive(shown);
             if (upgradeGroup.gameObject.activeSelf == shown) upgradeGroup.gameObject.SetActive(!shown);
+            if (painted) ShowSample(shown, selected != MaterialId.None);
             if (!shown) return;
             holdHeading.text = Localization.Format("hold.title", Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind.Value).Name));
             holdLoad.text = Localization.Format("hold.load", hold.Amount / unit, hold.Capacity / unit);
@@ -374,15 +486,29 @@ namespace PlanetHarvest.UI
                 holdChips[i].gameObject.SetActive(filled);
                 if (!filled) continue;
                 holdChipIcons[i].sprite = GameIcons.Material(holdChipMaterials[i]);
-                holdChipLabels[i].text = Localization.Format("inv.badge", hold.AmountOf(holdChipMaterials[i]) / unit);
+                long amount = hold.AmountOf(holdChipMaterials[i]) / unit;
+                holdChipLabels[i].text = painted ? Localization.Number(amount) : Localization.Format("inv.badge", amount);
                 holdChips[i].interactable = pack.FreeFor(holdChipMaterials[i]) > 0;
             }
-            stowAll.SetText(Localization.Text("hold.stowAll"));
-            stowOne.SetText(Localization.Text("hold.stowOne"));
-            takeAll.SetText(Localization.Text("hold.takeAll"));
-            stowAll.Button.interactable = pack.Amount > 0 && hold.Free > 0;
-            stowOne.Button.interactable = selected != MaterialId.None && pack.AmountOf(selected) > 0 && hold.FreeFor(selected) > 0;
-            takeAll.Button.interactable = hold.Amount > 0 && pack.Free > 0;
+            bool stow = pack.Amount > 0 && hold.Free > 0;
+            bool one = selected != MaterialId.None && pack.AmountOf(selected) > 0 && hold.FreeFor(selected) > 0;
+            bool take = hold.Amount > 0 && pack.Free > 0;
+            if (painted)
+            {
+                vehicleKey.Picture.sprite = GameIcons.VehiclePicture(kind.Value);
+                packKey.Write("hold.stowAll", stow, true);
+                sampleKey.Write("hold.stowOne", one);
+                vehicleKey.Write("hold.takeAll", take);
+            }
+            else
+            {
+                stowAll.SetText(Localization.Text("hold.stowAll"));
+                stowOne.SetText(Localization.Text("hold.stowOne"));
+                takeAll.SetText(Localization.Text("hold.takeAll"));
+                stowAll.Button.interactable = stow;
+                stowOne.Button.interactable = one;
+                takeAll.Button.interactable = take;
+            }
         }
 
         private Tile MakeTile(int index)
@@ -393,7 +519,11 @@ namespace PlanetHarvest.UI
                 () => Select(tile.Material), ButtonVoice.Click, out tile.Light);
             tile.Frame = (Image)tile.Button.targetGraphic;
             CasingControls.Focus(tile.Frame, null);
-            tile.Icon = CasingKit.Picture(tile.Frame.rectTransform, "Symbol", null, (TileW - 72) / 2, 6, 72, 72, Color.white);
+            if (painted)
+                tile.Bay = CasingKit.Picture(tile.Frame.rectTransform, "Probenhalter", sampleBay, (TileW - SampleW) * .5f, SampleY,
+                    SampleW, SampleH, Color.white);
+            float size = painted ? SampleSize : 72;
+            tile.Icon = CasingKit.Picture(tile.Frame.rectTransform, "Symbol", null, (TileW - size) * .5f, painted ? 0 : 6, size, size, Color.white);
             tile.Icon.preserveAspect = true;
             // Key to the backpack bar: the material's colour.
             tile.Colour = CasingKit.Picture(tile.Frame.rectTransform, "Materialfarbe", CasingArt.Light, 12, TileH - 27, 14, 14, Color.white);
@@ -441,6 +571,36 @@ namespace PlanetHarvest.UI
 
         private static readonly string[] FilterKeys = { "inv.showAll", "inv.showOres", "inv.showLiquid", "inv.showOrganic" };
 
+        // Keep the live 3D figure, but only rebuild strings when a displayed value actually changes.
+        private int Signature(EarthFreight freight)
+        {
+            unchecked
+            {
+                var equipment = mining.Equipment;
+                int hash = freight.Revision;
+                hash = hash * 31 + freight.Credits.GetHashCode();
+                hash = hash * 31 + freight.CompletedContracts;
+                hash = hash * 31 + freight.Unlocks.Revision;
+                hash = hash * 31 + (mining.MinedFraction >= ResidueScanner.MinedShare ? 1 : 0);
+                hash = hash * 31 + mining.Inventory.Revision;
+                hash = hash * 31 + equipment.Tools.Revision;
+                hash = hash * 31 + (int)equipment.Tools.Active;
+                hash = hash * 31 + equipment.Upgrades.Revision;
+                hash = hash * 31 + equipment.EntriesRevision;
+                hash = hash * 31 + equipment.Slot;
+                var kind = mining.HoldInReach;
+                if (kind.HasValue)
+                {
+                    hash = hash * 31 + (int)kind.Value;
+                    hash = hash * 31 + (mining.Vehicles.Cargo(kind.Value)?.Revision ?? 0);
+                }
+                hash = hash * 31 + Localization.Revision;
+                hash = hash * 31 + InputHints.Revision;
+                hash = hash * 31 + (int)Filter;
+                return hash * 31 + (int)selected;
+            }
+        }
+
         private void Refresh()
         {
             if (!mining || mining.Elevator == null) return;
@@ -450,6 +610,7 @@ namespace PlanetHarvest.UI
             RefreshFooter();
             hotbar.Refresh(mining);
             RefreshBackpack(freight);
+            shownSignature = Signature(freight);
         }
 
         /// <summary>Keys of the page; rebuilt only when language or input device changed.</summary>
@@ -494,6 +655,7 @@ namespace PlanetHarvest.UI
                 if (!used) continue;
                 bool filled = i < visible.Count;
                 tile.Material = filled ? visible[i] : MaterialId.None;
+                if (tile.Bay) tile.Bay.enabled = filled;
                 tile.Icon.gameObject.SetActive(filled);
                 tile.Badge.gameObject.SetActive(filled);
                 tile.Colour.gameObject.SetActive(filled);
@@ -512,6 +674,9 @@ namespace PlanetHarvest.UI
             float share = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
             packLoad.Set(Localization.Number(pack.Amount / unit), Localization.Format("inv.ofCapacity", UiText.PackCapacity(pack)), Localization.Text("bank.pack"));
             RefreshPackBar(freight, pack);
+            reserve.text = pack.OreInReserve > 0
+                ? Localization.Format("hud.oreCompartment", Localization.Number(pack.OreInReserve / unit), Localization.Number(pack.OreReserve / unit))
+                : string.Empty;
             packPercent.text = $"{share * 100:F0} %";
             packPercent.color = share >= 1 ? CasingKit.LampWarn : CasingKit.Cream;
             var tools = mining.Equipment.Tools;
@@ -519,12 +684,14 @@ namespace PlanetHarvest.UI
             slotIcons[0].sprite = GameIcons.Tool(tools.Active);
             slotCaptions[0].text = MiningTools.Spec(tools.Active).Name;
             CasingGauges.SetPips(toolPips, tools.Level(tools.Active), MiningTools.MaxStage);
-            slotIcons[1].sprite = IconKit.Get(Icon.Backpack);
+            slotIcons[1].sprite = painted ? packShell : IconKit.Get(Icon.Backpack);
             int packLevel = upgrades.Level(UpgradeAxis.Capacity);
             slotCaptions[1].text = Localization.Format("inv.slotPack", upgrades.Capacity / unit, packLevel > 0 ? " " + ScreenKit.Roman(packLevel) : string.Empty);
-            bool scanner = ResidueScanner.Unlocked(freight, mining.MinedFraction);
+            bool scanner = mining.ScannerUnlocked;
+            bool global = scanner && ResidueScanner.Unlocked(freight, mining.MinedFraction);
             slotIcons[2].sprite = scanner ? GameIcons.Scanner : IconKit.Get(Icon.Lock);
-            slotCaptions[2].text = Localization.Text(scanner ? "inv.slotScanner" : "inv.slotSoon");
+            slotCaptions[2].text = !scanner ? Localization.Text("inv.slotSoon") : global ? Localization.Text("inv.slotScanner")
+                : Localization.Format("inv.slotLocal", HandToolCatalog.ScannerRadius);
             slotCaptions[2].color = scanner ? CasingKit.Cream : CasingKit.LampWarn;
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
             {
@@ -537,10 +704,12 @@ namespace PlanetHarvest.UI
             detailFrame.gameObject.SetActive(true);
             if (selected == MaterialId.None)
             {
-                detailIcon.sprite = IconKit.Get(Icon.Backpack);
+                bool filtered = Filter != ResourceFilter.All && pack.Amount > 0;
+                detailIcon.sprite = filtered ? IconKit.Get(Icon.Gem, CasingKit.Dim)
+                    : painted && !HoldShown ? packShell : IconKit.Get(Icon.Backpack);
                 detailColour.color = CasingKit.GlassLine;
-                detailName.text = Localization.Text("inv.emptyHeading");
-                detailText.text = Localization.Text("inv.emptyText");
+                detailName.text = Localization.Text(filtered ? "inv.noMatch" : "inv.emptyHeading");
+                detailText.text = Localization.Text(filtered ? "inv.clearFilter" : "inv.emptyText");
                 return;
             }
             var spec = freight.Program.Material(selected);
@@ -605,7 +774,7 @@ namespace PlanetHarvest.UI
                     }
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .1f;
-            Refresh();
+            if (shownSignature != Signature(mining.Elevator.Freight)) Refresh();
             KeepSelectionVisible();
         }
 

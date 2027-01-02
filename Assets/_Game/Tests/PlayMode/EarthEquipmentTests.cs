@@ -134,6 +134,100 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
+        public IEnumerator BackpackKeepsTheLiveSuitAndShowsTheScannerAsSoonAsItCanScan()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var dev = miner.GetComponent<Core.DeveloperMode>();
+            var screen = miner.GetComponent<EarthHud>().Inventory;
+            yield return game.Press(Key.I);
+            Assert.IsTrue(screen.PreviewRendering);
+            var view = screen.Root.gameObject;
+            var suit = GameDriver.Child(view, "Vorschau");
+            Assert.AreSame(DeviceArtLibrary.Get("Inventar/SuitRig"), GameDriver.Child(suit, "Anzughalter").GetComponent<UnityEngine.UI.Image>().sprite);
+            Assert.IsNotNull(GameDriver.Child(suit, "Figur").GetComponent<UnityEngine.UI.RawImage>().texture);
+            var slots = view.GetComponentsInChildren<Transform>().Where(t => t.name == "Ausrüstungsplatz").ToArray();
+            Assert.AreEqual(3, slots.Length);
+            var picture = GameDriver.Child(slots[2].gameObject, "Symbol").GetComponent<UnityEngine.UI.Image>();
+            Assert.AreNotSame(GameIcons.Scanner, picture.sprite);
+            Assert.IsTrue(dev.SetCampaignStage(HandToolCatalog.ScannerUnlockContracts));
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.AreSame(GameIcons.Scanner, picture.sprite);
+            var labels = view.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Where(t => t.name == "Platzname").ToArray();
+            Assert.AreEqual(Localization.Format("inv.slotLocal", HandToolCatalog.ScannerRadius), labels[2].text);
+            Assert.IsTrue(dev.SetCampaignStage(miner.Elevator.Freight.Program.Contracts.Count));
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.AreEqual(Localization.Text("inv.slotScanner"), labels[2].text);
+            yield return game.Press(Key.Escape);
+            Assert.IsFalse(screen.PreviewRendering);
+
+            // Missing art must leave all three original transfer keys available.
+            var before = GameIcons.Library;
+            var fallback = new GameObject("Test", typeof(RectTransform));
+            try
+            {
+                GameIcons.Library = null;
+                var panel = fallback.AddComponent<InventoryScreen>();
+                panel.Initialize(miner, (RectTransform)fallback.transform);
+                Assert.IsNull(GameDriver.Child(fallback, "Anzughalter"));
+                Assert.IsNull(GameDriver.Child(fallback, "Ladebucht"));
+                foreach (var name in new[] { "Laderaum:Einlagern", "Laderaum:Auswahl", "Laderaum:Entnehmen" })
+                    Assert.IsNotNull(GameDriver.Child(fallback, name).GetComponent<UnityEngine.UI.Button>());
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                Object.Destroy(fallback);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BackpackTransfersOnlyTheFilteredSampleAndThenTheWholeLoad()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var dev = miner.GetComponent<Core.DeveloperMode>();
+            const Vehicles.VehicleKind hauler = Vehicles.VehicleKind.HoverHauler;
+            Assert.IsTrue(dev.SetCampaignStage(miner.Elevator.Freight.Program.Contracts.Count));
+            Assert.IsTrue(dev.UnlockVehicle(hauler));
+            yield return null;
+            var body = miner.Vehicles.Body(hauler);
+            miner.Place(Station.CrewLocation.Planet, body.position + body.right * 2.5f + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(hauler, miner.HoldInReach);
+            var hold = miner.Vehicles.Cargo(hauler);
+            const long unit = GameDriver.Unit;
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, 5 * unit));
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Water, 3 * unit));
+            yield return game.Press(Key.I);
+            var screen = miner.GetComponent<EarthHud>().Inventory;
+            Assert.IsTrue(screen.HoldShown);
+            Assert.AreSame(DeviceArtLibrary.Get("Inventar/FreightBay"), GameDriver.Require("Ladebucht").GetComponent<UnityEngine.UI.Image>().sprite);
+            GameDriver.Click("Filter:2");
+            Assert.AreEqual(1, screen.ResourceTiles);
+            var detail = GameDriver.Require("Detailkarte");
+            var action = GameDriver.Require("Laderaum:Auswahl").GetComponent<UnityEngine.UI.Button>();
+            Assert.AreSame(GameDriver.Child(detail, "Probenhalter").GetComponent<UnityEngine.UI.Image>(), action.targetGraphic);
+            Assert.AreSame(GameIcons.Material(MaterialId.Water), GameDriver.Child(detail, "Symbol").GetComponent<UnityEngine.UI.Image>().sprite);
+            GameDriver.Click("Laderaum:Auswahl");
+            Assert.AreEqual(3 * unit, hold.AmountOf(MaterialId.Water));
+            Assert.AreEqual(5 * unit, miner.Inventory.Amount);
+            Assert.IsFalse(action.interactable);
+            Assert.AreEqual(Localization.Text("inv.noMatch"), GameDriver.TextOf(detail, "Name"));
+            GameDriver.Click("Laderaum:Einlagern");
+            Assert.AreEqual(Localization.Text("inv.emptyHeading"), GameDriver.TextOf(detail, "Name"));
+            Assert.AreEqual(0, miner.Inventory.Amount);
+            Assert.AreEqual(8 * unit, hold.Amount);
+            GameDriver.Click("Laderaum:Entnehmen");
+            Assert.AreEqual(0, hold.Amount);
+            Assert.AreEqual(8 * unit, miner.Inventory.Amount);
+            yield return game.Press(Key.Escape);
+        }
+
+        [UnityTest]
         public IEnumerator InventoryAndWorkshopUsePlayerInputAndPurchasedDrillMinesContinuously()
         {
 #if UNITY_EDITOR
