@@ -16,11 +16,21 @@ namespace PlanetHarvest.UI
     {
         public const string PartName = "Landeplatz", VesselName = "Empfangslager", SenderPrefix = "Anflug:";
         private const int MaxSenders = CourierRules.SenderLimit, MaxDrones = MaxSenders * 3, MaxMaterials = 6;
-        private const float Width = 560, Edge = 12, Inner = Width - Edge * 2;
-        private const float RowWidth = 220, RowHeight = 30, RowStep = 31, FlowHeight = MaxSenders * RowStep;
+        private const float Width = 560, PanelWidth = 588, Edge = 12, RowWidth = 220;
+        private const float StoreWidth = 166, StoreHeight = 212, StoreTop = 12, StoreLeft = 8;
+        private const float WindowLeft = 30, WindowTop = 70, WindowWidth = 106, WindowHeight = 100;
+        private const float LabelTop = StoreTop + StoreHeight + 4, LabelHeight = 26, KeyHeight = 20;
+        private const float PodSize = 38, NameX = 46, DistanceX = 122;
+        private Sprite beacon;
+        private float RowHeight => beacon ? 44 : 30;
+        private float RowStep => beacon ? 46 : 31;
+        private float FlowHeight => MaxSenders * RowStep;
+        private float Inner => (beacon ? PanelWidth : Width) - Edge * 2;
         /// <summary>The pipes run between the rows and the vessel.</summary>
         private const float PipeX = Edge + RowWidth + 6, PipeWidth = 150, VesselX = PipeX + PipeWidth + 6;
-        private const float StatsY = Edge + FlowHeight + 8, StatHeight = 64, MaterialsY = StatsY + StatHeight + 8, ChipHeight = 30, ChipWidth = 80;
+        private const float StatHeight = 64, ChipHeight = 30, ChipWidth = 80;
+        private float StatsY => Edge + FlowHeight + 8;
+        private float MaterialsY => StatsY + StatHeight + 8;
         /// <summary>Where along its way a pipe bends (shares of its width), and how far the pipes close up at the vessel.</summary>
         private const float BendFrom = .35f, BendTo = .65f, Closer = .55f;
 
@@ -33,7 +43,7 @@ namespace PlanetHarvest.UI
             public TextMeshProUGUI Name, Distance;
             public CasingFlow Pipe, Flow;
             /// <summary>Height of its pipe at the row and at the vessel (shares, 0 = top).</summary>
-            public float From, To;
+            public float From, To, PathHeight;
             public bool Flies;
         }
 
@@ -59,19 +69,29 @@ namespace PlanetHarvest.UI
         public int Senders { get; private set; }
 
         protected override string ObjectName => PartName;
-        public override Vector2 Size => new Vector2(Width, MaterialsY + ChipHeight + Edge);
+        public override Vector2 Size => new Vector2(Inner + Edge * 2, MaterialsY + ChipHeight + Edge);
         public override bool Glazed => false;
         public override GameObject First => rows[0].Box.gameObject.activeSelf ? rows[0].Button.gameObject : null;
 
         protected override void Build(float w, float h)
         {
+            var store = DeviceArtLibrary.Get("Empfaenger/LandingStore");
+            var drone = DeviceArtLibrary.Get("Empfaenger/ParcelCopter");
+            var crate = DeviceArtLibrary.Get("Empfaenger/FreightBox");
+            if (store && drone && crate) beacon = DeviceArtLibrary.Get("Empfaenger/SenderPod");
+            w = Size.x;
+            h = Size.y;
             var glass = CasingKit.Pane(root, "Glas", 0, 0, w, h).rectTransform;
             for (int i = 0; i < MaxSenders; i++) rows[i] = MakeRow(glass, i);
-            vessel = UiFaces.Container(glass, VesselName, VesselX, Edge, w - Edge - VesselX, FlowHeight);
+            if (beacon) BuildStore(glass, store);
+            else vessel = UiFaces.Container(glass, VesselName, VesselX, Edge, w - Edge - VesselX, FlowHeight);
             for (int i = 0; i < MaxDrones; i++)
             {
-                var picture = CasingKit.Picture(glass, "Drohne", IconKit.Get(Icon.Drone, CasingKit.Cream), PipeX, Edge, PipeDrone.Size, PipeDrone.Size, Color.white);
+                var picture = beacon
+                    ? CasingKit.Picture(glass, "Drohne", drone, PipeX, Edge, PipeDrone.Width, PipeDrone.Height, Color.white)
+                    : CasingKit.Picture(glass, "Drohne", IconKit.Get(Icon.Drone, CasingKit.Cream), PipeX, Edge, PipeDrone.Size, PipeDrone.Size, Color.white);
                 drones[i] = picture.gameObject.AddComponent<PipeDrone>();
+                if (beacon) drones[i].Mount(crate);
                 picture.gameObject.SetActive(false);
             }
 
@@ -79,7 +99,9 @@ namespace PlanetHarvest.UI
             const float node = 84;
             missing = CasingKit.Box(glass, Edge, Edge, RowWidth, FlowHeight, Color.clear).rectTransform;
             missing.name = "Sender fehlt";
-            missingPicture = CasingGauges.Node(missing, "Sender", (RowWidth - node) * .5f, (FlowHeight - node) * .5f, node, null);
+            float xNode = (RowWidth - node) * .5f, yNode = (FlowHeight - node) * .5f;
+            missingPicture = beacon ? CasingKit.Picture(missing, "Sender", beacon, xNode, yNode, node, node, Color.white)
+                : CasingGauges.Node(missing, "Sender", xNode, yNode, node, null);
             missingPicture.color = new Color(1, 1, 1, .5f);
             missingName = CasingKit.Text(missing, "Hinweis", 0, (FlowHeight + node) * .5f + 4, RowWidth, 24, 15, CasingKit.LampWarn, TextRole.Value, true,
                 TextAlignmentOptions.Center);
@@ -104,20 +126,47 @@ namespace PlanetHarvest.UI
                 TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
         }
 
+        private void BuildStore(RectTransform glass, Sprite store)
+        {
+            float width = Inner + Edge - VesselX;
+            var hit = CasingKit.Box(glass, VesselX, Edge, width, FlowHeight, Color.clear);
+            var area = hit.rectTransform;
+            var part = CasingKit.Picture(area, "Landespeicher", store, StoreLeft, StoreTop, StoreWidth, StoreHeight, Color.white);
+            vessel = UiFaces.Container(area, VesselName, StoreLeft + WindowLeft, StoreTop + WindowTop, WindowWidth, WindowHeight);
+            vessel.Wall = 2;
+            var label = CasingKit.Text(area, "Entnehmen", 0, LabelTop, width, LabelHeight, 15, CasingKit.Cream,
+                TextRole.Value, true, TextAlignmentOptions.Center);
+            var key = UiGauges.KeyCap(area, "Taste", (width - KeyHeight) * .5f, LabelTop + LabelHeight, KeyHeight);
+            SecondOnGlass(hit, part, label, key);
+        }
+
         private Row MakeRow(RectTransform glass, int index)
         {
             var row = new Row
             {
+                PathHeight = FlowHeight,
                 Pipe = CasingGauges.Path(glass, "Weg", PipeX, Edge, PipeWidth, FlowHeight, CasingKit.Track, false, 6),
                 Flow = CasingGauges.Path(glass, "Flug", PipeX, Edge, PipeWidth, FlowHeight, CasingKit.GlassLine, true, 3)
             };
             row.Box = CasingKit.Tile(glass, "Sender", Edge, Edge + index * RowStep, RowWidth, RowHeight).rectTransform;
-            row.Button = CasingControls.ListRow(row.Box, SenderPrefix + index, 2, 2, RowWidth - 4, RowHeight - 4, () => Open(index));
+            float height = RowHeight - 4;
+            if (beacon)
+            {
+                var hit = CasingKit.Box(row.Box, 2, 2, RowWidth - 4, height, Color.clear);
+                hit.name = SenderPrefix + index;
+                row.Picture = CasingKit.Picture(hit.rectTransform, "Bild", beacon, 4, 1, PodSize, PodSize, Color.white);
+                row.Button = CasingControls.DiagramKey(row.Picture, () => Open(index), hit: hit);
+            }
+            else
+            {
+                row.Button = CasingControls.ListRow(row.Box, SenderPrefix + index, 2, 2, RowWidth - 4, height, () => Open(index));
+                row.Picture = CasingKit.Picture((RectTransform)row.Button.transform, "Bild", null, 5, 1, 24, 24, Color.white);
+            }
             var on = (RectTransform)row.Button.transform;
-            row.Picture = CasingKit.Picture(on, "Bild", null, 5, 1, 24, 24, Color.white);
-            row.Name = CasingKit.Text(on, "Name", 36, 0, 84, RowHeight - 4, 14, CasingKit.Cream, TextRole.Value, true);
-            row.Distance = CasingKit.Text(on, "Entfernung", 122, 0, 62, RowHeight - 4, 13, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
-            row.State = CasingKit.Picture(on, "Zustand", null, RowWidth - 4 - 24, 5, 16, 16, Color.white);
+            float left = beacon ? NameX : 36;
+            row.Name = CasingKit.Text(on, "Name", left, 0, DistanceX - left - 2, height, 14, CasingKit.Cream, TextRole.Value, true);
+            row.Distance = CasingKit.Text(on, "Entfernung", DistanceX, 0, 62, height, 13, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+            row.State = CasingKit.Picture(on, "Zustand", null, RowWidth - 4 - 24, (height - 16) * .5f, 16, 16, Color.white);
             row.Box.gameObject.SetActive(false);
             row.Pipe.gameObject.SetActive(false);
             row.Flow.gameObject.SetActive(false);
@@ -219,12 +268,12 @@ namespace PlanetHarvest.UI
                 if (sender == null) continue;
                 var at = new Vector2(Edge, -(Edge + Top + i * RowStep));
                 if (row.Box.anchoredPosition != at) row.Box.anchoredPosition = at;
-                Put(row.Picture, GameIcons.Build(sender.Entry.Id));
+                if (!beacon) Put(row.Picture, GameIcons.Build(sender.Entry.Id));
                 Put(row.State, still ? IconKit.Get(Icon.StateCross, CasingKit.Dim) : CourierRules.Problem(ledger, sender) != null
                     ? IconKit.Get(Icon.StateTriangle, CasingKit.LampFault) : IconKit.Get(Icon.StateTick, CasingKit.LampOk));
             }
             Show(missing, Senders == 0);
-            if (Senders == 0) Put(missingPicture, GameIcons.Build("dronesender"));
+            if (Senders == 0 && !beacon) Put(missingPicture, GameIcons.Build("dronesender"));
         }
 
         private static void Lay(CasingShape shape, Row row)
@@ -342,8 +391,15 @@ namespace PlanetHarvest.UI
         /// <summary>A courier drone on the pipe of its sender; follows its progress every frame without allocating.</summary>
         private sealed class PipeDrone : MonoBehaviour
         {
-            public const float Size = 22;
-            private const float Aside = 5;
+            public const float Size = 22, Width = 38, Height = 21;
+            private const float Aside = 5, BoxWidth = 14, BoxHeight = 11, BoxTop = 14;
+            private Image cargo;
+
+            public void Mount(Sprite crate)
+            {
+                cargo = CasingKit.Picture((RectTransform)transform, "Kiste", crate,
+                    (Width - BoxWidth) * .5f, BoxTop, BoxWidth, BoxHeight, Color.white);
+            }
             private Courier courier;
             private Row row;
             private RectTransform rect;
@@ -386,8 +442,16 @@ namespace PlanetHarvest.UI
             private void Place()
             {
                 // The way out runs above the pipe, the way home below it.
-                float height = Mathf.Lerp(row.From, row.To, Mathf.InverseLerp(BendFrom, BendTo, at)) * FlowHeight;
                 float aside = courier.Phase == CourierPhase.Back ? Aside : -Aside;
+                float distance = cargo ? Mathf.Lerp(Width * .5f, PipeWidth - Width * .5f, at) : at * PipeWidth;
+                float bend = Mathf.InverseLerp(BendFrom, BendTo, distance / PipeWidth);
+                float height = Mathf.Lerp(row.From, row.To, bend) * row.PathHeight;
+                if (cargo)
+                {
+                    rect.anchoredPosition = new Vector2(PipeX + distance - Width * .5f, -(Edge + height + aside - Height * .5f));
+                    Show(cargo, courier.Cargo.Amount > 0);
+                    return;
+                }
                 rect.anchoredPosition = new Vector2(PipeX + at * PipeWidth - Size * .5f, -(Edge + height + aside - Size * .5f));
                 // Loaded drones are orange like every load on its way, empty ones pale.
                 Tint(image, courier.Cargo.Amount > 0 ? UiKit.Orange : CasingKit.Cream);

@@ -22,3 +22,7 @@ Pumpen/PumpFloat	90	26	axes
 Pumpen/IntakeFoot	40	18	axes
 Pumpwerk/BoostCore	184	184	fit
 Pumpwerk/PumpPort	88	88	axes
+Empfaenger/SenderPod	76	96	fit
+Empfaenger/ParcelCopter	96	54	fit
+Empfaenger/FreightBox	34	26	fit
+Empfaenger/LandingStore	166	212	axes

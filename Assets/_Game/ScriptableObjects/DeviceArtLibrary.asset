@@ -13,6 +13,14 @@ MonoBehaviour:
   m_Name: DeviceArtLibrary
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.UI.DeviceArtLibrary
   parts:
+  - Path: Empfaenger/FreightBox
+    Image: {fileID: 21300000, guid: dde17c78b1873424a83a565769b2cd4a, type: 3}
+  - Path: Empfaenger/LandingStore
+    Image: {fileID: 21300000, guid: c28c8542d3dbe3e43bf2065a56028e65, type: 3}
+  - Path: Empfaenger/ParcelCopter
+    Image: {fileID: 21300000, guid: babaaffc0354f5144ae47918bfb4a0c4, type: 3}
+  - Path: Empfaenger/SenderPod
+    Image: {fileID: 21300000, guid: f8e15c4f9bba3644a9d4134269e41705, type: 3}
   - Path: Frachtdock/DockBin
     Image: {fileID: 21300000, guid: 84ffedf1ce927064288fcef65551a8d5, type: 3}
   - Path: Frachtdock/FilterValve
