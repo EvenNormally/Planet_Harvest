@@ -1,5 +1,9 @@
 # Planet Harvest · Grafikvergleich
 
+**[Lokalen Bildvergleich öffnen](Vergleich.html)** · Die HTML-Datei neben den beiden Bildordnern in einem Browser öffnen. Wähle Fenster, Zustand und Sprache. Mit den Pfeiltasten wechselst du das Bildpaar. Der Schieberegler legt die Ansichten übereinander.
+
+**Drei Beispiele** · [Sortierer im Betrieb](Vergleich-Sorter_Fluss_de.jpg) · [Vermessung mit 17 Funden](Vergleich-Survey_Ausbau_de.jpg) · [Roboter bei 47 %](Vergleich-Roboter_Leitung_de.jpg)
+
 Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die Vorschaubilder führen zur jeweiligen Originalgröße. Die Spielaufnahmen zeigen die Szene `PlanetHarvest_Earth` in 1920 × 1080. Blickwinkel, Tageszeit und einzelne bewegte Objekte können sich zwischen den Läufen unterscheiden.
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)

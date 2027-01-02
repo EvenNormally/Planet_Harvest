@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bildvergleich · Planet Harvest</title>
+<style>
+* { box-sizing: border-box }
+:root { --ink:#f4f3ed; --muted:#a8b8c6; --signal:#64e4ed; --line:#36434e; --paper:#171f28; --gap:clamp(12px,1.3vw,26px) }
+body { margin:0; background:#0f151c; color:var(--ink); font:15px/1.45 "Segoe UI",system-ui,sans-serif }
+main { width:min(1720px,95vw); margin:auto; padding:0 0 16px }
+header,nav,.bar,.views,.steps,.control,.modes,.keys,.lang,footer { display:flex; align-items:center }
+header { gap:14px; padding:20px 0; border-bottom:1px solid var(--line) }
+.brand { color:#ffb454; flex:none }
+h1 { margin:0; font-size:clamp(18px,2vw,24px); font-weight:650; letter-spacing:-.03em }
+h1 span { color:var(--muted); font-weight:450 }
+small,.muted,footer { color:var(--muted); font-size:13px }
+header small { margin-left:auto }
+nav { gap:var(--gap); padding:18px 0; align-items:end }
+.control { flex:1 1 270px; flex-direction:column; align-items:stretch; min-width:0; gap:5px }
+.control:nth-child(2) { flex:1.55 1 360px }
+label,.caption { color:var(--muted); font-size:12px; font-weight:600 }
+button,select { font:600 15px "Segoe UI",system-ui,sans-serif; height:40px; padding:0 14px; background:var(--paper); border:1px solid #475767; border-radius:7px; color:var(--ink); cursor:pointer }
+button { white-space:nowrap; display:grid; place-items:center }
+select { width:100%; text-overflow:ellipsis }
+button:hover:not(:disabled),select:hover { background:#232f3b; border-color:#8498a9 }
+button[aria-pressed=true]:not(:disabled) { color:var(--signal); background:#16343b; border-color:#4bc1ce }
+button:disabled,select:disabled { opacity:.45; cursor:default }
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible { outline:3px solid #ffb454; outline-offset:3px }
+.lang,.modes,.keys { gap:5px }
+.steps { gap:10px }
+.keys button { padding:0 11px }
+output { min-width:60px; text-align:center; font-variant-numeric:tabular-nums; color:var(--muted) }
+figure { margin:0 }
+.bar { justify-content:space-between; margin:0 0 10px; gap:8px }
+.bar a { text-decoration:none; color:var(--ink); display:flex; align-items:center; gap:8px; padding:5px 0; font-weight:650 }
+.bar a:last-child { color:var(--signal) }
+a:hover { text-decoration:underline }
+.bar a svg { width:15px; height:15px; opacity:.8 }
+figure { --ratio:1.777778; --factor:2; --space:288px }
+.views { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); position:relative }
+figure { width:min(100%, calc(max(280px,100svh - var(--space,248px)) * var(--ratio,1.777778) * var(--factor,2) + 10px)); margin:auto }
+figure.crop { --ratio:1 }
+figure.icons { --ratio:1.632463 }
+figure.split { --factor:1; --space:334px }
+.views img { width:100%; display:block; background:#090e13; border-radius:6px; aspect-ratio:var(--ratio); object-fit:contain; min-width:0 }
+.crop .views img { object-position:right center; object-fit:cover }
+.split .views { grid-template-columns:1fr; gap:0 }
+.split #now { position:absolute; inset:0; clip-path:inset(0 0 0 var(--at,50%)) }
+.split .views::after { content:""; position:absolute; left:var(--at,50%); top:0; height:100%; width:2px; box-shadow:0 0 0 1px #0005; background:var(--signal); pointer-events:none; transform:translateX(-1px) }
+#slider { display:block; width:100%; margin:12px 0 4px; accent-color:var(--signal); cursor:ew-resize }
+#problem { color:#ffb454; margin:8px 0 }
+[hidden] { display:none !important }
+footer { justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:16px }
+.modes button { height:34px; font-size:13px; font-weight:600; padding:0 11px }
+kbd { border:1px solid var(--line); padding:1px 5px 2px; font:inherit; border-radius:4px; background:var(--paper) }
+svg { display:block }
+@media (max-height:850px) and (min-width:951px) {
+  header { padding:9px 0 }
+  nav { padding:10px 0 7px }
+  footer { margin-top:10px }
+  figure { --space:241px }
+  figure.split { --space:287px }
+}
+@media (max-width:950px) {
+  nav { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px }
+  .steps { justify-self:end }
+  figure { --space:330px }
+  figure.split { --space:376px }
+  header { padding:12px 0 }
+}
+@media (max-width:650px) {
+  header small,footer span { display:none }
+  #side { font-size:0 }
+  #side::after { content:"Untereinander"; font-size:13px }
+  main { width:93vw }
+  nav { padding:12px 0 }
+  .control { grid-column:1 / -1; gap:2px }
+  nav { gap:7px }
+  .views { grid-template-columns:1fr }
+  figure:not(.split) .views img:first-child { border-left:3px solid var(--ink) }
+  figure:not(.split) .views img:last-child { border-left:3px solid var(--signal) }
+  figure { width:100% }
+  button,select { font-size:14px; padding:0 9px; height:38px }
+  .steps,.keys { gap:4px }
+  .modes { flex-wrap:wrap }
+  .modes button { padding:0 8px }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="open" viewBox="0 0 20 20"><path d="M4 16 16 4M6 4h10v10" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="left" viewBox="0 0 20 20"><path d="M13 4 7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</defs></svg>
+<main>
+<header>
+  <svg class="brand" width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true">
+    <circle cx="20" cy="20" r="13"/><path d="M20 3v34M7 16h13M7 23h13M12 30h8"/><path d="m24 22 3 3 9-11" stroke="#64e4ed"/>
+  </svg>
+  <h1>Planet Harvest <span> /  Bildvergleich</span></h1>
+  <small>570 Ansichten in zwei Sprachen · 11 Kontrollblätter</small>
+</header>
+<nav aria-label="Bildpaar auswählen">
+  <div class="control"><label for="group">Fenster oder Kontrollblatt</label><select id="group"></select></div>
+  <div class="control"><label for="item">Ansicht</label><select id="item"></select></div>
+  <div class="lang" role="group" aria-label="Sprache der Aufnahmen">
+    <button id="de" aria-pressed="true" aria-label="Deutsch">DE</button>
+    <button id="en" aria-pressed="false" aria-label="Englisch">EN</button>
+  </div>
+  <div class="steps">
+    <output id="count" aria-live="polite"></output>
+    <div class="keys">
+      <button id="previous" aria-label="Vorige Ansicht"><svg width="20" height="20" aria-hidden="true"><use href="#left"/></svg></button>
+      <button id="next" aria-label="Nächste Ansicht"><svg width="20" height="20" aria-hidden="true" style="transform:rotate(180deg)"><use href="#left"/></svg></button>
+    </div>
+  </div>
+</nav>
+<noscript>Diese Ansicht braucht JavaScript. Alle Bildpaare stehen auch in der UEBERSICHT.md.</noscript>
+<figure id="pair">
+  <figcaption class="bar">
+    <a id="before" target="_blank" rel="noopener" title="Original vor der Überarbeitung öffnen">Vorher <svg aria-hidden="true"><use href="#open"/></svg></a>
+    <a id="after" target="_blank" rel="noopener" title="Original nach der Überarbeitung öffnen">Nachher <svg aria-hidden="true"><use href="#open"/></svg></a>
+  </figcaption>
+  <div class="views"><img id="old" alt=""><img id="now" alt=""></div>
+  <input id="slider" type="range" min="0" max="100" value="50" hidden aria-label="Trennlinie verschieben">
+  <p role="alert" id="problem" hidden>Das Bildpaar ist unvollständig. Beide Bildordner müssen neben dieser Datei liegen.</p>
+</figure>
+<footer>
+  <div class="modes" role="group" aria-label="Vergleichsmodus">
+    <button id="side" aria-pressed="true">Nebeneinander</button>
+    <button id="wipe" aria-pressed="false">Schieberegler</button>
+    <button id="crop" aria-pressed="true">Fensterausschnitt</button>
+  </div>
+  <span><kbd>←</kbd> <kbd>→</kbd> Bild wechseln · Über die Bildtitel öffnest du die Originale.</span>
+</footer>
+</main>
+<script type="application/json" id="catalog">
+[
+  ["Sortierer", [
+    ["Sorter","Übersicht"],
+    ["Sorter_Gewaehlt","Ausgang gewählt"],
+    ["Sorter_Auswahl","Auswahl"],
+    ["Sorter_Blockiert","Blockiert"],
+    ["Sorter_Fluss","Durchfluss"],
+    ["Sorter_Material","Material"],
+    ["Sorter_Splitten","Splitten"],
+    ["Sorter_Verbunden","Verbunden"]
+  ]],
+  ["Zusammenführer", [
+    ["Merger","Übersicht"],
+    ["Merger_Anteil","Anteil"],
+    ["Merger_Fluss","Durchfluss"],
+    ["Merger_Eingang","Eingang"],
+    ["Merger_Gesperrt","Gesperrt"],
+    ["Merger_Prioritaet","Priorität"],
+    ["Merger_Vier","Vier Eingänge"],
+    ["Merger_Voll","Voll"]
+  ]],
+  ["Knoten", [
+    ["Knoten","Übersicht"],
+    ["Knoten_Drei","Drei Abgänge"],
+    ["Knoten_Fluss","Durchfluss"],
+    ["Knoten_Rang","Geänderte Reihenfolge"],
+    ["Knoten_Prioritaet","Priorität"],
+    ["Knoten_Ueberlauf","Überlauf"]
+  ]],
+  ["Frachtdock", [
+    ["CargoDock","Übersicht"],
+    ["CargoDock_Bestand","Bestand"],
+    ["CargoDock_Blockiert","Blockiert"],
+    ["CargoDock_Entlaedt","Entladen"],
+    ["CargoDock_Filter","Filter"],
+    ["CargoDock_Laden","Laden"],
+    ["CargoDock_Material","Material"],
+    ["CargoDock_Pause","Pause"],
+    ["CargoDock_KeinFahrzeug","Stellplatz frei"],
+    ["CargoDock_Voll","Voll"]
+  ]],
+  ["Pufferlager", [
+    ["Buffer","Übersicht"],
+    ["Buffer_Anschluesse","Anschlüsse"],
+    ["Buffer_Aus","Ausgang geschlossen"],
+    ["Buffer_Fluss","Durchfluss"],
+    ["Buffer_Sperre","Eisenerz gesperrt"],
+    ["Buffer_Gesperrt","Gesperrt"],
+    ["Buffer_Materialien","Materialien"],
+    ["Buffer_Schichten","Schichten"],
+    ["Buffer_Voll","Voll"]
+  ]],
+  ["Materialsilo", [
+    ["Silo","Übersicht"],
+    ["Silo_Anschluesse","Anschlüsse"],
+    ["Silo_Auswahl","Auswahl"],
+    ["Silo_Gewaehlt","Material gewählt"],
+    ["Silo_Materialien","Materialien"],
+    ["Silo_Grenzen","Mindest- und Höchstmenge"]
+  ]],
+  ["Industrie-Großlager", [
+    ["GreatStore","Übersicht"],
+    ["GreatStore_Anschluesse","Anschlüsse"],
+    ["GreatStore_Ausgang","Ausgang"],
+    ["GreatStore_Bestand","Bestand"],
+    ["GreatStore_Kernmaterial","Grenzwerte für Kernmaterial"],
+    ["GreatStore_Materialien","Materialien"],
+    ["GreatStore_Ueberlauf","Überlauf"],
+    ["GreatStore_VierterAusgang","Vierter Ausgang geschlossen"]
+  ]],
+  ["Sammeltrichter", [
+    ["Trichter","Übersicht"],
+    ["Trichter_Entfernung","Außer Reichweite"],
+    ["Trichter_Bereit","Bereit"],
+    ["Trichter_Bestand","Bestand"],
+    ["Trichter_Fluss","Durchfluss"],
+    ["Trichter_Taste","Einwurf mit E"],
+    ["Trichter_KeinZiel","Einwurf ohne Ziel"],
+    ["Trichter_OhneMast","Ohne Mast"],
+    ["Trichter_Einwurf","Rucksack geleert"],
+    ["Trichter_Rueckstau","Ziel voll"]
+  ]],
+  ["Kugeltank", [
+    ["BallTank","Übersicht"],
+    ["BallTank_Ausgeschaltet","Ausgeschaltet"],
+    ["BallTank_Bereit","Bereit"],
+    ["BallTank_Dreiviertel","Drei Viertel gefüllt"],
+    ["BallTank_Viertel","Ein Viertel gefüllt"],
+    ["BallTank_Halb","Halb gefüllt"],
+    ["BallTank_Voll","Voll"],
+    ["BallTank_Ablauf","Wasser abgelassen"],
+    ["BallTank_Entnahme","Wasser entnommen"]
+  ]],
+  ["Uferpumpe", [
+    ["ShorePump","Übersicht"],
+    ["ShorePump_Ausgeschaltet","Ausgeschaltet"],
+    ["ShorePump_Fluss","Durchfluss"],
+    ["ShorePump_Leer","Leer"],
+    ["ShorePump_Trocken","Meer leer"],
+    ["ShorePump_Meer","Meer zur Hälfte geleert"],
+    ["ShorePump_Niedrigwasser","Niedrigwasser"],
+    ["ShorePump_Voll","Voll"],
+    ["ShorePump_Entnahme","Wasser entnommen"],
+    ["ShorePump_Rueckstau","Ziel voll"]
+  ]],
+  ["Schwimmpumpe", [
+    ["FloatPump","Übersicht"],
+    ["FloatPump_Ausgeschaltet","Ausgeschaltet"],
+    ["FloatPump_Trocken","Meer leer"],
+    ["FloatPump_Meer","Meer zur Hälfte geleert"],
+    ["FloatPump_Ausbau","Nach dem Ausbau"],
+    ["FloatPump_Niedrigwasser","Niedrigwasser"],
+    ["FloatPump_Reserve","Pegelgrenze der laufenden Stufe"],
+    ["FloatPump_Voll","Voll"],
+    ["FloatPump_Entnahme","Wasser entnommen"]
+  ]],
+  ["Saugturm", [
+    ["SuctionTower","Übersicht"],
+    ["SuctionTower_Ausgeschaltet","Ausgeschaltet"],
+    ["SuctionTower_Trocken","Meer leer"],
+    ["SuctionTower_Meer","Meer zur Hälfte geleert"],
+    ["SuctionTower_Ausbau","Nach dem Ausbau"],
+    ["SuctionTower_Niedrigwasser","Niedrigwasser"],
+    ["SuctionTower_Voll","Voll"],
+    ["SuctionTower_Entnahme","Wasser entnommen"]
+  ]],
+  ["Pumpwerk", [
+    ["PumpHub","Übersicht"],
+    ["PumpHub_2","2 Pumpen"],
+    ["PumpHub_4","4 Pumpen"],
+    ["PumpHub_5","5 Pumpen"],
+    ["PumpHub_6","6 Pumpen"],
+    ["PumpHub_7","7 Pumpen"],
+    ["PumpHub_8","8 Pumpen"],
+    ["PumpHub_9","9 Pumpen"],
+    ["PumpHub_Netz","Drei Pumpen"],
+    ["PumpHub_Verbindung","Eine Pumpe"],
+    ["PumpHub_Trocken","Meer leer"],
+    ["PumpHub_Ausbau","Nach dem Ausbau"]
+  ]],
+  ["Drohnenempfänger", [
+    ["DroneReceiver","Übersicht"],
+    ["DroneReceiver_Bestand","Acht Materialsorten"],
+    ["DroneReceiver_Ausgeschaltet","Ausgeschaltet"],
+    ["DroneReceiver_Beladen","Beladen am Sender"],
+    ["DroneReceiver_Staffel","Drei Drohnen eines Senders"],
+    ["DroneReceiver_Anflug","Ein Sender, zwei Materialien"],
+    ["DroneReceiver_Entladen","Entladen am Empfänger"],
+    ["DroneReceiver_Entnahme","Fracht entnommen"],
+    ["DroneReceiver_Hinflug","Hinflug"],
+    ["DroneReceiver_Bereit","In Reichweite"],
+    ["DroneReceiver_Geliefert","Lieferung im Speicher"],
+    ["DroneReceiver_Pause","Pausierter Empfänger"],
+    ["DroneReceiver_Rueckflug","Rückflug"],
+    ["DroneReceiver_Einwurf","Rucksack eingelagert"],
+    ["DroneReceiver_Sechs","Sechs Sender"],
+    ["DroneReceiver_Voll","Speicher voll"],
+    ["DroneReceiver_Verkehr","Zwei gleichzeitige Flüge"]
+  ]],
+  ["Drohnensender", [
+    ["DroneSender","Übersicht"],
+    ["DroneSender_Ziel","Aufruf vom Empfänger"],
+    ["DroneSender_Allein","Bauplan am fehlenden Empfänger"],
+    ["DroneSender_Beladen","Beladen"],
+    ["DroneSender_Staffel","Drei Drohnen gleichzeitig"],
+    ["DroneSender_Stufe3","Dritte Ausbaustufe"],
+    ["DroneSender_Route","Empfänger gewählt"],
+    ["DroneSender_Voll","Empfänger voll"],
+    ["DroneSender_Wahl","Empfänger wählen"],
+    ["DroneSender_Entladen","Entladen"],
+    ["DroneSender_Hinflug","Hinflug"],
+    ["DroneSender_Fracht","Ladefortschritt"],
+    ["DroneSender_Geliefert","Lieferung abgeschlossen"],
+    ["DroneSender_Transport","Materialseite"],
+    ["DroneSender_Getrennt","Route entfernt"],
+    ["DroneSender_Rueckflug","Rückflug"],
+    ["DroneSender_Empfaengerliste","Sechs Empfänger"],
+    ["DroneSender_Vorrat","Sechs Materialien bereit"],
+    ["DroneSender_Senderliste","Sechs Sender"],
+    ["DroneSender_Aus","Sender ausgeschaltet"],
+    ["DroneSender_Mindestmenge","Start ab Mindestmenge"],
+    ["DroneSender_Start","Startbedingung"],
+    ["DroneSender_Countdown","Zeit bis zum nächsten Start"],
+    ["DroneSender_Intervall","Zeitgesteuerter Start"],
+    ["DroneSender_ZweiMaterialien","Zwei Haken vor Übernahme"],
+    ["DroneSender_Filter","Zwei Materialien gewählt"],
+    ["DroneSender_Stufe2","Zweite Ausbaustufe"]
+  ]],
+  ["Roboterdepot", [
+    ["Depot_Flotte","Alle 15 Plätze belegt"],
+    ["Depot_Roboter","Ein Roboter"],
+    ["Depot","Leeres Depot"],
+    ["Depot_Listenende","Letzter Eintrag ausgewählt"]
+  ]],
+  ["Roboterauftrag", [
+    ["Roboter_Leitung","Abbau mit Strahl"],
+    ["Roboter_Abbau","Abbau ohne Abholung"],
+    ["Roboter_Fertig","Auftrag beendet"],
+    ["Roboter_Rueckruf","Auftrag zurückgerufen"],
+    ["Roboter_Kern","Bis zum Kern"],
+    ["Roboter_Einzeln","Ein Material"],
+    ["Roboter_Raeumer","Flächenräumer"],
+    ["Roboter_Gross","Großroboter"],
+    ["Roboter_Filter","Materialseite"],
+    ["Roboter_Mehrfach","Mehrere Materialien"],
+    ["Roboter","Präzisionsroboter auf Entfernung"],
+    ["Roboter_Abholung","Volle Kiste mit Strahl"],
+    ["Roboter_Voll","Volle Kiste ohne Strahl"],
+    ["Roboter_Tiefe","Wahl der Tiefe"],
+    ["Roboter_Zone","Zonengröße"],
+    ["Roboter_Auswahl","Zwei Materialien ausgewählt"],
+    ["Roboter_Inhalt","Zwei Materialien in der Kiste"]
+  ]],
+  ["Traktormast", [
+    ["Mast_AbHier","Abbau ab diesem Mast bestätigen"],
+    ["Mast_Ganze","Abbau der gesamten Strecke bestätigen"],
+    ["Mast","Abzweig eines Knotenpunkts"],
+    ["Mast_Frei","Beide Enden frei"],
+    ["Mast_Trichter","Benannte Strecke vom Trichter"],
+    ["Mast_Quellen","Drei Quellen einzeln lösen"],
+    ["Mast_Ziel","Ein Ziel ohne Quelle"],
+    ["Mast_Quelle","Eine Quelle ohne Ziel"],
+    ["Mast_BoxSweeper","Kiste eines Flächenräumers"],
+    ["Mast_BoxGiant","Kiste eines Großroboters"],
+    ["Mast_BoxPrecision","Kiste eines Präzisionsroboters"],
+    ["Mast_Lang","Lange Strecke mit gruppierten Punkten"],
+    ["Mast_Durchsatz","Laufender Materialtransport"],
+    ["Mast_Eine","Letzte Quelle"],
+    ["Mast_Stufen","Masten unterschiedlicher Stufen"],
+    ["Mast_Drei","Mehrere Quellen"],
+    ["Mast_Stau","Rückstau am Ziel"],
+    ["Mast_Schwebe","Schwebeknoten"],
+    ["Mast_Umgekehrt","Strecke umgekehrt"],
+    ["Mast_Port","Übergabe am Aufzug"],
+    ["Mast_Bruch","Unterbrechung nach Bodenverlust"],
+    ["Mast_Verbunden","Verbunden ohne Fracht"],
+    ["Mast_Wasser","Wassertrichter als Quelle"],
+    ["Mast_Zwei","Zwei Quellen übrig"]
+  ]],
+  ["Sammeldrohnenstation", [
+    ["CollectorStation","Übersicht"],
+    ["CollectorStation_Aus","Abgeschaltet mit Ladung"],
+    ["CollectorStation_Flotte","Alle 15 Roboter im Kreis"],
+    ["CollectorStation_Ausbau","Dritte Ausbaustufe"],
+    ["CollectorStation_Anflug","Drohne auf dem Weg zur vollen Kiste"],
+    ["CollectorStation_Einzeln","Eine Kiste ausdrücklich gewählt"],
+    ["CollectorStation_Gesperrt","Eine Kiste ausgeschlossen"],
+    ["CollectorStation_Filter","Eisenerz, 30 m Radius und 60 % Mindestfüllung"],
+    ["CollectorStation_Rueckkehr","Erste Lieferung im Lager"],
+    ["CollectorStation_Kiste","Kiste unterhalb der Schwelle"],
+    ["CollectorStation_Minimum","Kleinster Radius und keine Mindestfüllung"],
+    ["CollectorStation_Voll","Lager voll"],
+    ["CollectorStation_Ortung","Letzte Kiste im Fokus"],
+    ["CollectorStation_Material","Materialwahl"],
+    ["CollectorStation_Maximum","Maximaler Radius und nur volle Kisten"],
+    ["CollectorStation_Staffel","Mehrere Drohnen gleichzeitig unterwegs"],
+    ["CollectorStation_Liste","Nur ausgewählte Kisten"],
+    ["CollectorStation_Fern","Rucksack außer Reichweite"],
+    ["CollectorStation_Vorrat","Zwei Materialien im Lager"]
+  ]],
+  ["Vermessungsstation", [
+    ["Survey","Übersicht"],
+    ["Survey_Ausbau","64 m Reichweite und 17 Funde"],
+    ["Survey_Anderer","Andere Probe gewählt"],
+    ["Survey_Anderer_Ausbau","Andere Probe nach dem Ausbau"],
+    ["Survey_Abgebaut","Eisenerzvorkommen erschöpft"],
+    ["Survey_Nachgefuehrt","Markierung folgt dem Eisenerz nach dem ersten Abbauschritt"],
+    ["Survey_Kompass","Nächste Fundstelle mit der Hauptaktion markiert"],
+    ["Survey_Kompass_Ausbau","Nächste Fundstelle nach dem Ausbau"],
+    ["Survey_Markierung","Nächsten Fund angeklickt"],
+    ["Survey_Fund","Nächster Fund"],
+    ["Survey_Ruhe","Reduzierte Bewegung"],
+    ["Survey_Suche","Suche läuft"],
+    ["Survey_Leer","Suche ohne Vorkommen (leere Testquelle)"]
+  ]],
+  ["Drohnenhangar", [
+    ["Hangar","Übersicht"],
+    ["Hangar_Stau","Abbau wegen vollen Puffers unterbrochen"],
+    ["Hangar_Reiseflug","Anflug auf den Block"],
+    ["Hangar_Kapsel","Anflug auf eine Frachtkapsel"],
+    ["Hangar_Steigflug","Aufstieg vom Landeplatz"],
+    ["Hangar_Aus","Ausgeschaltet"],
+    ["Hangar_Abbau","Block teilweise abgebaut"],
+    ["Hangar_Geraeumt","Block vollständig abgebaut"],
+    ["Hangar_Parken","Flotte an der Kanone"],
+    ["Hangar_SechsParken","Flotte mit sechs Drohnen an der Kanone"],
+    ["Hangar_KapselStau","Kapsel teilweise entladen, Puffer voll"],
+    ["Hangar_Rueckflug","Rückkehr zur Basis"],
+    ["Hangar_Sechs","Sechs Drohnen"],
+    ["Hangar_AnflugSechs","Sechs Drohnen auf dem Weg zur Kapsel"],
+    ["Hangar_StauSechs","Sechs volle Puffer"],
+    ["Hangar_Sinkflug","Sinkflug zum Ziel"],
+    ["Hangar_Vier","Vier Drohnen"]
+  ]],
+  ["Fahrzeugwerkstatt", [
+    ["Workshop","Übersicht"],
+    ["Workshop_MaximumAlien","Alienfahrzeuge auf höchster Stufe"],
+    ["Workshop_Alien","Alienfahrzeuge freigeschaltet"],
+    ["Workshop_Maximum","Alle Ausbaustufen gekauft"],
+    ["Workshop_Freigabe","Alle Modelle freigeschaltet"],
+    ["Workshop_Angebot","Angebot mit gesperrten Fahrzeugen"],
+    ["Workshop_Basis","Bau an der Basis"],
+    ["Workshop_Auftrag","Bestellung in der Bucht"],
+    ["Workshop_BuchtVoll","Bucht zur Auslieferung belegt"],
+    ["Workshop_Geliefert","Fahrzeug ausgeliefert"],
+    ["Workshop_Ausgebaut","Fahrzeuge auf erster Stufe"],
+    ["Workshop_ZuTeuer","Guthaben reicht nicht"],
+    ["Workshop_Hilfe","Hilfe und Hinweis auf die Station"],
+    ["Workshop_Liefergrenze","Liefermenge fehlt"],
+    ["Workshop_Montage","Montage läuft"],
+    ["Workshop_Erstattet","Nach der Stornierung und Rückzahlung"],
+    ["Workshop_Sammlung","Sammlung und letztes Fahrzeug"],
+    ["Workshop_Zielwechsel","Sparziel auf ein anderes Fahrzeug gelegt"],
+    ["Workshop_Sparziel","Sparziel festgelegt"],
+    ["Workshop_BasisVoll","Stellplatz an der Basis blockiert"],
+    ["Workshop_VorplatzVoll","Vorplatz zur Auslieferung belegt"],
+    ["Workshop_Warteschlange","Warten auf einen Montageplatz"]
+  ]],
+  ["Feld-Teleporter", [
+    ["Teleporter","Übersicht"],
+    ["Teleporter_Auswahl","Anderes Feldziel ausgewählt"],
+    ["Teleporter_Blockiert","Ankunftsplatz blockiert"],
+    ["Teleporter_Fern","Außerhalb der Reichweite"],
+    ["Teleporter_Feldziel","Basis und zweites Reiseziel"],
+    ["Teleporter_Hilfe","Hilfe zum Reisen"],
+    ["Teleporter_Entfernt","Ziel abgebaut"],
+    ["Teleporter_Aus","Ziel ausgeschaltet"],
+    ["Teleporter_OhneHalt","Ziel ohne Halt"],
+    ["Teleporter_Versetzt","Ziel wird versetzt"],
+    ["Teleporter_Rueckweg","Zurück von der ersten zur zweiten Plattform"]
+  ]],
+  ["Bauplan", [
+    ["Bauplan","Übersicht"],
+    ["Bauplan_base","Basis"],
+    ["Bauplan_Karte_airhockey","Baukarte · Airhockey-Tisch"],
+    ["Bauplan_Karte_planttree","Baukarte · Bäumchen im Kübel"],
+    ["Bauplan_Karte_floor","Baukarte · Bodenplatte"],
+    ["Bauplan_Karte_dronereceiver","Baukarte · Drohnenempfänger"],
+    ["Bauplan_Karte_hangar","Baukarte · Drohnenhangar"],
+    ["Bauplan_Karte_dronesender","Baukarte · Drohnensender"],
+    ["Bauplan_Karte_corner","Baukarte · Eckteil"],
+    ["Bauplan_Karte_workshop","Baukarte · Fahrzeugwerkstatt"],
+    ["Bauplan_Karte_plantpot","Baukarte · Farn im Kübel"],
+    ["Bauplan_Karte_teleporter","Baukarte · Feld-Teleporter"],
+    ["Bauplan_Karte_window","Baukarte · Fensterwand"],
+    ["Bauplan_Karte_sweeper","Baukarte · Flächenräumer"],
+    ["Bauplan_Karte_dock","Baukarte · Frachtdock"],
+    ["Bauplan_Karte_railing","Baukarte · Geländer"],
+    ["Bauplan_Karte_bardoor","Baukarte · Gittertür"],
+    ["Bauplan_Karte_giant","Baukarte · Großroboter"],
+    ["Bauplan_Karte_greatstore","Baukarte · Industrie-Großlager"],
+    ["Bauplan_Karte_balltank","Baukarte · Kugeltank"],
+    ["Bauplan_Karte_flowerbed","Baukarte · Leuchtblumen"],
+    ["Bauplan_Karte_silo","Baukarte · Materialsilo"],
+    ["Bauplan_Karte_elevatorBase","Baukarte · Orbitalkanone"],
+    ["Bauplan_Karte_platform","Baukarte · Plattform"],
+    ["Bauplan_Karte_robot","Baukarte · Präzisionsroboter"],
+    ["Bauplan_Karte_buffer","Baukarte · Pufferlager"],
+    ["Bauplan_Karte_pumphub","Baukarte · Pumpwerk"],
+    ["Bauplan_Karte_ramp","Baukarte · Rampe"],
+    ["Bauplan_Karte_depot","Baukarte · Roboterdepot"],
+    ["Bauplan_Karte_collector","Baukarte · Sammeldrohnenstation"],
+    ["Bauplan_Karte_hopper","Baukarte · Sammeltrichter"],
+    ["Bauplan_Karte_suctiontower","Baukarte · Saugturm"],
+    ["Bauplan_Karte_door","Baukarte · Schiebetür"],
+    ["Bauplan_Karte_hovernode","Baukarte · Schwebeknoten"],
+    ["Bauplan_Karte_floatpump","Baukarte · Schwimmpumpe"],
+    ["Bauplan_Karte_armchair","Baukarte · Sessel"],
+    ["Bauplan_Karte_bench","Baukarte · Sitzbank"],
+    ["Bauplan_Karte_sorter","Baukarte · Sortierer"],
+    ["Bauplan_Karte_lamp","Baukarte · Stehlampe"],
+    ["Bauplan_Karte_route","Baukarte · Strecke"],
+    ["Bauplan_Karte_table","Baukarte · Tisch"],
+    ["Bauplan_Karte_foosball","Baukarte · Tischkicker"],
+    ["Bauplan_Karte_gate","Baukarte · Tor"],
+    ["Bauplan_Karte_mast","Baukarte · Traktormast"],
+    ["Bauplan_Karte_trampoline","Baukarte · Trampolin"],
+    ["Bauplan_Karte_stairs","Baukarte · Treppe"],
+    ["Bauplan_Karte_doorframe","Baukarte · Türrahmen"],
+    ["Bauplan_Karte_pump","Baukarte · Uferpumpe"],
+    ["Bauplan_Karte_survey","Baukarte · Vermessungsstation"],
+    ["Bauplan_Karte_wall","Baukarte · Wand"],
+    ["Bauplan_Karte_merger","Baukarte · Zusammenführer"],
+    ["Bauplan_Limit","Baulimit erreicht"],
+    ["Bauplan_furnishing","Einrichtung"],
+    ["Bauplan_vehicles","Fahrzeuge"],
+    ["Bauplan_Ersetzt","Großlager ersetzt die Belegung"],
+    ["Bauplan_Zuweisung","Hotbar zuweisen"],
+    ["Bauplan_construction","Konstruktion"],
+    ["Bauplan_logistics","Logistik"],
+    ["Bauplan_Ausbau1","Pufferlager · Ausbau bereit"],
+    ["Bauplan_Ausbau3","Pufferlager · Endstufe"],
+    ["Bauplan_Ausbau2","Pufferlager · Stufe 2"],
+    ["Bauplan_Belegt","Pufferlager auf Taste 9"],
+    ["Bauplan_Reserviert","Reservierter Platz"],
+    ["Bauplan_robots","Roboter"],
+    ["Bauplan_resources","Rohstoffe"],
+    ["Bauplan_Langname","Sammeldrohnenstation auf Taste 0"],
+    ["Bauplan_Sparziel","Sparziel angeheftet"],
+    ["Bauplan_Vertrag","Vertrag fehlt"],
+    ["Bauplan_Guthaben","Zu wenig Guthaben"],
+    ["Bauplan_Kurzwahl","Zugewiesene Taste an der Baukarte"],
+    ["Bauplan_Frei","Zuweisung aufgehoben"]
+  ]],
+  ["Inventar", [
+    ["Inventar","Übersicht"],
+    ["Inventar_Sitz","Am Steuer des HoverHaulers"],
+    ["Inventar_Werkzeug_Drill","Ausrüstung · Bohrhandschuh"],
+    ["Inventar_Werkzeug_TwinRotorDrill","Ausrüstung · Doppelrotor"],
+    ["Inventar_Werkzeug_GravityGrapple","Ausrüstung · Gravitationsgreifer"],
+    ["Inventar_Werkzeug_Pick","Ausrüstung · Handbohrer"],
+    ["Inventar_Werkzeug_ProspectingPick","Ausrüstung · Laserpickel"],
+    ["Inventar_Werkzeug_NaniteSwarm","Ausrüstung · Nanit-Schwarm"],
+    ["Inventar_Werkzeug_PhaseSplitter","Ausrüstung · Phasen-Zerleger"],
+    ["Inventar_Werkzeug_PlasmaLash","Ausrüstung · Plasma-Peitsche"],
+    ["Inventar_Werkzeug_PlasmaDrill","Ausrüstung · Plasmabohrer"],
+    ["Inventar_Werkzeug_ResonanceFork","Ausrüstung · Resonanzgabel"],
+    ["Inventar_Werkzeug_SuctionTrunk","Ausrüstung · Saugrüssel"],
+    ["Inventar_Werkzeug_SingularityLauncher","Ausrüstung · Singularitäts-Werfer"],
+    ["Inventar_Bestand","Bestand nach Freischaltung"],
+    ["Inventar_Bio","Biomasse"],
+    ["Inventar_Erze","Erze"],
+    ["Inventar_Wasser","Flüssigkeiten"],
+    ["Inventar_Auswahl","Gefiltertes Wasser eingelagert"],
+    ["Inventar_Entladen","Laderaum entleert"],
+    ["Inventar_LaderaumVoll","Laderaum voll · fünf größte Posten"],
+    ["Inventar_KeinWasser","Leerer Flüssigkeitsfilter"],
+    ["Inventar_Probe_AlienAlloy","Probe · Alien-Legierung"],
+    ["Inventar_Probe_Biomass","Probe · Biomasse"],
+    ["Inventar_Probe_IronOre","Probe · Eisenerz"],
+    ["Inventar_Probe_Soil","Probe · Erde"],
+    ["Inventar_Probe_Gold","Probe · Gold"],
+    ["Inventar_Probe_CoreMaterial","Probe · Kernmaterial"],
+    ["Inventar_Probe_Crystal","Probe · Kristall"],
+    ["Inventar_Probe_CopperOre","Probe · Kupfererz"],
+    ["Inventar_Probe_Quartz","Probe · Quarz"],
+    ["Inventar_Probe_Stone","Probe · Stein"],
+    ["Inventar_Probe_Titanium","Probe · Titan"],
+    ["Inventar_Probe_Water","Probe · Wasser"],
+    ["Inventar_Leer","Rucksack bei Spielbeginn"],
+    ["Inventar_Verstaut","Rucksack komplett eingelagert"],
+    ["Inventar_RucksackVoll","Rucksack nach Teilentladung voll"],
+    ["Inventar_Laden","Rucksack und leerer Laderaum"],
+    ["Inventar_Einzeln","Stein aus dem Laderaum entnommen"],
+    ["Inventar_ProbeAmPad","Steuerkreuz · Auswahl einlagern"],
+    ["Inventar_FrachtAmPad","Steuerkreuz · Einzelposten entnehmen"],
+    ["Inventar_Unbegrenzt","Unbegrenzter Rucksack"],
+    ["Inventar_Voll","Volle Grundkapazität"],
+    ["Inventar_Erzfach","Volles zusätzliches Erzfach"]
+  ]],
+  ["Bank", [
+    ["Bank","Übersicht"],
+    ["Bank_AlleStufen","Alle Pumpwerklizenzen erworben"],
+    ["Bank_StrahlBesitz","Alle Strahllizenzen erworben"],
+    ["Bank_FahrzeugBestellt","Bestellt und noch in der Werkstatt"],
+    ["Bank_Stufe1_Drill","Bohrhandschuh · Stufe 1"],
+    ["Bank_Stufe2_Drill","Bohrhandschuh · Stufe 2"],
+    ["Bank_Stufe3_Drill","Bohrhandschuh · Stufe 3"],
+    ["Bank_Stufe4_Drill","Bohrhandschuh · Stufe 4"],
+    ["Bank_Stufe1_TwinRotorDrill","Doppelrotor · Stufe 1"],
+    ["Bank_Stufe2_TwinRotorDrill","Doppelrotor · Stufe 2"],
+    ["Bank_Stufe3_TwinRotorDrill","Doppelrotor · Stufe 3"],
+    ["Bank_Stufe4_TwinRotorDrill","Doppelrotor · Stufe 4"],
+    ["Bank_Erworben2_dronereceiver","Drohnenempfänger · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_dronereceiver","Drohnenempfänger · Lizenz für Stufe 3"],
+    ["Bank_Erworben2_hangar","Drohnenhangar · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_hangar","Drohnenhangar · Lizenz für Stufe 3"],
+    ["Bank_Erworben2_dronesender","Drohnensender · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_dronesender","Drohnensender · Lizenz für Stufe 3"],
+    ["Bank_Fehlbetrag","Ein Credit fehlt"],
+    ["Bank_Angebot","Einzelangebot · Laserpickel"],
+    ["Bank_FahrzeugGesperrt","Fahrzeug zu Spielbeginn"],
+    ["Bank_Fahrzeug_HoverBike","Fahrzeugstufe · HoverBike"],
+    ["Bank_Fahrzeug_HoverHauler","Fahrzeugstufe · HoverHauler"],
+    ["Bank_Fahrzeug_CrystalCrawler","Fahrzeugstufe · Kristall-Krabbler"],
+    ["Bank_Fahrzeug_Leviathan","Fahrzeugstufe · Leviathan"],
+    ["Bank_Fahrzeug_GiantDrill","Fahrzeugstufe · Riesenbohrer"],
+    ["Bank_Fahrzeug_BucketWheel","Fahrzeugstufe · Schaufelradbagger"],
+    ["Bank_Fahrzeug_DriftCollector","Fahrzeugstufe · Schwebe-Sammler"],
+    ["Bank_Erworben2_dock","Frachtdock · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_dock","Frachtdock · Lizenz für Stufe 3"],
+    ["Bank_FahrzeugOhneBesitz","Freigeschaltet und noch zu bauen"],
+    ["Bank_Stufe1_GravityGrapple","Gravitationsgreifer · Stufe 1"],
+    ["Bank_Stufe2_GravityGrapple","Gravitationsgreifer · Stufe 2"],
+    ["Bank_Stufe3_GravityGrapple","Gravitationsgreifer · Stufe 3"],
+    ["Bank_Stufe4_GravityGrapple","Gravitationsgreifer · Stufe 4"],
+    ["Bank_Kaufbereit","Guthaben reicht für die erste Stufe"],
+    ["Bank_Handbohrer1","Handbohrer · Stufe 1"],
+    ["Bank_Handbohrer2","Handbohrer · Stufe 2"],
+    ["Bank_Handbohrer3","Handbohrer · Stufe 3"],
+    ["Bank_Handbohrer4","Handbohrer · Stufe 4"],
+    ["Bank_Ausbau1_HoverBike","HoverBike · Stufe 1"],
+    ["Bank_Ausbau2_HoverBike","HoverBike · Stufe 2"],
+    ["Bank_Ausbau1_HoverHauler","HoverHauler · Stufe 1"],
+    ["Bank_Ausbau2_HoverHauler","HoverHauler · Stufe 2"],
+    ["Bank_Ausbau3_HoverHauler","HoverHauler · Stufe 3"],
+    ["Bank_Erworben2_greatstore","Industrie-Großlager · Lizenz für Stufe 2"],
+    ["Bank_Lieferung_CrystalCrawler","Kristall-Krabbler · Kristalle fehlen"],
+    ["Bank_Ausbau1_CrystalCrawler","Kristall-Krabbler · Stufe 1"],
+    ["Bank_Ausbau2_CrystalCrawler","Kristall-Krabbler · Stufe 2"],
+    ["Bank_Erworben2_balltank","Kugeltank · Lizenz für Stufe 2"],
+    ["Bank_Stufe1_ProspectingPick","Laserpickel · Stufe 1"],
+    ["Bank_Stufe2_ProspectingPick","Laserpickel · Stufe 2"],
+    ["Bank_Stufe3_ProspectingPick","Laserpickel · Stufe 3"],
+    ["Bank_Stufe4_ProspectingPick","Laserpickel · Stufe 4"],
+    ["Bank_Lieferung_Leviathan","Leviathan · Kernmaterial fehlt"],
+    ["Bank_Ausbau1_Leviathan","Leviathan · Stufe 1"],
+    ["Bank_Ausbau2_Leviathan","Leviathan · Stufe 2"],
+    ["Bank_FahrzeugAlien","Leviathan freigeschaltet"],
+    ["Bank_Lizenz_dronereceiver","Lizenz · Drohnenempfänger"],
+    ["Bank_Lizenz_hangar","Lizenz · Drohnenhangar"],
+    ["Bank_Lizenz_dronesender","Lizenz · Drohnensender"],
+    ["Bank_Lizenz_dock","Lizenz · Frachtdock"],
+    ["Bank_Lizenz_greatstore","Lizenz · Industrie-Großlager"],
+    ["Bank_Lizenz_balltank","Lizenz · Kugeltank"],
+    ["Bank_Lizenz_silo","Lizenz · Materialsilo"],
+    ["Bank_Lizenz_buffer","Lizenz · Pufferlager"],
+    ["Bank_Lizenz_pumphub","Lizenz · Pumpwerk"],
+    ["Bank_Lizenz_depot","Lizenz · Roboterdepot"],
+    ["Bank_Lizenz_collector","Lizenz · Sammeldrohnenstation"],
+    ["Bank_Lizenz_suctiontower","Lizenz · Saugturm"],
+    ["Bank_Lizenz_floatpump","Lizenz · Schwimmpumpe"],
+    ["Bank_Lizenz_survey","Lizenz · Vermessungsstation"],
+    ["Bank_Lizenz_merger","Lizenz · Zusammenführer"],
+    ["Bank_MaschineGesperrt","Maschinenlizenz zu Spielbeginn"],
+    ["Bank_Erworben2_silo","Materialsilo · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_silo","Materialsilo · Lizenz für Stufe 3"],
+    ["Bank_SprengladungMax","Maximaler Kraterradius"],
+    ["Bank_FahrzeugMax_HoverBike","Nach dem Ausbau · HoverBike"],
+    ["Bank_FahrzeugMax_HoverHauler","Nach dem Ausbau · HoverHauler"],
+    ["Bank_FahrzeugMax_CrystalCrawler","Nach dem Ausbau · Kristall-Krabbler"],
+    ["Bank_FahrzeugMax_Leviathan","Nach dem Ausbau · Leviathan"],
+    ["Bank_FahrzeugMax_GiantDrill","Nach dem Ausbau · Riesenbohrer"],
+    ["Bank_FahrzeugMax_BucketWheel","Nach dem Ausbau · Schaufelradbagger"],
+    ["Bank_FahrzeugMax_DriftCollector","Nach dem Ausbau · Schwebe-Sammler"],
+    ["Bank_Stufe1_NaniteSwarm","Nanit-Schwarm · Stufe 1"],
+    ["Bank_Stufe2_NaniteSwarm","Nanit-Schwarm · Stufe 2"],
+    ["Bank_Stufe3_NaniteSwarm","Nanit-Schwarm · Stufe 3"],
+    ["Bank_Stufe4_NaniteSwarm","Nanit-Schwarm · Stufe 4"],
+    ["Bank_Stufe1_PhaseSplitter","Phasen-Zerleger · Stufe 1"],
+    ["Bank_Stufe2_PhaseSplitter","Phasen-Zerleger · Stufe 2"],
+    ["Bank_Stufe3_PhaseSplitter","Phasen-Zerleger · Stufe 3"],
+    ["Bank_Stufe4_PhaseSplitter","Phasen-Zerleger · Stufe 4"],
+    ["Bank_Stufe1_PlasmaLash","Plasma-Peitsche · Stufe 1"],
+    ["Bank_Stufe2_PlasmaLash","Plasma-Peitsche · Stufe 2"],
+    ["Bank_Stufe3_PlasmaLash","Plasma-Peitsche · Stufe 3"],
+    ["Bank_Stufe4_PlasmaLash","Plasma-Peitsche · Stufe 4"],
+    ["Bank_Stufe1_PlasmaDrill","Plasmabohrer · Stufe 1"],
+    ["Bank_Stufe2_PlasmaDrill","Plasmabohrer · Stufe 2"],
+    ["Bank_Stufe3_PlasmaDrill","Plasmabohrer · Stufe 3"],
+    ["Bank_Stufe4_PlasmaDrill","Plasmabohrer · Stufe 4"],
+    ["Bank_Erworben2_buffer","Pufferlager · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_buffer","Pufferlager · Lizenz für Stufe 3"],
+    ["Bank_Vehicles","Pult · Fahrzeugstufen"],
+    ["Bank_Machines","Pult · Maschinen"],
+    ["Bank_Pack","Pult · Rucksack"],
+    ["Bank_Beam","Pult · Traktorstrahl"],
+    ["Bank_ToolStages","Pult · Werkzeugstufen"],
+    ["Bank_Stufe1_ResonanceFork","Resonanzgabel · Stufe 1"],
+    ["Bank_Stufe2_ResonanceFork","Resonanzgabel · Stufe 2"],
+    ["Bank_Stufe3_ResonanceFork","Resonanzgabel · Stufe 3"],
+    ["Bank_Stufe4_ResonanceFork","Resonanzgabel · Stufe 4"],
+    ["Bank_Ausbau1_GiantDrill","Riesenbohrer · Stufe 1"],
+    ["Bank_Ausbau2_GiantDrill","Riesenbohrer · Stufe 2"],
+    ["Bank_Ausbau3_GiantDrill","Riesenbohrer · Stufe 3"],
+    ["Bank_Erworben2_depot","Roboterdepot · Lizenz für Stufe 2"],
+    ["Bank_KapazitaetMax","Rucksack · letzte Stufe gekauft"],
+    ["Bank_Kapazitaet1","Rucksack · Stufe 1"],
+    ["Bank_Kapazitaet2","Rucksack · Stufe 2"],
+    ["Bank_Kapazitaet3","Rucksack · Stufe 3"],
+    ["Bank_Kapazitaet4","Rucksack · Stufe 4"],
+    ["Bank_Kapazitaet5","Rucksack · Stufe 5"],
+    ["Bank_Kapazitaet6","Rucksack · Stufe 6"],
+    ["Bank_Kapazitaet7","Rucksack · Stufe 7"],
+    ["Bank_Kapazitaet8","Rucksack · Stufe 8"],
+    ["Bank_Kapazitaet9","Rucksack · Stufe 9"],
+    ["Bank_Kapazitaet10","Rucksack · Stufe 10"],
+    ["Bank_RucksackStart","Rucksack zu Spielbeginn"],
+    ["Bank_Erworben2_collector","Sammeldrohnenstation · Lizenz für Stufe 2"],
+    ["Bank_Erworben3_collector","Sammeldrohnenstation · Lizenz für Stufe 3"],
+    ["Bank_Stufe1_SuctionTrunk","Saugrüssel · Stufe 1"],
+    ["Bank_Stufe2_SuctionTrunk","Saugrüssel · Stufe 2"],
+    ["Bank_Stufe3_SuctionTrunk","Saugrüssel · Stufe 3"],
+    ["Bank_Stufe4_SuctionTrunk","Saugrüssel · Stufe 4"],
+    ["Bank_Erworben2_suctiontower","Saugturm · Lizenz für Stufe 2"],
+    ["Bank_Ausbau1_BucketWheel","Schaufelradbagger · Stufe 1"],
+    ["Bank_Ausbau2_BucketWheel","Schaufelradbagger · Stufe 2"],
+    ["Bank_Ausbau3_BucketWheel","Schaufelradbagger · Stufe 3"],
+    ["Bank_Ausbau1_DriftCollector","Schwebe-Sammler · Stufe 1"],
+    ["Bank_Ausbau2_DriftCollector","Schwebe-Sammler · Stufe 2"],
+    ["Bank_Ausbau3_DriftCollector","Schwebe-Sammler · Stufe 3"],
+    ["Bank_Erworben2_floatpump","Schwimmpumpe · Lizenz für Stufe 2"],
+    ["Bank_Stufe1_SingularityLauncher","Singularitäts-Werfer · Stufe 1"],
+    ["Bank_Stufe2_SingularityLauncher","Singularitäts-Werfer · Stufe 2"],
+    ["Bank_Stufe3_SingularityLauncher","Singularitäts-Werfer · Stufe 3"],
+    ["Bank_Stufe4_SingularityLauncher","Singularitäts-Werfer · Stufe 4"],
+    ["Bank_Sprengladung1","Sprengladung · Stufe 1"],
+    ["Bank_Sprengladung","Sprengladung freigeschaltet"],
+    ["Bank_SprengladungGesperrt","Sprengladung gesperrt"],
+    ["Bank_SparzielAmPad","Steuerkreuz · angeheftetes Sparziel"],
+    ["Bank_KaufAmPad","Steuerkreuz · Kauf"],
+    ["Bank_StrahlGesperrt","Strahllizenz gesperrt"],
+    ["Bank_Strahl2","Traktorstrahl · Mk II"],
+    ["Bank_Strahl3","Traktorstrahl · Mk III"],
+    ["Bank_Strahl4","Traktorstrahl · Mk IV"],
+    ["Bank_Erworben2_survey","Vermessungsstation · Lizenz für Stufe 2"],
+    ["Bank_Reihenfolge","Vorherige Strahllizenz fehlt"],
+    ["Bank_Werkzeug_Drill","Werkzeugstufe · Bohrhandschuh"],
+    ["Bank_Werkzeug_TwinRotorDrill","Werkzeugstufe · Doppelrotor"],
+    ["Bank_Werkzeug_GravityGrapple","Werkzeugstufe · Gravitationsgreifer"],
+    ["Bank_Werkzeug_Pick","Werkzeugstufe · Handbohrer"],
+    ["Bank_Werkzeug_ProspectingPick","Werkzeugstufe · Laserpickel"],
+    ["Bank_Werkzeug_NaniteSwarm","Werkzeugstufe · Nanit-Schwarm"],
+    ["Bank_Werkzeug_PhaseSplitter","Werkzeugstufe · Phasen-Zerleger"],
+    ["Bank_Werkzeug_PlasmaLash","Werkzeugstufe · Plasma-Peitsche"],
+    ["Bank_Werkzeug_PlasmaDrill","Werkzeugstufe · Plasmabohrer"],
+    ["Bank_Werkzeug_ResonanceFork","Werkzeugstufe · Resonanzgabel"],
+    ["Bank_Werkzeug_SuctionTrunk","Werkzeugstufe · Saugrüssel"],
+    ["Bank_Werkzeug_SingularityLauncher","Werkzeugstufe · Singularitäts-Werfer"],
+    ["Bank_Sparziel","Werkzeugstufe angeheftet"],
+    ["Bank_WerkzeugStart","Werkzeugstufen zu Spielbeginn"],
+    ["Bank_Erworben2_merger","Zusammenführer · Lizenz für Stufe 2"]
+  ]],
+  ["Icons", [
+    ["icon-sheet-1.png","Blatt 1"],
+    ["icon-sheet-2.png","Blatt 2"],
+    ["icon-sheet-3.png","Blatt 3"],
+    ["icon-sheet-4.png","Blatt 4"],
+    ["icon-sheet-5.png","Blatt 5"],
+    ["icon-sheet-6.png","Blatt 6"],
+    ["icon-sheet-7.png","Blatt 7"],
+    ["icon-sheet-8.png","Blatt 8"]
+  ]],
+  ["Gehäuse", [
+    ["ui-casing-1.png","Blatt 1"],
+    ["ui-casing-2.png","Blatt 2"],
+    ["ui-casing-3.png","Blatt 3"]
+  ]]
+]
+</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const catalog = JSON.parse(byId("catalog").textContent);
+const group = byId("group");
+const item = byId("item");
+const pair = byId("pair");
+const slider = byId("slider");
+const screens = [byId("old"), byId("now")];
+let language = "de";
+let cropped = true;
+let split = matchMedia("(max-width: 650px)").matches;
+
+function pressed(id, active) {
+    byId(id).setAttribute("aria-pressed", String(active));
+}
+
+function chooseGroup(at, position) {
+    group.selectedIndex = at;
+    item.replaceChildren(...catalog[at][1].map(([key, title]) => new Option(title, key)));
+    item.selectedIndex = position;
+    display();
+}
+
+function go(direction) {
+    let section = group.selectedIndex;
+    let index = item.selectedIndex + direction;
+    if (index >= item.length) {
+        section = (section + 1) % catalog.length;
+        index = 0;
+    } else if (index < 0) {
+        section = (section + catalog.length - 1) % catalog.length;
+        index = catalog[section][1].length - 1;
+    }
+    if (section !== group.selectedIndex) chooseGroup(section, index);
+    else {
+        item.selectedIndex = index;
+        display();
+    }
+}
+
+function layout() {
+    const sheet = item.value.endsWith(".png");
+    const device = !sheet && !/^(Bauplan|Inventar|Bank)(_|$)/.test(item.value);
+    byId("crop").hidden = !device;
+    pressed("crop", device && cropped);
+    pressed("side", !split);
+    pressed("wipe", split);
+    slider.hidden = !split;
+    pair.classList.toggle("crop", device && cropped);
+    pair.classList.toggle("icons", item.value.startsWith("icon-sheet-"));
+    pair.classList.toggle("split", split);
+}
+
+function display() {
+    const sheet = item.value.endsWith(".png");
+    const file = item.value + (sheet ? "" : "_" + language + ".jpg");
+    const name = group.selectedOptions[0].text + " · " + item.selectedOptions[0].text;
+    document.title = name + " · Planet Harvest";
+    byId("count").value = (item.selectedIndex + 1) + " / " + item.length;
+    for (const key of ["de", "en"]) {
+        byId(key).disabled = sheet;
+        pressed(key, !sheet && language === key);
+    }
+    layout();
+    byId("problem").hidden = true;
+    screens.forEach((img, i) => {
+        const path = (i ? "nachher/" : "vorher/") + file;
+        img.alt = name + (i ? " · nachher" : " · vorher");
+        img.src = path;
+        byId(i ? "after" : "before").href = path;
+    });
+    if (location.hash !== "#" + file) {
+        try { history.replaceState(null, "", "#" + file); } catch { /* Local previews can disallow changes to the URL. */ }
+    }
+}
+
+function openSelection() {
+    const file = location.hash.slice(1) || "Sorter_Fluss_de.jpg";
+    const key = file.replace(/_(de|en)\.jpg$/, "");
+    language = file.endsWith("_en.jpg") ? "en" : "de";
+    for (const [index, section] of catalog.entries()) {
+        const position = section[1].findIndex(entry => entry[0] === key);
+        if (position < 0) continue;
+        chooseGroup(index, position);
+        return;
+    }
+    chooseGroup(0, 0);
+}
+
+catalog.forEach(([title]) => group.add(new Option(title, title)));
+group.onchange = () => chooseGroup(group.selectedIndex, 0);
+item.onchange = display;
+byId("previous").onclick = () => go(-1);
+byId("next").onclick = () => go(1);
+for (const key of ["de", "en"]) {
+    byId(key).onclick = () => { language = key; display(); };
+}
+byId("side").onclick = () => { split = false; layout(); };
+byId("wipe").onclick = () => { split = true; layout(); slider.focus(); };
+byId("crop").onclick = () => { cropped = !cropped; layout(); };
+slider.oninput = () => pair.style.setProperty("--at", slider.value + "%");
+screens.forEach(img => { img.onerror = () => { byId("problem").hidden = false; }; });
+window.addEventListener("keydown", event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches("input,select")) return;
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    go(step);
+});
+window.addEventListener("hashchange", openSelection);
+openSelection();
+</script>
+</body>
+</html>
