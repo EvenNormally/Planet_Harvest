@@ -308,7 +308,7 @@ namespace PlanetHarvest.UI
         /// <summary>Writes the chosen option into the row (call it when the window refreshes).</summary>
         public void Refresh()
         {
-            if (!measured) SetCaption(Caption.text);
+            if (!measured && Caption) SetCaption(Caption.text);
             if (chosen == null) return;
             int at = chosen();
             string shown = at >= 0 && at < count() ? text(at) : string.Empty;
@@ -853,21 +853,25 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>
-        /// The painted part and its label open the same list as a setting row. The face supplies a white focus mask
-        /// and places the labels. The hit area also sets the width and origin of the pop-up.
+        /// The painted part and its label open the same list as a setting row. The face places the labels and can
+        /// supply a white focus mask. Otherwise the hit area sets the frame as well as the width and origin of the pop-up.
         /// </summary>
         public static CasingDropdown DiagramDropdown(Image hit, Image part, Image marker, TextMeshProUGUI caption, TextMeshProUGUI value)
         {
             hit.raycastTarget = true;
             var button = SurfaceButton(hit, part, ButtonVoice.Tab);
+            if (marker)
+            {
+                marker.enabled = false;
+                hit.gameObject.AddComponent<CasingFocus>().Frame = marker;
+            }
+            else marker = Focus(hit, null).Frame;
             var dropdown = hit.gameObject.AddComponent<CasingDropdown>();
             dropdown.Button = button;
             dropdown.Initialize(hit.rectTransform.sizeDelta.x, marker);
             dropdown.Symbol = part;
             dropdown.Caption = caption;
             dropdown.Value = value;
-            marker.enabled = false;
-            hit.gameObject.AddComponent<CasingFocus>().Frame = marker;
             button.onClick.AddListener(dropdown.Toggle);
             return dropdown;
         }

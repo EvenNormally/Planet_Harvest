@@ -191,6 +191,22 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void LongPickPagesKeepTheSideControlsWithinReach()
+        {
+            var window = Window("Fenster", 440, 520);
+            var pick = new CasingPick(window);
+            foreach (bool one in new[] { false, true })
+            {
+                pick.Open("Material", 14, i => i.ToString(), null, _ => false, (_, _) => { }, one);
+                var first = pick.First.GetComponent<UnityEngine.UI.Button>();
+                Assert.AreEqual(one ? CasingPick.BackName : CasingPick.CancelName, first.navigation.selectOnLeft.name);
+                Assert.IsInstanceOf<UnityEngine.UI.Scrollbar>(first.navigation.selectOnRight);
+                Assert.AreEqual(CasingPick.RowName + 1, first.navigation.selectOnDown.name);
+                pick.Close();
+            }
+        }
+
+        [Test]
         public void APageAppliesSeveralChoicesAtOnceAndASingleChoiceWithItsClick()
         {
             var window = Window("Fenster", 440, 520);

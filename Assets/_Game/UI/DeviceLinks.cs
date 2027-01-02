@@ -246,7 +246,11 @@ namespace PlanetHarvest.UI
     /// <summary>Names and status sentences of a device, shared by its window and the aim hint.</summary>
     public static class DeviceText
     {
-        public static string Status(in SheetStatus status) => Localization.Format(status.Key, status.A, status.B, status.C);
+        public static string Status(in SheetStatus status)
+        {
+            string key = status.Key == "sheet.sender.away" && status.A is 1 ? "sheet.sender.one" : status.Key;
+            return Localization.Format(key, status.A, status.B, status.C);
+        }
 
         public static Color32 Tone(SheetTone tone) => tone == SheetTone.Good ? UiKit.Mint : tone == SheetTone.Idle ? UiKit.Muted
             : tone == SheetTone.Warning ? UiKit.Selection : UiKit.Pink;

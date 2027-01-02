@@ -311,6 +311,9 @@ namespace PlanetHarvest.UI
                 var navigation = new Navigation { mode = Navigation.Mode.Explicit };
                 navigation.selectOnUp = i > 0 ? rows[i - 1].Button : back.Button;
                 navigation.selectOnDown = i < entries - 1 ? rows[i + 1].Button : one ? rows[0].Button : this.apply.Button;
+                // Outside the viewport rows still belong to the list. Let a player leave it sideways at any scroll position.
+                navigation.selectOnLeft = one ? back.Button : cancel.Button;
+                navigation.selectOnRight = scroll.verticalScrollbar;
                 rows[i].Button.navigation = navigation;
             }
             content.sizeDelta = new Vector2(0, entries * RowHeight);

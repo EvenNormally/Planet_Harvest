@@ -26,3 +26,4 @@ Empfaenger/SenderPod	76	96	fit
 Empfaenger/ParcelCopter	96	54	fit
 Empfaenger/FreightBox	34	26	fit
 Empfaenger/LandingStore	166	212	axes
+Sender/LoadTray	348	84	axes

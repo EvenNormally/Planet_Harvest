@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using PlanetHarvest.Buildings;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
@@ -18,6 +19,17 @@ namespace PlanetHarvest.Tests
 
         [SetUp] public void German() { previous = Localization.Language; Localization.Language = GameLanguage.German; }
         [TearDown] public void Restore() => Localization.Language = previous;
+
+        [TestCase(GameLanguage.German, 1, "1 Drohne unterwegs")]
+        [TestCase(GameLanguage.German, 3, "3 Drohnen unterwegs")]
+        [TestCase(GameLanguage.English, 1, "1 drone in flight")]
+        [TestCase(GameLanguage.English, 3, "3 drones in flight")]
+        public void FlightCountMatchesTheStatusSentence(GameLanguage language, int count, string expected)
+        {
+            Localization.Language = language;
+            var status = new SheetStatus(SheetTone.Good, "sheet.sender.away", SheetFix.None, count, 10);
+            StringAssert.StartsWith(expected, DeviceText.Status(status));
+        }
 
         [Test]
         public void EveryKeyHasGermanAndEnglishWithMatchingPlaceholders()

@@ -299,7 +299,7 @@ namespace PlanetHarvest.UI
                 var way = RowOf(courier.Sender);
                 if (way == null || used >= MaxDrones) continue;
                 way.Flies = true;
-                drones[used++].Follow(courier, way);
+                drones[used++].Follow(courier, way, beacon ? new FlightSlot(couriers, i) : default);
             }
             for (int i = used; i < MaxDrones; i++) drones[i].Follow(null, null);
             return flying;
@@ -394,20 +394,22 @@ namespace PlanetHarvest.UI
             public const float Size = 22, Width = 38, Height = 21;
             private const float Aside = 5, BoxWidth = 14, BoxHeight = 11, BoxTop = 14;
             private Image cargo;
-
-            public void Mount(Sprite crate)
-            {
-                cargo = CasingKit.Picture((RectTransform)transform, "Kiste", crate,
-                    (Width - BoxWidth) * .5f, BoxTop, BoxWidth, BoxHeight, Color.white);
-            }
+            private FlightSlot slot;
+            private float scale = 1;
             private Courier courier;
             private Row row;
             private RectTransform rect;
             private Image image;
             private float at;
 
+            public void Mount(Sprite crate)
+            {
+                cargo = CasingKit.Picture((RectTransform)transform, "Kiste", crate,
+                    (Width - BoxWidth) * .5f, BoxTop, BoxWidth, BoxHeight, Color.white);
+            }
+
             /// <summary>Follows <paramref name="next"/> on the pipe of <paramref name="way"/>; null hides the drone.</summary>
-            public void Follow(Courier next, Row way)
+            public void Follow(Courier next, Row way, FlightSlot place = default)
             {
                 if (!rect)
                 {
@@ -419,6 +421,12 @@ namespace PlanetHarvest.UI
                 row = way;
                 if (gameObject.activeSelf != (next != null)) gameObject.SetActive(next != null);
                 if (next == null) return;
+                if (cargo)
+                {
+                    slot = place;
+                    scale = slot.Shared ? .86f : 1;
+                    rect.localScale = Vector3.one * scale;
+                }
                 if (other) at = Along;
                 Place();
             }
@@ -443,12 +451,13 @@ namespace PlanetHarvest.UI
             {
                 // The way out runs above the pipe, the way home below it.
                 float aside = courier.Phase == CourierPhase.Back ? Aside : -Aside;
-                float distance = cargo ? Mathf.Lerp(Width * .5f, PipeWidth - Width * .5f, at) : at * PipeWidth;
+                float width = Width * scale;
+                float distance = cargo ? slot.Left(at, PipeWidth, width) + width * .5f : at * PipeWidth;
                 float bend = Mathf.InverseLerp(BendFrom, BendTo, distance / PipeWidth);
                 float height = Mathf.Lerp(row.From, row.To, bend) * row.PathHeight;
                 if (cargo)
                 {
-                    rect.anchoredPosition = new Vector2(PipeX + distance - Width * .5f, -(Edge + height + aside - Height * .5f));
+                    rect.anchoredPosition = new Vector2(PipeX + distance - width * .5f, -(Edge + height + aside - Height * scale * .5f));
                     Show(cargo, courier.Cargo.Amount > 0);
                     return;
                 }
