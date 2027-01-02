@@ -63,6 +63,8 @@ MonoBehaviour:
     Image: {fileID: 21300000, guid: 18031fbbb6177cc48830db482cba9a21, type: 3}
   - Path: Pumpwerk/PumpPort
     Image: {fileID: 21300000, guid: a268a876b16da894e849c40f73396247, type: 3}
+  - Path: Sammler/ScannerDish
+    Image: {fileID: 21300000, guid: d97aa70317bbbc14cb0da7d782f260b1, type: 3}
   - Path: Sender/LoadTray
     Image: {fileID: 21300000, guid: a68fda28f3ab1a04884782918980c3ba, type: 3}
   - Path: Sortierer/Hopper

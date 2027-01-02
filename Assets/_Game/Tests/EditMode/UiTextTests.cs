@@ -29,6 +29,9 @@ namespace PlanetHarvest.Tests
             Localization.Language = language;
             var status = new SheetStatus(SheetTone.Good, "sheet.sender.away", SheetFix.None, count, 10);
             StringAssert.StartsWith(expected, DeviceText.Status(status));
+            var collector = new SheetStatus(SheetTone.Good, "sheet.collector.flying", SheetFix.None, count, 1);
+            StringAssert.StartsWith(expected, DeviceText.Status(collector));
+            StringAssert.EndsWith(language == GameLanguage.German ? "Kisten gewählt: 1" : "Boxes selected: 1", DeviceText.Status(collector));
         }
 
         [Test]

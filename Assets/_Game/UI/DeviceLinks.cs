@@ -248,7 +248,12 @@ namespace PlanetHarvest.UI
     {
         public static string Status(in SheetStatus status)
         {
-            string key = status.Key == "sheet.sender.away" && status.A is 1 ? "sheet.sender.one" : status.Key;
+            string key = status.Key;
+            if (status.A is 1)
+            {
+                if (key == "sheet.sender.away") key = "sheet.sender.one";
+                else if (key == "sheet.collector.flying") key = "sheet.collector.one";
+            }
             return Localization.Format(key, status.A, status.B, status.C);
         }
 

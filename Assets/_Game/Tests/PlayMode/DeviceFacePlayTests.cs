@@ -18,6 +18,41 @@ namespace PlanetHarvest.Tests
     /// </summary>
     public class DeviceFacePlayTests
     {
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheCollectorWheelOffersOnlyMaterialsTheStationCanCarry()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var developer = miner.GetComponent<DeveloperMode>();
+            Assert.IsTrue(developer.ApplyPreset("end"));
+            Assert.IsTrue(developer.SetCredits(1000000));
+            yield return null;
+            yield return PumpDriver.PlaceNear(game, BuildingKind.CollectorStation, game.Player.transform.position, 10, 35);
+            int id = PumpDriver.Built;
+            Assert.Greater(id, 0, PumpDriver.Refused);
+            Assert.IsTrue(miner.OpenDevice(DeviceTarget.Building(id)));
+            yield return null;
+
+            var station = miner.Buildings.Ledger.Find(id);
+            int row = 1;
+            foreach (var spec in miner.Elevator.Freight.Program.Materials)
+            {
+                var config = CollectorRules.With(station.Config, CollectorRules.MaterialField, (int)spec.Id);
+                if (!CollectorRules.Valid(config)) continue;
+                GameDriver.Click(CollectorPart.MaterialButton);
+                GameDriver.Click(CasingPick.RowName + row++);
+                Assert.AreEqual(spec.Id, CollectorRules.Material(station.Config), "picking the material applies it");
+                yield return null;
+            }
+            Assert.Greater(row, 1);
+            GameDriver.Click(CollectorPart.MaterialButton);
+            Assert.IsNull(GameDriver.Find(CasingPick.RowName + row), "no extra choice the host rejects");
+            GameDriver.Click(CasingPick.RowName + 0);
+            Assert.AreEqual(MaterialId.None, CollectorRules.Material(station.Config));
+            miner.CloseMenu();
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator HangarSurveyAndMastShowTheirOwnFace()
         {
