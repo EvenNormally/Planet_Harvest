@@ -35,7 +35,7 @@ namespace PlanetHarvest.Editor
     public static class IconBaker
     {
         private const string Folder = "Assets/_Game/Art/Icons";
-        private const string LibraryPath = "Assets/_Game/ScriptableObjects/IconLibrary.asset";
+        internal const string LibraryPath = "Assets/_Game/ScriptableObjects/IconLibrary.asset";
         private const string ModelLibraryPath = "Assets/_Game/ScriptableObjects/ModelLibrary.asset";
         /// <summary>The build plan prop (Tools/Blender/werkzeuge/t13_bauplan.py): only pictured, never spawned in the game.</summary>
         private const string BlueprintModel = "Assets/_Game/Art/Models/Tools/Blueprint.fbx";
@@ -617,7 +617,7 @@ namespace PlanetHarvest.Editor
         /// The silhouette for <see cref="IconKit"/>: red is the shade of the model (its brightness, spread between the dark
         /// and the bright tenth of the body), green the body with its outline, alpha the body.
         /// </summary>
-        private static Color32[] Silhouette(Color32[] hi, int width)
+        internal static Color32[] Silhouette(Color32[] hi, int width, bool emblem = false)
         {
             int n = IconKit.Size;
             var colour = Shrink(hi, width, n);
@@ -627,13 +627,18 @@ namespace PlanetHarvest.Editor
             levels.Sort();
             float dark = levels.Count > 0 ? levels[levels.Count / 10] : 0, bright = levels.Count > 0 ? levels[levels.Count * 9 / 10] : 1;
             if (bright - dark < .02f) bright = dark + .02f;
+            // Keep the dominant enamel colour at the role tint. Only the bevel should turn lighter.
+            float middle = levels.Count > 0 ? levels[levels.Count / 2] : .5f;
             int rim = Mathf.Max(2, Mathf.RoundToInt(Rim * n / (float)Size * 1.6f));
             var result = new Color32[n * n];
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 Color c = colour[y * n + x];
-                float shade = Mathf.Clamp01((c.grayscale - dark) / (bright - dark));
+                float gray = c.grayscale;
+                float shade = emblem
+                    ? .5f + .5f * Mathf.Clamp((gray - middle) / Mathf.Max(.18f, gray < middle ? middle - dark : bright - middle), -1f, 1f)
+                    : Mathf.Clamp01((gray - dark) / (bright - dark));
                 result[y * n + x] = new Color(shade, Mathf.Max(Near(colour, n, x, y, rim), c.a), 0, c.a);
             }
             return result;
@@ -651,7 +656,7 @@ namespace PlanetHarvest.Editor
         // ------------------------------------------------------------------ assets
 
         /// <summary>Pictures become plain sprites; silhouettes stay readable and keep their channels as written.</summary>
-        private static void Import(string path)
+        internal static void Import(string path)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (!importer) return;
@@ -687,7 +692,7 @@ namespace PlanetHarvest.Editor
         private static Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"{Folder}/{name}.png");
 
         /// <summary>
-        /// Fills the library from the pictures in the folder, whichever bake wrote them: a bake of one group never empties
+        /// Fills the library from the pictures in the folder, including painted sprites: a bake of one group never empties
         /// another, and a picture that failed this time keeps the file of an earlier bake.
         /// </summary>
         private static void Assign(IconLibrary library)
@@ -718,7 +723,21 @@ namespace PlanetHarvest.Editor
                 if (!vehicles[i]) Debug.LogWarning($"IconBaker: kein Fahrzeugbild für {(Vehicles.VehicleKind)i}.");
             }
             library.AssignVehicles(vehicles);
+            AssignGlyphs(library);
+        }
 
+        /// <summary>Updates just the silhouette references after new painted symbols have been imported.</summary>
+        internal static void RefreshGlyphs()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            if (!library) throw new FileNotFoundException(LibraryPath);
+            AssignGlyphs(library);
+            EditorUtility.SetDirty(library);
+            AssetDatabase.SaveAssetIfDirty(library);
+        }
+
+        private static void AssignGlyphs(IconLibrary library)
+        {
             var names = new List<string>();
             var glyphs = new List<Sprite>();
             foreach (Icon icon in Enum.GetValues(typeof(Icon)))

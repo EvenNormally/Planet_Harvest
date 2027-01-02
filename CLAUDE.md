@@ -231,7 +231,8 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   (`UI/LogisticsScreen` + `WorldMap*`, Globus aus `Art/PlanetGlobe`, #359). Schilder in der Welt bekommen ihre Platte
   über `UI/WorldLabel`. Bilder kommen aus `GameIcons`, Symbole aus `IconKit`. Gemalte Bilder und Umrisse schützt die Liste
   `Docs/Art/Quellen/UI/Icons.tsv` beim Backen (#643). Originale mit C2PA aufbewahren.
-  Ding-Symbole kommen aus dem Umriss ihres Modells (`Glyph_*.png`), nie eine Form für mehrere Dinge (#482–#484).
+  Für jeden Wert von `Icon` ein 96-Pixel-Bild `Glyph_*.png` in der Bibliothek hinterlegen. Dinge erhalten den
+  Umriss ihres eigenen Bilds. Alle Zustände müssen auch in einer Farbe unterscheidbar sein (#301, #484, #649).
 - **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Technikkonturen, Punktraster, abgenutztes Metall,
   Schatten, Licht, Farben) stehen in `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an.
   Linien bekommen nur das Gelände (Pass `PHTerrainMask` in `EarthTerrain.shader`) und die Technik samt Raumstation (Pass `PHInkMask`, nur in

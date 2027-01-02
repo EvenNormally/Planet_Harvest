@@ -39,27 +39,51 @@ namespace PlanetHarvest.Editor
         public (bool picture, bool glyph) BakeOutputs(string name, bool picture, Icon? glyph) =>
             (picture && !sources.ContainsKey(name), glyph.HasValue && !sources.ContainsKey(IconBaker.GlyphPrefix + glyph.Value));
 
+        // Flat action and mouse symbols retain the exact requested tint. Their original supplies coverage only.
+        private static Color32[] Mask(Icon icon, Color32[] pixels, bool emblem)
+        {
+            if (!IconKit.IsGlyph(icon)) return IconBaker.Silhouette(pixels, IconKit.Size, emblem);
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                byte coverage = pixels[i].a;
+                pixels[i] = new Color32(128, coverage, 0, coverage);
+            }
+            return pixels;
+        }
+
         [MenuItem("Planet Harvest/Icons/Gemalte Icons übernehmen")]
         public static void Import()
         {
             var artwork = new PaintedIcons();
-            const int size = 256;
             foreach (var entry in artwork.sources)
             {
                 string original = Originals + entry.Value + ".png";
                 if (!File.Exists(original)) throw new FileNotFoundException(original);
             }
+
+            int glyphs = 0;
             foreach (var entry in artwork.sources)
             {
                 string original = Originals + entry.Value + ".png";
                 string output = "Assets/_Game/Art/Icons/" + entry.Key + ".png";
-                var pixels = UiImageSource.Read(original, size, size, IconBaker.Fill);
+                bool glyph = entry.Key.StartsWith(IconBaker.GlyphPrefix, StringComparison.Ordinal);
+                int size = glyph ? IconKit.Size : 256;
+                var icon = glyph ? Enum.Parse<Icon>(entry.Key.Substring(IconBaker.GlyphPrefix.Length)) : default;
+                var pixels = UiImageSource.Read(original, size, size, IconBaker.Fill, glyph && IconKit.IsGlyph(icon));
+                if (glyph)
+                {
+                    pixels = Mask(icon, pixels, entry.Key == entry.Value && icon != Icon.Drone);
+                    glyphs++;
+                }
+                bool needsSettings = !File.Exists(output + ".meta");
                 UiImageSource.Write(output, pixels, size, size);
                 AssetDatabase.ImportAsset(output, ImportAssetOptions.ForceSynchronousImport);
+                if (needsSettings) IconBaker.Import(output);
             }
+            if (glyphs > 0) IconBaker.RefreshGlyphs();
             IconKit.Clear();
             IconSheet.Write();
-            Debug.Log($"GraphicsImport: {artwork.sources.Count} painted icons.");
+            Debug.Log($"GraphicsImport: {artwork.sources.Count - glyphs} painted icons and {glyphs} silhouettes.");
         }
     }
 }

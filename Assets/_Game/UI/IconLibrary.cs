@@ -9,7 +9,7 @@ namespace PlanetHarvest.UI
     /// Pictures based on the game's own models. PaintedIcons imports the artwork listed in Icons.tsv (#643),
     /// IconBaker renders the other sprites (#482). One per material, hand tool, vehicle and build plan entry
     /// (building catalogue, beam licence, construction kit), the scanner, the dynamite stick and the build plan itself
-    /// (a sheet with a pen). Next to them one silhouette per thing symbol of <see cref="Icon"/>, from which
+    /// (a sheet with a pen). Next to them one silhouette per value of <see cref="Icon"/>, from which
     /// <see cref="IconKit"/> draws its one-colour symbols. HUD, hotbar, inventory, shop and build panel use the same
     /// sprites; a missing sprite falls back to the flat <see cref="IconKit"/> shape.
     /// </summary>
@@ -26,7 +26,7 @@ namespace PlanetHarvest.UI
         [SerializeField] private Sprite[] buildSprites = Array.Empty<Sprite>();
         [Tooltip("Indiziert mit VehicleKind. Das Menü „Gemalte Icons übernehmen“ aktualisiert die Bilder.")]
         [SerializeField] private Sprite[] vehicles = Array.Empty<Sprite>();
-        [Tooltip("Umrisse der Ding-Symbole: Name des Icon-Werts je Bild, parallel zu glyphSprites.")]
+        [Tooltip("Umrisse aller Symbole mit dem Namen des Icon-Werts je Bild, parallel zu glyphSprites.")]
         [SerializeField] private string[] glyphNames = Array.Empty<string>();
         [SerializeField] private Sprite[] glyphSprites = Array.Empty<Sprite>();
         [NonSerialized] private System.Collections.Generic.Dictionary<Icon, Sprite> glyphs;
@@ -55,7 +55,7 @@ namespace PlanetHarvest.UI
         public int BuildCount => buildIds != null && buildSprites != null ? Mathf.Min(buildIds.Length, buildSprites.Length) : 0;
 
         /// <summary>
-        /// Silhouette of the model behind a thing symbol (96 px, readable: red shade, green outline, alpha body), or null:
+        /// Silhouette of a symbol (96 px, readable: red shade, green outline, alpha body), or null:
         /// then <see cref="IconKit"/> draws its flat shape. Stored by the name of the value, so the order of
         /// <see cref="Icon"/> may change.
         /// </summary>
@@ -94,7 +94,7 @@ namespace PlanetHarvest.UI
         /// <summary>Editor: assigns the vehicle pictures, indexed by VehicleKind.</summary>
         public void AssignVehicles(Sprite[] sprites) => vehicles = sprites ?? Array.Empty<Sprite>();
 
-        /// <summary>Editor: assigns the baked silhouettes (IconBaker); both arrays have the same length.</summary>
+        /// <summary>Editor: assigns the silhouettes; both arrays have the same length.</summary>
         public void AssignGlyphs(string[] names, Sprite[] sprites)
         {
             if (names == null || sprites == null || names.Length != sprites.Length)

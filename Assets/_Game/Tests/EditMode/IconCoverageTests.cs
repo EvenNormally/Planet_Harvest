@@ -110,6 +110,94 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual((true, true), painted.BakeOutputs(IconBaker.DynamiteName, true, Icon.Dynamite));
         }
 
+        [Test]
+        public void PaintedSilhouettesKeepTheirChannelsAndAreSafeFromTheModelBake()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            var painted = new PaintedIcons();
+            int protectedCount = 0;
+            foreach (Icon icon in System.Enum.GetValues(typeof(Icon)))
+            {
+                string name = "Glyph_" + icon;
+                var sprite = library.Glyph(icon);
+                Assert.IsNotNull(sprite, name);
+                Assert.AreEqual("Assets/_Game/Art/Icons/" + name + ".png", AssetDatabase.GetAssetPath(sprite));
+                if (painted.BakeOutputs(name, false, icon).glyph) continue;
+                protectedCount++;
+                var texture = sprite.texture;
+                Assert.AreEqual(IconKit.Size, texture.width, name);
+                Assert.AreEqual(IconKit.Size, texture.height, name);
+                Assert.IsTrue(texture.isReadable, name);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(texture));
+                Assert.AreEqual(TextureImporterCompression.Uncompressed, importer.textureCompression, name);
+                Assert.IsFalse(importer.mipmapEnabled || importer.sRGBTexture || importer.alphaIsTransparency, name);
+                bool flat = IconKit.IsGlyph(icon);
+                int filled = 0;
+                foreach (var p in texture.GetPixels32())
+                {
+                    if (p.a > 127) filled++;
+                    if (p.g < p.a || p.b != 0 || (flat && (p.a != p.g || p.r != 128)))
+                        Assert.Fail(name + " invalid mask channels: " + p);
+                }
+                Assert.That(filled, Is.InRange(IconKit.Size * IconKit.Size / 16, IconKit.Size * IconKit.Size * 3 / 4), name);
+            }
+            Assert.GreaterOrEqual(protectedCount, 58);
+        }
+
+        [Test]
+        public void TheSevenLineStatesAreDistinctEvenAsMonochromeShapesAt38Pixels()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath);
+            var shapes = new Dictionary<Icon, bool[]>();
+            foreach (var icon in new[] { Icon.StateTick, Icon.StateTriangle, Icon.StateHourglass, Icon.StateCross,
+                         Icon.StateDrop, Icon.StateQuestion, Icon.StateRing })
+            {
+                var pixels = library.Glyph(icon).texture.GetPixels32();
+                var shape = new bool[38 * 38];
+                for (int y = 0; y < 38; y++)
+                for (int x = 0; x < 38; x++)
+                {
+                    int u = (2 * x + 1) * IconKit.Size / 76, v = (2 * y + 1) * IconKit.Size / 76;
+                    shape[y * 38 + x] = pixels[v * IconKit.Size + u].a > 127;
+                }
+                foreach (var previous in shapes)
+                {
+                    int different = 0;
+                    for (int i = 0; i < shape.Length; i++)
+                        if (shape[i] != previous.Value[i]) different++;
+                    Assert.Greater(different, 72, icon + " and " + previous.Key + " depend on colour");
+                }
+                shapes.Add(icon, shape);
+            }
+        }
+
+        [Test]
+        public void FlatAndShadedSymbolsAreCachedPerTintAndStillWorkWithoutALibrary()
+        {
+            var before = GameIcons.Library;
+            try
+            {
+                foreach (var library in new[] { AssetDatabase.LoadAssetAtPath<IconLibrary>(LibraryPath), null })
+                {
+                    GameIcons.Library = library;
+                    IconKit.Clear();
+                    foreach (var icon in new[] { Icon.ActPower, Icon.MouseWheel, Icon.Hand, Icon.StateTick, Icon.Drone })
+                    {
+                        var first = IconKit.Get(icon, UiKit.Cyan);
+                        Assert.IsTrue(first, icon.ToString());
+                        Assert.AreSame(first, IconKit.Get(icon, UiKit.Cyan));
+                        Assert.AreNotSame(first, IconKit.Get(icon, new UnityEngine.Color32(240, 110, 30, 255)));
+                        Assert.AreEqual(IconKit.Size, first.texture.width);
+                    }
+                }
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                IconKit.Clear();
+            }
+        }
+
         private static List<string> BuildIds()
         {
             var ids = new List<string>();

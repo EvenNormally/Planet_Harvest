@@ -5,9 +5,8 @@ using UnityEngine;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// The symbols of the interface. Things (tools, vehicles, robots, the build plan, dynamite, drone, teleporter) are
-    /// drawn from a silhouette of their model (<see cref="IconLibrary.Glyph"/>, baked by Editor/IconBaker, #482); the flat
-    /// shape of the same name only stands in when nothing was baked. States, actions and mouse buttons are flat shapes.
+    /// Every symbol uses its own silhouette from <see cref="IconLibrary.Glyph"/> when available.
+    /// A signed distance shape of the same name stands in for a missing sprite. Actions and mouse buttons stay flat.
     /// The values are not stored anywhere; new ones go at the end because the ranges below are read in order.
     /// </summary>
     public enum Icon
@@ -30,13 +29,12 @@ namespace PlanetHarvest.UI
     }
 
     /// <summary>
-    /// Generates the UI icons at runtime: dark outline, flat fill, one highlight. Things come from the baked silhouette
-    /// of their model, tinted in the asked colour and shaded like the model; everything else from simple shapes (signed
-    /// distances) in one stroke width. One 96 px sprite per icon and colour, cached for the session.
+    /// Tints the silhouettes at runtime. Model views and badges carry shading and a dark rim, flat symbols use
+    /// coverage only. One 96 px sprite per icon and colour, cached for the session.
     /// </summary>
     public static class IconKit
     {
-        /// <summary>Edge of the generated sprites and of the baked silhouettes (Editor/IconBaker writes the same size).</summary>
+        /// <summary>Edge of the generated sprites and the silhouettes in the library.</summary>
         public const int Size = 96;
         /// <summary>Half width of the strokes of the flat symbols, in the unit square of the shapes (#484).</summary>
         private const float Line = .11f;
@@ -66,8 +64,18 @@ namespace PlanetHarvest.UI
             var pixels = new Color32[Size * Size];
             Color body = fill;
             Color light = Color.Lerp(body, Color.white, .55f);
-            if (FromModel(icon, body, light, pixels)) { }
-            else
+            if (!FromLibrary(icon, body, light, pixels)) DrawFallback(icon, body, light, pixels);
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            sprite = Sprite.Create(texture, new Rect(0, 0, Size, Size), new Vector2(.5f, .5f), 100);
+            sprite.name = texture.name;
+            Cache[(icon, fill)] = sprite;
+            return sprite;
+        }
+
+        private static void DrawFallback(Icon icon, Color body, Color light, Color32[] pixels)
+        {
+            bool glyph = IsGlyph(icon);
             for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
             {
@@ -77,7 +85,6 @@ namespace PlanetHarvest.UI
                 float px = 2f / Size;
                 float inside = Mathf.Clamp01(.5f - d / px);
                 float rim = Mathf.Clamp01(.5f - (d - .09f) / px);
-                bool glyph = IsGlyph(icon);
                 Color c = glyph ? body : Color.Lerp(Outline, body, inside);
                 if (glyph) rim = inside;
                 // Highlight: upper left part of the fill.
@@ -86,23 +93,16 @@ namespace PlanetHarvest.UI
                 c.a = Mathf.Max(rim, inside);
                 pixels[y * Size + x] = c;
             }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            sprite = Sprite.Create(texture, new Rect(0, 0, Size, Size), new Vector2(.5f, .5f), 100);
-            sprite.name = texture.name;
-            Cache[(icon, fill)] = sprite;
-            return sprite;
         }
 
         private static bool Highlight(Icon icon) =>
             icon != Icon.Speed && icon != Icon.Lock && icon != Icon.Measure && (icon < Icon.StateTick || icon > Icon.MouseWheel);
 
         /// <summary>
-        /// Draws a thing from the baked silhouette of its model (red: shade of the model, green: coverage with the outline,
-        /// alpha: coverage of the model). The fill takes the asked colour, darker where the model is dark and lighter where
-        /// it is bright, so the small one-colour symbol still shows the real form. False without a baked silhouette.
+        /// Red carries shade, green coverage with the outline, alpha coverage of the body.
+        /// Missing or unreadable sources leave the distance shape in charge.
         /// </summary>
-        private static bool FromModel(Icon icon, Color body, Color light, Color32[] pixels)
+        private static bool FromLibrary(Icon icon, Color body, Color light, Color32[] pixels)
         {
             var library = GameIcons.Library;
             var glyph = library ? library.Glyph(icon) : null;
@@ -110,6 +110,16 @@ namespace PlanetHarvest.UI
             var source = glyph.texture;
             if (source.width != Size || source.height != Size) return false;
             var baked = source.GetPixels32();
+            if (IsGlyph(icon))
+            {
+                Color32 flat = body;
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    flat.a = baked[i].a;
+                    pixels[i] = flat;
+                }
+                return true;
+            }
             Color dark = Color.Lerp(Outline, body, .5f);
             for (int i = 0; i < pixels.Length; i++)
             {

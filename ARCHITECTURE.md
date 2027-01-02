@@ -811,9 +811,9 @@ Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Kons
   Gerät den Anzeigenamen der tatsächlich gebundenen Taste (gecacht, `Revision` für abhängige Texte).
 - **Baupanel (`UI/BuildPanel`):** Kategorie-Reiter, Kartenraster, Detailansicht. `Buildings/BuildCardFacts` (rein) ist
   die einzige Quelle der Kartenwerte und Sperrgründe und liest die Laufzeitkataloge (`BuildingCatalog`, `BeamTiers`,
-  `RobotCatalog`, `BufferRules`, `HangarTiers`, `DepotRules`, `PumpHubRules`, `ConstructionCatalog`). Bilder backt
-  `Editor/IconBaker` aus demselben Modellaufbau wie Vorschau und Szene (`BuildingModels.Build`, `ModuleModels.Build`)
-  in `IconLibrary`; zur Laufzeit rendert keine Kamera. Die Detailansicht zeigt nur das, was man zum Entscheiden braucht
+  `RobotCatalog`, `BufferRules`, `HangarTiers`, `DepotRules`, `PumpHubRules`, `ConstructionCatalog`). Die Karten in
+  `IconLibrary` zeigen die Modelle der Vorschau und der Szene (`BuildingModels.Build`, `ModuleModels.Build`). Die
+  gemalten Karten schützt `Icons.tsv` vor dem Backen. Zur Laufzeit rendert dafür keine Kamera. Die Detailansicht zeigt nur das, was man zum Entscheiden braucht
   (#640): Preis und vier Kacheln (zwei Kennwerte, Stellfläche, Freischaltung). Vergleichsbalken gibt es im Bauplan nicht
   mehr; `CardFact.Share` bleibt als reiner Wert bestehen, wird aber nicht gezeichnet.
 - **Modelle:** `Tools/Blender/buildings/*.py` erzeugen die Gebäude und den Bausatz, `Editor/BuildingModelImport` übernimmt
@@ -1427,10 +1427,11 @@ Absichten `vehicle_stow` und `vehicle_take`.
   (`ModuleAddress.Canonical`). Treppen und Rampen (`ModuleEntry.Sloped`) werden am Fuß angezielt und stehen auf ihrer Ebene.
   `ModuleJoints.Collect` leitet die Pfosten aus dem Bestand ab, `ModuleRegistry.SyncPosts` zeigt sie. Die Modelle baut
   `Tools/Blender/konstruktion` samt Fugenprüfung; ihr Manifest-Ordner steht in `Editor/RobotModelImport`.
-- **Icons (#482–#486):** `Editor/IconBaker` schreibt Bilder (`Material_*`, `Tool_*`, `Vehicle_*`, `Build_*`, `Scanner`, `Dynamite`,
-  `Tool_Blueprint`) und Umrisse (`Glyph_<Icon>`) nach `Art/Icons` und füllt `IconLibrary` aus dem Ordner. `GameIcons` liefert Bilder mit
-  Rückfall, `GameIcons.Symbol` das einfarbige Symbol eines Werkzeugs oder Fahrzeugs, `IconKit.Get` zeichnet es aus dem Umriss
-  (`FromModel`) oder aus seiner flachen Form. `Editor/IconSheet` schreibt das Kontrollblatt.
+- **Icons (#482–#486, #643–#649)** kommen über `GameIcons` und `IconLibrary` aus `Art/Icons`. `Editor/PaintedIcons` schreibt
+  Bilder und Umrisse gemäß `Icons.tsv`. `Editor/IconBaker` liefert die übrigen Ausgaben der Modelle. Für jeden Wert von
+  `Icon` liegt ein `Glyph_<Icon>` in 96 × 96 vor. `IconKit.FromLibrary` tönt ihn beim ersten Zugriff und speichert das Ergebnis.
+  Rot enthält die Helligkeit, Grün die Deckung samt Rand und Alpha den Körper. Für einfarbige Bedienzeichen gilt Grün = Alpha,
+  Rot = 128. Bei fehlender oder unlesbarer Quelle greift `DrawFallback`. `Editor/IconSheet` schreibt das Kontrollblatt.
 
 ## Kampagne in zwölf Stufen, Meeresplan, Schussklassen, Finale und Raumstation (Stand 24.12.2026 c, Spielstand v33)
 
@@ -1531,7 +1532,7 @@ Entscheidungen #502–#508. Spielstand, Weltkennung und Netzformat sind unverän
 Entscheidungen #509–#515. Kein neues Feld in Spielstand oder Netz, Weltkennung unverändert. Die Version steigt trotzdem auf 34
 (#515): Ein Build mit v33 lehnt Sortierer-Regeln mit 20 Zahlen ab und kennt den Meeresgrund nicht.
 
-- **Icons:** `Editor/IconBaker` beleuchtet mit Sonne, Halbkugellicht und Schattenton des Spiels und legt die Farbkorrektur des
+- **Modellbilder ohne gemalte Quelle** erzeugt `Editor/IconBaker`. Er beleuchtet mit Sonne, Halbkugellicht und Schattenton des Spiels und legt die Farbkorrektur des
   Werks-Looks auf jedes Bild (`IconBaker.Grade`). Gebacken wird immer mit den Werksfarben.
 - **Gebäudefarben:** `Art/BuildingPalette` (Enum `BuildingColours`, nur hinten ergänzen) liefert je Palette die fünf Rollen
   für `IndustrialPalette.Map`. `ShaderLook.PushBuildings` schreibt die zweite Tabelle `_PH_BuildingLut` und `_PH_BuildingRust`;

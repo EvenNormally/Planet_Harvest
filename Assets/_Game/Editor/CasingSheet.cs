@@ -40,7 +40,14 @@ namespace PlanetHarvest.Editor
             int surfaces = CasingArt.Warm();
             double warm = watch.Elapsed.TotalMilliseconds;
             Directory.CreateDirectory(Folder);
-            for (int i = 0; i < Pages.Count; i++) Render($"{Folder}/ui-casing-{i + 1}.png", Pages[i].build);
+            // Batch mode has no loaded game scene to provide the icon library.
+            var before = GameIcons.Library;
+            try
+            {
+                GameIcons.Library = AssetDatabase.LoadAssetAtPath<IconLibrary>(IconBaker.LibraryPath);
+                for (int i = 0; i < Pages.Count; i++) Render($"{Folder}/ui-casing-{i + 1}.png", Pages[i].build);
+            }
+            finally { GameIcons.Library = before; }
             Debug.Log($"CasingSheet: {Pages.Count} Seiten nach {Folder}/ui-casing-N.png; {surfaces} Oberflächen in {warm:F1} ms gebaut.");
         }
 

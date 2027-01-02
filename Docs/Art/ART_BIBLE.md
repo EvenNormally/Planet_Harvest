@@ -137,3 +137,11 @@ Die Kennfarben der Rohstoffe folgen `IconKit.MaterialColor`. So lässt sich zum 
 Einschlüssen von Eisen mit silbernen Einschlüssen auf orangefarbenem Gestein unterscheiden. Die Werkzeugbilder,
 Dynamit und ihre Umrisse bleiben wie bisher. Die Bildquelle und die ausgelieferte Datei sind getrennt erfasst
 (siehe [KI-Nutzung](../KI_NUTZUNG.md)). Im HUD bleiben die Maße, die Farbrollen und die Oberflächen gleich.
+
+### Tönbare Zeichen
+
+Die 96-Pixel-Umrisse zeigen das jeweilige Motiv ohne Umgebung. Die Deckung der Form steckt in Alpha, die Form mit
+Rand in Grün und das Licht in Rot. Bei den emaillierten Zeichen soll die größte Fläche den Farbton ihrer Rolle
+behalten. Licht sitzt an der linken oberen Kante. Aktionen, Maus und Gesten brauchen einen gleichmäßigen Strich
+und freie Zwischenräume. Hier sind Grün und Alpha gleich und Rot ist 128. Die sieben Zustandsformen auf dem
+Kontrollblatt stets in derselben Farbe und bei 38 Pixeln vergleichen.

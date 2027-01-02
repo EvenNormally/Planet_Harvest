@@ -14,7 +14,7 @@ namespace PlanetHarvest.Editor
         /// Fits the visible bounds into the target without changing the aspect ratio. Integrates pixel areas with
         /// premultiplied alpha, so transparent RGB cannot bleed into a bright or dark edge.
         /// </summary>
-        internal static Color32[] Read(string path, int width, int height, float fill)
+        internal static Color32[] Read(string path, int width, int height, float fill, bool stencil = false)
         {
             var image = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
@@ -22,6 +22,14 @@ namespace PlanetHarvest.Editor
                 if (!image.LoadImage(File.ReadAllBytes(path))) throw new InvalidDataException(path);
                 int w = image.width, h = image.height;
                 var source = image.GetPixels32();
+                // Flat white stencils encode a binary shape. Sample its coverage at target resolution,
+                // excluding faint halos and any dark pixels painted into the cutouts.
+                if (stencil)
+                    for (int i = 0; i < source.Length; i++)
+                    {
+                        Color32 p = source[i];
+                        source[i].a = p.a >= 128 && p.r + p.g + p.b >= 384 ? (byte)255 : (byte)0;
+                    }
                 int left = w, right = -1, bottom = h, top = -1;
                 for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
