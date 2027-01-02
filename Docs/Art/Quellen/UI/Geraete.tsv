@@ -39,3 +39,7 @@ Vermessung/SurveyScope	380	380	axes
 Vermessung/SamplePad	110	16	axes
 Vermessung/FinderBody	68	68	axes
 Vermessung/FinderHand	10	40	axes
+Hangar/SalvageDrone	164	164	fit
+Hangar/SalvageWorker	98	56	fit
+Hangar/RockIsland	170	60	axes
+Hangar/CargoCapsule	44	60	fit

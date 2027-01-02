@@ -22,6 +22,10 @@ namespace PlanetHarvest.UI
             ["works.drones"] = ("Drohnen unterwegs", "Drones under way"),
             ["works.drones.value"] = ("{0} / {1} · {2} m/s", "{0} / {1} · {2} m/s"),
             ["works.share"] = ("{0} / {1}", "{0} / {1}"),
+            ["hangar.job"] = ("Bergung", "Salvage"),
+            ["hangar.none"] = ("Kein Auftrag", "No assignment"),
+            ["hangar.capsule"] = ("Frachtkapsel", "Salvage capsule"),
+            ["hangar.unknown"] = ("–", "–"),
             // Survey station.
             ["works.survey.distance"] = ("Von der Station", "From station"),
             ["works.survey.rest"] = ("Vorkommen", "Deposit"),

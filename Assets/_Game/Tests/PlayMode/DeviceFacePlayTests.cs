@@ -77,6 +77,14 @@ namespace PlanetHarvest.Tests
             int drones = HangarTiers.Tier(miner.Buildings.Ledger.Find(hangar).Level).Drones;
             for (int i = 0; i < DroneSettings.MaxDronesPerHangar; i++)
                 Assert.AreEqual(i < drones, GameDriver.Child(face, HangarFace.TilePrefix + i).activeSelf, $"tile of drone {i} of {drones}");
+            var power = GameDriver.Require(BuildingScreen.SwitchButton);
+            Assert.IsTrue(power.transform.IsChildOf(face.transform), "the landing pad switches the hangar");
+            Assert.AreSame(power, hud.Building.Face.First);
+            Assert.IsFalse(GameDriver.Child(face, "Schneidstrahl").activeSelf, "no cutting beam while idle");
+            GameDriver.Click(BuildingScreen.SwitchButton);
+            Assert.IsTrue(miner.Buildings.Ledger.Find(hangar).SwitchedOff);
+            GameDriver.Click(BuildingScreen.SwitchButton);
+            Assert.IsFalse(miner.Buildings.Ledger.Find(hangar).SwitchedOff);
             miner.CloseMenu();
             yield return null;
 

@@ -37,6 +37,14 @@ MonoBehaviour:
     Image: {fileID: 21300000, guid: 93d24044e9ee82844b170bb71da38cde, type: 3}
   - Path: Frachtdock/HaulBin
     Image: {fileID: 21300000, guid: 249b8c391bebf2b47b6a6390152438f0, type: 3}
+  - Path: Hangar/CargoCapsule
+    Image: {fileID: 21300000, guid: a46242cd27a9b8f488fca42f7ee2347e, type: 3}
+  - Path: Hangar/RockIsland
+    Image: {fileID: 21300000, guid: 782810e1995b0204396088c853aa4e87, type: 3}
+  - Path: Hangar/SalvageDrone
+    Image: {fileID: 21300000, guid: 7c74113758498e74fa3b88108abf5573, type: 3}
+  - Path: Hangar/SalvageWorker
+    Image: {fileID: 21300000, guid: 5bc42da9f7bd5374c830692e6d4aac07, type: 3}
   - Path: Knoten/Coupling
     Image: {fileID: 21300000, guid: d97fd9d6917d447478624d9b6d70bd54, type: 3}
   - Path: Knoten/LoopHead

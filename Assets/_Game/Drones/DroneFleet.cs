@@ -492,7 +492,7 @@ namespace PlanetHarvest.Drones
                 int level = Mathf.Max(0, State.HangarLevel(buildingId));
                 Vector3 home = hangar >= 0 ? hangars[hangar].Home : Vector3.zero;
                 int free = FreeIslands(home, level);
-                if (free > 0) Part(UI.Localization.Format("drone.status.islands", free));
+                if (free > 0) Part(UI.Localization.Format(free == 1 ? "drone.status.island" : "drone.status.islands", free));
                 else if (mining == 0 && backlog == 0 && resting == total && !off) Part(UI.Localization.Text(DroneSettings.StateKey(DroneState.Idle)));
                 string locked = LockText(home, level);
                 if (locked != null) Part(locked);
