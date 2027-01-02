@@ -4,9 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 110 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 130 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
-[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore)
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore) · [Sammeltrichter](#ui-trichter)
 
 ## Symbole und Bilder
 
@@ -187,3 +187,30 @@ Die beiden Verzeichnisse enthalten 110 Spielaufnahmen je Stand und elf Kontrollb
 | Industrie-Großlager · Überlauf · EN | [![Industrie-Großlager · Überlauf · EN vorher](vorher/GreatStore_Ueberlauf_en.jpg)](vorher/GreatStore_Ueberlauf_en.jpg) | [![Industrie-Großlager · Überlauf · EN nachher](nachher/GreatStore_Ueberlauf_en.jpg)](nachher/GreatStore_Ueberlauf_en.jpg) |
 | Industrie-Großlager · Vierter Ausgang geschlossen · DE | [![Industrie-Großlager · Vierter Ausgang geschlossen · DE vorher](vorher/GreatStore_VierterAusgang_de.jpg)](vorher/GreatStore_VierterAusgang_de.jpg) | [![Industrie-Großlager · Vierter Ausgang geschlossen · DE nachher](nachher/GreatStore_VierterAusgang_de.jpg)](nachher/GreatStore_VierterAusgang_de.jpg) |
 | Industrie-Großlager · Vierter Ausgang geschlossen · EN | [![Industrie-Großlager · Vierter Ausgang geschlossen · EN vorher](vorher/GreatStore_VierterAusgang_en.jpg)](vorher/GreatStore_VierterAusgang_en.jpg) | [![Industrie-Großlager · Vierter Ausgang geschlossen · EN nachher](nachher/GreatStore_VierterAusgang_en.jpg)](nachher/GreatStore_VierterAusgang_en.jpg) |
+
+<a id="ui-trichter"></a>
+
+## Sammeltrichter
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Sammeltrichter · Übersicht · DE | [![Sammeltrichter · Übersicht · DE vorher](vorher/Trichter_de.jpg)](vorher/Trichter_de.jpg) | [![Sammeltrichter · Übersicht · DE nachher](nachher/Trichter_de.jpg)](nachher/Trichter_de.jpg) |
+| Sammeltrichter · Übersicht · EN | [![Sammeltrichter · Übersicht · EN vorher](vorher/Trichter_en.jpg)](vorher/Trichter_en.jpg) | [![Sammeltrichter · Übersicht · EN nachher](nachher/Trichter_en.jpg)](nachher/Trichter_en.jpg) |
+| Sammeltrichter · Bereit · DE | [![Sammeltrichter · Bereit · DE vorher](vorher/Trichter_Bereit_de.jpg)](vorher/Trichter_Bereit_de.jpg) | [![Sammeltrichter · Bereit · DE nachher](nachher/Trichter_Bereit_de.jpg)](nachher/Trichter_Bereit_de.jpg) |
+| Sammeltrichter · Bereit · EN | [![Sammeltrichter · Bereit · EN vorher](vorher/Trichter_Bereit_en.jpg)](vorher/Trichter_Bereit_en.jpg) | [![Sammeltrichter · Bereit · EN nachher](nachher/Trichter_Bereit_en.jpg)](nachher/Trichter_Bereit_en.jpg) |
+| Sammeltrichter · Bestand · DE | [![Sammeltrichter · Bestand · DE vorher](vorher/Trichter_Bestand_de.jpg)](vorher/Trichter_Bestand_de.jpg) | [![Sammeltrichter · Bestand · DE nachher](nachher/Trichter_Bestand_de.jpg)](nachher/Trichter_Bestand_de.jpg) |
+| Sammeltrichter · Bestand · EN | [![Sammeltrichter · Bestand · EN vorher](vorher/Trichter_Bestand_en.jpg)](vorher/Trichter_Bestand_en.jpg) | [![Sammeltrichter · Bestand · EN nachher](nachher/Trichter_Bestand_en.jpg)](nachher/Trichter_Bestand_en.jpg) |
+| Sammeltrichter · Rucksack geleert · DE | [![Sammeltrichter · Rucksack geleert · DE vorher](vorher/Trichter_Einwurf_de.jpg)](vorher/Trichter_Einwurf_de.jpg) | [![Sammeltrichter · Rucksack geleert · DE nachher](nachher/Trichter_Einwurf_de.jpg)](nachher/Trichter_Einwurf_de.jpg) |
+| Sammeltrichter · Rucksack geleert · EN | [![Sammeltrichter · Rucksack geleert · EN vorher](vorher/Trichter_Einwurf_en.jpg)](vorher/Trichter_Einwurf_en.jpg) | [![Sammeltrichter · Rucksack geleert · EN nachher](nachher/Trichter_Einwurf_en.jpg)](nachher/Trichter_Einwurf_en.jpg) |
+| Sammeltrichter · Außer Reichweite · DE | [![Sammeltrichter · Außer Reichweite · DE vorher](vorher/Trichter_Entfernung_de.jpg)](vorher/Trichter_Entfernung_de.jpg) | [![Sammeltrichter · Außer Reichweite · DE nachher](nachher/Trichter_Entfernung_de.jpg)](nachher/Trichter_Entfernung_de.jpg) |
+| Sammeltrichter · Außer Reichweite · EN | [![Sammeltrichter · Außer Reichweite · EN vorher](vorher/Trichter_Entfernung_en.jpg)](vorher/Trichter_Entfernung_en.jpg) | [![Sammeltrichter · Außer Reichweite · EN nachher](nachher/Trichter_Entfernung_en.jpg)](nachher/Trichter_Entfernung_en.jpg) |
+| Sammeltrichter · Fluss · DE | [![Sammeltrichter · Fluss · DE vorher](vorher/Trichter_Fluss_de.jpg)](vorher/Trichter_Fluss_de.jpg) | [![Sammeltrichter · Fluss · DE nachher](nachher/Trichter_Fluss_de.jpg)](nachher/Trichter_Fluss_de.jpg) |
+| Sammeltrichter · Fluss · EN | [![Sammeltrichter · Fluss · EN vorher](vorher/Trichter_Fluss_en.jpg)](vorher/Trichter_Fluss_en.jpg) | [![Sammeltrichter · Fluss · EN nachher](nachher/Trichter_Fluss_en.jpg)](nachher/Trichter_Fluss_en.jpg) |
+| Sammeltrichter · Einwurf ohne Ziel · DE | [![Sammeltrichter · Einwurf ohne Ziel · DE vorher](vorher/Trichter_KeinZiel_de.jpg)](vorher/Trichter_KeinZiel_de.jpg) | [![Sammeltrichter · Einwurf ohne Ziel · DE nachher](nachher/Trichter_KeinZiel_de.jpg)](nachher/Trichter_KeinZiel_de.jpg) |
+| Sammeltrichter · Einwurf ohne Ziel · EN | [![Sammeltrichter · Einwurf ohne Ziel · EN vorher](vorher/Trichter_KeinZiel_en.jpg)](vorher/Trichter_KeinZiel_en.jpg) | [![Sammeltrichter · Einwurf ohne Ziel · EN nachher](nachher/Trichter_KeinZiel_en.jpg)](nachher/Trichter_KeinZiel_en.jpg) |
+| Sammeltrichter · Ohne Mast · DE | [![Sammeltrichter · Ohne Mast · DE vorher](vorher/Trichter_OhneMast_de.jpg)](vorher/Trichter_OhneMast_de.jpg) | [![Sammeltrichter · Ohne Mast · DE nachher](nachher/Trichter_OhneMast_de.jpg)](nachher/Trichter_OhneMast_de.jpg) |
+| Sammeltrichter · Ohne Mast · EN | [![Sammeltrichter · Ohne Mast · EN vorher](vorher/Trichter_OhneMast_en.jpg)](vorher/Trichter_OhneMast_en.jpg) | [![Sammeltrichter · Ohne Mast · EN nachher](nachher/Trichter_OhneMast_en.jpg)](nachher/Trichter_OhneMast_en.jpg) |
+| Sammeltrichter · Ziel voll · DE | [![Sammeltrichter · Ziel voll · DE vorher](vorher/Trichter_Rueckstau_de.jpg)](vorher/Trichter_Rueckstau_de.jpg) | [![Sammeltrichter · Ziel voll · DE nachher](nachher/Trichter_Rueckstau_de.jpg)](nachher/Trichter_Rueckstau_de.jpg) |
+| Sammeltrichter · Ziel voll · EN | [![Sammeltrichter · Ziel voll · EN vorher](vorher/Trichter_Rueckstau_en.jpg)](vorher/Trichter_Rueckstau_en.jpg) | [![Sammeltrichter · Ziel voll · EN nachher](nachher/Trichter_Rueckstau_en.jpg)](nachher/Trichter_Rueckstau_en.jpg) |
+| Sammeltrichter · Einwurf mit E · DE | [![Sammeltrichter · Einwurf mit E · DE vorher](vorher/Trichter_Taste_de.jpg)](vorher/Trichter_Taste_de.jpg) | [![Sammeltrichter · Einwurf mit E · DE nachher](nachher/Trichter_Taste_de.jpg)](nachher/Trichter_Taste_de.jpg) |
+| Sammeltrichter · Einwurf mit E · EN | [![Sammeltrichter · Einwurf mit E · EN vorher](vorher/Trichter_Taste_en.jpg)](vorher/Trichter_Taste_en.jpg) | [![Sammeltrichter · Einwurf mit E · EN nachher](nachher/Trichter_Taste_en.jpg)](nachher/Trichter_Taste_en.jpg) |

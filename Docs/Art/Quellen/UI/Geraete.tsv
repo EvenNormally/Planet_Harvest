@@ -12,3 +12,5 @@ Frachtdock/FilterValve	84	84	fit
 Lager/BufferCabinet	216	294	fit
 Lager/SiloCabinet	216	294	fit
 Lager/WarehouseCabinet	216	294	fit
+Trichter/Intake	208	158	axes
+Trichter/PackShell	54	54	fit

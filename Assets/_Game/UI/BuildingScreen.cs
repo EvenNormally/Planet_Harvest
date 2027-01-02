@@ -15,7 +15,7 @@ namespace PlanetHarvest.UI
     /// to the right edge without dimming, without tabs, in the "Gehäuse" look. From top to bottom: the head on the paint
     /// (picture and name, the lamp with one sentence that says what the device does now and the key that helps, the
     /// level with "upgrade"); the face of the device, one large part that shows what it does (<see cref="SheetPart"/>)
-    /// and gives the window its size (#596); a line for what just happened; the actions as worded keys, the main one
+    /// and gives the window its size (#596); a line for what just happened; the actions on the diagram or below it, the main one
     /// yellow with its key (#597). What is rarely needed (move, dismantle, the guide) lies behind the three dots. A key
     /// explains itself while it is under the pointer or selected: price and gain of the next level, what dismantling
     /// gives back. E again runs the main action, Esc/B closes. All commands go through <see cref="EarthMining"/> and the
@@ -272,7 +272,8 @@ namespace PlanetHarvest.UI
             get
             {
                 var building = Building;
-                return MainAction != SheetAction.None || SecondAction != SheetAction.None || building != null && BuildingSheet.Switchable(building.Kind);
+                return (MainAction != SheetAction.None && !Part.HasMain) || SecondAction != SheetAction.None ||
+                    building != null && BuildingSheet.Switchable(building.Kind);
             }
         }
 
@@ -390,6 +391,9 @@ namespace PlanetHarvest.UI
 
         /// <summary>The nearest find is shown from anywhere, everything else needs the player beside the device.</summary>
         private bool Reachable(SheetAction action) => near || action == SheetAction.Survey;
+
+        internal void ActivateMain() => Do(MainAction);
+        internal void ActivateFix() => Fix(state.Fix);
 
         private void Do(SheetAction action)
         {
@@ -576,9 +580,11 @@ namespace PlanetHarvest.UI
             tiles[(int)Tile.Demolish].Row.SetText(Asking ? UiKit.BadTag + Localization.Text("device.demolishSure") + UiKit.EndTag
                 : Localization.Text("menu.demolish"));
 
-            bool shows = first != SheetAction.None;
+            bool available = first != SheetAction.None, shows = available && !Part.HasMain;
             main.Show(shows);
-            bool usable = shows && Reachable(first), keyed = usable && KeyAction == first;
+            bool usable = available && Reachable(first), keyed = usable && KeyAction == first;
+            if (available && Part.HasMain)
+                Part.WriteMain(ActionText(first), usable, !takes, keyed ? InputHints.Key(DeviceText.InteractAction) : string.Empty);
             if (shows)
             {
                 main.SetText(ActionText(first));

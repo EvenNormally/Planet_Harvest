@@ -63,8 +63,35 @@ namespace PlanetHarvest.UI
         protected abstract void Build(float w, float h);
         protected abstract void Fill();
 
+        // A diagram can take the main action from the footer. The window still owns its range check, hotkey and command.
+        private Button main;
+        private TextMeshProUGUI label;
+        private RectTransform cap;
+        private string binding;
+
+        internal bool HasMain => main;
+
+        protected void MainOnGlass(Image hit, Image part, TextMeshProUGUI text, RectTransform keyCap, Image focus = null)
+        {
+            hit.name = BuildingScreen.MainButton;
+            main = CasingControls.DiagramKey(part, () => window.ActivateMain(), focus, hit: hit);
+            label = text;
+            cap = keyCap;
+        }
+
+        internal void WriteMain(string text, bool usable, bool primary, string key)
+        {
+            if (label.text != text) label.text = text;
+            label.color = !usable ? CasingKit.Dim : primary ? CasingKit.Primary : CasingKit.Cream;
+            if (key == binding) return;
+            binding = key;
+            bool keyed = !string.IsNullOrEmpty(key);
+            cap.gameObject.SetActive(keyed);
+            if (keyed) UiGauges.SetKeyCap(cap, key);
+        }
+
         /// <summary>First control for keyboard and gamepad (null = none).</summary>
-        public virtual GameObject First => null;
+        public virtual GameObject First => main ? main.gameObject : null;
 
         public void Show(bool visible)
         {

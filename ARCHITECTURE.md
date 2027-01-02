@@ -509,18 +509,20 @@ Freischaltungen (`UnlockShow`) und das Schussbanner sind eigene Canvas und zähl
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
 zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
 
-**Gerätefenster (#350–#352, Rahmen seit #596, #597):** `BuildingScreen` steht rechts angedockt auf `CasingFrame` und ist so groß,
-wie sein „Gesicht“ es verlangt: `DevicePart.Size` nennt die Fläche, `BuildingScreen.WindowSize` legt Kopf, Meldungszeile und
-Aktionszeile darum, höchstens 640×660. Kopf: Bild und Name, Lampe mit Zustandssatz und Lösungstaste, Stufen-Pips mit „Aufwerten“.
-Unten Worttasten (Hauptaktion gelb mit **E**, „In den Rucksack“, Ein/Aus; sie teilen die Zeile nach dem Platz, den ihr Wort
-braucht); Versetzen, Anleitung und Abbauen liegen hinter „⋯“ (`CasingMenu`). Jede Taste erklärt sich unter dem Zeiger. Genau ein
-`DevicePart` je Gerät, gewählt über `BuildingSheet.Part` (`SheetPart`; Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche →
-`JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall, die Anleitung (`HelpPanel`) liegt darüber. Ein Gesicht
-bringt sein Glas mit (`Glazed => false`): oben die große Grafik (Fluss, Zeiger, Füllstand, Kennwert-Kacheln), darunter die
-Einstellzeilen auf dem Lack. Seiten und Auswahl öffnet es im Fenster (`Casing.AddPage`, `window.Pick`). Grafikbausteine, die
-mehrere Gesichter teilen: `UiFaces` (Behälter mit Schichten, Wasser), `FlowFace` (Rohre und Stationen, in `SorterScreen.cs`),
-`FaceParts` (in `DepotScreen.cs`). Verbindungen stehen nur bei den Drohnenstationen im Fenster; sonst startet die Lösungstaste das
-Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+**Gerätefenster (#350–#352, #596, #597, #650, #655)** liegen rechts auf `CasingFrame`. `DevicePart.Size` nennt die Fläche
+des Gesichts. `BuildingScreen.WindowSize` ergänzt Kopf, Meldungszeile und bei Bedarf die Aktionszeile. Die Obergrenze ist
+640 × 660. Der Kopf zeigt Bild und Name, Zustand mit Lampe und die Stufen mit „Aufwerten“. Versetzen, Anleitung und
+Abbauen liegen hinter „⋯“ (`CasingMenu`). Die Anleitung (`HelpPanel`) liegt über dem Gesicht.
+`BuildingSheet.Part` bestimmt für jedes Gebäude genau ein Gesicht vom Typ `DevicePart`. Knoten, Trichter, Masten und
+Roboter verwenden `JunctionPart`, `FunnelFace`, `RoutePart` und `DepotScreen`. `PlainFace` ist der Rückfall.
+Ein Gesicht mit `Glazed => false` bringt sein Glas mit. Es setzt die Grafik aus gemalten Teilen und Anzeigen zusammen.
+`UiFaces` liefert Behälter und Wasser, `FlowFace` Rohre und Stationen und `FaceParts` die Anzeigen für Roboter.
+Seiten und Auswahl öffnen sich im Fenster (`Casing.AddPage`, `window.Pick`).
+`DevicePart.MainOnGlass` gibt der gemalten Hauptaktion den bisherigen Tastennamen, ihren Text und den Hinweis für **E**.
+`BuildingScreen` prüft die Reichweite und führt den Befehl für beide Eingabewege aus. Unten teilen sich nur die
+verbleibenden Worttasten den Platz. Eine leere Aktionszeile entfällt. Eine Buchse mit eigener Lösung meldet diese über
+`Offers` an. Sonst bleibt die Lösungstaste neben dem Zustandssatz. Sie startet zum Beispiel das Mastwerkzeug
+(`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
 Regeln eines Geräts liest ein Fenster nie direkt aus dem Verzeichnis, sondern über `EarthMining.ShownConfig` (#519): Beim Gast
 ist das die eben erbetene Änderung, bis der Host antwortet oder ablehnt (`AskedRules`), sonst der bekannte Stand. Zeichnen und
 Ändern nutzen denselben Wert.
