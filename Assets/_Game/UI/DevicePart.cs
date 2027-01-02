@@ -63,35 +63,53 @@ namespace PlanetHarvest.UI
         protected abstract void Build(float w, float h);
         protected abstract void Fill();
 
-        // A diagram can take the main action from the footer. The window still owns its range check, hotkey and command.
-        private Button main;
-        private TextMeshProUGUI label;
-        private RectTransform cap;
-        private string binding;
+        // The window still owns the range check, hotkey, primary colour and command for a key on the diagram.
+        internal sealed class ActionKey
+        {
+            public readonly Button Button;
+            public readonly PointerWatch Watch;
+            private readonly TextMeshProUGUI label;
+            private readonly RectTransform cap;
+            private string binding;
 
-        internal bool HasMain => main;
+            public ActionKey(Button button, TextMeshProUGUI text, RectTransform keyCap, bool explain)
+            {
+                Button = button;
+                label = text;
+                cap = keyCap;
+                if (explain) Watch = button.gameObject.AddComponent<PointerWatch>();
+            }
+
+            public void Write(string text, bool usable, bool primary, string key)
+            {
+                if (label.text != text) label.text = text;
+                label.color = !usable ? CasingKit.Dim : primary ? CasingKit.Primary : CasingKit.Cream;
+                if (key == binding) return;
+                binding = key;
+                bool keyed = !string.IsNullOrEmpty(key);
+                cap.gameObject.SetActive(keyed);
+                if (keyed) UiGauges.SetKeyCap(cap, key);
+            }
+        }
+
+        internal ActionKey Main { get; private set; }
+        internal ActionKey Second { get; private set; }
+        internal bool HasMain => Main != null;
 
         protected void MainOnGlass(Image hit, Image part, TextMeshProUGUI text, RectTransform keyCap, Image focus = null)
         {
             hit.name = BuildingScreen.MainButton;
-            main = CasingControls.DiagramKey(part, () => window.ActivateMain(), focus, hit: hit);
-            label = text;
-            cap = keyCap;
+            Main = new ActionKey(CasingControls.DiagramKey(part, () => window.ActivateMain(), focus, hit: hit), text, keyCap, false);
         }
 
-        internal void WriteMain(string text, bool usable, bool primary, string key)
+        protected void SecondOnGlass(Image hit, Image part, TextMeshProUGUI text, RectTransform keyCap, Image focus = null)
         {
-            if (label.text != text) label.text = text;
-            label.color = !usable ? CasingKit.Dim : primary ? CasingKit.Primary : CasingKit.Cream;
-            if (key == binding) return;
-            binding = key;
-            bool keyed = !string.IsNullOrEmpty(key);
-            cap.gameObject.SetActive(keyed);
-            if (keyed) UiGauges.SetKeyCap(cap, key);
+            hit.name = BuildingScreen.SecondButton;
+            Second = new ActionKey(CasingControls.DiagramKey(part, () => window.ActivateSecond(), focus, hit: hit), text, keyCap, true);
         }
 
         /// <summary>First control for keyboard and gamepad (null = none).</summary>
-        public virtual GameObject First => main ? main.gameObject : null;
+        public virtual GameObject First => Main?.Button.gameObject;
 
         public void Show(bool visible)
         {

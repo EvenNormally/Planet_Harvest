@@ -23,6 +23,10 @@ MonoBehaviour:
     Image: {fileID: 21300000, guid: d97fd9d6917d447478624d9b6d70bd54, type: 3}
   - Path: Knoten/LoopHead
     Image: {fileID: 21300000, guid: 25010be707e0db847a8c03354fe06e55, type: 3}
+  - Path: Kugeltank/WaterSphere
+    Image: {fileID: 21300000, guid: 7af280a5b1212ea428747bc38ef05f97, type: 3}
+  - Path: Kugeltank/WaterWheel
+    Image: {fileID: 21300000, guid: 341743b159c8aec44b4256cbdde06454, type: 3}
   - Path: Lager/BufferCabinet
     Image: {fileID: 21300000, guid: 16f8cda2b887b3145bde047115ba08e0, type: 3}
   - Path: Lager/SiloCabinet

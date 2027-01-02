@@ -4,9 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 130 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 148 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
-[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore) · [Sammeltrichter](#ui-trichter)
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore) · [Sammeltrichter](#ui-trichter) · [Kugeltank](#ui-balltank)
 
 ## Symbole und Bilder
 
@@ -214,3 +214,28 @@ Die beiden Verzeichnisse enthalten 130 Spielaufnahmen je Stand und elf Kontrollb
 | Sammeltrichter · Ziel voll · EN | [![Sammeltrichter · Ziel voll · EN vorher](vorher/Trichter_Rueckstau_en.jpg)](vorher/Trichter_Rueckstau_en.jpg) | [![Sammeltrichter · Ziel voll · EN nachher](nachher/Trichter_Rueckstau_en.jpg)](nachher/Trichter_Rueckstau_en.jpg) |
 | Sammeltrichter · Einwurf mit E · DE | [![Sammeltrichter · Einwurf mit E · DE vorher](vorher/Trichter_Taste_de.jpg)](vorher/Trichter_Taste_de.jpg) | [![Sammeltrichter · Einwurf mit E · DE nachher](nachher/Trichter_Taste_de.jpg)](nachher/Trichter_Taste_de.jpg) |
 | Sammeltrichter · Einwurf mit E · EN | [![Sammeltrichter · Einwurf mit E · EN vorher](vorher/Trichter_Taste_en.jpg)](vorher/Trichter_Taste_en.jpg) | [![Sammeltrichter · Einwurf mit E · EN nachher](nachher/Trichter_Taste_en.jpg)](nachher/Trichter_Taste_en.jpg) |
+
+<a id="ui-balltank"></a>
+
+## Kugeltank
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Kugeltank · Übersicht · DE | [![Kugeltank · Übersicht · DE vorher](vorher/BallTank_de.jpg)](vorher/BallTank_de.jpg) | [![Kugeltank · Übersicht · DE nachher](nachher/BallTank_de.jpg)](nachher/BallTank_de.jpg) |
+| Kugeltank · Übersicht · EN | [![Kugeltank · Übersicht · EN vorher](vorher/BallTank_en.jpg)](vorher/BallTank_en.jpg) | [![Kugeltank · Übersicht · EN nachher](nachher/BallTank_en.jpg)](nachher/BallTank_en.jpg) |
+| Kugeltank · Wasser abgelassen · DE | [![Kugeltank · Wasser abgelassen · DE vorher](vorher/BallTank_Ablauf_de.jpg)](vorher/BallTank_Ablauf_de.jpg) | [![Kugeltank · Wasser abgelassen · DE nachher](nachher/BallTank_Ablauf_de.jpg)](nachher/BallTank_Ablauf_de.jpg) |
+| Kugeltank · Wasser abgelassen · EN | [![Kugeltank · Wasser abgelassen · EN vorher](vorher/BallTank_Ablauf_en.jpg)](vorher/BallTank_Ablauf_en.jpg) | [![Kugeltank · Wasser abgelassen · EN nachher](nachher/BallTank_Ablauf_en.jpg)](nachher/BallTank_Ablauf_en.jpg) |
+| Kugeltank · Ausgeschaltet · DE | [![Kugeltank · Ausgeschaltet · DE vorher](vorher/BallTank_Ausgeschaltet_de.jpg)](vorher/BallTank_Ausgeschaltet_de.jpg) | [![Kugeltank · Ausgeschaltet · DE nachher](nachher/BallTank_Ausgeschaltet_de.jpg)](nachher/BallTank_Ausgeschaltet_de.jpg) |
+| Kugeltank · Ausgeschaltet · EN | [![Kugeltank · Ausgeschaltet · EN vorher](vorher/BallTank_Ausgeschaltet_en.jpg)](vorher/BallTank_Ausgeschaltet_en.jpg) | [![Kugeltank · Ausgeschaltet · EN nachher](nachher/BallTank_Ausgeschaltet_en.jpg)](nachher/BallTank_Ausgeschaltet_en.jpg) |
+| Kugeltank · Bereit · DE | [![Kugeltank · Bereit · DE vorher](vorher/BallTank_Bereit_de.jpg)](vorher/BallTank_Bereit_de.jpg) | [![Kugeltank · Bereit · DE nachher](nachher/BallTank_Bereit_de.jpg)](nachher/BallTank_Bereit_de.jpg) |
+| Kugeltank · Bereit · EN | [![Kugeltank · Bereit · EN vorher](vorher/BallTank_Bereit_en.jpg)](vorher/BallTank_Bereit_en.jpg) | [![Kugeltank · Bereit · EN nachher](nachher/BallTank_Bereit_en.jpg)](nachher/BallTank_Bereit_en.jpg) |
+| Kugeltank · Drei Viertel gefüllt · DE | [![Kugeltank · Drei Viertel gefüllt · DE vorher](vorher/BallTank_Dreiviertel_de.jpg)](vorher/BallTank_Dreiviertel_de.jpg) | [![Kugeltank · Drei Viertel gefüllt · DE nachher](nachher/BallTank_Dreiviertel_de.jpg)](nachher/BallTank_Dreiviertel_de.jpg) |
+| Kugeltank · Drei Viertel gefüllt · EN | [![Kugeltank · Drei Viertel gefüllt · EN vorher](vorher/BallTank_Dreiviertel_en.jpg)](vorher/BallTank_Dreiviertel_en.jpg) | [![Kugeltank · Drei Viertel gefüllt · EN nachher](nachher/BallTank_Dreiviertel_en.jpg)](nachher/BallTank_Dreiviertel_en.jpg) |
+| Kugeltank · Wasser entnommen · DE | [![Kugeltank · Wasser entnommen · DE vorher](vorher/BallTank_Entnahme_de.jpg)](vorher/BallTank_Entnahme_de.jpg) | [![Kugeltank · Wasser entnommen · DE nachher](nachher/BallTank_Entnahme_de.jpg)](nachher/BallTank_Entnahme_de.jpg) |
+| Kugeltank · Wasser entnommen · EN | [![Kugeltank · Wasser entnommen · EN vorher](vorher/BallTank_Entnahme_en.jpg)](vorher/BallTank_Entnahme_en.jpg) | [![Kugeltank · Wasser entnommen · EN nachher](nachher/BallTank_Entnahme_en.jpg)](nachher/BallTank_Entnahme_en.jpg) |
+| Kugeltank · Halb gefüllt · DE | [![Kugeltank · Halb gefüllt · DE vorher](vorher/BallTank_Halb_de.jpg)](vorher/BallTank_Halb_de.jpg) | [![Kugeltank · Halb gefüllt · DE nachher](nachher/BallTank_Halb_de.jpg)](nachher/BallTank_Halb_de.jpg) |
+| Kugeltank · Halb gefüllt · EN | [![Kugeltank · Halb gefüllt · EN vorher](vorher/BallTank_Halb_en.jpg)](vorher/BallTank_Halb_en.jpg) | [![Kugeltank · Halb gefüllt · EN nachher](nachher/BallTank_Halb_en.jpg)](nachher/BallTank_Halb_en.jpg) |
+| Kugeltank · Ein Viertel gefüllt · DE | [![Kugeltank · Ein Viertel gefüllt · DE vorher](vorher/BallTank_Viertel_de.jpg)](vorher/BallTank_Viertel_de.jpg) | [![Kugeltank · Ein Viertel gefüllt · DE nachher](nachher/BallTank_Viertel_de.jpg)](nachher/BallTank_Viertel_de.jpg) |
+| Kugeltank · Ein Viertel gefüllt · EN | [![Kugeltank · Ein Viertel gefüllt · EN vorher](vorher/BallTank_Viertel_en.jpg)](vorher/BallTank_Viertel_en.jpg) | [![Kugeltank · Ein Viertel gefüllt · EN nachher](nachher/BallTank_Viertel_en.jpg)](nachher/BallTank_Viertel_en.jpg) |
+| Kugeltank · Voll · DE | [![Kugeltank · Voll · DE vorher](vorher/BallTank_Voll_de.jpg)](vorher/BallTank_Voll_de.jpg) | [![Kugeltank · Voll · DE nachher](nachher/BallTank_Voll_de.jpg)](nachher/BallTank_Voll_de.jpg) |
+| Kugeltank · Voll · EN | [![Kugeltank · Voll · EN vorher](vorher/BallTank_Voll_en.jpg)](vorher/BallTank_Voll_en.jpg) | [![Kugeltank · Voll · EN nachher](nachher/BallTank_Voll_en.jpg)](nachher/BallTank_Voll_en.jpg) |
