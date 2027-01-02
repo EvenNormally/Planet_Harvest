@@ -53,6 +53,7 @@ namespace PlanetHarvest.Tests
         [TestCase(typeof(FunnelFace), FunnelFace.PartName + "/Glas/" + BuildingScreen.MainButton + "/Trichter", "Trichter/Intake", FunnelFace.PartName + "/Glas/" + FunnelFace.VesselName)]
         [TestCase(typeof(TankFace), TankFace.PartName + "/Glas/Tankgehäuse", "Kugeltank/WaterSphere", TankFace.PartName + "/Glas/Stutzen")]
         [TestCase(typeof(PumpFace), PumpFace.PartName + "/Glas/" + BuildingScreen.SwitchButton + "/Motor", "Pumpen/PumpDrive", PumpFace.PartName + "/Glas/Steg/Deck")]
+        [TestCase(typeof(HubFace), HubFace.PartName + "/Glas/Druckverteiler", "Pumpwerk/BoostCore", HubFace.PartName + "/Glas/Nabe")]
         public void DeviceBuildsWithItsPaintedPartAndWithoutTheLibrary(System.Type face, string paintedPath, string image, string originalPath)
         {
             var before = GameIcons.Library;

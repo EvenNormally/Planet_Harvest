@@ -4,9 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 202 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 226 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
 
-[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore) · [Sammeltrichter](#ui-trichter) · [Kugeltank](#ui-balltank) · [Uferpumpe](#ui-shorepump) · [Schwimmpumpe](#ui-floatpump) · [Saugturm](#ui-suctiontower)
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger) · [Knoten](#ui-knoten) · [Frachtdock](#ui-cargodock) · [Pufferlager](#ui-buffer) · [Materialsilo](#ui-silo) · [Industrie-Großlager](#ui-greatstore) · [Sammeltrichter](#ui-trichter) · [Kugeltank](#ui-balltank) · [Uferpumpe](#ui-shorepump) · [Schwimmpumpe](#ui-floatpump) · [Saugturm](#ui-suctiontower) · [Pumpwerk](#ui-pumphub)
 
 ## Symbole und Bilder
 
@@ -314,3 +314,34 @@ Die beiden Verzeichnisse enthalten 202 Spielaufnahmen je Stand und elf Kontrollb
 | Saugturm · Meer leer · EN | [![Saugturm · Meer leer · EN vorher](vorher/SuctionTower_Trocken_en.jpg)](vorher/SuctionTower_Trocken_en.jpg) | [![Saugturm · Meer leer · EN nachher](nachher/SuctionTower_Trocken_en.jpg)](nachher/SuctionTower_Trocken_en.jpg) |
 | Saugturm · Voll · DE | [![Saugturm · Voll · DE vorher](vorher/SuctionTower_Voll_de.jpg)](vorher/SuctionTower_Voll_de.jpg) | [![Saugturm · Voll · DE nachher](nachher/SuctionTower_Voll_de.jpg)](nachher/SuctionTower_Voll_de.jpg) |
 | Saugturm · Voll · EN | [![Saugturm · Voll · EN vorher](vorher/SuctionTower_Voll_en.jpg)](vorher/SuctionTower_Voll_en.jpg) | [![Saugturm · Voll · EN nachher](nachher/SuctionTower_Voll_en.jpg)](nachher/SuctionTower_Voll_en.jpg) |
+
+<a id="ui-pumphub"></a>
+
+## Pumpwerk
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Pumpwerk · Übersicht · DE | [![Pumpwerk · Übersicht · DE vorher](vorher/PumpHub_de.jpg)](vorher/PumpHub_de.jpg) | [![Pumpwerk · Übersicht · DE nachher](nachher/PumpHub_de.jpg)](nachher/PumpHub_de.jpg) |
+| Pumpwerk · Übersicht · EN | [![Pumpwerk · Übersicht · EN vorher](vorher/PumpHub_en.jpg)](vorher/PumpHub_en.jpg) | [![Pumpwerk · Übersicht · EN nachher](nachher/PumpHub_en.jpg)](nachher/PumpHub_en.jpg) |
+| Pumpwerk · 2 Pumpen · DE | [![Pumpwerk · 2 Pumpen · DE vorher](vorher/PumpHub_2_de.jpg)](vorher/PumpHub_2_de.jpg) | [![Pumpwerk · 2 Pumpen · DE nachher](nachher/PumpHub_2_de.jpg)](nachher/PumpHub_2_de.jpg) |
+| Pumpwerk · 2 Pumpen · EN | [![Pumpwerk · 2 Pumpen · EN vorher](vorher/PumpHub_2_en.jpg)](vorher/PumpHub_2_en.jpg) | [![Pumpwerk · 2 Pumpen · EN nachher](nachher/PumpHub_2_en.jpg)](nachher/PumpHub_2_en.jpg) |
+| Pumpwerk · 4 Pumpen · DE | [![Pumpwerk · 4 Pumpen · DE vorher](vorher/PumpHub_4_de.jpg)](vorher/PumpHub_4_de.jpg) | [![Pumpwerk · 4 Pumpen · DE nachher](nachher/PumpHub_4_de.jpg)](nachher/PumpHub_4_de.jpg) |
+| Pumpwerk · 4 Pumpen · EN | [![Pumpwerk · 4 Pumpen · EN vorher](vorher/PumpHub_4_en.jpg)](vorher/PumpHub_4_en.jpg) | [![Pumpwerk · 4 Pumpen · EN nachher](nachher/PumpHub_4_en.jpg)](nachher/PumpHub_4_en.jpg) |
+| Pumpwerk · 5 Pumpen · DE | [![Pumpwerk · 5 Pumpen · DE vorher](vorher/PumpHub_5_de.jpg)](vorher/PumpHub_5_de.jpg) | [![Pumpwerk · 5 Pumpen · DE nachher](nachher/PumpHub_5_de.jpg)](nachher/PumpHub_5_de.jpg) |
+| Pumpwerk · 5 Pumpen · EN | [![Pumpwerk · 5 Pumpen · EN vorher](vorher/PumpHub_5_en.jpg)](vorher/PumpHub_5_en.jpg) | [![Pumpwerk · 5 Pumpen · EN nachher](nachher/PumpHub_5_en.jpg)](nachher/PumpHub_5_en.jpg) |
+| Pumpwerk · 6 Pumpen · DE | [![Pumpwerk · 6 Pumpen · DE vorher](vorher/PumpHub_6_de.jpg)](vorher/PumpHub_6_de.jpg) | [![Pumpwerk · 6 Pumpen · DE nachher](nachher/PumpHub_6_de.jpg)](nachher/PumpHub_6_de.jpg) |
+| Pumpwerk · 6 Pumpen · EN | [![Pumpwerk · 6 Pumpen · EN vorher](vorher/PumpHub_6_en.jpg)](vorher/PumpHub_6_en.jpg) | [![Pumpwerk · 6 Pumpen · EN nachher](nachher/PumpHub_6_en.jpg)](nachher/PumpHub_6_en.jpg) |
+| Pumpwerk · 7 Pumpen · DE | [![Pumpwerk · 7 Pumpen · DE vorher](vorher/PumpHub_7_de.jpg)](vorher/PumpHub_7_de.jpg) | [![Pumpwerk · 7 Pumpen · DE nachher](nachher/PumpHub_7_de.jpg)](nachher/PumpHub_7_de.jpg) |
+| Pumpwerk · 7 Pumpen · EN | [![Pumpwerk · 7 Pumpen · EN vorher](vorher/PumpHub_7_en.jpg)](vorher/PumpHub_7_en.jpg) | [![Pumpwerk · 7 Pumpen · EN nachher](nachher/PumpHub_7_en.jpg)](nachher/PumpHub_7_en.jpg) |
+| Pumpwerk · 8 Pumpen · DE | [![Pumpwerk · 8 Pumpen · DE vorher](vorher/PumpHub_8_de.jpg)](vorher/PumpHub_8_de.jpg) | [![Pumpwerk · 8 Pumpen · DE nachher](nachher/PumpHub_8_de.jpg)](nachher/PumpHub_8_de.jpg) |
+| Pumpwerk · 8 Pumpen · EN | [![Pumpwerk · 8 Pumpen · EN vorher](vorher/PumpHub_8_en.jpg)](vorher/PumpHub_8_en.jpg) | [![Pumpwerk · 8 Pumpen · EN nachher](nachher/PumpHub_8_en.jpg)](nachher/PumpHub_8_en.jpg) |
+| Pumpwerk · 9 Pumpen · DE | [![Pumpwerk · 9 Pumpen · DE vorher](vorher/PumpHub_9_de.jpg)](vorher/PumpHub_9_de.jpg) | [![Pumpwerk · 9 Pumpen · DE nachher](nachher/PumpHub_9_de.jpg)](nachher/PumpHub_9_de.jpg) |
+| Pumpwerk · 9 Pumpen · EN | [![Pumpwerk · 9 Pumpen · EN vorher](vorher/PumpHub_9_en.jpg)](vorher/PumpHub_9_en.jpg) | [![Pumpwerk · 9 Pumpen · EN nachher](nachher/PumpHub_9_en.jpg)](nachher/PumpHub_9_en.jpg) |
+| Pumpwerk · Nach dem Ausbau · DE | [![Pumpwerk · Nach dem Ausbau · DE vorher](vorher/PumpHub_Ausbau_de.jpg)](vorher/PumpHub_Ausbau_de.jpg) | [![Pumpwerk · Nach dem Ausbau · DE nachher](nachher/PumpHub_Ausbau_de.jpg)](nachher/PumpHub_Ausbau_de.jpg) |
+| Pumpwerk · Nach dem Ausbau · EN | [![Pumpwerk · Nach dem Ausbau · EN vorher](vorher/PumpHub_Ausbau_en.jpg)](vorher/PumpHub_Ausbau_en.jpg) | [![Pumpwerk · Nach dem Ausbau · EN nachher](nachher/PumpHub_Ausbau_en.jpg)](nachher/PumpHub_Ausbau_en.jpg) |
+| Pumpwerk · Drei Pumpen · DE | [![Pumpwerk · Drei Pumpen · DE vorher](vorher/PumpHub_Netz_de.jpg)](vorher/PumpHub_Netz_de.jpg) | [![Pumpwerk · Drei Pumpen · DE nachher](nachher/PumpHub_Netz_de.jpg)](nachher/PumpHub_Netz_de.jpg) |
+| Pumpwerk · Drei Pumpen · EN | [![Pumpwerk · Drei Pumpen · EN vorher](vorher/PumpHub_Netz_en.jpg)](vorher/PumpHub_Netz_en.jpg) | [![Pumpwerk · Drei Pumpen · EN nachher](nachher/PumpHub_Netz_en.jpg)](nachher/PumpHub_Netz_en.jpg) |
+| Pumpwerk · Meer leer · DE | [![Pumpwerk · Meer leer · DE vorher](vorher/PumpHub_Trocken_de.jpg)](vorher/PumpHub_Trocken_de.jpg) | [![Pumpwerk · Meer leer · DE nachher](nachher/PumpHub_Trocken_de.jpg)](nachher/PumpHub_Trocken_de.jpg) |
+| Pumpwerk · Meer leer · EN | [![Pumpwerk · Meer leer · EN vorher](vorher/PumpHub_Trocken_en.jpg)](vorher/PumpHub_Trocken_en.jpg) | [![Pumpwerk · Meer leer · EN nachher](nachher/PumpHub_Trocken_en.jpg)](nachher/PumpHub_Trocken_en.jpg) |
+| Pumpwerk · Eine Pumpe · DE | [![Pumpwerk · Eine Pumpe · DE vorher](vorher/PumpHub_Verbindung_de.jpg)](vorher/PumpHub_Verbindung_de.jpg) | [![Pumpwerk · Eine Pumpe · DE nachher](nachher/PumpHub_Verbindung_de.jpg)](nachher/PumpHub_Verbindung_de.jpg) |
+| Pumpwerk · Eine Pumpe · EN | [![Pumpwerk · Eine Pumpe · EN vorher](vorher/PumpHub_Verbindung_en.jpg)](vorher/PumpHub_Verbindung_en.jpg) | [![Pumpwerk · Eine Pumpe · EN nachher](nachher/PumpHub_Verbindung_en.jpg)](nachher/PumpHub_Verbindung_en.jpg) |

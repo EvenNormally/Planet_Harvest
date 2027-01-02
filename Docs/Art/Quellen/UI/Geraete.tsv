@@ -20,3 +20,5 @@ Pumpen/PumpDrive	148	130	axes
 Pumpen/WaterCell	188	108	axes
 Pumpen/PumpFloat	90	26	axes
 Pumpen/IntakeFoot	40	18	axes
+Pumpwerk/BoostCore	184	184	fit
+Pumpwerk/PumpPort	88	88	axes
