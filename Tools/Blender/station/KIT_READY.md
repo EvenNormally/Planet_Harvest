@@ -41,6 +41,8 @@ Offene Befunde oder ein verletzter Vertrag verhindern den Export (Rückgabewert 
 | `sta_huelle.py` | Hülle, Knoten, Andockstutzen, Luftschleuse, Kuppel außen, Tanks, Beschriftung |
 | `sta_traeger.py` | Gitterträger, Solarflügel, Radiatoren, Kran, Parabolschüssel |
 | `sta_innen.py` | Bausteine innen: Verkleidung, Leuchtbänder, Racks, Türrahmen, Luken, Schilder |
+| `sta_tuer.py` | Türen: Blätter, Schlösser, Riegel, Rahmen, Durchgang, Schildplatte; `pose()` nennt die Prüfposen |
+| `../common/mesh_fuse.py`, `../common/mesh_skin.py` | vereinigen die Körper eines Teils zu einer Haut und räumen das Netz auf |
 | `sta_ankunft.py`, `sta_werkzeug.py`, `sta_ausbau.py`, `sta_kuppel.py`, `sta_quartier.py` | die fünf Räume |
 | `sta_orbital.py` | Modul: Budget, Prüfposen, Ansichten, Kollider, `build(r)` |
 | `st_contract.json` | eingefrorener Vertrag, gegen den jeder Bau geprüft wird |
@@ -104,7 +106,9 @@ Alle Teile ruhen ohne eigene Drehung: Die lokale Achse ist die Modellachse, der 
 | `ST_PadRing_01` … `_03` | y (drehen) und +y (heben) | Hub 0 … 1,9 / 1,3 / 0,7 m, Drehung frei; ruhen bündig versenkt im Bodengraben, 01 ist der innerste |
 | `ST_PadIris` | y | 0 = geschlossen, ±60° = offen (neun Lamellen) |
 | `ST_Fan_01` … `_04` | y | frei; Lüfterräder hinter den Deckengittern |
-| `ST_Door_<Cupola, Tools, Upgrades, Quarters>_L` / `_R` | Schieben in der Türebene zur Türmitte | 0 = offen (Ruhe, Blatt steht in der Wandkassette) … 0,9 m = zu; reines Bild ohne Kollider |
+| `ST_Door_<Cupola, Tools, Upgrades, Quarters>_L` / `_R` | Schieben in der Türebene zur Türmitte | 0 = offen (Ruhe, Blatt steht in der Wandkassette) … 0,95 m = zu, 4 mm Fuge (das Spiel drückt sie zu); reines Bild ohne Kollider |
+| `ST_DoorLock_<Raum>_L` / `_R` | Türnormale, Kinder der Blätter, gegenläufig | 0 = frei (Ruhe) … 120° = verriegelt; nur Detailstufe 0 |
+| `ST_DoorBolt_<Raum>_L` / `_R` | Schieben in Schließrichtung des eigenen Blatts | 0 = gezogen (Ruhe) … 0,11 m = über der Fuge; **nur bei geschlossenen Blättern vorschieben**; nur Detailstufe 0 |
 
 `ST_Lamp_01` … `_14`, `ST_PadLamp` (Statuslicht am Bedienpfosten des Teleporters) und `ST_Level_01` … `_05` (Stufenleuchten vor dem
 Drehteller, 1 links für den, der hereinkommt) sind eigene Teile mit `PH_glow_light` in Weiß (das Spiel färbt sie durch Multiplikation),
@@ -131,14 +135,18 @@ drehendem Teller, Backe unter der Düse. Der Kopf wechselt das Werkzeug nur in R
   Pult hat einen Schirm und eine dunkle Bedienfläche. Kratzer und Scheuerspuren legt der Shader aufs Material
   (`Art/Shaders/FieldFinish.hlsl` `StationWear`, Regler „Kratzer“ und „Plattenfugen“), nie ein zusätzliches Teil. Jede Stufe im Modell
   bekommt im Spiel eine Tuschelinie: Wer etwas aufsetzt, setzt einen Strich.
+- **Eine Haut je Teil (#642):** Beim Abschluss eines Teils werden alle Körper vereinigt. Gezeichnet werden darf mit überlappenden geschlossenen
+  Körpern; bündig aneinander oder nur an einer Kante berührend ist schlecht (lieber 2 mm ineinander). Ein offener Körper (Drehkörper ohne
+  Deckel, Blech ohne Rückseite) oder ein Rest, der nicht vereinigt werden konnte, ist ein Vertragsbruch und sperrt den Export.
+  Verschiedene Teile enden voreinander; nur Gelenke, eingesetzte Lampen und Streben am Anschluss greifen ineinander.
 - Jede Farbe der Palette nennt ihre Flächenklasse (zweiter UV-Satz, x = Klasse + 1). Die Klassen 13 Paneel, 14 Boden, 15 Stoff, 16 Solar,
-  17 Folie, 18 Bildschirm, 19 Warnstreifen und 20–22 Bildschirmbilder (Plan, Kurven, Anzeigen: `glow_plan`, `glow_curves`, `glow_dials`) wählen in Unity die Lage der prozeduralen Flächentextur (`Art/StationTextures`, #502); das Kit selbst
+  17 Folie, 18 Bildschirm, 19 Warnstreifen 20–22 Bildschirmbilder (Plan, Kurven, Anzeigen: `glow_plan`, `glow_curves`, `glow_dials`) und 23 Türblatt (`st_door`, `st_door_rim`) wählen in Unity die Lage der prozeduralen Flächentextur (`Art/StationTextures`, #502); das Kit selbst
   bleibt ohne Bilder und ohne zusätzliche Materialplätze.
 - Der Teleporter ist Teil von `ST_In_Arrival`: Graben Radius 1,605–1,790 m, 9–10 cm tief, drei Ringe mit rund 10 mm Luft; vier Säulen bei
   (±2,22 / ±2,22) mit Kollider, Bedienpfosten neben der Kuppeltür. Die Ringe sind rotationssymmetrisch und werden nie skaliert.
 - Auf dem Drehteller ist der Zylinder Radius 1,0 m von y 0,21 bis 1,80 leer, auch mit den Armen in Arbeitslage (Spannbacken ab
   Radius 1,033 m): Dort stellt das Spiel das gekaufte Ding aus.
-- Prüfposen (`AUDIT_GROUPS`): Teleporter (Ringe in mehreren Höhen und Drehungen, Blende 30° / 37° / ±60°), Türen (10 / 50 / 100 % zu),
+- Prüfposen (`AUDIT_GROUPS`): Teleporter (Ringe in mehreren Höhen und Drehungen, Blende 30° / 37° / ±60°), Türen (10 / 50 / 96 / 100 % zu, dazu halb und ganz verriegelt),
   Lüfter, Klappen (sieben Zwischenstände der Folge und zu), Riegel (−3° / 93°), Drehteller mit Backen und Ritzel, Greifer, Revolver, dazu Flügel, Schüssel und Arme.
   Jedes bewegliche Teil prüft der Bau außerdem einzeln über seinen Vertragsbereich. Neue bewegliche Teile bekommen ihre Posen in `AUDIT_GROUPS`.
 - Die gebackene Verdeckung schwächt `Station.lighten` ab (lange Flächen kaum, nie unter 0,72), sonst werden große Wände und LOD1 grau.

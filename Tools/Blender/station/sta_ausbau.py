@@ -440,7 +440,7 @@ def beam_stand(r, p):
         t.beam_box((e * 0.28, 0.06, -0.14), (e * 0.05, 0.86, -0.12), 0.045, "st_metal", 0)
     t.tube((0, y, -0.10), (0, y, 0.0), 0.50, "st_shade", 36, chamfer=0.012, lv=1)
     if t.lod == 0:
-        for a, b, c, z in ((0.40, 0.47, "st_orange", 0.012), (0.27, 0.40, "st_white", 0.008), (0.20, 0.27, "st_orange", 0.012), (0.08, 0.20, "st_white", 0.008)):
+        for a, b, c, z in ((0.40, 0.47, "st_orange", 0.012), (0.265, 0.405, "st_white", 0.008), (0.20, 0.27, "st_orange", 0.012), (0.075, 0.205, "st_white", 0.008)):
             t.ring((0, y, 0), Z, a, b, -0.01, z, c, 36, 0.0)
         t.tube((0, y, -0.01), (0, y, 0.014), 0.08, "glow_mint", 18, chamfer=0)
         for k in range(4):

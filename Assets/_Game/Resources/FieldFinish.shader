@@ -12,7 +12,7 @@ Shader "Planet Harvest/Field Finish"
     // Forward pass in Assets/_Game/Art/Shaders/FieldFinish.hlsl (shared with Field Finish Worn), lighting from
     // Assets/_Game/Art/Shaders/PlanetToon.hlsl.
     // _Glow lifts colours for crystals and status lights (bloom).
-    // Classes 13-22 of the shader (uv1.x = 14-23) are the surfaces of the station (panel, floor, fabric, solar cells, foil,
+    // Classes 13-23 of the shader (uv1.x = 14-24) are the surfaces of the station (panel, floor, fabric, solar cells, foil,
     // screens, hazard stripes). Here they look like painted metal (foil: bare metal); their textures, wear and ink lines
     // belong to Resources/FieldFinishStation.shader.
     Properties

@@ -19,7 +19,7 @@ SHELLS = {                              # shield plates of a room: (rows along, 
     "Cupola": (2, 6, 30.0), "Tools": (4, 6, 30.0), "Upgrades": (3, 8, 22.5), "Quarters": (3, 6, 30.0)}
 RAIL = {"Tools": 45, "Upgrades": 45, "Quarters": 135, "Cupola": 135}                # hand rail of a room: the way from the airlock over the hull
 HATCH = {"Tools": (8, 5.60), "Upgrades": (12, 13.20), "Quarters": (172, 9.11), "Cupola": (172, 5.67)}     # maintenance hatch of a room: (degrees, w)
-ENDS = {"Cupola": (0.36, 1.88, 0.32), "Upgrades": (1.0, 2.2, 1.0), "Tools": (0.72, 1.50, 0.75), "Quarters": (0.72, 1.50, 0.75)}    # how far the hull goes on behind a room, radius there, length of its cone
+ENDS = {"Cupola": (0.40, 1.88, 0.31), "Upgrades": (1.0, 2.2, 0.93), "Tools": (0.72, 1.50, 0.75), "Quarters": (0.72, 1.50, 0.75)}    # how far the hull goes on behind a room, radius there, length of its cone
 ROWS = {r.name: (HULL_A.get(r.name, 3.72) + 0.48, r.b + ENDS[r.name][0] - ENDS[r.name][2] - 0.10) for r in L.ROOMS}     # where the plates of a room start and end
 ROUND = 72                              # facets round the barrel of a room
 PORT_HALF = 22.0                        # half width in degrees of the bays of the node in which the docking ports stand
@@ -209,7 +209,7 @@ def node(p):
     R, e = L.NODE_RADIUS, L.NODE_END
     core = "st_seam" if h.lod == 0 else "st_white"
     out = R if h.lod == 0 else R + LIFT
-    side = 1.86                         # half length of the cut-out
+    side = 1.915                        # half length of the cut-out: clear of the cassettes of the doors
     for s in (-1, 1):
         h.pierced(circle(2.22), (0, NECK_Y - L.NODE_AXIS_Y), BULK_R, *sorted((s * (e - 0.055), s * (e - 0.040))), "st_shade", 32, 2)
         prof = [(2.16, s * e), (R - 0.55, s * e), (out, s * (e - 0.55)), (out, s * side), (out - 0.12, s * side), (out - 0.12, s * (e - 0.62)),
@@ -240,14 +240,14 @@ def node(p):
                 continue
             f.plate(face, 2.58, 2.655, "st_shell", 0.0, lv=1)       # hollow between the two faces: the cassette of the sliding door stands there
             f.plate(face, 2.845, 3.42, "st_shell", 0.03, lv=1)
-            for v0, v1 in ((lo + 0.012, -0.13), (2.50, hi - 0.012)):
+            for v0, v1 in ((lo + 0.012, -0.13), (2.56, hi - 0.012)):
                 f.span(sorted((sx * 1.024, sx * (wide - 0.362))), (v0, v1), (2.62, 2.88), "st_shell", 0.0, lv=1)
             f.span(sorted((sx * 1.93, sx * (wide - 0.012))), (lo + 0.366, hi - 0.366), (2.625, 2.875), "st_shell", 0.0, lv=1)
             for v, e in ((lo, 1), (hi, -1)):                        # the two sloped corners
                 f.plate([(sx * (wide - 0.40), v + e * 0.018), (sx * (wide - 0.356), v + e * 0.018), (sx * (wide - 0.018), v + e * 0.356), (sx * (wide - 0.018), v + e * 0.40),
                          (sx * (wide - 0.07), v + e * 0.40), (sx * (wide - 0.40), v + e * 0.07)], 2.63, 2.87, "st_shell", 0.0, lv=1)
-        f.span((-1.03, 1.03), (2.64, hi - 0.004), (2.584, 3.416), "st_shell", 0.0, lv=2)
-        f.span((-1.03, 1.03), (lo + 0.004, -0.19), (2.584, 3.416), "st_shell", 0.0, lv=2)
+        f.span((-1.06, 1.06), (2.64, hi - 0.012), (2.588, 3.412), "st_shell", 0.0, lv=2)
+        f.span((-1.06, 1.06), (lo + 0.012, -0.19), (2.588, 3.412), "st_shell", 0.0, lv=2)
         if f.lod == 0:
             for sx in (-1, 1):                              # one cover over the cassette of the sliding door
                 f.span((sx * (wide - 0.015), sx * (wide + 0.022)), (lo + 0.42, hi - 0.42), (2.62, 2.84), "st_white", 0.0)
@@ -291,22 +291,26 @@ def dome(p):
     # collar the dome stands on
     f.turned([(L.DOME_OUT * k - 0.05, 0.17), (1.97, 0.17), (1.97, 0.35), (1.86, 0.42), (L.DOME_OUT * k + 0.02, 0.42)], "st_frame", 48, closed=True, lv=2)
     from sta_kuppel import HOLE, LINING, REVEAL, inset, panels
-    for frame, outline, glass, _ in panels(room_pen(p, room, False)):
+    for frame, outline, glass, ring in panels(room_pen(p, room, False)):
         thick = 0.11
         if frame.lod == 2:                              # no rooms behind the panes on this level
             frame.plate(outline, 0.0, thick, "st_shell", 0, lv=2)
             frame.plate(glass, thick - 0.01, thick + 0.02, "st_screen", 0, lv=2)
             continue
+        if ring:                                        # the foot stands before the wall of the room, not in it
+            (x0, y0), (x1, y1), (x2, y2), (x3, y3) = outline
+            t = 0.0365 / (y2 - y1)
+            outline = [(x0 + (x3 - x0) * t, y0 + 0.0365), (x1 + (x2 - x1) * t, y1 + 0.0365), (x2, y2), (x3, y3)]
         frame.pierced(outline, (0, 0), inset(glass, -HOLE), LINING + 0.002, thick, "st_shell", lv=2)        # lining and sleeves: sta_kuppel.dome_inside
-        frame.pierced(inset(glass, -0.062), (0, 0), inset(glass, -REVEAL[0]), thick - 0.03, thick + 0.06, "st_frame", lv=1, bevel=0.008)
+        frame.pierced(inset(glass, -0.062), (0, 0), inset(glass, -REVEAL[1] - 0.0025), thick - 0.03, thick + 0.06, "st_frame", lv=1, bevel=0.008)
     # ribs over the joints of the panels
     o, i = L.DOME_OUT * k, L.DOME_IN * k
     for a in range(0, 360, 60):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        f.rail([(c * (o + 0.03), s * (o + 0.03), 0.10), (c * (i + 0.02), s * (i + 0.02), L.DOME_DEPTH + 0.108)], 0.055, "st_frame", 0.0, 8, lv=1)
+        f.rail([(c * (o + 0.03), s * (o + 0.03), 0.10), (c * (i + 0.02), s * (i + 0.02), L.DOME_DEPTH + 0.108)], 0.040, "st_frame", 0.0, 8, lv=1)
         c2, s2 = math.cos(math.radians(a + 60)), math.sin(math.radians(a + 60))
-        f.rail([(c * i, s * i, L.DOME_DEPTH + 0.075), (c2 * i, s2 * i, L.DOME_DEPTH + 0.075)], 0.045, "st_frame", 0.0, 8, lv=1)
-        f.tube((c * i, s * i, L.DOME_DEPTH + 0.02), (c * i, s * i, L.DOME_DEPTH + 0.155), 0.078, "st_shade", 10, chamfer=0, lv=0)     # caps on the corners
+        f.rail([(c * i, s * i, L.DOME_DEPTH + 0.098), (c2 * i, s2 * i, L.DOME_DEPTH + 0.098)], 0.040, "st_frame", 0.0, 8, lv=1)
+        f.tube((c * i, s * i, L.DOME_DEPTH + 0.09), (c * i, s * i, L.DOME_DEPTH + 0.155), 0.056, "st_shade", 10, chamfer=0, lv=0)     # caps on the corners
 
 
 def shutters(r, p):
@@ -350,12 +354,12 @@ def shutters(r, p):
             continue
         q.plate([(-half(0.10) + 0.05, 0.10), (half(0.10) - 0.05, 0.10), (half(0.16) - 0.05, 0.16), (-half(0.16) + 0.05, 0.16)], 0.014, 0.026, "st_hazard", 0.0, lv=0)
         for e in (-1, 1):                                       # stiffeners inside, knuckles and straps
-            q.beam_box((e * 0.30, 0.02, -0.030), (e * 0.24, y1 - 0.05, -0.030), 0.040, "st_frame", 0)
-            q.box((e * 0.30, 0.055, 0.0), (0.084, 0.09, 0.060), "st_frame", bevel=0, lv=0)
+            q.beam_box((e * 0.30, 0.03, -0.031), (e * 0.24, y1 - 0.05, -0.031), 0.040, "st_frame", 0)
+            q.box((e * 0.30, 0.050, 0.0), (0.084, 0.08, 0.064), "st_frame", bevel=0, lv=0)
             q.tube((e * 0.25, 0, 0), (e * 0.35, 0, 0), 0.034, "st_frame", 10, chamfer=0, lv=0)
             for x in (0.215, 0.385):                            # brackets on the collar
                 t.span((e * x - 0.022, e * x + 0.022), (-0.030, 0.030), (L.COLLAR_W - w0 - 0.01, 0.030), "st_shade", 0.0, lv=0)
-        t.tube((-0.42, 0, 0), (0.42, 0, 0), 0.016, "st_metal", 8, chamfer=0, lv=0)
+        t.tube((-0.42, 0, 0), (0.44, 0, 0), 0.016, "st_metal", 8, chamfer=0, lv=0)
         t.tube((0.42, 0, 0), (0.56, 0, 0), 0.034, "st_dark", 10, chamfer=0, lv=0)                       # motor
         t.span((0.45, 0.53), (-0.026, 0.026), (L.COLLAR_W - w0 - 0.01, 0.0), "st_shade", 0.0, lv=0)
     # cover of the middle pane, folded straight out on the upper leaf

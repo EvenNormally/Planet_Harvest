@@ -7,13 +7,13 @@ namespace PlanetHarvest.Station
     public enum DoorSign { Shut = 0, Moving = 1, Open = 2 }
 
     /// <summary>
-    /// Small signs of life of the station (pure): the lamp of a door changes before its leaves move, the screens of a desk wake for
+    /// Small signs of life of the station (pure): the lamp of a door says whether it moves, the screens of a desk wake for
     /// whoever steps up to it, a shipment that reaches the dock rises as a light beside the hologram. Only pictures.
     /// </summary>
     public static class StationLifeRules
     {
-        /// <summary>Seconds a door takes to unlock before it slides, and a desk to wake.</summary>
-        public const float DoorUnlock = .08f, DeskWake = .4f;
+        /// <summary>Seconds a desk takes to wake.</summary>
+        public const float DeskWake = .4f;
         /// <summary>Glow of the screens of a desk at rest (1 = awake).</summary>
         public const float DeskRest = .2f;
         /// <summary>Seconds the light of a shipment rises, and how often the status board blinks meanwhile.</summary>

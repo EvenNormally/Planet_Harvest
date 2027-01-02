@@ -18,7 +18,7 @@ namespace PlanetHarvest.Art
 
         // Order is a contract with StationLayer in FieldFinish.hlsl.
         public const int WallPanel = 0, HullPlate = 1, Floor = 2, Fabric = 3, Solar = 4, Foil = 5, Screen = 6, Hazard = 7,
-            ScreenPlan = 8, ScreenCurves = 9, ScreenDials = 10, LayerCount = 11;
+            ScreenPlan = 8, ScreenCurves = 9, ScreenDials = 10, Door = 11, LayerCount = 12;
 
         private static readonly int ArrayId = Shader.PropertyToID("_StationTex");
         private static readonly int DetailId = Shader.PropertyToID("_PH_StationDetail");
@@ -83,7 +83,7 @@ namespace PlanetHarvest.Art
                     {
                         WallPanel => WallPanelAt(u, v), HullPlate => HullPlateAt(u, v), Floor => FloorAt(u, v),
                         Fabric => FabricAt(u, v), Solar => SolarAt(u, v), Foil => FoilAt(u, v), Hazard => HazardAt(u, v),
-                        ScreenPlan => ScreenPlanAt(u, v), ScreenCurves => ScreenCurvesAt(u, v), ScreenDials => ScreenDialsAt(u, v),
+                        ScreenPlan => ScreenPlanAt(u, v), ScreenCurves => ScreenCurvesAt(u, v), ScreenDials => ScreenDialsAt(u, v), Door => DoorAt(u, v),
                         _ => ScreenAt(u, v)
                     };
                     pixels[j * size + i] = new Color32(Byte(t.x), Byte(t.y), Byte(t.z), Byte(t.w));
@@ -121,6 +121,32 @@ namespace PlanetHarvest.Art
             float scuff = Scuffs(u, v, 28, 151) * Smooth(.50f, .72f, Noise(u, v, 8, 8, 23)) * (.3f + .7f * reach);
             float tone = .58f + (brushed - .5f) * .18f + (cloud - .5f) * .5f + (panel - 1) * .07f;
             return new Vector4(tone, Mathf.Max(joint * .8f, Mathf.Max(print * .35f, scuff * .2f)), 0, height);
+        }
+
+        /// <summary>
+        /// Leaf of a sliding door, 2.6 m: the tile begins at the foot of the leaf and its middle lies on the pivot, so the drawing knows
+        /// where the lock, the fields and the feet are. Two pin stripes, a stencil and flush screws; paint rubbed by hands at the
+        /// height of the lock, long hairlines from sliding in the slot, boots at the bottom.
+        /// </summary>
+        private static Vector4 DoorAt(float u, float v)
+        {
+            const float tile = 2.6f;
+            float x = (u < .5f ? u : u - 1) * tile, y = v * tile, side = Mathf.Abs(x);
+            // Pin stripes above and below the band of the lock.
+            float stripe = Mathf.Max(Band(y, 1.497f, .0045f), Band(y, .942f, .0045f)) * (1 - Smooth(.30f, .31f, side));
+            float print = Lettering(x + .21f, y - 1.322f, .16f, .030f, 6, 91);
+            // A screw every 31 cm up both edges of the leaf, on the rim between fields and edge.
+            float screw = Length(side - .352f, Repeat((y - .25f) / .3125f + .5f) * .3125f - .15625f);
+            float head = 1 - Smooth(.0060f, .0100f, screw), rim = Band(screw, .0115f, .0030f);
+
+            float cloud = Noise(u, v, 5, 5, 61) * .6f + Noise(u, v, 15, 15, 67) * .4f, brushed = Noise(u, v, 9, 200, 71);
+            // Hands find the door at the height of the lock: rubbed paint across the whole band.
+            float hands = Scuffs(u, v, 36, 73) * (1 - Smooth(.12f, .30f, Mathf.Abs(y - 1.19f)));
+            float slide = Smooth(.80f, .92f, Noise(u, v, 3, 340, 79)) * Smooth(.45f, .70f, Noise(u, v, 4, 4, 83));
+            float boots = Scuffs(u, v, 30, 157) * (1 - Smooth(.30f, .70f, y)) * Smooth(.40f, .60f, Noise(u, v, 7, 7, 89));
+            float tone = .56f + (brushed - .5f) * .16f + (cloud - .5f) * .5f - .10f * (1 - Smooth(.05f, .40f, y));
+            float lines = Mathf.Max(Mathf.Max(stripe * .55f, print * .6f), Mathf.Max(rim * .5f, Mathf.Max(hands * .3f, Mathf.Max(slide * .20f, boots * .3f))));
+            return new Vector4(tone, lines, 0, .6f + .3f * head - .5f * rim);
         }
 
         /// <summary>Hull, 2 m: two staggered rows of plates 2 m × 1 m, fine seams, one large rivet in each corner, streaks.</summary>

@@ -264,10 +264,20 @@ namespace PlanetHarvest.Tests
 
             // Walking: from the teleporter through the door into the tool room, on the feet and without falling.
             mining.Place(CrewLocation.Station, hub.ToWorld(hub.Layout.Arrival), hub.ToWorld(Quaternion.LookRotation(Vector3.forward, Vector3.up)));
-            yield return new WaitForSeconds(.3f);
+            // The door is shut for whoever stands on the teleporter (#641) and out of the way once one reaches it.
+            yield return new WaitForSeconds(1.6f);
+            Assert.AreEqual(0, hub.DoorRun("Tools"), "shut and locked behind nobody");
+            game.Look(0);
+            if (GameDriver.EvidenceOn) yield return GameDriver.Evidence("station_tuer_zu");
             game.Hold(UnityEngine.InputSystem.Key.W);
-            yield return new WaitForSeconds(3);
+            float least = 1;
+            for (float until = Time.time + 3; Time.time < until;)
+            {
+                if (Mathf.Abs(hub.ToLocal(mining.transform.position).z - 2.75f) < .25f) least = Mathf.Min(least, StationDoorRules.Leaf(hub.DoorRun("Tools")));
+                yield return null;
+            }
             game.Release();
+            Assert.Greater(least, .8f, "nobody walks through a leaf");
             yield return new WaitForSeconds(.3f);
             Vector3 walked = hub.ToLocal(mining.transform.position);
             Assert.Greater(walked.z, 4.5f, "walked from the arrival node into the tool room");
@@ -293,6 +303,15 @@ namespace PlanetHarvest.Tests
             }
 
             if (!GameDriver.EvidenceOn) yield break;
+            foreach (float run in new[] { .2f, .55f, .75f })
+            {
+                mining.Place(CrewLocation.Station, hub.ToWorld(new Vector3(0, 1.1f, 0)), hub.ToWorld(Quaternion.LookRotation(Vector3.forward, Vector3.up)));
+                yield return new WaitForSeconds(1.6f);
+                mining.Place(CrewLocation.Station, hub.ToWorld(new Vector3(0, 1.1f, .95f)), hub.ToWorld(Quaternion.LookRotation(Vector3.forward, Vector3.up)));
+                game.Look(2);
+                while (hub.DoorRun("Tools") < run) yield return null;
+                yield return GameDriver.Evidence("station_tuer_" + Mathf.RoundToInt(run * 100), 0);
+            }
             yield return Picture(game, "station_ankunft", new Vector3(0, 1.1f, 1.8f), Vector3.back, 0);
             yield return Picture(game, "station_werkzeugraum", new Vector3(0, 1.1f, 4.6f), Vector3.forward, 0);
             yield return Picture(game, "station_werkzeug_halter", new Vector3(.7f, 1.1f, 7.6f), new Vector3(-1, 0, .45f), 4);

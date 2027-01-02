@@ -58,7 +58,7 @@ def dome_inside(q):
     room = L.CUPOLA
     for frame, outline, glass, _ in panels(q):
         frame.pierced(outline, (0, 0), inset(glass, -HOLE), 0.0, LINING, "st_shell", lv=1)
-        frame.pierced(inset(glass, -REVEAL[1]), (0, 0), glass, -0.02, SHELL + 0.078, "st_dark", lv=1)       # sleeve through the opening
+        frame.pierced(inset(glass, -REVEAL[1]), (0, 0), glass, -0.02, SHELL - 0.0325, "st_dark", lv=1)      # sleeve: ends just before the frame on the hull
         frame.pierced(inset(glass, -0.058), (0, 0), inset(glass, 0.003), -0.045, 0.02, "st_frame", lv=1)   # steel frame on the room side
     if q.lod > 1:
         return
@@ -67,7 +67,7 @@ def dome_inside(q):
     o, i = L.DOME_OUT * k, L.DOME_IN * k
     for a in range(0, 360, 60):                                 # strips over the joints of the lining
         c, s, c2, s2 = (g(math.radians(b)) for b in (a, a + 60) for g in (math.cos, math.sin))
-        f.rail([(c * o * 0.99, s * o * 0.99, 0.005), (c * i, s * i, L.DOME_DEPTH)], 0.022, "st_frame", 0, 6, 1)
+        f.rail([(c * o * 0.99, s * o * 0.99, 0.005), (c * i * 0.996, s * i * 0.996, L.DOME_DEPTH + 0.004)], 0.022, "st_frame", 0, 6, 1)
         f.rail([(c * i, s * i, L.DOME_DEPTH), (c2 * i, s2 * i, L.DOME_DEPTH)], 0.018, "st_frame", 0, 6, 1)
 
 

@@ -4,7 +4,8 @@ canopy and a closed white base."""
 from mathutils import Vector
 
 import station_layout as L
-from sta_innen import hatch, plinth, rack, room_shell, sign_plate, smooth
+from sta_innen import hatch, plinth, rack, room_shell, smooth
+from sta_tuer import sign_plate
 from station_kit import X, Z, end_pen, wall_pen
 
 HALF = L.TOOL_PITCH / 2
@@ -14,14 +15,15 @@ def niche(r, p, number, s, w):
     f = wall_pen(p, L.TOOLS, s, w)
     # base and shelf: one white body with a rounded front edge
     plinth(f, -HALF + 0.012, HALF - 0.012, 0.385)
-    f.plate_side([(-0.02, 0.10), (0.43, 0.10), (0.43, 0.755), (0.455, 0.785), (0.47, 0.815), (0.455, 0.845), (-0.02, 0.845)], -HALF + 0.004, HALF - 0.004, "st_white", 0.008, lv=1)
+    gap = 0.004 if f.lod == 0 else 0.0                      # from afar the niches are one wall
+    f.plate_side([(-0.02, 0.10), (0.43, 0.10), (0.43, 0.755), (0.455, 0.785), (0.47, 0.815), (0.455, 0.845), (-0.02, 0.845)], -HALF + gap, HALF - gap, "st_white", 0.008, lv=1)
     # alcove: white behind, one dark plate that the tool stands out against, white sides
     f.span((-HALF + 0.05, HALF - 0.05), (0.835, 2.07), (-0.02, 0.05), "st_shell", 0.0, lv=1)
     f.plate([(-0.64, 0.99), (-0.58, 0.93), (0.58, 0.93), (0.64, 0.99), (0.64, 1.89), (0.58, 1.95), (-0.58, 1.95), (-0.64, 1.89)], 0.03, 0.078, "st_cloth_dark", 0.012, lv=0)
     for k in (-1, 1):
-        f.span((k * (HALF - 0.052), k * (HALF - 0.004)), (0.84, 2.06), (-0.02, 0.33), "st_white", 0.0, lv=1)
+        f.span((k * (HALF - 0.052), k * (HALF - gap)), (0.84, 2.06), (-0.02, 0.33), "st_white", 0.0, lv=1)
     # canopy; its front stays plain: the game hangs its sign (1.25 x 0.42 m) there, 0.8 m above the tool
-    f.plate_side([(-0.02, 2.05), (0.40, 2.05), (0.47, 2.12), (0.47, 2.25), (0.36, 2.34), (-0.02, 2.34)], -HALF + 0.004, HALF - 0.004, "st_white", 0.012, lv=1)
+    f.plate_side([(-0.02, 2.05), (0.40, 2.05), (0.47, 2.12), (0.47, 2.25), (0.36, 2.34), (-0.02, 2.34)], -HALF + gap, HALF - gap, "st_white", 0.012, lv=1)
     if f.lod == 0:
         for k in (-1, 1):                                           # cradle arms: round foot, bar, soft hook with an orange lip
             c = Vector((k * 0.27, L.TOOL_Y - 0.02, 0.0))

@@ -7,6 +7,7 @@ import sta_huelle
 import sta_kuppel
 import sta_quartier
 import sta_traeger
+import sta_tuer
 import sta_werkzeug
 
 NAME = "OrbitalStation"
@@ -79,8 +80,7 @@ AUDIT_GROUPS = (
         *(dict(name=f"alle auf {h}", slides=lift(h, h, h), turns=dict(zip(PAD_RINGS, (11, -40, 68)), ST_PadIris=-60)) for h in (0.95, 1.9)),
         dict(name="gestaffelt ab", slides=lift(0.0, 0.95, 1.9), turns=dict(zip(PAD_RINGS, (90, 45, -19)), ST_PadIris=30)),
         dict(name="Blende", turns={"ST_PadIris": 37}))},
-    {"name": "Tueren", "poses": tuple(dict(name=f"zu {k}", slides={f"ST_Door_{o.name}_{n}": tuple(c * L.DOOR_SLIDE * k for c in L.turn(o, -s, 0, 0))
-                                                                  for o in L.ROOMS for n, s in (("L", -1), ("R", 1))}) for k in (0.1, 0.5, 1.0))},
+    {"name": "Tueren", "poses": tuple(sta_tuer.pose(*k) for k in ((0.1, 0), (0.5, 0), (0.96, 0), (1.0, 0), (1.0, 0.5), (1.0, 1.0)))},
     {"name": "Schuessel", "poses": (dict(name="nickt vor", turns={"ST_Dish": ((1, 0, 0), 8.0)}), dict(name="nickt zurueck", turns={"ST_Dish": ((1, 0, 0), -5.0)}))},
     {"name": "Luefter", "poses": tuple(dict(name=f"alle {a}", turns={f"ST_Fan_{i:02d}": a for i in range(1, 5)}) for a in (25, 70))},
 )
@@ -92,6 +92,10 @@ VIEWS = (
     ("aussen_module", (20, 13, -23), (0.5, 1.5, 2.5), 42),
     ("aussen_unten", (-18, -11, -20), (-2, 1.5, 3), 46),
     ("innen_ankunft", (2.0, 1.75, -2.0), (-1.6, 1.15, 1.9), 72),
+    ("innen_tuer_zu", (0.25, 1.62, -0.6), (0.05, 1.35, 2.75), 62, (), sta_tuer.pose(1.0, 1.0)),
+    ("innen_tuer_halb", (-0.9, 1.62, -0.3), (0.15, 1.3, 2.75), 62, (), sta_tuer.pose(0.55)),
+    ("innen_tuer_schloss", (0.45, 1.5, 1.35), (0.02, 1.2, 2.75), 52, (), sta_tuer.pose(1.0, 1.0)),
+    ("innen_tuer_raum", (-4.9, 1.7, 1.1), (-3.0, 1.35, -0.1), 74, (), sta_tuer.pose(0.9)),
     ("innen_teleporter", (1.55, 1.95, 1.75), (-0.35, 0.55, -1.1), 78),
     ("innen_teleporter_boden", (0.0, 2.35, 1.15), (0.0, 0.0, -0.45), 74),
     ("innen_projektor", (-0.9, 1.35, 1.3), (0.25, 2.9, -0.35), 74),

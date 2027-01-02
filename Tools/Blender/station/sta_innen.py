@@ -7,6 +7,7 @@ import math
 from mathutils import Vector
 
 import station_layout as L
+from sta_tuer import ACCENT, GLOW, door_frame
 from station_kit import K, Pen, X, Y, Z, axis_frame, bone_frame, dice, end_pen, room_pen, trs, wall_pen
 
 WALL = 0.06
@@ -143,7 +144,7 @@ def lining(q, hw, h, ch, a, b, floor_step=2.4, cols=4, wells=()):
     for s in (-1, 1):
         q.span((s * hw, s * (hw + WALL)), (-0.10, vw + 0.01), (a - 0.05, b + 0.05), "st_shell", 0.0, lv=1)
         if ch:
-            q.plate([(s * hw, vw - 0.012), (s * (hw - ch - 0.012), h), (s * (hw - ch + 0.03), h + 0.06), (s * (hw + 0.05), vw + 0.03)], a - 0.05, b + 0.05, "st_white", 0.0, lv=1)
+            q.plate([(s * hw, vw - 0.012), (s * (hw - ch - 0.012), h), (s * (hw - ch + 0.03), h + 0.045), (s * (hw + 0.05), vw + 0.03)], a - 0.05, b + 0.05, "st_white", 0.0, lv=1)
     if q.lod or not wells:
         q.span((-(hw - ch), hw - ch), (h, h + WALL), (a - 0.05, b + 0.05), "st_shell", 0.0, lv=1)
         return
@@ -258,7 +259,7 @@ def _door(f, u, v, z, color="st_white"):
 
 def _cabinet(f, iw, lo, hi, z, lower="st_white", upper="st_white"):
     """Doors below and above the dark grip channel that runs across the rack; wide racks have two bays."""
-    f.span((-iw + 0.005, iw - 0.005), (GRIP_Y - GRIP - 0.01, GRIP_Y + GRIP + 0.01), (z - 0.01, z + 0.006), "st_frame", 0.0)
+    f.span((-iw + 0.008, iw - 0.008), (GRIP_Y - GRIP - 0.01, GRIP_Y + GRIP + 0.01), (z - 0.01, z + 0.006), "st_frame", 0.0)
     n = 2 if iw > 0.85 else 1
     for i in range(n):
         u = (-iw + 2 * iw / n * i, -iw + 2 * iw / n * (i + 1))
@@ -342,18 +343,6 @@ def _plants(f, rnd, iw, lo, hi, z):
 
 
 # ------------------------------------------------------------------ doors and signs: frame on the wall, z into the room
-def door_frame(f, glow="glow_mint", accent="st_mint"):
-    """Heavy plain frame round a door opening with a light line; the opening itself stays 1.8 x 2.5 m."""
-    a, out = DW + 0.006, DW + 0.13
-    top = DH + 0.006
-    for s in (-1, 1):
-        f.span((s * a, s * out), (0.0, top), (-0.03, 0.065), "st_frame", 0.012, lv=1)
-        f.plate([(s * (out - 0.004), 0.004), (s * (out + 0.055), 0.004), (s * (out + 0.055), DH - 0.05), (s * (out - 0.004), DH + 0.006)], -0.02, 0.035, "st_band", 0.0, lv=0)
-        f.box((s * (a + 0.055), 1.25, 0.066), (0.022, 1.9, 0.012), glow, bevel=0, lv=0)
-    f.span((-out, out), (top - 0.001, DH + 0.10), (-0.03, 0.07), "st_frame", 0.012, lv=1)
-    f.box((0, DH + 0.05, 0.070), (1.5, 0.022, 0.014), glow, bevel=0, lv=0)
-
-
 def tunnel(q, a, b):
     """Lined passage between two rooms (frame of the room behind it)."""
     a, b = a - 0.012, b + 0.012
@@ -375,15 +364,6 @@ def tunnel(q, a, b):
     q.box((0, DH - 0.004, (a + b) / 2), (0.5, 0.02, (b - a) * 0.7), "glow_panel", bevel=0, lv=0)
 
 
-def sign_plate(f, wide=1.75, accent="st_mint"):
-    """Dark plate the game writes the name of the room on; its middle = the sign anchor."""
-    y = L.SIGN_Y
-    f.box((0, y, 0.012), (wide, 0.27, 0.05), "st_frame", bevel=0.01, lv=1)
-    f.box((0, y, 0.033), (wide - 0.05, 0.22, 0.02), "st_screen", bevel=0, lv=1)
-    for s in (-1, 1):
-        f.box((s * (wide / 2 + 0.035), y, 0.015), (0.05, 0.27, 0.05), accent, bevel=0, lv=0)
-
-
 def room_shell(r, p, room, key, end="wall", keep=(), cols=4, glow="glow_panel"):
     """Everything of a room that is the same everywhere. end = wall | open (the caller builds the far wall)."""
     q = room_pen(p, room)
@@ -398,7 +378,7 @@ def room_shell(r, p, room, key, end="wall", keep=(), cols=4, glow="glow_panel"):
     ribs(q, room.half, room.high, room.chamfer, a + 0.02, b - 0.02, keep=keep)
     ceiling(q, room.half, room.high, room.chamfer, a + 0.02, b - 0.02, key, keep=keep)
     f = end_pen(p, room, a, False)
-    door_frame(f)
+    door_frame(f, GLOW[ACCENT[room.name]], ACCENT[room.name])
     if p.tool.lod == 0:                                     # one large plate on a dark skirting left and right of the door
         for s in (-1, 1):
             lo, hi = sorted((s * (DW + 0.20), s * (room.half - 0.02)))
