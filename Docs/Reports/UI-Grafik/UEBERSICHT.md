@@ -4,7 +4,9 @@ Links steht der Ausgangsstand `59362e43`, rechts der Stand des Grafikzweigs. Die
 
 [Stand und Prüfungen](../../STAND_2027-01-02.md) · [Stilblatt](../../Art/Referenzen/UI/Stilblatt_Grafik.png) · [Quellen](../../Art/Quellen/UI/)
 
-Die beiden Verzeichnisse enthalten 16 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+Die beiden Verzeichnisse enthalten 32 Spielaufnahmen je Stand und elf Kontrollblätter. Im [alten](vorher/icon-sheet.txt) und [neuen Verzeichnis der Icons](nachher/icon-sheet.txt) stehen die Positionen aller 157 Motive.
+
+[Sortierer](#ui-sorter) · [Zusammenführer](#ui-merger)
 
 ## Symbole und Bilder
 
@@ -27,6 +29,8 @@ Die beiden Verzeichnisse enthalten 16 Spielaufnahmen je Stand und elf Kontrollbl
 | Gehäuse · Blatt 2 | [![Gehäuse · Blatt 2 vorher](vorher/ui-casing-2.png)](vorher/ui-casing-2.png) | [![Gehäuse · Blatt 2 nachher](nachher/ui-casing-2.png)](nachher/ui-casing-2.png) |
 | Gehäuse · Blatt 3 | [![Gehäuse · Blatt 3 vorher](vorher/ui-casing-3.png)](vorher/ui-casing-3.png) | [![Gehäuse · Blatt 3 nachher](nachher/ui-casing-3.png)](nachher/ui-casing-3.png) |
 
+<a id="ui-sorter"></a>
+
 ## Sortierer
 
 | Ansicht | Vorher | Nachher |
@@ -47,3 +51,26 @@ Die beiden Verzeichnisse enthalten 16 Spielaufnahmen je Stand und elf Kontrollbl
 | Sortierer · Splitten · EN | [![Sortierer · Splitten · EN vorher](vorher/Sorter_Splitten_en.jpg)](vorher/Sorter_Splitten_en.jpg) | [![Sortierer · Splitten · EN nachher](nachher/Sorter_Splitten_en.jpg)](nachher/Sorter_Splitten_en.jpg) |
 | Sortierer · Verbunden · DE | [![Sortierer · Verbunden · DE vorher](vorher/Sorter_Verbunden_de.jpg)](vorher/Sorter_Verbunden_de.jpg) | [![Sortierer · Verbunden · DE nachher](nachher/Sorter_Verbunden_de.jpg)](nachher/Sorter_Verbunden_de.jpg) |
 | Sortierer · Verbunden · EN | [![Sortierer · Verbunden · EN vorher](vorher/Sorter_Verbunden_en.jpg)](vorher/Sorter_Verbunden_en.jpg) | [![Sortierer · Verbunden · EN nachher](nachher/Sorter_Verbunden_en.jpg)](nachher/Sorter_Verbunden_en.jpg) |
+
+<a id="ui-merger"></a>
+
+## Zusammenführer
+
+| Ansicht | Vorher | Nachher |
+| --- | --- | --- |
+| Zusammenführer · Übersicht · DE | [![Zusammenführer · Übersicht · DE vorher](vorher/Merger_de.jpg)](vorher/Merger_de.jpg) | [![Zusammenführer · Übersicht · DE nachher](nachher/Merger_de.jpg)](nachher/Merger_de.jpg) |
+| Zusammenführer · Übersicht · EN | [![Zusammenführer · Übersicht · EN vorher](vorher/Merger_en.jpg)](vorher/Merger_en.jpg) | [![Zusammenführer · Übersicht · EN nachher](nachher/Merger_en.jpg)](nachher/Merger_en.jpg) |
+| Zusammenführer · Anteil · DE | [![Zusammenführer · Anteil · DE vorher](vorher/Merger_Anteil_de.jpg)](vorher/Merger_Anteil_de.jpg) | [![Zusammenführer · Anteil · DE nachher](nachher/Merger_Anteil_de.jpg)](nachher/Merger_Anteil_de.jpg) |
+| Zusammenführer · Anteil · EN | [![Zusammenführer · Anteil · EN vorher](vorher/Merger_Anteil_en.jpg)](vorher/Merger_Anteil_en.jpg) | [![Zusammenführer · Anteil · EN nachher](nachher/Merger_Anteil_en.jpg)](nachher/Merger_Anteil_en.jpg) |
+| Zusammenführer · Eingang · DE | [![Zusammenführer · Eingang · DE vorher](vorher/Merger_Eingang_de.jpg)](vorher/Merger_Eingang_de.jpg) | [![Zusammenführer · Eingang · DE nachher](nachher/Merger_Eingang_de.jpg)](nachher/Merger_Eingang_de.jpg) |
+| Zusammenführer · Eingang · EN | [![Zusammenführer · Eingang · EN vorher](vorher/Merger_Eingang_en.jpg)](vorher/Merger_Eingang_en.jpg) | [![Zusammenführer · Eingang · EN nachher](nachher/Merger_Eingang_en.jpg)](nachher/Merger_Eingang_en.jpg) |
+| Zusammenführer · Fluss · DE | [![Zusammenführer · Fluss · DE vorher](vorher/Merger_Fluss_de.jpg)](vorher/Merger_Fluss_de.jpg) | [![Zusammenführer · Fluss · DE nachher](nachher/Merger_Fluss_de.jpg)](nachher/Merger_Fluss_de.jpg) |
+| Zusammenführer · Fluss · EN | [![Zusammenführer · Fluss · EN vorher](vorher/Merger_Fluss_en.jpg)](vorher/Merger_Fluss_en.jpg) | [![Zusammenführer · Fluss · EN nachher](nachher/Merger_Fluss_en.jpg)](nachher/Merger_Fluss_en.jpg) |
+| Zusammenführer · Gesperrt · DE | [![Zusammenführer · Gesperrt · DE vorher](vorher/Merger_Gesperrt_de.jpg)](vorher/Merger_Gesperrt_de.jpg) | [![Zusammenführer · Gesperrt · DE nachher](nachher/Merger_Gesperrt_de.jpg)](nachher/Merger_Gesperrt_de.jpg) |
+| Zusammenführer · Gesperrt · EN | [![Zusammenführer · Gesperrt · EN vorher](vorher/Merger_Gesperrt_en.jpg)](vorher/Merger_Gesperrt_en.jpg) | [![Zusammenführer · Gesperrt · EN nachher](nachher/Merger_Gesperrt_en.jpg)](nachher/Merger_Gesperrt_en.jpg) |
+| Zusammenführer · Priorität · DE | [![Zusammenführer · Priorität · DE vorher](vorher/Merger_Prioritaet_de.jpg)](vorher/Merger_Prioritaet_de.jpg) | [![Zusammenführer · Priorität · DE nachher](nachher/Merger_Prioritaet_de.jpg)](nachher/Merger_Prioritaet_de.jpg) |
+| Zusammenführer · Priorität · EN | [![Zusammenführer · Priorität · EN vorher](vorher/Merger_Prioritaet_en.jpg)](vorher/Merger_Prioritaet_en.jpg) | [![Zusammenführer · Priorität · EN nachher](nachher/Merger_Prioritaet_en.jpg)](nachher/Merger_Prioritaet_en.jpg) |
+| Zusammenführer · Vier Eingänge · DE | [![Zusammenführer · Vier Eingänge · DE vorher](vorher/Merger_Vier_de.jpg)](vorher/Merger_Vier_de.jpg) | [![Zusammenführer · Vier Eingänge · DE nachher](nachher/Merger_Vier_de.jpg)](nachher/Merger_Vier_de.jpg) |
+| Zusammenführer · Vier Eingänge · EN | [![Zusammenführer · Vier Eingänge · EN vorher](vorher/Merger_Vier_en.jpg)](vorher/Merger_Vier_en.jpg) | [![Zusammenführer · Vier Eingänge · EN nachher](nachher/Merger_Vier_en.jpg)](nachher/Merger_Vier_en.jpg) |
+| Zusammenführer · Voll · DE | [![Zusammenführer · Voll · DE vorher](vorher/Merger_Voll_de.jpg)](vorher/Merger_Voll_de.jpg) | [![Zusammenführer · Voll · DE nachher](nachher/Merger_Voll_de.jpg)](nachher/Merger_Voll_de.jpg) |
+| Zusammenführer · Voll · EN | [![Zusammenführer · Voll · EN vorher](vorher/Merger_Voll_en.jpg)](vorher/Merger_Voll_en.jpg) | [![Zusammenführer · Voll · EN nachher](nachher/Merger_Voll_en.jpg)](nachher/Merger_Voll_en.jpg) |

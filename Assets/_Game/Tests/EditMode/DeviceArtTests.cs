@@ -46,6 +46,34 @@ namespace PlanetHarvest.Tests
             CollectionAssert.IsSubsetOf(new[] { "Sortierer/Hopper", "Sortierer/Manifold", "Sortierer/Outlet" }, paths);
         }
 
+        [TestCase(typeof(MergerPart), MergerPart.PartName + "/Glas/" + MergerPart.RowPrefix + "0", "Sortierer/Outlet", MergerPart.PartName + "/Einstellungen/" + MergerPart.RowPrefix + "0")]
+        public void DeviceBuildsWithItsPaintedPartAndWithoutTheLibrary(System.Type face, string paintedPath, string image, string originalPath)
+        {
+            var before = GameIcons.Library;
+            var root = new GameObject("Test", typeof(RectTransform));
+            try
+            {
+                GameIcons.Library = AssetDatabase.LoadAssetAtPath<IconLibrary>(Icons);
+                var part = (DevicePart)System.Activator.CreateInstance(face);
+                part.Initialize(null, null, (RectTransform)root.transform, 0, 0, part.Size.x, part.Size.y);
+                var painted = root.transform.Find(paintedPath);
+                Assert.IsNotNull(painted, paintedPath);
+                var sprite = DeviceArtLibrary.Get(image);
+                Assert.IsNotNull(sprite, image);
+                Assert.AreSame(sprite, painted.GetComponent<UnityEngine.UI.Image>().sprite);
+                Object.DestroyImmediate(root.transform.GetChild(0).gameObject);
+                GameIcons.Library = null;
+                var fallback = (DevicePart)System.Activator.CreateInstance(face);
+                fallback.Initialize(null, null, (RectTransform)root.transform, 0, 0, fallback.Size.x, fallback.Size.y);
+                Assert.IsNotNull(root.transform.Find(originalPath), originalPath);
+            }
+            finally
+            {
+                GameIcons.Library = before;
+                Object.DestroyImmediate(root);
+            }
+        }
+
         [Test]
         public void AnIncompleteSorterUsesTheOriginalRowsAndPipesTogether()
         {

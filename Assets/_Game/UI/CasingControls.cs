@@ -799,7 +799,7 @@ namespace PlanetHarvest.UI
             plate.name = name;
             plate.raycastTarget = true;
             CasingKit.Slice(plate, CasingArt.Key);
-            var button = DropdownButton(plate, plate);
+            var button = SurfaceButton(plate, plate, ButtonVoice.Tab);
             var content = (RectTransform)new GameObject("Inhalt", typeof(RectTransform)).transform;
             content.SetParent(plate.rectTransform, false);
             CasingKit.Stretch(content, 0, 0, 0, 0);
@@ -820,7 +820,7 @@ namespace PlanetHarvest.UI
             return dropdown;
         }
 
-        private static Button DropdownButton(Image plate, Image graphic)
+        private static Button SurfaceButton(Image plate, Image graphic, ButtonVoice voice)
         {
             var button = plate.gameObject.AddComponent<Button>();
             button.targetGraphic = graphic;
@@ -832,7 +832,22 @@ namespace PlanetHarvest.UI
             colors.colorMultiplier = 1;
             colors.fadeDuration = .07f;
             button.colors = colors;
-            ButtonSound.Give(button, ButtonVoice.Tab);
+            ButtonSound.Give(button, voice);
+            return button;
+        }
+
+        /// <summary>The picture itself is a button. The diagram can supply a focus mask matching the part.</summary>
+        public static Button DiagramKey(Image part, UnityAction action, Image marker = null, ButtonVoice voice = ButtonVoice.Click)
+        {
+            part.raycastTarget = true;
+            var button = SurfaceButton(part, part, voice);
+            button.onClick.AddListener(action);
+            if (marker)
+            {
+                marker.enabled = false;
+                part.gameObject.AddComponent<CasingFocus>().Frame = marker;
+            }
+            else Focus(part, null);
             return button;
         }
 
@@ -843,7 +858,7 @@ namespace PlanetHarvest.UI
         public static CasingDropdown DiagramDropdown(Image hit, Image part, Image marker, TextMeshProUGUI caption, TextMeshProUGUI value)
         {
             hit.raycastTarget = true;
-            var button = DropdownButton(hit, part);
+            var button = SurfaceButton(hit, part, ButtonVoice.Tab);
             var dropdown = hit.gameObject.AddComponent<CasingDropdown>();
             dropdown.Button = button;
             dropdown.Initialize(hit.rectTransform.sizeDelta.x, marker);

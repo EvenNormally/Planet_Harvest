@@ -59,6 +59,18 @@ namespace PlanetHarvest.UI
             return route;
         }
 
+        /// <summary>One straight section of the painted pipe, centred under a segment of the flow.</summary>
+        internal static Image Tube(RectTransform glass, Sprite sprite, float x, float y, float length, bool vertical = false, float diameter = 14)
+        {
+            var tube = CasingKit.Picture(glass, "Rohr", sprite, x, y, length, diameter, Color.white);
+            tube.preserveAspect = false;
+            var rect = tube.rectTransform;
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            if (vertical) rect.localRotation = Quaternion.Euler(0, 0, 90);
+            return tube;
+        }
+
         /// <summary>The dashes are seen only while something flows; a pipe that is linked is lighter than one that ends nowhere.</summary>
         internal static void Run(CasingFlow pipe, CasingFlow flow, bool linked, bool moving)
         {
