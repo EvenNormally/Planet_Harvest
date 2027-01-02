@@ -98,7 +98,7 @@ namespace PlanetHarvest.UI
             ["sheet.workshop.free"] = ("Bereit für den nächsten Auftrag", "Ready for the next order"),
             ["sheet.workshop.busy"] = ("Arbeitet an {0} Auftrag/Aufträgen", "Working on {0} order(s)"),
             ["sheet.depot.none"] = ("Noch keine Roboter aufgestellt", "No robots placed yet"),
-            ["sheet.depot.robots"] = ("{0} von {1} Robotern arbeiten", "{0} of {1} robots are working"),
+            ["sheet.depot.robots"] = ("Roboter im Einsatz · {0} / {1}", "Robots working · {0} / {1}"),
             ["sheet.hub.none"] = ("Noch keine Pumpe gebaut", "No pump built yet"),
             ["sheet.hub.boosts"] = ("{0} Pumpen fördern {1} % mehr", "{0} pumps deliver {1} % more"),
             ["sheet.hangar.ready"] = ("Drohnen bereit", "Drones ready"),

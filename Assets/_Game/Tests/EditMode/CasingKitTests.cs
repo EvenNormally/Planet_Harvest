@@ -165,6 +165,24 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void ChoosingADepthKeepsTheLiveReadout()
+        {
+            var window = Window("Fenster", 440, 520);
+            var row = CasingControls.Dropdown(window.Main, "Ziel", 0, 0, 300, CasingKit.Row, "Tiefe");
+            int chosen = 0;
+            row.Bind(() => 2, i => i == 0 ? "8 m" : "16 m", () => chosen, i =>
+            {
+                chosen = i;
+                row.Write("3 / 16 m");
+            }, showOption: false);
+            row.Open();
+            row.Pick(1);
+            Assert.AreEqual(1, chosen);
+            Assert.AreEqual("3 / 16 m", row.Shown);
+            Assert.IsFalse(row.IsOpen);
+        }
+
+        [Test]
         public void BackClosesTheListThenThePageAndOnlyThenTheWindow()
         {
             var window = Window("Fenster", 440, 520);

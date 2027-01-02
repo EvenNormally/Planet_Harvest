@@ -512,6 +512,8 @@ namespace PlanetHarvest.UI
         internal int Tiers => shown.Kind == DeviceKind.Building ? Building.Entry.Tiers : shown.Kind == DeviceKind.Node ? BeamTiers.Highest + 1 : 1;
 
         private Building Building => shown.Kind == DeviceKind.Building ? mining.Buildings.Ledger.Find(shown.Id) : null;
+        private Machines.MiningRobot Robot => shown.Kind == DeviceKind.Robot
+            ? mining.FleetOf(shown.Fleet).RobotOrNull(mining.RobotIndex(shown)) : null;
 
         // ------------------------------------------------------------------ texts
 
@@ -531,7 +533,9 @@ namespace PlanetHarvest.UI
             CasingFrame.Span(level.rectTransform, stepped ? TextX + 76 : TextX, 79, CasingKit.Pad + (stepped ? UpgradeWidth + 8 : 0), 24);
 
             state = mining.DeviceStatus(shown);
-            frame.SetStatus(DeviceText.Status(state), DeviceText.Tone(state.Tone), state.Tone == SheetTone.Stopped);
+            bool recalled = Robot?.End == Machines.RobotEnd.Recalled;
+            frame.SetStatus(recalled ? Localization.Text("robot.recalled") : DeviceText.Status(state), DeviceText.Tone(state.Tone),
+                state.Tone == SheetTone.Stopped);
             bool fixable = state.Fix != SheetFix.None && !face.Offers(state.Fix);
             fix.Show(fixable);
             if (fixable) fix.SetText(Localization.Text("fix." + state.Fix));
@@ -552,8 +556,12 @@ namespace PlanetHarvest.UI
         private string ActionText(SheetAction action)
         {
             if (action == SheetAction.StartStop)
-                return Localization.Text(mining.FleetOf(shown.Fleet).Robot(mining.RobotIndex(shown)).State == Machines.RobotState.Stopped
-                    ? "action.Start" : "action.Stop");
+                return Localization.Text(Robot?.State switch
+                {
+                    Machines.RobotState.Stopped => "action.Start",
+                    Machines.RobotState.Finished => "fleet.done",
+                    _ => "action.Stop"
+                });
             return Localization.Text("action." + action);
         }
 
@@ -595,7 +603,10 @@ namespace PlanetHarvest.UI
             main.Show(shows);
             bool usable = available && Reachable(first), keyed = usable && KeyAction == first;
             if (available && Part.HasMain)
-                Part.Main.Write(ActionText(first), usable, !takes, keyed ? InputHints.Key(DeviceText.InteractAction) : string.Empty);
+            {
+                bool ended = first == SheetAction.StartStop && Robot?.State == Machines.RobotState.Finished;
+                Part.Main.Write(ActionText(first), usable && !ended, !takes, keyed && !ended ? InputHints.Key(DeviceText.InteractAction) : string.Empty);
+            }
             if (shows)
             {
                 main.SetText(ActionText(first));

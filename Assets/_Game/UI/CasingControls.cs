@@ -270,6 +270,7 @@ namespace PlanetHarvest.UI
         public TextMeshProUGUI Caption, Value;
         public Image Symbol;
         private Func<int> count, chosen;
+        private bool showOption;
         private Func<int, string> text;
         private Func<int, Sprite> icon;
         private Action<int> pick;
@@ -293,10 +294,12 @@ namespace PlanetHarvest.UI
 
         /// <summary>
         /// Says what the list holds: how many options, their text, which one is chosen now (-1 = none), what a choice
-        /// does, and optionally a picture per option.
+        /// does, and optionally a picture per option. Leave a live readout in place with showOption set to false.
         /// </summary>
-        public void Bind(Func<int> count, Func<int, string> text, Func<int> chosen, Action<int> pick, Func<int, Sprite> icon = null)
+        public void Bind(Func<int> count, Func<int, string> text, Func<int> chosen, Action<int> pick, Func<int, Sprite> icon = null,
+            bool showOption = true)
         {
+            this.showOption = showOption;
             this.count = count;
             this.text = text;
             this.chosen = chosen;
@@ -309,7 +312,7 @@ namespace PlanetHarvest.UI
         public void Refresh()
         {
             if (!measured && Caption) SetCaption(Caption.text);
-            if (chosen == null) return;
+            if (!showOption || chosen == null) return;
             int at = chosen();
             string shown = at >= 0 && at < count() ? text(at) : string.Empty;
             if (Value.text != shown) Value.text = shown;

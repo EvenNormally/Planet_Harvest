@@ -27,3 +27,8 @@ Empfaenger/ParcelCopter	96	54	fit
 Empfaenger/FreightBox	34	26	fit
 Empfaenger/LandingStore	166	212	axes
 Sender/LoadTray	348	84	axes
+Depot/DepotFront	318	166	fit
+Depot/MeterHood	280	140	axes
+Depot/RobotChest	130	112	axes
+Depot/DigArea	128	96	fit
+Depot/MineLayers	118	106	axes

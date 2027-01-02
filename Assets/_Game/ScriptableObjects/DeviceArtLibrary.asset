@@ -13,6 +13,16 @@ MonoBehaviour:
   m_Name: DeviceArtLibrary
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.UI.DeviceArtLibrary
   parts:
+  - Path: Depot/DepotFront
+    Image: {fileID: 21300000, guid: c4dd4ba1c7d036047bbd8473e0c14699, type: 3}
+  - Path: Depot/DigArea
+    Image: {fileID: 21300000, guid: 3197161effa322944ab963684bec4441, type: 3}
+  - Path: Depot/MeterHood
+    Image: {fileID: 21300000, guid: 7b11327518017c54a8b6f4f20d2ea7c3, type: 3}
+  - Path: Depot/MineLayers
+    Image: {fileID: 21300000, guid: 09843677d16489944a0aef87898f89a9, type: 3}
+  - Path: Depot/RobotChest
+    Image: {fileID: 21300000, guid: bc6eab06d59109d48b41f34c4b38aa31, type: 3}
   - Path: Empfaenger/FreightBox
     Image: {fileID: 21300000, guid: dde17c78b1873424a83a565769b2cd4a, type: 3}
   - Path: Empfaenger/LandingStore
