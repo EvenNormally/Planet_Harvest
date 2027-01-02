@@ -140,8 +140,9 @@ namespace PlanetHarvest.UI
         private const float WindowY = 24, WindowWidth = 232, WindowHeight = 24, CellWidth = 21, CellIcon = 16;
         private const float ForkWidth = 422, ForkY = 69, ForkHeight = 36, FlowY = ForkY + 16;
         private const float PortY = 96, PortSize = 56, PortMiddle = PortY + 31, FocusSize = 44;
-        private const float ValueY = 152, ValueHeight = 21, TargetY = 173, OutputY = 208, BarY = 183;
-        private const float SplitTargetY = 150, TargetHeight = 17;
+        // In split mode the two readouts start just below the socket, in sort mode below its choice.
+        private const float ValueY = PortY + PortSize, ValueHeight = 21, TargetY = ValueY + ValueHeight, OutputY = 208;
+        private const float SplitTargetY = ValueY, TargetHeight = 17, BarY = SplitTargetY + 2 * TargetHeight;
         private bool painted;
         private Sprite intake, manifold, port;
 
@@ -279,8 +280,8 @@ namespace PlanetHarvest.UI
                     FlowFace.Station(glass, "Ausgang", centre - StationSize * .5f, StationY, StationSize, FlowFace.Letter(o), BuildingModels.OutletColor(o));
                     row.Lamp = CasingKit.Lamp(glass, "Lampe", centre + StationSize * .5f + 8, StationY + 13, 14);
                 }
-                row.Name = CasingKit.Text(glass, "Ziel", x + 6, NameY, Column - 12, 18, 14, CasingKit.Cream, TextRole.Caption, true, TextAlignmentOptions.Center);
-                row.State = CasingKit.Text(glass, "Zustand", x + 6, StateY, Column - 12, 17, 12, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
+                row.Name = CasingKit.Text(glass, "Ziel", x + 6, NameY, Column - 12, painted ? TargetHeight : 18, 14, CasingKit.Cream, TextRole.Caption, true, TextAlignmentOptions.Center);
+                row.State = CasingKit.Text(glass, "Zustand", x + 6, StateY, Column - 12, TargetHeight, 12, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
                 row.Percent = CasingKit.Text(splitPage, "Prozent", painted ? centre + 30 : x + 6, painted ? PortMiddle - 13 : StateY + 17,
                     painted ? 60 : Column - 12, 26, painted ? 17 : 20, CasingKit.Readout, TextRole.Value, true,
                     TextAlignmentOptions.Center);
