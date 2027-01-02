@@ -35,3 +35,7 @@ Depot/MineLayers	118	106	axes
 Strecke/BeamGate	120	110	axes
 Strecke/RelayRail	278	32	axes
 Sammler/ScannerDish	208	208	axes
+Vermessung/SurveyScope	380	380	axes
+Vermessung/SamplePad	110	16	axes
+Vermessung/FinderBody	68	68	axes
+Vermessung/FinderHand	10	40	axes

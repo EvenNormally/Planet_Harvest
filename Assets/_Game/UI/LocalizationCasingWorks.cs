@@ -23,7 +23,7 @@ namespace PlanetHarvest.UI
             ["works.drones.value"] = ("{0} / {1} · {2} m/s", "{0} / {1} · {2} m/s"),
             ["works.share"] = ("{0} / {1}", "{0} / {1}"),
             // Survey station.
-            ["works.survey.distance"] = ("Entfernung", "Distance"),
+            ["works.survey.distance"] = ("Von der Station", "From station"),
             ["works.survey.rest"] = ("Vorkommen", "Deposit"),
         };
     }

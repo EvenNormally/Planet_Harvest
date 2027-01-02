@@ -10,9 +10,8 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Face of the survey station: on the glass a radar disc with the station in the middle and north on top, every find as
-    /// a dot in the colour of its material; beside it the find that is marked, or else the nearest one, with distance, depth
-    /// and what is left of it as key figures. A click
+    /// Survey station. The radar projects the terrain onto the tangent plane with north at the top. Each sample marks
+    /// its own deposit. The compass follows the find on the card, and doubles as the key for the nearest one. A click
     /// on a dot marks that find in the world, like the main action does with the nearest one. The finds come from the
     /// terrain, which every player has, so the face works the same for a guest. The registry keeps its own list to itself;
     /// this one is searched with the same rules while the window is open and kept until another station is shown.
@@ -22,13 +21,19 @@ namespace PlanetHarvest.UI
         public const string PartName = "Bodenradar", DotPrefix = "Fund:";
         private const int MaxDots = 36;
         private const float Width = 576, Height = 324, Disc = 300, DiscAt = 12, DotSize = 14, HitSize = 24, MarkSize = 28;
+        private const float PanelWidth = 600, PanelHeight = 426, Scope = 380, ScopeX = 10, ScopeY = (PanelHeight - Scope) * .5f;
+        private const float Aperture = 286, Inset = (Scope - Aperture) * .5f, Sample = 30, Pitch = 34;
+        private const int Grid = 7;
+        private const float Side = 400, Column = PanelWidth - Side - 12, StatsY = 140, LocateY = 314;
+        private static readonly Vector2 Mid = new Vector2(Aperture * .5f, -Aperture * .5f);
+
         /// <summary>Seconds after which the dots are checked against the terrain again although the list did not change.</summary>
         private const float CheckSeconds = 2;
 
         private sealed class Dot
         {
             public Button Button;
-            public Image Fill;
+            public Image Fill, Pin, Leader;
         }
 
         /// <summary>Terrain in which only one material exists: lets the list hand out its finds material by material.</summary>
@@ -49,7 +54,8 @@ namespace PlanetHarvest.UI
         private readonly SurveyFinds finds = new SurveyFinds();
         private readonly SurveyFind[] found = new SurveyFind[MaxDots], some = new SurveyFind[SurveyFinds.MaxMarks];
         private readonly Dot[] dots = new Dot[MaxDots];
-        private RectTransform disc, mark;
+        private readonly bool[] occupied = new bool[Grid * Grid];
+        private RectTransform disc, mark, needle;
         private SurveySweep sweep;
         private Image station, picture;
         private TextMeshProUGUI north, reach, heading, name;
@@ -63,30 +69,80 @@ namespace PlanetHarvest.UI
         private int shownDistance = int.MinValue, shownDepth, shownRest, shownState = -1;
 
         protected override string ObjectName => PartName;
-        public override Vector2 Size => new Vector2(Width, Height);
+        public override Vector2 Size => HasMain ? new Vector2(PanelWidth, PanelHeight) : new Vector2(Width, Height);
         public override bool Glazed => false;
         public override GameObject First => nearest >= 0 ? dots[nearest].Button.gameObject : null;
 
         protected override void Build(float w, float h)
         {
+            var scope = DeviceArtLibrary.Get("Vermessung/SurveyScope");
+            var pad = DeviceArtLibrary.Get("Vermessung/SamplePad");
+            var compass = DeviceArtLibrary.Get("Vermessung/FinderBody");
+            var hand = DeviceArtLibrary.Get("Vermessung/FinderHand");
+            bool painted = scope && pad && compass && hand;
+            if (painted) { w = PanelWidth; h = PanelHeight; }
             var glass = CasingKit.Pane(root, "Umgebung", 0, 0, w, h, false).rectTransform;
-            disc = RadarShape.Create(glass, "Radar", DiscAt, DiscAt, Disc, false).rectTransform;
-            var turning = RadarShape.Create(disc, "Strahl", 0, 0, Disc, true);
+            if (painted)
+            {
+                CasingKit.Picture(glass, "Radarfassung", scope, ScopeX, ScopeY, Scope, Scope, Color.white);
+                disc = FaceParts.Area(glass, "Radar", ScopeX + Inset, ScopeY + Inset, Aperture, Aperture);
+                BuildReadout(glass, pad, compass, hand);
+            }
+            else
+            {
+                disc = RadarShape.Create(glass, "Radar", DiscAt, DiscAt, Disc, false).rectTransform;
+                BuildOriginalCard(glass, w, h);
+            }
+            float size = painted ? Aperture : Disc, middle = size * .5f;
+            var turning = RadarShape.Create(disc, "Strahl", 0, 0, size, true);
             turning.rectTransform.pivot = new Vector2(.5f, .5f);
-            turning.rectTransform.anchoredPosition = new Vector2(Disc * .5f, -Disc * .5f);
+            turning.rectTransform.anchoredPosition = new Vector2(middle, -middle);
             sweep = root.gameObject.AddComponent<SurveySweep>();
             sweep.Beam = turning.rectTransform;
             sweep.Work = Scan;
-            north = CasingKit.Text(disc, "Norden", Disc * .5f - 12, 3, 24, 18, 13, CasingKit.Readout, TextRole.Caption, true, TextAlignmentOptions.Center);
-            // In the corner beside the disc: how far its edge is away.
-            reach = CasingKit.Text(disc, "Reichweite", 0, Disc - 20, 60, 20, 13, CasingKit.Dim, TextRole.Caption);
-            station = CasingKit.Picture(disc, "Station", null, (Disc - 34) * .5f, (Disc - 34) * .5f, 34, 34, Color.white);
-            var ring = UiGauges.Ring(disc, "Markierung", 0, 0, MarkSize, UiKit.Selection, 3);
+            north = CasingKit.Text(disc, "Norden", middle - 12, painted ? 9 : 3, 24, 18, 13, CasingKit.Readout, TextRole.Caption, true, TextAlignmentOptions.Center);
+            reach = painted
+                ? CasingKit.Text(glass, "Reichweite", ScopeX + 6, PanelHeight - 33, 70, 22, 15, CasingKit.Readout, TextRole.Caption, true)
+                : CasingKit.Text(disc, "Reichweite", 0, Disc - 20, 60, 20, 13, CasingKit.Dim, TextRole.Caption);
+            station = CasingKit.Picture(disc, "Station", null, middle - 17, middle - 17, 34, 34, Color.white);
+            var lines = painted ? FaceParts.Area(disc, "Fundorte", 0, 0, size, size) : null;
+            var ring = UiGauges.Ring(disc, "Markierung", 0, 0, painted ? MarkSize + 6 : MarkSize, UiKit.Selection, 3);
             ring.Snap(1);
             mark = (RectTransform)ring.transform;
             mark.pivot = new Vector2(.5f, .5f);
-            for (int i = 0; i < MaxDots; i++) dots[i] = MakeDot(i);
+            for (int i = 0; i < MaxDots; i++) dots[i] = painted ? MakeSample(i, lines) : MakeDot(i);
+        }
 
+        private void BuildReadout(RectTransform glass, Sprite pad, Sprite compass, Sprite hand)
+        {
+            const float pictureSize = 78, nameTop = 112, dial = 68, handW = 10, handH = 40, key = 20;
+            const float middle = Side + Column * .5f, statHeight = 52, step = statHeight + 6;
+            CasingKit.Picture(glass, "Probentisch", pad, middle - 55, 75, 110, 16, Color.white);
+            picture = CasingKit.Picture(glass, "Material", null, middle - pictureSize * .5f, 4, pictureSize, pictureSize, Color.white);
+            heading = CasingKit.Text(glass, "Überschrift", Side, 94, Column, 18, 13, CasingKit.Dim, TextRole.Caption, false, TextAlignmentOptions.Center);
+            name = CasingKit.Text(glass, "Name", Side, nameTop, Column, 24, 18, CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 14;
+            name.fontSizeMax = 18;
+            distance = CasingGauges.Stat(glass, "Entfernung", Side, StatsY, Column, statHeight, IconKit.Get(Icon.ActScan), true);
+            depth = CasingGauges.Stat(glass, "Tiefe", Side, StatsY + step, Column, statHeight, IconKit.Get(Icon.Measure));
+            rest = CasingGauges.Stat(glass, "Rest", Side, StatsY + step * 2, Column, statHeight, IconKit.Get(Icon.Gem));
+
+            var hit = CasingKit.Box(glass, Side, LocateY, Column, PanelHeight - LocateY - 10, Color.clear);
+            var control = hit.rectTransform;
+            var bezel = CasingKit.Picture(control, "Kompass", compass, (Column - dial) * .5f, 4, dial, dial, Color.white);
+            needle = CasingKit.Picture(control, "Nadel", hand, 0, 0, handW, handH, Color.white).rectTransform;
+            needle.pivot = new Vector2(.5f, .5f);
+            needle.anchoredPosition = new Vector2(Column * .5f, -4 - dial * .5f);
+            var label = CasingKit.Text(control, "Aktion", 3, 76, Column - key - 10, 22, 15, CasingKit.Cream, TextRole.Value, true, TextAlignmentOptions.Center);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 12;
+            label.fontSizeMax = 15;
+            MainOnGlass(hit, bezel, label, UiGauges.KeyCap(control, "Taste", Column - key - 4, 77, key));
+        }
+
+        private void BuildOriginalCard(RectTransform glass, float w, float h)
+        {
             const float x = DiscAt + Disc + 16, picture = 56, statHeight = 56, statStep = statHeight + CasingKit.Gap;
             float width = w - x - 12, statY = h - 12 - statStep * 3 + CasingKit.Gap, textX = x + picture + 12;
             this.picture = CasingKit.Picture(glass, "Material", null, x, 28, picture, picture, Color.white);
@@ -95,6 +151,72 @@ namespace PlanetHarvest.UI
             distance = CasingGauges.Stat(glass, "Entfernung", x, statY, width, statHeight, IconKit.Get(Icon.ActScan), true);
             depth = CasingGauges.Stat(glass, "Tiefe", x, statY + statStep, width, statHeight, IconKit.Get(Icon.Measure));
             rest = CasingGauges.Stat(glass, "Rest", x, statY + statStep * 2, width, statHeight, IconKit.Get(Icon.Gem));
+        }
+
+        /// <summary>A sample is a button. A small pin and leader keep its exact bearing when the ore is crowded.</summary>
+        private Dot MakeSample(int index, RectTransform lines)
+        {
+            const float spot = 8, icon = 29;
+            var hit = CasingKit.Box(disc, 0, 0, Sample, Sample, Color.clear);
+            hit.name = DotPrefix + index;
+            hit.rectTransform.pivot = new Vector2(.5f, .5f);
+            var part = CasingKit.Picture(hit.rectTransform, "Punkt", null, (Sample - icon) * .5f, (Sample - icon) * .5f, icon, icon, Color.white);
+            var frame = CasingKit.Picture(hit.rectTransform, "Fokus", UiKit.Ring, 0, 0, Sample, Sample, CasingKit.Readout);
+            var button = CasingControls.DiagramKey(part, () => Mark(index), frame, hit: hit);
+            var stem = CasingKit.Box(lines, 0, 0, 1, 1, CasingKit.Dim);
+            stem.name = "Verweis";
+            stem.rectTransform.pivot = new Vector2(0, .5f);
+            var pin = CasingKit.Picture(lines, "Fundpunkt", CasingArt.Light, 0, 0, spot, spot, Color.white);
+            pin.rectTransform.pivot = new Vector2(.5f, .5f);
+            hit.gameObject.SetActive(false);
+            return new Dot { Button = button, Fill = part, Pin = pin, Leader = stem };
+        }
+
+        // The middle belongs to the station and the top to north. The remaining places outnumber MaxDots.
+        // Compare in screen space, without changing the order, direction or world cell used for the find.
+        private Vector2 FreeSlot(Vector2 point)
+        {
+            const float radius = (Aperture - Sample) * .5f - 3;
+            float best = float.MaxValue;
+            int slot = -1;
+            var chosen = point;
+            for (int i = 0; i < occupied.Length; i++)
+            {
+                if (occupied[i]) continue;
+                int x = i % Grid - Grid / 2, y = i / Grid - Grid / 2;
+                if (x == 0 && (y == 0 || y == Grid / 2)) continue;
+                var offset = new Vector2(x, y) * Pitch;
+                if (offset.sqrMagnitude > radius * radius) continue;
+                var position = Mid + offset;
+                float cost = (position - point).sqrMagnitude;
+                if (cost >= best) continue;
+                best = cost;
+                chosen = position;
+                slot = i;
+            }
+            if (slot >= 0) occupied[slot] = true;
+            return chosen;
+        }
+
+        private void PlaceSample(Dot dot, Vector2 point, MaterialId material)
+        {
+            // Let the samples fan out towards the rim so they leave the centre free for the actual pins.
+            var direction = point - Mid;
+            var slot = FreeSlot(Mid + (direction + direction.normalized * (Aperture * .5f - Sample)) * .5f);
+            ((RectTransform)dot.Button.transform).anchoredPosition = slot;
+            dot.Fill.sprite = GameIcons.Material(material);
+            Vector2 toKey = slot - point;
+            float length = toKey.magnitude - Sample * .4f;
+            bool separate = length > 2;
+            FaceParts.Show(dot.Leader, separate);
+            FaceParts.Show(dot.Pin, separate);
+            if (!separate) return;
+            dot.Pin.rectTransform.anchoredPosition = point;
+            dot.Leader.color = dot.Pin.color = IconKit.MaterialColor(material);
+            var line = dot.Leader.rectTransform;
+            line.anchoredPosition = point;
+            line.sizeDelta = new Vector2(length, 1.5f);
+            line.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(toKey.y, toKey.x) * Mathf.Rad2Deg);
         }
 
         /// <summary>A dot in a hit area large enough for the pointer; the area lights up while it is under it or selected.</summary>
@@ -128,7 +250,13 @@ namespace PlanetHarvest.UI
         private void Mark(int index)
         {
             if (index >= count) return;
-            mining.MarkFind(found[index].Cell, found[index].Material);
+            var find = found[index];
+            mining.MarkFind(find.Cell, find.Material);
+            if (HasMain)
+            {
+                int down = Mathf.Max(0, Mathf.RoundToInt(OreBearing.RadialDepth(centre, find.Cell)));
+                mining.Notify(Localization.Format("survey.mark", find.Material.Name(), Mathf.RoundToInt(find.Distance), down));
+            }
             window.Redraw();
         }
 
@@ -204,12 +332,27 @@ namespace PlanetHarvest.UI
                     count++;
                 }
             }
+            if (HasMain) System.Array.Clear(occupied, 0, occupied.Length);
             for (int i = 0; i < MaxDots; i++)
             {
                 var button = dots[i].Button;
                 if (button.gameObject.activeSelf != i < count) button.gameObject.SetActive(i < count);
-                if (i >= count) continue;
-                ((RectTransform)button.transform).anchoredPosition = OnDisc(found[i].Cell);
+                if (i >= count)
+                {
+                    if (HasMain)
+                    {
+                        FaceParts.Show(dots[i].Pin, false);
+                        FaceParts.Show(dots[i].Leader, false);
+                    }
+                    continue;
+                }
+                var point = OnDisc(found[i].Cell);
+                if (HasMain)
+                {
+                    PlaceSample(dots[i], point, found[i].Material);
+                    continue;
+                }
+                ((RectTransform)button.transform).anchoredPosition = point;
                 Color32 colour = IconKit.MaterialColor(found[i].Material);
                 if (!colour.Equals((Color32)dots[i].Fill.color)) dots[i].Fill.color = colour;
             }
@@ -223,6 +366,7 @@ namespace PlanetHarvest.UI
             Vector3 east = Vector3.Cross(Mathf.Abs(up.y) < .95f ? Vector3.up : Vector3.right, up).normalized, north3 = Vector3.Cross(up, east);
             Vector3 offset = Middle(cell) - centre;
             var at = new Vector2(Vector3.Dot(offset, east), Vector3.Dot(offset, north3)) / Mathf.Max(1, finds.Radius);
+            if (HasMain) return Mid + Vector2.ClampMagnitude(at, 1) * (Aperture * .5f - 8);
             at = Vector2.ClampMagnitude(at, 1) * (Disc * .5f - HitSize * .5f - 2);
             return new Vector2(Disc * .5f + at.x, -Disc * .5f + at.y);
         }
@@ -235,7 +379,6 @@ namespace PlanetHarvest.UI
             var current = mining.SurveyMarks.Current;
             bool marked = current.Valid && Vector3.Distance(Middle(current.Cell), centre) <= finds.Radius * 1.8f;
             if (mark.gameObject.activeSelf != marked) mark.gameObject.SetActive(marked);
-            if (marked) mark.anchoredPosition = OnDisc(current.Cell);
 
             bool any = marked || nearest >= 0;
             int state = marked ? 0 : any ? 1 : finds.Cycles == 0 ? 2 : 3;
@@ -246,12 +389,24 @@ namespace PlanetHarvest.UI
             // The remaining amount belongs to a find of the list; a mark that moved on with its deposit has none.
             int left = 0;
             bool capped = false;
+            int match = -1;
             for (int i = 0; any && i < count; i++)
                 if (found[i].Cell == cell)
                 {
+                    match = i;
                     left = found[i].RestCells;
                     capped = found[i].RestCapped;
                 }
+            if (marked) mark.anchoredPosition = HasMain && match >= 0
+                ? ((RectTransform)dots[match].Button.transform).anchoredPosition : OnDisc(current.Cell);
+            if (needle)
+            {
+                // Use the physical bearing before spreading the samples, even if a mark has moved within its deposit.
+                Vector2 direction = any ? OnDisc(cell) - Mid : Vector2.zero;
+                bool known = direction.sqrMagnitude > .001f;
+                FaceParts.Show(needle, known);
+                if (known) needle.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(direction.x, direction.y) * Mathf.Rad2Deg);
+            }
             if (state == shownState && material == shownMaterial && metres == shownDistance && down == shownDepth && left == shownRest) return;
             shownState = state;
             shownMaterial = material;
